@@ -9,7 +9,7 @@ const base = {
   id: 'c1', authorRole: 'coach', authorName: 'Dan Coach', text: 'Great work', createdAt: '2026-10-15T11:55:00Z', isMine: false,
 };
 
-test('thread bubbles tell coach from athlete, own from other, and expose edit only inside the window', async () => {
+test('thread bubbles are WhatsApp-style: clock inside, other side named, own unnamed, edit only inside the window', async () => {
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const ui = await server.ssrLoadModule('/src/app/components/workouts/WorkoutThread.tsx');
@@ -21,7 +21,11 @@ test('thread bubbles tell coach from athlete, own from other, and expose edit on
     assert.match(theirs, /data-mine="false"/);
     assert.match(theirs, /Dan Coach/);
     assert.match(theirs, /Coach<\/span>/);
-    assert.match(theirs, /5 minutes ago/);
+    assert.match(theirs, /g-bubble-theirs/);
+    assert.match(theirs, /rounded-es-\[6px\]/);
+    assert.match(theirs, />\d{2}:\d{2}<\/time>/);
+    // An athlete's view hides the name (the header names the coach).
+    assert.doesNotMatch(render(ui.CommentBubble, { message: base, showAuthor: true, showName: false, now: NOW }), /Dan Coach/);
     assert.doesNotMatch(theirs, /<button/);
 
     const mine = render(ui.CommentBubble, {
@@ -30,7 +34,9 @@ test('thread bubbles tell coach from athlete, own from other, and expose edit on
       now: NOW,
     });
     assert.match(mine, /data-mine="true"/);
-    assert.match(mine, />You<\/span>/);
+    assert.match(mine, /g-bubble-mine/);
+    assert.doesNotMatch(mine, /Dan Coach/);
+    assert.doesNotMatch(mine, /✓|read-receipt/);
     assert.match(mine, /aria-label="Edit message"/);
     assert.match(mine, /aria-label="Delete message"/);
 

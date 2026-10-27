@@ -15,7 +15,6 @@ import {
 } from '../../api/workout-threads';
 import { toApiError } from '../../api/client';
 import { GlassCard } from '../glass/GlassCard';
-import { GlassAvatar } from '../glass/GlassAvatar';
 import { cn } from '../ui/utils';
 import { AthleteScreenCapture, type CapturedScreenshot } from './AthleteScreenCapture';
 import {
@@ -29,8 +28,9 @@ import {
   discardOptimistic,
   editMinutesLeft,
   failOptimistic,
+  formatCommentClock,
+  formatCommentDay,
   formatCommentFullTime,
-  formatCommentTime,
   makeOptimisticMessage,
   mergeServerComments,
   newClientId,
@@ -58,6 +58,8 @@ export type WorkoutThreadProps = {
   onSent?: () => void;
   /** Shown on the coach's screen capture; falls back to the email. */
   athleteName?: string;
+  /** A full-screen conversation (the athlete's Messages tab): the bubbles fill the height, the composer sits at the bottom. */
+  fullScreen?: boolean;
 };
 
 /** Full-screen view of a message's screenshot; tap anywhere or Esc closes it. */
@@ -131,10 +133,16 @@ export function CommentImage({ message, now, attachment = false }: { message: Pi
   );
 }
 
-/** One bubble. Pure presentation, so it can be rendered on its own. */
+/**
+ * One WhatsApp-style bubble. Pure presentation, so it can be rendered on its own. Mine sit at the end side on
+ * solid lilac, the other side's at the start on milky glass; the time sits inside, and the last bubble of a
+ * group carries the tail. No read ticks: the athlete never feels watched for a reply.
+ */
 export function CommentBubble({
   message,
   showAuthor,
+  endsGroup = true,
+  showName,
   now,
   onRetry,
   onDiscard,
@@ -142,7 +150,12 @@ export function CommentBubble({
   onDelete,
 }: {
   message: ThreadMessage;
+  /** The first bubble of a group (a new author or a gap). */
   showAuthor: boolean;
+  /** The last bubble of a group: draw the tail. */
+  endsGroup?: boolean;
+  /** Name the other side inside the bubble; defaults to the first bubble of their group. */
+  showName?: boolean;
   now: Date;
   onRetry?: () => void;
   onDiscard?: () => void;
@@ -155,76 +168,81 @@ export function CommentBubble({
   const sending = message.status === 'sending';
   const editable = canEditComment(message, now);
   const hasImage = Boolean(message.image || message.localImageUrl);
+  const named = !mine && (showName ?? showAuthor);
   return (
     <li
-      className={cn('flex min-w-0 max-w-[92%] flex-col gap-1 sm:max-w-[80%]', mine ? 'self-end rtl:self-start' : 'self-start rtl:self-end')}
+      className={cn('flex min-w-0 max-w-[85%] flex-col gap-1 sm:max-w-[72%]', mine ? 'self-end' : 'self-start', showAuthor && 'mt-1.5')}
       data-testid="comment-bubble"
       data-author-role={message.authorRole}
       data-mine={mine ? 'true' : 'false'}
     >
-      {showAuthor ? (
-        <div className={cn('flex min-w-0 items-center gap-2', mine && 'flex-row-reverse rtl:flex-row')}>
-          <GlassAvatar name={message.authorName} imageUrl={message.authorImageUrl} size="sm" />
-          <span className="g-small min-w-0 truncate font-semibold text-g-text">{mine ? t('You') : message.authorName}</span>
-          <span className="g-small shrink-0 rounded-full border border-[var(--g-hair)] px-2 text-g-muted">{isCoach ? t('Coach') : t('Athlete')}</span>
-        </div>
-      ) : null}
       <div
         className={cn(
-          // Messenger-style bubbles: mine on the accent gradient with a tail at the bottom-right, theirs on a
-          // light frosted surface with a tail at the bottom-left. The coach's surface carries the periwinkle
-          // "plan" tint so the two voices read apart even without the author line.
-          'min-w-0 whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2.5 text-[15px] leading-relaxed shadow-[0_1px_2px_rgba(0,0,0,0.35)]',
-          mine
-            ? 'rounded-br-[6px] [background:var(--g-grad)] text-[var(--g-on-accent)]'
-            : isCoach
-              ? 'rounded-bl-[6px] bg-[rgba(147,164,255,0.16)] text-g-text shadow-[inset_0_0_0_1px_rgba(147,164,255,0.28)]'
-              : 'rounded-bl-[6px] bg-[rgba(255,255,255,0.15)] text-g-text shadow-[inset_0_0_0_1px_rgba(255,255,255,0.20)]',
+          'g-bubble flex min-w-0 flex-col gap-0.5 rounded-[18px] px-3 pb-1.5 pt-2',
+          mine ? 'g-bubble-mine' : 'g-bubble-theirs',
+          endsGroup && (mine ? 'rounded-ee-[6px]' : 'rounded-es-[6px]'),
           sending && 'opacity-70',
           failed && 'ring-2 ring-missed',
-          hasImage && 'flex flex-col gap-2 p-1.5',
+          hasImage && 'p-1.5',
         )}
         data-testid="comment-text"
       >
-        {hasImage ? <CommentImage message={message} now={now} /> : null}
-        {message.text ? <span className={cn(hasImage && 'px-2 pb-1')}>{message.text}</span> : null}
-      </div>
-      <div className={cn('flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1', mine && 'justify-end rtl:justify-start')}>
-        {failed ? (
-          <span role="alert" className="g-small inline-flex items-center gap-1 text-missed">
-            <AlertCircle aria-hidden="true" className="h-3.5 w-3.5" />
-            {message.error || t('Not sent')}
+        {named ? (
+          <span className={cn('g-bubble-name t-small min-w-0 truncate font-semibold', hasImage && 'px-1.5 pt-0.5')}>
+            {message.authorName}
+            <span className="font-normal opacity-75"> · {isCoach ? t('Coach') : t('Athlete')}</span>
           </span>
-        ) : sending ? (
-          <span className="g-small g-muted">{t('Sending…')}</span>
-        ) : (
-          <time className="g-small g-muted" dateTime={message.createdAt} title={formatCommentFullTime(message.createdAt)}>
-            {formatCommentTime(message.createdAt, now)}
-            {message.editedAt ? ` · ${t('edited')}` : ''}
-          </time>
-        )}
-        {failed ? (
-          <>
-            <button type="button" className="g-link g-small inline-flex min-h-8 items-center gap-1 bg-transparent p-0" onClick={onRetry}>
-              <RotateCw aria-hidden="true" className="h-3.5 w-3.5" />
-              {t('Try again')}
-            </button>
-            <button type="button" className="g-small g-muted inline-flex min-h-8 items-center bg-transparent p-0 underline" onClick={onDiscard}>{t('Discard message')}</button>
-          </>
         ) : null}
-        {editable ? (
-          <>
-            <button type="button" className="g-small g-muted inline-flex min-h-8 items-center gap-1 bg-transparent p-0" onClick={onEdit} aria-label={t('Edit message')}>
-              <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
-              {t('Edit')}
-            </button>
-            <button type="button" className="g-small g-muted inline-flex min-h-8 items-center gap-1 bg-transparent p-0" onClick={onDelete} aria-label={t('Delete message')}>
-              <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
-              {t('Delete')}
-            </button>
-          </>
-        ) : null}
+        {hasImage ? <CommentImage message={message} now={now} /> : null}
+        {message.text ? <span className={cn('min-w-0 whitespace-pre-wrap break-words text-[15px] leading-[1.45]', hasImage && 'px-1.5')}>{message.text}</span> : null}
+        <span className={cn('g-bubble-meta t-caption flex items-center justify-end gap-1 self-end leading-none tabular-nums', hasImage && 'px-1.5 pb-0.5')}>
+          {sending ? (
+            t('Sending…')
+          ) : failed ? (
+            <AlertCircle aria-hidden="true" className="h-3.5 w-3.5" />
+          ) : (
+            <time dateTime={message.createdAt} title={formatCommentFullTime(message.createdAt)}>
+              {message.editedAt ? `${t('edited')} · ` : ''}
+              {formatCommentClock(message.createdAt)}
+            </time>
+          )}
+        </span>
       </div>
+      {failed || editable ? (
+        <div className={cn('flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-1', mine && 'justify-end')}>
+          {failed ? (
+            <>
+              <span role="alert" className="g-small inline-flex items-center gap-1 text-missed">{message.error || t('Not sent')}</span>
+              <button type="button" className="g-link g-small inline-flex min-h-8 items-center gap-1 bg-transparent p-0" onClick={onRetry}>
+                <RotateCw aria-hidden="true" className="h-3.5 w-3.5" />
+                {t('Try again')}
+              </button>
+              <button type="button" className="g-small g-muted inline-flex min-h-8 items-center bg-transparent p-0 underline" onClick={onDiscard}>{t('Discard message')}</button>
+            </>
+          ) : null}
+          {editable ? (
+            <>
+              <button type="button" className="g-small g-muted inline-flex min-h-8 items-center gap-1 bg-transparent p-0" onClick={onEdit} aria-label={t('Edit message')}>
+                <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
+                {t('Edit')}
+              </button>
+              <button type="button" className="g-small g-muted inline-flex min-h-8 items-center gap-1 bg-transparent p-0" onClick={onDelete} aria-label={t('Delete message')}>
+                <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                {t('Delete')}
+              </button>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/** "Today", "Yesterday" or the date, centred between two days of messages. */
+function DaySeparator({ label }: { label: string }) {
+  return (
+    <li className="flex justify-center py-1.5" role="separator" aria-label={label} data-testid="thread-day">
+      <span className="g-day-pill t-caption rounded-full px-3 py-1 font-semibold leading-none">{label}</span>
     </li>
   );
 }
@@ -252,7 +270,7 @@ export function QuickReplies({ onPick, disabled }: { onPick: (text: string) => v
   );
 }
 
-export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, embedded = false, onSent, athleteName }: WorkoutThreadProps) {
+export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, embedded = false, onSent, athleteName, fullScreen = false }: WorkoutThreadProps) {
   const isAthlete = viewer.role === 'athlete';
   const headingId = useId();
   const composerId = useId();
@@ -274,6 +292,7 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
   const pendingImagesRef = useRef(new Map<string, Blob>());
   const [now, setNow] = useState(() => new Date());
   const listRef = useRef<HTMLUListElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const stickToBottomRef = useRef(true);
   const messagesRef = useRef<ThreadMessage[]>([]);
   messagesRef.current = messages;
@@ -375,6 +394,7 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
     stickToBottomRef.current = true;
     setMessages((current) => [...current, optimistic]);
     setDraft('');
+    if (composerRef.current) composerRef.current.style.height = '';
     setAttachment(null);
     void send(clientId, result.text);
   };
@@ -433,14 +453,15 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
   const heading = isAthlete ? t('Conversation with your coach') : t('Conversation with the athlete');
   const emptyPrompt = isAthlete ? t('Ask your coach a question about this workout.') : t('Start the conversation: leave the athlete a note about this workout.');
 
-  const Shell = embedded ? 'div' : GlassCard;
-  const shellProps = embedded
-    ? { className: 'flex min-w-0 flex-col gap-3', 'data-testid': 'workout-thread' }
+  const bare = embedded || fullScreen;
+  const Shell = bare ? 'div' : GlassCard;
+  const shellProps = bare
+    ? { className: cn('flex min-w-0 flex-col gap-3', fullScreen && 'min-h-0 flex-1'), 'data-testid': 'workout-thread' }
     : { as: 'section' as const, id: WORKOUT_THREAD_ID, 'aria-labelledby': headingId, className: 'flex min-w-0 scroll-mt-4 flex-col gap-3', 'data-testid': 'workout-thread' };
 
   return (
     <Shell {...(shellProps as Record<string, unknown>)}>
-      {embedded ? null : (
+      {bare ? null : (
         <div className="flex min-w-0 items-center gap-2">
           <MessageCircle aria-hidden="true" className="h-4 w-4 shrink-0 text-g-accent" />
           <h2 id={headingId} className="g-h3 m-0 min-w-0">{heading}</h2>
@@ -462,14 +483,17 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
       ) : (
         <>
           {rows.length === 0 ? (
-            <div className="flex flex-col items-center gap-1 rounded-[14px] border border-dashed border-[var(--g-hair)] px-4 py-6 text-center" data-testid="thread-empty">
+            <div className={cn('flex flex-col items-center gap-1 rounded-[14px] border border-dashed border-[var(--g-hair)] px-4 py-6 text-center', fullScreen && 'my-auto')} data-testid="thread-empty">
               <MessageCircle aria-hidden="true" className="h-6 w-6 text-g-muted" />
               <p className="g-body m-0 text-g-text-2">{emptyPrompt}</p>
             </div>
           ) : (
             <ul
               ref={listRef}
-              className={cn('m-0 flex min-w-0 list-none flex-col gap-2.5 overflow-y-auto p-0 pe-1', embedded ? 'max-h-[min(34dvh,22rem)] lg:max-h-[min(58dvh,36rem)]' : 'max-h-[min(60vh,32rem)]')}
+              className={cn(
+                'm-0 flex min-w-0 list-none flex-col gap-0.5 overflow-y-auto overscroll-contain p-0 px-0.5',
+                fullScreen ? 'min-h-0 flex-1 [&>:first-child]:mt-auto' : embedded ? 'max-h-[min(34dvh,22rem)] lg:max-h-[min(58dvh,36rem)]' : 'max-h-[min(60vh,32rem)]',
+              )}
               aria-label={t('Messages')}
               aria-live="polite"
               onScroll={(event) => {
@@ -478,8 +502,9 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
               }}
               data-testid="thread-list"
             >
-              {rows.map(({ message, showAuthor, showUnreadDivider }) => (
+              {rows.map(({ message, showAuthor, showUnreadDivider, startsDay, endsGroup }) => (
                 <Fragment key={message.clientId ?? message.id}>
+                  {startsDay ? <DaySeparator label={formatCommentDay(message.createdAt, now)} /> : null}
                   {showUnreadDivider ? <UnreadDivider /> : null}
                   {editingId === message.id ? (
                     <li className="flex min-w-0 flex-col gap-2 self-stretch" data-testid="comment-edit">
@@ -520,6 +545,9 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
                     <CommentBubble
                       message={message}
                       showAuthor={showAuthor}
+                      endsGroup={endsGroup}
+                      // The athlete's other side is always their coach (named in the header); a coach sees who wrote.
+                      showName={!isAthlete && showAuthor}
                       now={now}
                       onRetry={() => retry(message)}
                       onDiscard={() => {
@@ -537,7 +565,7 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
           )}
 
           <form
-            className="flex min-w-0 flex-col gap-2"
+            className={cn('flex min-w-0 flex-col gap-2', fullScreen && 'shrink-0')}
             onSubmit={(event) => {
               event.preventDefault();
               submit();
@@ -571,7 +599,7 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
               {!isAthlete ? (
                 <button
                   type="button"
-                  className="g-btn h-11 w-11 shrink-0 justify-center p-0"
+                  className="g-btn h-12 w-12 shrink-0 justify-center rounded-full p-0"
                   onClick={() => setCaptureOpen(true)}
                   disabled={atCap}
                   aria-label={t("Capture the athlete's screen")}
@@ -582,13 +610,18 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
                 </button>
               ) : null}
               <textarea
+                ref={composerRef}
                 id={composerId}
-                rows={2}
+                rows={1}
                 maxLength={COMMENT_MAX}
                 value={draft}
                 onChange={(event) => {
                   setDraft(event.target.value);
                   if (composeError) setComposeError('');
+                  // Grows with the text up to five lines, like a chat composer.
+                  const el = event.currentTarget;
+                  el.style.height = 'auto';
+                  el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
                 }}
                 onKeyDown={(event) => {
                   // Ctrl/Cmd+Enter sends; plain Enter keeps writing (a phone keyboard has no Shift).
@@ -598,22 +631,24 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
                   }
                 }}
                 placeholder={atCap ? t('This conversation is full.') : t('Write a message…')}
-                className="g-input min-h-[52px] min-w-0 flex-1 resize-y"
+                className="g-input g-composer-input min-h-12 min-w-0 flex-1 resize-none"
                 disabled={atCap}
               />
               <button
                 type="submit"
-                className="g-btn g-btn-accent h-11 w-11 shrink-0 justify-center p-0"
+                className="g-send-btn grid h-12 w-12 shrink-0 place-items-center rounded-full border-0 p-0"
                 disabled={atCap || !canSendComment(draft, Boolean(attachment))}
                 aria-label={t('Send')}
               >
-                <Send aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" />
+                <Send aria-hidden="true" className="h-5 w-5 rtl:-scale-x-100" />
               </button>
             </div>
-            <div className="flex min-w-0 items-center justify-between gap-3">
-              {composeError ? <p role="alert" className="g-small m-0 text-missed">{composeError}</p> : <span />}
-              {nearLimit ? <span className="g-small g-muted shrink-0">{draft.length}/{COMMENT_MAX}</span> : null}
-            </div>
+            {composeError || nearLimit ? (
+              <div className="flex min-w-0 items-center justify-between gap-3">
+                {composeError ? <p role="alert" className="g-small m-0 text-missed">{composeError}</p> : <span />}
+                {nearLimit ? <span className="g-small g-muted shrink-0">{draft.length}/{COMMENT_MAX}</span> : null}
+              </div>
+            ) : null}
           </form>
           {!isAthlete ? (
             <AthleteScreenCapture

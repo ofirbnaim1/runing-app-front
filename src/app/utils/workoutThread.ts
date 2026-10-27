@@ -112,6 +112,26 @@ export function formatCommentTime(iso: string, now: Date): string {
   return `${date} ${clock}`;
 }
 
+/** The clock time inside a bubble ("08:52"); the day separator above carries the date. */
+export function formatCommentClock(iso: string): string {
+  const time = toTime(iso);
+  if (time === null) return '';
+  return new Intl.DateTimeFormat(getLocale() === 'he-IL' ? 'he-IL' : 'en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }).format(time);
+}
+
+/** The day separator between messages: "Today", "Yesterday", a weekday this week, then a date. */
+export function formatCommentDay(iso: string, now: Date): string {
+  const time = toTime(iso);
+  if (time === null) return '';
+  const days = Math.round((dayStart(now.getTime()) - dayStart(time)) / 86400000);
+  if (days === 0) return t('Today');
+  if (days === 1) return t('Yesterday');
+  const locale = getLocale();
+  if (days > 1 && days < 7) return new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(time);
+  const sameYear = new Date(time).getFullYear() === now.getFullYear();
+  return new Intl.DateTimeFormat(locale, sameYear ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long', year: 'numeric' }).format(time);
+}
+
 /** Full date and time for the tooltip / screen readers. */
 export function formatCommentFullTime(iso: string): string {
   const time = toTime(iso);
@@ -125,6 +145,10 @@ export type ThreadRow = {
   showAuthor: boolean;
   /** This is the first unread message from the other side: draw the "New" divider above it. */
   showUnreadDivider: boolean;
+  /** The first message of its calendar day: draw the day separator ("Today") above it. */
+  startsDay: boolean;
+  /** The last message of its group: the bubble carries the tail. */
+  endsGroup: boolean;
 };
 
 /**
@@ -138,11 +162,28 @@ export function buildThreadRows(messages: readonly ThreadMessage[], unreadCount:
     firstUnreadId = others[Math.max(0, others.length - unreadCount)]?.id ?? null;
   }
 
+  const continues = (previous: ThreadMessage | undefined, message: ThreadMessage) => {
+    if (!previous) return false;
+    const gap = (toTime(message.createdAt) ?? 0) - (toTime(previous.createdAt) ?? 0);
+    return previous.isMine === message.isMine && previous.authorRole === message.authorRole && gap < GROUP_GAP_MS;
+  };
+  const dayOf = (message: ThreadMessage | undefined) => {
+    const time = message ? toTime(message.createdAt) : null;
+    return time === null ? null : dayStart(time);
+  };
+
   return messages.map((message, index) => {
     const previous = messages[index - 1];
-    const gap = previous ? (toTime(message.createdAt) ?? 0) - (toTime(previous.createdAt) ?? 0) : Infinity;
-    const sameAuthor = Boolean(previous) && previous.isMine === message.isMine && previous.authorRole === message.authorRole && gap < GROUP_GAP_MS;
-    return { message, showAuthor: !sameAuthor, showUnreadDivider: firstUnreadId !== null && message.id === firstUnreadId };
+    const next = messages[index + 1];
+    const startsDay = !previous || dayOf(previous) !== dayOf(message);
+    const nextStartsDay = !next || dayOf(next) !== dayOf(message);
+    return {
+      message,
+      showAuthor: startsDay || !continues(previous, message),
+      showUnreadDivider: firstUnreadId !== null && message.id === firstUnreadId,
+      startsDay,
+      endsGroup: nextStartsDay || !continues(message, next as ThreadMessage),
+    };
   });
 }
 

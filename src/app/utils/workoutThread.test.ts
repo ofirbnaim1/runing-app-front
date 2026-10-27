@@ -12,6 +12,8 @@ import {
   discardOptimistic,
   editMinutesLeft,
   failOptimistic,
+  formatCommentClock,
+  formatCommentDay,
   formatCommentTime,
   makeOptimisticMessage,
   mergeServerComments,
@@ -97,6 +99,22 @@ test('rows group one author and place the unread divider before the first unread
   // A long gap starts a new header even for the same author.
   const gap = buildThreadRows([comment('a', '2026-10-15T09:00:00Z'), comment('b', '2026-10-15T09:30:00Z')], 0);
   assert.deepEqual(gap.map((row) => row.showAuthor), [true, true]);
+  // Only the last bubble of a group carries the tail; a new day starts a separator and a new group.
+  assert.deepEqual(rows.map((row) => row.endsGroup), [false, true, false, true, true]);
+  assert.deepEqual(rows.map((row) => row.startsDay), [true, false, false, false, false]);
+  const days = buildThreadRows([comment('a', '2026-10-14T12:00:00Z'), comment('b', '2026-10-15T09:00:00Z')], 0);
+  assert.deepEqual(days.map((row) => row.startsDay), [true, true]);
+});
+
+test('day separators and the clock inside a bubble', () => {
+  setLang('en');
+  assert.equal(formatCommentDay('2026-10-15T09:00:00Z', NOW), 'Today');
+  assert.equal(formatCommentDay('2026-10-14T09:00:00Z', NOW), 'Yesterday');
+  assert.match(formatCommentDay('2026-10-12T09:00:00Z', NOW), /^[A-Z][a-z]+day$/);
+  assert.match(formatCommentClock('2026-10-15T09:05:00Z'), /^\d{2}:\d{2}$/);
+  setLang('he');
+  assert.equal(formatCommentDay('2026-10-15T09:00:00Z', NOW), 'היום');
+  assert.equal(formatCommentDay('2026-10-14T09:00:00Z', NOW), 'אתמול');
 });
 
 test('relative time reads naturally in English and Hebrew', () => {
