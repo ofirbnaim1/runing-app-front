@@ -87,7 +87,7 @@ test('every chapter gets a name and a length; the longest set is the main set an
   assert.equal(chapters[2].weight, 3000);
   assert.deepEqual([chapters[0].label, chapters[0].detail], ['Warmup', '20′']);
   // A set with rests: the running steps as the formula, the rests on the second line.
-  assert.deepEqual([chapters[1].label, chapters[1].detail], ['2 × 27″', 'Rests 35″']);
+  assert.deepEqual([chapters[1].label, chapters[1].detail], ['2 × 27″ strides', 'Rests 35″']);
   assert.deepEqual([chapters[3].label, chapters[3].detail], ['Cooldown', '20′']);
   // The ruler lines up with the chart: chapter weights add up to the items' weights.
   const segments = buildStructureSegments(fartlek);

@@ -29,7 +29,7 @@ import { PageBackNavigation } from '../components/PageBackNavigation';
 import { PlanningNotice, WorkoutStructureBar } from '../components/planning/WorkoutStructureBar';
 import { ScheduledStepList } from '../components/planning/ScheduledStepList';
 import { WatchStateChip } from '../components/planning/WatchStateChip';
-import { resolveWatchState } from '../components/planning/scheduled-step-rows';
+import { findMainPartPace, resolveWatchState } from '../components/planning/scheduled-step-rows';
 import { buildStructureSegments, summarizeIntensityShares, type StepIntensity } from '../components/planning/builder-structure';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { formatAppDate, formatDistanceValue, formatDuration, formatPace, formatPaceClock } from '../utils/formatters';
@@ -182,7 +182,9 @@ export function ScheduledWorkoutDetails() {
   // The step lit in both the chart and the step timeline (tap either one).
   const [linkedStep, setLinkedStep] = useState<string | null>(null);
   const shares = useMemo(() => summarizeIntensityShares(steps, PROFILE_OPTIONS), [steps]);
-  const mainPace = useMemo(() => findMainTargetPace(steps), [steps]);
+  // Quality workouts only: the average pace of the whole main part, rests left out.
+  const mainPace = useMemo(() => findMainPartPace(steps), [steps]);
+  const easyPace = useMemo(() => findMainTargetPace(steps)?.easyPaceSecondsPerKm ?? null, [steps]);
   const stepCount = useMemo(() => countExpandedSteps(steps), [steps]);
 
   const applyLinkResponse = (response: AssignedWorkout) => {
@@ -273,6 +275,8 @@ export function ScheduledWorkoutDetails() {
   // The watch chip at the top says not sent / sent / on watch; the card stays only when there is something to explain or fix.
   const watchState = resolveWatchState(workout);
   const showDeliveryCard = Boolean(delivery) && delivery?.state !== 'sent';
+  // The ring's arc: the main part's running time as a share of the whole session.
+  const mainShare = mainPace && durationSeconds && durationSeconds > 0 ? Math.min(100, Math.round((mainPace.seconds / durationSeconds) * 100)) : 0;
 
   const openLinkedRun = () => {
     if (!linkedActivityId) return;
@@ -334,17 +338,17 @@ export function ScheduledWorkoutDetails() {
       <div className="grid min-w-0 grid-cols-1 g-page-stack lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start">
         <div className="flex min-w-0 flex-col g-page-stack lg:order-1">
           <GlassCard as="section" aria-labelledby="main-target-title" className="flex min-w-0 flex-col g-card-stack" data-testid="scheduled-summary">
-            <h2 className="g-label m-0" id="main-target-title">{t('Main target pace')}</h2>
+            <h2 className="g-label m-0" id="main-target-title">{mainPace ? t('Main part average pace') : t('About the run')}</h2>
             <div className="flex min-w-0 items-center gap-4">
               {mainPace ? (
                 <Ring
-                  value={mainPace.workSharePercent}
+                  value={mainShare}
                   size={112}
                   strokeWidth={7}
                   tone="partial"
                   label={formatPaceClock(mainPace.paceSecondsPerKm)}
                   sub={[mainPace.label, t('/km')].filter(Boolean).join(' · ')}
-                  ariaLabel={t('Main target pace {pace}; {percent} percent of the session at this effort', { pace: `${formatPace(mainPace.paceSecondsPerKm)}${mainPace.label ? `, ${mainPace.label}` : ''}`, percent: mainPace.workSharePercent })}
+                  ariaLabel={t('Main target pace {pace}; {percent} percent of the session at this effort', { pace: `${formatPace(mainPace.paceSecondsPerKm)}${mainPace.label ? `, ${mainPace.label}` : ''}`, percent: mainShare })}
                 />
               ) : null}
               <dl className="m-0 flex min-w-0 max-w-[18rem] flex-1 flex-col divide-y divide-[var(--g-hair)]">
@@ -362,14 +366,11 @@ export function ScheduledWorkoutDetails() {
                 </div>
               </dl>
             </div>
-            {mainPace ? (
+            {easyPace ? (
               <div className="flex flex-wrap gap-2">
-                {mainPace.easyPaceSecondsPerKm ? <ToneBadge tone="planned" plain>{t('Easy {pace}', { pace: formatPace(mainPace.easyPaceSecondsPerKm) })}</ToneBadge> : null}
-                <ToneBadge tone="partial" plain>{t('Rep {pace}', { pace: formatPace(mainPace.paceSecondsPerKm) })}</ToneBadge>
+                <ToneBadge tone="planned" plain>{t('Easy {pace}', { pace: formatPace(easyPace) })}</ToneBadge>
               </div>
-            ) : (
-              <p className="g-small g-muted m-0">{t('This workout has no paced main set.')}</p>
-            )}
+            ) : null}
             {shares.length > 0 ? (
               <div className="flex min-w-0 flex-col gap-1.5" data-testid="intensity-shares">
                 <div className="flex h-1.5 w-full overflow-hidden rounded-full" role="img" aria-label={t('Share of the session by intensity')}>
@@ -411,7 +412,6 @@ export function ScheduledWorkoutDetails() {
                   onLinkChange={setLinkedStep}
                   ariaLabel={t('Structure: {steps}', { steps: segments.map((segment) => segment.label).join(', ') })}
                 />
-                <p className="g-small g-muted m-0">{t('Hover or tap a block to see its details.')}</p>
               </>
             ) : null}
 

@@ -61,7 +61,7 @@ export function ScheduledStepList({ steps, className, activeKey = null, onSelect
           {chapter.estimate ? <p className="g-step-estimate" data-testid="main-estimate">{t('Estimated distance and pace:')} <bdi>{chapter.estimate}</bdi></p> : null}
         </section>
       ))}
-      {chapters.some((chapter) => chapter.repeatCount) ? <p className="g-small g-muted m-0">{t('Pace per kilometre. Tap a line to find it in the chart.')}</p> : null}
+      {chapters.length > 0 ? <p className="g-small g-muted m-0">{t('Pace per kilometre. Tap a block in the chart or a line to see its details.')}</p> : null}
     </div>
   );
 }
