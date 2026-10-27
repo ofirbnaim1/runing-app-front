@@ -301,6 +301,7 @@ export function ScheduledWorkoutDetails() {
             allowedOrigins={BACK_ORIGINS}
           />
         )}
+        oneLineTitle
         title={workout.name}
         subtitle={subtitle}
         actions={(

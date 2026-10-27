@@ -16,6 +16,8 @@ export type PageHeaderProps = {
   leading?: ReactNode;
   className?: string;
   titleId?: string;
+  /** Workout names: the title stays on one line, the font shrinks to fit instead of wrapping. */
+  oneLineTitle?: boolean;
 };
 
 /**
@@ -24,7 +26,7 @@ export type PageHeaderProps = {
  * already carries the title, so the large one is kept for screen readers only (CSS, html[data-coach-bar]).
  * Desktop (1024px+) keeps the large title in the page.
  */
-export function PageHeader({ title, subtitle, eyebrow, actions, leading, className, titleId }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, eyebrow, actions, leading, className, titleId, oneLineTitle = false }: PageHeaderProps) {
   const titleRef = useRef<HTMLHeadingElement | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [text, setText] = useState('');
@@ -54,9 +56,9 @@ export function PageHeader({ title, subtitle, eyebrow, actions, leading, classNa
     <header className={cn('flex min-w-0 flex-col', leading ? 'gap-1' : 'gap-3', className)} data-glass="page-header">
       {leading}
       <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className={cn('flex min-w-0 flex-col gap-1', oneLineTitle && 'w-full')}>
           {eyebrow ? <FitOneLine className="g-label">{eyebrow}</FitOneLine> : null}
-          <h1 ref={titleRef} className="g-h1 g-page-title break-words" id={titleId}>{title}</h1>
+          <h1 ref={titleRef} className={cn('g-h1 g-page-title', !oneLineTitle && 'break-words')} id={titleId}>{oneLineTitle ? <FitOneLine>{title}</FitOneLine> : title}</h1>
           {subtitle ? <p className="g-sub g-body m-0">{subtitle}</p> : null}
         </div>
         {actions ? <div className="flex min-w-0 flex-wrap items-center gap-2.5">{actions}</div> : null}
