@@ -114,3 +114,11 @@ test('a day with several workouts has a Hebrew right-aligned heading and one tag
   assert.match(card, /<Flag /);
   assert.match(card, /t\('Workout details'\)/);
 });
+
+test('tapping a calendar day scrolls the days to it, even inside the loaded months', () => {
+  const screen = read('src/app/screens/TrainingCalendar.tsx');
+  assert.match(screen, /setJumpTick\(\(value\) => value \+ 1\)/);
+  assert.match(screen, /\}, \[rows, isList, jumpTick\]\);/);
+  // A re-render mid-glide aims the glide again rather than nudging it short.
+  assert.match(screen, /Date\.now\(\) < lockUntilRef\.current\) window\.scrollTo\(\{ top: window\.scrollY \+ delta, behavior: 'smooth' \}\)/);
+});
