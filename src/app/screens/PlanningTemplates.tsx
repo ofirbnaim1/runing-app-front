@@ -64,6 +64,10 @@ import { LibraryOrganizeSheet } from '../components/planning/LibraryOrganizeShee
 import { planLibraryOrganize, type OrganizeRow } from '../components/planning/library-organize';
 import { buildAssignFlowPath, findPreselectedAthlete, readAssignAthleteId, readAssignDate, readLibraryAction, wantsNewLibraryWorkout } from '../components/planning/assign-athlete-link';
 import { EMPTY_SELECTION, FamilyBrowser, type BrowserSelection } from '../components/planning/FamilyBrowser';
+import { LibraryRailBrowser, type RailDraft } from '../components/planning/LibraryRailBrowser';
+import { describeWorkout } from '../components/planning/workout-description';
+import { stepsToBlocks } from '../components/planning/workout-blocks';
+import { useIsDesktopShell } from '../components/shell/ShellSlots';
 import type { CellChoice } from '../components/planning/FamilyMatrixPane';
 import { useLibraryPrefs } from '../components/coach-board/useLibraryPrefs';
 import { referencePace } from '../components/coach-board/assign-flow';
@@ -115,13 +119,9 @@ const libraryTabOptions = (): ReadonlyArray<SegmentOption<LibraryTab>> => [
 
 type FolderDialogState = { mode: 'create' } | { mode: 'rename'; folder: WorkoutTemplateFolder };
 
-// Families (direction B) are how the Library is browsed; Folders keep moving, renaming and deleting by hand.
-type LibraryView = 'families' | 'folders';
+// The type rail is how the Library is browsed; ?view=families and ?view=folders keep the older views reachable.
+type LibraryView = 'rail' | 'families' | 'folders';
 
-const libraryViewOptions = (): ReadonlyArray<SegmentOption<LibraryView>> => [
-  { value: 'families', label: t('Families') },
-  { value: 'folders', label: t('Folders') },
-];
 
 export function PlanningTemplates() {
   const location = useLocation();
@@ -131,7 +131,11 @@ export function PlanningTemplates() {
   const [tab, setTab] = useState<LibraryTab>(() => (new URLSearchParams(location.search).get('tab') === 'plans' ? 'plans' : 'workouts'));
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
   const [folders, setFolders] = useState<WorkoutTemplateFolder[]>([]);
-  const [view, setView] = useState<LibraryView>(() => (new URLSearchParams(location.search).get('view') === 'folders' ? 'folders' : 'families'));
+  const [view] = useState<LibraryView>(() => {
+    const asked = new URLSearchParams(location.search).get('view');
+    return asked === 'folders' || asked === 'families' ? asked : 'rail';
+  });
+  const phone = !useIsDesktopShell();
   const [browse, setBrowse] = useState<BrowserSelection>(EMPTY_SELECTION);
   const [history, setHistory] = useState<ScheduledHistoryItem[]>([]);
   const [cellBusy, setCellBusy] = useState(false);
@@ -387,6 +391,32 @@ export function PlanningTemplates() {
       return (await createWorkoutTemplateFolder({ clubId, coachEmail, name })).folderId;
     } catch {
       return '';
+    }
+  };
+
+  // The rail's own saves: a changed library workout (or a new one on "Assign") saved under its code, in its type's folder.
+  const saveRailDraft = async (draft: RailDraft, templateId: string | null): Promise<WorkoutTemplate | null> => {
+    setError('');
+    try {
+      const payload = {
+        clubId,
+        coachEmail,
+        name: draft.code,
+        code: draft.code,
+        notes: draft.notes,
+        description: describeWorkout(draft.workoutType, stepsToBlocks(draft.steps)),
+        workoutType: draft.workoutType,
+        folderId: await typeFolderIdFor(draft.workoutType),
+        steps: toPlanSteps(draft.steps),
+      };
+      const saved = templateId
+        ? await updateWorkoutTemplate(templateId, payload)
+        : await createWorkoutTemplate({ ...payload, clientRequestId: createClientId() });
+      await Promise.all([loadTemplates(), loadFolders()]);
+      return saved;
+    } catch (err) {
+      setError(t('Could not create the workout: {message}', { message: toApiError(err).message }));
+      return null;
     }
   };
 
@@ -713,15 +743,6 @@ export function PlanningTemplates() {
         className="g-seg-touch self-start"
       />
 
-      {tab === 'workouts' ? (
-        <SegmentedControl
-          ariaLabel={t('Library view')}
-          value={view}
-          onChange={setView}
-          options={libraryViewOptions()}
-          className="self-start"
-        />
-      ) : null}
 
       {tab === 'plans' ? (
         <TrainingPlansSection
@@ -731,6 +752,20 @@ export function PlanningTemplates() {
           groups={groups}
           onOpenWorkouts={() => setTab('workouts')}
         />
+      ) : view === 'rail' ? (
+        loading && templates.length === 0 ? (
+          <GlassLoadingState label={t('Loading library workouts...')} />
+        ) : (
+          <LibraryRailBrowser
+            templates={templates}
+            folders={folders}
+            phone={phone}
+            onSave={saveRailDraft}
+            onAssign={(template) => navigate(buildAssignFlowPath({ templateId: template.templateId }))}
+            onAssignCell={(cellKey) => navigate(buildAssignFlowPath({ cellKey }))}
+            onEdit={openEdit}
+          />
+        )
       ) : view === 'families' ? (
         loading && templates.length === 0 ? (
           <GlassLoadingState label={t('Loading library workouts...')} />

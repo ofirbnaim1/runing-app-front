@@ -266,6 +266,11 @@ test('easy, long and recovery runs finish with their strides', () => {
   assert.equal(generateWorkoutCode('strides', [repeat(6, [meters(100), meters(100, 'recover')])]), 'STRD·6×(100+100)·1.2KM');
 });
 
+test('strides at the end of the warm-up are never the main block', () => {
+  const warmup = [minutes(20, 'warmup'), repeat(4, [meters(100), minutes(1, 'recover')])];
+  assert.equal(generateWorkoutCode('tempo', [...warmup, paced(minutes(20), 'vdot_threshold'), minutes(10, 'cooldown')]), 'TMPO·20m@T·~11.2KM');
+});
+
 test('liveWorkoutCode moves codes from before the anchor and the merge to the new form', () => {
   const steps = [repeat(3, [paced(minutes(10), 'vdot_threshold'), minutes(2, 'recover')])];
   assert.equal(liveWorkoutCode({ code: 'THRS·3×(10m+2m)', workoutType: 'threshold', steps }), 'TMPO·3×(10m+2m)@T·~8.0KM');

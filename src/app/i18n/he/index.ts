@@ -38,6 +38,7 @@ import { garminHistoryHe } from './garminHistory.ts';
 import { boardStudioHe } from './board-studio.ts';
 import { assignFlowHe } from './assign-flow.ts';
 import { libraryFamiliesHe } from './library-families.ts';
+import { libraryRailHe } from './library-rail.ts';
 import { mobileBoardHe } from './mobile-board.ts';
 
 // One file per area so parallel work never collides. A key may appear in several files
@@ -81,6 +82,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   boardStudio: boardStudioHe,
   assignFlow: assignFlowHe,
   libraryFamilies: libraryFamiliesHe,
+  libraryRail: libraryRailHe,
   mobileBoard: mobileBoardHe,
   workoutDescription: workoutDescriptionHe,
 };

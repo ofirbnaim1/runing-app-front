@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { buildRail, filedPlace, narrowRail, repChoices, searchRail } from './library-rail-model.ts';
+import { catalogCell } from './workout-catalog.ts';
+import { formsOfType } from './workout-catalog-forms.ts';
+
+const form = formsOfType('intervals').find((one) => one.group === 'd1000')!;
+const cell = catalogCell(form);
+const saved = { templateId: 't1', name: cell.code, code: cell.code, workoutType: 'intervals', steps: cell.steps, updatedAt: '2026-10-27', folderId: '' };
+const old = { templateId: 't2', name: 'old', code: 'X', workoutType: 'intervals', steps: cell.steps, folderId: 'arch' };
+const folders = [{ folderId: 'arch', name: 'ארכיון · מבנה ישן' }];
+
+test('saved workouts are filed by their main block; the shape they match is not offered again', () => {
+  const rail = buildRail([saved, old] as never, folders);
+  const intervals = rail.find((one) => one.type === 'intervals')!;
+  assert.equal(intervals.savedCount, 1);
+  const group = intervals.groups.find((one) => one.id === 'd1000')!;
+  assert.equal(group.saved[0].template.templateId, 't1');
+  assert.ok(!group.bases.some((base) => base.cell.code === cell.code));
+  assert.deepEqual(intervals.old.map((one) => one.templateId), ['t2']);
+  assert.match(filedPlace(group.saved[0].cls), /›/);
+});
+
+test('search, exact reps and narrowing', () => {
+  const intervals = buildRail([saved] as never).find((one) => one.type === 'intervals')!;
+  assert.ok(repChoices(intervals).some((one) => one.rep === 'd1000'));
+  const only = narrowRail(intervals.groups, { rep: 'd1000' });
+  assert.ok(only.every((group) => [...group.saved, ...group.bases].every((row) => row.cls.rep === 'd1000')));
+  assert.equal(searchRail(intervals, 'zzzz').length, 0);
+});
