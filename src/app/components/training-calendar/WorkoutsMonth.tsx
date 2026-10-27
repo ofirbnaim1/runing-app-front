@@ -237,8 +237,8 @@ type MonthDayListProps = {
 };
 
 /**
- * The selected day under the month: "יום שני, 26 באוקטובר · 2 אימונים" on the right and the day's km on
- * the left, an unavailable span first, its workouts, then "באותו יום רצת" with the runs of the same day.
+ * The selected day under the month: "יום שני, 26 באוקטובר · 2 אימונים" on the right and, for a single
+ * workout, its km on the left; an unavailable span first, its workouts, then "באותו יום רצת" with the runs of the same day.
  */
 export function MonthDayList({ dayKey, day, onOpenPlan, onOpenRun, away = [], onOpenAway }: MonthDayListProps) {
   const { planned, extra } = day ? splitDayEntries(day) : { planned: [], extra: [] };
@@ -253,7 +253,8 @@ export function MonthDayList({ dayKey, day, onOpenPlan, onOpenRun, away = [], on
           <span>{formatDayHeading(dayKey)}{count ? <span className="g-mday-count"> · {count}</span> : null}</span>
           {isToday ? <span className="g-wcard-tag">{t('Today')}</span> : null}
         </h3>
-        {cell && cell.km > 0 ? (
+        {/* One workout: its km beside the date; several: each row carries its own, no day total. */}
+        {cell && cell.km > 0 && (day?.entries.length ?? 0) <= 1 ? (
           <span className="g-mday-km" data-planned={cell.plannedOnly ? 'true' : undefined}>
             <bdi dir="ltr" className="g-num">{cell.plannedOnly ? `~${kmText(cell.km)}` : kmText(cell.km)}</bdi> {t('km')}
           </span>
