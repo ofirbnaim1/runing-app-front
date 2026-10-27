@@ -23,6 +23,7 @@ import { getPlanningSession } from '../planning-session';
 import { isKeySession } from '../components/planning/key-session';
 import { cn } from '../components/ui/utils';
 import { WorkoutThreadSection } from '../components/workouts/WorkoutThreadSection';
+import { WORKOUT_THREAD_ID } from '../components/workouts/WorkoutThread';
 import { useSession } from '../session-provider';
 import { COACH_TODAY_ORIGIN } from '../navigation/backNavigation';
 import { PageBackNavigation } from '../components/PageBackNavigation';
@@ -439,11 +440,12 @@ export function ScheduledWorkoutDetails() {
           ) : null}
 
           {executionStatus !== 'cancelled' ? (
-            <div className="flex min-w-0 flex-col gap-2" data-testid="thread-disclosure">
-              <GlassCard padding="sm" className="min-w-0 lg:hidden">
+            // One card: on a phone its title opens the conversation in place; on a computer it is always open.
+            <GlassCard as="section" id={WORKOUT_THREAD_ID} aria-labelledby="workout-thread-title" className="flex min-w-0 scroll-mt-4 flex-col gap-2" data-testid="thread-disclosure">
+              <h2 className="m-0 min-w-0" id="workout-thread-title">
                 <button
                   type="button"
-                  className="flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-between gap-3 border-0 bg-transparent p-0 text-start text-inherit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--g-accent)]"
+                  className="flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-between gap-3 border-0 bg-transparent p-0 text-start text-inherit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--g-accent)] lg:pointer-events-none lg:min-h-0"
                   aria-expanded={threadOpen}
                   aria-controls="workout-thread-panel"
                   onClick={() => setThreadOpen((open) => !open)}
@@ -455,13 +457,13 @@ export function ScheduledWorkoutDetails() {
                       <span className="g-small shrink-0 rounded-full bg-[var(--g-accent)] px-2 font-semibold text-[var(--g-on-accent)]">{t('{count} new', { count: threadUnread })}</span>
                     ) : null}
                   </span>
-                  <ChevronDown aria-hidden="true" className={cn('h-4 w-4 shrink-0 text-g-muted transition-transform', threadOpen && 'rotate-180')} />
+                  <ChevronDown aria-hidden="true" className={cn('h-4 w-4 shrink-0 text-g-muted transition-transform lg:hidden', threadOpen && 'rotate-180')} />
                 </button>
-              </GlassCard>
-              <div id="workout-thread-panel" className={cn(!threadOpen && 'hidden lg:block')}>
-                <WorkoutThreadSection kind="assignment" id={workout.assignedWorkoutId || assignedWorkoutId || ''} athleteEmail={athleteEmail} onUnreadChange={setThreadUnread} />
+              </h2>
+              <div id="workout-thread-panel" className={cn('min-w-0', !threadOpen && 'hidden lg:block')}>
+                <WorkoutThreadSection embedded kind="assignment" id={workout.assignedWorkoutId || assignedWorkoutId || ''} athleteEmail={athleteEmail} onUnreadChange={setThreadUnread} />
               </div>
-            </div>
+            </GlassCard>
           ) : null}
 
           <GlassCard as="section" aria-labelledby="linked-run-title" className="flex min-w-0 flex-col g-card-stack">
