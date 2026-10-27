@@ -56,6 +56,65 @@ export function localizeAttentionDetail(detail: string | null): string | null {
   return listed.join(', ') + more;
 }
 
+const MAX_LISTED_WORKOUTS = 3;
+
+/** "INT·5×(1.5K+90s)@10K·~12.5KM" without the distance suffix. */
+function shortWorkoutName(name: string): string {
+  return name.replace(/·~?\d+(?:\.\d+)?KM$/i, '').trim();
+}
+
+/** "היום", "אתמול", "מחר", else "יום ב׳". */
+function relativeDay(date: string, now: Date): string {
+  const diff = daysBetween(toLocalIsoDay(now), date);
+  if (diff === 0) return t('Today');
+  if (diff === -1) return t('Yesterday');
+  if (diff === 1) return t('Tomorrow');
+  return dayWord(DAY_KEYS[new Date(`${date}T12:00:00`).getDay()]);
+}
+
+/** "ביום ג׳", but "היום" / "אתמול" / "מחר" as they are. */
+function onDay(date: string, now: Date): string {
+  const diff = daysBetween(toLocalIsoDay(now), date);
+  return diff != null && Math.abs(diff) <= 1 ? relativeDay(date, now) : t('on {day}', { day: relativeDay(date, now) });
+}
+
+function isoDayOrNull(value: unknown): string | null {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim()) ? value.trim() : null;
+}
+
+/**
+ * The line under the reason tag, from the server's structured workouts: when + which workout, never the
+ * tag again ("אתמול · INT·5×(1.5K+90s)@10K"). One workout per line. Null when the server sent none
+ * (an older backend), so the English detail is localized instead.
+ */
+export function describeAttentionWorkouts(reason: string, item: Pick<CoachAttentionItem, 'workouts' | 'note' | 'count'>, now: Date = new Date()): string | null {
+  const workouts = (Array.isArray(item.workouts) ? item.workouts : [])
+    .filter((workout) => workout && textOrNull(workout.name))
+    .map((workout) => ({ date: isoDayOrNull(workout.date), name: shortWorkoutName(workout.name.trim()) }));
+  if (reason === 'pain_reported') {
+    const note = textOrNull(item.note);
+    if (note) return note;
+    const run = workouts[0];
+    if (!run) return null;
+    return run.date ? `${t('After the run of {day}', { day: relativeDay(run.date, now) })} · ${run.name}` : run.name;
+  }
+  if (workouts.length === 0) return null;
+  if (reason === 'workout_to_review') {
+    const latest = workouts.reduce((last, workout) => ((workout.date ?? '') >= (last.date ?? '') ? workout : last));
+    const count = typeof item.count === 'number' && item.count > 0 ? item.count : workouts.length;
+    if (count > 1 && latest.date) return `${t('{count} runs · the latest {day}', { count, day: onDay(latest.date, now) })}\n${latest.name}`;
+    return latest.date ? `${relativeDay(latest.date, now)} · ${latest.name}` : latest.name;
+  }
+  const when = (date: string) => {
+    if (reason !== 'delivery_failed') return relativeDay(date, now);
+    const past = (daysBetween(toLocalIsoDay(now), date) ?? 0) < 0;
+    return t(past ? 'Was planned for {day}' : 'Planned for {day}', { day: relativeDay(date, now) });
+  };
+  const lines = workouts.slice(0, MAX_LISTED_WORKOUTS).map((workout) => (workout.date ? `${when(workout.date)} · ${workout.name}` : workout.name));
+  if (workouts.length > MAX_LISTED_WORKOUTS) lines.push(t('+{count} more', { count: workouts.length - MAX_LISTED_WORKOUTS }));
+  return lines.join('\n');
+}
+
 /** One reason of one athlete, normalised. */
 export type AttentionEntry = {
   reason: string;
@@ -90,7 +149,7 @@ function textOrNull(value: unknown): string | null {
  * reason only in `reasons` is open and one only in `handledReasons` is handled, so an older
  * backend (no items) still gives a list.
  */
-export function readAttentionEntries(source: AttentionSource | null | undefined): AttentionEntry[] {
+export function readAttentionEntries(source: AttentionSource | null | undefined, now: Date = new Date()): AttentionEntry[] {
   const entries: AttentionEntry[] = [];
   const seen = new Set<string>();
   const add = (entry: AttentionEntry) => {
@@ -104,10 +163,11 @@ export function readAttentionEntries(source: AttentionSource | null | undefined)
     const workoutId = textOrNull(item.workoutId);
     const activityId = textOrNull(item.activityId);
     const threadKey = textOrNull(item.threadKey);
+    const reason = normalizeKey(item.reason);
     add({
-      reason: normalizeKey(item.reason),
+      reason,
       occurredAt: textOrNull(item.occurredAt),
-      detail: localizeAttentionDetail(textOrNull(item.detail)),
+      detail: describeAttentionWorkouts(reason, item, now) ?? localizeAttentionDetail(textOrNull(item.detail)),
       handled: item.handled === true,
       // Only "workout to review" carries one: the latest workout waiting for the coach.
       ...(workoutId ? { workoutId } : {}),
@@ -196,12 +256,12 @@ export function compareInboxRows(left: InboxRow, right: InboxRow): number {
 }
 
 /** Every row (open and handled), sorted. `overrides` replaces the server's handled flag per row. */
-export function buildInboxRows(athletes: ReadonlyArray<InboxAthlete> | null | undefined, overrides: HandledOverrides = {}): InboxRow[] {
+export function buildInboxRows(athletes: ReadonlyArray<InboxAthlete> | null | undefined, overrides: HandledOverrides = {}, now: Date = new Date()): InboxRow[] {
   const rows: InboxRow[] = [];
   (athletes ?? []).forEach((athlete) => {
     if (!athlete?.athleteId) return;
     const name = athlete.displayName?.trim() || t('Athlete');
-    readAttentionEntries(athlete).forEach((entry) => {
+    readAttentionEntries(athlete, now).forEach((entry) => {
       const key = inboxKey(athlete.athleteId, entry.reason);
       rows.push({
         key,

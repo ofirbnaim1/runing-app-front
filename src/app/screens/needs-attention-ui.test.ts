@@ -12,7 +12,7 @@ test('the hub inbox lists every reason by urgency, each with its action and link
   const inbox = read('src/app/components/coach/CoachTodayInbox.tsx');
   assert.match(hub, /<CoachTodayInbox\s+needsAttention=\{data\.needsAttention\}/);
   // Rows (athlete × reason) are built and sorted by utils/coachInbox, on top of utils/needsAttention.
-  assert.match(inbox, /buildInboxRows\(needsAttention \?\? \[\], overrides\)/);
+  assert.match(inbox, /buildInboxRows\(needsAttention \?\? \[\], overrides, now\)/);
   assert.match(inbox, /\{row\.info\.action\}/);
   assert.match(inbox, /to=\{row\.link\.to\}/);
   // The old ad-hoc labels ("% compliance") are gone.

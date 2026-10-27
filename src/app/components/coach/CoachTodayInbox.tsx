@@ -166,7 +166,7 @@ export function CoachTodayInbox({
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const now = useMemo(() => fixedNow ?? new Date(), [fixedNow, needsAttention, overrides]);
-  const rows = useMemo(() => buildInboxRows(needsAttention ?? [], overrides), [needsAttention, overrides]);
+  const rows = useMemo(() => buildInboxRows(needsAttention ?? [], overrides, now), [needsAttention, overrides, now]);
   const { open, handled } = useMemo(() => splitInbox(rows), [rows]);
   const groups = useMemo(
     () => groupMorningInbox(open, needsAttention, canMarkHandled ? proposals : [], now),
@@ -374,14 +374,36 @@ export function CoachTodayInbox({
         <div className={rowShell}>
           <GlassAvatar name={card.name} size="sm" />
           <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-1">
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <Link className="t-body min-w-0 truncate text-g-text no-underline hover:underline" to={athleteViewLink(card.athleteId)} state={withBackNavigation({}, back)}>{card.name}</Link>
-              {time && row?.occurredAt ? <time className="g-small g-muted" dateTime={row.occurredAt}>{time}</time> : null}
+            {/* The name row carries the small actions; on a phone the time goes under the name so the full name fits. */}
+            <div className="flex min-w-0 items-start gap-2">
+              <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2">
+                <Link className="t-body min-w-0 truncate text-g-text no-underline hover:underline" to={athleteViewLink(card.athleteId)} state={withBackNavigation({}, back)}>{card.name}</Link>
+                {time && row?.occurredAt ? <time className="g-small g-muted whitespace-nowrap" dateTime={row.occurredAt}>{time}</time> : null}
+              </div>
+              {row ? (
+                <div className="flex shrink-0 items-center gap-1">
+                  <Link
+                    className="g-btn g-btn-sm g-cm-mini"
+                    data-today-action
+                    to={row.link.to}
+                    state={withBackNavigation(row.link.state ?? {}, back)}
+                    title={row.info.action}
+                    aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
+                  >
+                    {getAttentionShortAction(row.reason)}
+                  </Link>
+                  {closable.length ? (
+                    <button type="button" className="g-icon-btn g-cm-mini" data-today-handle onClick={() => markHandled(closable)} title={t('Mark handled')} aria-label={t('Mark handled: {name}, {label}', { name: row.name, label: row.label })}>
+                      <Check aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
             {row ? (
               <>
                 <AttentionReasonBadge reason={row.reason} label={row.label} className="self-start" />
-                {row.detail ? <p className="g-small g-sub m-0 break-words">{row.detail}</p> : null}
+                {row.detail ? <p className="g-small g-sub g-cm-detail m-0 break-words">{row.detail}</p> : null}
               </>
             ) : null}
             {restAttention.length ? (
@@ -390,25 +412,6 @@ export function CoachTodayInbox({
               </div>
             ) : null}
           </div>
-          {row ? (
-            <div className={actionsShell}>
-              <Link
-                className="g-btn g-btn-sm"
-                data-today-action
-                to={row.link.to}
-                state={withBackNavigation(row.link.state ?? {}, back)}
-                title={row.info.action}
-                aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
-              >
-                {getAttentionShortAction(row.reason)}
-              </Link>
-              {closable.length ? (
-                <button type="button" className="g-icon-btn" data-today-handle onClick={() => markHandled(closable)} title={t('Mark handled')} aria-label={t('Mark handled: {name}, {label}', { name: row.name, label: row.label })}>
-                  <Check aria-hidden="true" />
-                </button>
-              ) : null}
-            </div>
-          ) : null}
         </div>
         {first.kind === 'proposal' ? renderProposal(first, true) : null}
         {restProposals.map((item) => renderProposal(item, false))}

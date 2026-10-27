@@ -74,8 +74,28 @@ export const REPLY_URGENT_AFTER_HOURS = 12;
 /** "No run in N days" turns important at this many days. */
 export const NO_RUN_IMPORTANT_DAYS = 10;
 
-/** Facts the severity of a reason depends on: the server's raw detail (English, day names) and the last run. */
-export type SeverityFacts = { rawDetail?: string | null; occurredAt?: string | null; lastRunDate?: string | null };
+/**
+ * Facts the severity of a reason depends on: the workouts' dates (newer servers), else the server's raw
+ * detail (English, day names), and the last run.
+ */
+export type SeverityFacts = {
+  rawDetail?: string | null;
+  workoutDates?: ReadonlyArray<string | null | undefined> | null;
+  occurredAt?: string | null;
+  lastRunDate?: string | null;
+};
+
+/** Days from today of each listed workout (0 = today), from the dates when sent, else from the English day names. */
+function workoutDayOffsets(facts: SeverityFacts, now: Date): { has: (offset: number) => boolean } {
+  const dates = (facts.workoutDates ?? []).filter((date): date is string => typeof date === 'string' && date.length >= 10);
+  if (dates.length > 0) {
+    const today = toLocalIsoDay(now);
+    const offsets = new Set(dates.map((date) => daysBetween(today, date.slice(0, 10))));
+    return { has: (offset) => offsets.has(offset) };
+  }
+  const weekdays = listedWeekdays(facts.rawDetail);
+  return { has: (offset) => weekdays.has((now.getDay() + offset + 7) % 7) };
+}
 
 /** The weekdays the server's workout list names ("Sun Easy run, Tue Tempo" → Sun, Tue). */
 function listedWeekdays(rawDetail: string | null | undefined): Set<number> {
@@ -99,15 +119,15 @@ export function getReasonSeverity(reason: string, facts: SeverityFacts = {}, now
     case 'missed_key_session':
       return 'urgent';
     case 'delivery_failed': {
-      const days = listedWeekdays(facts.rawDetail);
-      return days.has(weekday) || days.has((weekday + 1) % 7) ? 'urgent' : 'important';
+      const days = workoutDayOffsets(facts, now);
+      return days.has(0) || days.has(1) ? 'urgent' : 'important';
     }
     case 'new_comment': {
       const at = facts.occurredAt ? Date.parse(facts.occurredAt) : NaN;
       return !Number.isNaN(at) && now.getTime() - at >= REPLY_URGENT_AFTER_HOURS * HOUR ? 'urgent' : 'important';
     }
     case 'away_conflict':
-      return listedWeekdays(facts.rawDetail).has(weekday) ? 'urgent' : 'important';
+      return workoutDayOffsets(facts, now).has(0) ? 'urgent' : 'important';
     case 'workout_to_review':
     case 'race_to_approve':
     case 'missed_workouts':
@@ -186,7 +206,7 @@ export function groupMorningInbox(
   rows.filter((row) => !row.handled).forEach((row) => {
     const source = sources.get(row.athleteId);
     const raw = source?.attentionItems?.find((item) => (item?.reason ?? '').toLowerCase() === row.reason);
-    const severity = getReasonSeverity(row.reason, { rawDetail: raw?.detail, occurredAt: row.occurredAt, lastRunDate: source?.lastRunDate }, now);
+    const severity = getReasonSeverity(row.reason, { rawDetail: raw?.detail, workoutDates: raw?.workouts?.map((workout) => workout?.date), occurredAt: row.occurredAt, lastRunDate: source?.lastRunDate }, now);
     cardFor(row.athleteId, row.name).items.push({ kind: 'attention', key: row.key, severity, row, threadKey: raw?.threadKey?.trim() || null });
   });
   proposals.forEach((proposal) => {
