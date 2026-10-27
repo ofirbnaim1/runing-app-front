@@ -776,7 +776,7 @@ export function AssignFlowReview({
         </ol>
         {description || notes ? (
           <dl className="g-af-notes" data-testid="assign-flow-notes">
-            {description ? <div><dt>{t('Description for the athlete')}</dt><dd>{description}</dd></div> : null}
+            {description ? <div><dt>{t('About this workout')}</dt><dd>{description}</dd></div> : null}
             {notes ? <div><dt>{t('Coach notes')}</dt><dd>{notes}</dd></div> : null}
           </dl>
         ) : null}

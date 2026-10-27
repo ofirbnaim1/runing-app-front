@@ -183,5 +183,4 @@ export const assignFlowHe: Dictionary = {
   'Suggested automatically ✓': 'מוצע אוטומטית ✓',
   '4×100 m · 60s': "4×100 מ' · 60s",
   'Save and continue · athletes': 'שמירה והמשך · ספורטאים',
-  'Description for the athlete': 'תיאור לספורטאי',
 };
