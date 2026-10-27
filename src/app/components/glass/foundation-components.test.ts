@@ -65,11 +65,11 @@ test('foundation components render', async () => {
     assert.match(nav, />Today</);
     assert.doesNotMatch(render(glass.DateNavigator, { label: 'x', onPrev() {}, onNext() {}, onToday() {}, isCurrent: true }), />Today</);
 
-    const bar = render(topBar.CoachTopBar, { name: 'Dana Levi', fallbackTitle: 'Coach', unreadCount: 3 });
+    const bar = render(topBar.CoachTopBar, { name: 'Dana Levi', fallbackTitle: 'Coach' });
     assert.match(bar, /data-variant="coach"/);
-    assert.match(bar, /g-count-badge[^>]*>3</);
     assert.match(bar, />Coach</);
-    assert.doesNotMatch(render(topBar.CoachTopBar, { name: 'Dana', fallbackTitle: 'Coach' }), /g-count-badge/);
+    // Messages have their own button: the top bar is the title and the avatar only.
+    assert.doesNotMatch(bar, /coach-inbox-link|g-count-badge/);
   } finally {
     await server.close();
   }
