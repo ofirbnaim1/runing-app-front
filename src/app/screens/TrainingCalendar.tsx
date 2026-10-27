@@ -7,12 +7,11 @@ import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../ap
 import type { AssignedWorkout } from '../api/planning-contracts';
 import type { CalendarEvent } from '../api/range-events-contracts';
 import { fetchAthleteWorkouts, fetchWorkouts } from '../api/runcompare';
-import { DateNavigator, GlassEmptyState, GlassErrorState, GlassLoadingState, PageHeader, SegmentedControl } from '../components/glass';
+import { GlassEmptyState, GlassErrorState, GlassLoadingState, PageHeader } from '../components/glass';
 import {
   addDays,
   buildCalendarRangeGrid,
   getMonthLabel,
-  getRangeLabel,
   toDayKey,
 } from '../components/training-calendar/calendar-utils';
 import {
@@ -27,22 +26,19 @@ import {
 import { buildRangeWeeks, findDay, findWeekOfDay } from '../components/training-calendar/calendar-week-model';
 import { WeekRings, WeekTimeline } from '../components/training-calendar/WorkoutsWeek';
 import { MonthCalendar, MonthHead, MonthLegend } from '../components/training-calendar/WorkoutsMonth';
+import { PeriodBar, useSwipeStep } from '../components/training-calendar/PeriodBar';
+import { formatWeekLabel } from '../components/training-calendar/period-picker';
 import { Workouts } from './Workouts';
 import type { CalendarViewMode } from '../components/training-calendar/types';
 import { useSession } from '../session-provider';
 import { withBackNavigation } from '../navigation/backNavigation';
-import { t, tk } from '../i18n/i18n.ts';
+import { t } from '../i18n/i18n.ts';
 import { withCurrentSearch } from '../utils/urlState';
 import { useCalendarEvents } from '../components/calendar-events/useCalendarEvents';
 import { eventLastDay, groupEventsByDay } from '../components/calendar-events/calendar-events';
 import { AwayDaysSheet } from '../components/calendar-events/AwayDaysSheet';
 import { GlassCard } from '../components/glass';
 import type { WeekEntry } from '../utils/athleteWeek';
-
-const VIEW_OPTIONS = [
-  { value: 'week', label: tk('Week') },
-  { value: 'month', label: tk('Month') },
-] as const;
 
 type LoadedRange = { planned: AthleteWorkoutListItemDto[]; runs: WorkoutSummaryListItemDto[] };
 
@@ -211,6 +207,8 @@ export function TrainingCalendar() {
   const handlePreviousRange = () => updateUrl({ date: stepCalendarDate(gridMode, selectedDate, -1, todayKey) });
   const handleNextRange = () => updateUrl({ date: stepCalendarDate(gridMode, selectedDate, 1, todayKey) });
   const handleToday = () => updateUrl({ date: todayKey });
+  const handleSwipe = (step: -1 | 1) => (step < 0 ? handlePreviousRange() : handleNextRange());
+  const weekSwipe = useSwipeStep(handleSwipe);
   const handleRetry = () => {
     setError('');
     setReloadToken((value) => value + 1);
@@ -273,28 +271,41 @@ export function TrainingCalendar() {
   }
 
   const monthLabel = getMonthLabel(gridMode === 'month' ? anchorDate : addDays(emptyGrid.rangeStart, 3));
-  const rangeLabel = gridMode === 'week' ? getRangeLabel(emptyGrid.rangeStart, emptyGrid.rangeEnd, 'week') : monthLabel;
-  const isCurrentPeriod = gridMode === 'week'
-    ? todayKey >= rangeStartKey && todayKey <= rangeEndKey
-    : todayKey.slice(0, 7) === toDayKey(anchorDate).slice(0, 7);
+  const rangeLabel = gridMode === 'week' ? formatWeekLabel(rangeStartKey, rangeEndKey, todayKey) : monthLabel;
   const showSummaries = !loading && !error;
+  const periodBar = (
+    <PeriodBar
+      mode={gridMode}
+      label={rangeLabel}
+      selectedDate={selectedDate}
+      todayKey={todayKey}
+      onPick={handleSelectDay}
+      onModeChange={handleViewModeChange}
+    />
+  );
 
   return (
     <div className="g-page-stack flex min-w-0 flex-col px-4 pt-safe pb-8 lg:p-0" data-screen="training-calendar">
-      {/* One row: the title, then week | month, history search and "I won't be available" (the far left in Hebrew). */}
+      {/* One row: the title, then quiet icons (far left in Hebrew): today's date, history search, "I won't be available". */}
       <PageHeader
         title={t('Workouts')}
         actions={(
-          <div className="flex min-w-0 items-center gap-2" data-testid="calendar-controls">
-            <SegmentedControl
-              ariaLabel={t('Calendar view')}
-              options={VIEW_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))}
-              value={viewMode}
-              onChange={handleViewModeChange}
-            />
+          <div className="flex min-w-0 items-center" data-testid="calendar-controls">
+            {!isList ? (
+              <button
+                type="button"
+                className="g-ghost-btn"
+                onClick={handleToday}
+                aria-label={t('Back to today')}
+                title={t('Back to today')}
+                data-testid="today-button"
+              >
+                <span className="g-today-ico g-num" aria-hidden="true">{Number(todayKey.slice(8, 10))}</span>
+              </button>
+            ) : null}
             <button
               type="button"
-              className="g-icon-btn"
+              className="g-ghost-btn"
               onClick={() => handleViewModeChange(isList ? 'month' : 'list')}
               aria-label={t('Search history')}
               aria-pressed={isList}
@@ -305,7 +316,7 @@ export function TrainingCalendar() {
             </button>
             <button
               type="button"
-              className="g-icon-btn g-away-btn"
+              className="g-ghost-btn"
               onClick={() => setAwaySheet('new')}
               aria-label={t("I won't be available")}
               title={t("I won't be available")}
@@ -317,18 +328,8 @@ export function TrainingCalendar() {
         )}
       />
 
-      {/* The week keeps its own navigator; the month carries it in the calendar card's head. */}
-      {viewMode === 'week' ? (
-        <DateNavigator
-          label={rangeLabel}
-          onPrev={handlePreviousRange}
-          onNext={handleNextRange}
-          onToday={handleToday}
-          isCurrent={isCurrentPeriod && selectedDate === todayKey}
-          prevLabel={t('Previous week')}
-          nextLabel={t('Next week')}
-        />
-      ) : null}
+      {/* The week carries the period row on top; the month carries it in the calendar card's head. */}
+      {viewMode === 'week' ? periodBar : null}
 
       <AwayDaysSheet
         open={awaySheet !== null}
@@ -349,7 +350,7 @@ export function TrainingCalendar() {
           {loading ? <GlassLoadingState variant="inline" label={t('Loading your calendar...')} /> : null}
 
           {viewMode === 'week' ? (
-            <div className="flex min-w-0 flex-col gap-[var(--g-space-section)]" data-testid="calendar-week-view">
+            <div className="flex min-w-0 flex-col gap-[var(--g-space-section)]" data-testid="calendar-week-view" {...weekSwipe}>
               {selectedWeek && showSummaries ? (
                 <GlassCard className="min-w-0 p-4 lg:p-[18px]">
                   <WeekRings week={selectedWeek} />
@@ -377,17 +378,13 @@ export function TrainingCalendar() {
                 onOpenPlan={openPlan}
                 onOpenRun={openRun}
                 onOpenAway={setAwaySheet}
-                onSwipe={(step) => (step < 0 ? handlePreviousRange() : handleNextRange())}
+                onSwipe={handleSwipe}
                 head={(
                   <MonthHead
                     weeks={showSummaries ? weeks : []}
                     monthKey={toDayKey(anchorDate)}
                     todayKey={todayKey}
-                    label={monthLabel}
-                    onPrev={handlePreviousRange}
-                    onNext={handleNextRange}
-                    onToday={handleToday}
-                    isCurrent={isCurrentPeriod && selectedDate === todayKey}
+                    nav={periodBar}
                   />
                 )}
                 foot={showSummaries ? <MonthLegend weeks={weeks} monthKey={toDayKey(anchorDate)} todayKey={todayKey} /> : null}
