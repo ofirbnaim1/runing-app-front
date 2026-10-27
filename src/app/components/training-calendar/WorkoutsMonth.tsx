@@ -2,20 +2,18 @@ import type { CSSProperties } from 'react';
 import type { CalendarEvent } from '../../api/range-events-contracts';
 import { t } from '../../i18n/i18n.ts';
 import { formatWeekRange, type AthleteWeek, type WeekDay, type WeekEntry } from '../../utils/athleteWeek.ts';
-import { cn } from '../ui/utils';
 import { awayEventsOn } from '../calendar-events/calendar-events';
 import { AwayDayRow } from './AwayDayRow';
 import { getWeekdayLabels } from './calendar-utils';
-import { kmText } from './calendar-week-model.ts';
+import { formatDayCount, kmText } from './calendar-week-model.ts';
 import { formatDayHeading } from './CalendarDayPanel';
 import { getEntryTitle } from './TrainingCalendarCell';
 import { EntryFacts, StatusNode, nodeLabel } from './WorkoutsWeek';
 import {
-  buildWeekRings,
   getDayKind,
   getMonthDayCell,
+  getMonthDayDots,
   getNodeKind,
-  ringFraction,
   splitDayEntries,
   summarizeMonthPlan,
   type DayKind,
@@ -32,16 +30,7 @@ const KIND_COLOR: Record<DayKind, string> = {
   unplanned: 'var(--g-t-unplanned)',
 };
 
-/** Short name on a day chip; the full name in the month legend. */
-const KIND_SHORT: Record<DayKind, string> = {
-  easy: 'Easy',
-  long: 'Long',
-  intervals: 'Reps',
-  threshold: 'Threshold',
-  race: 'Race',
-  other: 'Other',
-  unplanned: 'Unplanned',
-};
+/** The full type name, in the month legend and a cell's accessible label. */
 const KIND_NAME: Record<DayKind, string> = {
   easy: 'Easy run',
   long: 'Long run',
@@ -99,7 +88,7 @@ export function MonthOverview({ weeks, monthKey, todayKey }: MonthOverviewProps)
   );
 }
 
-type MonthWeekCardsProps = {
+type MonthCalendarProps = {
   weeks: readonly AthleteWeek[];
   monthKey: string;
   selectedDate: string;
@@ -113,78 +102,52 @@ type MonthWeekCardsProps = {
 };
 
 /**
- * The month as one milky card per week: the dates and km against the plan (two lines, so the km never
- * leave the card), and seven days with the workout type as a pastel chip. The chip alone carries the
- * state (solid = run, outline = planned, struck = missed); the km and the circles of a day are in the
- * selected day, which opens inside its week, and in the cell's accessible label.
+ * The month (W2): one milky calendar where a cell holds only the day number and a dot per workout
+ * (solid = run, ring = planned, grey ring = missed), so nothing in a cell is ever cut at 100% zoom.
+ * Under it (beside it on a computer) the selected day's workouts; today is selected by default.
  */
-export function MonthWeekCards({ weeks, monthKey, selectedDate, eventsByDay, loading, onSelectDay, onOpenPlan, onOpenRun, onOpenAway }: MonthWeekCardsProps) {
+export function MonthCalendar({ weeks, monthKey, selectedDate, eventsByDay, loading, onSelectDay, onOpenPlan, onOpenRun, onOpenAway }: MonthCalendarProps) {
   const month = monthKey.slice(0, 7);
   const letters = getWeekdayLabels();
+  const selectedDay = weeks.flatMap((week) => week.days).find((day) => day.dayKey === selectedDate);
   return (
-    <div className="g-wcards" data-testid="month-weeks">
-      {weeks.map((week) => {
-        const rings = buildWeekRings(week);
-        const isCurrent = week.days.some((day) => day.isToday);
-        const selectedDay = week.days.find((day) => day.dayKey === selectedDate);
-        const km = rings.plannedKm > 0
-          ? `${kmText(rings.doneKm)} / ${kmText(rings.plannedKm)}`
-          : rings.unplannedKm > 0 ? kmText(rings.unplannedKm) : '';
-        return (
-          <section
-            key={week.weekStart}
-            className={cn('g-wcard', isCurrent && 'g-wcard-now')}
-            aria-label={formatWeekRange(week.weekStart)}
-            data-testid="month-week"
-          >
-            <header className="g-wcard-head">
-              <div className="g-wcard-row">
-                <h3>
-                  {formatWeekRange(week.weekStart)}
-                  {isCurrent ? <span className="g-wcard-tag">{t('This week')}</span> : null}
-                </h3>
-                {km ? <span className="g-wcard-km"><bdi dir="ltr" className="g-num">{km}</bdi> {t('km')}</span> : null}
-              </div>
-              {rings.plannedKm > 0 ? (
-                <span className="g-wcard-bar" aria-hidden="true">
-                  <i style={{ width: `${ringFraction(rings.doneKm, rings.plannedKm) * 100}%` }} />
-                </span>
-              ) : null}
-            </header>
-            <div className="g-wdays" role="group" aria-label={formatWeekRange(week.weekStart)}>
-              {week.days.map((day) => (
-                <WeekDayCell
-                  key={day.dayKey}
-                  day={day}
-                  letter={letters[day.weekdayIndex] ?? ''}
-                  outside={day.dayKey.slice(0, 7) !== month}
-                  selected={day.dayKey === selectedDate}
-                  race={Boolean(eventsByDay?.[day.dayKey]?.some((event) => event.type === 'race'))}
-                  away={awayEventsOn(eventsByDay?.[day.dayKey]).length > 0}
-                  onSelect={onSelectDay}
-                />
-              ))}
-            </div>
-            {selectedDay && !loading ? (
-              <MonthDayList
-                dayKey={selectedDate}
-                day={selectedDay}
-                away={awayEventsOn(eventsByDay?.[selectedDate])}
-                onOpenPlan={onOpenPlan}
-                onOpenRun={onOpenRun}
-                onOpenAway={onOpenAway}
+    <div className="g-mcal-wrap" data-testid="month-calendar">
+      <div className="g-mcal" role="grid" aria-label={t('Month')}>
+        <div className="g-mcal-row g-mcal-letters" role="row" aria-hidden="true">
+          {letters.map((letter) => <span key={letter}>{letter}</span>)}
+        </div>
+        {weeks.map((week) => (
+          <div key={week.weekStart} className="g-mcal-row" role="row" aria-label={formatWeekRange(week.weekStart)} data-testid="month-week">
+            {week.days.map((day) => (
+              <MonthDayCell
+                key={day.dayKey}
+                day={day}
+                outside={day.dayKey.slice(0, 7) !== month}
+                selected={day.dayKey === selectedDate}
+                race={Boolean(eventsByDay?.[day.dayKey]?.some((event) => event.type === 'race'))}
+                away={awayEventsOn(eventsByDay?.[day.dayKey]).length > 0}
+                onSelect={onSelectDay}
               />
-            ) : null}
-          </section>
-        );
-      })}
+            ))}
+          </div>
+        ))}
+      </div>
+      {selectedDay && !loading ? (
+        <MonthDayList
+          dayKey={selectedDate}
+          day={selectedDay}
+          away={awayEventsOn(eventsByDay?.[selectedDate])}
+          onOpenPlan={onOpenPlan}
+          onOpenRun={onOpenRun}
+          onOpenAway={onOpenAway}
+        />
+      ) : null}
     </div>
   );
 }
 
-function WeekDayCell({ day, letter, outside, selected, race, away, onSelect }: {
+function MonthDayCell({ day, outside, selected, race, away, onSelect }: {
   day: WeekDay;
-  letter: string;
   outside: boolean;
   selected: boolean;
   race: boolean;
@@ -192,6 +155,7 @@ function WeekDayCell({ day, letter, outside, selected, race, away, onSelect }: {
   onSelect: (dayKey: string) => void;
 }) {
   const cell = getMonthDayCell(day);
+  const dots = getMonthDayDots(day);
   const kind: DayKind | null = cell?.kind ?? (race ? 'race' : null);
   const dayNumber = Number(day.dayKey.slice(8, 10));
   const label = [
@@ -199,13 +163,16 @@ function WeekDayCell({ day, letter, outside, selected, race, away, onSelect }: {
     day.isToday ? t('Today') : '',
     away ? t('Unavailable') : '',
     kind ? t(KIND_NAME[kind]) : t('Rest'),
+    formatDayCount(day.entries.length),
     cell && cell.km > 0 ? `${kmText(cell.km)} ${t('km')}` : '',
     cell ? nodeLabel(cell.node) : '',
   ].filter(Boolean).join(', ');
   return (
     <button
       type="button"
-      className={cn('g-wd', day.isToday && 'g-today-card')}
+      role="gridcell"
+      className="g-mc"
+      data-today={day.isToday ? 'true' : undefined}
       data-rest={kind ? undefined : 'true'}
       data-future={!day.isPast && !day.isToday ? 'true' : undefined}
       data-outside={outside ? 'true' : undefined}
@@ -217,20 +184,11 @@ function WeekDayCell({ day, letter, outside, selected, race, away, onSelect }: {
       data-day={day.dayKey}
       onClick={() => onSelect(day.dayKey)}
     >
-      <small aria-hidden="true">{letter}</small>
       <b aria-hidden="true">{dayNumber}</b>
-      {kind ? (
-        <span
-          className="g-wd-chip"
-          data-node={cell?.node ?? 'planned'}
-          style={{ ...kindStyle(kind), '--p': `${Math.round((cell?.share ?? 0) * 100)}%` } as CSSProperties}
-          aria-hidden="true"
-        >
-          {race ? '🏁 ' : ''}{t(KIND_SHORT[kind])}
-        </span>
-      ) : away ? null : (
-        <span className="g-wd-rest" aria-hidden="true">{t('Rest')}</span>
-      )}
+      <span className="g-mc-dots" aria-hidden="true">
+        {dots.map((dot) => <i key={dot.id} data-node={dot.node} style={kindStyle(dot.kind)} />)}
+        {dots.length === 0 && race ? <i data-node="planned" style={kindStyle('race')} /> : null}
+      </span>
     </button>
   );
 }
@@ -245,19 +203,28 @@ type MonthDayListProps = {
 };
 
 /**
- * The selected day inside its week card: an unavailable span first, its workouts, then "באותו יום רצת"
- * with the runs of the same day.
+ * The selected day under the month: "יום שני, 26 באוקטובר · 2 אימונים" on the right and the day's km on
+ * the left, an unavailable span first, its workouts, then "באותו יום רצת" with the runs of the same day.
  */
 export function MonthDayList({ dayKey, day, onOpenPlan, onOpenRun, away = [], onOpenAway }: MonthDayListProps) {
   const { planned, extra } = day ? splitDayEntries(day) : { planned: [], extra: [] };
   const isToday = Boolean(day?.isToday);
+  const cell = day ? getMonthDayCell(day) : null;
+  const count = formatDayCount(day?.entries.length ?? 0);
   const open = (entry: WeekEntry) => (entry.actual ? onOpenRun(entry) : onOpenPlan(entry));
   return (
     <section className="g-mday" aria-labelledby={`month-day-${dayKey}`} data-testid="month-day">
-      <h4 className="g-mday-head" id={`month-day-${dayKey}`}>
-        {formatDayHeading(dayKey)}
-        {isToday ? <span className="g-wcard-tag">{t('Today')}</span> : null}
-      </h4>
+      <div className="g-mday-top">
+        <h3 className="g-mday-head" id={`month-day-${dayKey}`}>
+          <span>{formatDayHeading(dayKey)}{count ? <span className="g-mday-count"> · {count}</span> : null}</span>
+          {isToday ? <span className="g-wcard-tag">{t('Today')}</span> : null}
+        </h3>
+        {cell && cell.km > 0 ? (
+          <span className="g-mday-km" data-planned={cell.plannedOnly ? 'true' : undefined}>
+            <bdi dir="ltr" className="g-num">{cell.plannedOnly ? `~${kmText(cell.km)}` : kmText(cell.km)}</bdi> {t('km')}
+          </span>
+        ) : null}
+      </div>
       {away.map((event) => <AwayDayRow key={event.eventId} event={event} onOpen={onOpenAway} />)}
       {planned.length === 0 && extra.length === 0 && away.length === 0 ? (
         <p className="g-mday-rest">☾ {t('Rest')}</p>

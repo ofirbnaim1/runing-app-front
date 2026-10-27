@@ -116,6 +116,19 @@ export type MonthDayCell = {
   extraRun: boolean;
 };
 
+export type MonthDot = { id: string; kind: DayKind; node: NodeKind };
+
+/**
+ * The dots of a month cell (W2): one per workout of the day, planned workouts first, then the unplanned
+ * runs; at most `max`. The cell itself never shows text, so nothing is cut at 100% zoom.
+ */
+export function getMonthDayDots(day: Pick<WeekDay, 'entries'>, max = 3): MonthDot[] {
+  const { planned, extra } = splitDayEntries(day);
+  return [...planned, ...extra]
+    .slice(0, max)
+    .map((entry) => ({ id: entry.id, kind: getDayKind(entry), node: getNodeKind(entry) }));
+}
+
 /** One day of a month week card: its first live planned workout, else its first run. Null for a rest day. */
 export function getMonthDayCell(day: Pick<WeekDay, 'entries'>): MonthDayCell | null {
   const { planned, extra } = splitDayEntries(day);
