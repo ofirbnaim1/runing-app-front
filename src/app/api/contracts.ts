@@ -1260,6 +1260,8 @@ export interface CoachConversationDto {
   workoutTitle: string | null;
   /** yyyy-MM-dd or null. */
   workoutDate: string | null;
+  /** The executed run: the linked run of a done planned workout, the run itself for an activity thread; null/absent before it is run. */
+  activityId?: string | null;
   lastMessage: CoachConversationLastMessageDto;
   lastActivityAt: string;
   commentCount: number;
