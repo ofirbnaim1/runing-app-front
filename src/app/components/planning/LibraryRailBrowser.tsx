@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { ChevronRight, Plus, Search, X } from 'lucide-react';
 import type { WorkoutStep, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n';
@@ -29,6 +29,10 @@ type Props = {
   onEdit: (template: WorkoutTemplate) => void;
   /** Buttons beside the title (refresh, guide). */
   actions?: ReactNode;
+  /** Phone: the search text from the screen's toolbar (the search and + buttons sit beside the tabs there). */
+  query?: string;
+  /** Phone: filled with "start a new workout", for the toolbar's + button. */
+  newRef?: MutableRefObject<(() => void) | null>;
 };
 
 type Source = { key: string; type: OfferedWorkoutType; title: string; steps: WorkoutStep[]; notes: string; template: WorkoutTemplate | null; base: BaseRow | null; blank: boolean };
@@ -78,12 +82,12 @@ const blankSource = (railType: RailType<WorkoutTemplate> | undefined): Source =>
   return { key: `new:${type}`, type, title: t('New workout'), steps, notes: '', template: null, base: null, blank: true };
 };
 
-export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign, onAssignCell, onEdit, actions }: Props) {
+export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign, onAssignCell, onEdit, actions, query: outerQuery, newRef }: Props) {
   const rail = useMemo(() => buildRail(templates as WorkoutTemplate[], folders), [templates, folders]);
   const [type, setType] = useState<OfferedWorkoutType>('intervals');
   const railType = rail.find((one) => one.type === type) ?? rail[0];
-  const [query, setQuery] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [ownQuery, setQuery] = useState('');
+  const query = outerQuery ?? ownQuery;
   const [pick, setPick] = useState<{ rep?: string; group?: string }>({});
   const [railFolded, setRailFolded] = useState(false);
   const [listFolded, setListFolded] = useState(false);
@@ -123,7 +127,6 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
   const liveCode = source ? (blocks ? blocksCode(source.type, blocks) : source.title) : '';
   const changed = Boolean(source && blocks && liveCode !== startCode);
   const code = source && !changed && !source.blank ? source.title : liveCode;
-  const cls = source ? classifyWorkout(source.type, steps, code) : null;
 
   const save = (): Promise<WorkoutTemplate | null> => {
     if (!source || !blocks) return Promise.resolve(source?.template ?? null);
@@ -182,6 +185,7 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
     open(next);
     if (!phone) { setRailFolded(true); setListFolded(true); }
   };
+  if (newRef) newRef.current = startNew;
 
   const pickType = (next: OfferedWorkoutType) => {
     setType(next);
@@ -215,11 +219,8 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
       <li key={row.key}>
         <button type="button" className="g-rl-row" aria-current={active || undefined} onClick={() => open(sourceOfRow(row))} data-testid="lr-row">
           <span className="g-rl-row-code" dir="ltr">{row.kind === 'saved' ? row.code : row.cell.code}</span>
-          <span className="g-rl-row-sub">
-            {row.kind === 'saved'
-              ? (fresh ? <span className="g-rl-badge is-fresh">{t('Saved just now')}</span> : <span className="g-rl-badge">{t('Saved in the library')}</span>)
-              : t('Build from {title}', { title: row.title })}
-          </span>
+          {row.kind === 'base' ? <span className="g-rl-row-sub">{t('Build from {title}', { title: row.title })}</span>
+            : fresh ? <span className="g-rl-row-sub"><span className="g-rl-badge is-fresh">{t('Saved just now')}</span></span> : null}
         </button>
       </li>
     );
@@ -258,16 +259,11 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
 
   const searchBox = (
     <div className="g-rl-search-row">
-      {phone && !searchOpen ? (
-        <button type="button" className="g-icon-btn" aria-label={t('Search library workouts')} onClick={() => setSearchOpen(true)}><Search aria-hidden="true" /></button>
-      ) : (
-        <label className="g-search min-w-0 flex-1">
-          <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="sr-only">{t('Search library workouts')}</span>
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('Search name, code or description')} className="text-base" autoFocus={phone} />
-          {phone ? <button type="button" className="g-rl-x" aria-label={t('Clear search')} onClick={() => { setQuery(''); setSearchOpen(false); }}><X aria-hidden="true" /></button> : null}
-        </label>
-      )}
+      <label className="g-search min-w-0 flex-1">
+        <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="sr-only">{t('Search library workouts')}</span>
+        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('Search name, code or description')} className="text-base" />
+      </label>
       <button type="button" className="g-btn g-btn-sm g-btn-accent g-rl-new" onClick={startNew} data-testid="library-new-workout">
         <Plus aria-hidden="true" />
         {t('New workout')}
@@ -282,14 +278,6 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
 
   const pane = source ? (
     <div className="g-rl-pane" data-testid="lr-pane">
-      <div className="g-rl-pane-head">
-        <h2 className="g-rl-code" dir="ltr" data-testid="lr-code">{source.blank && !blocks ? source.title : code}</h2>
-        <p className="g-rl-place">
-          {cls ? filedPlace(cls) : ''}
-          {' · '}
-          {source.blank ? t('From scratch') : source.template && !changed ? t('Saved in the library') : t('Template')}
-        </p>
-      </div>
       <StepsStructureBar steps={steps} height={30} />
       {blocks ? (
         <BlockBuilder blocks={blocks} onChange={setBlocks} code={code} />
@@ -300,15 +288,21 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
         </div>
       )}
       {source.notes ? <p className="g-rl-notes">{source.notes}</p> : null}
-      <div className="g-rl-actions">
-        <button type="button" className="g-btn g-btn-accent" onClick={() => void assign()} disabled={busy} data-testid="lr-assign">{t('Assign')}</button>
-        <button type="button" className="g-btn" onClick={() => void edit()} disabled={busy} data-testid="lr-edit">{t('Edit')}</button>
+      {/* Pinned to the bottom: the live code (no Hebrew line under it) and the actions. */}
+      <div className="g-rl-foot" data-testid="lr-foot">
+        <div className="g-rl-pane-head">
+          <h2 className="g-rl-code" dir="ltr" data-testid="lr-code">{source.blank && !blocks ? source.title : code}</h2>
+        </div>
+        {savedNote ? (
+          <p className="g-rl-saved" role="status" data-testid="lr-saved">{t('✓ Saved in the library by itself · {place} · the original is unchanged', { place: savedNote })}</p>
+        ) : changed && !source.blank ? (
+          <p className="g-rl-saved is-wait">{t('Changes are saved in the library by themselves; the original stays as it is.')}</p>
+        ) : null}
+        <div className="g-rl-actions">
+          <button type="button" className="g-btn g-btn-accent" onClick={() => void assign()} disabled={busy} data-testid="lr-assign">{t('Assign')}</button>
+          <button type="button" className="g-btn" onClick={() => void edit()} disabled={busy} data-testid="lr-edit">{t('Edit')}</button>
+        </div>
       </div>
-      {savedNote ? (
-        <p className="g-rl-saved" role="status" data-testid="lr-saved">{t('✓ Saved in the library by itself · {place} · the original is unchanged', { place: savedNote })}</p>
-      ) : changed && !source.blank ? (
-        <p className="g-rl-saved is-wait">{t('Changes are saved in the library by themselves; the original stays as it is.')}</p>
-      ) : null}
     </div>
   ) : (
     <p className="g-small g-muted m-0 p-6">{t('Pick a workout from the list.')}</p>
@@ -323,7 +317,6 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
         </div>
         <div className="g-rl-phone-main">
           {actions}
-          {searchBox}
           {chips.length > 1 ? (
             <div className="g-rl-chips" role="group" aria-label={railType?.type === 'intervals' ? t('Distance or time') : t('Group')}>
               {chips.map((chip) => <button key={chip.id} type="button" className="g-lf-chip" aria-pressed={chip.on} onClick={chip.set}>{chip.label}</button>)}

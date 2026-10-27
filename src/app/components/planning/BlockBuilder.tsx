@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Lock, Minus, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, Lock, Minus, Plus, Trash2 } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
 import { cn } from '../ui/utils';
 import { OtherChip } from './OtherChip';
@@ -303,7 +303,7 @@ export function blockTone(block: WorkoutBlock): string | undefined {
   return target?.kind === 'anchor' ? anchorTone(target.anchor) : 'x';
 }
 
-function BlockEditor({ block, index, count, canMove, onChange, onMove, onRemove }: {
+function BlockEditor({ block, index, count, canMove, onChange, onMove, onRemove, onFold }: {
   block: WorkoutBlock;
   index: number;
   count: number;
@@ -311,6 +311,7 @@ function BlockEditor({ block, index, count, canMove, onChange, onMove, onRemove 
   onChange: (block: WorkoutBlock) => void;
   onMove: (by: -1 | 1) => void;
   onRemove: () => void;
+  onFold: () => void;
 }) {
   return (
     <div className="g-bb-editor" data-anchor={blockTone(block)} data-testid="bb-editor">
@@ -320,6 +321,7 @@ function BlockEditor({ block, index, count, canMove, onChange, onMove, onRemove 
           <button type="button" className="g-lf-icon-btn" aria-label={t('Move up')} disabled={!canMove(-1)} onClick={() => onMove(-1)}><ArrowUp size={14} /></button>
           <button type="button" className="g-lf-icon-btn" aria-label={t('Move down')} disabled={!canMove(1)} onClick={() => onMove(1)}><ArrowDown size={14} /></button>
           <button type="button" className="g-lf-icon-btn" aria-label={t('Remove block')} disabled={count <= 1} onClick={onRemove}><Trash2 size={14} /></button>
+          <button type="button" className="g-lf-icon-btn g-bb-fold" aria-label={t('Collapse')} onClick={onFold} data-testid="bb-fold"><ChevronDown size={14} /></button>
         </span>
       </div>
       <div className="g-bb-fields" key={index}>
@@ -333,7 +335,8 @@ const ADDABLE: ReadonlyArray<BlockKind> = ['work', 'ladder', 'rest', 'warmup', '
 
 export function BlockBuilder({ blocks, onChange, code, duplicateName }: BlockBuilderProps) {
   const [selected, setSelected] = useState(() => Math.max(0, blocks.findIndex((block) => block.kind === 'work' || block.kind === 'ladder')));
-  const open = Math.min(selected, blocks.length - 1);
+  // -1: every block folded.
+  const open = selected < 0 ? -1 : Math.min(selected, blocks.length - 1);
   const steps = blocksToSteps(blocks);
   const garmin = garminStepCount(steps);
   const warnings = blockWarnings(blocks);
@@ -363,6 +366,7 @@ export function BlockBuilder({ blocks, onChange, code, duplicateName }: BlockBui
       onChange={(block) => update(index, block)}
       onMove={(by) => move(index, by)}
       onRemove={() => remove(index)}
+      onFold={() => setSelected(-1)}
     />
   );
 
@@ -372,9 +376,6 @@ export function BlockBuilder({ blocks, onChange, code, duplicateName }: BlockBui
         <span className="g-bb-code" dir="ltr" data-testid="bb-code" title={t('Code from the structure')}>
           <Lock size={13} aria-hidden="true" />
           {code}
-        </span>
-        <span className={cn('g-bb-garmin g-num', garmin > GARMIN_STEP_LIMIT && 'is-over')} data-testid="bb-garmin">
-          {t('Garmin steps')} {garmin}/{GARMIN_STEP_LIMIT}
         </span>
       </div>
       {garmin > GARMIN_STEP_LIMIT ? <p className="g-bb-note is-bad" role="alert">{t("Over Garmin's 50 steps: the watch will not take it. Fewer reps or sets.")}</p> : null}
@@ -386,14 +387,15 @@ export function BlockBuilder({ blocks, onChange, code, duplicateName }: BlockBui
       ) : null}
       {duplicateName ? <p className="g-bb-note" data-testid="bb-duplicate">{t('The same workout is already in the library: {name}', { name: duplicateName })}</p> : null}
 
-      <div className="g-bb-grid">
+      <div className={cn('g-bb-grid', open < 0 && 'is-folded')}>
         <div className="g-bb-col">
           <ol className="g-bb-list">
             {blocks.map((block, index) => (
               <li key={index} className={cn('g-bb-row', index === open && 'is-open')} data-anchor={blockTone(block)}>
-                <button type="button" className="g-bb-row-btn" aria-expanded={index === open} onClick={() => setSelected(index)}>
+                <button type="button" className="g-bb-row-btn" aria-expanded={index === open} onClick={() => setSelected(index === open ? -1 : index)}>
                   <span className="g-bb-row-name">{t(BLOCK_LABELS[block.kind])}</span>
                   <span className="g-bb-row-sum g-num">{blockSummary(block)}</span>
+                  <ChevronDown className="g-bb-row-chev" size={16} aria-hidden="true" />
                 </button>
                 {index === open ? <div className="g-bb-inline">{editor(index)}</div> : null}
               </li>
@@ -408,7 +410,7 @@ export function BlockBuilder({ blocks, onChange, code, duplicateName }: BlockBui
             ))}
           </div>
         </div>
-        {blocks[open] ? <div className="g-bb-side">{editor(open)}</div> : null}
+        {open >= 0 && blocks[open] ? <div className="g-bb-side">{editor(open)}</div> : null}
       </div>
     </section>
   );
