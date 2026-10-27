@@ -43,6 +43,14 @@ export function filedPlace(cls: Pick<WorkoutClass, 'type' | 'group'>): string {
   return group ? `${type} › ${t(group.label)}` : type;
 }
 
+/** The rep length as a number: distances (`d400`) before times (`t90`), shorter first; no single rep last. */
+const repOrder = (rep: string) => (rep ? (rep.startsWith('d') ? 0 : 1) * 1e7 + Number(rep.slice(1)) : 2e7);
+
+/** Library order: fewest repetitions first, then the shorter rep, then the shorter main part. */
+export function compareByReps(a: Pick<WorkoutClass, 'reps' | 'rep' | 'mainKm'>, b: Pick<WorkoutClass, 'reps' | 'rep' | 'mainKm'>): number {
+  return a.reps - b.reps || repOrder(a.rep) - repOrder(b.rep) || a.mainKm - b.mainKm;
+}
+
 /** Every type with its groups; a type with nothing saved and no catalog shape is left out. */
 export function buildRail<T extends RailTemplate>(
   templates: ReadonlyArray<T>,
@@ -62,10 +70,12 @@ export function buildRail<T extends RailTemplate>(
     const row: SavedRow<T> = { kind: 'saved', key: `t:${template.templateId}`, template, cls, code: liveWorkoutCode(template) };
     saved.set(type, [...(saved.get(type) ?? []), row]);
   });
-  const newest = (a: SavedRow<T>, b: SavedRow<T>) => (b.template.updatedAt ?? '').localeCompare(a.template.updatedAt ?? '');
+  // Fewest repetitions on top, the most at the bottom; then the shorter rep, the shorter main part, the newest.
+  const byReps = (a: SavedRow<T>, b: SavedRow<T>) =>
+    compareByReps(a.cls, b.cls) || (b.template.updatedAt ?? '').localeCompare(a.template.updatedAt ?? '');
 
   return RAIL_TYPES.flatMap((type) => {
-    const rows = (saved.get(type) ?? []).sort(newest);
+    const rows = (saved.get(type) ?? []).sort(byReps);
     const codes = new Set(rows.map((row) => row.code));
     const bases: BaseRow[] = formsOfType(type).map((form) => {
       const cell = catalogCell(form);
@@ -75,7 +85,7 @@ export function buildRail<T extends RailTemplate>(
       id: group.id,
       label: t(group.label),
       saved: rows.filter((row) => row.cls.group === group.id),
-      bases: bases.filter((base) => base.form.group === group.id && !codes.has(base.cell.code)),
+      bases: bases.filter((base) => base.form.group === group.id && !codes.has(base.cell.code)).sort((a, b) => compareByReps(a.cls, b.cls)),
     }));
     // A group the tree does not know goes under "Combined".
     const known = new Set(groups.map((group) => group.id));
@@ -111,8 +121,7 @@ export function searchRail<T extends RailTemplate>(railType: RailType<T>, query:
 export function repChoices(railType: RailType): Array<{ rep: string; label: string }> {
   const reps = new Set<string>();
   railType.groups.forEach((group) => [...group.saved, ...group.bases].forEach((row) => { if (row.cls.rep) reps.add(row.cls.rep); }));
-  const order = (rep: string) => (rep.startsWith('d') ? 0 : 1) * 1e7 + Number(rep.slice(1));
-  return [...reps].sort((a, b) => order(a) - order(b)).map((rep) => ({ rep, label: tokenText(rep as never) }));
+  return [...reps].sort((a, b) => repOrder(a) - repOrder(b)).map((rep) => ({ rep, label: tokenText(rep as never) }));
 }
 
 /** The groups narrowed to one rep (interval filter) or one group (other types); '' keeps everything. */

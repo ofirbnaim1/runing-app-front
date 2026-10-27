@@ -312,12 +312,6 @@ export function paceLabelOf(target: string | null | undefined): string | null {
   return anchor ? `${anchor}${paceOffsetOf(target)}` : null;
 }
 
-/** The one pace all the anchored steps share (anchor and adjustment); null when none has one or they disagree. */
-function sharedAnchor(steps: ReadonlyArray<WorkoutStep>): string | null {
-  const labels = new Set(steps.map((step) => paceLabelOf(step.plannedNotes)).filter((label): label is string => label !== null));
-  return labels.size === 1 ? [...labels][0] : null;
-}
-
 function formatWork(step: WorkoutStep): string {
   const meters = stepMeters(step);
   if (meters > 0) return `${formatCodeDistance(meters)}${stepSuffix(step)}`;
@@ -343,9 +337,6 @@ function recoveryStyleOf(type: WorkoutTypeValue): RecoveryStyle {
   return 'plus';
 }
 
-/** A running recovery at its own pace (a float, 1K@M): the repetition then names every step's pace. */
-const pacedRecovery = (step: WorkoutStep) => isRecovery(step) && paceLabelOf(step.plannedNotes) !== null;
-
 function formatRepetition(measured: ReadonlyArray<WorkoutStep>, style: RecoveryStyle, paced = false): string {
   let text = '';
   measured.forEach((step, index) => {
@@ -359,7 +350,7 @@ function formatRepetition(measured: ReadonlyArray<WorkoutStep>, style: RecoveryS
   return measured.length === 1 ? text : `(${text})`;
 }
 
-type MainSet = { count: number; work: string; anchor: string | null };
+type MainSet = { count: number; work: string };
 
 // The main set is the repeat block with the most work in it; a repeat of a repeat multiplies the counts.
 // Its label lists every measured step of one repetition, recovery included: 5×(1.5K+90s).
@@ -376,9 +367,9 @@ function findMainSet(steps: ReadonlyArray<WorkoutStep>, style: RecoveryStyle, ou
     if (!candidate && workLeaves.length > 0) {
       const totals: Totals = { seconds: 0, meters: 0, timeLeaves: 0, distanceLeaves: 0 };
       addTotals(workLeaves, count, totals);
-      const paced = measured.some(pacedRecovery);
-      const work = formatRepetition(measured, style, paced);
-      candidate = { set: { count, work, anchor: paced ? null : sharedAnchor(workLeaves) }, weight: totals.seconds + totals.meters / 3 };
+      // Every pace sits inside the brackets, right after its distance or time: 10×(800@M+60sW), never 10×(800+60sW)@M.
+      const work = formatRepetition(measured, style, true);
+      candidate = { set: { count, work }, weight: totals.seconds + totals.meters / 3 };
     }
     if (candidate && (!best || candidate.weight > best.weight)) best = candidate;
   }
@@ -416,7 +407,7 @@ function sizeOf(steps: ReadonlyArray<WorkoutStep>): BlockSize | null {
 
 // Without a repeat block the main block is the running between the warm-up and the cool-down (all of it when
 // there is nothing else), shown as its total distance, or its total time when most of it is timed. Segments at
-// different paces are chained with ›: easy stays bare (18K›6K@M); a progression names every pace (6K E›3K T›2K@10K).
+// different paces are chained with ›: easy stays bare (18K›6K@M); a progression names every pace (6K@E›3K@T›2K@10K).
 function mainBlockOfPlainRun(steps: ReadonlyArray<WorkoutStep>, type: WorkoutTypeValue): (BlockSize & { chained: boolean }) | null {
   const leaves = steps.filter((step) => !isRepeat(step) && (stepSeconds(step) > 0 || stepMeters(step) > 0));
   const core = leaves.filter((step) => !isWarmupOrCooldown(step) && !isRecovery(step));
@@ -442,7 +433,7 @@ function mainBlockOfPlainRun(steps: ReadonlyArray<WorkoutStep>, type: WorkoutTyp
       const size = sizeOf(segment.steps)?.text ?? '';
       const anchor = segment.anchor ?? (named ? 'E' : null);
       if (!anchor || (anchor === 'E' && !named)) return size;
-      return named && index < segments.length - 1 ? `${size} ${anchor}` : `${size}@${anchor}`;
+      return `${size}@${anchor}`;
     })
     .join('›');
   return { ...whole, text, chained: true };
@@ -561,8 +552,7 @@ export function generateWorkoutCode(
   let block: string | null = null;
   let repeatsTotal = false;
   if (main) {
-    const anchor = main.set.anchor && main.set.anchor !== 'E' ? `@${main.set.anchor}` : '';
-    block = `${main.set.count}×${main.set.work}${anchor}`;
+    block = `${main.set.count}×${main.set.work}`;
   } else {
     const plain = mainBlockOfPlainRun(body, codeType);
     if (plain) {
@@ -608,6 +598,8 @@ export function liveWorkoutCode(workout: {
     normalizeCodeText(code)
       .replace(/^(thrs|mpce|half)\b/, 'tmpo')
       .replace(/@[a-z0-9]+(?:[+-]\d+s|\d+%)?/g, '')
+      // Progressions from before "@ before every pace": 6K E›3K T›2K@10K.
+      .replace(/(\d[km]?) [a-z0-9]+(?=›)/g, '$1')
       .split(' ')
       .filter((part) => part && !/^~?\d+(\.\d)?km$/.test(part))
       .join(' ');

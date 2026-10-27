@@ -7,6 +7,8 @@ import { useIsDesktopShell } from '../shell/ShellSlots';
 import { CoachTipsPreview } from '../planning/CoachTips';
 import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { liveWorkoutCode } from '../planning/workout-code';
+import { stepsToBlocks } from '../planning/workout-blocks';
+import { describeWorkout } from '../planning/workout-description';
 import { compactExtent } from '../planning/structure-motif';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { estimateLeaf, estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate';
@@ -643,12 +645,20 @@ export function AssignFlowReview({
 }: AssignFlowReviewProps) {
   const phone = !useIsDesktopShell();
   const [editing, setEditing] = useState('');
-  const [tipsOpen, setTipsOpen] = useState(false);
+  const [tipsOpen, setTipsOpen] = useState(true);
   const tips = (template.coachTips ?? []).filter((tip) => tip.title.trim() || tip.body.trim());
   const shape = useMemo(() => editableShape(template.steps), [template.steps]);
   const recipe = useMemo(() => recipeCard(template.steps), [template.steps]);
   const stages = useMemo(() => isStageSequence(mainSets(template.steps)), [template.steps]);
   const code = liveWorkoutCode({ code: template.code, workoutType: template.workoutType, steps: template.steps, name: template.name });
+  // The coach sees what the athlete will read and their own notes before assigning; an empty description falls back to the builder's suggestion.
+  const description = useMemo(() => {
+    const own = (template.description ?? '').trim();
+    if (own) return own;
+    const blocks = stepsToBlocks(template.steps);
+    return blocks ? describeWorkout(template.workoutType, blocks) : '';
+  }, [template.description, template.steps, template.workoutType]);
+  const notes = (template.notes ?? '').trim();
   const sections = useMemo(() => {
     const seen = new Set<string>();
     const byId = new Map(athletes.map((athlete) => [athlete.athleteId, athlete]));
@@ -732,7 +742,7 @@ export function AssignFlowReview({
 
   return (
     <div className="g-af-review" data-testid="assign-flow-review">
-      {/* One compact band: the workout as a strip of its parts, so the athletes table keeps the screen; tips open on demand. */}
+      {/* One compact band: the workout as a strip of its parts, so the athletes table keeps the screen; description, notes and tips show by default. */}
       <section className="g-af-review-head">
         <div className="g-af-head-top">
           <h2 className="g-af-workout-name">{template.name}</h2>
@@ -764,6 +774,12 @@ export function AssignFlowReview({
           ))}
           {recipe.cooldown ? <li className="g-af-seg"><span>{t('Cool-down')}</span><b>{recipe.cooldown}</b></li> : null}
         </ol>
+        {description || notes ? (
+          <dl className="g-af-notes" data-testid="assign-flow-notes">
+            {description ? <div><dt>{t('Description for the athlete')}</dt><dd>{description}</dd></div> : null}
+            {notes ? <div><dt>{t('Coach notes')}</dt><dd>{notes}</dd></div> : null}
+          </dl>
+        ) : null}
         {tipsOpen ? (
           <ul className="g-af-tips" data-testid="assign-flow-tips">
             {tips.map((tip, index) => (
