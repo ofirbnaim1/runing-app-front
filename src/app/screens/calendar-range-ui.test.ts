@@ -43,7 +43,9 @@ test('one screen (M2): quiet header icons, the period name opens a picker, no ar
   assert.match(calendar, /data-testid="calendar-week-view" \{\.\.\.weekSwipe\}/);
   assert.match(bar, /className="g-period-btn"/);
   assert.match(bar, /<ChevronDown/);
-  assert.match(bar, /className="g-seg-mini"/);
+  // The app's standard week | month switch, not the in-chart mini one.
+  assert.match(bar, /<SegmentedControl\s+ariaLabel/);
+  assert.doesNotMatch(bar, /g-seg-mini/);
   assert.match(bar, /value: 'week'/);
   assert.match(bar, /value: 'month'/);
   assert.match(bar, /weeksOfMonth\(year, weekMonth\)/);
@@ -67,6 +69,8 @@ test('the month (W2) is one calendar: day number + a dot per workout, the select
   // The day heading carries the Hebrew count ("2 אימונים") and the day's km.
   assert.match(month, /formatDayCount\(day\?\.entries\.length \?\? 0\)/);
   assert.match(month, /className="g-mday-km"/);
+  // Several workouts on a day: no day total beside the date.
+  assert.match(month, /cell\.km > 0 && \(day\?\.entries\.length \?\? 0\) <= 1/);
   assert.match(month, /t\('Same day you also ran'\)/);
   assert.doesNotMatch(month, /StatusChip|ToneBadge|g-chip|\{count\} workouts'/);
   assert.doesNotMatch(read('src/app/screens/TrainingCalendar.tsx'), /CalendarEventsPanel|MonthWeekCards/);
