@@ -193,7 +193,8 @@ function parseRest(step: WorkoutStep | undefined): BlockRest | null {
   if (step.stepType === 'rest') return { kind: 'stand', length };
   const notes = (step.plannedNotes ?? '').trim();
   if (notes === 'walk') return { kind: 'walk', length };
-  return notes ? null : { kind: 'jog', length };
+  // An easy recovery is a jog (older workouts stored it as 'easy').
+  return !notes || notes === 'easy' ? { kind: 'jog', length } : null;
 }
 
 /** Run + optional rest pairs, in order; null when anything else is in the list. */

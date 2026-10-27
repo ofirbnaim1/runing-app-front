@@ -76,6 +76,12 @@ test('steps the builder cannot show are an old structure', () => {
   assert.equal(stepsToBlocks([{ stepKey: 'a', stepType: 'other', advancementType: 'automatic', durationKind: 'time', durationValue: 60, durationUnit: 'seconds', plannedNotes: '', repeatCount: null, children: [] }]), null);
 });
 
+test('an easy recovery (older workouts) reads as a jog', () => {
+  const step = (stepType: string, durationValue: number, plannedNotes: string) => ({ stepKey: stepType, stepType, advancementType: 'automatic', durationKind: 'time', durationValue, durationUnit: 'minutes', plannedNotes, repeatCount: null, children: [] });
+  const blocks = stepsToBlocks([{ ...step('repeat', 0, ''), durationValue: null, repeatCount: 6, children: [step('run', 3, 'vdot_interval'), step('recover', 2, 'easy')] }]);
+  assert.deepEqual((blocks?.[0] as { rest: unknown }).rest, { kind: 'jog', length: { kind: 'time', seconds: 120 } });
+});
+
 test('only block workouts can be copied into a new workout; an old structure stays as it is', () => {
   assert.equal(isBlockWorkout(blocksToSteps(defaultBlocks())), true);
   assert.equal(isBlockWorkout([{ stepKey: 'a', stepType: 'other', advancementType: 'automatic', durationKind: 'time', durationValue: 60, durationUnit: 'seconds', plannedNotes: '', repeatCount: null, children: [] }]), false);
