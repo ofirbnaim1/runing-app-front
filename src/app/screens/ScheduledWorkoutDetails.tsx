@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
-import { ChevronDown, Link2, Link2Off, MessageCircle, Pencil, Watch } from 'lucide-react';
+import { Link2, Link2Off, MessageCircle, Pencil, Watch } from 'lucide-react';
 import type { AssignedWorkout } from '../api/planning-contracts';
 import type { WorkoutSummaryListItemDto } from '../api/contracts';
 import type { UnifiedWorkoutPreviewState } from './scheduledWorkoutTypes';
@@ -23,6 +23,7 @@ import { getPlanningSession } from '../planning-session';
 import { isKeySession } from '../components/planning/key-session';
 import { cn } from '../components/ui/utils';
 import { WorkoutThreadSection } from '../components/workouts/WorkoutThreadSection';
+import { WORKOUT_THREAD_ID } from '../components/workouts/WorkoutThread';
 import { useSession } from '../session-provider';
 import { COACH_TODAY_ORIGIN } from '../navigation/backNavigation';
 import { PageBackNavigation } from '../components/PageBackNavigation';
@@ -104,7 +105,6 @@ export function ScheduledWorkoutDetails() {
   const [editOpen, setEditOpen] = useState(false);
   // The conversation starts folded on a phone (one tap away, with an unread badge on the row); it is open
   // for a "new message" link. On desktop (lg) there is room, so it is always shown and the row is hidden.
-  const [threadOpen, setThreadOpen] = useState(() => location.hash === '#workout-conversation');
   const [threadUnread, setThreadUnread] = useState(0);
   const [editNotice, setEditNotice] = useState<{ message: string; warning: string } | null>(null);
 
@@ -439,29 +439,17 @@ export function ScheduledWorkoutDetails() {
           ) : null}
 
           {executionStatus !== 'cancelled' ? (
-            <div className="flex min-w-0 flex-col gap-2" data-testid="thread-disclosure">
-              <GlassCard padding="sm" className="min-w-0 lg:hidden">
-                <button
-                  type="button"
-                  className="flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-between gap-3 border-0 bg-transparent p-0 text-start text-inherit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--g-accent)]"
-                  aria-expanded={threadOpen}
-                  aria-controls="workout-thread-panel"
-                  onClick={() => setThreadOpen((open) => !open)}
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <MessageCircle aria-hidden="true" className="h-4 w-4 shrink-0 text-g-accent" />
-                    <span className="g-h3 min-w-0">{isAthlete ? t('Conversation with your coach') : t('Conversation with the athlete')}</span>
-                    {threadUnread > 0 ? (
-                      <span className="g-small shrink-0 rounded-full bg-[var(--g-accent)] px-2 font-semibold text-[var(--g-on-accent)]">{t('{count} new', { count: threadUnread })}</span>
-                    ) : null}
-                  </span>
-                  <ChevronDown aria-hidden="true" className={cn('h-4 w-4 shrink-0 text-g-muted transition-transform', threadOpen && 'rotate-180')} />
-                </button>
-              </GlassCard>
-              <div id="workout-thread-panel" className={cn(!threadOpen && 'hidden lg:block')}>
-                <WorkoutThreadSection kind="assignment" id={workout.assignedWorkoutId || assignedWorkoutId || ''} athleteEmail={athleteEmail} onUnreadChange={setThreadUnread} />
+            // One card, always open: the conversation is right there, no tap to reach it.
+            <GlassCard as="section" id={WORKOUT_THREAD_ID} aria-labelledby="workout-thread-title" className="flex min-w-0 scroll-mt-4 flex-col gap-2" data-testid="thread-card">
+              <div className="flex min-w-0 items-center gap-2">
+                <MessageCircle aria-hidden="true" className="h-4 w-4 shrink-0 text-g-accent" />
+                <h2 className="g-h3 m-0 min-w-0" id="workout-thread-title">{isAthlete ? t('Conversation with your coach') : t('Conversation with the athlete')}</h2>
+                {threadUnread > 0 ? (
+                  <span className="g-small shrink-0 rounded-full bg-[var(--g-accent)] px-2 font-semibold text-[var(--g-on-accent)]">{t('{count} new', { count: threadUnread })}</span>
+                ) : null}
               </div>
-            </div>
+              <WorkoutThreadSection embedded kind="assignment" id={workout.assignedWorkoutId || assignedWorkoutId || ''} athleteEmail={athleteEmail} onUnreadChange={setThreadUnread} />
+            </GlassCard>
           ) : null}
 
           <GlassCard as="section" aria-labelledby="linked-run-title" className="flex min-w-0 flex-col g-card-stack">
