@@ -123,11 +123,15 @@ test('a conversation opens the athlete run or planned workout, with a way back t
   assert.equal(athleteWorkoutRoute(row({ kind: 'assignment', workoutId: 'aw-1' }), back).to, '/workouts/scheduled/aw-1');
 });
 
-test('the athlete Messages screen lists conversations with search, unread counters and a sheet to reply', () => {
+test('the athlete Messages screen lists conversations with search, unread counters and a full-screen conversation', () => {
   const screen = readFileSync(new URL('../screens/Messages.tsx', import.meta.url), 'utf8');
   assert.match(screen, /fetchAthleteConversations\(athleteEmail, LIST_LIMIT\)/);
   assert.match(screen, /filterConversationsByWorkout\(sorted, query\)/);
-  assert.match(screen, /<WorkoutThreadSection[\s\S]*embedded/);
+  assert.match(screen, /<WorkoutThreadSection[\s\S]*fullScreen/);
+  // The open conversation lives in the URL (?thread=kind:id), so the phone's back gesture closes it.
+  assert.match(screen, /THREAD_PARAM = 'thread'/);
+  assert.match(screen, /data-testid="message-open-workout"/);
+  assert.doesNotMatch(screen, /BottomSheet/);
   assert.match(screen, /announceConversationsChanged\(\)/);
   const routes = readFileSync(new URL('../routes.tsx', import.meta.url), 'utf8');
   assert.match(routes, /\/messages/);

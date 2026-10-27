@@ -1409,6 +1409,49 @@ body::after {
     border: 1px solid var(--g-hair-soft);
     color: var(--g-text-2);
   }
+
+  /* Conversation bubbles (WhatsApp-style): mine on solid lilac with dark text, the other side on milky
+     glass with light text. Both pass 4.5:1, the time inside the bubble included. */
+  .g-bubble { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
+  .g-bubble-mine {
+    background: rgba(227, 160, 255, 0.9);
+    color: var(--g-on-accent);
+  }
+  .g-bubble-mine .g-bubble-meta { color: rgba(22, 16, 28, 0.72); }
+  .g-bubble-theirs {
+    background: rgba(255, 255, 255, 0.11);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: var(--g-text);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .g-bubble-theirs .g-bubble-meta { color: rgba(246, 243, 250, 0.7); }
+  .g-bubble-name { color: var(--g-accent); }
+  .g-day-pill {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--g-hair-soft);
+    color: var(--g-text-2);
+  }
+  textarea.g-input.g-composer-input {
+    min-height: 48px;
+    max-height: 140px;
+    padding: 12px 16px;
+    border-radius: 24px;
+    line-height: 1.4;
+  }
+  .g-send-btn {
+    background: var(--g-grad);
+    color: var(--g-on-accent);
+    box-shadow: 0 4px 14px rgba(193, 119, 255, 0.35);
+    transition: transform 120ms ease, opacity 120ms ease;
+  }
+  .g-send-btn:active:not(:disabled) { transform: scale(0.94); }
+  .g-send-btn:disabled { opacity: 0.45; box-shadow: none; }
+  .g-send-btn:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    .g-send-btn { transition: none; }
+    .g-send-btn:active:not(:disabled) { transform: none; }
+  }
 }
 
 /* ------------------------------------------------------------------ */
