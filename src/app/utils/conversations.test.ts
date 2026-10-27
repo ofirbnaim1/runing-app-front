@@ -74,15 +74,12 @@ test('normalizeUnread is a safe badge number', () => {
   assert.equal(normalizeUnread(undefined), 0);
 });
 
-test('C2 wiring: API wrappers, route, top bar link and unread hook follow the backend contract', () => {
+test('C2 wiring: API wrappers and route follow the backend contract', () => {
   const api = readFileSync('src/app/api/workout-threads.ts', 'utf8');
   assert.match(api, /apiClient\.get<CoachConversationsResponseDto>\('\/api\/coach\/conversations'/);
   assert.match(api, /apiClient\.get<CoachConversationsUnreadCountDto>\('\/api\/coach\/conversations\/unread-count'\)/);
   const routes = readFileSync('src/app/routes.tsx', 'utf8');
   assert.match(routes, /path: "\/planning\/conversations",\s*element: <CoachRoute><PlanningConversations \/><\/CoachRoute>/);
-  assert.match(routes, /useCoachUnreadConversations\(/);
-  const bar = readFileSync('src/app/components/shell/CoachTopBar.tsx', 'utf8');
-  assert.match(bar, /inboxTo = CONVERSATIONS_PATH/);
   const screen = readFileSync('src/app/screens/PlanningConversations.tsx', 'utf8');
   assert.match(screen, /<BottomSheet/);
   assert.match(screen, /WorkoutThreadSection/);

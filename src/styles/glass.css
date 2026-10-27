@@ -1883,23 +1883,6 @@ input[type='date'] {
     border: 0;
   }
 
-  .g-topbar-icon-link {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    min-width: 44px;
-    min-height: 44px;
-    border-radius: 999px;
-    color: var(--g-text-2);
-    text-decoration: none;
-    transition: background-color 0.15s ease, color 0.15s ease;
-  }
-
-  .g-topbar-icon-link:hover { background: rgba(255, 255, 255, 0.08); color: var(--g-text); }
-  .g-topbar-icon-link svg { width: 22px; height: 22px; }
-
   .g-count-badge {
     position: absolute;
     inset-block-start: 4px;

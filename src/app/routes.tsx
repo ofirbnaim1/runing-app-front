@@ -35,7 +35,6 @@ import { GlassEmptyState } from "./components/glass";
 import { describeCoachAccessProblem } from "./navigation/coachAccessCopy.ts";
 import { BottomNav } from "./components/BottomNav";
 import { UserRoleHeader } from "./components/UserRoleHeader";
-import { useCoachUnreadConversations } from "./components/shell/useCoachUnreadConversations";
 import { useAthleteUnreadMessages } from "./components/shell/useAthleteUnreadMessages";
 import { PlanningConversations } from "./screens/PlanningConversations";
 import { SideRail } from "./components/shell/SideRail";
@@ -72,7 +71,6 @@ function AppShell({ children, showBottomNav = true }: { children: React.ReactNod
     || '';
   const headerEmail = authContext?.user?.email?.trim() || '';
   const headerImageUrl = authContext?.user?.profileImageUrl?.trim() || '';
-  const unreadConversations = useCoachUnreadConversations(Boolean(identityRole) && identityRole !== 'Athlete');
   const isAthleteNav = normalizeNavRole(authContext?.role) === 'athlete';
   const unreadMessages = useAthleteUnreadMessages(showBottomNav && isAthleteNav ? athleteEmail : null);
   const shellClassName = [
@@ -91,7 +89,6 @@ function AppShell({ children, showBottomNav = true }: { children: React.ReactNod
           role={identityRole}
           showOnMobile={Boolean(roleLabel)}
           actionsRef={setTopbarActions}
-          unreadCount={unreadConversations}
         />
       ) : null}
       {showBottomNav ? <SideRail messagesBadge={unreadMessages} /> : null}
