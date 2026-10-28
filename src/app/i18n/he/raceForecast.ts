@@ -143,4 +143,9 @@ export const raceForecastHe: Dictionary = {
   'Could not load the forecast.': 'לא הצלחנו לטעון את החיזוי.',
   'The athlete is not connected to Garmin, so there are no runs to forecast from.': 'הספורטאי לא מחובר ל-Garmin, ולכן אין ריצות לחזות מהן.',
   'Forecast for {distance}': 'חיזוי ל-{distance}',
+  'Set a race': 'קביעת תחרות',
+  'Short course · {km} km in {time}': 'מסלול קצר · {km} ק"מ ב-{time}',
+  'Actual at {distance}': 'בפועל ל-{distance}',
+  'Short course: the watch measured {km} km in {time}, so the result is compared as its {distance} time at the same VDOT.':
+    'מסלול קצר: השעון מדד {km} ק"מ ב-{time}, ולכן התוצאה מושווית לפי הזמן המקביל ל-{distance} באותו VDOT.',
 };

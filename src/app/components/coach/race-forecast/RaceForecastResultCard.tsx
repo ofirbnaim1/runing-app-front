@@ -5,7 +5,7 @@ import { t } from '../../../i18n/i18n.ts';
 import { getPlanningSession } from '../../../planning-session';
 import { GlassCard } from '../../glass';
 import { formatDuration } from '../../coach-board/race-plan.ts';
-import { RACE_FORECASTS_PATH, formatPercent, resultVs } from '../../../utils/raceForecast.ts';
+import { RACE_FORECASTS_PATH, comparableResultSeconds, formatPercent, raceDistanceLabel, resultVs } from '../../../utils/raceForecast.ts';
 
 const RACE_KM = [5, 10, 21.0975, 42.195];
 // The backend matches a race-day run within 8% of the race distance.
@@ -38,13 +38,16 @@ export function RaceForecastResultCard({ activityId, distanceKm }: { activityId:
 
   if (!data) return null;
   const { item, accuracy } = data;
-  const actual = item.actualSeconds!;
+  // A short course is compared as its time at the race distance (the server converts it at the same VDOT).
+  const actual = comparableResultSeconds(item)!;
+  const shortCourse = item.actualAtRaceDistanceSeconds != null && item.actualDistanceKm != null;
+  const distance = raceDistanceLabel(item.distanceKm);
   const suggestion = item.forecast?.forecastSeconds ?? null;
   const goal = item.approvedGoalSeconds ?? null;
   const rows = [
     { kind: 'suggestion', label: t('System suggestion'), seconds: suggestion },
     { kind: 'goal', label: t('Approved goal'), seconds: goal },
-    { kind: 'actual', label: t('Actual'), seconds: actual },
+    { kind: 'actual', label: shortCourse ? t('Actual at {distance}', { distance }) : t('Actual'), seconds: actual },
   ];
   const slowest = Math.max(...rows.map((row) => row.seconds ?? 0));
   const fastest = Math.min(...rows.filter((row) => row.seconds).map((row) => row.seconds!));
@@ -82,6 +85,15 @@ export function RaceForecastResultCard({ activityId, distanceKm }: { activityId:
         {item.gapPercent != null ? ` · ${t('Gap of {percent}', { percent: formatPercent(item.gapPercent) })}` : ''}
         {item.withinRange != null ? `, ${item.withinRange ? t('within the range') : t('outside the range')}` : ''}.
       </p>
+      {shortCourse ? (
+        <p className="g-small g-muted m-0">
+          {t('Short course: the watch measured {km} km in {time}, so the result is compared as its {distance} time at the same VDOT.', {
+            km: item.actualDistanceKm!.toFixed(2),
+            time: formatDuration(item.actualSeconds!),
+            distance,
+          })}
+        </p>
+      ) : null}
       <p className="g-small g-muted m-0">
         {t('The result was added to the accuracy check. {name}: {count} races, average gap {athlete}. Club: {clubCount} races, {club}.', {
           name: item.athleteName,

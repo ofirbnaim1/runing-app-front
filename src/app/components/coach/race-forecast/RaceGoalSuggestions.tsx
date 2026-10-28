@@ -11,7 +11,7 @@ import { toApiError } from '../../../api/client';
 import { t } from '../../../i18n/i18n.ts';
 import { getPlanningSession } from '../../../planning-session';
 import { formatDuration } from '../../coach-board/race-plan.ts';
-import { RACE_FORECASTS_PATH, raceDayText, raceDistanceLabel, readinessPercent, suggestionVsGoal } from '../../../utils/raceForecast.ts';
+import { RACE_FORECASTS_PATH, comparableResultSeconds, raceDayText, raceDistanceLabel, readinessPercent, suggestionVsGoal } from '../../../utils/raceForecast.ts';
 import { ConfidenceBadge, GoalAdjuster, confidenceReason } from './RaceForecastParts';
 import { RaceForecastDetailSheet } from './RaceForecastDetailSheet';
 
@@ -24,7 +24,7 @@ function pastStatsByAthlete(items: RaceForecastItem[]): Map<string, PastStats> {
     if (item.gapPercent == null || !item.actualSeconds || !item.forecast) continue;
     const entry = map.get(item.athleteId) ?? { gaps: [], seconds: [] };
     entry.gaps.push(Math.abs(item.gapPercent));
-    entry.seconds.push(Math.abs(item.forecast.forecastSeconds - item.actualSeconds));
+    entry.seconds.push(Math.abs(item.forecast.forecastSeconds - comparableResultSeconds(item)!));
     map.set(item.athleteId, entry);
   }
   const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;

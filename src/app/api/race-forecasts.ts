@@ -96,6 +96,8 @@ export interface RaceForecastItem {
   actualSeconds?: number | null;
   actualDistanceKm?: number | null;
   actualActivityId?: string | null;
+  /** A course the watch measured short: the result as its time over the race distance (same VDOT). The gaps use it. */
+  actualAtRaceDistanceSeconds?: number | null;
   /** (forecast − result) / result in %; negative = forecast was faster than the result. */
   gapPercent?: number | null;
   approvedGapPercent?: number | null;
