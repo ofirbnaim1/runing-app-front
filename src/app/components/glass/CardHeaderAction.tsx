@@ -44,6 +44,11 @@ export function CardHeaderAction({ children, to, state, onClick, disabled, class
   );
 }
 
+/** The quiet chevron beside a card title: the whole card (or its header row) opens somewhere. Decoration only. */
+export function CardChevron({ className }: { className?: string }) {
+  return <ChevronLeft aria-hidden="true" className={cn('h-4 w-4 shrink-0 text-g-muted opacity-70 ltr:rotate-180', className)} data-card-chevron="" />;
+}
+
 type CardHeaderProps = {
   title: ReactNode;
   id?: string;
