@@ -267,9 +267,10 @@ export function WorkoutDetails() {
           subtitle={(
             <span className="flex min-w-0 flex-col gap-2">
               {isAthlete ? null : <AthleteIdentity athlete={coachAthlete} email={athleteEmail} />}
-              {/* The date at the start (right in RTL), the status tag right beside it. */}
-              <span className="flex flex-wrap items-center gap-x-2.5 gap-y-2" data-testid="run-date-status"><span className="t-small g-sub inline-flex items-center gap-1.5"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{dateText}{startTime ? ` · ${startTime}` : ''}</span>{statusTag}{reviewChip}</span>
+              {/* Fixed rows: the date and time alone, then "How was it?" + Share, then the tags at the bottom. */}
+              <span className="t-small g-sub inline-flex items-center gap-1.5" data-testid="run-date"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{dateText}{startTime ? ` · ${startTime}` : ''}</span>
               <span className="t-small g-sub flex flex-wrap items-center gap-x-2.5 gap-y-1 empty:hidden">{sport ? <span>{sport}</span> : null}{sport && matchSourceLabel && !canGiveFeedback ? <span aria-hidden="true" className="g-dot h-1 w-1" /> : null}{matchSourceLabel && !canGiveFeedback ? <span>{matchSourceLabel}</span> : null}{metaActions}</span>
+              {statusTag || reviewChip ? <span className="flex flex-wrap items-center gap-2" data-testid="run-date-status">{statusTag}{reviewChip}</span> : null}
             </span>
           )}
           actions={canGiveFeedback ? undefined : (

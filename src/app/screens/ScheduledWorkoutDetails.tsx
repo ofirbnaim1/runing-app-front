@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
-import { Link2, Link2Off, MessageCircle, Pencil, Watch } from 'lucide-react';
+import { CalendarDays, Link2, Link2Off, MessageCircle, Pencil, Watch } from 'lucide-react';
 import type { AssignedWorkout } from '../api/planning-contracts';
 import type { WorkoutSummaryListItemDto } from '../api/contracts';
 import type { UnifiedWorkoutPreviewState } from './scheduledWorkoutTypes';
@@ -270,7 +270,7 @@ export function ScheduledWorkoutDetails() {
   const canManageLink = isAthlete && executionStatus !== 'cancelled' && (workout.status || '').toLowerCase() !== 'cancelled';
   // Garmin delivery: athletes get their own wording and the Connect / Reconnect action; coaches never do.
   const delivery = resolveDeliveryStatusUi(workout, { audience: isAthlete ? 'athlete' : 'coach' });
-  const subtitle = [formatAppDate(scheduledDate) || t('Date not set'), buildEnteredByLine(coach, workout.sentAt)].filter(Boolean).join(' · ');
+  const enteredBy = buildEnteredByLine(coach, workout.sentAt);
   // The athlete sees the sent time in the subtitle, so the separate "sent" card is hidden for them.
   // The watch chip at the top says not sent / sent / on watch; the card stays only when there is something to explain or fix.
   const watchState = resolveWatchState(workout);
@@ -303,26 +303,30 @@ export function ScheduledWorkoutDetails() {
         )}
         oneLineTitle
         title={workout.name}
-        subtitle={subtitle}
-        actions={(
-          <div className="flex flex-wrap items-center gap-2">
-            {executionStatus ? <StatusChip status={executionStatus} /> : null}
-            {watchState ? <WatchStateChip state={watchState} /> : null}
-            {isKeySession(workout) ? <KeySessionBadge /> : null}
-            {!isAthlete && workout.isCustomized ? <CustomizedBadge /> : null}
-            <TargetsRefreshedBadge refreshedAt={workout.targetsRefreshedAt} />
-            {!isAthlete ? <WorkoutCodeChip code={workout.code} /> : null}
-            {compliance?.scorePercent != null ? (
-              <ToneBadge tone="neutral" plain>{t('{percent}% compliance', { percent: Math.round(compliance.scorePercent) })}</ToneBadge>
-            ) : null}
-            {canEdit ? (
-              <button type="button" className="g-btn g-btn-sm" onClick={() => setEditOpen(true)}>
-                <Pencil aria-hidden="true" className="h-4 w-4" />
-                {t('Edit for this workout')}
-              </button>
-            ) : null}
-          </div>
+        subtitle={(
+          <span className="flex min-w-0 flex-col gap-2">
+            {/* Same rows as the run page: the date alone under the name, the tags at the bottom. */}
+            <span className="t-small g-sub inline-flex items-center gap-1.5" data-testid="scheduled-date"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{formatAppDate(scheduledDate) || t('Date not set')}</span>
+            {enteredBy ? <span className="t-small g-sub">{enteredBy}</span> : null}
+            <span className="flex flex-wrap items-center gap-2 empty:hidden" data-testid="scheduled-tags">
+              {executionStatus ? <StatusChip status={executionStatus} /> : null}
+              {watchState ? <WatchStateChip state={watchState} /> : null}
+              {isKeySession(workout) ? <KeySessionBadge /> : null}
+              {!isAthlete && workout.isCustomized ? <CustomizedBadge /> : null}
+              <TargetsRefreshedBadge refreshedAt={workout.targetsRefreshedAt} />
+              {!isAthlete ? <WorkoutCodeChip code={workout.code} /> : null}
+              {compliance?.scorePercent != null ? (
+                <ToneBadge tone="neutral" plain>{t('{percent}% compliance', { percent: Math.round(compliance.scorePercent) })}</ToneBadge>
+              ) : null}
+            </span>
+          </span>
         )}
+        actions={canEdit ? (
+          <button type="button" className="g-btn g-btn-sm" onClick={() => setEditOpen(true)}>
+            <Pencil aria-hidden="true" className="h-4 w-4" />
+            {t('Edit for this workout')}
+          </button>
+        ) : undefined}
       />
 
       {editNotice ? (
