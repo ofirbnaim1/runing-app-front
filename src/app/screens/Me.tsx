@@ -10,7 +10,7 @@ import { AppNameCard } from '../components/club/AppNameCard';
 import { MeClubSection } from '../components/me/MeClubSection';
 import { PushNotificationsCard } from '../components/PushNotificationsCard';
 import { ProfileEditor, type ProfileEditorScope } from '../components/me/ProfileEditor';
-import { ME_FOOTER, MeAccountCard, MeAccountsCard, MeIdentityCard, MeRunnerCard, MeZonesCard } from '../components/me/MeSections';
+import { MeAccountCard, MeAccountsCard, MeIdentityCard, MeRunnerCard, MeZonesCard } from '../components/me/MeSections';
 import { fetchMyProfile, fetchMyTrainingProfile } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import type { AthleteTrainingProfileDto, MyProfileDto } from '../api/contracts';
@@ -154,7 +154,6 @@ export function Me() {
             source={{ role: 'athlete' }}
             titleClassName="g-h3"
             reloadKey={goalsReload}
-            footerClassName={ME_FOOTER}
             action={<CardHeaderAction onClick={() => setGoalsManageOpen(true)} data-testid="me-edit-goals">{t('Edit')}</CardHeaderAction>}
           />
           {profile ? <MeRunnerCard profile={profile} training={trainingData} trainingLoading={trainingLoading} onEdit={openRunning} /> : null}
