@@ -103,13 +103,15 @@ export interface OnboardingGateDto {
 }
 
 export type OnboardingDistance = '5k' | '10k' | 'half' | 'marathon';
-export type OnboardingNoResultChoice = 'garmin' | 'threshold' | 'test_run';
+export type OnboardingNoResultChoice = 'threshold' | 'easy';
 export type OnboardingPaceSource = 'recent_result' | 'old_result' | OnboardingNoResultChoice;
 
 export interface CompleteOnboardingRequestDto {
   result?: { distance: OnboardingDistance; timeSeconds: number; date: string } | null;
   noResultChoice?: OnboardingNoResultChoice | null;
   thresholdPaceSeconds?: number | null;
+  /** With noResultChoice "easy": the athlete's conversational pace, seconds per km (240-720). */
+  easyPaceSeconds?: number | null;
 }
 
 export interface CompleteOnboardingResponseDto {

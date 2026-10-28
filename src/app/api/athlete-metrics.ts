@@ -32,6 +32,8 @@ export interface MetricProposalEvidenceDto {
   athleteEntered?: boolean | null;
   /** onboarding_result: the athlete asked for a test run (the result is older than six months). */
   testRunRequested?: boolean | null;
+  /** athlete_edit from the onboarding without a result: the easy pace the threshold pace was derived from (via vdot). */
+  easyPaceSeconds?: number | null;
   assignedWorkoutId?: string | null;
 }
 

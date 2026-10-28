@@ -165,8 +165,14 @@ export function describeProposalReason(proposal: MetricProposalDto): string {
         describeRaceDate(evidence.date),
       ].filter(Boolean).join(' · ');
     }
-    case 'athlete_edit':
-      return evidence.origin === 'onboarding' ? t('Entered by the athlete at sign-up') : t('The athlete updated the profile');
+    case 'athlete_edit': {
+      if (evidence.origin !== 'onboarding') return t('The athlete updated the profile');
+      const easy = evidenceNumber(evidence.easyPaceSeconds);
+      const vdot = evidenceNumber(evidence.vdot);
+      return easy != null && vdot != null
+        ? t('Easy pace from sign-up {pace} · VDOT {vdot}', { pace: formatPaceSeconds(easy), vdot })
+        : t('Entered by the athlete at sign-up');
+    }
     default:
       return '';
   }

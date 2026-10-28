@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { AlertCircle, Bell, Check, CheckCircle2, Clock, Gauge, Smartphone, Timer, Trophy, Watch } from 'lucide-react';
+import { AlertCircle, Bell, Check, CheckCircle2, Gauge, Loader2, Smartphone, Trophy, Watch } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { completeOnboarding, requestGarminAuthorizationUrl } from '../api/runcompare';
 import { fetchPushConfig } from '../api/notifications';
 import { toApiError } from '../api/client';
-import type { OnboardingDistance, OnboardingNoResultChoice, OnboardingPaceSource } from '../api/contracts';
-import { ChoiceChips, GlassCard, PageHeader } from '../components/glass';
+import type { OnboardingDistance, OnboardingNoResultChoice } from '../api/contracts';
+import { GlassCard, PageHeader } from '../components/glass';
 import { AuthStepper } from '../components/auth/AuthStepper';
 import { GarminStateIcon } from '../components/auth/GarminScreenFrame';
 import { DurationField } from '../components/DurationField';
@@ -13,18 +13,19 @@ import { DateInputField } from '../components/DateRangeFields';
 import { useSession } from '../session-provider';
 import { parseDurationText } from '../utils/durationParts';
 import { parseMetricInput } from '../utils/athleteMetrics';
+import { parseOptionalProfileTime } from '../utils/profileTimeValidation';
 import { todayKey } from '../utils/monthCalendar';
 import { canUsePush, readPushEnvironment, subscribeThisDevice } from '../utils/pushDevice';
 import {
   ONBOARDING_DISTANCES,
   ONBOARDING_STEPS,
+  EASY_PACE_RANGE,
   buildOnboardingRequest,
-  isOlderThanSixMonths,
-  onboardingNextStep,
   onboardingStepOf,
   type OnboardingAnswers,
   type OnboardingStage,
 } from '../utils/onboarding';
+import { cn } from '../components/ui/utils';
 import { t, tk } from '../i18n/i18n.ts';
 
 // The Garmin permission toggles, named exactly as Garmin shows them (same list as Connect Garmin).
@@ -34,14 +35,57 @@ const GARMIN_TOGGLES: { name: string; hint: string; key?: boolean }[] = [
   { name: 'Daily health stats', hint: tk('Resting heart rate') },
 ];
 
-const NO_RESULT_OPTIONS: { value: OnboardingNoResultChoice; label: string; hint: string }[] = [
-  { value: 'garmin', label: tk('My watch measures VO2max'), hint: tk('Your coach will set your paces from the Garmin measurement.') },
-  { value: 'threshold', label: tk('I know my threshold pace'), hint: tk('The pace you can hold for about an hour of hard running.') },
-  { value: 'test_run', label: tk('A short test run'), hint: tk('Your coach will schedule one with you. Recommended if you are not sure.') },
-];
-
 type HasResult = 'yes' | 'no' | '';
 type PushState = 'idle' | 'busy' | 'on' | 'error';
+
+/**
+ * Light answer buttons, the same look as the yes/no answers of the health declaration: hairline border, the picked
+ * one tinted with the accent. Two options sit side by side, more wrap in a grid.
+ */
+function AnswerChoice<T extends string>({ value, onChange, options, label, columns = 2 }: {
+  value: T | '';
+  onChange: (value: T) => void;
+  options: { value: T; label: string }[];
+  label: string;
+  columns?: 2 | 4;
+}) {
+  return (
+    <div role="group" aria-label={label} className={cn('grid gap-2', columns === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2')}>
+      {options.map((option) => {
+        const checked = value === option.value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={checked}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              'min-h-11 rounded-[12px] border px-3 text-[16px] font-semibold transition-colors motion-reduce:transition-none',
+              checked
+                ? 'border-[var(--g-accent)] bg-[rgba(227,160,255,0.12)] text-g-accent'
+                : 'border-[var(--g-hair)] bg-transparent text-g-text-2 hover:text-g-text',
+            )}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** mm:ss per km inside the easy range, or the reason it is not. */
+function parseEasyPace(text: string): { value?: number; error?: string } {
+  let seconds: number | null = null;
+  try {
+    seconds = parseOptionalProfileTime(text.trim(), 'mm:ss');
+  } catch {
+    seconds = null;
+  }
+  if (seconds == null) return { error: t('Use mm:ss per km, for example 05:30.') };
+  if (seconds < EASY_PACE_RANGE.min || seconds > EASY_PACE_RANGE.max) return { error: t('An easy pace is between 4:00 and 12:00 per km.') };
+  return { value: seconds };
+}
 
 function ErrorLine({ message }: { message: string }) {
   if (!message) return null;
@@ -73,7 +117,7 @@ export function Onboarding() {
   const [time, setTime] = useState('');
   const [date, setDate] = useState('');
   const [choice, setChoice] = useState<OnboardingNoResultChoice | ''>('');
-  const [thresholdText, setThresholdText] = useState('');
+  const [paceText, setPaceText] = useState('');
   const [showErrors, setShowErrors] = useState(false);
 
   const pushEnv = useMemo(() => readPushEnvironment(), []);
@@ -83,19 +127,17 @@ export function Onboarding() {
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const [source, setSource] = useState<OnboardingPaceSource | ''>('');
 
   const email = authContext?.athleteEmail?.trim() || athleteEmail?.trim() || authContext?.user?.email?.trim() || '';
   const durationParts = parseDurationText(time);
   const timeSeconds = durationParts ? durationParts.hours * 3600 + durationParts.minutes * 60 + durationParts.seconds : null;
-  const threshold = choice === 'threshold' && thresholdText.trim() ? parseMetricInput('thresholdPaceSeconds', thresholdText) : null;
+  const pace = !paceText.trim() ? null : choice === 'threshold' ? parseMetricInput('thresholdPaceSeconds', paceText) : choice === 'easy' ? parseEasyPace(paceText) : null;
   const answers: OnboardingAnswers | null = hasResult === 'yes'
     ? { kind: 'result', distance, timeSeconds, date }
     : hasResult === 'no'
-      ? { kind: 'none', choice, thresholdPaceSeconds: threshold?.value ?? null }
+      ? { kind: 'none', choice, paceSeconds: pace?.value ?? null }
       : null;
   const request = answers ? buildOnboardingRequest(answers, today) : null;
-  const oldResult = hasResult === 'yes' && Boolean(date) && isOlderThanSixMonths(date, today);
 
   const connectGarmin = async () => {
     if (!email) {
@@ -129,7 +171,9 @@ export function Onboarding() {
     } catch (error) {
       setPushState('error');
       setPushError(toApiError(error).message);
+      return;
     }
+    await finish();
   };
 
   const finish = async () => {
@@ -137,8 +181,7 @@ export function Onboarding() {
     setSubmitting(true);
     setSubmitError('');
     try {
-      const response = await completeOnboarding(request);
-      setSource(response.paceSource);
+      await completeOnboarding(request);
       setStage('done');
     } catch (error) {
       setSubmitError(toApiError(error).message);
@@ -153,7 +196,9 @@ export function Onboarding() {
       return;
     }
     setShowErrors(false);
-    setStage('notifications');
+    // Notifications already allowed on this device: nothing to ask, the onboarding ends here.
+    if (pushState === 'on') void finish();
+    else setStage('notifications');
   };
 
   const enterApp = async () => {
@@ -162,55 +207,62 @@ export function Onboarding() {
   };
 
   const cardClass = 'flex w-full max-w-[720px] min-w-0 flex-col gap-4';
+  // Same action row as the health declaration: the secondary action first, the primary one at the end edge.
+  const actionsClass = 'flex flex-wrap items-center gap-2.5';
+  const primaryClass = 'g-btn g-btn-accent ms-auto min-h-12';
+  const busy = submitting || pushState === 'busy';
 
   return (
     <div className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-10 pt-safe lg:px-0 lg:pb-0 lg:pt-0" data-testid="onboarding-screen">
-      <PageHeader title={t('Getting started')} subtitle={t('A few short steps and you are in.')} />
+      <PageHeader title={t('Getting started')} subtitle={stage === 'done' ? undefined : t('A few short steps and you are in.')} />
 
       {stage !== 'done' ? (
         <AuthStepper className="w-full max-w-[720px]" steps={ONBOARDING_STEPS.map((step) => t(step))} current={onboardingStepOf(stage)} />
       ) : null}
 
       {stage === 'garmin' ? (
-        <GlassCard as="section" padding="lg" className={cardClass} aria-labelledby="onboarding-garmin-title" data-testid="onboarding-garmin">
-          <div className="flex min-w-0 items-center gap-3">
-            <GarminStateIcon tone="accent" size={48}>{garminConnected ? <Check /> : <Watch />}</GarminStateIcon>
-            <div className="flex min-w-0 flex-col gap-1">
-              <h2 id="onboarding-garmin-title" className="g-h2 m-0">{garminConnected ? t('Garmin is connected') : t('Connect your Garmin account')}</h2>
-              <p className="t-small g-muted m-0">{t('Your coach sends workouts to your watch, and your runs come back here by themselves.')}</p>
+        <div className={cardClass}>
+          <GlassCard as="section" padding="lg" className="flex min-w-0 flex-col gap-4" aria-labelledby="onboarding-garmin-title" data-testid="onboarding-garmin">
+            <div className="flex min-w-0 items-center gap-3">
+              <GarminStateIcon tone="accent" size={48}>{garminConnected ? <Check /> : <Watch />}</GarminStateIcon>
+              <div className="flex min-w-0 flex-col gap-1">
+                <h2 id="onboarding-garmin-title" className="g-h2 m-0">{garminConnected ? t('Garmin is connected') : t('Connect your Garmin account')}</h2>
+                <p className="t-small g-muted m-0">{t('Your coach sends workouts to your watch, and your runs come back here by themselves.')}</p>
+              </div>
             </div>
-          </div>
 
-          {garminConnected ? null : (
-            <div className="flex min-w-0 flex-col gap-2" data-testid="onboarding-garmin-toggles">
-              <h3 className="g-label m-0">{t('On the Garmin page, keep all of these checked')}</h3>
-              <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-                {GARMIN_TOGGLES.map(({ name, hint, key }) => (
-                  <li key={name} className={`g-tile flex min-w-0 items-center justify-between gap-3 px-3 py-2.5 ${key ? 'border border-[rgba(245,199,107,0.5)]' : ''}`}>
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <Check className={`h-4 w-4 shrink-0 ${key ? 'text-[var(--g-partial)]' : 'text-g-accent'}`} aria-hidden="true" />
-                      <bdi dir="ltr" className="t-body text-g-text">{name}</bdi>
-                    </span>
-                    <span className="t-small g-muted shrink-0">{t(hint)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+            {garminConnected ? null : (
+              <div className="flex min-w-0 flex-col gap-2" data-testid="onboarding-garmin-toggles">
+                <h3 className="g-label m-0">{t('On the Garmin page, keep all of these checked')}</h3>
+                <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                  {GARMIN_TOGGLES.map(({ name, hint, key }) => (
+                    <li key={name} className={`g-tile flex min-w-0 items-center justify-between gap-3 px-3 py-2.5 ${key ? 'border border-[rgba(245,199,107,0.5)]' : ''}`}>
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <Check className={`h-4 w-4 shrink-0 ${key ? 'text-[var(--g-partial)]' : 'text-g-accent'}`} aria-hidden="true" />
+                        <bdi dir="ltr" className="t-body text-g-text">{name}</bdi>
+                      </span>
+                      <span className="t-small g-muted shrink-0">{t(hint)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </GlassCard>
 
-          <div className="flex flex-col gap-2.5">
+          <ErrorLine message={garminError} />
+          <div className={actionsClass}>
             {garminConnected ? (
-              <button type="button" className="g-btn g-btn-accent g-btn-block min-h-12" onClick={() => setStage('result')}>
+              <button type="button" className={primaryClass} onClick={() => setStage('result')}>
                 {t('Continue')}
               </button>
             ) : (
-              <button type="button" className="g-btn g-btn-accent g-btn-block min-h-12" disabled={connecting} onClick={() => void connectGarmin()}>
+              <button type="button" className={primaryClass} disabled={connecting} onClick={() => void connectGarmin()}>
+                {connecting ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Watch aria-hidden="true" />}
                 {connecting ? t('Redirecting to Garmin...') : t('Connect to Garmin')}
               </button>
             )}
-            <ErrorLine message={garminError} />
           </div>
-        </GlassCard>
+        </div>
       ) : null}
 
       {stage === 'result' ? (
@@ -220,15 +272,11 @@ export function Onboarding() {
               <h2 id="onboarding-result-title" className="g-h2 m-0">{t('Do you have a result from a race or a timed run?')}</h2>
               <p className="t-small g-muted m-0">{t('Your coach uses it to set your training paces.')}</p>
             </div>
-            <ChoiceChips<HasResult>
-              variant="cards"
-              ariaLabel={t('Do you have a result from a race or a timed run?')}
+            <AnswerChoice<'yes' | 'no'>
+              label={t('Do you have a result from a race or a timed run?')}
               value={hasResult}
               onChange={(next) => { setHasResult(next); setShowErrors(false); }}
-              options={[
-                { value: 'yes', label: t('I have a result'), hint: t('5 km, 10 km, half marathon or marathon') },
-                { value: 'no', label: t('I have no result'), hint: t('That is fine, there are other ways') },
-              ]}
+              options={[{ value: 'yes', label: t('Yes') }, { value: 'no', label: t('No') }]}
             />
           </GlassCard>
 
@@ -240,8 +288,9 @@ export function Onboarding() {
               </div>
               <div className="flex min-w-0 flex-col gap-2">
                 <span className="g-label">{t('Distance')}</span>
-                <ChoiceChips<OnboardingDistance | ''>
-                  ariaLabel={t('Distance')}
+                <AnswerChoice<OnboardingDistance>
+                  label={t('Distance')}
+                  columns={4}
                   value={distance}
                   onChange={setDistance}
                   options={ONBOARDING_DISTANCES.map((option) => ({ value: option.value, label: t(option.label) }))}
@@ -251,12 +300,6 @@ export function Onboarding() {
                 <DurationField label={t('Time')} value={time} onChange={setTime} invalid={showErrors && !timeSeconds} />
                 <DateInputField label="Date" value={date} onChange={setDate} max={today} />
               </div>
-              {oldResult ? (
-                <p className="m-0 flex items-start gap-2.5 rounded-g-md border border-[rgba(245,199,107,0.35)] bg-[rgba(245,199,107,0.08)] p-3 t-small text-g-text" role="status" data-testid="onboarding-old-result">
-                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--g-partial)]" aria-hidden="true" />
-                  {t('This result is more than six months old. Your coach will set provisional paces from it and schedule a test run with you.')}
-                </p>
-              ) : null}
               {showErrors && !request ? <ErrorLine message={t('Choose a distance and fill in the time and the date.')} /> : null}
             </GlassCard>
           ) : null}
@@ -264,100 +307,104 @@ export function Onboarding() {
           {hasResult === 'no' ? (
             <GlassCard as="section" padding="lg" className="flex min-w-0 flex-col gap-4" data-testid="onboarding-no-result">
               <div className="flex min-w-0 flex-col gap-1">
-                <h3 className="g-h3 m-0">{t('No result? That is fine.')}</h3>
-                <p className="t-small g-muted m-0">{t('Choose how your coach will set your paces:')}</p>
+                <h3 className="g-h3 m-0">{t('Do you know your threshold pace?')}</h3>
+                <p className="t-small g-muted m-0">{t('The pace you can hold for about an hour of hard running.')}</p>
               </div>
-              <ChoiceChips<OnboardingNoResultChoice | ''>
-                variant="cards"
-                ariaLabel={t('Choose how your coach will set your paces:')}
+              <AnswerChoice<OnboardingNoResultChoice>
+                label={t('Do you know your threshold pace?')}
                 value={choice}
-                onChange={(next) => { setChoice(next); setShowErrors(false); }}
-                options={NO_RESULT_OPTIONS.map((option) => ({ value: option.value, label: t(option.label), hint: t(option.hint) }))}
+                onChange={(next) => { setChoice(next); setPaceText(''); setShowErrors(false); }}
+                options={[{ value: 'threshold', label: t('Yes') }, { value: 'easy', label: t('No, I will enter my easy pace') }]}
               />
-              {choice === 'threshold' ? (
+              {choice ? (
                 <label className="flex min-w-0 flex-col gap-1.5">
-                  <span className="g-label flex items-center gap-2"><Gauge className="h-4 w-4 text-g-accent" aria-hidden="true" />{t('Threshold pace (per km)')}</span>
+                  <span className="g-label flex items-center gap-2">
+                    <Gauge className="h-4 w-4 text-g-accent" aria-hidden="true" />
+                    {choice === 'easy' ? t('Easy pace (per km)') : t('Threshold pace (per km)')}
+                  </span>
                   <input
                     className="g-input min-h-12 !text-[16px]"
                     dir="ltr"
                     inputMode="numeric"
-                    placeholder="4:45"
-                    value={thresholdText}
-                    onChange={(event) => setThresholdText(event.target.value)}
-                    aria-invalid={Boolean(threshold?.error) || undefined}
+                    placeholder={choice === 'easy' ? '6:15' : '4:45'}
+                    value={paceText}
+                    onChange={(event) => setPaceText(event.target.value)}
+                    aria-invalid={Boolean(pace?.error) || undefined}
                   />
-                  {threshold?.error ? <span className="t-small text-[var(--g-negative)]">{threshold.error}</span> : null}
+                  {pace?.error ? (
+                    <span className="t-small text-[var(--g-negative)]">{pace.error}</span>
+                  ) : choice === 'easy' ? (
+                    <span className="t-small g-muted">{t('A pace you can hold a conversation at while running.')}</span>
+                  ) : null}
                 </label>
               ) : null}
-              {choice === 'test_run' ? (
-                <p className="m-0 flex items-start gap-2.5 t-small g-muted">
-                  <Timer className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
-                  {t('Until then, your easy runs have no target pace.')}
-                </p>
+              {showErrors && !request ? (
+                <ErrorLine message={!choice ? t('Choose one of the options.') : choice === 'easy' ? t('Fill in your easy pace.') : t('Fill in your threshold pace.')} />
               ) : null}
-              {showErrors && !request ? <ErrorLine message={choice ? t('Fill in your threshold pace.') : t('Choose one of the options.')} /> : null}
             </GlassCard>
           ) : null}
 
-          <div className="flex gap-2.5">
-            <button type="button" className="g-btn min-h-12" onClick={() => setStage('garmin')}>{t('Back')}</button>
-            <button type="button" className="g-btn g-btn-accent min-h-12 flex-1" disabled={!hasResult} onClick={goToResultNotifications}>
-              {t('Continue')}
+          <ErrorLine message={submitError} />
+          <div className={actionsClass}>
+            <button type="button" className="g-btn min-h-12" disabled={submitting} onClick={() => setStage('garmin')}>{t('Back')}</button>
+            <button type="button" className={primaryClass} disabled={!hasResult || submitting} onClick={goToResultNotifications}>
+              {submitting ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
+              {submitting ? t('Saving...') : t('Continue')}
             </button>
           </div>
         </div>
       ) : null}
 
       {stage === 'notifications' ? (
-        <GlassCard as="section" padding="lg" className={cardClass} aria-labelledby="onboarding-push-title" data-testid="onboarding-notifications">
-          <div className="flex min-w-0 items-center gap-3">
-            <GarminStateIcon tone="accent" size={48}>{pushState === 'on' ? <Check /> : <Bell />}</GarminStateIcon>
-            <div className="flex min-w-0 flex-col gap-1">
-              <h2 id="onboarding-push-title" className="g-h2 m-0">{pushState === 'on' ? t('Notifications are on') : t('Notifications from your coach')}</h2>
-              <p className="t-small g-muted m-0">{t('You will get a notification when your coach sends a new workout or a message.')}</p>
+        <div className={cardClass}>
+          <GlassCard as="section" padding="lg" className="flex min-w-0 flex-col gap-4" aria-labelledby="onboarding-push-title" data-testid="onboarding-notifications">
+            <div className="flex min-w-0 items-center gap-3">
+              <GarminStateIcon tone="accent" size={48}><Bell /></GarminStateIcon>
+              <div className="flex min-w-0 flex-col gap-1">
+                <h2 id="onboarding-push-title" className="g-h2 m-0">{t('Notifications from your coach')}</h2>
+                <p className="t-small g-muted m-0">{t('You will get a notification when your coach sends a new workout or a message.')}</p>
+              </div>
             </div>
-          </div>
+            {pushPossible ? null : (
+              <p className="m-0 flex items-start gap-2.5 t-small g-muted" data-testid="onboarding-push-ios">
+                <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
+                {pushEnv.isIos
+                  ? t('On iPhone, notifications work only from the app on the home screen: in Safari tap Share, then "Add to Home Screen", and open the app from there.')
+                  : t('This browser does not support notifications. You can turn them on later from your phone, in You.')}
+              </p>
+            )}
+          </GlassCard>
 
-          {!pushPossible && pushState !== 'on' ? (
-            <p className="m-0 flex items-start gap-2.5 rounded-g-md border border-g-border bg-g-surface-2 p-3 t-small text-g-text" data-testid="onboarding-push-ios">
-              <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
-              {pushEnv.isIos
-                ? t('On iPhone, notifications work only from the app on the home screen: in Safari tap Share, then "Add to Home Screen", and open the app from there.')
-                : t('This browser does not support notifications. You can turn them on later from your phone, in You.')}
-            </p>
-          ) : null}
-
-          <div className="flex flex-col gap-2.5">
-            {pushPossible && pushState !== 'on' ? (
-              <button type="button" className="g-btn g-btn-accent g-btn-block min-h-12" disabled={pushState === 'busy' || submitting} onClick={() => void enablePush()}>
-                {pushState === 'busy' ? t('Turning on...') : t('Turn on notifications')}
+          <ErrorLine message={pushError || submitError} />
+          <div className={actionsClass}>
+            <button type="button" className="g-btn min-h-12" disabled={busy} onClick={() => setStage('result')}>{t('Back')}</button>
+            {pushPossible ? (
+              <>
+                <button type="button" className="ms-auto min-h-12 rounded-[12px] bg-transparent px-3 text-[16px] font-semibold text-g-text-2 hover:text-g-text disabled:opacity-50" disabled={busy} onClick={() => void finish()}>
+                  {t('Not now')}
+                </button>
+                <button type="button" className="g-btn g-btn-accent min-h-12" disabled={busy} onClick={() => void enablePush()}>
+                  {busy ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Bell aria-hidden="true" />}
+                  {pushState === 'busy' ? t('Turning on...') : t('Turn on notifications')}
+                </button>
+              </>
+            ) : (
+              <button type="button" className={primaryClass} disabled={submitting} onClick={() => void finish()}>
+                {submitting ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
+                {submitting ? t('Saving...') : t('Finish')}
               </button>
-            ) : null}
-            <ErrorLine message={pushError} />
-            <div className="flex gap-2.5">
-              <button type="button" className="g-btn min-h-12" disabled={submitting} onClick={() => setStage('result')}>{t('Back')}</button>
-              <button
-                type="button"
-                className={`g-btn min-h-12 flex-1 ${pushState === 'on' || !pushPossible ? 'g-btn-accent' : ''}`}
-                disabled={submitting || pushState === 'busy'}
-                onClick={() => void finish()}
-              >
-                {submitting ? t('Saving...') : pushState === 'on' || !pushPossible ? t('Finish') : t('Not now')}
-              </button>
-            </div>
-            <ErrorLine message={submitError} />
+            )}
           </div>
-        </GlassCard>
+        </div>
       ) : null}
 
       {stage === 'done' ? (
-        <GlassCard as="section" className="flex w-full max-w-[720px] min-w-0 flex-col items-center gap-3 py-8 text-center" data-testid="onboarding-done">
+        <GlassCard as="section" className="flex w-full max-w-[720px] min-w-0 flex-col items-center gap-5 py-10 text-center" data-testid="onboarding-done">
           <span className="grid h-16 w-16 place-items-center rounded-full border-2 border-[var(--g-good)] bg-[rgba(95,212,154,0.16)] text-[var(--g-good)]">
             <CheckCircle2 aria-hidden="true" className="h-8 w-8" />
           </span>
-          <h2 className="g-h2 m-0">{t('You are all set')}</h2>
-          <p className="m-0 max-w-[36ch] text-[16px] text-g-text-2" data-testid="onboarding-next-step">{t(onboardingNextStep(source))}</p>
-          <button type="button" className="g-btn g-btn-accent mt-2 min-h-12 w-full max-w-xs" onClick={() => void enterApp()}>
+          <h2 className="g-h2 m-0">{t('All done, everything is ready')}</h2>
+          <button type="button" className="g-btn g-btn-accent min-h-12" onClick={() => void enterApp()}>
             {t('Enter the app')}
           </button>
         </GlassCard>

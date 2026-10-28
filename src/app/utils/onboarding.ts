@@ -1,6 +1,6 @@
 // First-run onboarding of a new athlete: pure helpers (gate, steps, request), so they run under `node --test`.
 import { tk } from '../i18n/i18n.ts';
-import type { AuthMeDto, CompleteOnboardingRequestDto, OnboardingDistance, OnboardingNoResultChoice, OnboardingPaceSource } from '../api/contracts';
+import type { AuthMeDto, CompleteOnboardingRequestDto, OnboardingDistance, OnboardingNoResultChoice } from '../api/contracts';
 
 export const ONBOARDING_PATH = '/onboarding';
 
@@ -25,19 +25,12 @@ export const ONBOARDING_DISTANCES: readonly { value: OnboardingDistance; label: 
   { value: 'marathon', label: tk('Marathon') },
 ];
 
-/** Same rule as the backend (RaceResultRules.WindowMonths): a result older than six months gives provisional paces. */
-export function isOlderThanSixMonths(date: string, today: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return false;
-  const [y, m, d] = today.split('-').map(Number);
-  const limit = new Date(Date.UTC(y, m - 1 - 6, d));
-  // AddMonths clamps to the month's last day (Aug 31 - 6 months = Feb 28/29).
-  if (limit.getUTCDate() !== d) limit.setUTCDate(0);
-  return date < limit.toISOString().slice(0, 10);
-}
-
 export type OnboardingAnswers =
   | { kind: 'result'; distance: OnboardingDistance | ''; timeSeconds: number | null; date: string }
-  | { kind: 'none'; choice: OnboardingNoResultChoice | ''; thresholdPaceSeconds: number | null };
+  | { kind: 'none'; choice: OnboardingNoResultChoice | ''; paceSeconds: number | null };
+
+/** Same bounds as the server: anything outside is a typo, not an easy pace. */
+export const EASY_PACE_RANGE = { min: 240, max: 720 } as const;
 
 /** The request, or null while something required is missing. */
 export function buildOnboardingRequest(answers: OnboardingAnswers, today: string): CompleteOnboardingRequestDto | null {
@@ -46,21 +39,8 @@ export function buildOnboardingRequest(answers: OnboardingAnswers, today: string
     if (!distance || !timeSeconds || timeSeconds <= 0 || !date || date > today) return null;
     return { result: { distance, timeSeconds, date } };
   }
-  if (!answers.choice) return null;
-  if (answers.choice === 'threshold') {
-    return answers.thresholdPaceSeconds ? { noResultChoice: 'threshold', thresholdPaceSeconds: answers.thresholdPaceSeconds } : null;
-  }
-  return { noResultChoice: answers.choice };
-}
-
-/** What happens next, on the last screen (no paces: the coach sets them). */
-export function onboardingNextStep(source: OnboardingPaceSource | ''): string {
-  switch (source) {
-    case 'recent_result': return tk('Your coach will review the result and set your training paces.');
-    case 'old_result': return tk('Your coach will set provisional paces from this result and schedule a test run with you.');
-    case 'garmin': return tk('Your coach will set your paces from the VO2max your watch measures.');
-    case 'threshold': return tk('Your coach will review your threshold pace and set your training paces.');
-    case 'test_run': return tk('Your coach will schedule a short test run with you to set your paces.');
-    default: return tk('Your coach will set your training paces.');
-  }
+  if (!answers.choice || !answers.paceSeconds) return null;
+  return answers.choice === 'threshold'
+    ? { noResultChoice: 'threshold', thresholdPaceSeconds: answers.paceSeconds }
+    : { noResultChoice: 'easy', easyPaceSeconds: answers.paceSeconds };
 }
