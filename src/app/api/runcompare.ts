@@ -1,6 +1,8 @@
 import { applyProfileGender } from '../utils/viewerGender';
 import { apiClient, buildApiUrl, cachedGet } from './client';
 import type {
+  CompleteOnboardingRequestDto,
+  CompleteOnboardingResponseDto,
   DashboardRange,
   AuthMeDto,
   AuthLoginDto,
@@ -274,6 +276,12 @@ export async function disconnectGarmin(athleteEmail: string) {
 /** Permanent, server-side: the athlete does not want this Home notice again. */
 export async function dismissGarminHistoryNotice(notice: GarminHistoryNotice) {
   await apiClient.post('/api/garmin/history-notice/dismiss', { notice });
+}
+
+/** The last onboarding step: the latest result, or how the coach should set the paces without one. */
+export async function completeOnboarding(request: CompleteOnboardingRequestDto) {
+  const response = await apiClient.post<CompleteOnboardingResponseDto>('/api/me/onboarding/complete', request);
+  return response.data;
 }
 
 export async function requestGarminAuthorizationUrl(athleteEmail: string, requestHistoricalExport = true) {

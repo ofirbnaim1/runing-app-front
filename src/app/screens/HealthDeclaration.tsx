@@ -16,6 +16,7 @@ import {
   type SignHealthDeclarationResponseDto,
 } from '../api/health-declaration';
 import { toApiError } from '../api/client';
+import { ClubBrand } from '../components/brand/ClubBrand';
 import { GlassCard, GlassErrorState, GlassLoadingState, PageHeader, ToneBadge } from '../components/glass';
 import { cn } from '../components/ui/utils';
 import { PageBackNavigation } from '../components/PageBackNavigation';
@@ -321,9 +322,10 @@ export function HealthDeclaration() {
 
   return (
     <div ref={topRef} className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-10 pt-safe lg:px-0 lg:pb-0 lg:pt-0" data-testid="health-declaration-screen">
+      {required ? <ClubBrand className="max-w-[720px]" /> : null}
       <PageHeader
         leading={!required ? <PageBackNavigation fallback={{ to: '/me', label: t('You') }} /> : null}
-        eyebrow={clubName || undefined}
+        eyebrow={!required && clubName ? clubName : undefined}
         title={t('Health declaration')}
         subtitle={required ? t('Before you start, please read and sign the declaration.') : undefined}
       />

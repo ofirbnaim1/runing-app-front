@@ -131,6 +131,7 @@ export function getReasonSeverity(reason: string, facts: SeverityFacts = {}, now
       return workoutDayOffsets(facts, now).has(0) ? 'urgent' : 'important';
     case 'feedback_note':
     case 'workout_to_review':
+    case 'test_run_requested':
     case 'race_to_approve':
     case 'missed_workouts':
     case 'race_soon':
