@@ -108,12 +108,13 @@ export function TrainingCalendar() {
   }, [setSearchParams, todayKey]);
 
 
-  // The URL follows the day once scrolling settles (Safari limits how often the address may change).
+  // The scrolled-to day is not written to the URL: coming back to the calendar (from a workout, the list,
+  // the "I won't be available" sheet) always opens on today. A `?date=` link still opens on that day once:
+  // the date then leaves the URL, so the way back does not land on it again.
+  const openedOnDate = urlState.date !== todayKey;
   useEffect(() => {
-    if (selected === urlState.date) return undefined;
-    const id = window.setTimeout(() => updateUrl({ date: selected }), 400);
-    return () => window.clearTimeout(id);
-  }, [selected, updateUrl, urlState.date]);
+    if (openedOnDate) updateUrl({ date: todayKey });
+  }, [openedOnDate, todayKey, updateUrl]);
 
   useEffect(() => {
     cacheRef.current.clear();
@@ -254,8 +255,8 @@ export function TrainingCalendar() {
     setReloadToken((value) => value + 1);
   };
   const toggleList = () => {
-    if (isList) pendingJumpRef.current = { key: selected, smooth: false };
-    updateUrl({ view: isList ? 'week' : 'list', date: selected });
+    if (isList) pendingJumpRef.current = { key: todayKey, smooth: false };
+    updateUrl({ view: isList ? 'week' : 'list', date: todayKey });
   };
   const backToCalendar = () => {
     pendingJumpRef.current = { key: todayKey, smooth: false };
@@ -368,7 +369,7 @@ export function TrainingCalendar() {
     >
       <AwayDaysSheet
         open={awaySheet !== null}
-        onOpenChange={(next) => { if (!next) setAwaySheet(null); }}
+        onOpenChange={(next) => { if (!next) { setAwaySheet(null); jumpTo(todayKey); } }}
         event={awaySheet && awaySheet !== 'new' ? awaySheet : null}
         initialDate={selected < todayKey ? todayKey : selected}
         plannedDays={plannedDays}
