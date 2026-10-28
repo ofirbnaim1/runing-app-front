@@ -24,7 +24,7 @@ function ClubLogo({ url, name, className }: { url: string; name: string; classNa
 
 /**
  * The club's logo and name on the first-run steps (password, declaration, onboarding). `hero` is the large,
- * centred version on the last card. The name is always whole and on one line: the row shrinks as one.
+ * centred version on the last card. The row sits centred above the title. The name is always whole and on one line: the row shrinks as one.
  */
 export function ClubBrand({ hero = false, className }: { hero?: boolean; className?: string }) {
   const name = useAppName();
@@ -44,9 +44,12 @@ export function ClubBrand({ hero = false, className }: { hero?: boolean; classNa
   }
 
   return (
-    <div ref={rowRef} className={cn('flex min-w-0 max-w-full items-center gap-[0.55em] whitespace-nowrap text-[15px]', className)} data-testid="club-brand">
-      <ClubLogo url={logoUrl} name={name} className="w-[2.2em]" />
-      <span className="shrink-0 font-semibold tracking-tight text-g-text"><bdi>{name}</bdi></span>
+    <div className={cn('flex w-full min-w-0 justify-center', className)} data-testid="club-brand">
+      {/* The centring wrapper keeps the row's own box at its content width, so a long name still measures and shrinks. */}
+      <div ref={rowRef} className="flex min-w-0 max-w-full items-center gap-[0.55em] whitespace-nowrap text-[15px]">
+        <ClubLogo url={logoUrl} name={name} className="w-[2.2em]" />
+        <span className="shrink-0 font-semibold tracking-tight text-g-text"><bdi>{name}</bdi></span>
+      </div>
     </div>
   );
 }
