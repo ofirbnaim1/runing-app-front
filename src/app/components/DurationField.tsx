@@ -39,19 +39,31 @@ type WheelProps = {
 
 function Wheel({ label, options, value, onPick, pad = false }: WheelProps) {
   const listRef = useRef<HTMLDivElement>(null);
-  const touchedRef = useRef(false);
+  // True while the person scrolls this list by hand; programmatic centering never picks.
+  const userScrollRef = useRef(false);
   const settleRef = useRef<number | undefined>(undefined);
-  useEffect(() => {
+  const mountedRef = useRef(false);
+  const latest = useRef({ value, onPick });
+  latest.current = { value, onPick };
+
+  const center = (option: number | null, behavior: ScrollBehavior) => {
     const list = listRef.current;
-    const selected = list?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (list && selected) list.scrollTop = selected.offsetTop - (list.clientHeight - selected.clientHeight) / 2;
-    return () => window.clearTimeout(settleRef.current);
-  }, []);
-  // Like a phone time picker: once the person scrolls the list, the value that settles in the middle is picked,
-  // so a flick is enough (on iOS the tap after a flick only stops the scroll).
+    const item = option == null ? null : list?.querySelector<HTMLElement>(`[data-value="${option}"]`);
+    if (list && item) list.scrollTo({ top: item.offsetTop - (list.clientHeight - item.offsetHeight) / 2, behavior });
+  };
+
+  // The chosen number always sits in the middle band: on open, after a tap, and when the value changes
+  // from outside (typing, ±15s). Not while the person is scrolling the list.
+  useEffect(() => {
+    if (!userScrollRef.current) center(value, mountedRef.current ? 'smooth' : 'auto');
+    mountedRef.current = true;
+  }, [value]);
+  useEffect(() => () => window.clearTimeout(settleRef.current), []);
+
+  // Like a phone time picker: the number that stops in the middle band is picked, so a flick is enough.
   const settle = () => {
     window.clearTimeout(settleRef.current);
-    if (!touchedRef.current) return;
+    if (!userScrollRef.current) return;
     settleRef.current = window.setTimeout(() => {
       const list = listRef.current;
       if (!list) return;
@@ -60,45 +72,62 @@ function Wheel({ label, options, value, onPick, pad = false }: WheelProps) {
       for (const item of list.querySelectorAll<HTMLElement>('[role="option"]')) {
         if (!nearest || Math.abs(item.offsetTop + item.offsetHeight / 2 - middle) < Math.abs(nearest.offsetTop + nearest.offsetHeight / 2 - middle)) nearest = item;
       }
-      const next = Number(nearest?.dataset.value);
-      if (nearest && next !== value) onPick(next);
-    }, 140);
+      userScrollRef.current = false;
+      if (!nearest) return;
+      const next = Number(nearest.dataset.value);
+      if (next !== latest.current.value) latest.current.onPick(next);
+      else center(next, 'smooth');
+    }, 120);
   };
-  const touch = () => { touchedRef.current = true; };
+  const grab = () => { userScrollRef.current = true; };
+  // A tap scrolls the tapped number into the middle band and picks it.
+  const tap = (option: number) => {
+    window.clearTimeout(settleRef.current);
+    userScrollRef.current = false;
+    if (option === latest.current.value) center(option, 'smooth');
+    else onPick(option);
+  };
   return (
     <div className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
       <span className="g-small g-muted">{label}</span>
-      <div
-        ref={listRef}
-        role="listbox"
-        aria-label={label}
-        // The sheet must not take the drag: the list scrolls and its buttons stay tappable.
-        data-vaul-no-drag=""
-        onPointerDown={touch}
-        onTouchStart={touch}
-        onWheel={touch}
-        onScroll={settle}
-        className="g-tile relative flex h-44 w-full min-w-0 snap-y snap-mandatory flex-col gap-0.5 overflow-y-auto overscroll-contain p-1"
-        style={{ scrollbarWidth: 'none' }}
-      >
-        <div aria-hidden="true" className="h-[3.75rem] shrink-0" />
-        {options.map((option) => {
-          const selected = option === value;
-          return (
-            <button
-              key={option}
-              type="button"
-              role="option"
-              aria-selected={selected}
-              data-value={option}
-              onClick={() => onPick(option)}
-              className={`g-num flex h-11 w-full shrink-0 snap-center items-center justify-center rounded-g-sm text-base transition-colors ${selected ? 'bg-[var(--g-accent-strong)] font-semibold text-[var(--g-on-accent)]' : 'bg-transparent text-g-text hover:bg-white/[0.06]'}`}
-            >
-              <bdi dir="ltr">{pad ? String(option).padStart(2, '0') : option}</bdi>
-            </button>
-          );
-        })}
-        <div aria-hidden="true" className="h-[3.75rem] shrink-0" />
+      <div className="relative w-full min-w-0">
+        <div
+          ref={listRef}
+          role="listbox"
+          aria-label={label}
+          // The sheet must not take the drag: the list scrolls and its buttons stay tappable.
+          data-vaul-no-drag=""
+          onTouchStart={grab}
+          onWheel={grab}
+          onScroll={settle}
+          className="g-tile flex h-44 w-full min-w-0 snap-y snap-mandatory flex-col gap-0.5 overflow-y-auto overscroll-contain p-1"
+          style={{ scrollbarWidth: 'none' }}
+        >
+          <div aria-hidden="true" className="h-[3.75rem] shrink-0" />
+          {options.map((option) => {
+            const selected = option === value;
+            return (
+              <button
+                key={option}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                data-value={option}
+                onClick={() => tap(option)}
+                className={`g-num flex h-11 w-full shrink-0 snap-center items-center justify-center rounded-g-sm bg-transparent text-base transition-colors ${selected ? 'font-semibold text-g-text' : 'text-g-muted'}`}
+              >
+                <bdi dir="ltr">{pad ? String(option).padStart(2, '0') : option}</bdi>
+              </button>
+            );
+          })}
+          <div aria-hidden="true" className="h-[3.75rem] shrink-0" />
+        </div>
+        {/* The fixed middle band: whatever stops under it is the value. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-1 top-1/2 h-11 -translate-y-1/2 rounded-g-sm border border-[var(--g-accent-strong)]"
+          style={{ background: 'color-mix(in srgb, var(--g-accent-strong) 18%, transparent)' }}
+        />
       </div>
     </div>
   );

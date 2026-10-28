@@ -19,6 +19,7 @@ import { AthleteActionsMenu, PaymentDotMark, ReasonChipBadge, type AthleteMenuAc
 import { NewAthleteSheet, type CreatedAthleteSummary, type NewAthleteStep } from '../components/coach/NewAthleteSheet';
 import { GenderField } from '../components/me/GenderField';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
+import { AthleteForecastSheet } from '../components/coach/race-forecast/AthleteForecastSheet';
 import { AthletePeek, AthleteStatusSheet, AthleteTilesSkeleton, AthleteTilesView, type AthletesMobileView, type TileItem } from '../components/coach/AthletesMobile';
 import { TILE_SORT_OPTIONS, buildRing, groupTiles, sortTiles, type RingState, type TileSortKey } from '../utils/athleteTiles.ts';
 import { PlanningGroupsPanel } from './PlanningGroups';
@@ -474,6 +475,7 @@ export function PlanningAthletes() {
   const [mobileView, setMobileView] = useState<AthletesMobileView>(readStoredMobileView);
   const [tileSort, setTileSort] = useState<TileSortKey>('attention');
   const [peekIndex, setPeekIndex] = useState<number | null>(null);
+  const [forecastFor, setForecastFor] = useState<{ athleteId: string; name: string } | null>(null);
   const [statusAthleteId, setStatusAthleteId] = useState<string | null>(null);
   // "Schedule" from the peek schedules that one athlete, not the selection.
   const [scheduleIds, setScheduleIds] = useState<string[] | null>(null);
@@ -1128,6 +1130,7 @@ export function PlanningAthletes() {
     // A workout that never reached Garmin gets a direct way to resend it; no plan gets "Schedule".
     if (reason && attention.label !== t('Open')) actions.push({ key: 'attention', label: attention.label, to: attention.to, state: backState });
     actions.push({ key: 'select', label: t('Select'), onSelect: () => setSelectedIds((current) => toggleSelected(current, row.athleteId, true)) });
+    actions.push({ key: 'forecast', label: t('Forecast'), onSelect: () => setForecastFor({ athleteId: row.athleteId, name: row.name }) });
     if (athlete) {
       actions.push({ key: 'edit', label: t('Edit'), onSelect: () => openEdit(athlete), separatorBefore: true });
       actions.push({ key: 'delete', label: t('Delete'), onSelect: () => setDeleteTarget(athlete), destructive: true });
@@ -1598,6 +1601,8 @@ export function PlanningAthletes() {
         </FixedLayer>
       ) : null}
 
+      <AthleteForecastSheet clubId={clubId} athlete={forecastFor} onOpenChange={(open) => { if (!open) setForecastFor(null); }} />
+
       <AthletePeek
         items={tileItems}
         index={peekItem ? peekIndex : null}
@@ -1609,6 +1614,7 @@ export function PlanningAthletes() {
         linkState={withBackNavigation({}, rosterBack())}
         onSchedule={() => { if (peekItem) openScheduleFor(peekItem.row.athleteId); }}
         onStatus={() => { if (peekItem) { setStatusAthleteId(peekItem.row.athleteId); setPeekIndex(null); } }}
+        onForecast={() => { if (peekItem) { setForecastFor({ athleteId: peekItem.row.athleteId, name: peekItem.row.name }); setPeekIndex(null); } }}
         onEdit={() => {
           const athlete = peekItem ? athleteById.get(peekItem.row.athleteId) : undefined;
           setPeekIndex(null);

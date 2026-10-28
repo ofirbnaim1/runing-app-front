@@ -37,6 +37,15 @@ export function distanceFilterLabel(filter: DistanceFilter): string {
   return filter;
 }
 
+/** The standard race distances the coach picks from; "אחר" opens a km field. */
+export const FORECAST_DISTANCES: ReadonlyArray<number> = [5, 10, 21.1, 42.2];
+
+/** Parses the "אחר" km field: 1..100 km, comma or dot, else null. */
+export function parseForecastKm(text: string): number | null {
+  const km = Number(text.trim().replace(',', '.'));
+  return Number.isFinite(km) && km >= 1 && km <= 100 ? Math.round(km * 100) / 100 : null;
+}
+
 /** "10K", "חצי מרתון", or "15 ק"מ" for a non-standard distance. */
 export function raceDistanceLabel(km: number): string {
   const distance = classifyRaceDistance(km);
