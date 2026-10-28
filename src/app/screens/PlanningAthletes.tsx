@@ -20,6 +20,8 @@ import { NewAthleteSheet, type CreatedAthleteSummary, type NewAthleteStep } from
 import { GenderField } from '../components/me/GenderField';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import { AthleteForecastSheet } from '../components/coach/race-forecast/AthleteForecastSheet';
+import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
+import { formatDuration } from '../components/coach-board/race-plan.ts';
 import { AthletePeek, AthleteStatusSheet, AthleteTilesSkeleton, AthleteTilesView, type AthletesMobileView, type TileItem } from '../components/coach/AthletesMobile';
 import { TILE_SORT_OPTIONS, buildRing, groupTiles, sortTiles, type RingState, type TileSortKey } from '../utils/athleteTiles.ts';
 import { PlanningGroupsPanel } from './PlanningGroups';
@@ -476,6 +478,7 @@ export function PlanningAthletes() {
   const [tileSort, setTileSort] = useState<TileSortKey>('attention');
   const [peekIndex, setPeekIndex] = useState<number | null>(null);
   const [forecastFor, setForecastFor] = useState<{ athleteId: string; name: string } | null>(null);
+  const [raceFromForecast, setRaceFromForecast] = useState<{ athleteId: string; distanceKm: number; goalTime: string } | null>(null);
   const [statusAthleteId, setStatusAthleteId] = useState<string | null>(null);
   // "Schedule" from the peek schedules that one athlete, not the selection.
   const [scheduleIds, setScheduleIds] = useState<string[] | null>(null);
@@ -1601,7 +1604,29 @@ export function PlanningAthletes() {
         </FixedLayer>
       ) : null}
 
-      <AthleteForecastSheet clubId={clubId} athlete={forecastFor} onOpenChange={(open) => { if (!open) setForecastFor(null); }} />
+      <AthleteForecastSheet
+        clubId={clubId}
+        athlete={forecastFor}
+        onOpenChange={(open) => { if (!open) setForecastFor(null); }}
+        onSetRace={({ distanceKm, goalSeconds }) => {
+          if (!forecastFor) return;
+          setRaceFromForecast({ athleteId: forecastFor.athleteId, distanceKm, goalTime: formatDuration(goalSeconds) });
+          setForecastFor(null);
+        }}
+      />
+      <CalendarEventDialog
+        open={raceFromForecast !== null}
+        onOpenChange={(open) => { if (!open) setRaceFromForecast(null); }}
+        mode="coach"
+        event={null}
+        initialDate={todayIso}
+        initialAthleteId={raceFromForecast?.athleteId}
+        initialRace={raceFromForecast ? { distanceKm: raceFromForecast.distanceKm, goalTime: raceFromForecast.goalTime } : undefined}
+        athletes={athletes}
+        groups={groups}
+        onSaved={() => { setRaceFromForecast(null); refreshAll(); }}
+        onDeleted={() => setRaceFromForecast(null)}
+      />
 
       <AthletePeek
         items={tileItems}

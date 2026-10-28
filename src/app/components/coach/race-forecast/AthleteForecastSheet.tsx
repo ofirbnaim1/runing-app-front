@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Flag } from 'lucide-react';
 import { getAthleteRaceForecast, type AthleteRaceForecast } from '../../../api/race-forecasts';
 import { toApiError } from '../../../api/client';
 import { t } from '../../../i18n/i18n.ts';
@@ -11,6 +12,8 @@ type Props = {
   clubId: string;
   athlete: { athleteId: string; name: string } | null;
   onOpenChange: (open: boolean) => void;
+  /** "קביעת תחרות": opens the race form with this distance and the chosen tile's time. */
+  onSetRace?: (race: { distanceKm: number; goalSeconds: number }) => void;
 };
 
 type State =
@@ -22,7 +25,7 @@ type State =
  * "חיזוי": a what-if race forecast for any distance, without a race. Nothing is saved and the athlete sees
  * nothing; the same breakdown as a race forecast.
  */
-export function AthleteForecastSheet({ clubId, athlete, onOpenChange }: Props) {
+export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace }: Props) {
   const [distanceKm, setDistanceKm] = useState(10);
   const [other, setOther] = useState(false);
   const [otherText, setOtherText] = useState('');
@@ -63,6 +66,16 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange }: Props) {
       title={athlete ? t('Forecast · {name}', { name: athlete.name }) : ''}
       description={t('Nothing is saved and the athlete does not see it.')}
       data-testid="athlete-forecast"
+      footer={onSetRace && forecast && state.status === 'ready' ? (
+        <button
+          type="button"
+          className="g-btn g-btn-accent w-full justify-center"
+          onClick={() => onSetRace({ distanceKm: state.result.distanceKm, goalSeconds: rangeTileSeconds(forecast, tile) })}
+        >
+          <Flag className="h-4 w-4" aria-hidden="true" />
+          {t('Set a race')}
+        </button>
+      ) : undefined}
     >
       <div className="flex min-w-0 flex-col gap-5">
         <div className="flex min-w-0 flex-col gap-2">

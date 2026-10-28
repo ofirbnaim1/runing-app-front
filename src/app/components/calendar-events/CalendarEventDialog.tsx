@@ -53,6 +53,8 @@ export type CalendarEventDialogProps = {
   initialDate: string;
   /** Coach: pre-selected athlete (the athlete's own page or a board cell). */
   initialAthleteId?: string;
+  /** Coach adding a race from a forecast: distance and goal time to start from. */
+  initialRace?: { distanceKm: number; goalTime: string };
   athletes?: ReadonlyArray<Athlete>;
   groups?: ReadonlyArray<AthleteGroup>;
   onSaved: (event: CalendarEvent, previous: CalendarEvent | null) => void;
@@ -83,6 +85,7 @@ export function CalendarEventDialog({
   event,
   initialDate,
   initialAthleteId,
+  initialRace,
   athletes = [],
   groups = [],
   onSaved,
@@ -103,7 +106,10 @@ export function CalendarEventDialog({
     if (!open) return;
     const next = event
       ? eventToForm(event)
-      : createEventForm(initialDate, initialAthleteId ? { audience: 'athlete', athleteId: initialAthleteId } : {});
+      : createEventForm(initialDate, {
+          ...(initialAthleteId ? { audience: 'athlete' as const, athleteId: initialAthleteId } : {}),
+          ...(initialRace ? { distanceKm: String(initialRace.distanceKm), goalTime: initialRace.goalTime } : {}),
+        });
     setForm(next);
     setError('');
     setSaving(false);
@@ -112,7 +118,7 @@ export function CalendarEventDialog({
     setOtherDistance(Boolean(next.distanceKm.trim()) && !isPreset(next.distanceKm));
     // Every opening starts from the given event or day.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, event?.eventId, initialDate, initialAthleteId]);
+  }, [open, event?.eventId, initialDate, initialAthleteId, initialRace?.distanceKm, initialRace?.goalTime]);
 
   const sortedAthletes = useMemo(
     () => [...athletes].filter((athlete) => athlete.status !== 'archived').sort((a, b) => scheduleAthleteName(a).localeCompare(scheduleAthleteName(b))),
