@@ -2,9 +2,8 @@ import { useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { resolvePostLoginTarget } from '../navigation/postLoginRedirect';
-import { AuthBrand, AuthHeadline } from '../components/auth/AuthBrand';
+import { AuthBrand } from '../components/auth/AuthBrand';
 import { AuthFooterLinks } from '../components/auth/AuthFooterLinks';
-import { buildCoachJoinMailto, CONTACT_EMAIL } from '../copy/contact';
 import { GlassPasswordInput } from '../components/auth/GlassPasswordInput';
 import { hasCoachWorkspace, shouldUseOwnerDashboardAsDefault, useSession } from '../session-provider';
 import { toApiError } from '../api/client';
@@ -26,8 +25,6 @@ export function Login() {
   const passwordRef = useRef<HTMLInputElement | null>(null);
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [showJoin, setShowJoin] = useState(false);
-  const coachMailto = buildCoachJoinMailto(CONTACT_EMAIL);
   const [error, setError] = useState('');
   const [showResetHelp, setShowResetHelp] = useState(false);
   const navigate = useNavigate();
@@ -74,20 +71,11 @@ export function Login() {
 
   return (
     <div className="app-screen flex flex-col text-g-text">
-      <div className="mx-auto flex w-full max-w-[1250px] flex-1 flex-col gap-5 px-4 pb-6 pt-6 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:items-center lg:gap-16 lg:px-12 lg:py-12">
-        {/* Phones: a small brand row, then the form, so the form is above the fold at 360px. */}
-        <div className="flex items-center justify-between gap-3 lg:hidden">
+      {/* One layout on every screen size: a small brand row, then the form, then the legal footer. */}
+      <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col gap-5 px-4 pb-6 pt-6 sm:px-6 lg:py-12">
+        <div className="flex items-center justify-between gap-3">
           <AuthBrand to="/welcome" />
           <LanguageToggle />
-        </div>
-        <div className="hidden justify-end lg:col-span-2 lg:flex">
-          <LanguageToggle />
-        </div>
-
-        {/* Hero: desktop only */}
-        <div className="hidden min-w-0 flex-col gap-9 lg:flex">
-          <AuthBrand to="/welcome" className="self-start" />
-          <AuthHeadline className="text-[64px]" />
         </div>
 
         {/* Sign-in card */}
@@ -199,35 +187,7 @@ export function Login() {
 
           <p className="g-small g-sub m-0 text-center">{t('No account? Your coach will invite you.')}</p>
         </GlassCard>
-        {showJoin ? (
-          <GlassCard as="section" id="login-coach-join" className="flex w-full min-w-0 flex-col gap-2 lg:col-start-2" aria-labelledby="login-coach-join-title">
-            <h2 id="login-coach-join-title" className="g-h3 m-0">{t('Coaches join by invite')}</h2>
-            {coachMailto ? (
-              <>
-                <p className="g-sub m-0 text-sm">{t("Email us your name and your club. We'll set up your club and send you your sign-in details.")}</p>
-                <a href={coachMailto} className="g-link min-h-11 select-all self-start break-all py-2 text-[15px]">{CONTACT_EMAIL}</a>
-              </>
-            ) : (
-              <p className="g-sub m-0 text-sm">{t("Ask the owner of your club to add you as a coach. You'll then get your sign-in details.")}</p>
-            )}
-          </GlassCard>
-        ) : null}
-        {/* The coach-join link lives only here: "/" lands on this screen, so every visitor sees it once. */}
-        <AuthFooterLinks
-          className="mt-auto lg:col-span-2"
-          extra={[
-            <button
-              key="coach"
-              type="button"
-              className="g-link inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0"
-              onClick={() => setShowJoin((shown) => !shown)}
-              aria-expanded={showJoin}
-              aria-controls="login-coach-join"
-            >
-              {t('Coaches? How to join')}
-            </button>,
-          ]}
-        />
+        <AuthFooterLinks className="mt-auto" />
       </div>
     </div>
   );
