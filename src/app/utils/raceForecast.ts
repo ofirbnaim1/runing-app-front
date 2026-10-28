@@ -89,6 +89,17 @@ export function suggestionVsGoal(forecastSeconds: number, goalSeconds: number | 
   return diff > 0 ? t('The suggestion is slower by {amount}', { amount }) : t('The suggestion is faster by {amount}', { amount });
 }
 
+/** The result to compare with a forecast or a goal: its time at the race distance when the course was short. */
+export function comparableResultSeconds(item: RaceForecastItem): number | null {
+  return item.actualAtRaceDistanceSeconds ?? item.actualSeconds ?? null;
+}
+
+/** "מסלול קצר · 9.63 ק"מ ב-32:03" when the result was converted to the race distance; '' otherwise. */
+export function shortCourseNote(item: RaceForecastItem): string {
+  if (!item.actualAtRaceDistanceSeconds || !item.actualSeconds || !item.actualDistanceKm) return '';
+  return t('Short course · {km} km in {time}', { km: item.actualDistanceKm.toFixed(2), time: formatDuration(item.actualSeconds) });
+}
+
 /** After the race: "אופטימי ב-40s" when the forecast was faster than the result, "שמרני ב-15s" when slower. */
 export function resultGapWords(predictedSeconds: number, actualSeconds: number): string {
   const diff = Math.round(predictedSeconds - actualSeconds);

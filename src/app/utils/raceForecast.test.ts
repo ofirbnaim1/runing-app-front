@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setLang } from '../i18n/i18n.ts';
 import type { RaceForecast } from '../api/race-forecasts.ts';
+import type { RaceForecastItem } from '../api/race-forecasts.ts';
 import {
   approvedSplits,
+  comparableResultSeconds,
+  shortCourseNote,
   confidenceTone,
   filterByDistance,
   forecastImpacts,
@@ -106,4 +109,14 @@ test('parseForecastKm: the "other" distance field takes 1..100 km with a dot or 
   assert.equal(parseForecastKm('120'), null);
   assert.equal(parseForecastKm('abc'), null);
   assert.equal(parseForecastKm(''), null);
+});
+
+test('a short course is compared at the race distance and says so', () => {
+  setLang('he');
+  const item = { actualSeconds: 1923, actualDistanceKm: 9.63, actualAtRaceDistanceSeconds: 2000 } as RaceForecastItem;
+  assert.equal(comparableResultSeconds(item), 2000);
+  assert.equal(shortCourseNote(item), 'מסלול קצר · 9.63 ק"מ ב-32:03');
+  const measured = { actualSeconds: 3229, actualDistanceKm: 10.11 } as RaceForecastItem;
+  assert.equal(comparableResultSeconds(measured), 3229);
+  assert.equal(shortCourseNote(measured), '');
 });

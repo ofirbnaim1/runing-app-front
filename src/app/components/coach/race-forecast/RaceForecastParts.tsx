@@ -15,7 +15,9 @@ import {
   nudgeGoal,
   raceDistanceLabel,
   readinessPercent,
+  comparableResultSeconds,
   resultGapWords,
+  shortCourseNote,
   signalLabel,
   signedDuration,
 } from '../../../utils/raceForecast.ts';
@@ -203,8 +205,11 @@ export function PastRacesTable({ races, onAll }: { races: RaceForecastItem[]; on
                 <tr key={race.eventId}>
                   <td>{raceDistanceLabel(race.distanceKm)} · <span dir="ltr">{race.date.slice(0, 10).split('-').reverse().slice(0, 2).join('.')}</span></td>
                   <td className="g-num" dir="ltr">{formatDuration(race.forecast!.forecastSeconds)}</td>
-                  <td className="g-num" dir="ltr">{formatDuration(race.actualSeconds!)}</td>
-                  <td>{resultGapWords(race.forecast!.forecastSeconds, race.actualSeconds!)}</td>
+                  <td className="g-num">
+                    <span dir="ltr">{formatDuration(comparableResultSeconds(race)!)}</span>
+                    {shortCourseNote(race) ? <span className="g-small g-muted block">{shortCourseNote(race)}</span> : null}
+                  </td>
+                  <td>{resultGapWords(race.forecast!.forecastSeconds, comparableResultSeconds(race)!)}</td>
                 </tr>
               ))}
             </tbody>

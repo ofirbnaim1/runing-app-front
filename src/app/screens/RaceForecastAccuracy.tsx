@@ -11,12 +11,14 @@ import { ConfidenceBadge, RaceForecastExplainer } from '../components/coach/race
 import { formatDuration } from '../components/coach-board/race-plan.ts';
 import {
   DISTANCE_FILTERS,
+  comparableResultSeconds,
   distanceFilterLabel,
   filterByDistance,
   formatPercent,
   raceDayText,
   raceDistanceLabel,
   resultGapWords,
+  shortCourseNote,
   type DistanceFilter,
 } from '../utils/raceForecast.ts';
 
@@ -39,12 +41,18 @@ function whoIsCloser(data: Accuracy): string {
 
 function resultText(item: RaceForecastItem) {
   if (!item.actualSeconds) return item.forecastFrozen ? t('No result found') : t('After the race');
-  return time(item.actualSeconds);
+  const note = shortCourseNote(item);
+  return (
+    <>
+      <span dir="ltr">{time(comparableResultSeconds(item))}</span>
+      {note ? <span className="g-small g-muted block font-normal">{note}</span> : null}
+    </>
+  );
 }
 
 function gapText(item: RaceForecastItem) {
   if (!item.actualSeconds || !item.forecast) return '';
-  const words = resultGapWords(item.forecast.forecastSeconds, item.actualSeconds);
+  const words = resultGapWords(item.forecast.forecastSeconds, comparableResultSeconds(item)!);
   return item.withinRange ? `${words} · ${t('within the range')}` : words;
 }
 
