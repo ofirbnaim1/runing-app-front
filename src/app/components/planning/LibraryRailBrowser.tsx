@@ -12,7 +12,7 @@ import { describeWorkout } from './workout-description';
 
 // The library as a type rail (approved sketch, 2026-10-27). Desktop: rail · grouped list · builder, the rail and the
 // list fold away. Phone: a side rail beside the list, a row opens the builder full screen. A changed library workout
-// is saved as a new one (filed by its main block) only when the coach assigns or edits it; the one it started from stays.
+// is saved as a new one (filed by its main block) only when the coach assigns it; the one it started from stays.
 
 /** A saved workout or a fresh one, as the page stores it. */
 export type RailDraft = { workoutType: OfferedWorkoutType; code: string; notes: string; steps: WorkoutStep[] };
@@ -28,6 +28,8 @@ type Props = {
   onAssignCell: (cellKey: string) => void;
   /** The full editor (name, description, notes). */
   onEdit: (template: WorkoutTemplate) => void;
+  /** A changed or new workout, unsaved: the full editor opens with it and nothing is stored until it is saved there. */
+  onEditDraft: (draft: RailDraft) => void;
   /** Buttons beside the title (refresh, guide). */
   actions?: ReactNode;
   /** Phone: the search text from the screen's toolbar (the search and + buttons sit beside the tabs there). */
@@ -83,7 +85,7 @@ const blankSource = (railType: RailType<WorkoutTemplate> | undefined): Source =>
   return { key: `new:${type}`, type, title: t('New workout'), steps, notes: '', template: null, base: null, blank: true };
 };
 
-export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign, onAssignCell, onEdit, actions, query: outerQuery, newRef }: Props) {
+export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign, onAssignCell, onEdit, onEditDraft, actions, query: outerQuery, newRef }: Props) {
   const rail = useMemo(() => buildRail(templates as WorkoutTemplate[], folders), [templates, folders]);
   const [type, setType] = useState<OfferedWorkoutType>('intervals');
   const railType = rail.find((one) => one.type === type) ?? rail[0];
@@ -156,16 +158,15 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
     }
   };
 
-  const edit = async () => {
+  const edit = () => {
     if (!source) return;
     if (!changed && source.template) { onEdit(source.template); return; }
-    setBusy(true);
-    try {
-      const saved = await save();
-      if (saved) onEdit(saved);
-    } finally {
-      setBusy(false);
-    }
+    // Saved earlier by "Assign": edit that one. Otherwise nothing goes to the Library before "Assign".
+    const known = autoIds.current.get(source.key);
+    const saved = known ? templates.find((one) => one.templateId === known) : undefined;
+    if (saved) { onEdit(saved); return; }
+    if (!blocks) return;
+    onEditDraft({ workoutType: source.type, code, notes: source.notes, steps: blocksToSteps(blocks) });
   };
 
   const startNew = () => {
@@ -291,7 +292,7 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
         </div>
         <div className="g-rl-actions">
           <button type="button" className="g-btn g-btn-accent" onClick={() => void assign()} disabled={busy} data-testid="lr-assign">{t('Assign')}</button>
-          <button type="button" className="g-btn" onClick={() => void edit()} disabled={busy} data-testid="lr-edit">{t('Edit')}</button>
+          <button type="button" className="g-btn" onClick={edit} disabled={busy} data-testid="lr-edit">{t('Edit')}</button>
         </div>
       </div>
     </div>
