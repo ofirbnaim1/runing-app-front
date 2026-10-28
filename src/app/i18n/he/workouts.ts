@@ -183,7 +183,6 @@ export const workoutsHe: Dictionary = {
   'Linked from watch workout': 'קושר מאימון השעון',
   'Linked manually': 'קושר ידנית',
   'Partial · {hit} of {total} steps': 'חלקי · {hit} מתוך {total} שלבים',
-  'Completed · {hit} of {total} steps': 'בוצע · {hit} מתוך {total} שלבים',
 
   // Step compliance results
   Hit: 'הושג',
