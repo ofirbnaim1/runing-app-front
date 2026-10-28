@@ -98,6 +98,13 @@ export function describeAttentionWorkouts(reason: string, item: Pick<CoachAttent
     if (!run) return null;
     return run.date ? `${t('After the run of {day}', { day: relativeDay(run.date, now) })} · ${run.name}` : run.name;
   }
+  if (reason === 'feedback_note') {
+    // "אתמול · <the athlete's words>": the note is the message itself.
+    const note = textOrNull(item.note);
+    const run = workouts[0];
+    if (!note) return run ? (run.date ? `${relativeDay(run.date, now)} · ${run.name}` : run.name) : null;
+    return run?.date ? `${relativeDay(run.date, now)} · ${note}` : note;
+  }
   if (workouts.length === 0) return null;
   if (reason === 'workout_to_review') {
     const latest = workouts.reduce((last, workout) => ((workout.date ?? '') >= (last.date ?? '') ? workout : last));
