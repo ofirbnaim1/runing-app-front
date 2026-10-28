@@ -21,6 +21,7 @@ test('every backend reason has a human label and a short action', () => {
     'unsent_workouts',
     'pain_reported',
     'health_review',
+    'feedback_note',
     'new_comment',
     'workout_to_review',
     'race_to_approve',
@@ -121,6 +122,10 @@ test('a failed delivery links to the athlete scheduled workouts so the coach can
   assert.deepEqual(getAttentionLink('no_upcoming_plan', 'a1'), { to: '/planning/assignments?athleteId=a1', label: 'Schedule' });
   assert.deepEqual(getAttentionLink('pain_reported', 'a1'), { to: '/planning/athlete-view?athleteId=a1&focus=pain', label: 'See the pain report' });
   assert.deepEqual(getAttentionLink('new_comment', 'a1'), { to: '/planning/athlete-view?athleteId=a1&focus=conversation', label: 'Open the conversation' });
+  assert.deepEqual(getAttentionLink('feedback_note', 'a 1', { activityId: 'act 1', athleteEmail: 'x@y.com' }), { to: '/workout/act%201', label: 'Session details', state: { athleteEmail: 'x@y.com', source: 'coach-inbox' } });
+  assert.equal(getAttentionLink('feedback_note', 'a1').to.startsWith('/planning/athlete-view?athleteId=a1'), true);
+  assert.equal(getAttentionShortAction('feedback_note'), 'Session details');
+  assert.equal(getAttentionReasonInfo('feedback_note').label, 'Workout feedback from the athlete');
   assert.deepEqual(getAttentionLink('load_spike', 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Open' });
 });
 

@@ -12,6 +12,8 @@ export const ATTENTION_REASON_ORDER = [
   'pain_reported',
   // A "yes" in the health questionnaire waits for the coach: the same tier as pain.
   'health_review',
+  // The athlete wrote a note in their run feedback ("how was it") that the coach has not reviewed.
+  'feedback_note',
   'new_comment',
   'workout_to_review',
   'race_to_approve',
@@ -47,6 +49,7 @@ const REASON_INFO: Record<string, Omit<AttentionReasonInfo, 'reason'>> = {
   // Pain is the danger tone: the coral 'missed' colour, always with the words next to it.
   pain_reported: { label: tk('Reported pain'), action: tk('Check in about the pain'), tone: 'missed' },
   health_review: { label: tk('Health declaration to approve'), action: tk('To approve'), tone: 'partial' },
+  feedback_note: { label: tk('Workout feedback from the athlete'), action: tk('Session details'), tone: 'planned' },
   new_comment: { label: tk('New message from the athlete'), action: tk('Reply to the athlete'), tone: 'planned' },
   // A planned workout the athlete ran (from 2026-10-19) that no coach marked reviewed yet.
   workout_to_review: { label: tk('Workout to review'), action: tk('Review the workout'), tone: 'planned' },
@@ -164,6 +167,7 @@ export function getAttentionShortAction(reason: string | null | undefined): stri
     case 'pain_reported': return t('Pain report');
     case 'health_review':
     case 'race_to_approve': return t('To approve');
+    case 'feedback_note': return t('Session details');
     case 'new_comment': return t('Reply');
     case 'workout_to_review': return t('Session details');
     case 'missed_key_session':
@@ -223,6 +227,11 @@ export function getAttentionLink(reason: string | null | undefined, athleteId: s
       return target?.workoutId && target.athleteEmail
         ? { to: `/workouts/scheduled/${encodeURIComponent(target.workoutId)}?athleteEmail=${encodeURIComponent(target.athleteEmail)}`, label: t('Review the workout') }
         : { to: `/planning/athlete-view?athleteId=${id}`, label: t('Review the workout') };
+    case 'feedback_note':
+      // The run page shows the athlete's feedback card; without the run (older backend) the athlete.
+      return target?.activityId && target.athleteEmail
+        ? { to: `/workout/${encodeURIComponent(target.activityId)}`, label: t('Session details'), state: { athleteEmail: target.athleteEmail, source: 'coach-inbox' } }
+        : { to: `/planning/athlete-view?athleteId=${id}`, label: t('Session details') };
     case 'health_review':
       // The health declarations screen opens that athlete's row, with the certificate and "Approved".
       return { to: `/planning/health-declarations?athleteId=${id}`, label: t('To approve') };

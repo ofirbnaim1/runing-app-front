@@ -747,6 +747,7 @@ export type CoachAttentionReason =
   | 'unsent_workouts'
   | 'pain_reported'
   | 'health_review'
+  | 'feedback_note'
   | 'new_comment'
   | 'workout_to_review'
   | 'race_to_approve'
@@ -779,7 +780,7 @@ export interface CoachAttentionItem {
   threadKey?: string | null;
   /** The workouts behind the reason, by date (yyyy-MM-dd), so the app writes its own line; null when not about workouts. */
   workouts?: ReadonlyArray<CoachAttentionWorkout> | null;
-  /** pain_reported: the athlete's own pain note. */
+  /** pain_reported: the athlete's own pain note. feedback_note: the run note itself. */
   note?: string | null;
 }
 

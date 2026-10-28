@@ -26,6 +26,7 @@ export const coachHe: Dictionary = {
   "Workouts not sent to the watch": "אימונים שלא נשלחו לשעון",
   "Send to the watch": "שליחה לשעון",
   "Reported pain": "דווח על כאב",
+  "Workout feedback from the athlete": "משוב על אימון",
   "Check in about the pain": "לבדוק מה שלומו/ה לגבי הכאב",
   "Missed a key session": "החמיץ/ה אימון מפתח",
   "Check in": "לבדוק מה שלומו/ה",
