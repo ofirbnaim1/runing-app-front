@@ -251,15 +251,13 @@ type PlanRowProps = {
   canOpenWorkout: boolean;
 };
 
-/** "about 52 min · Target 4:05"; the distance too unless it is the big number. */
+/** "about 52 min"; the distance too unless it is the big number. No pace target: the card stays a glance. */
 function PlanNumbers({ workout, withDistance }: { workout: AthleteWorkoutListItemDto; withDistance: boolean }) {
   const distanceKm = (workout.distanceMeters ?? 0) / 1000;
   const durationSeconds = workout.durationSeconds ?? 0;
-  const target = workout.targetSummary?.trim() || '';
   const parts: ReactNode[] = [];
   if (withDistance && distanceKm > 0) parts.push(<span key="d"><Ltr>{formatDistanceValue(distanceKm)}</Ltr><span className="g-unit"> {t('km')}</span></span>);
   if (durationSeconds > 0) parts.push(<span key="t">{t('About {time}', { time: formatDuration(durationSeconds) })}</span>);
-  if (target) parts.push(<span key="g">{t('Target')} <bdi>{target}</bdi></span>);
   if (parts.length === 0) return null;
   return (
     <p className="t-small g-sub m-0 flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5" data-testid="today-plan-numbers">

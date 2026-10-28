@@ -1,12 +1,13 @@
 import type { StripDay, StripDayState, WeekProgress } from '../../utils/homeStrip';
-import { CardFooter, CardHeader, CardHeaderAction, GlassCard } from '../glass';
+import { Link } from 'react-router';
+import { CardChevron, CardHeader, GlassCard } from '../glass';
 import { cn } from '../ui/utils';
 import { t } from '../../i18n/i18n.ts';
 
 type HomeWeekStripProps = {
   days: StripDay[];
   progress: WeekProgress;
-  /** Where "Progress" goes. */
+  /** Where a tap on the card goes. */
   progressTo?: string;
   className?: string;
 };
@@ -23,44 +24,44 @@ const DOT_CLASS: Record<StripDayState, string> = {
 
 /**
  * Home's week at a glance: seven days (done = filled dot, planned = outline), one progress line and one
- * sentence ("21 of 48 km · 4 km more than last week"). Time runs right to left in Hebrew.
+ * sentence ("21 of 48 km · 4 km more than last week"). Time runs right to left in Hebrew. The whole card opens
+ * Progress; the chevron beside the title says so.
  */
 export function HomeWeekStrip({ days, progress, progressTo = '/progress', className }: HomeWeekStripProps) {
   return (
-    <GlassCard as="section" aria-labelledby="home-week-heading" className={cn('flex min-w-0 flex-col gap-2', className)} data-testid="home-week-strip">
-      <CardHeader id="home-week-heading" title={t('This week')} />
+    <GlassCard as="section" aria-labelledby="home-week-heading" className={cn('relative min-w-0', className)} data-testid="home-week-strip">
+      <Link to={progressTo} className="g-stretch" aria-label={t('Progress')} data-testid="home-progress-link" />
+      <div className="g-stretch-body flex min-w-0 flex-col gap-2">
+        <CardHeader id="home-week-heading" title={t('This week')}><CardChevron /></CardHeader>
 
-      <ol className="m-0 grid list-none grid-cols-7 gap-1 p-0" data-testid="home-week-days">
-        {days.map((day) => (
-          <li
-            key={day.key}
-            className={cn('flex min-w-0 flex-col items-center gap-1 rounded-[14px] px-0.5 py-2', day.isToday && 'bg-[rgba(255,255,255,0.08)] ring-1 ring-inset ring-[var(--g-hair)]')}
-            aria-label={day.ariaLabel}
-            aria-current={day.isToday ? 'date' : undefined}
-            data-day-state={day.state}
-          >
-            <span className="t-caption g-muted">{day.weekday}</span>
-            <span className={cn('g-num t-body font-semibold', day.isToday ? 'text-g-text' : 'text-g-text-2')}>{day.dayNumber}</span>
-            <span aria-hidden="true" className={cn('block h-2.5 w-2.5 rounded-full', DOT_CLASS[day.state])} />
-          </li>
-        ))}
-      </ol>
+        <ol className="m-0 grid list-none grid-cols-7 gap-1 p-0" data-testid="home-week-days">
+          {days.map((day) => (
+            <li
+              key={day.key}
+              className={cn('flex min-w-0 flex-col items-center gap-1 rounded-[14px] px-0.5 py-2', day.isToday && 'bg-[rgba(255,255,255,0.08)] ring-1 ring-inset ring-[var(--g-hair)]')}
+              aria-label={day.ariaLabel}
+              aria-current={day.isToday ? 'date' : undefined}
+              data-day-state={day.state}
+            >
+              <span className="t-caption g-muted">{day.weekday}</span>
+              <span className={cn('g-num t-body font-semibold', day.isToday ? 'text-g-text' : 'text-g-text-2')}>{day.dayNumber}</span>
+              <span aria-hidden="true" className={cn('block h-2.5 w-2.5 rounded-full', DOT_CLASS[day.state])} />
+            </li>
+          ))}
+        </ol>
 
-      <div className="flex min-w-0 flex-col gap-2">
-        {progress.totalKm ? (
-          <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ background: 'var(--g-well)' }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent} aria-label={progress.volumeText} data-testid="home-week-progress">
-            <div className="h-full rounded-full" style={{ width: `${progress.percent}%`, background: 'var(--g-grad)' }} />
-          </div>
-        ) : null}
-        <p className="t-small m-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5" data-testid="home-week-line">
-          <span className="g-num font-semibold text-g-text">{progress.volumeText}</span>
-          {progress.compareText ? <><span className="g-muted" aria-hidden="true">·</span><span className="g-sub">{progress.compareText}</span></> : null}
-        </p>
+        <div className="flex min-w-0 flex-col gap-2">
+          {progress.totalKm ? (
+            <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ background: 'var(--g-well)' }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent} aria-label={progress.volumeText} data-testid="home-week-progress">
+              <div className="h-full rounded-full" style={{ width: `${progress.percent}%`, background: 'var(--g-grad)' }} />
+            </div>
+          ) : null}
+          <p className="t-small m-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5" data-testid="home-week-line">
+            <span className="g-num font-semibold text-g-text">{progress.volumeText}</span>
+            {progress.compareText ? <><span className="g-muted" aria-hidden="true">·</span><span className="g-sub">{progress.compareText}</span></> : null}
+          </p>
+        </div>
       </div>
-
-      <CardFooter>
-        <CardHeaderAction to={progressTo} data-testid="home-progress-link">{t('Progress')}</CardHeaderAction>
-      </CardFooter>
     </GlassCard>
   );
 }
