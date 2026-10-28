@@ -322,7 +322,7 @@ export function HealthDeclaration() {
 
   return (
     <div ref={topRef} className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-10 pt-safe lg:px-0 lg:pb-0 lg:pt-0" data-testid="health-declaration-screen">
-      {required ? <ClubBrand /> : null}
+      {required ? <ClubBrand className="max-w-[720px]" /> : null}
       <PageHeader
         leading={!required ? <PageBackNavigation fallback={{ to: '/me', label: t('You') }} /> : null}
         eyebrow={!required && clubName ? clubName : undefined}

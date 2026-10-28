@@ -57,7 +57,7 @@ export function ChangePassword() {
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5 px-4 pb-24 pt-safe lg:px-0 lg:pb-0 lg:pt-0">
-      {mustChangePassword ? <ClubBrand /> : null}
+      {mustChangePassword ? <ClubBrand className="max-w-[520px]" /> : null}
       <PageHeader
         leading={!mustChangePassword ? (
           <PageBackNavigation fallback={{ to: '/me', label: t('You') }} />

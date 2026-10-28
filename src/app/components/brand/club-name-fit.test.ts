@@ -47,9 +47,9 @@ test('every first-run step shows the club logo and name, large on the last card'
   assert.match(brand, /useFitOneLine\(rowRef, name\)/);
   assert.match(brand, /useFitOneLine\(nameRef, name\)/);
   assert.doesNotMatch(brand, /truncate|text-ellipsis/);
-  assert.match(read('src/app/screens/ChangePassword.tsx'), /mustChangePassword \? <ClubBrand \/>/);
-  assert.match(read('src/app/screens/HealthDeclaration.tsx'), /required \? <ClubBrand \/>/);
+  assert.match(read('src/app/screens/ChangePassword.tsx'), /mustChangePassword \? <ClubBrand className="max-w-\[520px\]" \/>/);
+  assert.match(read('src/app/screens/HealthDeclaration.tsx'), /required \? <ClubBrand className="max-w-\[720px\]" \/>/);
   const onboarding = read('src/app/screens/Onboarding.tsx');
-  assert.match(onboarding, /stage !== 'done' \? <ClubBrand \/>/);
+  assert.match(onboarding, /stage !== 'done' \? <ClubBrand className="max-w-\[720px\]" \/>/);
   assert.match(onboarding, /<ClubBrand hero \/>/);
 });
