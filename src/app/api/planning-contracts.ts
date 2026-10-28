@@ -1242,6 +1242,9 @@ export interface WeekAutofillBlockedDate {
   distanceKm?: number | null;
   goalTime?: string | null;
   goalTimeSeconds?: number | null;
+  /** The coach-approved goal; race splits come only from it ("ממתין לאישור יעד" without it). */
+  approvedGoalTime?: string | null;
+  approvedGoalSeconds?: number | null;
   racePriority?: string | null;
 }
 

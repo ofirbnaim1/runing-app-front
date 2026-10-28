@@ -81,6 +81,17 @@ test('a race without a goal (or a distance) gets the marker; the distance still 
   assert.equal(raceDayKm(noDistance, true), 0);
 });
 
+test('splits come only from the coach-approved goal; an unapproved athlete goal waits for approval', () => {
+  const [pending] = plans({ approvedGoalTime: null, approvedGoalSeconds: null });
+  assert.equal(pending.status, 'pending_approval');
+  assert.equal(pending.goalSeconds, null);
+  assert.equal(pending.segments.length, 0);
+  const [approved] = plans({ goalTime: '45:00', approvedGoalTime: '44:10', approvedGoalSeconds: 2650 });
+  assert.equal(approved.status, 'ok');
+  assert.equal(approved.goalSeconds, 2650);
+  assert.equal(plans({ goalTime: null, approvedGoalSeconds: null })[0].status, 'missing_goal');
+});
+
 test('no plan on a past race, a day already run, or a race already on the board', () => {
   assert.equal(plans({}, { today: '2026-10-25' }).length, 0);
   assert.equal(plans({}, { unplannedDates: new Set(['2026-10-24']) }).length, 0);

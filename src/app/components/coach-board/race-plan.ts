@@ -79,7 +79,8 @@ export type RaceDayEdit = {
   warmup?: RaceWarmup;
 };
 
-export type RaceDayPlanStatus = 'ok' | 'missing_goal' | 'missing_distance';
+/** pending_approval: the athlete set a goal the coach has not approved yet (no splits until then). */
+export type RaceDayPlanStatus = 'ok' | 'missing_goal' | 'pending_approval' | 'missing_distance';
 
 export type RaceDayPlan = {
   date: string;
@@ -284,7 +285,13 @@ export function buildRaceDayPlans(input: RaceDayInput): RaceDayPlan[] {
     seen.add(date);
 
     const edit = input.edits?.[date];
-    const goalSeconds = edit?.goalSeconds ?? item.goalTimeSeconds ?? parseGoalTime(item.goalTime);
+    // Splits come only from the coach-approved goal; older backends (no approved field) keep the race goal.
+    const approvedOnly = item.approvedGoalSeconds !== undefined || item.approvedGoalTime !== undefined;
+    const approved = approvedOnly
+      ? item.approvedGoalSeconds ?? parseGoalTime(item.approvedGoalTime)
+      : item.goalTimeSeconds ?? parseGoalTime(item.goalTime);
+    const goalSeconds = edit?.goalSeconds ?? approved;
+    const awaitsApproval = !goalSeconds && Boolean(item.goalTimeSeconds ?? parseGoalTime(item.goalTime));
     const segments = distance && goalSeconds ? (edit?.segments ?? buildNegativeSplit(distance, goalSeconds)) : [];
     plans.push({
       date,
@@ -293,7 +300,7 @@ export function buildRaceDayPlans(input: RaceDayInput): RaceDayPlan[] {
       priority: item.racePriority ?? null,
       distance,
       planKm: distance ? planDistanceKm(distance) : 0,
-      status: !distance ? 'missing_distance' : goalSeconds ? 'ok' : 'missing_goal',
+      status: !distance ? 'missing_distance' : goalSeconds ? 'ok' : awaitsApproval ? 'pending_approval' : 'missing_goal',
       goalSeconds: goalSeconds ?? null,
       segments,
       warmup: edit?.warmup ?? { enabled: true, km: distance ? RACE_DISTANCES[distance].warmupKm : 2, strides: RACE_STRIDES },
@@ -312,7 +319,7 @@ export function withRaceEdit(plan: RaceDayPlan, edit: RaceDayEdit): RaceDayPlan 
     goalSeconds,
     segments,
     warmup: edit.warmup ?? plan.warmup,
-    status: !plan.distance ? 'missing_distance' : goalSeconds ? 'ok' : 'missing_goal',
+    status: !plan.distance ? 'missing_distance' : goalSeconds ? 'ok' : plan.status === 'pending_approval' ? 'pending_approval' : 'missing_goal',
     edited: Boolean(edit.segments),
   };
 }

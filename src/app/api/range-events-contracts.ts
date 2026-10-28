@@ -94,6 +94,8 @@ export interface UndoAssignmentRangeResponse {
 export type CalendarEventType = 'race' | 'note' | 'unavailable';
 export type CalendarEventStatus = 'confirmed' | 'suggested';
 export type RacePriority = 'A' | 'B' | 'C';
+export type RaceGoalSource = 'suggestion' | 'athlete' | 'coach';
+export type RaceGoalStatus = 'approved' | 'pending';
 
 export interface CalendarEvent {
   eventId: string;
@@ -111,6 +113,12 @@ export interface CalendarEvent {
   /** h:mm:ss or mm:ss. */
   goalTime?: string | null;
   status: CalendarEventStatus;
+  /** Race only: the coach-approved goal. Race pacing (splits, the RACE workout) is built from it alone. */
+  approvedGoalTime?: string | null;
+  approvedGoalSeconds?: number | null;
+  approvedGoalSource?: RaceGoalSource | null;
+  /** Race only: 'pending' until the coach approves a goal. */
+  goalStatus?: RaceGoalStatus | null;
   createdByRole: 'coach' | 'athlete' | string;
   /** Athlete route: the athlete may edit / delete it. */
   canEdit: boolean;
