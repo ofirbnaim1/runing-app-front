@@ -32,6 +32,7 @@ import type {
   WorkoutComparisonResponseDto,
   WorkoutDetailsDto,
   WorkoutStreamDto,
+  SimilarWorkoutsResponseDto,
   WorkoutSearchParams,
   WorkoutSearchResponseDto,
   WeeklyRunningTargetDto,
@@ -77,6 +78,14 @@ export async function fetchAthleteWorkouts(query?: AthleteWorkoutsQuery) {
 // B11: GPS/HR/pace/elevation samples, km splits and time in zones for one run.
 export async function fetchWorkoutStreams(athleteEmail: string, activityId: string) {
   const response = await cachedGet<WorkoutStreamDto>(`/api/workouts/${encodeURIComponent(activityId)}/streams`, {
+    params: { athleteEmail },
+  });
+  return response.data;
+}
+
+// Run comparison: the athlete's past runs of the same workout and similar runs.
+export async function fetchSimilarWorkouts(athleteEmail: string, activityId: string) {
+  const response = await cachedGet<SimilarWorkoutsResponseDto>(`/api/workouts/${encodeURIComponent(activityId)}/similar`, {
     params: { athleteEmail },
   });
   return response.data;

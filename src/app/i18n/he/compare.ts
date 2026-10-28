@@ -77,4 +77,8 @@ export const compareHe: Dictionary = {
   'Loading the runs…': 'טוען את הריצות…',
   'No GPS or sensor data for these runs.': 'אין נתוני GPS או חיישנים לריצות האלה.',
   'Runs on the map': 'הריצות על המפה',
+  'Compare with past times ({count})': 'השוואה לפעמים הקודמות ({count})',
+  'Compare with similar runs': 'השוואה לריצות דומות',
+  'Same workout': 'אותו אימון',
+  'Similar runs': 'ריצות דומות',
 };

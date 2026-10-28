@@ -125,3 +125,14 @@ test('the chart tab overlays the runs\' streams with a scrubber, readout, align 
   assert.doesNotMatch(chart, /recharts|<select|text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]|fontSize=\{(?:[0-9]|1[01])\}/);
   assert.match(map, /marker\.setLngLat\(\[dot\.lon, dot\.lat\]\)/);
 });
+
+test('compare wave 3: a run links to its past times and the picker groups same workout / similar runs', () => {
+  const details = read('src/app/screens/WorkoutDetails.tsx');
+  const link = read('src/app/components/compare/CompareWithPastLink.tsx');
+  const quick = read('src/app/components/compare/CompareQuickAdd.tsx');
+  assert.match(details, /<CompareWithPastLink athleteEmail=\{athleteEmail\} activityId=\{workout\.activityId\} \/>/);
+  assert.match(link, /pastRunsCompareIds\(activityId, similar\)/);
+  assert.match(source, /<CompareQuickAdd/);
+  assert.match(quick, /t\('Same workout'\)/);
+  assert.match(read('src/app/api/runcompare.ts'), /\/similar`/);
+});

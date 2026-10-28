@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  pastRunsCompareIds,
   compareHref,
   compareSearchFor,
   MAX_COMPARE_IDS,
@@ -70,4 +71,12 @@ test('the reference run lives in ?ref= and only while it is selected', () => {
   assert.equal(compareSearchFor(['a', 'b'], '?ids=a,b&ref=b', null), '?ids=a,b');
   assert.equal(compareSearchFor([], '?ids=a,b&ref=b', 'b'), '');
   assert.equal(compareHref(['a', 'b']), '/compare?ids=a,b');
+});
+
+test('pastRunsCompareIds puts the run first, then its same-workout runs, else similar runs', () => {
+  const run = (activityId: string) => ({ activityId });
+  assert.deepEqual(pastRunsCompareIds('a', { sameWorkout: [run('b'), run('c')], similar: [run('x')] }), ['a', 'b', 'c']);
+  assert.deepEqual(pastRunsCompareIds('a', { sameWorkout: [], similar: [run('x'), run('a')] }), ['a', 'x']);
+  const many = ['1', '2', '3', '4', '5', '6', '7'].map(run);
+  assert.equal(pastRunsCompareIds('a', { sameWorkout: many, similar: [] }).length, 6);
 });

@@ -12,6 +12,8 @@ import { CompareRepTable } from '../components/compare/CompareRepTable';
 import { CompareTrendCard } from '../components/compare/CompareTrendCard';
 import { CompareStreamChart, type StreamRun } from '../components/compare/CompareStreamChart';
 import { useCompareStreams } from '../components/compare/useCompareStreams';
+import { useSimilarWorkouts } from '../components/compare/useSimilarWorkouts';
+import { CompareQuickAdd } from '../components/compare/CompareQuickAdd';
 import { mainSetStartKm, resampleRun } from '../utils/compareStreams.ts';
 import { BottomSheet, GlassCard, GlassErrorState, GlassLoadingState, GlassSkeleton, PageHeader, SegmentedControl } from '../components/glass';
 import { cn } from '../components/ui/utils';
@@ -340,8 +342,17 @@ export function WorkoutComparison() {
   const railWorkouts = useMemo(() => orderNewestFirst(selectedWorkouts), [selectedWorkouts]);
   const latestId = railWorkouts[0]?.id ?? null;
 
+  // The picker suggests the reference run's past times and similar runs first.
+  const similar = useSimilarWorkouts(athleteEmail, referenceId ?? selectedWorkoutIds[0] ?? null);
+
   const pickerBody = (
     <>
+      <CompareQuickAdd
+        similar={similar}
+        selectedIds={selectedWorkoutIds}
+        canAdd={selectedWorkoutIds.length < MAX_COMPARED_RUNS}
+        onAdd={handleSelectWorkout}
+      />
       <WorkoutSelector
         workouts={selectorWorkouts}
         selectedIds={selectedWorkoutIds}

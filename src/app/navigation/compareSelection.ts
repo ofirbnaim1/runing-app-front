@@ -88,6 +88,17 @@ export function compareHref(ids: string[]): string {
   return `/compare${compareSearchFor(ids)}`;
 }
 
+/** "Compare with past runs": this run first, then its newest same-workout runs (else similar runs), up to `max`. */
+export function pastRunsCompareIds(
+  activityId: string,
+  similar: { sameWorkout?: { activityId: string }[] | null; similar?: { activityId: string }[] | null },
+  max = 6,
+): string[] {
+  const same = similar.sameWorkout ?? [];
+  const pool = same.length > 0 ? same : similar.similar ?? [];
+  return cleanIds([activityId, ...pool.map((item) => item.activityId)]).slice(0, max);
+}
+
 export function sameIds(left: string[], right: string[]): boolean {
   return left.length === right.length && left.every((id, index) => id === right[index]);
 }

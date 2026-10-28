@@ -426,6 +426,16 @@ export interface SaveAthleteFeedbackRequestDto {
   painPoints: AthletePainPointDto[];
 }
 
+/** GET /api/workouts/{id}/similar: past runs grouped against one run, newest first (each group capped at 20). */
+export interface SimilarWorkoutsResponseDto {
+  activityId: string;
+  /** All the runs of the same planned workout, before the cap. */
+  sameWorkoutCount: number;
+  sameWorkout: WorkoutSummaryListItemDto[];
+  /** Planned runs of the same type, or (for an unplanned run) unplanned runs within ±15% of its distance. */
+  similar: WorkoutSummaryListItemDto[];
+}
+
 export interface WorkoutSearchResponseDto {
   items: WorkoutSummaryListItemDto[];
   pagination: PaginationDto;
