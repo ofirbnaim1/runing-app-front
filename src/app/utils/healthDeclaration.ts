@@ -2,6 +2,7 @@
 // the route gate and the form rules. No React imports, so they run under `node --test`.
 import { t, tk } from '../i18n/i18n.ts';
 import type { AuthMeDto } from '../api/contracts';
+import { isOnboardingRequired, ONBOARDING_PATH } from './onboarding.ts';
 import type { HealthDeclarationStatus, HealthDeclarationTextDto, MedicalCertificateContentType, SignHealthDeclarationRequestDto } from '../api/health-declaration';
 
 export const HEALTH_DECLARATION_PATH = '/health-declaration';
@@ -39,18 +40,21 @@ export function withHealthDeclarationRequired(auth: AuthMeDto): AuthMeDto {
   };
 }
 
-export type GateRedirect = '/change-password' | typeof HEALTH_DECLARATION_PATH | null;
+export type GateRedirect = '/change-password' | typeof HEALTH_DECLARATION_PATH | typeof ONBOARDING_PATH | null;
 
 /** Which forced screen (if any) a signed-in person must be sent to before anything else. */
 export function resolveGateRedirect(auth: AuthMeDto | null | undefined, pathname: string): GateRedirect {
   if (auth?.mustChangePassword) return pathname === '/change-password' ? null : '/change-password';
-  if (isHealthDeclarationRequired(auth) && pathname !== HEALTH_DECLARATION_PATH) return HEALTH_DECLARATION_PATH;
+  if (isHealthDeclarationRequired(auth)) return pathname === HEALTH_DECLARATION_PATH ? null : HEALTH_DECLARATION_PATH;
+  // A new athlete's first run (Garmin, latest result, notifications); the Garmin screens are outside the gate.
+  if (isOnboardingRequired(auth) && pathname !== ONBOARDING_PATH) return ONBOARDING_PATH;
   return null;
 }
 
 /** True while the person is stuck on a forced screen: no bottom nav, no side rail, no top bar. */
 export function isOnForcedScreen(auth: AuthMeDto | null | undefined, pathname: string): boolean {
   if (pathname === '/change-password' && auth?.mustChangePassword) return true;
+  if (pathname === ONBOARDING_PATH && isOnboardingRequired(auth)) return true;
   return pathname === HEALTH_DECLARATION_PATH && isHealthDeclarationRequired(auth);
 }
 

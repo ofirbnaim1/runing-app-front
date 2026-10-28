@@ -155,8 +155,18 @@ export function describeProposalReason(proposal: MetricProposalDto): string {
       const source = evidence.origin === 'personal_record' ? t('Personal record') : '';
       return [...parts, source].filter(Boolean).join(' · ');
     }
+    case 'onboarding_result': {
+      const seconds = evidenceNumber(evidence.timeSeconds);
+      const km = evidenceNumber(evidence.distanceKm);
+      return [
+        t('Sign-up result, older than six months · provisional paces'),
+        km != null ? t('{km} km', { km: formatEvidenceNumber(km) }) : '',
+        seconds != null && seconds > 0 ? formatProfileTime(seconds, seconds >= 3600 ? 'h:mm:ss' : 'mm:ss') : '',
+        describeRaceDate(evidence.date),
+      ].filter(Boolean).join(' · ');
+    }
     case 'athlete_edit':
-      return t('The athlete updated the profile');
+      return evidence.origin === 'onboarding' ? t('Entered by the athlete at sign-up') : t('The athlete updated the profile');
     default:
       return '';
   }

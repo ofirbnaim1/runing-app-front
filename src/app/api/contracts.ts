@@ -97,9 +97,32 @@ export interface HealthDeclarationGateDto {
   validUntil?: string | null;
 }
 
+/** First-run onboarding of a new athlete (Garmin, latest result, notifications); athletes only. */
+export interface OnboardingGateDto {
+  required: boolean;
+}
+
+export type OnboardingDistance = '5k' | '10k' | 'half' | 'marathon';
+export type OnboardingNoResultChoice = 'garmin' | 'threshold' | 'test_run';
+export type OnboardingPaceSource = 'recent_result' | 'old_result' | OnboardingNoResultChoice;
+
+export interface CompleteOnboardingRequestDto {
+  result?: { distance: OnboardingDistance; timeSeconds: number; date: string } | null;
+  noResultChoice?: OnboardingNoResultChoice | null;
+  thresholdPaceSeconds?: number | null;
+}
+
+export interface CompleteOnboardingResponseDto {
+  completed: boolean;
+  paceSource: OnboardingPaceSource | '';
+  testRunRequested: boolean;
+}
+
 export interface AuthMeDto {
   isAuthenticated: boolean;
   mustChangePassword: boolean;
+  /** Absent or null: no onboarding (coaches, athletes who joined before it existed, or already done). */
+  onboarding?: OnboardingGateDto | null;
   /** S10-02. Absent or null: no gate (coaches, or enforcement is off). */
   healthDeclaration?: HealthDeclarationGateDto | null;
   isGlobalOwner?: boolean;

@@ -8,7 +8,7 @@ import { apiClient } from './client';
 export type AthleteMetricKey = 'maxHr' | 'restingHr' | 'lthr' | 'thresholdPaceSeconds';
 export type AthleteMetricSource = 'coach' | 'garmin' | 'derived' | 'athlete';
 export type MetricProposalStatus = 'pending' | 'approved' | 'rejected' | 'superseded';
-export type MetricProposalReason = 'garmin_resting_hr' | 'garmin_vo2max' | 'activity_max_hr' | 'athlete_edit' | 'race_result';
+export type MetricProposalReason = 'garmin_resting_hr' | 'garmin_vo2max' | 'activity_max_hr' | 'athlete_edit' | 'race_result' | 'onboarding_result';
 export type AthleteMetricUnit = 'bpm' | 'sec_per_km';
 
 // Numbers come from DynamoDB as whole numbers or doubles; utils/athleteMetrics reads them defensively.
@@ -23,13 +23,15 @@ export interface MetricProposalEvidenceDto {
   maxHr?: number | null;
   athleteEmail?: string | null;
   /** race_result: where the race came from. */
-  origin?: 'activity' | 'personal_record' | null;
+  origin?: 'activity' | 'personal_record' | 'onboarding' | null;
   /** race_result: the standard distance in km (5, 10, 21.0975, 42.195). */
   distanceKm?: number | null;
   timeSeconds?: number | null;
   raceName?: string | null;
   /** race_result: the athlete typed the record in their own profile. */
   athleteEntered?: boolean | null;
+  /** onboarding_result: the athlete asked for a test run (the result is older than six months). */
+  testRunRequested?: boolean | null;
   assignedWorkoutId?: string | null;
 }
 
