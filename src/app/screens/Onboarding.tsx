@@ -8,6 +8,7 @@ import type { OnboardingDistance, OnboardingNoResultChoice } from '../api/contra
 import { GlassCard, PageHeader } from '../components/glass';
 import { AuthStepper } from '../components/auth/AuthStepper';
 import { GarminStateIcon } from '../components/auth/GarminScreenFrame';
+import { ClubBrand } from '../components/brand/ClubBrand';
 import { DurationField } from '../components/DurationField';
 import { DateInputField } from '../components/DateRangeFields';
 import { useSession } from '../session-provider';
@@ -211,6 +212,7 @@ export function Onboarding() {
 
   return (
     <div className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-10 pt-safe lg:px-0 lg:pb-0 lg:pt-0" data-testid="onboarding-screen">
+      {stage !== 'done' ? <ClubBrand /> : null}
       <PageHeader title={t('Getting started')} subtitle={stage === 'done' ? undefined : t('A few short steps and you are in.')} />
 
       {stage !== 'done' ? (
@@ -400,10 +402,11 @@ export function Onboarding() {
 
       {stage === 'done' ? (
         <GlassCard as="section" className="flex w-full max-w-[720px] min-w-0 flex-col items-center gap-5 py-10 text-center" data-testid="onboarding-done">
-          <span className="grid h-16 w-16 place-items-center rounded-full border-2 border-[var(--g-good)] bg-[rgba(95,212,154,0.16)] text-[var(--g-good)]">
-            <CheckCircle2 aria-hidden="true" className="h-8 w-8" />
-          </span>
-          <h2 className="g-h2 m-0">{t('All done, everything is ready')}</h2>
+          <ClubBrand hero />
+          <h2 className="g-h2 m-0 flex items-center gap-2">
+            <CheckCircle2 aria-hidden="true" className="h-6 w-6 shrink-0 text-[var(--g-good)]" />
+            {t('All done, everything is ready')}
+          </h2>
           <button type="button" className="g-btn g-btn-accent min-h-12" onClick={() => void enterApp()}>
             {t('Enter the app')}
           </button>

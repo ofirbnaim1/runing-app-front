@@ -41,3 +41,15 @@ test('the club name is never cut with an ellipsis anywhere it is shown', () => {
   const nameRule = css.slice(css.indexOf('.rc-reveal-name {'), css.indexOf('.rc-mark {'));
   assert.doesNotMatch(nameRule, /ellipsis/);
 });
+
+test('every first-run step shows the club logo and name, large on the last card', () => {
+  const brand = read('src/app/components/brand/ClubBrand.tsx');
+  assert.match(brand, /useFitOneLine\(rowRef, name\)/);
+  assert.match(brand, /useFitOneLine\(nameRef, name\)/);
+  assert.doesNotMatch(brand, /truncate|text-ellipsis/);
+  assert.match(read('src/app/screens/ChangePassword.tsx'), /mustChangePassword \? <ClubBrand \/>/);
+  assert.match(read('src/app/screens/HealthDeclaration.tsx'), /required \? <ClubBrand \/>/);
+  const onboarding = read('src/app/screens/Onboarding.tsx');
+  assert.match(onboarding, /stage !== 'done' \? <ClubBrand \/>/);
+  assert.match(onboarding, /<ClubBrand hero \/>/);
+});
