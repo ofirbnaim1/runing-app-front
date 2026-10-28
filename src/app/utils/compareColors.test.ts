@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { assignCompareColorSlots, getCompareColor, getCompareSeriesStyle } from './compareColors.ts';
 
-test('series colours follow a fixed order and dash after five', () => {
-  assert.equal(getCompareSeriesStyle(0).color, '#E58BFF');
-  assert.equal(getCompareSeriesStyle(1).color, '#F5C76B');
-  assert.equal(getCompareSeriesStyle(4).dashed, false);
-  assert.deepEqual(getCompareSeriesStyle(5), { color: '#E58BFF', dashed: true });
-  assert.deepEqual(getCompareSeriesStyle(-3), { color: '#E58BFF', dashed: false });
+test('series colours follow a fixed order and dash after six', () => {
+  assert.equal(getCompareSeriesStyle(0).color, '#D7B8FF');
+  assert.equal(getCompareSeriesStyle(1).color, '#F6C9A1');
+  assert.equal(getCompareSeriesStyle(5).dashed, false);
+  assert.deepEqual(getCompareSeriesStyle(6), { color: '#D7B8FF', dashed: true });
+  assert.deepEqual(getCompareSeriesStyle(-3), { color: '#D7B8FF', dashed: false });
 });
 
 test('a fresh assignment follows the pick order', () => {
@@ -34,8 +34,9 @@ test('duplicate ids, empty ids and clashing previous slots are handled', () => {
 });
 
 test('the chart, chips and picker read the same colour for a run', () => {
-  const slots = assignCompareColorSlots(['x1', 'x2', 'x3', 'x4', 'x5', 'x6']);
-  assert.deepEqual(getCompareColor(slots, 'x2'), { color: '#F5C76B', dashed: false });
-  assert.deepEqual(getCompareColor(slots, 'x6'), { color: '#E58BFF', dashed: true });
-  assert.deepEqual(getCompareColor(slots, 'unknown'), { color: '#E58BFF', dashed: false });
+  const slots = assignCompareColorSlots(['x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7']);
+  assert.deepEqual(getCompareColor(slots, 'x2'), { color: '#F6C9A1', dashed: false });
+  assert.deepEqual(getCompareColor(slots, 'x6'), { color: '#E3DFA4', dashed: false });
+  assert.deepEqual(getCompareColor(slots, 'x7'), { color: '#D7B8FF', dashed: true });
+  assert.deepEqual(getCompareColor(slots, 'unknown'), { color: '#D7B8FF', dashed: false });
 });

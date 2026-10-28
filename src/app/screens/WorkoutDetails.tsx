@@ -7,6 +7,7 @@ import type { Athlete } from '../api/planning-contracts';
 import { CalendarDays, CheckCircle2 } from 'lucide-react';
 import type { WorkoutComplianceStepDto, WorkoutDetailsDto, WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts';
 import { fetchWorkoutDetails } from '../api/runcompare';
+import { CompareWithPastLink } from '../components/compare/CompareWithPastLink';
 import { toApiError } from '../api/client';
 import { readExecutionStatus } from '../api/execution-status';
 import { GlassAvatar, GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, StatusBadge, ToneBadge } from '../components/glass';
@@ -242,6 +243,7 @@ export function WorkoutDetails() {
         onSaved={(saved) => setWorkout((current) => (current ? { ...current, athleteFeedback: saved } : current))}
       />
       <ShareRunButton variant="link" workout={workout} athleteEmail={athleteEmail} title={heading.title} dateText={dateText} />
+      {workout.activityId ? <CompareWithPastLink athleteEmail={athleteEmail} activityId={workout.activityId} /> : null}
     </span>
   ) : null;
 
