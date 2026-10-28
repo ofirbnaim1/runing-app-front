@@ -3534,7 +3534,7 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 /* The phone board's one-line band (option G): a milky segmented capsule of week · group ·
    scheduled ring · more. Unlayered so it wins over the 44px touch rule above; the cells keep
    44px of height to the finger. */
-.g-seg {
+.g-mband {
   display: flex;
   min-width: 0;
   align-items: stretch;
@@ -3555,8 +3555,8 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-ghost-ic { position: relative; display: inline-grid; place-items: center; width: 26px; height: 30px; flex: none; border: 0; border-radius: 999px; background: none; color: var(--g-text-2); cursor: pointer; }
 .g-ghost-ic::after { content: ""; position: absolute; inset: -7px -2px; }
 .g-ghost-ic svg { width: 18px; height: 18px; }
-.g-seg .g-input { height: 42px; width: 100%; min-height: 0; border: 0; border-radius: 0; background: none; box-shadow: none; padding: 0 6px; gap: 4px; font-size: 13px; }
-.g-seg .g-icon-btn { width: 100%; height: 100%; min-width: 0; min-height: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--g-text-2); }
+.g-mband .g-input { height: 42px; width: 100%; min-height: 0; border: 0; border-radius: 0; background: none; box-shadow: none; padding: 0 6px; gap: 4px; font-size: 13px; }
+.g-mband .g-icon-btn { width: 100%; height: 100%; min-width: 0; min-height: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--g-text-2); }
 .g-ring { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--g-muted); white-space: nowrap; }
 .g-ring svg { width: 18px; height: 18px; }
 .g-ring-bg { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 2.6; }

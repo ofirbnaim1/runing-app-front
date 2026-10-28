@@ -1,4 +1,5 @@
 import { useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import * as Popover from '@radix-ui/react-popover';
 import { AlertTriangle, Check, Flag, Minus, Plus, Scale, X } from 'lucide-react';
 import type { WeekAutofillAthleteContext } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
@@ -170,14 +171,41 @@ export function AthleteWeekFlags({ result, active, rebalancing, onToggleRebalanc
 }) {
   if (!result) return null;
   const warnings = active ? result.warnings.map((item) => warningText(item.code)) : [];
-  if (result.unbalanced) warnings.push(t('The week is not balanced'));
+  if (result.unbalanced) warnings.push(t('The week is not balanced: the planned km are far from the weekly target'));
   if (warnings.length === 0) return null;
   return (
     <span className="inline-flex shrink-0 items-center gap-1">
-      <span className="inline-flex text-partial" title={warnings.join('\n')} data-testid="autofill-warnings">
-        <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-        <span className="sr-only">{warnings.join('. ')}</span>
-      </span>
+      {/* A tap or click lists the warnings: a title tooltip never opens on a phone. */}
+      <Popover.Root>
+        <Popover.Trigger asChild>
+          <button
+            type="button"
+            className="relative inline-flex rounded-full text-partial focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-3 [@media(pointer:coarse)]:after:content-['']"
+            aria-label={t('Week warnings: {list}', { list: warnings.join('. ') })}
+            data-testid="autofill-warnings"
+          >
+            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content
+            side="bottom"
+            align="start"
+            sideOffset={8}
+            collisionPadding={12}
+            dir="rtl"
+            className="g-solid z-[65] w-64 max-w-[calc(100vw-1.5rem)] rounded-g-md border border-g-hair p-3 shadow-lg"
+            data-testid="autofill-warnings-list"
+          >
+            <p className="m-0 mb-1.5 flex items-center gap-1.5 t-small font-semibold text-partial">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{t('Week warnings')}
+            </p>
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">
+              {warnings.map((warning) => <li key={warning} className="t-small text-g-text">{warning}</li>)}
+            </ul>
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
       {result.unbalanced ? (
         <button
           type="button"
