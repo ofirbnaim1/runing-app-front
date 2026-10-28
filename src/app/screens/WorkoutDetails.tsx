@@ -4,7 +4,7 @@ import { Link, useLocation, useParams } from 'react-router';
 import { getPlanningAthletes } from '../api/coach';
 import { getPlanningSession } from '../planning-session';
 import type { Athlete } from '../api/planning-contracts';
-import { CalendarDays, CheckCircle2, Info } from 'lucide-react';
+import { CalendarDays, CheckCircle2 } from 'lucide-react';
 import type { WorkoutComplianceStepDto, WorkoutDetailsDto, WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts';
 import { fetchWorkoutDetails } from '../api/runcompare';
 import { toApiError } from '../api/client';
@@ -278,11 +278,6 @@ export function WorkoutDetails() {
                 <button type="button" className={reviewedAt ? 'g-btn g-btn-sm' : 'g-btn g-btn-accent g-btn-sm'} onClick={() => toggleReviewed(!reviewedAt)} disabled={reviewSaving} aria-pressed={Boolean(reviewedAt)} data-testid="mark-reviewed">
                   {reviewedAt ? <><CheckCircle2 aria-hidden="true" />{t('✓ Reviewed')}</> : t('Mark as reviewed')}
                 </button>
-              ) : null}
-              {!isAthlete && reviewMode ? (
-                <a href="/docs/workout-review-spec.html" target="_blank" rel="noopener" className="g-btn g-btn-sm" aria-label={t('Workout review spec')} title={t('Workout review spec')} data-testid="review-spec-link">
-                  <Info aria-hidden="true" />
-                </a>
               ) : null}
               <ShareRunButton workout={workout} athleteEmail={athleteEmail} title={heading.title} dateText={dateText} />
             </>
