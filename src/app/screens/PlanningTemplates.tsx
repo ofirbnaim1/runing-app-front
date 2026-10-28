@@ -299,6 +299,23 @@ export function PlanningTemplates() {
     setFormOpen(true);
   };
 
+  // "Edit" on a changed rail workout: the builder opens with it, saved only when the coach saves it.
+  const openEditDraft = (draft: RailDraft) => {
+    setEditing(null);
+    createRequestIdRef.current = createClientId();
+    setForm({
+      ...emptyBuilderValue(),
+      name: draft.code,
+      code: draft.code,
+      workoutType: draft.workoutType,
+      notes: draft.notes,
+      description: describeWorkout(draft.workoutType, stepsToBlocks(draft.steps)),
+      steps: toPlanSteps(draft.steps),
+    });
+    setFormError('');
+    setFormOpen(true);
+  };
+
   const openEdit = (template: WorkoutTemplate) => {
     setEditing(template);
     setForm(builderValueFromTemplate(template));
@@ -807,6 +824,7 @@ export function PlanningTemplates() {
             onAssign={(template) => navigate(buildAssignFlowPath({ templateId: template.templateId }))}
             onAssignCell={(cellKey) => navigate(buildAssignFlowPath({ cellKey }))}
             onEdit={openEdit}
+            onEditDraft={openEditDraft}
           />
         )
       ) : view === 'families' ? (

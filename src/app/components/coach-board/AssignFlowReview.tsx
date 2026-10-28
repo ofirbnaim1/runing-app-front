@@ -66,6 +66,9 @@ export type AssignFlowReviewProps = {
   adjustments: ReadonlyMap<string, AdjustmentFields>;
   onAdjust: (athleteId: string, fields: AdjustmentFields | null) => void;
   onReplaceWorkout: () => void;
+  /** The coach's notes for this assign; they start from the Library workout's notes. */
+  notes: string;
+  onNotesChange: (notes: string) => void;
   onBack: () => void;
   onContinue: () => void;
 };
@@ -641,7 +644,7 @@ export function AssignPartsTable({
 // ---- the table ----
 
 export function AssignFlowReview({
-  template, athletes, groups, checked, onCheckedChange, adjustments, onAdjust, onReplaceWorkout, onBack, onContinue,
+  template, athletes, groups, checked, onCheckedChange, adjustments, onAdjust, onReplaceWorkout, notes, onNotesChange, onBack, onContinue,
 }: AssignFlowReviewProps) {
   const phone = !useIsDesktopShell();
   const [editing, setEditing] = useState('');
@@ -651,14 +654,13 @@ export function AssignFlowReview({
   const recipe = useMemo(() => recipeCard(template.steps), [template.steps]);
   const stages = useMemo(() => isStageSequence(mainSets(template.steps)), [template.steps]);
   const code = liveWorkoutCode({ code: template.code, workoutType: template.workoutType, steps: template.steps, name: template.name });
-  // The coach sees what the athlete will read and their own notes before assigning; an empty description falls back to the builder's suggestion.
+  // The coach sees what the athlete will read and writes their notes before assigning; an empty description falls back to the builder's suggestion.
   const description = useMemo(() => {
     const own = (template.description ?? '').trim();
     if (own) return own;
     const blocks = stepsToBlocks(template.steps);
     return blocks ? describeWorkout(template.workoutType, blocks) : '';
   }, [template.description, template.steps, template.workoutType]);
-  const notes = (template.notes ?? '').trim();
   const sections = useMemo(() => {
     const seen = new Set<string>();
     const byId = new Map(athletes.map((athlete) => [athlete.athleteId, athlete]));
@@ -774,12 +776,23 @@ export function AssignFlowReview({
           ))}
           {recipe.cooldown ? <li className="g-af-seg"><span>{t('Cool-down')}</span><b>{recipe.cooldown}</b></li> : null}
         </ol>
-        {description || notes ? (
-          <dl className="g-af-notes" data-testid="assign-flow-notes">
-            {description ? <div><dt>{t('About this workout')}</dt><dd>{description}</dd></div> : null}
-            {notes ? <div><dt>{t('Coach notes')}</dt><dd>{notes}</dd></div> : null}
-          </dl>
-        ) : null}
+        <dl className="g-af-notes" data-testid="assign-flow-notes">
+          {description ? <div><dt>{t('About this workout')}</dt><dd>{description}</dd></div> : null}
+          <div>
+            <dt><label htmlFor="assign-flow-notes-input">{t('Coach notes')}</label></dt>
+            <dd>
+              <textarea
+                id="assign-flow-notes-input"
+                className="g-input g-af-notes-input"
+                rows={2}
+                value={notes}
+                onChange={(event) => onNotesChange(event.target.value)}
+                placeholder={t('Instructions for running it.')}
+                data-testid="assign-flow-notes-input"
+              />
+            </dd>
+          </div>
+        </dl>
         {tipsOpen ? (
           <ul className="g-af-tips" data-testid="assign-flow-tips">
             {tips.map((tip, index) => (
