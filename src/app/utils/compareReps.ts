@@ -8,7 +8,7 @@ import type {
   WorkoutComparisonStepRole,
 } from '../api/contracts';
 import { ltr, t, tn } from '../i18n/i18n.ts';
-import { getItemPaceSeconds, getItemShortDate } from './workoutComparisonSummary.ts';
+import { getItemPaceSeconds } from './workoutComparisonSummary.ts';
 
 export type RepCell = {
   paceSeconds: number | null;
@@ -35,6 +35,12 @@ type DatedRun = { localDate?: string | null; activityDate?: string | null; date?
 
 function sortDate(item: DatedRun) {
   return (item.localDate || item.activityDate || item.date || '').slice(0, 10);
+}
+
+/** "26.10": the one date format on the compare screen (rail, verdict, ladder, table, trend). */
+export function dayMonthOf(item: DatedRun) {
+  const match = sortDate(item).match(/^\d{4}-(\d{2})-(\d{2})/);
+  return match ? `${match[2]}.${match[1]}` : '';
 }
 
 /** Newest first; runs on the same day keep their selection order. */
@@ -151,7 +157,7 @@ export function buildRunStats(item: WorkoutComparisonItemDto, useMainSet: boolea
   const mainSet = useMainSet ? item.mainSet : null;
   return {
     activityId: item.activityId,
-    date: getItemShortDate(item),
+    date: dayMonthOf(item),
     paceSeconds: mainSet && positive(mainSet.paceSeconds) ? mainSet.paceSeconds : getItemPaceSeconds(item),
     hr: mainSet ? (positive(mainSet.avgHr) ? mainSet.avgHr : null) : (positive(item.avgHr) ? item.avgHr : null),
     spreadSeconds: mainSet?.spreadSeconds ?? null,

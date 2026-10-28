@@ -22,10 +22,10 @@ import {
   buildSeriesLabels,
   describeComparisonStructure,
   getItemPaceSeconds,
-  getItemDayMonth,
 } from '../utils/workoutComparisonSummary';
 import {
   allHaveMainSet,
+  dayMonthOf,
   buildRepRows,
   buildTrend,
   buildVerdict,
@@ -33,7 +33,7 @@ import {
   pickCompareReferenceId,
   type RepCell,
 } from '../utils/compareReps';
-import { t, tk, tn } from '../i18n/i18n.ts';
+import { ltr, t, tk, tn } from '../i18n/i18n.ts';
 import { assignCompareColorSlots, getCompareColor, type CompareColorSlots } from '../utils/compareColors';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 
@@ -49,7 +49,7 @@ const CHART_METRIC_OPTIONS = [
 ] as const;
 
 const TAB_OPTIONS = [
-  { value: 'reps', label: tk('Reps') },
+  { value: 'reps', label: tk('Rep by rep') },
   { value: 'chart', label: tk('Chart') },
   { value: 'trend', label: tk('Trend') },
   { value: 'table', label: tk('Table') },
@@ -266,9 +266,9 @@ export function WorkoutComparison() {
   // The reference defaults to the run before the latest, so the verdict answers "did the latest run improve?".
   const referenceId = pickCompareReferenceId(comparedItems, requestedReferenceId);
   const referenceItem = comparedItems.find((item) => item.activityId === referenceId) ?? null;
-  const referenceDate = referenceItem ? getItemDayMonth(referenceItem) : '';
+  const referenceDate = referenceItem ? dayMonthOf(referenceItem) : '';
   const newestFirst = useMemo(
-    () => orderNewestFirst(comparedItems).map((item) => ({ activityId: item.activityId, date: getItemDayMonth(item) })),
+    () => orderNewestFirst(comparedItems).map((item) => ({ activityId: item.activityId, date: dayMonthOf(item) })),
     [comparedItems],
   );
   // Runs with different structures are compared on totals only: no per-rep ladder, chart or rows.
@@ -347,7 +347,7 @@ export function WorkoutComparison() {
 
   const subtitle = comparison && comparedItems.length >= 2
     ? [
-      sameWorkout ? comparedItems[0].workoutName : t('Different runs'),
+      sameWorkout ? ltr(comparedItems[0].workoutName) : t('Different runs'),
       tn(comparedItems.length, '{count} run', '{count} runs'),
       referenceDate ? t('Reference: {date}', { date: referenceDate }) : '',
     ].filter(Boolean).join(' · ')
@@ -399,11 +399,11 @@ export function WorkoutComparison() {
                 className="inline-flex h-11 min-w-0 items-center gap-2 rounded-full ps-2.5 pe-1"
                 onClick={() => handleSetReference(workout.id)}
                 aria-pressed={isReference}
-                aria-label={t('Set {date} as the reference', { date: formatAppDateShortYear(workout.date) })}
+                aria-label={t('Set {date} as the reference', { date: dayMonthOf(workout) })}
               >
                 <span aria-hidden="true" className={cn('h-2.5 w-2.5 shrink-0 rounded-full', style.dashed && 'ring-1 ring-white/60')} style={{ background: style.color }} />
                 <span className="min-w-0 truncate">
-                  {sameWorkout ? formatAppDateShortYear(workout.date) : `${workout.title} · ${formatAppDateShortYear(workout.date)}`}
+                  {sameWorkout ? dayMonthOf(workout) : `${ltr(workout.title)} · ${dayMonthOf(workout)}`}
                 </span>
                 {isReference ? (
                   <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 t-caption font-medium text-g-text-2">{t('Reference')}</span>
@@ -472,13 +472,15 @@ export function WorkoutComparison() {
 
               {verdict ? <CompareVerdictCard verdict={verdict} /> : null}
 
-              <SegmentedControl
-                ariaLabel={t('Comparison view')}
-                className="g-seg-touch g-seg-fill lg:hidden"
-                options={TAB_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))}
-                value={tab}
-                onChange={setTab}
-              />
+              <div className="lg:hidden">
+                <SegmentedControl
+                  ariaLabel={t('Comparison view')}
+                  className="g-seg-touch g-seg-fill"
+                  options={TAB_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))}
+                  value={tab}
+                  onChange={setTab}
+                />
+              </div>
 
               <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-5" data-testid="compare-layout">
                 <div className="flex min-w-0 flex-col gap-4 lg:gap-5">

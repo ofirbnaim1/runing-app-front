@@ -7,6 +7,7 @@ export const compareHe: Dictionary = {
   'Reference: {date}': 'ייחוס: {date}',
   'Set {date} as the reference': 'הגדרת {date} כריצת ייחוס',
   Latest: 'אחרונה',
+  'Rep by rep': 'חזרות',
   'Comparison view': 'תצוגת השוואה',
   'Up to 6 runs can be compared side by side.': 'אפשר לבחור 2 עד 6 ריצות להשוואה.',
   '{count} runs selected': { one: 'ריצה אחת נבחרה', other: '{count} ריצות נבחרו' },
