@@ -257,6 +257,10 @@ export function TrainingCalendar() {
     if (isList) pendingJumpRef.current = { key: selected, smooth: false };
     updateUrl({ view: isList ? 'week' : 'list', date: selected });
   };
+  const backToCalendar = () => {
+    pendingJumpRef.current = { key: todayKey, smooth: false };
+    updateUrl({ view: 'week', date: todayKey });
+  };
 
   const backTarget = withCurrentSearch({ to: '/workouts', label: t('Workouts') }, location.search);
 
@@ -320,18 +324,17 @@ export function TrainingCalendar() {
       title={t('Workouts')}
       actions={(
         <div className="flex min-w-0 items-center" data-testid="calendar-controls">
-          {!isList ? (
-            <button
-              type="button"
-              className="g-ghost-btn"
-              onClick={() => jumpTo(todayKey)}
-              aria-label={t('Back to today')}
-              title={t('Back to today')}
-              data-testid="today-button"
-            >
-              <span className="g-today-ico g-num" aria-hidden="true">{Number(todayKey.slice(8, 10))}</span>
-            </button>
-          ) : null}
+          {/* The date icon stays in the history list too: there it is the way back to the calendar, on today. */}
+          <button
+            type="button"
+            className="g-ghost-btn"
+            onClick={isList ? backToCalendar : () => jumpTo(todayKey)}
+            aria-label={isList ? t('Back to the calendar') : t('Back to today')}
+            title={isList ? t('Back to the calendar') : t('Back to today')}
+            data-testid="today-button"
+          >
+            <span className="g-today-ico g-num" aria-hidden="true">{Number(todayKey.slice(8, 10))}</span>
+          </button>
           <button
             type="button"
             className="g-ghost-btn"
