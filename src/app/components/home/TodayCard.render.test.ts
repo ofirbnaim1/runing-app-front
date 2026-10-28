@@ -108,6 +108,8 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
 
     // Planned only: the workout, no totals, no run list.
     const planned = render(buildTodayOverview({ workouts: [plan('evening', 'planned')], runs: [], todayKey: TODAY, today: { date: TODAY, runs: [] } }));
+    const withTarget = render(buildTodayOverview({ workouts: [plan('evening', 'planned', { targetSummary: '3:19 / 3:13 / 3:06' })], runs: [], todayKey: TODAY, today: { date: TODAY, runs: [] } }));
+    assert.doesNotMatch(withTarget, /3:19 \/ 3:13|>Target</, 'no pace target on the Today card');
     assert.match(planned, /data-today-state="planned"/);
     assert.doesNotMatch(planned, /today-totals|today-runs/);
     assert.match(planned, /data-testid="today-big-number"><bdi dir="ltr" class="g-num">8\.00</, 'the distance is the one big number');
