@@ -10,6 +10,9 @@ import { CompareVerdictCard } from '../components/compare/CompareVerdictCard';
 import { CompareRepLadder } from '../components/compare/CompareRepLadder';
 import { CompareRepTable } from '../components/compare/CompareRepTable';
 import { CompareTrendCard } from '../components/compare/CompareTrendCard';
+import { CompareStreamChart, type StreamRun } from '../components/compare/CompareStreamChart';
+import { useCompareStreams } from '../components/compare/useCompareStreams';
+import { mainSetStartKm, resampleRun } from '../utils/compareStreams.ts';
 import { BottomSheet, GlassCard, GlassErrorState, GlassLoadingState, GlassSkeleton, PageHeader, SegmentedControl } from '../components/glass';
 import { cn } from '../components/ui/utils';
 import type { Workout } from '../data/workouts';
@@ -90,6 +93,8 @@ export function WorkoutComparison() {
   const [tab, setTab] = useState<CompareTab>('reps');
   // The ladder shows the work reps; warm-up and recoveries join on demand.
   const [includeEasy, setIncludeEasy] = useState(false);
+  // The overlay chart starts every run at its first rep (off: at the start of the run).
+  const [alignMain, setAlignMain] = useState(false);
   // The selection lives in ?ids=a,b,c; the legacy { selectedWorkoutIds } state is a fallback.
   const [selectedWorkoutIds, setSelectedWorkoutIds] = useState<string[]>(() => resolveCompareIds(location.search, location.state));
   // The reference run for the differences: ?ref=<id>, else the first selected run.
@@ -277,6 +282,20 @@ export function WorkoutComparison() {
     [comparison],
   );
   const verdict = useMemo(() => buildVerdict(comparedItems, referenceId), [comparedItems, referenceId]);
+  // Overlay chart: every run's stream on one distance grid, newest first like the rail.
+  const streamIds = useMemo(() => comparedItems.map((item) => item.activityId), [comparedItems]);
+  const { streams, loading: streamsLoading } = useCompareStreams(athleteEmail, streamIds);
+  const mainSetStarts = useMemo(
+    () => Object.fromEntries(streamIds.map((id) => [id, comparison && structure.comparable ? mainSetStartKm(comparison, id) : null])),
+    [comparison, streamIds, structure.comparable],
+  );
+  const canAlign = streamIds.length > 0 && streamIds.every((id) => mainSetStarts[id] !== null);
+  const aligned = alignMain && canAlign;
+  const streamRuns = useMemo<StreamRun[]>(() => newestFirst.flatMap(({ activityId, date }) => {
+    const stream = streams[activityId];
+    const grid = stream ? resampleRun(activityId, stream.points, aligned ? mainSetStarts[activityId] ?? 0 : 0) : null;
+    return grid ? [{ activityId, date, ...getCompareColor(colorSlots, activityId), grid }] : [];
+  }), [aligned, colorSlots, mainSetStarts, newestFirst, streams]);
   const ladderRows = useMemo(
     () => (comparison && structure.comparable ? buildRepRows(comparison, includeEasy) : []),
     [comparison, includeEasy, structure.comparable],
@@ -484,7 +503,17 @@ export function WorkoutComparison() {
 
               <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-5" data-testid="compare-layout">
                 <div className="flex min-w-0 flex-col gap-4 lg:gap-5">
-                  {structure.comparable ? (
+                  {streamRuns.length >= 2 ? (
+                    <GlassCard as="section" aria-labelledby="compare-chart-title" className={tabClass('chart')}>
+                      <CompareStreamChart runs={streamRuns} referenceId={referenceId} align={aligned} canAlign={canAlign} onAlignChange={setAlignMain} />
+                    </GlassCard>
+                  ) : streamsLoading ? (
+                    <div className={cn(tabClass('chart'), 'g-glass g-card flex flex-col gap-3')} role="status" aria-label={t('Loading the runs…')}>
+                      <GlassSkeleton height={14} width="40%" />
+                      <GlassSkeleton height={200} />
+                    </div>
+                  ) : structure.comparable ? (
+                    // No streams for two runs: the step/lap chart stands in.
                     <GlassCard as="section" aria-labelledby="compare-chart-title" className={cn(tabClass('chart'), 'flex flex-col gap-4')}>
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <h2 className="g-label m-0" id="compare-chart-title">

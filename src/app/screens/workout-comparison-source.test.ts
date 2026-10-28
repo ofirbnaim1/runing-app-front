@@ -36,7 +36,8 @@ test('runs with different structures get a note, lose the ladder, chart and rep 
   assert.match(source, /\{structure\.message\}/);
   assert.match(source, /comparison && structure\.comparable \? buildRepRows\(comparison, includeEasy\) : \[\]/);
   assert.match(source, /comparison && structure\.comparable \? buildRepRows\(comparison, false\) : \[\]/);
-  assert.match(source, /\{structure\.comparable \? \(\s*<GlassCard as="section" aria-labelledby="compare-chart-title"/);
+  // The lap chart is the fallback when the runs have no streams.
+  assert.match(source, /\) : structure\.comparable \? \(\s*\/\/ No streams for two runs: the step\/lap chart stands in\.\s*<GlassCard as="section" aria-labelledby="compare-chart-title"/);
   // The totals table is never gated on the structure.
   assert.match(source, /<CompareRepTable\s+rows=\{tableRows\}\s+totals=\{tableTotals\}/);
 });
@@ -104,4 +105,23 @@ test('the ladder, table and trend are hand-built, RTL and free of tiny text and 
   assert.match(table, /role="radiogroup" aria-label=\{t\('Table metric'\)\}/);
   // The trend runs oldest at the right edge, like the page.
   assert.match(trend, /const x = \(index: number\) => W - PAD/);
+});
+
+test('the chart tab overlays the runs\' streams with a scrubber, readout, align toggle and map dots', () => {
+  const chart = read('src/app/components/compare/CompareStreamChart.tsx');
+  const map = read('src/app/components/compare/CompareRouteMap.tsx');
+
+  assert.match(source, /useCompareStreams\(athleteEmail, streamIds\)/);
+  assert.match(source, /resampleRun\(activityId, stream\.points, aligned \? mainSetStarts\[activityId\] \?\? 0 : 0\)/);
+  assert.match(source, /\{streamRuns\.length >= 2 \? \(/);
+  // Distance runs from the right edge (RTL); touch drags scrub without blocking the page scroll.
+  assert.match(chart, /const x = \(index: number\) => W - PAD_RIGHT/);
+  assert.match(chart, /touchAction: 'pan-y'/);
+  assert.match(chart, /setPointerCapture/);
+  assert.match(chart, /aria-live="polite" data-testid="compare-stream-readout"/);
+  assert.match(chart, /describeTimeGap\(run\.grid, reference\.grid, readCell\)/);
+  assert.match(chart, /aria-pressed=\{align\}/);
+  assert.match(chart, /lazy\(\(\) => import\('\.\/CompareRouteMap'\)\)/);
+  assert.doesNotMatch(chart, /recharts|<select|text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]|fontSize=\{(?:[0-9]|1[01])\}/);
+  assert.match(map, /marker\.setLngLat\(\[dot\.lon, dot\.lat\]\)/);
 });

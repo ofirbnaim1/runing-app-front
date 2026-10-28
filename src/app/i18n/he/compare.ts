@@ -65,4 +65,16 @@ export const compareHe: Dictionary = {
   'From {from} to {to} the pace got {value} faster per km': 'מ-{from} עד {to} הקצב מהיר ב-{value} לק״מ',
   ', with HR down by {value}.': ', והדופק ירד ב-{value}.',
   ', at a similar HR.': ', בדופק דומה.',
+
+  // Streams overlay
+  'Level with the reference': 'צמוד לריצת הייחוס',
+  '{value} ahead': '{value} לפני',
+  '{value} behind': '{value} אחרי',
+  'Run over run': 'ריצה מול ריצה',
+  'Align to the main set': 'יישור לתחילת הסט',
+  'at {km} km': 'בק״מ {km}',
+  'Hover or drag on the chart to read every run at one distance.': 'אפשר לגעת או לרחף מעל הגרף כדי לראות את כל הריצות באותו מרחק.',
+  'Loading the runs…': 'טוען את הריצות…',
+  'No GPS or sensor data for these runs.': 'אין נתוני GPS או חיישנים לריצות האלה.',
+  'Runs on the map': 'הריצות על המפה',
 };
