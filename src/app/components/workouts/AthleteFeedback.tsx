@@ -348,11 +348,16 @@ export function AthleteFeedbackChip({ activityId, feedback, onSaved, autoOpen = 
   }, [activityId, autoOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <span id={FEEDBACK_CARD_ID} className={variant === 'link' ? 'inline-flex scroll-mt-28' : 'block scroll-mt-28'} data-testid="athlete-feedback-chip">
-      <button type="button" className={variant === 'link' ? 'g-meta-action' : 'g-btn g-btn-sm'} onClick={() => setOpen(true)} aria-haspopup="dialog" data-testid="athlete-feedback-chip-button">
+    <span id={FEEDBACK_CARD_ID} className={variant === 'link' ? 'inline-flex min-w-0 scroll-mt-28' : 'block scroll-mt-28'} data-testid="athlete-feedback-chip">
+      <button type="button" className={variant === 'link' ? 'g-meta-action min-w-0' : 'g-btn g-btn-sm'} onClick={() => setOpen(true)} aria-haspopup="dialog" data-testid="athlete-feedback-chip-button">
         {hasFeedback && feedback ? <Check aria-hidden="true" className="h-4 w-4 text-actual" /> : <Pencil aria-hidden="true" className="h-4 w-4" />}
         <span>{t('How did it feel?')}</span>
-        {hasFeedback && feedback ? <span className="g-num g-muted font-normal" aria-hidden="true">{formatRpeLabel(feedback.rpe)}</span> : null}
+        {hasFeedback && feedback ? (
+          variant === 'link'
+            // One line with the date and Share: the phone shows "RPE 5", wider screens add the word.
+            ? <span className="g-num g-muted min-w-0 truncate font-normal" aria-hidden="true"><span className="sm:hidden">RPE {feedback.rpe}</span><span className="hidden sm:inline">{formatRpeLabel(feedback.rpe)}</span></span>
+            : <span className="g-num g-muted font-normal" aria-hidden="true">{formatRpeLabel(feedback.rpe)}</span>
+        ) : null}
       </button>
       <BottomSheet open={open} onOpenChange={setOpen} title={t('How did it feel?')} size="md" data-testid="athlete-feedback-sheet">
         <AthleteFeedbackCard

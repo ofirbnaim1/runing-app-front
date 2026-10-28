@@ -134,7 +134,7 @@ export function MobileWeekBoard({
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="mobile-week-board">
       {/* One segmented capsule: week · group · scheduled ring · more. */}
-      <div className="g-seg" data-testid="mobile-board-band">
+      <div className="g-mband" data-testid="mobile-board-band">
         <div className="g-seg-cell">
           <button type="button" className="g-ghost-ic" aria-label={t('Previous week')} onClick={() => weekBand.onStep(-1)}>
             <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
