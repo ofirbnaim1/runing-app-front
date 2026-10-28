@@ -59,6 +59,21 @@ export function goalCountdownParts(daysUntil: number): GoalCountdownParts {
   return { value: String(Math.floor(daysUntil / 7)), unit: t('weeks left'), today: false };
 }
 
+/**
+ * The goal row's countdown: "in 11 weeks and 3 days", "in 2 weeks", under a week "in 5 days" / "tomorrow" / "today";
+ * a past goal says how long ago it was.
+ */
+export function describeGoalCountdown(daysUntil: number): string {
+  if (!Number.isFinite(daysUntil)) return '';
+  if (daysUntil === 0) return t('today');
+  if (daysUntil === 1) return t('tomorrow');
+  if (daysUntil < 0) return daysUntil === -1 ? t('yesterday') : tn(-daysUntil, '{count} day ago', '{count} days ago');
+  if (daysUntil < 7) return tn(daysUntil, 'in {count} day', 'in {count} days');
+  const weeks = tn(Math.floor(daysUntil / 7), 'in {count} week', 'in {count} weeks');
+  const days = daysUntil % 7;
+  return days === 0 ? weeks : `${weeks} ${tn(days, 'and {count} day', 'and {count} days')}`;
+}
+
 /** Target pace from the target time over the distance, e.g. "4:30 /km"; null without both. */
 export function goalTargetPace(item: GoalItemDto): string | null {
   const seconds = item.targetTimeSeconds;

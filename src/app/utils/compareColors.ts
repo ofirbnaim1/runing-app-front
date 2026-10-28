@@ -3,11 +3,11 @@
 // reordered.
 
 /**
- * Series colours in fixed order (validated for CVD separation on the Glass graphite surface:
- * orchid, amber, indigo, coral, teal). Slots 6–8 reuse the order with a dashed line so they stay
- * distinguishable without inventing new hues.
+ * Series colours in fixed order: milky pastels that read on the dark Glass surface (lilac, apricot, mint,
+ * periwinkle, rose, straw). The screen compares at most six runs, so every run gets its own hue; a seventh
+ * slot would reuse the order with a dashed line.
  */
-export const COMPARE_SERIES_COLORS = ['#E58BFF', '#F5C76B', '#7C83FF', '#FF7A5C', '#5FD4C4'] as const;
+export const COMPARE_SERIES_COLORS = ['#D7B8FF', '#F6C9A1', '#A6E3D8', '#B9C7FF', '#F4B6CA', '#E3DFA4'] as const;
 
 export type CompareColorStyle = { color: string; dashed: boolean };
 

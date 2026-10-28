@@ -63,12 +63,13 @@ export function MeIdentityCard({
           ) : null}
           {/* The club name has its own line: always whole, shrinking to fit instead of wrapping. */}
           {clubName ? <FitOneLine className="g-small g-sub"><bdi>{clubName}</bdi></FitOneLine> : null}
-          <p className="g-small g-muted m-0 truncate text-start" title={email}><bdi dir="ltr">{email}</bdi></p>
+          {/* The email line carries the Edit action at its far end, so the card has no extra row under it. */}
+          <div className="flex min-w-0 items-center justify-between gap-3">
+            <p className="g-small g-muted m-0 min-w-0 truncate text-start" title={email}><bdi dir="ltr">{email}</bdi></p>
+            {onEdit ? <span className="-my-3 flex shrink-0"><CardHeaderAction onClick={onEdit} data-testid="me-edit-identity">{t('Edit')}</CardHeaderAction></span> : null}
+          </div>
         </div>
       </div>
-      {onEdit ? (
-        <CardFooter className={ME_FOOTER}><CardHeaderAction onClick={onEdit} data-testid="me-edit-identity">{t('Edit')}</CardHeaderAction></CardFooter>
-      ) : null}
     </GlassCard>
   );
 }

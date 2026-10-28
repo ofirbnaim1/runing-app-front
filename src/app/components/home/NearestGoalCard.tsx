@@ -11,7 +11,7 @@ import {
   normalizeGoalPriority,
   pickNearestGoal,
 } from '../../utils/goalsTimeline.ts';
-import { GlassCard, ToneBadge } from '../glass';
+import { CardChevron, GlassCard, ToneBadge } from '../glass';
 import { cn } from '../ui/utils';
 
 /** Where the ticks of the horizon sit, as a share of the line between today's dot and the flag. */
@@ -52,7 +52,10 @@ export function NearestGoalCard({ className }: { className?: string }) {
             <ToneBadge tone={goalPriorityTone(priority)} title={goalPriorityHint(priority)}>{priority}</ToneBadge>
             <span className="sr-only">{goalPriorityHint(priority)}</span>
           </p>
-          <span className="g-goal-when g-num" data-testid="home-nearest-goal-when">{horizon.text}</span>
+          <span className="flex shrink-0 items-center gap-2">
+            <span className="g-goal-when g-num" data-testid="home-nearest-goal-when">{horizon.text}</span>
+            <CardChevron />
+          </span>
         </div>
         <div className="g-horizon" data-today={horizon.today ? 'true' : undefined} aria-hidden="true">
           <span className="g-horizon-rail" />

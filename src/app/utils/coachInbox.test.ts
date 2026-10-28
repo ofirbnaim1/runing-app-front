@@ -219,6 +219,8 @@ test('the inbox line is built in Hebrew from the workouts: when + which, never t
   assert.equal(line, 'אתמול · INT·5×(1.5K+90s)@10K');
   assert.equal(describeAttentionWorkouts('pain_reported', { note: 'כואב בברך', workouts: [{ date: '2026-10-26', name: 'EASY·10K' }] }, now), 'כואב בברך');
   assert.match(describeAttentionWorkouts('pain_reported', { workouts: [{ date: '2026-10-26', name: 'EASY·10K' }] }, now) ?? '', /^אחרי הריצה של .* · EASY·10K$/);
+  assert.equal(describeAttentionWorkouts('feedback_note', { note: 'היה קשה אבל טוב', workouts: [{ date: '2026-10-26', name: 'EASY·10K' }] }, now), 'אתמול · היה קשה אבל טוב');
+  assert.equal(describeAttentionWorkouts('feedback_note', { note: 'היה קשה אבל טוב' }, now), 'היה קשה אבל טוב');
   assert.match(describeAttentionWorkouts('delivery_failed', { workouts: [{ date: '2026-10-30', name: 'TMPO·3×(10m+2m)@T·~11KM' }] }, now) ?? '', /^מתוכנן ל.* · TMPO·3×\(10m\+2m\)@T$/);
   assert.match(describeAttentionWorkouts('delivery_failed', { workouts: [{ date: '2026-10-25', name: 'EASY·8K' }] }, now) ?? '', /^היה מתוכנן ל/);
   const review = describeAttentionWorkouts('workout_to_review', { count: 3, workouts: [{ date: '2026-10-25', name: 'PROG·9KM' }, { date: '2026-10-26', name: 'FRTK·10×(1m/1m)·~9KM' }] }, now) ?? '';

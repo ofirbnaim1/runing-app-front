@@ -35,7 +35,7 @@ test('steps fraction and badge detail need both numbers', () => {
   assert.equal(formatStepsFraction(4, 0), null);
   assert.equal(formatStepsFraction(null, 6), null);
   assert.equal(getStatusBadgeDetail('partial', { stepsHit: 4, stepsTotal: 6 }), 'Partial · 4 of 6 steps');
-  assert.equal(getStatusBadgeDetail('completed', { stepsHit: 6, stepsTotal: 6 }), 'Completed · 6 of 6 steps');
+  assert.equal(getStatusBadgeDetail('completed', { stepsHit: 1, stepsTotal: 5 }), null);
   assert.equal(getStatusBadgeDetail('missed', { stepsHit: 0, stepsTotal: 6 }), null);
   assert.equal(getStatusBadgeDetail('partial', null), null);
 });

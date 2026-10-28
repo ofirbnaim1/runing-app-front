@@ -111,6 +111,8 @@ export function AssignFlow({
   const phone = !useIsDesktopShell();
   const [checked, setChecked] = useState<Set<string>>(allAthletes);
   const [adjustments, setAdjustments] = useState<Map<string, AdjustmentFields>>(new Map());
+  // Step 2's notes for this assign; null = the workout's own notes, unchanged.
+  const [notes, setNotes] = useState<string | null>(null);
   const [dayForAll, setDayForAll] = useState(preset?.date ?? '');
   // The roster may arrive after the flow opens: start with everyone (or the board day's athlete) once it does.
   const roster = athletes.length;
@@ -199,7 +201,10 @@ export function AssignFlow({
   const dateOf = (athleteId: string) => overrides.get(athleteId) ?? dayForAll;
 
   const pick = (next: WorkoutTemplate) => {
-    if (next.templateId !== selectedId) setAdjustments(new Map());
+    if (next.templateId !== selectedId) {
+      setAdjustments(new Map());
+      setNotes(null);
+    }
     setSelectedId(next.templateId);
   };
 
@@ -208,6 +213,7 @@ export function AssignFlow({
     setSelectedId('');
     setCellWorkout(null);
     setAdjustments(new Map());
+    setNotes(null);
     setOverrides(new Map());
     setDayForAll(presetAthlete ? preset?.date ?? '' : '');
     if (!keepAthletes) setChecked(allAthletes());
@@ -390,6 +396,7 @@ export function AssignFlow({
       scheduledDate: request.date,
       ...(request.ids.length > 1 ? { athleteIds: request.ids } : { athleteId: request.ids[0] }),
       ...(request.adjustments.length ? { adjustments: request.adjustments } : {}),
+      ...(notes !== null && notes.trim() !== (template.notes ?? '').trim() ? { notes: notes.trim() } : {}),
     })));
     // The scheduled workouts keep their own copy; the one-off leaves the Library.
     if (once) void deleteWorkoutTemplate(owner.clubId, owner.coachEmail, source.templateId).catch(() => undefined);
@@ -565,6 +572,8 @@ export function AssignFlow({
               return next;
             })}
             onReplaceWorkout={() => setStep(1)}
+            notes={notes ?? template.notes ?? ''}
+            onNotesChange={setNotes}
             onBack={() => setStep(1)}
             onContinue={() => setStep(3)}
           />

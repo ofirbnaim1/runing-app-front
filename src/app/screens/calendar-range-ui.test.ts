@@ -34,7 +34,7 @@ test('one screen: quiet header icons, the month pinned whole, the days scrolling
   assert.equal(calendar.split('className="g-ghost-btn"').length - 1, 3);
   assert.doesNotMatch(calendar, /g-icon-btn|g-away-btn|<SegmentedControl|<DateNavigator|onModeChange/);
   // History is a search action, not a view tab.
-  assert.match(calendar, /updateUrl\(\{ view: isList \? 'week' : 'list', date: selected \}\)/);
+  assert.match(calendar, /updateUrl\(\{ view: isList \? 'week' : 'list', date: todayKey \}\)/);
   assert.match(calendar, /t\('Search history'\)/);
   assert.match(calendar, /<Workouts embedded \/>/);
   // No week | month switch: the month name opens the picker; a sideways swipe steps a month.
@@ -50,8 +50,11 @@ test('one screen: quiet header icons, the month pinned whole, the days scrolling
   // The day at the top of the list lights up in the calendar; a tapped day scrolls into place.
   assert.match(calendar, /querySelectorAll<HTMLElement>\('\[data-agenda-day\]'\)/);
   assert.match(calendar, /pendingJumpRef\.current = \{ key: dayKey, smooth:/);
-  // The address changes once scrolling settles, not on every passing day.
-  assert.match(calendar, /window\.setTimeout\(\(\) => updateUrl\(\{ date: selected \}\), 400\)/);
+  // Coming back to the calendar always opens on today: the scrolled day stays out of the URL, a ?date= link
+  // opens once, and closing the "I won't be available" sheet returns to today.
+  assert.doesNotMatch(calendar, /updateUrl\(\{ date: selected \}\)/);
+  assert.match(calendar, /if \(openedOnDate\) updateUrl\(\{ date: todayKey \}\);/);
+  assert.match(calendar, /if \(!next\) \{ setAwaySheet\(null\); jumpTo\(todayKey\); \}/);
 });
 
 test('the pinned month is one calendar: day number + a dot per workout, always six weeks', () => {

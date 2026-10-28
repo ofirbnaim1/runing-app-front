@@ -98,6 +98,13 @@ export function describeAttentionWorkouts(reason: string, item: Pick<CoachAttent
     if (!run) return null;
     return run.date ? `${t('After the run of {day}', { day: relativeDay(run.date, now) })} · ${run.name}` : run.name;
   }
+  if (reason === 'feedback_note') {
+    // "אתמול · <the athlete's words>": the note is the message itself.
+    const note = textOrNull(item.note);
+    const run = workouts[0];
+    if (!note) return run ? (run.date ? `${relativeDay(run.date, now)} · ${run.name}` : run.name) : null;
+    return run?.date ? `${relativeDay(run.date, now)} · ${note}` : note;
+  }
   if (workouts.length === 0) return null;
   if (reason === 'workout_to_review') {
     const latest = workouts.reduce((last, workout) => ((workout.date ?? '') >= (last.date ?? '') ? workout : last));
@@ -221,9 +228,10 @@ export type InboxRow = {
 /** Local handled state by row key, applied on top of the server's (optimistic updates and undo). */
 export type HandledOverrides = Readonly<Record<string, boolean>>;
 
-/** A health declaration to approve closes when the coach reviews it, so "mark handled" is not offered for it. */
+/** A health declaration to approve and a key session to review close only when the coach reviews them, so "mark handled" is not offered for them. */
 export function canMarkReasonHandled(reason: string | null | undefined): boolean {
-  return normalizeKey(reason) !== 'health_review';
+  const key = normalizeKey(reason);
+  return key !== 'health_review' && key !== 'workout_to_review';
 }
 
 /** The backend sends no text for it, so the row says what is waiting. */

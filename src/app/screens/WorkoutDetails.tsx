@@ -4,9 +4,10 @@ import { Link, useLocation, useParams } from 'react-router';
 import { getPlanningAthletes } from '../api/coach';
 import { getPlanningSession } from '../planning-session';
 import type { Athlete } from '../api/planning-contracts';
-import { CalendarDays, CheckCircle2, Info } from 'lucide-react';
+import { CalendarDays, CheckCircle2 } from 'lucide-react';
 import type { WorkoutComplianceStepDto, WorkoutDetailsDto, WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts';
 import { fetchWorkoutDetails } from '../api/runcompare';
+import { CompareWithPastLink } from '../components/compare/CompareWithPastLink';
 import { toApiError } from '../api/client';
 import { readExecutionStatus } from '../api/execution-status';
 import { GlassAvatar, GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, StatusBadge, ToneBadge } from '../components/glass';
@@ -233,7 +234,7 @@ export function WorkoutDetails() {
   const feedbackSlot = canGiveFeedback ? null : <AthleteFeedbackReadOnlyCard feedback={workout.athleteFeedback} />;
   // Spaced, not dot-separated: when the pair wraps to its own line no separator is left hanging at a line end.
   const metaActions = canGiveFeedback ? (
-    <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1" data-testid="run-meta-actions">
+    <span className="inline-flex min-w-0 items-center gap-x-4" data-testid="run-meta-actions">
       <AthleteFeedbackChip
         variant="link"
         activityId={workout.activityId}
@@ -242,6 +243,7 @@ export function WorkoutDetails() {
         onSaved={(saved) => setWorkout((current) => (current ? { ...current, athleteFeedback: saved } : current))}
       />
       <ShareRunButton variant="link" workout={workout} athleteEmail={athleteEmail} title={heading.title} dateText={dateText} />
+      {workout.activityId ? <CompareWithPastLink athleteEmail={athleteEmail} activityId={workout.activityId} /> : null}
     </span>
   ) : null;
 
@@ -267,9 +269,13 @@ export function WorkoutDetails() {
           subtitle={(
             <span className="flex min-w-0 flex-col gap-2">
               {isAthlete ? null : <AthleteIdentity athlete={coachAthlete} email={athleteEmail} />}
-              {/* The date at the start (right in RTL), the status tag right beside it. */}
-              <span className="flex flex-wrap items-center gap-x-2.5 gap-y-2" data-testid="run-date-status"><span className="t-small g-sub inline-flex items-center gap-1.5"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{dateText}{startTime ? ` · ${startTime}` : ''}</span>{statusTag}{reviewChip}</span>
-              <span className="t-small g-sub flex flex-wrap items-center gap-x-2.5 gap-y-1 empty:hidden">{sport ? <span>{sport}</span> : null}{sport && matchSourceLabel && !canGiveFeedback ? <span aria-hidden="true" className="g-dot h-1 w-1" /> : null}{matchSourceLabel && !canGiveFeedback ? <span>{matchSourceLabel}</span> : null}{metaActions}</span>
+              {/* Fixed rows: date · time, "How was it?" and Share on ONE line (the RPE text shortens first), the tags at the bottom. */}
+              <span className="t-small g-sub flex min-w-0 items-center gap-x-4" data-testid="run-date">
+                <span className="inline-flex shrink-0 items-center gap-1.5"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{dateText}{startTime ? ` · ${startTime}` : ''}</span>
+                {metaActions}
+              </span>
+              <span className="t-small g-sub flex flex-wrap items-center gap-x-2.5 gap-y-1 empty:hidden">{sport ? <span>{sport}</span> : null}{sport && matchSourceLabel && !canGiveFeedback ? <span aria-hidden="true" className="g-dot h-1 w-1" /> : null}{matchSourceLabel && !canGiveFeedback ? <span>{matchSourceLabel}</span> : null}</span>
+              {statusTag || reviewChip ? <span className="flex flex-wrap items-center gap-2" data-testid="run-date-status">{statusTag}{reviewChip}</span> : null}
             </span>
           )}
           actions={canGiveFeedback ? undefined : (
@@ -278,11 +284,6 @@ export function WorkoutDetails() {
                 <button type="button" className={reviewedAt ? 'g-btn g-btn-sm' : 'g-btn g-btn-accent g-btn-sm'} onClick={() => toggleReviewed(!reviewedAt)} disabled={reviewSaving} aria-pressed={Boolean(reviewedAt)} data-testid="mark-reviewed">
                   {reviewedAt ? <><CheckCircle2 aria-hidden="true" />{t('✓ Reviewed')}</> : t('Mark as reviewed')}
                 </button>
-              ) : null}
-              {!isAthlete && reviewMode ? (
-                <a href="/docs/workout-review-spec.html" target="_blank" rel="noopener" className="g-btn g-btn-sm" aria-label={t('Workout review spec')} title={t('Workout review spec')} data-testid="review-spec-link">
-                  <Info aria-hidden="true" />
-                </a>
               ) : null}
               <ShareRunButton workout={workout} athleteEmail={athleteEmail} title={heading.title} dateText={dateText} />
             </>

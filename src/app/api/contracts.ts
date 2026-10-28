@@ -451,6 +451,16 @@ export interface SaveAthleteFeedbackRequestDto {
   painPoints: AthletePainPointDto[];
 }
 
+/** GET /api/workouts/{id}/similar: past runs grouped against one run, newest first (each group capped at 20). */
+export interface SimilarWorkoutsResponseDto {
+  activityId: string;
+  /** All the runs of the same planned workout, before the cap. */
+  sameWorkoutCount: number;
+  sameWorkout: WorkoutSummaryListItemDto[];
+  /** Planned runs of the same type, or (for an unplanned run) unplanned runs within ±15% of its distance. */
+  similar: WorkoutSummaryListItemDto[];
+}
+
 export interface WorkoutSearchResponseDto {
   items: WorkoutSummaryListItemDto[];
   pagination: PaginationDto;
@@ -769,7 +779,25 @@ export interface WorkoutComparisonItemDto extends WorkoutSummaryListItemDto {
   avgCadence?: number | null;
   splitCount: number;
   lapCount: number;
+  /** The work reps only (no warm-up, recovery, cool-down or strides); null when the run has no planned work steps. */
+  mainSet?: WorkoutComparisonMainSetDto | null;
+  /** The athlete's effort 1-10 from their run feedback; null when they gave none. */
+  athleteRpe?: number | null;
 }
+
+export interface WorkoutComparisonMainSetDto {
+  repCount: number;
+  distanceKm: number;
+  timeSeconds: number;
+  /** Time-weighted pace of the reps, s/km. */
+  paceSeconds: number;
+  /** 0 without heart rate. */
+  avgHr: number;
+  /** Slowest minus fastest rep pace, s/km; null with fewer than two reps. */
+  spreadSeconds?: number | null;
+}
+
+export type WorkoutComparisonStepRole = 'warmup' | 'work' | 'recovery' | 'cooldown' | 'strides' | '';
 
 export interface WorkoutComparisonMetricSetDto {
   distance: ComparisonMetricValueDto[];
@@ -792,6 +820,13 @@ export interface WorkoutComparisonSplitPointDto {
   splitIndex: number;
   label: string;
   durationType: string;
+  /** Absent from older backends; the frontend then treats every step as work. */
+  role?: WorkoutComparisonStepRole;
+  /** 1-based among the work steps; null for any other role. */
+  repIndex?: number | null;
+  /** Planned length; 0 when unknown. */
+  plannedMeters?: number;
+  plannedSeconds?: number;
   values: WorkoutComparisonSplitValueDto[];
 }
 

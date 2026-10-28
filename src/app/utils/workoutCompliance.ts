@@ -53,17 +53,16 @@ export function formatStepsFraction(hit: number | null | undefined, total: numbe
 }
 
 /**
- * Status badge label with the compliance detail the mocks show, e.g. "Partial · 4 of 6 steps".
+ * Status badge label with the compliance detail, e.g. "Partial · 4 of 6 steps". Only a partial run gets the count:
+ * "Completed" stands alone (its duration-weighted status next to a plain step count read as a contradiction).
  * The status itself always comes from `executionStatus`.
  */
 export function getStatusBadgeDetail(status: ExecutionStatus, compliance: ComplianceSummaryDto | null | undefined): string | null {
-  if (status !== 'partial' && status !== 'completed') return null;
+  if (status !== 'partial') return null;
   const hit = compliance?.stepsHit;
   const total = compliance?.stepsTotal;
   if (!isFiniteNumber(hit) || !isFiniteNumber(total) || total <= 0) return null;
-  return status === 'partial'
-    ? t('Partial · {hit} of {total} steps', { hit, total })
-    : t('Completed · {hit} of {total} steps', { hit, total });
+  return t('Partial · {hit} of {total} steps', { hit, total });
 }
 
 export type ComplianceResultView = {
