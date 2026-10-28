@@ -38,8 +38,8 @@ export const onboardingHe: Dictionary = {
   'You will get a notification when your coach sends a new workout or a message.':
     'תגיע אליך התראה כשהמאמן שולח אימון חדש או הודעה.',
   'Turning on...': 'מפעיל...',
-  'Notifications are blocked in the browser settings. You can turn them on later in You.':
-    'ההתראות חסומות בהגדרות הדפדפן. אפשר להפעיל אותן בהמשך במסך אני.',
+  'You can change the notification settings at any time in your personal settings, in You.':
+    'אפשר לשנות את הגדרות ההתראות בכל עת בהגדרות האישיות, במסך אני.',
   'On iPhone, notifications work only from the app on the home screen: in Safari tap Share, then "Add to Home Screen", and open the app from there.':
     'באייפון, התראות עובדות רק מהאפליקציה שבמסך הבית: בספארי לוחצים על שיתוף, אחר כך על "הוספה למסך הבית", ופותחים את האפליקציה משם.',
   'This browser does not support notifications. You can turn them on later from your phone, in You.':

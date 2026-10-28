@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertCircle, Bell, Check, CheckCircle2, Gauge, Loader2, Smartphone, Trophy, Watch } from 'lucide-react';
+import { AlertCircle, Bell, Check, CheckCircle2, Gauge, Loader2, Settings, Smartphone, Trophy, Watch } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { completeOnboarding, requestGarminAuthorizationUrl } from '../api/runcompare';
 import { fetchPushConfig } from '../api/notifications';
@@ -123,7 +123,6 @@ export function Onboarding() {
   const pushEnv = useMemo(() => readPushEnvironment(), []);
   const pushPossible = canUsePush(pushEnv);
   const [pushState, setPushState] = useState<PushState>(pushEnv.permission === 'granted' ? 'on' : 'idle');
-  const [pushError, setPushError] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -154,24 +153,22 @@ export function Onboarding() {
     }
   };
 
+  // Notifications are on by default: there is no "not now". If the browser refuses or the
+  // subscription fails, the onboarding still ends; the athlete can change it later in You.
   const enablePush = async () => {
     setPushState('busy');
-    setPushError('');
     try {
       // requestPermission must start inside the tap (iOS/Safari require a user gesture).
       const result = await Notification.requestPermission();
-      if (result !== 'granted') {
+      if (result === 'granted') {
+        const config = await fetchPushConfig();
+        if (config.enabled) await subscribeThisDevice(config.publicKey);
+        setPushState('on');
+      } else {
         setPushState('idle');
-        setPushError(t('Notifications are blocked in the browser settings. You can turn them on later in You.'));
-        return;
       }
-      const config = await fetchPushConfig();
-      if (config.enabled) await subscribeThisDevice(config.publicKey);
-      setPushState('on');
-    } catch (error) {
+    } catch {
       setPushState('error');
-      setPushError(toApiError(error).message);
-      return;
     }
     await finish();
   };
@@ -365,33 +362,36 @@ export function Onboarding() {
                 <p className="t-small g-muted m-0">{t('You will get a notification when your coach sends a new workout or a message.')}</p>
               </div>
             </div>
-            {pushPossible ? null : (
-              <p className="m-0 flex items-start gap-2.5 t-small g-muted" data-testid="onboarding-push-ios">
+            <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+              <li className="flex items-start gap-2.5 t-small g-muted" data-testid="onboarding-push-ios">
                 <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
-                {pushEnv.isIos
-                  ? t('On iPhone, notifications work only from the app on the home screen: in Safari tap Share, then "Add to Home Screen", and open the app from there.')
-                  : t('This browser does not support notifications. You can turn them on later from your phone, in You.')}
-              </p>
-            )}
+                {t('On iPhone, notifications work only from the app on the home screen: in Safari tap Share, then "Add to Home Screen", and open the app from there.')}
+              </li>
+              {pushPossible || pushEnv.isIos ? null : (
+                <li className="flex items-start gap-2.5 t-small g-muted">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
+                  {t('This browser does not support notifications. You can turn them on later from your phone, in You.')}
+                </li>
+              )}
+              <li className="flex items-start gap-2.5 t-small g-muted" data-testid="onboarding-push-settings">
+                <Settings className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
+                {t('You can change the notification settings at any time in your personal settings, in You.')}
+              </li>
+            </ul>
           </GlassCard>
 
-          <ErrorLine message={pushError || submitError} />
+          <ErrorLine message={submitError} />
           <div className={actionsClass}>
             <button type="button" className="g-btn min-h-12" disabled={busy} onClick={() => setStage('result')}>{t('Back')}</button>
             {pushPossible ? (
-              <>
-                <button type="button" className="ms-auto min-h-12 rounded-[12px] bg-transparent px-3 text-[16px] font-semibold text-g-text-2 hover:text-g-text disabled:opacity-50" disabled={busy} onClick={() => void finish()}>
-                  {t('Not now')}
-                </button>
-                <button type="button" className="g-btn g-btn-accent min-h-12" disabled={busy} onClick={() => void enablePush()}>
-                  {busy ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Bell aria-hidden="true" />}
-                  {pushState === 'busy' ? t('Turning on...') : t('Turn on notifications')}
-                </button>
-              </>
+              <button type="button" className={primaryClass} disabled={busy} onClick={() => void enablePush()}>
+                {busy ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Bell aria-hidden="true" />}
+                {pushState === 'busy' ? t('Turning on...') : t('Turn on notifications')}
+              </button>
             ) : (
               <button type="button" className={primaryClass} disabled={submitting} onClick={() => void finish()}>
                 {submitting ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
-                {submitting ? t('Saving...') : t('Finish')}
+                {submitting ? t('Saving...') : t('Continue')}
               </button>
             )}
           </div>
