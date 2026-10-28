@@ -12,6 +12,8 @@ import {
   GoalAdjuster,
   PastRacesTable,
   RangeTiles,
+  rangeTileSeconds,
+  type RangeTileKey,
   ReadinessLine,
   VdotChart,
 } from './RaceForecastParts';
@@ -30,11 +32,13 @@ export function RaceForecastDetailSheet({ clubId, item, onOpenChange, onApproved
   const [race, setRace] = useState<RaceForecastItem | null>(item);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [tile, setTile] = useState<RangeTileKey>('goal');
 
   useEffect(() => {
     setRace(item);
     setPast(null);
     setError('');
+    setTile('goal');
     if (!item) return;
     let cancelled = false;
     getRaceForecastDetail(clubId, item.eventId)
@@ -83,7 +87,7 @@ export function RaceForecastDetailSheet({ clubId, item, onOpenChange, onApproved
             </div>
             <div className="flex min-w-0 items-baseline gap-3">
               <span className="g-rf-forecast g-num" dir="ltr">{formatDuration(forecast.forecastSeconds)}</span>
-              <span className="g-small g-muted">{t('Pace {pace} per km', { pace: racePace(forecast.forecastSeconds, race.distanceKm) })}</span>
+              <span className="g-small g-muted">{t('Pace {pace} per km', { pace: racePace(rangeTileSeconds(forecast, tile), race.distanceKm) })}</span>
             </div>
             <span className="g-small g-muted">
               {t('Based on 12 weeks · {runs} steady runs · {blocks} key blocks · readiness {percent}%', {
@@ -94,7 +98,7 @@ export function RaceForecastDetailSheet({ clubId, item, onOpenChange, onApproved
             </span>
           </div>
 
-          <RangeTiles forecast={forecast} />
+          <RangeTiles forecast={forecast} selected={tile} onSelect={setTile} />
           <ReadinessLine forecast={forecast} />
 
           <section className="flex min-w-0 flex-col gap-2">

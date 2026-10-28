@@ -34,20 +34,40 @@ export function ConfidenceBadge({ confidence, onInfo }: { confidence: RaceForeca
   );
 }
 
-export function RangeTiles({ forecast }: { forecast: RaceForecast }) {
-  const tiles = [
-    { key: 'conservative', label: t('Conservative'), value: forecast.conservativeSeconds },
-    { key: 'goal', label: t('Goal'), value: forecast.forecastSeconds },
-    { key: 'ambitious', label: t('Ambitious'), value: forecast.ambitiousSeconds },
+export type RangeTileKey = 'conservative' | 'goal' | 'ambitious';
+
+export function rangeTileSeconds(forecast: RaceForecast, key: RangeTileKey): number {
+  if (key === 'conservative') return forecast.conservativeSeconds;
+  if (key === 'ambitious') return forecast.ambitiousSeconds;
+  return forecast.forecastSeconds;
+}
+
+/** The three times; tapping one selects it and the average pace above follows it. */
+export function RangeTiles({ forecast, selected = 'goal', onSelect }: { forecast: RaceForecast; selected?: RangeTileKey; onSelect?: (key: RangeTileKey) => void }) {
+  const tiles: { key: RangeTileKey; label: string }[] = [
+    { key: 'conservative', label: t('Conservative') },
+    { key: 'goal', label: t('Goal') },
+    { key: 'ambitious', label: t('Ambitious') },
   ];
   return (
-    <div className="grid min-w-0 grid-cols-3 gap-2">
-      {tiles.map((tile) => (
-        <div key={tile.key} className="g-tile flex min-w-0 flex-col items-center gap-1 px-2 py-3" data-main={tile.key === 'goal' || undefined}>
-          <span className="g-label">{tile.label}</span>
-          <span className={tile.key === 'goal' ? 'g-rf-time-main g-num' : 'g-rf-time g-num'} dir="ltr">{formatDuration(tile.value)}</span>
-        </div>
-      ))}
+    <div className="grid min-w-0 grid-cols-3 gap-2" role="radiogroup" aria-label={t('Suggested goal time')}>
+      {tiles.map((tile) => {
+        const active = tile.key === selected;
+        return (
+          <button
+            key={tile.key}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onSelect?.(tile.key)}
+            className="g-tile flex min-w-0 cursor-pointer flex-col items-center gap-1 px-2 py-3"
+            data-main={active || undefined}
+          >
+            <span className="g-label">{tile.label}</span>
+            <span className={active ? 'g-rf-time-main g-num' : 'g-rf-time g-num'} dir="ltr">{formatDuration(rangeTileSeconds(forecast, tile.key))}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
