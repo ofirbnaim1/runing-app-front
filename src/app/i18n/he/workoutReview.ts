@@ -122,7 +122,6 @@ export const workoutReviewHe: Dictionary = {
   'Waiting for review': 'ממתין לבדיקה',
   '✓ Reviewed': '✓ נבדק',
   'Mark as reviewed': 'סימון כנבדק',
-  'Workout review spec': 'הגדרות משוב האימון',
 
   // data tiles and segments table
   'Run data': 'נתוני הריצה',

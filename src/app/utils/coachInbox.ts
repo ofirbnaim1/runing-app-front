@@ -228,9 +228,10 @@ export type InboxRow = {
 /** Local handled state by row key, applied on top of the server's (optimistic updates and undo). */
 export type HandledOverrides = Readonly<Record<string, boolean>>;
 
-/** A health declaration to approve closes when the coach reviews it, so "mark handled" is not offered for it. */
+/** A health declaration to approve and a key session to review close only when the coach reviews them, so "mark handled" is not offered for them. */
 export function canMarkReasonHandled(reason: string | null | undefined): boolean {
-  return normalizeKey(reason) !== 'health_review';
+  const key = normalizeKey(reason);
+  return key !== 'health_review' && key !== 'workout_to_review';
 }
 
 /** The backend sends no text for it, so the row says what is waiting. */
