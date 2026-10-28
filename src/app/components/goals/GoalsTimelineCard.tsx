@@ -3,10 +3,9 @@ import { Flag } from 'lucide-react';
 import { fetchCoachAthleteGoals, fetchMyGoals, type GoalItemDto, type GoalsResponseDto } from '../../api/goals';
 import { toApiError } from '../../api/client';
 import { t } from '../../i18n/i18n.ts';
-import { describeGoalFacts, goalPriorityHint, goalPriorityTone, normalizeGoalPriority, sortGoalsForTimeline } from '../../utils/goalsTimeline';
+import { describeGoalCountdown, describeGoalFacts, goalPriorityHint, goalPriorityTone, normalizeGoalPriority, sortGoalsForTimeline } from '../../utils/goalsTimeline';
 import { mapPaceTableForDisplay } from '../../utils/trainingProfile';
-import { describeCountdown } from '../calendar-events/calendar-events';
-import { CardFooter, CardHeader, GlassCard, GlassLoadingState, ToneBadge } from '../glass';
+import { CardHeader, GlassCard, GlassLoadingState, ToneBadge } from '../glass';
 
 type GoalsSource = { role: 'athlete' } | { role: 'coach'; athleteId: string };
 
@@ -19,8 +18,9 @@ type State =
 /**
  * The athlete's goals as a timeline (A, B, C races with date, distance and target time). Goal A drives
  * the paces: its pace table is shown as information and never replaces the athlete's real paces.
+ * The card action (Edit) sits at the end of the card's last line, not on a row of its own.
  */
-export function GoalsTimelineCard({ source, reloadKey = 0, action, titleClassName = 'g-label', footerClassName }: { source: GoalsSource; reloadKey?: number | string; action?: ReactNode; titleClassName?: string; footerClassName?: string }) {
+export function GoalsTimelineCard({ source, reloadKey = 0, action, titleClassName = 'g-label' }: { source: GoalsSource; reloadKey?: number | string; action?: ReactNode; titleClassName?: string }) {
   const [state, setState] = useState<State>({ status: 'loading' });
   const role = source.role;
   const athleteId = source.role === 'coach' ? source.athleteId : '';
@@ -49,11 +49,15 @@ export function GoalsTimelineCard({ source, reloadKey = 0, action, titleClassNam
       {state.status === 'loading' ? <GlassLoadingState label={t('Loading goals...')} variant="inline" /> : null}
       {state.status === 'error' ? <p className="g-small g-warn m-0" role="alert">{state.message}</p> : null}
       {state.status === 'ready' && items.length === 0 ? (
-        <p className="g-small g-muted m-0">{t('No goals yet. Add a race with its date, distance and target time.')}</p>
+        <InlineAction action={action}>
+          <p className="g-small g-muted m-0">{t('No goals yet. Add a race with its date, distance and target time.')}</p>
+        </InlineAction>
       ) : null}
       {items.length > 0 ? (
         <ol className="m-0 flex min-w-0 list-none flex-col p-0" data-testid="goals-timeline">
-          {items.map((item) => <GoalRow key={item.goalId} item={item} isGoalA={goalA?.goalId === item.goalId} />)}
+          {items.map((item, index) => (
+            <GoalRow key={item.goalId} item={item} isGoalA={goalA?.goalId === item.goalId} action={index === items.length - 1 ? action : undefined} />
+          ))}
         </ol>
       ) : null}
       {paceRows.length > 0 ? (
@@ -70,12 +74,24 @@ export function GoalsTimelineCard({ source, reloadKey = 0, action, titleClassNam
           </ul>
         </details>
       ) : null}
-      {action ? <CardFooter className={footerClassName}>{action}</CardFooter> : null}
+      {action && state.status !== 'ready' ? <div className="-mb-3 -mt-2 flex justify-end">{action}</div> : null}
     </GlassCard>
   );
 }
 
-function GoalRow({ item, isGoalA }: { item: GoalItemDto; isGoalA: boolean }) {
+/** A card's last line with the card action at its far end, on the same line. */
+function InlineAction({ action, children }: { action?: ReactNode; children: ReactNode }) {
+  if (!action) return <>{children}</>;
+  return (
+    <div className="flex min-w-0 items-center justify-between gap-3">
+      <div className="min-w-0">{children}</div>
+      {/* The 44px touch target overlaps the padding instead of making the line taller. */}
+      <span className="-my-3 flex shrink-0">{action}</span>
+    </div>
+  );
+}
+
+function GoalRow({ item, isGoalA, action }: { item: GoalItemDto; isGoalA: boolean; action?: ReactNode }) {
   const priority = normalizeGoalPriority(item.priority);
   const facts = describeGoalFacts(item);
   return (
@@ -92,8 +108,10 @@ function GoalRow({ item, isGoalA }: { item: GoalItemDto; isGoalA: boolean }) {
           <span className="min-w-0 break-words text-sm font-semibold text-g-text">{item.name}</span>
         </div>
         <span className="g-small g-muted break-words">{facts.join(' · ')}</span>
-        <span className="g-small g-sub">{describeCountdown(item.daysUntil)}</span>
-        {item.status === 'suggested' ? <span className="g-small g-muted">{t('waiting for the coach to confirm')}</span> : null}
+        <InlineAction action={action}>
+          <span className="g-small g-sub">{describeGoalCountdown(item.daysUntil)}</span>
+          {item.status === 'suggested' ? <span className="g-small g-muted block">{t('waiting for the coach to confirm')}</span> : null}
+        </InlineAction>
       </div>
     </li>
   );

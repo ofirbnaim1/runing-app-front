@@ -16,7 +16,7 @@ type RecentRunsCardProps = {
   className?: string;
 };
 
-/** The last runs in the standard workout row, and "All" to the full list. */
+/** The last runs in the standard workout row, and "All" to the history list (newest first, so it opens on this month). */
 export function RecentRunsCard({ runs, onOpen, formatDay, isUnread, className }: RecentRunsCardProps) {
   return (
     <GlassCard as="section" aria-labelledby="recent-workouts-heading" className={cn('flex min-w-0 flex-col gap-1', className)} data-testid="recent-runs">
@@ -50,7 +50,7 @@ export function RecentRunsCard({ runs, onOpen, formatDay, isUnread, className }:
         <p className="g-small g-sub m-0">{t('No synced runs yet.')}</p>
       )}
       <CardFooter>
-        <CardHeaderAction to="/workouts" data-testid="recent-runs-all">{t('All')}</CardHeaderAction>
+        <CardHeaderAction to="/workouts?view=list" data-testid="recent-runs-all">{t('All')}</CardHeaderAction>
       </CardFooter>
     </GlassCard>
   );

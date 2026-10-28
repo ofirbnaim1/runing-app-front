@@ -95,6 +95,7 @@ export const weekHe: Dictionary = {
   'workouts up to today': 'אימונים עד היום',
   'Search history': 'חיפוש בהיסטוריה',
   'Back to today': 'חזרה להיום',
+  'Back to the calendar': 'חזרה ליומן',
   'Distance by workout type': 'הק״מ לפי סוג אימון',
   Long: 'ארוכה',
   Reps: 'אינט׳',

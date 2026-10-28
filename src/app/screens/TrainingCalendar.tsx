@@ -108,12 +108,13 @@ export function TrainingCalendar() {
   }, [setSearchParams, todayKey]);
 
 
-  // The URL follows the day once scrolling settles (Safari limits how often the address may change).
+  // The scrolled-to day is not written to the URL: coming back to the calendar (from a workout, the list,
+  // the "I won't be available" sheet) always opens on today. A `?date=` link still opens on that day once:
+  // the date then leaves the URL, so the way back does not land on it again.
+  const openedOnDate = urlState.date !== todayKey;
   useEffect(() => {
-    if (selected === urlState.date) return undefined;
-    const id = window.setTimeout(() => updateUrl({ date: selected }), 400);
-    return () => window.clearTimeout(id);
-  }, [selected, updateUrl, urlState.date]);
+    if (openedOnDate) updateUrl({ date: todayKey });
+  }, [openedOnDate, todayKey, updateUrl]);
 
   useEffect(() => {
     cacheRef.current.clear();
@@ -254,8 +255,12 @@ export function TrainingCalendar() {
     setReloadToken((value) => value + 1);
   };
   const toggleList = () => {
-    if (isList) pendingJumpRef.current = { key: selected, smooth: false };
-    updateUrl({ view: isList ? 'week' : 'list', date: selected });
+    if (isList) pendingJumpRef.current = { key: todayKey, smooth: false };
+    updateUrl({ view: isList ? 'week' : 'list', date: todayKey });
+  };
+  const backToCalendar = () => {
+    pendingJumpRef.current = { key: todayKey, smooth: false };
+    updateUrl({ view: 'week', date: todayKey });
   };
 
   const backTarget = withCurrentSearch({ to: '/workouts', label: t('Workouts') }, location.search);
@@ -320,18 +325,17 @@ export function TrainingCalendar() {
       title={t('Workouts')}
       actions={(
         <div className="flex min-w-0 items-center" data-testid="calendar-controls">
-          {!isList ? (
-            <button
-              type="button"
-              className="g-ghost-btn"
-              onClick={() => jumpTo(todayKey)}
-              aria-label={t('Back to today')}
-              title={t('Back to today')}
-              data-testid="today-button"
-            >
-              <span className="g-today-ico g-num" aria-hidden="true">{Number(todayKey.slice(8, 10))}</span>
-            </button>
-          ) : null}
+          {/* The date icon stays in the history list too: there it is the way back to the calendar, on today. */}
+          <button
+            type="button"
+            className="g-ghost-btn"
+            onClick={isList ? backToCalendar : () => jumpTo(todayKey)}
+            aria-label={isList ? t('Back to the calendar') : t('Back to today')}
+            title={isList ? t('Back to the calendar') : t('Back to today')}
+            data-testid="today-button"
+          >
+            <span className="g-today-ico g-num" aria-hidden="true">{Number(todayKey.slice(8, 10))}</span>
+          </button>
           <button
             type="button"
             className="g-ghost-btn"
@@ -365,7 +369,7 @@ export function TrainingCalendar() {
     >
       <AwayDaysSheet
         open={awaySheet !== null}
-        onOpenChange={(next) => { if (!next) setAwaySheet(null); }}
+        onOpenChange={(next) => { if (!next) { setAwaySheet(null); jumpTo(todayKey); } }}
         event={awaySheet && awaySheet !== 'new' ? awaySheet : null}
         initialDate={selected < todayKey ? todayKey : selected}
         plannedDays={plannedDays}
