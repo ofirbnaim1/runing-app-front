@@ -29,6 +29,7 @@ import { useWorkoutStream } from '../components/workouts/useWorkoutStream';
 import { buildAltitudeProfile, formatGrade, lapGrades } from '../utils/streamAnalysis';
 import { buildPlanSpans } from '../utils/planOverlay';
 import { WorkoutThreadSection } from '../components/workouts/WorkoutThreadSection';
+import { RaceForecastResultCard } from '../components/coach/race-forecast/RaceForecastResultCard';
 import { AthleteFeedbackChip, AthleteFeedbackReadOnlyCard, FEEDBACK_CARD_ID } from '../components/workouts/AthleteFeedback';
 import { useSession } from '../session-provider';
 import { formatAppDate, formatDistance, formatDistanceValue as formatKm, formatDuration, formatPace } from '../utils/formatters';
@@ -291,6 +292,8 @@ export function WorkoutDetails() {
         />
 
         <ActivityAnchorBar anchors={anchors} />
+
+        {!isAthlete ? <RaceForecastResultCard activityId={workout.activityId} distanceKm={workout.totalDistanceKm} /> : null}
 
         {reviewMode ? (
           <WorkoutReviewLayout

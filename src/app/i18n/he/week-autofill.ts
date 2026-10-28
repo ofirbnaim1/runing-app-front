@@ -164,6 +164,8 @@ export const weekAutofillHe: Dictionary = {
   'Suggested race plan for {name}: {km} km in {time}. Edit': 'תכנון תחרות מוצע ל{name}: {km} ק"מ ב-{time}. עריכה',
   '+ warm-up {km} km': '+ חימום {km} ק"מ',
   'Missing goal time': 'חסר זמן מטרה',
+  'Awaiting goal approval': 'ממתין לאישור יעד',
+  'Approve the goal': 'אישור היעד',
   'Missing race distance': 'חסר מרחק תחרות',
   'Add goal time': 'הוספת זמן מטרה',
   'Add the distance': 'הוספת מרחק',

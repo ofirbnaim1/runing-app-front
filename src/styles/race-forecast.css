@@ -1,0 +1,27 @@
+/* Coach race-time forecast: Today suggestions, detail sheet, accuracy screen, run-page result card. */
+.g-rf-badge-btn { display: inline-flex; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 999px; }
+.g-rf-badge-btn:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
+.g-rf-time { font-size: 1.05rem; font-weight: 600; color: var(--g-text-2); }
+.g-rf-time-main { font-size: 1.35rem; font-weight: 700; color: var(--g-text); }
+.g-rf-forecast { font-size: 2rem; font-weight: 700; line-height: 1.1; color: var(--g-text); letter-spacing: -0.01em; }
+.g-tile[data-main] { border-color: color-mix(in srgb, var(--g-accent) 45%, transparent); }
+.g-rf-table th, .g-rf-table td { padding: 9px 10px; white-space: nowrap; vertical-align: middle; }
+.g-rf-chart { width: 100%; height: auto; max-width: 100%; display: block; }
+.g-rf-chart-blend { stroke: color-mix(in srgb, var(--g-accent) 70%, transparent); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.g-rf-chart-block { fill: color-mix(in srgb, var(--g-t-thr) 80%, transparent); }
+.g-rf-chart-effort { fill: none; stroke: var(--g-t-race); stroke-width: 2; }
+.g-rf-chart-label { font-size: 10px; fill: var(--g-muted); }
+.g-rf-card { display: flex; min-width: 0; flex-direction: column; gap: 10px; }
+.g-rf-card + .g-rf-card { border-top: 1px solid var(--g-hair-soft); padding-top: 14px; }
+.g-rf-actions { display: flex; min-width: 0; flex-wrap: wrap; gap: 8px; }
+.g-rf-actions > .g-btn { flex: 1 1 auto; }
+.g-rf-compare { display: grid; min-width: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.g-rf-bars { display: flex; min-width: 0; flex-direction: column; gap: 6px; }
+.g-rf-bar { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: 8px; }
+.g-rf-bar > span:last-child { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--g-accent) 70%, transparent); }
+.g-rf-bar[data-kind="goal"] > span:last-child { background: color-mix(in srgb, var(--g-planned) 75%, transparent); }
+.g-rf-bar[data-kind="actual"] > span:last-child { background: color-mix(in srgb, var(--g-good) 75%, transparent); }
+.g-rf-layout { display: grid; min-width: 0; gap: 16px; }
+@media (min-width: 1024px) {
+  .g-rf-layout[data-aside] { grid-template-columns: minmax(0, 1fr) 22rem; align-items: start; }
+}

@@ -161,6 +161,7 @@ export function RaceGhostChip({ plan, athleteName, onClick, preview = false }: {
 /** A race without a goal time (or a distance): no plan yet; the button opens the race to fill it in. */
 export function RaceGoalMarker({ plan, onAddGoal }: { plan: RaceDayPlan; onAddGoal?: () => void }) {
   const noDistance = plan.status === 'missing_distance';
+  const pending = plan.status === 'pending_approval';
   return (
     <button
       type="button"
@@ -172,11 +173,13 @@ export function RaceGoalMarker({ plan, onAddGoal }: { plan: RaceDayPlan; onAddGo
     >
       <span className="inline-flex min-w-0 items-center gap-1 t-caption font-semibold text-partial">
         <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 break-words">{noDistance ? t('Missing race distance') : t('Missing goal time')}</span>
+        <span className="min-w-0 break-words">
+          {noDistance ? t('Missing race distance') : pending ? t('Awaiting goal approval') : t('Missing goal time')}
+        </span>
       </span>
       {onAddGoal ? (
         <span className="t-caption font-medium text-g-text-2 underline decoration-dotted underline-offset-2">
-          {noDistance ? t('Add the distance') : t('Add goal time')}
+          {noDistance ? t('Add the distance') : pending ? t('Approve the goal') : t('Add goal time')}
         </span>
       ) : null}
     </button>

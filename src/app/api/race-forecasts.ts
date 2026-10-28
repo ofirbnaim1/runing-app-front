@@ -1,0 +1,147 @@
+import { apiClient, cachedGet } from './client';
+import type { RaceGoalSource, RaceGoalStatus } from './range-events-contracts';
+
+// ---- Race-time forecasts (coach only; athletes see only the approved goal) -------------------------
+
+export type RaceForecastSignalKey = 'pr' | 'key' | 'all';
+export type RaceForecastConfidence = 'high' | 'medium' | 'low';
+
+export interface RaceForecastSignal {
+  key: RaceForecastSignalKey;
+  vdot: number;
+  /** 0..1: how much data backs the signal. */
+  coverage: number;
+  /** Share in the blend (sums to 1). */
+  weight: number;
+  count: number;
+  /** The race time this signal alone predicts. */
+  timeSeconds: number;
+}
+
+export interface RaceForecastReadiness {
+  /** 0..1 */
+  ratio: number;
+  weeklyKm: number;
+  needWeeklyKm: number;
+  longestKm: number;
+  needLongKm: number;
+  missedWeeks: number;
+}
+
+export interface RaceForecastEffort {
+  kind: 'pr' | 'race_like';
+  date?: string | null;
+  km: number;
+  seconds: number;
+  avgHr?: number | null;
+  vdot: number;
+  ageMonths: number;
+  weight: number;
+  activityId?: string | null;
+}
+
+export interface RaceForecastBlock {
+  date: string;
+  activityId: string;
+  km: number;
+  seconds: number;
+  avgHr: number;
+  vdot: number;
+}
+
+export interface RaceForecast {
+  modelVersion: number;
+  asOf: string;
+  distanceKm: number;
+  vdot: number;
+  forecastSeconds: number;
+  conservativeSeconds: number;
+  ambitiousSeconds: number;
+  spread: number;
+  confidence: RaceForecastConfidence;
+  signalSpreadVdot: number;
+  conservativeShiftVdot: number;
+  floorVdot?: number | null;
+  signals: RaceForecastSignal[];
+  readiness: RaceForecastReadiness;
+  easyPaceSeconds?: number | null;
+  maxHr?: number | null;
+  steadyRuns: number;
+  efforts: RaceForecastEffort[];
+  blocks: RaceForecastBlock[];
+}
+
+export interface RaceForecastItem {
+  eventId: string;
+  athleteId: string;
+  athleteName: string;
+  title: string;
+  date: string;
+  daysUntil: number;
+  distanceKm: number;
+  racePriority?: string | null;
+  status: string;
+  athleteGoalTime?: string | null;
+  athleteGoalSeconds?: number | null;
+  approvedGoalTime?: string | null;
+  approvedGoalSeconds?: number | null;
+  approvedGoalSource?: RaceGoalSource | null;
+  approvedAt?: string | null;
+  goalStatus: RaceGoalStatus;
+  forecast?: RaceForecast | null;
+  notEnoughData: boolean;
+  forecastComputedAt?: string | null;
+  /** True from the race day on: the forecast no longer follows new runs. */
+  forecastFrozen: boolean;
+  actualSeconds?: number | null;
+  actualDistanceKm?: number | null;
+  actualActivityId?: string | null;
+  /** (forecast − result) / result in %; negative = forecast was faster than the result. */
+  gapPercent?: number | null;
+  approvedGapPercent?: number | null;
+  withinRange?: boolean | null;
+}
+
+export interface RaceForecastDetail {
+  race: RaceForecastItem;
+  pastRaces: RaceForecastItem[];
+}
+
+export interface RaceForecastAccuracy {
+  items: RaceForecastItem[];
+  checkedCount: number;
+  pendingCount: number;
+  meanGapPercent?: number | null;
+  withinRangePercent?: number | null;
+  comparedCount: number;
+  systemMeanGapPercent?: number | null;
+  approvedMeanGapPercent?: number | null;
+}
+
+export interface ApproveRaceGoalInput {
+  source: RaceGoalSource;
+  /** source 'coach' only: 60..86399. */
+  goalSeconds?: number;
+}
+
+/** Athlete races in the next 14 days whose goal waits for the coach. */
+export async function getRaceForecastSuggestions(clubId: string) {
+  const response = await cachedGet<{ items: RaceForecastItem[] }>('/api/coach/race-forecasts/suggestions', { params: { clubId } });
+  return response.data.items;
+}
+
+export async function getRaceForecastAccuracy(clubId: string) {
+  const response = await cachedGet<RaceForecastAccuracy>('/api/coach/race-forecasts/accuracy', { params: { clubId } });
+  return response.data;
+}
+
+export async function getRaceForecastDetail(clubId: string, eventId: string) {
+  const response = await cachedGet<RaceForecastDetail>(`/api/coach/race-forecasts/${encodeURIComponent(eventId)}`, { params: { clubId } });
+  return response.data;
+}
+
+export async function approveRaceGoal(clubId: string, eventId: string, input: ApproveRaceGoalInput) {
+  const response = await apiClient.post<RaceForecastItem>(
+    `/api/coach/race-forecasts/${encodeURIComponent(eventId)}/approve`, input, { params: { clubId } });
+  return response.data;
+}
