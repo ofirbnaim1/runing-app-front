@@ -28,7 +28,7 @@ test('the club name is never cut with an ellipsis anywhere it is shown', () => {
   }
   const brand = read('src/app/components/auth/AuthBrand.tsx');
   assert.doesNotMatch(brand, /truncate/);
-  // The brand row shrinks as one: the stopwatch is sized in em so it never towers over a shrunken name.
+  // The brand row shrinks as one: the logo is sized in em so it never towers over a shrunken name.
   assert.match(brand, /useFitOneLine\(rowRef, name\)/);
   assert.match(brand, /w-\[2\.4em\]/);
   assert.doesNotMatch(read('src/app/screens/Welcome.tsx'), /truncate/);

@@ -2,15 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { fetchClubBranding } from '../../api/runcompare';
 import { useAppName } from '../../useAppName';
 import { cn } from '../ui/utils';
-import { ClubMark } from './ClubMark';
 import { useFitOneLine } from './FitOneLine';
 
-/** The club's uploaded logo, or '' while loading / when the club has none (the stopwatch stands in). */
+/** The club's uploaded logo, or '' while loading / when the club has none (then only the name shows). */
 function useClubLogoUrl() {
   const [url, setUrl] = useState('');
   useEffect(() => {
     let alive = true;
-    fetchClubBranding().then((branding) => { if (alive) setUrl(branding.clubLogoUrl?.trim() || ''); }).catch(() => { /* the stopwatch stays */ });
+    fetchClubBranding().then((branding) => { if (alive) setUrl(branding.clubLogoUrl?.trim() || ''); }).catch(() => { /* the name alone stays */ });
     return () => { alive = false; };
   }, []);
   return url;
@@ -19,11 +18,11 @@ function useClubLogoUrl() {
 function ClubLogo({ url, name, className }: { url: string; name: string; className?: string }) {
   return url
     ? <img src={url} alt={name} className={cn('aspect-square shrink-0 rounded-[28%] border border-[var(--g-hair-strong)] bg-[rgba(255,255,255,0.06)] object-contain p-[0.12em]', className)} />
-    : <span className={cn('shrink-0', className)} aria-hidden="true"><ClubMark /></span>;
+    : null;
 }
 
 /**
- * The club's logo and name on the first-run steps (password, declaration, onboarding). `hero` is the large,
+ * The club's logo (when one is uploaded) and name on the first-run steps (password, declaration, onboarding). `hero` is the large,
  * centred version on the last card. The row sits centred above the title. The name is always whole and on one line: the row shrinks as one.
  */
 export function ClubBrand({ hero = false, className }: { hero?: boolean; className?: string }) {
