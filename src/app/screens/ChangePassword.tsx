@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 import { GlassPasswordInput } from '../components/auth/GlassPasswordInput';
 import { PageHeader } from '../components/glass';
+import { ClubBrand } from '../components/brand/ClubBrand';
 import { changePassword } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { useSession } from '../session-provider';
@@ -56,6 +57,7 @@ export function ChangePassword() {
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5 px-4 pb-24 pt-safe lg:px-0 lg:pb-0 lg:pt-0">
+      {mustChangePassword ? <ClubBrand className="max-w-[520px]" /> : null}
       <PageHeader
         leading={!mustChangePassword ? (
           <PageBackNavigation fallback={{ to: '/me', label: t('You') }} />

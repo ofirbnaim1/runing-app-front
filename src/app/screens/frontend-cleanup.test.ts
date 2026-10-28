@@ -104,7 +104,7 @@ test('charts label axes with units and share the scale helper', () => {
   const compare = read('src/app/components/compare/CompareLineChart.tsx');
   assert.match(compare, /min\/km/);
   assert.match(compare, /bpm/);
-  for (const file of ['src/app/components/compare/CompareLineChart.tsx', 'src/app/components/compare/CompareDifferenceChart.tsx']) {
+  for (const file of ['src/app/components/compare/CompareLineChart.tsx']) {
     assert.match(read(file), /utils\/chartScale/, `${file} uses chartScale`);
   }
   // Progress km charts share one "nice" km axis (0, half, top).

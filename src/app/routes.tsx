@@ -26,6 +26,8 @@ import { Me } from "./screens/Me";
 import { NotificationsPrompt } from "./components/me/NotificationsPrompt";
 import { ChangePassword } from "./screens/ChangePassword";
 import { HealthDeclaration } from "./screens/HealthDeclaration";
+import { Onboarding } from "./screens/Onboarding";
+import { ONBOARDING_PATH } from "./utils/onboarding.ts";
 import { Terms } from "./screens/legal/Terms";
 import { Privacy } from "./screens/legal/Privacy";
 import { OwnerDashboard } from "./screens/OwnerDashboard";
@@ -130,7 +132,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   }
 
   const target = resolveAuthenticatedRoute(authContext, garmin);
-  if (target !== "/" && location.pathname !== '/change-password' && location.pathname !== HEALTH_DECLARATION_PATH && location.pathname !== target) {
+  if (target !== "/" && location.pathname !== '/change-password' && location.pathname !== HEALTH_DECLARATION_PATH && location.pathname !== ONBOARDING_PATH && location.pathname !== target) {
     if (location.pathname === ME_PATH) {
       return <AppShell>{children}</AppShell>;
     }
@@ -344,6 +346,10 @@ export const router = createBrowserRouter([
       {
         path: HEALTH_DECLARATION_PATH,
         element: <ProtectedRoute><HealthDeclaration /></ProtectedRoute>,
+      },
+      {
+        path: ONBOARDING_PATH,
+        element: <ProtectedRoute><Onboarding /></ProtectedRoute>,
       },
       {
         path: "/owner",

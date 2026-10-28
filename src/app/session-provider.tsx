@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { isOnboardingRequired, ONBOARDING_PATH } from './utils/onboarding.ts';
 import type { AuthMeDto, GarminConnectionStatusDto, MyProfileDto, SessionBootstrapDto } from './api/contracts';
 import { applyViewerSession } from './utils/viewerGender';
 import { fetchAuthMe, fetchGarminConnectionStatus, fetchMyProfile, fetchSessionBootstrap, loginAuth, logoutSession } from './api/runcompare';
@@ -240,6 +241,10 @@ export function resolveAuthenticatedRoute(auth: AuthMeDto | null, _garmin: Garmi
 
   if (isHealthDeclarationRequired(auth)) {
     return '/health-declaration';
+  }
+
+  if (isOnboardingRequired(auth)) {
+    return ONBOARDING_PATH;
   }
 
   if (shouldUseOwnerDashboardAsDefault(auth)) {

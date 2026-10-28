@@ -21,6 +21,7 @@ import { metricsHe } from './metrics.ts';
 import { bodymapHe } from './bodymap.ts';
 import { healthHe } from './health.ts';
 import { paymentsHe } from './payments.ts';
+import { compareHe } from './compare.ts';
 import { goalsHe } from './goals.ts';
 import { schedulingHe } from './scheduling.ts';
 import { foundationHe } from './foundation.ts';
@@ -35,6 +36,7 @@ import { weekAutofillHe } from './week-autofill.ts';
 import { libraryGuideHe } from './library-guide.ts';
 import { progressHe } from './progress.ts';
 import { garminHistoryHe } from './garminHistory.ts';
+import { onboardingHe } from './onboarding.ts';
 import { boardStudioHe } from './board-studio.ts';
 import { assignFlowHe } from './assign-flow.ts';
 import { libraryFamiliesHe } from './library-families.ts';
@@ -80,6 +82,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   libraryGuide: libraryGuideHe,
   progress: progressHe,
   garminHistory: garminHistoryHe,
+  onboarding: onboardingHe,
   boardStudio: boardStudioHe,
   assignFlow: assignFlowHe,
   libraryFamilies: libraryFamiliesHe,
@@ -87,6 +90,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   mobileBoard: mobileBoardHe,
   workoutDescription: workoutDescriptionHe,
   raceForecast: raceForecastHe,
+  compare: compareHe,
 };
 
 export const heDictionary: Dictionary = Object.assign({}, ...Object.values(dictionaryParts));

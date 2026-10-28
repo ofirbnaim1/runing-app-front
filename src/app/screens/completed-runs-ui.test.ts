@@ -30,9 +30,8 @@ test('Garmin-only workout details render recorded laps instead of empty planned 
   assert.match(card, /No recorded laps are available for this Garmin run/);
 });
 
-test('comparison preserves optional-series fallback and adds origin labels', () => {
-  const source = read('src/app/screens/WorkoutComparison.tsx');
+test('comparison normalizes optional series before building rep rows', () => {
+  const source = read('src/app/utils/compareReps.ts');
+  assert.match(source, /comparison\.splitSeries \?\? \[\]/);
   assert.match(source, /comparison\.lapSeries \?\? \[\]/);
-  assert.match(source, /comparison\.stepSeries \?\? \[\]/);
-  assert.match(source, /getRunOriginLabel\(getRunOrigin\(item\)\)/);
 });

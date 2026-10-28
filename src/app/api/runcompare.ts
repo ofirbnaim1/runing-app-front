@@ -1,6 +1,8 @@
 import { applyProfileGender } from '../utils/viewerGender';
 import { apiClient, buildApiUrl, cachedGet } from './client';
 import type {
+  CompleteOnboardingRequestDto,
+  CompleteOnboardingResponseDto,
   DashboardRange,
   AuthMeDto,
   AuthLoginDto,
@@ -32,6 +34,7 @@ import type {
   WorkoutComparisonResponseDto,
   WorkoutDetailsDto,
   WorkoutStreamDto,
+  SimilarWorkoutsResponseDto,
   WorkoutSearchParams,
   WorkoutSearchResponseDto,
   WeeklyRunningTargetDto,
@@ -77,6 +80,14 @@ export async function fetchAthleteWorkouts(query?: AthleteWorkoutsQuery) {
 // B11: GPS/HR/pace/elevation samples, km splits and time in zones for one run.
 export async function fetchWorkoutStreams(athleteEmail: string, activityId: string) {
   const response = await cachedGet<WorkoutStreamDto>(`/api/workouts/${encodeURIComponent(activityId)}/streams`, {
+    params: { athleteEmail },
+  });
+  return response.data;
+}
+
+// Run comparison: the athlete's past runs of the same workout and similar runs.
+export async function fetchSimilarWorkouts(athleteEmail: string, activityId: string) {
+  const response = await cachedGet<SimilarWorkoutsResponseDto>(`/api/workouts/${encodeURIComponent(activityId)}/similar`, {
     params: { athleteEmail },
   });
   return response.data;
@@ -265,6 +276,12 @@ export async function disconnectGarmin(athleteEmail: string) {
 /** Permanent, server-side: the athlete does not want this Home notice again. */
 export async function dismissGarminHistoryNotice(notice: GarminHistoryNotice) {
   await apiClient.post('/api/garmin/history-notice/dismiss', { notice });
+}
+
+/** The last onboarding step: the latest result, or how the coach should set the paces without one. */
+export async function completeOnboarding(request: CompleteOnboardingRequestDto) {
+  const response = await apiClient.post<CompleteOnboardingResponseDto>('/api/me/onboarding/complete', request);
+  return response.data;
 }
 
 export async function requestGarminAuthorizationUrl(athleteEmail: string, requestHistoricalExport = true) {
