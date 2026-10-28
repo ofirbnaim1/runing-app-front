@@ -44,7 +44,6 @@ export function CompareLineChart({ points, series, metric, height = 220 }: Compa
 
   return (
     <figure className="m-0 flex min-w-0 flex-col gap-2" aria-label={metric === 'pace' ? t('Pace per step or lap for {count} runs', { count: series.length }) : t('Average heart rate per step or lap for {count} runs', { count: series.length })}>
-      <p className="g-small g-muted m-0" aria-hidden="true">{metric === 'pace' ? t('Pace, min/km (faster is higher)') : t('Average heart rate, bpm')}</p>
       <div className="flex min-w-0 gap-2 overflow-x-clip">
         <div className="relative w-12 shrink-0" style={{ height }} aria-hidden="true">
           {ticks.map((tick) => (

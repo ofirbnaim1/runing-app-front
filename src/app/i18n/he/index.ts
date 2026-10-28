@@ -21,6 +21,7 @@ import { metricsHe } from './metrics.ts';
 import { bodymapHe } from './bodymap.ts';
 import { healthHe } from './health.ts';
 import { paymentsHe } from './payments.ts';
+import { compareHe } from './compare.ts';
 import { goalsHe } from './goals.ts';
 import { schedulingHe } from './scheduling.ts';
 import { foundationHe } from './foundation.ts';
@@ -85,6 +86,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   libraryRail: libraryRailHe,
   mobileBoard: mobileBoardHe,
   workoutDescription: workoutDescriptionHe,
+  compare: compareHe,
 };
 
 export const heDictionary: Dictionary = Object.assign({}, ...Object.values(dictionaryParts));

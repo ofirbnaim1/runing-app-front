@@ -3,31 +3,12 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
-const source = readFileSync(resolve(process.cwd(), 'src/app/screens/WorkoutComparison.tsx'), 'utf8');
-
-test('athlete workout comparison uses the imported shared metric configuration everywhere', () => {
-  assert.match(source, /import\s*\{[\s\S]*WORKOUT_COMPARISON_METRICS[\s\S]*\}\s*from '\.\.\/utils\/workoutStepMetrics'/);
-  assert.match(source, /WORKOUT_COMPARISON_METRICS\.map/);
-  assert.match(source, /rowSpan=\{WORKOUT_COMPARISON_METRICS\.length\}/);
-  assert.doesNotMatch(source, /\bCOMPARISON_METRICS\b/);
-});
-
-test('athlete workout comparison normalizes optional series before rendering rows', () => {
-  assert.match(source, /comparison\.lapSeries \?\? \[\]/);
-  assert.match(source, /comparison\.stepSeries \?\? \[\]/);
-  assert.match(source, /comparison\.splitSeries \?\? \[\]/);
-});
-
-test('comparison insights are shown as plain text, never as raw server HTML', () => {
-  assert.match(source, /import \{ toPlainText \} from '\.\.\/utils\/plainText'/);
-  assert.match(source, /\.map\(\(insight\) => toPlainText\(insight\.text\)\)/);
-  assert.doesNotMatch(source, /\{insight\.text\}/);
-  assert.doesNotMatch(source, /dangerouslySetInnerHTML/);
-});
+const read = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8');
+const source = read('src/app/screens/WorkoutComparison.tsx');
 
 test('chips, chart, picker and the Workouts selection share one colour per activityId (Workouts only keeps the selection count)', () => {
-  const selector = readFileSync(resolve(process.cwd(), 'src/app/components/WorkoutSelector.tsx'), 'utf8');
-  const workouts = readFileSync(resolve(process.cwd(), 'src/app/screens/Workouts.tsx'), 'utf8');
+  const selector = read('src/app/components/WorkoutSelector.tsx');
+  const workouts = read('src/app/screens/Workouts.tsx');
 
   assert.match(source, /assignCompareColorSlots\(\s*\[\.\.\.selectedWorkoutIds, \.\.\.comparedItems\.map\(\(item\) => item\.activityId\)\],\s*colorSlotsRef\.current,?\s*\)/);
   assert.match(source, /\.\.\.getCompareColor\(colorSlots, item\.activityId\)/);
@@ -42,24 +23,30 @@ test('chips, chart, picker and the Workouts selection share one colour per activ
   assert.doesNotMatch(workouts, /COMPARE_DOT_COLORS/);
 });
 
-test('runs with different structures get a note and lose the per-segment chart and Segments table', () => {
+test('at most six runs are compared', () => {
+  assert.match(source, /const MAX_COMPARED_RUNS = 6;/);
+  assert.match(source, /selectedWorkoutIds\.length < MAX_COMPARED_RUNS && !selectedWorkoutIds\.includes\(id\)/);
+  assert.match(source, /maxSelections=\{MAX_COMPARED_RUNS\}/);
+  assert.doesNotMatch(source, /maxSelections=\{8\}|length < 8/);
+});
+
+test('runs with different structures get a note, lose the ladder, chart and rep rows, and keep the totals', () => {
   assert.match(source, /describeComparisonStructure\(comparison\)/);
   assert.match(source, /role="note" data-testid="comparison-structure-note"/);
   assert.match(source, /\{structure\.message\}/);
-  assert.match(source, /\{structure\.comparable && hasDifferenceData \? \(\s*<GlassCard as="section" aria-labelledby="compare-difference-title"/);
-  assert.match(source, /\{structure\.comparable \? \(\s*<section aria-labelledby="compare-chart-title"/);
-  assert.match(source, /\{structure\.comparable && partRows\.length > 0 && \(/);
-  // Totals stay: the Summary matrix is not gated on the structure.
-  assert.match(source, /\{totalRow && \(\s*<ComparisonMatrix/);
+  assert.match(source, /comparison && structure\.comparable \? buildRepRows\(comparison, includeEasy\) : \[\]/);
+  assert.match(source, /comparison && structure\.comparable \? buildRepRows\(comparison, false\) : \[\]/);
+  assert.match(source, /\{structure\.comparable \? \(\s*<GlassCard as="section" aria-labelledby="compare-chart-title"/);
+  // The totals table is never gated on the structure.
+  assert.match(source, /<CompareRepTable\s+rows=\{tableRows\}\s+totals=\{tableTotals\}/);
 });
 
 test('the comparison selection lives in ?ids= with the legacy state as a fallback', () => {
-  const details = readFileSync(resolve(process.cwd(), 'src/app/screens/WorkoutDetails.tsx'), 'utf8');
+  const details = read('src/app/screens/WorkoutDetails.tsx');
 
   assert.match(source, /useState<string\[\]>\(\(\) => resolveCompareIds\(location\.search, location\.state\)\)/);
   assert.match(source, /compareSearchFor\(selectedWorkoutIds, location\.search, requestedReferenceId\)/);
   assert.match(source, /\{ replace: true, state: withoutLegacySelection\(location\.state\) \}/);
-  // Comparing starts from Progress only; the run page has no "Add to compare".
   assert.doesNotMatch(details, /Add to compare/);
   assert.doesNotMatch(details, /state: \{ selectedWorkoutIds/);
 });
@@ -71,42 +58,50 @@ test('Compare opens from the Progress screen: a back button to Progress and a su
   assert.match(source, /Compare these two/);
 });
 
-test('the first run is the reference by default and the verdict card is gone', () => {
-  assert.match(source, /pickReferenceId\(selectedWorkoutIds, requestedReferenceId\)/);
+test('the verdict answers "Did I improve?" for the latest run against the run before it (or ?ref=)', () => {
+  assert.match(source, /pickCompareReferenceId\(comparedItems, requestedReferenceId\)/);
   assert.match(source, /parseCompareRef\(location\.search\)/);
-  assert.match(source, /<CompareReferenceTable rows=\{summaryRows\}/);
-  assert.match(source, /<CompareDifferenceChart points=\{differences\} series=\{otherSeries\}/);
-  assert.doesNotMatch(source, /compare-verdict-title|buildCompareVerdict|Quick verdict/);
+  assert.match(source, /buildVerdict\(comparedItems, referenceId\)/);
+  assert.match(source, /<CompareVerdictCard verdict=\{verdict\} \/>/);
+  // The old matrices, sentences and difference chart are gone.
+  assert.doesNotMatch(source, /ComparisonMatrix|CompareDifferenceChart|CompareReferenceTable|CollapsibleCard|buildReferenceSentences|insights/);
+  assert.doesNotMatch(source, /dangerouslySetInnerHTML/);
+
+  const card = read('src/app/components/compare/CompareVerdictCard.tsx');
+  assert.match(card, /t\('Did I improve\?'\)/);
+  assert.match(card, /data-testid="compare-verdict"/);
 });
 
-test('A7: one sentence, the difference chart and a short table first; the matrices are folded under "full breakdown"', () => {
-  assert.match(source, /buildReferenceSentences\(metricRows, referenceId, referenceDate/);
-  assert.match(source, /data-testid="compare-sentence"/);
-  assert.match(source, /<CollapsibleCard\s+cardId="compare-full-breakdown"/);
-  // The folded card is closed by default (no defaultOpen) and holds the line chart and both matrices.
-  assert.doesNotMatch(source, /cardId="compare-full-breakdown"[^>]*defaultOpen/);
-  assert.match(source, /<\/CollapsibleCard>/);
-  assert.ok(source.indexOf('<CompareDifferenceChart') < source.indexOf('<CollapsibleCard'));
-  assert.ok(source.indexOf('<CompareLineChart') > source.indexOf('<CollapsibleCard'));
-  assert.ok(source.indexOf('<ComparisonMatrix') > source.indexOf('<CollapsibleCard'));
-});
-
-test('A7: the "+" opens the picker as a bottom sheet once two runs are chosen', () => {
+test('the run rail lists runs newest first; a chip sets the reference and the "+" opens the picker sheet', () => {
+  assert.match(source, /const railWorkouts = useMemo\(\(\) => orderNewestFirst\(selectedWorkouts\), \[selectedWorkouts\]\)/);
+  assert.match(source, /data-testid="compare-run-rail"/);
+  assert.match(source, /onClick=\{\(\) => handleSetReference\(workout\.id\)\}/);
+  assert.match(source, /aria-pressed=\{isReference\}/);
+  // Removing a run is offered only while more than two remain.
+  assert.match(source, /\{selectedWorkouts\.length > 2 \? \(/);
   assert.match(source, /<BottomSheet open=\{pickerOpen\} onOpenChange=\{setPickerOpen\}/);
   assert.match(source, /onClick=\{\(\) => setPickerOpen\(true\)\}/);
 });
 
-test('the difference chart is hand-built, scrolls inside itself and has a set-as-reference action per run', () => {
-  const chart = readFileSync(resolve(process.cwd(), 'src/app/components/compare/CompareDifferenceChart.tsx'), 'utf8');
-  const table = readFileSync(resolve(process.cwd(), 'src/app/components/compare/CompareReferenceTable.tsx'), 'utf8');
+test('phone shows one tab at a time; desktop shows everything in a two-column grid', () => {
+  assert.match(source, /className="g-seg-touch g-seg-fill lg:hidden"/);
+  assert.match(source, /tab !== value && 'max-lg:hidden'/);
+  assert.match(source, /lg:grid-cols-\[minmax\(0,1fr\)_340px\]/);
+  for (const name of ['reps', 'chart', 'trend', 'table']) {
+    assert.match(source, new RegExp(`value: '${name}'`));
+  }
+});
 
-  assert.doesNotMatch(chart + table, /recharts/);
-  // Steps run right to left like the page (warm-up at the right edge); numbers are isolated ltr.
-  assert.doesNotMatch(chart, /<div dir="ltr"/);
-  assert.match(chart, /overflow-x-auto/);
-  assert.match(chart, /role="group" aria-label=\{t\('Difference from the reference run per step or lap'\)\}/);
-  assert.doesNotMatch(chart + table, /text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/);
-  assert.doesNotMatch(table, /<select/);
-  assert.match(table, /g-pos/);
-  assert.match(table, /g-neg/);
+test('the ladder, table and trend are hand-built, RTL and free of tiny text and dropdowns', () => {
+  const ladder = read('src/app/components/compare/CompareRepLadder.tsx');
+  const table = read('src/app/components/compare/CompareRepTable.tsx');
+  const trend = read('src/app/components/compare/CompareTrendCard.tsx');
+  const all = ladder + table + trend;
+
+  assert.doesNotMatch(all, /recharts|<select|dir="ltr"/);
+  assert.doesNotMatch(all, /text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/);
+  assert.match(ladder, /aria-pressed=\{includeEasy\}/);
+  assert.match(table, /role="radiogroup" aria-label=\{t\('Table metric'\)\}/);
+  // The trend runs oldest at the right edge, like the page.
+  assert.match(trend, /const x = \(index: number\) => W - PAD/);
 });
