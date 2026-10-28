@@ -4,16 +4,15 @@ import type { WorkoutStep, WorkoutTemplate, WorkoutTemplateFolder } from '../../
 import { t } from '../../i18n/i18n';
 import { BlockBuilder } from './BlockBuilder';
 import { CoachTipsPanel } from './CoachTips';
-import { classifyWorkout } from './library-groups';
-import { buildRail, filedPlace, narrowRail, repChoices, searchRail, type BaseRow, type RailGroup, type RailRow, type RailType, type SavedRow } from './library-rail-model';
+import { buildRail, narrowRail, repChoices, searchRail, type BaseRow, type RailGroup, type RailRow, type RailType, type SavedRow } from './library-rail-model';
 import { StepsStructureBar } from './WorkoutStructureBar';
 import { blocksCode, blocksToSteps, defaultBlocks, stepsToBlocks, type WorkoutBlock } from './workout-blocks';
 import type { OfferedWorkoutType } from './workout-code';
 import { describeWorkout } from './workout-description';
 
 // The library as a type rail (approved sketch, 2026-10-27). Desktop: rail · grouped list · builder, the rail and the
-// list fold away. Phone: a side rail beside the list, a row opens the builder full screen. A library workout that is
-// changed is saved by itself as a new saved workout, filed by its main block; the workout it started from stays.
+// list fold away. Phone: a side rail beside the list, a row opens the builder full screen. A changed library workout
+// is saved as a new one (filed by its main block) only when the coach assigns or edits it; the one it started from stays.
 
 /** A saved workout or a fresh one, as the page stores it. */
 export type RailDraft = { workoutType: OfferedWorkoutType; code: string; notes: string; steps: WorkoutStep[] };
@@ -98,7 +97,6 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
   const [blocks, setBlocks] = useState<WorkoutBlock[] | null>(null);
   // The code the blocks had when opened: only a change from it is a change (a stored code may be spelled differently).
   const [startCode, setStartCode] = useState('');
-  const [savedNote, setSavedNote] = useState('');
   const [busy, setBusy] = useState(false);
   // The workout saved from each start, so further changes update it instead of adding another.
   const autoIds = useRef(new Map<string, string>());
@@ -112,7 +110,6 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
     const opened = stepsToBlocks(next.steps);
     setBlocks(opened);
     setStartCode(opened && !next.blank ? blocksCode(next.type, opened) : '');
-    setSavedNote('');
     if (phone) setSheetOpen(true);
   };
 
@@ -139,23 +136,12 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
       const same = codes.get(code);
       if (same && same.templateId !== known) return same;
       const saved = await onSave(draft, known);
-      if (saved) {
-        autoIds.current.set(key, saved.templateId);
-        setSavedNote(filedPlace(classifyWorkout(source.type, draft.steps, draft.code)));
-      }
+      if (saved) autoIds.current.set(key, saved.templateId);
       return saved;
     };
     saveChain.current = saveChain.current.then(run, run);
     return saveChain.current;
   };
-
-  // A changed library workout saves itself a moment after the last change; a new workout waits for "Assign".
-  useEffect(() => {
-    if (!changed || source?.blank) return undefined;
-    const timer = window.setTimeout(() => { void save(); }, 1200);
-    return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code, changed]);
 
   const assign = async () => {
     if (!source) return;
@@ -303,11 +289,6 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
         <div className="g-rl-pane-head">
           <h2 className="g-rl-code" dir="ltr" data-testid="lr-code">{source.blank && !blocks ? source.title : code}</h2>
         </div>
-        {savedNote ? (
-          <p className="g-rl-saved" role="status" data-testid="lr-saved">{t('✓ Saved in the library by itself · {place} · the original is unchanged', { place: savedNote })}</p>
-        ) : changed && !source.blank ? (
-          <p className="g-rl-saved is-wait">{t('Changes are saved in the library by themselves; the original stays as it is.')}</p>
-        ) : null}
         <div className="g-rl-actions">
           <button type="button" className="g-btn g-btn-accent" onClick={() => void assign()} disabled={busy} data-testid="lr-assign">{t('Assign')}</button>
           <button type="button" className="g-btn" onClick={() => void edit()} disabled={busy} data-testid="lr-edit">{t('Edit')}</button>
