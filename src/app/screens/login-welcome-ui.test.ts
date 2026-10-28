@@ -20,18 +20,18 @@ test('Sign in is never disabled just because the fields look empty (autofill)', 
   assert.match(login, /name="password"/);
 });
 
-test('on phones the form comes right after a small brand row; the hero is desktop only', () => {
+test('phone and desktop share one layout: brand row, form, footer; no hero headline', () => {
   const login = read('src/app/screens/Login.tsx');
 
-  const brandRow = login.indexOf('<div className="flex items-center justify-between gap-3 lg:hidden">');
-  const hero = login.indexOf('className="hidden min-w-0 flex-col gap-9 lg:flex"');
+  const brandRow = login.indexOf('<div className="flex items-center justify-between gap-3">');
   const form = login.indexOf('aria-labelledby="login-title"');
-  assert.ok(brandRow > 0 && brandRow < hero && hero < form);
+  assert.ok(brandRow > 0 && brandRow < form);
+  assert.doesNotMatch(login, /lg:hidden|lg:flex|lg:grid/);
+  assert.doesNotMatch(login, /AuthHeadline/);
   assert.doesNotMatch(login, /g-chips/);
   // Only the legal footer is pinned to the bottom; the form stays right under the brand row.
   assert.equal(login.match(/mt-auto/g)?.length, 1);
-  assert.match(login, /<AuthFooterLinks\s+className="mt-auto lg:col-span-2"/);
-  assert.match(login, /<AuthHeadline className="text-\[64px\]" \/>/);
+  assert.match(login, /<AuthFooterLinks className="mt-auto" \/>/);
 });
 
 test('the forgot-password help is unchanged', () => {
@@ -55,12 +55,10 @@ test('Welcome: the club mark, one headline, the club name on one line, one Sign 
   assert.doesNotMatch(welcome, /Coaches\? How to join/);
 });
 
-test('Login: "no account" line, and the one coach-join link sits in the footer with a selectable mailto', () => {
+test('Login: "no account" line and no coach-join link', () => {
   const login = read('src/app/screens/Login.tsx');
 
   assert.match(login, /t\('No account\? Your coach will invite you\.'\)/);
-  assert.match(login, /<AuthFooterLinks[\s\S]*t\('Coaches\? How to join'\)/);
-  assert.match(login, /aria-controls="login-coach-join"/);
-  assert.match(login, /<a href=\{coachMailto\} className="[^"]*select-all[^"]*">\{CONTACT_EMAIL\}<\/a>/);
-  assert.match(read('src/app/copy/contact.ts'), /VITE_CONTACT_EMAIL/);
+  assert.doesNotMatch(login, /Coaches\? How to join/);
+  assert.doesNotMatch(login, /login-coach-join/);
 });

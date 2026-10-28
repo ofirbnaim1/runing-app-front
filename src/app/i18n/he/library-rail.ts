@@ -9,8 +9,6 @@ export const libraryRailHe: Dictionary = {
   'Not filed automatically': 'לא זוהו אוטומטית',
   'Distance or time': 'מרחק או זמן',
   'From scratch': 'מאפס',
-  '✓ Saved in the library by itself · {place} · the original is unchanged': '✓ נשמר אוטומטית בספרייה · {place} · הבסיס לא השתנה',
-  'Changes are saved in the library by themselves; the original stays as it is.': 'השינויים נשמרים אוטומטית בספרייה, והבסיס נשאר כמו שהוא.',
   'Pick a workout from the list.': 'בחרו אימון מהרשימה.',
   'Open the rail': 'פתיחת הסרגל',
   'Fold the rail': 'קיפול הסרגל',

@@ -582,6 +582,8 @@ export interface CreateWorkoutAssignmentRequest extends PlanningOwnershipInput {
   isKeySession?: boolean;
   /** Assign flow: an athlete's own version (6×800 instead of 8×800, +5″); the Library workout is unchanged. */
   adjustments?: AssignmentAthleteAdjustment[];
+  /** Assign flow: the coach's notes for this assign only (omitted keeps the Library workout's notes). */
+  notes?: string;
 }
 
 export interface AssignmentAthleteAdjustment {

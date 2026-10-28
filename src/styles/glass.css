@@ -3137,6 +3137,7 @@ input[type='date'] {
   .g-af-notes { margin: 0; padding: 10px 0 0; border-top: 1px solid var(--g-hair); display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px 20px; font-size: 13px; line-height: 1.5; }
   .g-af-notes dt { font-size: 12px; font-weight: 700; color: var(--g-muted); }
   .g-af-notes dd { margin: 2px 0 0; color: var(--g-text); white-space: pre-line; overflow-wrap: anywhere; }
+  .g-af-notes-input { width: 100%; min-height: 0; font-size: 16px; resize: vertical; }
   .g-af-tips { list-style: none; margin: 0; padding: 10px 0 0; border-top: 1px solid var(--g-hair); display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px 20px; font-size: 13px; line-height: 1.5; }
   .g-af-tips li { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
   .g-af-tips b { color: var(--g-text); font-weight: 700; }

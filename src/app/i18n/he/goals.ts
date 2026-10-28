@@ -30,4 +30,6 @@ export const goalsHe: Dictionary = {
   '{count} weeks to the race': { one: 'עוד שבוע', two: 'עוד שבועיים', other: 'עוד {count} שבועות' },
   'Race day. Good luck!': 'היום · בהצלחה!',
   'Open goals: {name}': 'פתיחת היעדים: {name}',
+  'in {count} weeks': { one: 'בעוד שבוע', two: 'בעוד שבועיים', other: 'בעוד {count} שבועות' },
+  'and {count} days': { one: 'ויום', two: 'ויומיים', other: 'ו-{count} ימים' },
 };

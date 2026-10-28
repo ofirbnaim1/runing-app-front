@@ -17,8 +17,6 @@ export const shellHe: Dictionary = {
   "Unplanned": "לא מתוכנן",
   "Cancelled": "בוטל",
   "{app} welcome page": "דף הפתיחה של {app}",
-  "Run the plan.": "רצים לפי התוכנית.",
-  "See what really happened.": "ורואים מה באמת קרה.",
   "Hide password": "הסתרת הסיסמה",
   "Show password": "הצגת הסיסמה",
   "Primary": "ניווט ראשי",
