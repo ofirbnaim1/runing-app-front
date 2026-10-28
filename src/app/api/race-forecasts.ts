@@ -118,6 +118,18 @@ export interface RaceForecastAccuracy {
   approvedMeanGapPercent?: number | null;
 }
 
+/** A what-if forecast for an athlete and a distance, without a race (nothing is saved). */
+export interface AthleteRaceForecast {
+  athleteId: string;
+  athleteName: string;
+  distanceKm: number;
+  /** False: no Garmin connection, so no runs to forecast from. */
+  garminConnected: boolean;
+  forecast?: RaceForecast | null;
+  /** Garmin is connected but the last 12 weeks hold too few runs. */
+  notEnoughData: boolean;
+}
+
 export interface ApproveRaceGoalInput {
   source: RaceGoalSource;
   /** source 'coach' only: 60..86399. */
@@ -137,6 +149,12 @@ export async function getRaceForecastAccuracy(clubId: string) {
 
 export async function getRaceForecastDetail(clubId: string, eventId: string) {
   const response = await cachedGet<RaceForecastDetail>(`/api/coach/race-forecasts/${encodeURIComponent(eventId)}`, { params: { clubId } });
+  return response.data;
+}
+
+export async function getAthleteRaceForecast(clubId: string, athleteId: string, distanceKm: number) {
+  const response = await cachedGet<AthleteRaceForecast>(
+    `/api/coach/race-forecasts/athletes/${encodeURIComponent(athleteId)}`, { params: { clubId, distanceKm } });
   return response.data;
 }
 

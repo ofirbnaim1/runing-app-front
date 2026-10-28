@@ -133,4 +133,14 @@ export const raceForecastHe: Dictionary = {
   'Gap of {percent}': 'פער של {percent}',
   'The result was added to the accuracy check. {name}: {count} races, average gap {athlete}. Club: {clubCount} races, {club}.':
     'התוצאה נוספה לבדיקת הדיוק. {name}: {count} מירוצים, פער ממוצע {athlete}. במועדון: {clubCount} מירוצים, {club}.',
+
+  // What-if forecast from the athlete card (no race)
+  'Forecast · {name}': 'חיזוי · {name}',
+  'Nothing is saved and the athlete does not see it.': 'לא נשמר דבר והספורטאי לא רואה את החיזוי.',
+  'Distance in km': 'מרחק בק"מ',
+  'Between 1 and 100 km': 'בין 1 ל-100 ק"מ',
+  'Calculating the forecast...': 'מחשבים חיזוי...',
+  'Could not load the forecast.': 'לא הצלחנו לטעון את החיזוי.',
+  'The athlete is not connected to Garmin, so there are no runs to forecast from.': 'הספורטאי לא מחובר ל-Garmin, ולכן אין ריצות לחזות מהן.',
+  'Forecast for {distance}': 'חיזוי ל-{distance}',
 };

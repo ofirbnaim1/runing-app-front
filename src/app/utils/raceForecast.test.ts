@@ -9,6 +9,7 @@ import {
   forecastImpacts,
   formatPercent,
   nudgeGoal,
+  parseForecastKm,
   raceDistanceLabel,
   readinessPercent,
   resultGapWords,
@@ -95,4 +96,14 @@ test('formatting helpers', () => {
   const items = [{ distanceKm: 10 }, { distanceKm: 21.1 }, { distanceKm: 5 }];
   assert.deepEqual(filterByDistance(items, 'HM'), [{ distanceKm: 21.1 }]);
   assert.equal(filterByDistance(items, 'all').length, 3);
+});
+
+test('parseForecastKm: the "other" distance field takes 1..100 km with a dot or a comma', () => {
+  assert.equal(parseForecastKm('15'), 15);
+  assert.equal(parseForecastKm(' 7,5 '), 7.5);
+  assert.equal(parseForecastKm('21.0975'), 21.1);
+  assert.equal(parseForecastKm('0.5'), null);
+  assert.equal(parseForecastKm('120'), null);
+  assert.equal(parseForecastKm('abc'), null);
+  assert.equal(parseForecastKm(''), null);
 });

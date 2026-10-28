@@ -1,0 +1,138 @@
+import { useEffect, useState } from 'react';
+import { getAthleteRaceForecast, type AthleteRaceForecast } from '../../../api/race-forecasts';
+import { toApiError } from '../../../api/client';
+import { t } from '../../../i18n/i18n.ts';
+import { BottomSheet, GlassLoadingState } from '../../glass';
+import { formatDuration } from '../../coach-board/race-plan.ts';
+import { FORECAST_DISTANCES, parseForecastKm, raceDistanceLabel, racePace, readinessPercent } from '../../../utils/raceForecast.ts';
+import { ConfidenceBadge, ForecastBreakdown, RangeTiles, rangeTileSeconds, type RangeTileKey, ReadinessLine, VdotChart } from './RaceForecastParts';
+
+type Props = {
+  clubId: string;
+  athlete: { athleteId: string; name: string } | null;
+  onOpenChange: (open: boolean) => void;
+};
+
+type State =
+  | { status: 'loading' }
+  | { status: 'ready'; result: AthleteRaceForecast }
+  | { status: 'error'; message: string };
+
+/**
+ * "חיזוי": a what-if race forecast for any distance, without a race. Nothing is saved and the athlete sees
+ * nothing; the same breakdown as a race forecast.
+ */
+export function AthleteForecastSheet({ clubId, athlete, onOpenChange }: Props) {
+  const [distanceKm, setDistanceKm] = useState(10);
+  const [other, setOther] = useState(false);
+  const [otherText, setOtherText] = useState('');
+  const [state, setState] = useState<State>({ status: 'loading' });
+  const [tile, setTile] = useState<RangeTileKey>('goal');
+  const athleteId = athlete?.athleteId;
+
+  useEffect(() => {
+    setDistanceKm(10);
+    setOther(false);
+    setOtherText('');
+  }, [athleteId]);
+
+  useEffect(() => {
+    if (!athleteId) return;
+    let cancelled = false;
+    setState({ status: 'loading' });
+    setTile('goal');
+    getAthleteRaceForecast(clubId, athleteId, distanceKm)
+      .then((result) => { if (!cancelled) setState({ status: 'ready', result }); })
+      .catch((reason) => { if (!cancelled) setState({ status: 'error', message: toApiError(reason).message || t('Could not load the forecast.') }); });
+    return () => { cancelled = true; };
+  }, [clubId, athleteId, distanceKm]);
+
+  const pick = (km: number) => { setOther(false); setDistanceKm(km); };
+  const applyOther = () => {
+    const km = parseForecastKm(otherText);
+    if (km != null) setDistanceKm(km);
+  };
+  const otherInvalid = other && otherText.trim() !== '' && parseForecastKm(otherText) == null;
+  const forecast = state.status === 'ready' ? state.result.forecast ?? null : null;
+
+  return (
+    <BottomSheet
+      open={athlete != null}
+      onOpenChange={onOpenChange}
+      size="xl"
+      title={athlete ? t('Forecast · {name}', { name: athlete.name }) : ''}
+      description={t('Nothing is saved and the athlete does not see it.')}
+      data-testid="athlete-forecast"
+    >
+      <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('Distance')}>
+            {FORECAST_DISTANCES.map((km) => (
+              <button key={km} type="button" role="radio" className="g-chip g-chip-sm g-glass" aria-checked={!other && distanceKm === km} onClick={() => pick(km)}>
+                {raceDistanceLabel(km)}
+              </button>
+            ))}
+            <button type="button" role="radio" className="g-chip g-chip-sm g-glass" aria-checked={other} onClick={() => setOther(true)}>{t('Other')}</button>
+          </div>
+          {other ? (
+            <label className="g-small g-sub flex flex-wrap items-center gap-2">
+              {t('Distance in km')}
+              <input
+                type="text" inputMode="decimal" className="g-input min-h-11 w-24" dir="ltr" autoFocus
+                value={otherText}
+                onChange={(event) => setOtherText(event.target.value)}
+                onBlur={applyOther}
+                onKeyDown={(event) => { if (event.key === 'Enter') applyOther(); }}
+                aria-invalid={otherInvalid}
+              />
+              {otherInvalid ? <span className="text-partial">{t('Between 1 and 100 km')}</span> : null}
+            </label>
+          ) : null}
+        </div>
+
+        {state.status === 'loading' ? (
+          <GlassLoadingState label={t('Calculating the forecast...')} />
+        ) : state.status === 'error' ? (
+          <p className="g-small text-partial m-0" role="alert">{state.message}</p>
+        ) : !state.result.garminConnected ? (
+          <p className="t-body g-muted m-0">{t('The athlete is not connected to Garmin, so there are no runs to forecast from.')}</p>
+        ) : !forecast ? (
+          <p className="t-body g-muted m-0">{t('Not enough runs from the last 12 weeks for a forecast.')}</p>
+        ) : (
+          <>
+            <div className="flex min-w-0 flex-col gap-2">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <span className="g-label">{t('Forecast for {distance}', { distance: raceDistanceLabel(state.result.distanceKm) })}</span>
+                <ConfidenceBadge confidence={forecast.confidence} />
+              </div>
+              <div className="flex min-w-0 items-baseline gap-3">
+                <span className="g-rf-forecast g-num" dir="ltr">{formatDuration(forecast.forecastSeconds)}</span>
+                <span className="g-small g-muted">{t('Pace {pace} per km', { pace: racePace(rangeTileSeconds(forecast, tile), state.result.distanceKm) })}</span>
+              </div>
+              <span className="g-small g-muted">
+                {t('Based on 12 weeks · {runs} steady runs · {blocks} key blocks · readiness {percent}%', {
+                  runs: String(forecast.steadyRuns),
+                  blocks: String(forecast.blocks.length),
+                  percent: String(readinessPercent(forecast)),
+                })}
+              </span>
+            </div>
+
+            <RangeTiles forecast={forecast} selected={tile} onSelect={setTile} />
+            <ReadinessLine forecast={forecast} />
+
+            <section className="flex min-w-0 flex-col gap-2">
+              <h3 className="g-label m-0">{t('VDOT over 12 weeks')}</h3>
+              <VdotChart forecast={forecast} />
+            </section>
+
+            <section className="flex min-w-0 flex-col gap-2">
+              <h3 className="g-label m-0">{t('Breakdown')}</h3>
+              <ForecastBreakdown forecast={forecast} />
+            </section>
+          </>
+        )}
+      </div>
+    </BottomSheet>
+  );
+}

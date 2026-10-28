@@ -11,6 +11,7 @@ import {
   MessageCircle,
   Pencil,
   SquareCheck,
+  Timer,
   Trash2,
   Unplug,
   UserRound,
@@ -373,6 +374,8 @@ type PeekProps = {
   linkState?: unknown;
   onSchedule: () => void;
   onStatus: () => void;
+  /** Opens the what-if race forecast for this athlete (no race needed). */
+  onForecast?: () => void;
   onEdit: () => void;
   onSelect: () => void;
   onDelete: () => void;
@@ -382,7 +385,7 @@ type PeekProps = {
  * The peek: one athlete's week at a glance (big ring, done / pace in range, trend against last week at the
  * same weekday + 4 weeks), the few actions a coach takes from the roster, and a way through to the athlete.
  */
-export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, paymentStatus, openPath, linkState, onSchedule, onStatus, onEdit, onSelect, onDelete }: PeekProps) {
+export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, paymentStatus, openPath, linkState, onSchedule, onStatus, onForecast, onEdit, onSelect, onDelete }: PeekProps) {
   const item = index !== null ? items[index] : undefined;
   const [reminder, setReminder] = useState<{ state: 'idle' | 'sending' | 'sent' | 'failed'; message: string }>({ state: 'idle', message: '' });
   useEffect(() => { setReminder({ state: 'idle', message: '' }); }, [item?.row.athleteId]);
@@ -421,6 +424,17 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
           {paymentStatus === 'unpaid' ? <ToneBadge tone="missed">{t('Unpaid')}</ToneBadge> : null}
         </span>
       </span>
+      {total > 1 ? (
+        <span className="g-peek-nav" role="group" aria-label={t('Browse athletes')}>
+          <button type="button" className="g-icon-btn" onClick={() => go(-1)} aria-label={t('Previous athlete')}>
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <span className="g-small g-sub g-num font-normal" dir="ltr" aria-live="polite">{(index ?? 0) + 1}/{total}</span>
+          <button type="button" className="g-icon-btn" onClick={() => go(1)} aria-label={t('Next athlete')}>
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </span>
+      ) : null}
     </span>
   );
 
@@ -432,33 +446,27 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
       size="md"
       data-testid="athlete-peek"
       footer={(
-        <div className="flex w-full min-w-0 items-center justify-between gap-1">
+        <div className="flex w-full min-w-0 flex-col gap-1">
+          <Link to={openPath} state={linkState} className="g-btn g-btn-accent w-full justify-center">
+            <UserRound className="h-4 w-4" aria-hidden="true" />
+            {t('Open the athlete')}
+          </Link>
+          <div className="flex w-full min-w-0 items-center justify-between gap-1">
           <button type="button" className="g-peek-minor" onClick={onEdit}><Pencil className="h-4 w-4" aria-hidden="true" />{t('Edit')}</button>
           <button type="button" className="g-peek-minor" onClick={onSelect}><SquareCheck className="h-4 w-4" aria-hidden="true" />{t('Select')}</button>
           <button type="button" className="g-peek-minor text-missed" onClick={onDelete}><Trash2 className="h-4 w-4" aria-hidden="true" />{t('Delete')}</button>
+          </div>
         </div>
       )}
     >
-      <div className="flex min-w-0 flex-col gap-4">
-        {total > 1 ? (
-          <div className="g-peek-nav" role="group" aria-label={t('Browse athletes')}>
-            <button type="button" className="g-icon-btn" onClick={() => go(-1)} aria-label={t('Previous athlete')}>
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <span className="g-small g-sub g-num" dir="ltr" aria-live="polite">{(index ?? 0) + 1}/{total}</span>
-            <button type="button" className="g-icon-btn" onClick={() => go(1)} aria-label={t('Next athlete')}>
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        ) : null}
-
+      <div className="g-peek-body flex min-w-0 flex-col gap-3">
         <div className="flex min-w-0 items-center gap-4">
-          <TileRing ring={ring} size={112} hideValue={hideValue}>
-            <span className="g-num text-[26px] font-semibold text-g-text" dir="ltr">{hideValue ? '—' : ring.valueText}</span>
-            <span className="g-small g-sub mt-1" dir="auto">{hideValue ? '' : ring.targetText}</span>
+          <TileRing ring={ring} size={92} hideValue={hideValue}>
+            <span className="g-num text-[22px] font-semibold text-g-text" dir="ltr">{hideValue ? '—' : ring.valueText}</span>
+            <span className="g-small g-sub mt-0.5" dir="auto">{hideValue ? '' : ring.targetText}</span>
             {ring.overText ? <span className="g-tile-over mt-0.5" dir="ltr">{ring.overText}</span> : null}
           </TileRing>
-          <dl className="m-0 flex min-w-0 flex-1 flex-col gap-1.5">
+          <dl className="g-peek-stats m-0 flex min-w-0 flex-1 flex-col gap-1.5">
             <dd className="m-0 g-body">{doneLabel(row)}</dd>
             <dd className="m-0 g-body">{paceLabel(row)}</dd>
             <dd className={cn('m-0 g-small', lastRun.stale ? 'g-muted' : 'g-sub')}>{lastRun.text}</dd>
@@ -500,21 +508,18 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
               </span>
             ))}
           </div>
-          <div className="flex justify-between g-small g-muted" aria-hidden="true">
+          <div className="g-peek-trend-axis flex justify-between g-small g-muted" aria-hidden="true">
             <span>{t('4 weeks ago')}</span>
             <span>{t('This week')}</span>
           </div>
         </section>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className={cn('grid gap-2', onForecast ? 'grid-cols-4' : 'grid-cols-3')}>
           <Link to={getConversationLink(row.athleteId)} state={linkState} className="g-peek-action"><MessageCircle className="h-5 w-5" aria-hidden="true" />{t('Message')}</Link>
           <button type="button" className="g-peek-action" onClick={onSchedule}><CalendarPlus className="h-5 w-5" aria-hidden="true" />{t('Schedule')}</button>
+          {onForecast ? <button type="button" className="g-peek-action" onClick={onForecast}><Timer className="h-5 w-5" aria-hidden="true" />{t('Forecast')}</button> : null}
           <button type="button" className="g-peek-action" onClick={onStatus}><CirclePause className="h-5 w-5" aria-hidden="true" />{t('Status')}</button>
         </div>
-        <Link to={openPath} state={linkState} className="g-btn g-btn-accent w-full justify-center">
-          <UserRound className="h-4 w-4" aria-hidden="true" />
-          {t('Open the athlete')}
-        </Link>
       </div>
     </BottomSheet>
   );
