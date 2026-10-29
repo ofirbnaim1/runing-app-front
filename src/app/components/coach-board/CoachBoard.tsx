@@ -65,6 +65,7 @@ import { panelCount } from './suggestions-panel.ts';
 import { ASSIGN_PATH, LIBRARY_PATH, buildAssignFlowPath, libraryActionState, readAssignFlowPreset } from '../planning/assign-athlete-link';
 import { EMPTY_SELECTION, FamilyBrowser, type BrowserSelection } from '../planning/FamilyBrowser';
 import { CELL_DRAG_TYPE, TEMPLATE_DRAG_TYPE, type CellChoice } from '../planning/FamilyMatrixPane';
+import { AssignmentContentEditor } from '../planning/AssignmentContentEditor';
 import { CellBuilderDialog } from '../planning/CellBuilderDialog';
 import type { CatalogCell, CatalogForm } from '../planning/workout-catalog';
 import { toPlanSteps } from '../planning/workout-builder-state';
@@ -88,8 +89,6 @@ import { dropLoadWarnings, LOAD_WARNING_LABELS } from './load-warnings';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { cn } from '../ui/utils';
 import { WorkoutPickerSheet } from './WorkoutPickerSheet';
-import { AdjustEditor } from './AssignFlowReview';
-import { adjustedCode, adjustedName, applyAdjustment, baseFields, describeAdjustment, editableShape, recipeCard, stridesLine, type AdjustmentFields } from './assign-flow';
 import { DuplicateWorkoutDialog, RemoveWorkoutDialog } from './BoardActionDialogs';
 import { BoardChipPreview } from './BoardChipPreview';
 import { ChipMenuItems, GarminChipMark, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
@@ -247,7 +246,8 @@ export function CoachBoard({
   const [hoverTemplate, setHoverTemplate] = useState<WorkoutTemplate | null>(null);
   const [lensPick, setLensPick] = useState<{ kind: 'day'; date: string } | { kind: 'assignment'; id: string } | null>(null);
   // ✎ in the lens: the picked workout's own editor, the same one as in the assign flow.
-  const [lensEditId, setLensEditId] = useState<string | null>(null);
+  // "Edit in the builder" from the lens or the phone sheet: the scheduled workout open in the block builder.
+  const [builderTarget, setBuilderTarget] = useState<AssignedWorkout | null>(null);
   const [actuals, setActuals] = useState<ReadonlyMap<string, 'loading' | 'none' | { columns: string[]; cells: ActualLensCell[] }>>(new Map());
   const lensSize = useLensSize();
   // The athletes column keeps the width the coach dragged it to; the lines under a name wrap inside it.
@@ -672,45 +672,6 @@ export function CoachBoard({
   }, [onAssignmentsChange, onReload, owner, prefs.markUsed, showToast]);
 
   // ✎ in the lens: the same per-set editor as step 2 of the assign flow, saved to this athlete's workout only.
-  const saveLensEdit = useCallback(async (assignment: AssignedWorkout, fields: AdjustmentFields, athleteName: string) => {
-    const steps = (assignment.resolvedSteps ?? []) as WorkoutStep[];
-    const shape = editableShape(steps);
-    const nextSteps = applyAdjustment(steps, fields);
-    const name = adjustedName(assignment.name, shape, fields);
-    const before = assignment;
-    const payload = {
-      ...assignmentContentPayload(assignment, owner),
-      name,
-      code: adjustedCode({ workoutType: assignment.workoutType ?? 'other', name }, nextSteps),
-      steps: nextSteps,
-    };
-    setLensEditId(null);
-    onAssignmentsChange((current) => mergeAssignment(current, { ...assignment, name: payload.name, code: payload.code, resolvedSteps: nextSteps as never }));
-    try {
-      const updated = await updateAssignmentContent(assignment.assignedWorkoutId, payload as never);
-      onAssignmentsChange((current) => (updated?.assignedWorkoutId ? mergeAssignment(current, updated) : current));
-      showToast({
-        message: t('{name}: {value} for {athlete}', { name: payload.name, value: describeAdjustment(shape, fields), athlete: athleteName }),
-        tone: 'success',
-        onUndo: () => {
-          setToast((current) => (current ? { ...current, busy: true } : current));
-          updateAssignmentContent(before.assignedWorkoutId, assignmentContentPayload(before, owner))
-            .then((restored) => {
-              onAssignmentsChange((current) => (restored?.assignedWorkoutId ? mergeAssignment(current, restored) : mergeAssignment(current, before)));
-              showToast({ message: t('{name}: back to the previous version', { name: before.name }), tone: 'success' });
-            })
-            .catch((err) => {
-              showToast({ message: t('Could not undo: {message}', { message: toApiError(err).message }), tone: 'error' });
-              onReload();
-            });
-        },
-      });
-    } catch (err) {
-      onAssignmentsChange((current) => mergeAssignment(current, before));
-      showToast({ message: t('Could not save {name}: {message}', { name: before.name, message: toApiError(err).message }), tone: 'error' });
-    }
-  }, [onAssignmentsChange, onReload, owner, showToast]);
-
   const duplicateWorkout = useCallback(async (assignment: AssignedWorkout, date: string) => {
     const source = duplicateSource(assignment);
     if (!source) {
@@ -994,6 +955,10 @@ export function CoachBoard({
       : assignments.filter((item) => shown.has(item.athleteId) && item.scheduledDate.slice(0, 10) === lensPick.date);
   }, [assignments, lensPick, lensTemplate, visibleIds]);
   // A Library workout for the given targets: the fit lens table under the board, and the phone's sheet row.
+  // A workout still ahead whose content can change opens in the builder; a past or finished one cannot.
+  const builderFor = useCallback((assignment: AssignedWorkout): (() => void) | null => (
+    assignment.scheduledDate.slice(0, 10) >= today && canEditAssignmentContent(assignment) ? () => setBuilderTarget(assignment) : null
+  ), [today]);
   const planLensTable = useCallback((template: WorkoutTemplate, cells: ReadonlyArray<{ athleteId: string; date: string }>): LensPlanTable => {
     const rows = planRows(template.steps, libraryItemType(template), cells, false);
     const columns = lensColumns(template.steps);
@@ -1049,59 +1014,29 @@ export function CoachBoard({
       const steps = (first.resolvedSteps ?? []) as WorkoutStep[];
       const rows = planRows(steps, first.workoutType, items.map((item) => ({ athleteId: item.athleteId, date: item.scheduledDate.slice(0, 10), excludeId: item.assignedWorkoutId })), true);
       const columns = lensColumns(steps);
-      const editable = lensPick?.kind === 'assignment' && items.length === 1 && first.scheduledDate.slice(0, 10) >= today
-        && canEditAssignmentContent(first) && editableShape(steps).sets.length > 0;
-      const edit = editable ? (() => {
-        const shape = editableShape(steps);
-        const recipe = recipeCard(steps);
-        const name = athleteName(first.athleteId);
-        return {
-          athleteId: first.athleteId,
-          open: lensEditId === first.assignedWorkoutId,
-          onToggle: () => setLensEditId((current) => (current === first.assignedWorkoutId ? null : first.assignedWorkoutId)),
-          content: (
-            <AdjustEditor
-              key={`${first.assignedWorkoutId}|${first.code ?? ''}`}
-              athlete={{ athleteId: first.athleteId, name, pace: athleteById.get(first.athleteId)?.pace, weekKm: null, targetKm: null, quality: { done: 0, planned: 0 } }}
-              template={{ name: first.name, workoutType: first.workoutType, steps } as WorkoutTemplate}
-              shape={shape}
-              strides={recipe.strides.length ? stridesLine(recipe.strides) : ''}
-              initial={baseFields(shape)}
-              sameLabel={t('No changes')}
-              onSave={(fields) => { void saveLensEdit(first, fields, name); }}
-              onReset={() => undefined}
-              onClose={() => setLensEditId(null)}
-            />
-          ),
-        };
-      })() : undefined;
+      const builder = lensPick?.kind === 'assignment' && items.length === 1 ? builderFor(first) ?? undefined : undefined;
       const paces = new Map(items.map((item) => [item.athleteId, athleteById.get(item.athleteId)?.pace]));
-      return { kind: 'plan', key, title: first.name, subtitle, columns, groups: groupLensRows(rows, groups, t('Other athletes')), footer: lensFooter(rows, columns.length), edit, steps, paces };
+      return { kind: 'plan', key, title: first.name, subtitle, columns, groups: groupLensRows(rows, groups, t('Other athletes')), footer: lensFooter(rows, columns.length), builder, steps, paces };
     });
-  }, [actuals, athleteById, athleteName, groups, lensAssignments, lensEditId, lensPick, lensTemplate, planLensTable, planRows, saveLensEdit, selectedCells, today, visibleIds]);
-  // The phone board's ✎: the same in-place editor as the lens, for a future workout whose sets can be adjusted.
-  const mobileEditor = useCallback((assignment: AssignedWorkout, close: () => void): ReactNode | null => {
-    const steps = (assignment.resolvedSteps ?? []) as WorkoutStep[];
-    if (assignment.scheduledDate.slice(0, 10) < today || !canEditAssignmentContent(assignment)) return null;
-    const shape = editableShape(steps);
-    if (shape.sets.length === 0) return null;
-    const recipe = recipeCard(steps);
-    const name = athleteName(assignment.athleteId);
-    return (
-      <AdjustEditor
-        key={`${assignment.assignedWorkoutId}|${assignment.code ?? ''}`}
-        athlete={{ athleteId: assignment.athleteId, name, pace: athleteById.get(assignment.athleteId)?.pace, weekKm: null, targetKm: null, quality: { done: 0, planned: 0 } }}
-        template={{ name: assignment.name, workoutType: assignment.workoutType, steps } as WorkoutTemplate}
-        shape={shape}
-        strides={recipe.strides.length ? stridesLine(recipe.strides) : ''}
-        initial={baseFields(shape)}
-        sameLabel={t('No changes')}
-        onSave={(fields) => { close(); void saveLensEdit(assignment, fields, name); }}
-        onReset={() => undefined}
-        onClose={close}
-      />
-    );
-  }, [athleteById, athleteName, saveLensEdit, today]);
+  }, [actuals, athleteById, athleteName, builderFor, groups, lensAssignments, lensPick, lensTemplate, planLensTable, planRows, selectedCells, visibleIds]);
+  // The phone sheet of one workout: the lens's very table for its athlete, so phone and desktop read the same.
+  const planTableFor = useCallback((chip: BoardChip<AssignedWorkout>): LensPlanTable => {
+    const steps = (chip.assignment.resolvedSteps ?? []) as WorkoutStep[];
+    const rows = planRows(steps, chip.assignment.workoutType, [{ athleteId: chip.athleteId, date: chip.date, excludeId: chip.id }], true);
+    const columns = lensColumns(steps);
+    return {
+      kind: 'plan',
+      key: chip.id,
+      title: chip.name,
+      subtitle: '',
+      columns,
+      groups: [{ id: '', label: '', rows }],
+      footer: lensFooter(rows, columns.length),
+      builder: builderFor(chip.assignment) ?? undefined,
+      steps,
+      paces: new Map([[chip.athleteId, athleteById.get(chip.athleteId)?.pace]]),
+    };
+  }, [athleteById, builderFor, planRows]);
   // Board studio 6, the phone: pick a day, then the athletes (chips), then one workout for them all.
   const dayPicked = useMemo(
     () => new Set(cellsFromKeys(selectedCells).filter((cell) => cell.date === selectedDate).map((cell) => cell.athleteId)),
@@ -1358,7 +1293,7 @@ export function CoachBoard({
             { kind: 'chip', assignmentId: assignment.assignedWorkoutId, athleteId: assignment.athleteId, fromDate: assignment.scheduledDate.slice(0, 10), name: assignment.name, plannedWorkoutId: assignment.plannedWorkoutId },
             { athleteId: assignment.athleteId, date },
           )}
-          editorFor={mobileEditor}
+          planTableFor={planTableFor}
           onAction={runMenuAction}
           onShowInList={onShowInList}
           onToggleKey={onToggleKey}
@@ -1964,6 +1899,19 @@ export function CoachBoard({
         </DropdownMenu>
       ) : null}
       <BoardToast key={toast?.id ?? 0} toast={toast} onDismiss={dismissToast} />
+      <AssignmentContentEditor
+        assignment={builderTarget}
+        athleteName={builderTarget ? athleteName(builderTarget.athleteId) : ''}
+        pace={builderTarget ? athleteById.get(builderTarget.athleteId)?.pace : null}
+        clubId={clubId}
+        coachEmail={coachEmail}
+        onClose={() => setBuilderTarget(null)}
+        onSaved={(result) => {
+          onAssignmentsChange((current) => mergeAssignment(current, result.assignment));
+          if (result.libraryTemplate) addCreatedTemplates([result.libraryTemplate]);
+          showToast({ message: [result.message, result.garminWarning].filter(Boolean).join(' '), tone: result.garminWarning ? 'error' : 'success' });
+        }}
+      />
     </section>
   );
 }
