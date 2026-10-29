@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+test('week proposal: coach route, Home card from Thursday, nothing changes the mobile board', () => {
+  const routes = read('../routes.tsx');
+  assert.match(routes, /path: "\/planning\/proposal",\s*element: <CoachRoute><WeekProposal \/><\/CoachRoute>/);
+  const dashboard = read('./PlanningDashboard.tsx');
+  assert.match(dashboard, /<WeekProposalCard \/>\s*<RaceGoalSuggestions \/>/);
+  const card = read('../components/coach-board/WeekProposalCard.tsx');
+  assert.match(card, /proposalWeekStart\(todayIsoDate\(\)\)/);
+  assert.match(card, /<Link to=\{WEEK_PROPOSAL_PATH\}/);
+  const board = read('../components/coach-board/MobileWeekBoard.tsx');
+  assert.doesNotMatch(board, /WeekProposal/);
+});
+
+test('week proposal screen: approve, reject and restore go through the board autofill hook', () => {
+  const screen = read('./WeekProposal.tsx');
+  assert.match(screen, /api\.autofill\.approve\(\[row\.athleteId\]\)/);
+  assert.match(screen, /api\.autofill\.approve\(readyIds\)/);
+  assert.match(screen, /api\.autofill\.rejectWeeks\(\[row\.athleteId\]\)/);
+  assert.match(screen, /api\.autofill\.restoreRejections\(row\.athleteId\)/);
+  // Easy runs carry no pace target; the athlete preview hides the proposal wording.
+  assert.match(screen, /run\.kind === 'easy' \? <span className="g-caption g-muted">\{t\('No pace target'\)\}/);
+  assert.match(screen, /function PreviewSheet/);
+});

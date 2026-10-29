@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { WeekAutofillAthleteContext, WeekProposalHistory } from '../../api/planning-contracts.ts';
 import { setLang } from '../../i18n/i18n.ts';
-import { addDays, dayIndex, type AutofillAssignment } from './week-autofill.ts';
+import { addDays, dayIndex, EMPTY_LOCKS, type AthleteLocks, type AutofillAssignment } from './week-autofill.ts';
 import {
   computeWeekProposal,
+  editQualityLock,
   isDeloadWeek,
   isProposalReady,
   pickOnLadder,
@@ -66,7 +67,7 @@ const LIBRARY: ProposalTemplate[] = [
   template('pr-a', 'progression', 8000),
 ];
 
-const propose = (input: { athlete?: Partial<WeekAutofillAthleteContext>; assignments?: AutofillAssignment[]; mode?: 'normal' | 'light' | 'no_quality' | 'break' } = {}) =>
+const propose = (input: { athlete?: Partial<WeekAutofillAthleteContext>; assignments?: AutofillAssignment[]; mode?: 'normal' | 'light' | 'no_quality' | 'break'; locks?: AthleteLocks } = {}) =>
   computeWeekProposal({
     athlete: athlete(input.athlete),
     assignments: input.assignments ?? [],
@@ -74,6 +75,7 @@ const propose = (input: { athlete?: Partial<WeekAutofillAthleteContext>; assignm
     today: WEEK,
     templates: LIBRARY,
     mode: input.mode,
+    locks: input.locks,
   });
 
 const race = (weeksOut: number, distanceKm = 21.1) => ({ date: day(weeksOut * 7 + 6), title: 'מרוץ', distanceKm, priority: 'A', weeksOut });
@@ -191,4 +193,45 @@ test('reported pain or no runs puts the athlete under review: not in approve-all
 test('race week has no quality session', () => {
   const result = propose({ athlete: { history: history({ nextRace: race(0) }) } });
   assert.equal(result.suggestions.filter((item) => item.kind === 'quality').length, 0);
+});
+
+test('each quality pick says why, and the week has its why lines', () => {
+  const result = propose({ athlete: { history: history({ recentQuality: [{ date: day(-5), code: 'INT-A', workoutType: 'intervals', sourceTemplateId: 'int-a', executed: true, score: 95 }] }) } });
+  const picks = result.suggestions.filter((item) => item.kind === 'quality');
+  assert.ok(picks.length > 0);
+  assert.ok(picks.every((item) => item.why && item.why.length > 0));
+  assert.ok(result.proposal!.whyLines.length >= 3);
+  assert.ok(result.proposal!.whyLines.some((line) => line.includes('16')), 'the long-run line names the last long run');
+});
+
+test('changing a quality session keeps the others, locks it and rebalances the easy runs', () => {
+  const first = propose({ athlete: { history: history({ nextRace: race(9) }) } });
+  const picks = first.suggestions.filter((item) => item.kind === 'quality');
+  assert.equal(picks.length, 2);
+  const locks = editQualityLock(EMPTY_LOCKS, first.suggestions, picks[0].date, { templateId: 'pr-a' });
+  const second = propose({ athlete: { history: history({ nextRace: race(9) }) }, locks });
+  const after = second.suggestions.filter((item) => item.kind === 'quality');
+  assert.deepEqual(after.map((item) => item.templateId), ['pr-a', picks[1].templateId]);
+  assert.equal(after[0].locked, true);
+  assert.equal(after[1].locked, false);
+  assert.ok(!second.suggestions.some((item) => item.kind !== 'quality' && item.date === picks[0].date));
+});
+
+test('deleting a quality session leaves its day empty', () => {
+  const first = propose();
+  const pick = first.suggestions.find((item) => item.kind === 'quality')!;
+  const locks = editQualityLock(EMPTY_LOCKS, first.suggestions, pick.date, null);
+  const second = propose({ locks });
+  assert.ok(!second.suggestions.some((item) => item.date === pick.date));
+  assert.equal(second.suggestions.filter((item) => item.kind === 'quality').length, 0);
+});
+
+test('moving a quality session keeps its workout on the new day', () => {
+  const first = propose();
+  const pick = first.suggestions.find((item) => item.kind === 'quality')!;
+  const to = pick.date === day(3) ? day(1) : day(3);
+  const second = propose({ locks: editQualityLock(EMPTY_LOCKS, first.suggestions, pick.date, { date: to }) });
+  const moved = second.suggestions.find((item) => item.kind === 'quality')!;
+  assert.equal(moved.date, to);
+  assert.equal(moved.templateId, pick.templateId);
 });

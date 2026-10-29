@@ -34,7 +34,7 @@ import {
   type ProposalMode,
   type SuggestionEdit,
 } from './week-autofill.ts';
-import { computeWeekProposal, type ProposalTemplate } from './week-proposal.ts';
+import { computeWeekProposal, editQualityLock, type ProposalTemplate } from './week-proposal.ts';
 
 // The board's week autofill state: the context (A) of the shown week, the coach's edits (locks), the
 // live engine result per athlete, and the actions (target, rest day, approve, undo). Suggestions are
@@ -221,8 +221,10 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
 
   useEffect(() => setModes({}), [weekStart]);
 
+  // A new mode is a new proposal: the athlete's edits go with the old one.
   const setMode = useCallback((athleteId: string, mode: ProposalMode) => {
     setModes((current) => ({ ...current, [athleteId]: mode }));
+    setLocks((current) => ({ ...current, [athleteId]: EMPTY_LOCKS }));
   }, []);
 
   /** Ghost chips by board cell. Empty while suggestions are hidden. */
@@ -410,9 +412,23 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     });
     const occupied = result.suggestions.some((item) => item.date === toDate);
     if (!free.includes(toDate) || occupied) return false;
-    setLocks((current) => ({ ...current, [athleteId]: moveSuggestionDay(current[athleteId] ?? EMPTY_LOCKS, result.suggestions, fromDate, toDate) }));
+    // A quality session keeps its Library workout when it moves.
+    const pick = result.suggestions.some((item) => item.date === fromDate && item.kind === 'quality' && item.templateId);
+    setLocks((current) => ({
+      ...current,
+      [athleteId]: pick
+        ? editQualityLock(current[athleteId] ?? EMPTY_LOCKS, result.suggestions, fromDate, { date: toDate })
+        : moveSuggestionDay(current[athleteId] ?? EMPTY_LOCKS, result.suggestions, fromDate, toDate),
+    }));
     return true;
   }, [assignments, contextByAthlete, effectiveToday, rebalance, results, weekStart]);
+
+  /** The week proposal's edit sheet: another Library workout or day for a quality session, or null to delete it. */
+  const editQuality = useCallback((athleteId: string, fromDate: string, change: { date?: string; templateId?: string } | null) => {
+    const result = results.get(athleteId);
+    if (!result) return;
+    setLocks((current) => ({ ...current, [athleteId]: editQualityLock(current[athleteId] ?? EMPTY_LOCKS, result.suggestions, fromDate, change) }));
+  }, [results]);
 
   /** The days an edited suggestion can move to: free days without another suggestion, plus its own day. */
   const moveTargets = useCallback((athleteId: string, ownDate: string): string[] => {
@@ -655,6 +671,8 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     approve,
     approveRace,
     setMode,
+    modes,
+    editQuality,
     rejectWeeks,
     rejectDay,
     restoreRejections,

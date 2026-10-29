@@ -43,6 +43,7 @@ import { libraryFamiliesHe } from './library-families.ts';
 import { libraryRailHe } from './library-rail.ts';
 import { mobileBoardHe } from './mobile-board.ts';
 import { raceForecastHe } from './raceForecast.ts';
+import { weekProposalHe } from './week-proposal.ts';
 
 // One file per area so parallel work never collides. A key may appear in several files
 // only with the identical translation (dictionary-coverage.test.ts enforces that).
@@ -90,6 +91,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   mobileBoard: mobileBoardHe,
   workoutDescription: workoutDescriptionHe,
   raceForecast: raceForecastHe,
+  weekProposal: weekProposalHe,
   compare: compareHe,
 };
 

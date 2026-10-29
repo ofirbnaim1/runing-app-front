@@ -45,6 +45,8 @@ export type AutofillSuggestion = {
   /** The Library workout a quality pick assigns on approve. */
   templateId?: string;
   name?: string;
+  /** Why the proposal picked this quality session (the ladder step). */
+  why?: string;
 };
 
 export type ProposalMode = 'normal' | 'light' | 'no_quality' | 'break';
@@ -60,6 +62,8 @@ export type WeekProposalInfo = {
   review: string[];
   /** Notes only, no action needed. */
   notes: string[];
+  /** "Why this week": the phase, the volume, the long run and the quality count, one line each. */
+  whyLines: string[];
 };
 
 /** The slice of an assignment the engine reads (an AssignedWorkout satisfies it). */
@@ -82,6 +86,17 @@ export type AthleteLocks = {
   skipDates: string[];
   /** Race-day plans the coach edited, by race date. */
   races?: Record<string, RaceDayEdit>;
+  /** The week proposal's quality sessions once the coach changed one: the engine keeps exactly these. */
+  quality?: QualityLock[];
+};
+
+/** A quality session the coach kept or changed in the week proposal. */
+export type QualityLock = {
+  date: string;
+  templateId: string;
+  /** The coach changed it (🔒); the others were frozen as proposed. */
+  locked: boolean;
+  why?: string;
 };
 
 export const EMPTY_LOCKS: AthleteLocks = { runs: [], skipDates: [] };
@@ -645,6 +660,7 @@ export function applySuggestionEdit(locks: AthleteLocks, edit: SuggestionEdit): 
     ]
     : [makeSuggestion(edit.toDate, km, edit.kind, 'single', edit.target, true)];
   return {
+    ...locks,
     runs: [...keep, ...runs],
     skipDates: locks.skipDates.filter((date) => date !== edit.toDate),
   };
@@ -653,6 +669,7 @@ export function applySuggestionEdit(locks: AthleteLocks, edit: SuggestionEdit): 
 /** Deleting a suggestion: the day stays empty and nothing is suggested there again. */
 export function removeSuggestionDay(locks: AthleteLocks, date: string): AthleteLocks {
   return {
+    ...locks,
     runs: locks.runs.filter((run) => run.date !== date),
     skipDates: locks.skipDates.includes(date) ? locks.skipDates : [...locks.skipDates, date],
   };
@@ -665,6 +682,7 @@ export function moveSuggestionDay(locks: AthleteLocks, shown: readonly AutofillS
   const keep = locks.runs.filter((run) => run.date !== fromDate && run.date !== toDate);
   const moved = moving.map((item) => makeSuggestion(toDate, item.km, item.kind, item.slot, item.target, true));
   return {
+    ...locks,
     runs: [...keep, ...moved],
     skipDates: locks.skipDates.filter((date) => date !== toDate).concat(locks.skipDates.includes(fromDate) ? [] : [fromDate]),
   };

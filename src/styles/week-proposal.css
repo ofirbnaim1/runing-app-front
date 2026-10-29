@@ -1,0 +1,44 @@
+/* Coach "שבוע מוצע": Home card, list, athlete week (phone page / desktop side panel), edit and preview sheets. */
+.g-wp-strip { display: grid; min-width: 0; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.g-wp-strip[data-faint] { opacity: 0.55; }
+.g-wp-sd { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 1px; padding: 4px 2px; border-radius: 10px;
+  border: 1px dashed; background: color-mix(in srgb, currentColor 10%, transparent); font-size: 0.7rem; line-height: 1.2; }
+.g-wp-sd[data-fixed] { border-style: solid; background: color-mix(in srgb, currentColor 18%, transparent); }
+.g-wp-sd[data-rest] { border: 1px solid var(--g-hair-soft); background: var(--g-surface-tile); color: var(--g-muted); }
+.g-wp-sd b { max-width: 100%; overflow: hidden; text-overflow: clip; white-space: nowrap; font-weight: 600; }
+.g-wp-sd small { color: var(--g-text-2); }
+.g-wp-sd-day { color: var(--g-muted); font-size: 0.65rem; }
+.g-wp-card[data-selected] { border-color: color-mix(in srgb, var(--g-accent) 55%, transparent); }
+.g-wp-warn { color: var(--g-partial); }
+.g-wp-flag { border-color: color-mix(in srgb, var(--g-partial) 40%, transparent); }
+.g-wp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.g-wp-stats > span { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px;
+  background: var(--g-surface-tile); color: var(--g-muted); font-size: 0.75rem; }
+.g-wp-stats b { color: var(--g-text); font-size: 1.25rem; font-weight: 700; }
+.g-wp-cmp { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.g-wp-dr { display: flex; min-width: 0; width: 100%; align-items: center; gap: 10px; padding: 10px 4px; border: 0; background: none;
+  color: inherit; text-align: start; }
+.g-wp-dr + .g-wp-dr { border-top: 1px solid var(--g-hair-soft); }
+button.g-wp-dr { cursor: pointer; border-radius: 10px; }
+button.g-wp-dr:hover:not(:disabled) { background: var(--g-surface-tile); }
+button.g-wp-dr:focus-visible { outline: 2px solid var(--g-accent); outline-offset: -2px; }
+.g-wp-dn { display: flex; width: 2.6rem; flex-shrink: 0; flex-direction: column; font-size: 0.8rem; font-weight: 600; color: var(--g-text); }
+.g-wp-dn small { color: var(--g-muted); font-weight: 400; font-size: 0.7rem; }
+.g-wp-bar { width: 4px; align-self: stretch; flex-shrink: 0; border-radius: 999px; }
+.g-wp-bar[data-rest] { background: var(--g-hair); }
+.g-wp-group { display: flex; min-width: 0; flex-direction: column; border-radius: 14px; overflow: hidden; background: var(--g-surface-tile); }
+.g-wp-gr { display: flex; min-width: 0; width: 100%; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 12px;
+  border: 0; background: none; color: inherit; text-align: start; }
+.g-wp-gr + .g-wp-gr { border-top: 1px solid var(--g-hair-soft); }
+button.g-wp-gr { cursor: pointer; }
+button.g-wp-gr[aria-pressed='true'] { background: color-mix(in srgb, var(--g-accent) 16%, transparent); box-shadow: inset 3px 0 0 var(--g-accent); }
+[dir='rtl'] button.g-wp-gr[aria-pressed='true'] { box-shadow: inset -3px 0 0 var(--g-accent); }
+.g-wp-layout { display: grid; min-width: 0; gap: 16px; }
+.g-wp-side { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+/* Phone: the decision stays above the floating nav dock. */
+.g-wp-cta { position: sticky; z-index: 30; display: flex; gap: 8px; padding-top: 8px;
+  bottom: calc(var(--g-dock-bottom) + var(--g-dock-item) + 2 * var(--g-dock-pad) + 12px); }
+@media (min-width: 1024px) {
+  .g-wp-layout[data-aside] { grid-template-columns: minmax(0, 1fr) 26rem; align-items: start; }
+  .g-wp-cta { bottom: 16px; }
+}
