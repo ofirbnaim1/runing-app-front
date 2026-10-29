@@ -13,6 +13,7 @@ import {
   proposalPhase,
   proposalVolume,
   qualityDates,
+  sharpenerAnchor,
   type ProposalTemplate,
 } from './week-proposal.ts';
 
@@ -193,6 +194,31 @@ test('reported pain or no runs puts the athlete under review: not in approve-all
 test('race week has no quality session', () => {
   const result = propose({ athlete: { history: history({ nextRace: race(0) }) } });
   assert.equal(result.suggestions.filter((item) => item.kind === 'quality').length, 0);
+});
+
+test('race week: one short sharpener at race pace, 3 days before the race (else 4, else 2)', () => {
+  const sharpeners = ['5K', '10K', 'HM', 'M'].map((anchor) => ({ ...template(`shp-${anchor}`, 'intervals', 3000, 8), sharpener: anchor }));
+  const run = (raceDay: number, distanceKm: number, extra: Partial<WeekAutofillAthleteContext> = {}) => computeWeekProposal({
+    athlete: athlete({
+      history: history({ nextRace: { date: day(raceDay), title: 'מרוץ', distanceKm, priority: 'A', weeksOut: 0 } }),
+      blockedDates: [{ date: day(raceDay), reason: 'race' }],
+      ...extra,
+    }),
+    assignments: [],
+    weekStart: WEEK,
+    today: WEEK,
+    templates: [...LIBRARY, ...sharpeners],
+  }).suggestions.filter((item) => item.kind === 'quality');
+  const half = run(6, 21.1);
+  assert.equal(half.length, 1);
+  assert.equal(half[0].templateId, 'shp-HM');
+  assert.equal(half[0].date, day(3));
+  assert.match(half[0].why ?? '', /3/);
+  assert.equal(run(6, 10, { restDays: [3] })[0]?.date, day(2));
+  assert.equal(run(1, 5).length, 0); // the race is too early in the week
+  assert.deepEqual([sharpenerAnchor(5), sharpenerAnchor(10), sharpenerAnchor(21.1), sharpenerAnchor(42.2), sharpenerAnchor(null)], ['5K', '10K', 'HM', 'M', '10K']);
+  // A sharpener is never a regular ladder step.
+  assert.ok(pickOnLadder({ templates: [...LIBRARY, ...sharpeners], workoutType: 'intervals', recent: [], lighter: false })?.sharpener == null);
 });
 
 test('each quality pick says why, and the week has its why lines', () => {

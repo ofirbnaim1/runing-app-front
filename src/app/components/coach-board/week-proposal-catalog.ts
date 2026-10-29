@@ -1,6 +1,7 @@
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
-import { catalogCell, formMatrix, withDefaults, type CatalogCell } from '../planning/workout-catalog.ts';
-import { formsOfType } from '../planning/workout-catalog-forms.ts';
+import { a, catalogCell, formMatrix, withDefaults, type CatalogAnchor, type CatalogCell } from '../planning/workout-catalog.ts';
+import { catalogForm, formsOfType } from '../planning/workout-catalog-forms.ts';
+import { SHARPENER_FORM_ID } from '../planning/workout-catalog-quality.ts';
 import { normalizeWorkoutType, type OfferedWorkoutType } from '../planning/workout-code.ts';
 import { toProposalTemplates, type ProposalTemplate } from './week-proposal.ts';
 
@@ -31,7 +32,7 @@ export function catalogCandidates(): CatalogCandidate[] {
   const list: CatalogCandidate[] = [];
   TYPES.forEach((type) => {
     const steps = new Map<number, CatalogCell>();
-    formsOfType(type).forEach((form) => {
+    formsOfType(type).filter((form) => form.id !== SHARPENER_FORM_ID).forEach((form) => {
       const params = withDefaults(form);
       [catalogCell(form, params), ...formMatrix(form, params).flat()].forEach((cell) => {
         if (cell.cap || cell.mainKm <= 0 || cell.km <= 0) return;
@@ -49,6 +50,38 @@ export function catalogCandidates(): CatalogCandidate[] {
   });
   candidates = list;
   return list;
+}
+
+/** The race-week sharpener at each race pace (ח2): 3×1K, rest 90s. */
+const SHARPENER_PACES: CatalogAnchor[] = ['5K', '10K', 'HM', 'M'];
+
+let sharpeners: Array<CatalogCandidate & { sharpener: CatalogAnchor }> | null = null;
+
+export function sharpenerCandidates(): Array<CatalogCandidate & { sharpener: CatalogAnchor }> {
+  if (sharpeners) return sharpeners;
+  const form = catalogForm(SHARPENER_FORM_ID);
+  sharpeners = form
+    ? SHARPENER_PACES.map((anchor) => {
+      const cell = catalogCell(form, { pace: a(anchor) });
+      return { templateId: `${CATALOG_PICK_PREFIX}${cell.key}`, name: cell.code, code: cell.code, workoutType: form.type, steps: cell.steps, sharpener: anchor };
+    })
+    : [];
+  return sharpeners;
+}
+
+/**
+ * The race-week sharpeners for the pool: a Library workout with the same code stands in for the catalog one, so
+ * approving it again does not save a copy. Marked, so the regular ladders never climb them.
+ */
+export function withSharpeners(library: readonly ProposalTemplate[], catalog: readonly ProposalTemplate[], anchors: ReadonlyMap<string, string>): ProposalTemplate[] {
+  const byCode = new Map(library.map((item) => [item.code.trim(), item]));
+  const marked = catalog.flatMap((item) => {
+    const anchor = anchors.get(item.templateId);
+    if (!anchor) return [];
+    const saved = byCode.get(item.code.trim());
+    return [{ ...(saved ?? item), sharpener: anchor }];
+  });
+  return [...library, ...marked];
 }
 
 /**
@@ -79,5 +112,8 @@ export function proposalPool(
   library: Parameters<typeof toProposalTemplates>[0],
   pace: Parameters<typeof toProposalTemplates>[1],
 ): ProposalTemplate[] {
-  return withCatalog(toProposalTemplates(library, pace), toProposalTemplates(catalogCandidates(), pace));
+  const own = toProposalTemplates(library, pace);
+  const race = sharpenerCandidates();
+  const anchors = new Map(race.map((item) => [item.templateId, item.sharpener]));
+  return withSharpeners(withCatalog(own, toProposalTemplates(catalogCandidates(), pace)), toProposalTemplates(race, pace), anchors);
 }

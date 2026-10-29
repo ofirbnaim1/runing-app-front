@@ -125,6 +125,9 @@ function intervalSequence(id: string, title: string, sequence: number[], blurb: 
   };
 }
 
+/** The race-week sharpener's form (the week proposal places it, never as a regular ladder step). */
+export const SHARPENER_FORM_ID = 'int-sharpener';
+
 const INTERVALS: CatalogForm[] = [
   intervalByDistance(200, [6, 8, 10, 12, 16, 20], [30, 45, 60, 90], { reps: 12, rest: 60 }),
   intervalByDistance(300, [8, 10, 12, 15], [45, 60, 90], { reps: 10, rest: 60 }),
@@ -193,6 +196,20 @@ const INTERVALS: CatalogForm[] = [
       recovery(q.rest),
       ...(index < 3 ? [run(d(2000), 'T'), recovery(q.rest)] : []),
     ]).filter((step): step is WorkoutStep => step !== null),
+    cap: noCap,
+  },
+  {
+    // ח2: the race week's one short session, a few days out: race pace, nothing that tires.
+    id: SHARPENER_FORM_ID,
+    type: 'intervals',
+    group: 'd1000',
+    title: tk('Race-week sharpener'),
+    blurb: tk('A few reps at race pace, 2–4 days before the race'),
+    rows: repsAxis([2, 3, 4, 5]),
+    cols: paceAxis(['5K', '10K', 'HM', 'M']),
+    chips: [repDistance([1000, 400, 2000]), restAxis([s(60), s(90), s(120)])],
+    defaults: { reps: n(3), pace: a('10K'), rep: d(1000), rest: s(90) },
+    main: (q) => [reps(count(q), q.rep, pace(q), q.rest)],
     cap: noCap,
   },
 ];

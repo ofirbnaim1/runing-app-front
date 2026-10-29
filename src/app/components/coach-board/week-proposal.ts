@@ -39,6 +39,8 @@ export type ProposalTemplate = {
   km: number;
   /** Size of the main part (meters, or seconds as meters at 5:00/km): the ladder order. */
   mainVolume: number;
+  /** A race-week sharpener at this race pace (ח2): placed only in the race week, never a ladder step. */
+  sharpener?: string;
 };
 
 export type ProposalInput = AutofillInput & {
@@ -54,8 +56,10 @@ const TAPER_FACTOR = 0.75;
 const RACE_WEEK_FACTOR = 0.6;
 const LIGHT_FACTOR = 0.8;
 const LONG_MAX_SHARE = 0.35;
-/** No quality in the 3 days before a race. */
+/** No quality in the 3 days before a race (the race-week sharpener is the one exception, see SHARPENER_DAYS). */
 const RACE_CLEAR_DAYS = 3;
+/** The race-week sharpener: this many days before the race, the first free one. */
+const SHARPENER_DAYS = [3, 4, 2];
 /** Under this average a week holds one quality session at most. */
 const ONE_QUALITY_UNDER_KM = 25;
 const LADDER_UP_SCORE = 90;
@@ -176,7 +180,7 @@ type LadderInput = {
 /** One type's Library workouts from the smallest main part up: the ladder the proposal climbs. */
 export function ladderFor(templates: readonly ProposalTemplate[], workoutType: string): ProposalTemplate[] {
   return templates
-    .filter((template) => normalizeWorkoutType(template.workoutType) === workoutType && template.km > 0)
+    .filter((template) => !template.sharpener && normalizeWorkoutType(template.workoutType) === workoutType && template.km > 0)
     .sort((a, b) => a.mainVolume - b.mainVolume || a.km - b.km || a.templateId.localeCompare(b.templateId));
 }
 
@@ -242,6 +246,34 @@ export function qualityDates(input: {
     if (QUALITY_DAY_ORDER.includes(dayIndex(date)) && !blocked(date)) picked.push(date);
   }
   return picked.sort();
+}
+
+/** The race pace a sharpener runs at for a race of this length. */
+export function sharpenerAnchor(distanceKm: number | null | undefined): string {
+  if (!distanceKm) return '10K';
+  return distanceKm <= 6 ? '5K' : distanceKm <= 15 ? '10K' : distanceKm <= 30 ? 'HM' : 'M';
+}
+
+/**
+ * ח2: the race week's one short session at race pace, 3 (else 4, else 2) days before the race, on a free day
+ * away from the coach's own sessions. The 3-day quality rule does not apply: it is short and keeps the legs sharp.
+ */
+export function sharpenerPick(input: {
+  templates: readonly ProposalTemplate[];
+  raceDate: string;
+  distanceKm: number | null | undefined;
+  free: readonly string[];
+  hardDates: ReadonlySet<string>;
+}): { date: string; template: ProposalTemplate; daysBefore: number } | null {
+  const anchor = sharpenerAnchor(input.distanceKm);
+  const template = input.templates.find((item) => item.sharpener === anchor);
+  if (!template) return null;
+  for (const daysBefore of SHARPENER_DAYS) {
+    const date = addDays(input.raceDate, -daysBefore);
+    const near = [addDays(date, -1), date, addDays(date, 1)].filter((item) => item !== input.raceDate);
+    if (input.free.includes(date) && !near.some((item) => input.hardDates.has(item))) return { date, template, daysBefore };
+  }
+  return null;
 }
 
 function predictedLongDate(free: readonly string[], athlete: WeekAutofillAthleteContext): string | null {
@@ -428,6 +460,17 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
       if (!pick) break;
       used.add(normalizeWorkoutType(pick.template.workoutType));
       picks.push(toPick(date, pick.template, pick.why, false));
+    }
+    const raceDate = raceDates.find((date) => days.has(date)) ?? (history?.nextRace && days.has(sameDate(history.nextRace.date)) ? sameDate(history.nextRace.date) : null);
+    if (phase === 'race' && mode !== 'no_quality' && coachQuality.length === 0 && raceDate) {
+      const sharpener = sharpenerPick({
+        templates: input.templates,
+        raceDate,
+        distanceKm: history?.nextRace?.distanceKm,
+        free: free.filter((date) => date !== longDate),
+        hardDates: new Set(live.filter((item) => !isAutofillOrigin(item)).map((item) => sameDate(item.scheduledDate))),
+      });
+      if (sharpener) picks.push(toPick(sharpener.date, sharpener.template, t('Race week: a short sharpener {days} days before the race', { days: sharpener.daysBefore }), false));
     }
     if (wanted > 0 && picks.length < wanted) notes.push(t('Not enough free days or Library workouts for every quality session'));
   }

@@ -17,6 +17,7 @@ export const weekProposalHe: Dictionary = {
   'Like the 3-week average': 'כמו הממוצע של 3 השבועות האחרונים',
   '{percent}% more than the 3-week average': '{percent}% יותר מהממוצע של 3 השבועות האחרונים',
   '{percent}% less than the 3-week average': '{percent}% פחות מהממוצע של 3 השבועות האחרונים',
+  'Race week: a short sharpener {days} days before the race': 'שבוע המירוץ: חידוד קצר {days} ימים לפני המירוץ',
   'First time in 6 weeks: a low step': 'פעם ראשונה ב-6 שבועות: מדרגה נמוכה',
   'A step down: the last one was not run': 'מדרגה למטה: הקודם לא בוצע',
   'A step up: {score}% last time': 'מדרגה למעלה: {score}% בפעם הקודמת',
