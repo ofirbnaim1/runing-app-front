@@ -44,3 +44,26 @@ function WeekProposalSummary({ weekStart }: { weekStart: string }) {
     </Link>
   );
 }
+
+// Athletes tab (roster), from Thursday: one line that opens "שבוע מוצע".
+export function WeekProposalRow() {
+  const weekStart = proposalWeekStart(todayIsoDate());
+  return weekStart ? <WeekProposalLine weekStart={weekStart} /> : null;
+}
+
+function WeekProposalLine({ weekStart }: { weekStart: string }) {
+  const api = useWeekProposals(weekStart);
+  if (api.load.status !== 'ready' || api.proposals.length === 0) return null;
+  const { counts } = api;
+  return (
+    <Link to={WEEK_PROPOSAL_PATH} className="g-glass g-card flex min-w-0 items-center gap-2 text-g-text" data-section="week-proposal-row" style={{ paddingBlock: 10 }}>
+      <CalendarRange className="h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
+      <span className="g-small min-w-0 flex-1 truncate font-semibold">{t('Week proposal · {range}', { range: weekRangeText(weekStart) })}</span>
+      <span className="g-small g-num shrink-0 text-g-text-2">
+        {t('Ready {count}', { count: counts.ready })}
+        {counts.review > 0 ? <span className="g-wp-warn"> · {t('To review {count}', { count: counts.review })}</span> : null}
+      </span>
+      <CardChevron />
+    </Link>
+  );
+}

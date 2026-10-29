@@ -26,3 +26,8 @@ test('week proposal screen: approve, reject and restore go through the board aut
   assert.match(screen, /run\.kind === 'easy' \? <span className="g-caption g-muted">\{t\('No pace target'\)\}/);
   assert.match(screen, /function PreviewSheet/);
 });
+
+test('athletes tab: the roster shows the week proposal row', () => {
+  const athletes = read('./PlanningAthletes.tsx');
+  assert.match(athletes, /\{tab === 'roster' \? \([\s\S]*<WeekProposalRow \/>/);
+});
