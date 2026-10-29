@@ -12,6 +12,7 @@ import { useWeekProposals, type ProposalRow, type WeekProposalsApi } from '../co
 import { isAutofillOrigin, isLiveAssignment, weekDates, type AutofillSuggestion } from '../components/coach-board/week-autofill.ts';
 import { warningText } from '../components/coach-board/week-autofill-view.ts';
 import { PROPOSAL_MODES, PROPOSAL_MODE_LABELS, ladderFor } from '../components/coach-board/week-proposal.ts';
+import { isCatalogPick } from '../components/coach-board/week-proposal-catalog.ts';
 import { deltaText, proposalWeekStart, shortDate, statusLabel, statusTone, weekRangeText, type ProposalStatus, type StripCell } from '../components/coach-board/week-proposal-view.ts';
 import { describeBoardDay, todayIsoDate } from '../components/planning/assignment-board';
 import { shiftWeeks } from '../components/planning/schedule-weeks';
@@ -201,6 +202,7 @@ function DayRows({ api, row, onEdit }: { api: WeekProposalsApi; row: ProposalRow
                 {run.code ? <bdi dir="ltr" className="g-num g-small text-g-text-2 text-start">{run.code}</bdi> : null}
                 {run.kind === 'easy' ? <span className="g-caption g-muted">{t('No pace target')}</span> : null}
                 {run.why ? <span className="g-caption text-g-accent">↳ {run.why}</span> : null}
+                {isCatalogPick(run.templateId) ? <span className="g-caption g-muted">{t('From the catalog: saved to your Library on approval')}</span> : null}
               </span>
               <Km km={run.km} locked={run.locked} />
             </button>
@@ -344,13 +346,15 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
         <div className="flex min-w-0 flex-col gap-3">
           {run.kind === 'quality' ? (
             <>
-              <span className="g-small g-muted">{t('The {type} ladder in your Library', { type: workoutTypeLabel(type) || type })}</span>
+              <span className="g-small g-muted">{t('The {type} ladder: your Library and the catalog', { type: workoutTypeLabel(type) || type })}</span>
               <div className="g-wp-group">
                 {ladder.map((step) => (
                   <button key={step.templateId} type="button" className="g-wp-gr" aria-pressed={step.templateId === run.templateId}
                     onClick={() => api.autofill.editQuality(target.athleteId, target.date, { templateId: step.templateId })}>
                     <bdi dir="ltr" className="g-num g-small">{step.code || step.name}</bdi>
-                    <span className="g-num g-caption g-muted">{t('{km} km', { km: Math.round(step.km) })}</span>
+                    <span className="g-num g-caption g-muted">
+                      {isCatalogPick(step.templateId) ? `${t('Catalog')} · ` : ''}{t('{km} km', { km: Math.round(step.km) })}
+                    </span>
                   </button>
                 ))}
               </div>

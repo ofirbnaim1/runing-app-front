@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getPlanningAthletes, getWorkoutTemplates, listCoachAssignments } from '../../api/coach';
+import { getPlanningAthletes, getWorkoutTemplateFolders, getWorkoutTemplates, listCoachAssignments } from '../../api/coach';
 import { toApiError } from '../../api/client';
-import type { AssignedWorkout, Athlete, WorkoutTemplate } from '../../api/planning-contracts';
+import type { AssignedWorkout, Athlete, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { getPlanningSession } from '../../planning-session';
 import { todayIsoDate } from '../planning/assignment-board';
 import { shiftWeeks } from '../planning/schedule-weeks';
@@ -9,7 +9,8 @@ import { referencePace } from './assign-flow';
 import type { BoardToastState } from './BoardToast';
 import { useWeekAutofill } from './useWeekAutofill';
 import { addDays } from './week-autofill.ts';
-import { toProposalTemplates, type ProposalTemplate } from './week-proposal.ts';
+import type { ProposalTemplate } from './week-proposal.ts';
+import { proposalPool } from './week-proposal-catalog.ts';
 import {
   STATUS_ORDER,
   cellsKm,
@@ -55,6 +56,7 @@ export function useWeekProposals(weekStart: string) {
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
   const [assignments, setAssignments] = useState<AssignedWorkout[]>([]);
+  const [folders, setFolders] = useState<WorkoutTemplateFolder[]>([]);
   const [toast, setToast] = useState<BoardToastState | null>(null);
   const request = useRef(0);
   const previousWeek = shiftWeeks(weekStart, -1);
@@ -77,6 +79,8 @@ export function useWeekProposals(weekStart: string) {
       setTemplates(templateResponse.items ?? []);
       setAssignments(items);
       setLoad({ status: 'ready' });
+      // Folders only place a catalog pick saved on approve; without them it goes to its type folder.
+      getWorkoutTemplateFolders(clubId).then((response) => setFolders(response.items ?? [])).catch(() => {});
     } catch (error) {
       if (current === request.current) setLoad({ status: 'error', message: toApiError(error).message });
     }
@@ -100,7 +104,7 @@ export function useWeekProposals(weekStart: string) {
       if (cached) return cached;
       const athlete = byId.get(athleteId);
       const pace = athlete ? { anchors: athlete.paceAnchors, thresholdPaceSeconds: athlete.thresholdPaceSeconds } : reference;
-      const sized = toProposalTemplates(live, pace);
+      const sized = proposalPool(live, pace);
       cache.set(athleteId, sized);
       return sized;
     };
@@ -116,8 +120,9 @@ export function useWeekProposals(weekStart: string) {
     void loadAssignments().then(setAssignments).catch(() => { /* The screen keeps what it shows. */ });
   }, [loadAssignments]);
 
+  const onTemplatesCreated = useCallback((saved: WorkoutTemplate[]) => setTemplates((current) => [...current, ...saved]), []);
   const autofill = useWeekAutofill({
-    clubId, coachEmail, weekStart, today, rows, assignments, onAssignmentsChange, showToast, onReload, proposalTemplates,
+    clubId, coachEmail, weekStart, today, rows, assignments, onAssignmentsChange, showToast, onReload, proposalTemplates, folders, onTemplatesCreated,
   });
 
   const proposals = useMemo<ProposalRow[]>(() => {
