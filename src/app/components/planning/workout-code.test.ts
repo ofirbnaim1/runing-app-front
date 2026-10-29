@@ -286,6 +286,9 @@ test('a main part of several sets writes every set, pace and recovery (one rule 
   // A ladder of distances with one rest: (400-800-1.2K-800-400@5K+90s).
   const ladder = [400, 800, 1200, 800, 400].flatMap((value) => [paced(meters(value), 'vdot_5k'), seconds(90, 'recover')]);
   assert.match(generateWorkoutCode('intervals', ladder), /^INTV·\(400-800-1\.2K-800-400@5K\+90s\)·/);
+  // A ladder repeated, with a rest between the repetitions: 2×(30-60-90-60-30s@5K+↓)+3m.
+  const hill = [30, 60, 90, 60, 30].flatMap((value) => [paced(seconds(value), 'vdot_5k'), seconds(value, 'recover')]);
+  assert.match(generateWorkoutCode('hills', [repeat(2, [...hill, minutes(3, 'recover')])]), /^HILL·2×\(30-60-90-60-30s@5K\+↓\)\+3m·/);
   // Two sets with a rest between them: both sets and the 3′ show.
   const twoSets = [repeat(3, [paced(km(2), 'vdot_threshold'), seconds(90, 'recover')]), minutes(3, 'recover'), repeat(4, [paced(meters(400), 'vdot_5k'), minutes(1, 'recover')])];
   assert.match(generateWorkoutCode('tempo', twoSets), /^TMPO·3×\(2K@T\+90s\)\+3m›4×\(400@5K\+1m\)·/);

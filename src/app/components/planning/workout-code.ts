@@ -441,6 +441,18 @@ function sequenceBlock(steps: ReadonlyArray<WorkoutStep>, style: RecoveryStyle):
   return merged.map((part) => (part.count > 1 ? `${part.count}×(${part.text})` : part.text)).join('›');
 }
 
+/**
+ * One repetition that is itself a ladder or a chain of sets, with the rest between repetitions written after the
+ * brackets, the way a rest between sets is: 2×(30-60-90-60-30s@5K+↓)+3m. Null when the repetition is one set.
+ */
+function repetitionOfSets(measured: ReadonlyArray<WorkoutStep>, style: RecoveryStyle): string | null {
+  const inner = sequenceBlock(measured, style);
+  if (!inner) return null;
+  const last = measured[measured.length - 1];
+  const setRest = measured.length >= 2 && isRecovery(last) && isRecovery(measured[measured.length - 2]) ? `+${formatWork(last)}` : '';
+  return `${inner.startsWith('(') && inner.endsWith(')') ? inner : `(${inner})`}${setRest}`;
+}
+
 /** The longest code a workout can store. */
 const CODE_MAX_LENGTH = 80;
 
@@ -462,7 +474,7 @@ function findMainSet(steps: ReadonlyArray<WorkoutStep>, style: RecoveryStyle, ou
       const totals: Totals = { seconds: 0, meters: 0, timeLeaves: 0, distanceLeaves: 0 };
       addTotals(workLeaves, count, totals);
       // Every pace sits inside the brackets, right after its distance or time: 10×(800@M+60sW), never 10×(800+60sW)@M.
-      const work = formatRepetition(measured, style, true);
+      const work = repetitionOfSets(measured, style) ?? formatRepetition(measured, style, true);
       candidate = { set: { count, work }, weight: totals.seconds + totals.meters / 3 };
     }
     if (candidate && (!best || candidate.weight > best.weight)) best = candidate;
