@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
-import { AlertTriangle, ChevronDown, ChevronUp, ExternalLink, GripHorizontal, X } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronUp, ExternalLink, GripHorizontal, Pencil, X } from 'lucide-react';
 import { ltr, t, tn } from '../../i18n/i18n.ts';
 import type { WorkoutStep } from '../../api/planning-contracts';
 import { EMPTY_METRIC, formatDuration, formatPace, formatPlannedDistance } from '../../utils/formatters';
@@ -19,8 +19,8 @@ export type LensPlanTable = {
   kind: 'plan';
   key: string;
   title: string;
-  /** ✎ on this athlete's row: the same editor as in the assign flow, opened under the row. */
-  edit?: LensRowEdit;
+  /** One workout on the board that can still change: opens it in the block builder. */
+  builder?: () => void;
   /** "Tue 21.10 · 6 athletes"; the day, or "no day picked yet". */
   subtitle: string;
   columns: LensColumn[];
@@ -245,11 +245,10 @@ export function WeekBar({ row }: { row: LensRow }) {
   );
 }
 
-export type LensRowEdit = { athleteId: string; open: boolean; onToggle: () => void; content: ReactNode };
-
-/** The same table as the assign flow's athletes step: warm-up, strides, each main set and its rest, cool-down, total. */
+/** The same table as the assign flow's athletes step: warm-up, strides, each main set and its rest, cool-down, total.
+ * The board's lens and the phone's workout sheet both show it, with the same "Edit in the builder" under it. */
 export function PlanTable({ table }: { table: LensPlanTable }) {
-  const { groups, edit } = table;
+  const { groups, builder } = table;
   const multiGroup = groups.length > 1 || Boolean(groups[0]?.label);
   const sections: PartsTableSection[] = groups.map((group: LensGroup) => ({
     key: group.id || 'rest',
@@ -274,10 +273,19 @@ export function PlanTable({ table }: { table: LensPlanTable }) {
           {ltr(`${row.week.beforeKm} → ${row.week.afterKm}${row.week.targetKm != null ? `/${row.week.targetKm}` : ''}`)} {t('km')}
         </span>
       ) : null,
-      edit: edit && edit.athleteId === row.athleteId ? { open: edit.open, on: false, onToggle: edit.onToggle, content: edit.content } : undefined,
     })),
   }));
-  return <AssignPartsTable steps={table.steps} sections={sections} compact testIds={{ table: 'fit-lens-plan', edit: 'fit-lens-edit' }} />;
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <AssignPartsTable steps={table.steps} sections={sections} compact testIds={{ table: 'fit-lens-plan', edit: 'fit-lens-edit' }} />
+      {builder ? (
+        <button type="button" className="g-btn g-btn-sm gap-2 self-start" onClick={builder} data-testid="board-edit-builder">
+          <Pencil className="h-4 w-4" aria-hidden="true" />
+          {t('Edit in the builder')}
+        </button>
+      ) : null}
+    </div>
+  );
 }
 
 function ActualTable({ table }: { table: LensActualTable }) {

@@ -27,12 +27,21 @@ test('the cell builder starts from the cell, validates, and files the workout in
   assert.match(dialog, /<WorkoutBuilderDialog/);
 });
 
-test('✎ (assign step 2 and the board lens) has "Add a set"; only an added set can be removed', () => {
+test('✎ (assign step 2) has "Add a set"; only an added set can be removed', () => {
   const review = read('src/app/components/coach-board/AssignFlowReview.tsx');
   const editor = review.slice(review.indexOf('export function AdjustEditor'), review.indexOf('// ---- the parts table'));
   assert.match(editor, /editableShape\(withSets\(template\.steps, count\)\)/);
   assert.match(editor, /const canAdd = !stages && shape\.sets\.length > 0 && count < MAX_SETS/);
   assert.match(editor, /data-testid="assign-flow-editor-add-set"/);
   assert.match(editor, /index === count - 1 && index >= shape\.sets\.length/);
-  assert.match(board, /<AdjustEditor/);
+});
+
+test('the board lens and the phone sheet open a scheduled workout in the builder, through one table', () => {
+  assert.doesNotMatch(board, /<AdjustEditor/);
+  assert.match(board, /<AssignmentContentEditor/);
+  assert.match(board, /planTableFor=\{planTableFor\}/);
+  const lens = read('src/app/components/coach-board/BoardFitLens.tsx');
+  assert.match(lens, /data-testid="board-edit-builder"/);
+  const sheet = read('src/app/components/coach-board/MobileWeekBoard.tsx');
+  assert.match(sheet, /<PlanTable table=\{planTable\} \/>/);
 });
