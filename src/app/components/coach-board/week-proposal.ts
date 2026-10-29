@@ -1,0 +1,634 @@
+import type { WeekAutofillAthleteContext, WeekProposalHistory, WorkoutStep } from '../../api/planning-contracts.ts';
+import { t } from '../../i18n/i18n.ts';
+import { normalizeWorkoutType } from '../planning/workout-code.ts';
+import { estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate.ts';
+import {
+  addDays,
+  computeWeekAutofill,
+  dayIndex,
+  eligibleDates,
+  isAutofillOrigin,
+  isLiveAssignment,
+  longRunCapKm,
+  MIN_RUN_KM,
+  type AutofillAssignment,
+  type AutofillInput,
+  type AutofillResult,
+  type AthleteLocks,
+  type AutofillSuggestion,
+  type ProposalMode,
+  type QualityLock,
+} from './week-autofill.ts';
+
+// The week proposal (coach only): the autofill engine plus a phase, a volume from the athlete's own load,
+// a long run that grows slowly and quality sessions picked from the Library on a ladder. Rules only, no AI.
+// Pure and tested in week-proposal.test.ts.
+
+export const PROPOSAL_MODES: ProposalMode[] = ['normal', 'light', 'no_quality', 'break'];
+export const PROPOSAL_MODE_LABELS: Record<ProposalMode, string> = { normal: 'Normal week', light: 'Light week', no_quality: 'No quality', break: 'Break' };
+
+export type ProposalPhase = 'maintenance' | 'base' | 'build' | 'specific' | 'taper' | 'race';
+
+/** The slice of a Library workout the engine reads. */
+export type ProposalTemplate = {
+  templateId: string;
+  name: string;
+  code: string;
+  workoutType: string;
+  /** Estimated km of the whole workout. */
+  km: number;
+  /** Size of the main part (meters, or seconds as meters at 5:00/km): the ladder order. */
+  mainVolume: number;
+  /** A race-week sharpener at this race pace (ח2): placed only in the race week, never a ladder step. */
+  sharpener?: string;
+  /** A step of the run/walk ladder (ח4), from the most walking up: the run/walk athletes' weekly session. */
+  runwalkStep?: number;
+};
+
+export type ProposalInput = AutofillInput & {
+  templates: readonly ProposalTemplate[];
+  mode?: ProposalMode;
+};
+
+/** Weekly growth: 8% of the recent average, at most 5 km. */
+const GROWTH_SHARE = 0.08;
+const GROWTH_MAX_KM = 5;
+const DELOAD_FACTOR = 0.8;
+const TAPER_FACTOR = 0.75;
+const RACE_WEEK_FACTOR = 0.6;
+const LIGHT_FACTOR = 0.8;
+const LONG_MAX_SHARE = 0.35;
+/** No quality in the 3 days before a race (the race-week sharpener is the one exception, see SHARPENER_DAYS). */
+const RACE_CLEAR_DAYS = 3;
+/** The race-week sharpener: this many days before the race, the first free one. */
+const SHARPENER_DAYS = [3, 4, 2];
+/** Under this average a week holds one quality session at most. */
+const ONE_QUALITY_UNDER_KM = 25;
+const LADDER_UP_SCORE = 90;
+const LADDER_SAME_SCORE = 70;
+
+const QUALITY_TYPES = new Set(['tempo', 'intervals', 'repetitions', 'fartlek', 'progression', 'hills']);
+const RUNWALK = 'runwalk';
+/** Quality days in preference order: Tuesday, Thursday, Wednesday, Monday, Sunday, Friday. */
+const QUALITY_DAY_ORDER = [2, 4, 3, 1, 0, 5];
+
+type RaceClass = 'marathon' | 'half' | 'short';
+
+function raceClass(km: number | null | undefined): RaceClass {
+  if (km != null && km >= 40) return 'marathon';
+  if (km != null && km >= 20) return 'half';
+  return 'short';
+}
+
+/** Weeks of taper, specific and build before an A race (marathon 3/6/8, half 2/4/6, 10K and shorter 1/4/6). */
+const PHASE_WEEKS: Record<RaceClass, { taper: number; specific: number; build: number }> = {
+  marathon: { taper: 3, specific: 6, build: 8 },
+  half: { taper: 2, specific: 4, build: 6 },
+  short: { taper: 1, specific: 4, build: 6 },
+};
+
+export function proposalPhase(history: WeekProposalHistory | undefined): ProposalPhase {
+  const race = history?.nextRace;
+  if (!race) return 'maintenance';
+  if (race.weeksOut <= 0) return 'race';
+  const weeks = PHASE_WEEKS[raceClass(race.distanceKm)];
+  if (race.weeksOut <= weeks.taper) return 'taper';
+  if (race.weeksOut <= weeks.taper + weeks.specific) return 'specific';
+  if (race.weeksOut <= weeks.taper + weeks.specific + weeks.build) return 'build';
+  return 'base';
+}
+
+export function phaseLabel(phase: ProposalPhase): string {
+  switch (phase) {
+    case 'maintenance': return t('Maintenance');
+    case 'base': return t('Base');
+    case 'build': return t('Build');
+    case 'specific': return t('Specific');
+    case 'taper': return t('Taper');
+    default: return t('Race week');
+  }
+}
+
+function qualityTypesFor(phase: ProposalPhase, race: RaceClass): string[] {
+  switch (phase) {
+    case 'build': return ['intervals', 'tempo', 'hills'];
+    case 'specific': return race === 'short' ? ['intervals', 'tempo', 'repetitions'] : ['tempo', 'progression', 'intervals'];
+    case 'taper': return ['intervals', 'tempo'];
+    case 'race': return [];
+    default: return ['fartlek', 'tempo', 'hills', 'progression', 'intervals'];
+  }
+}
+
+function qualityCountFor(phase: ProposalPhase, averageKm: number | null): number {
+  const count = phase === 'build' || phase === 'specific' ? 2 : phase === 'race' ? 0 : 1;
+  return averageKm != null && averageKm < ONE_QUALITY_UNDER_KM ? Math.min(1, count) : count;
+}
+
+function average(values: readonly number[]): number | null {
+  const run = values.filter((value) => value > 0);
+  return run.length === 0 ? null : run.reduce((sum, value) => sum + value, 0) / run.length;
+}
+
+/** Three weeks in a row that did not drop: the fourth is a lighter one. */
+export function isDeloadWeek(recent: readonly number[]): boolean {
+  if (recent.length < 3 || recent.some((km) => km <= 0)) return false;
+  return recent[0] >= recent[1] && recent[1] >= recent[2];
+}
+
+/** The week's km: the recent average grown by 8% (at most 5 km), then the phase and mode factors, at most the coach's target. */
+export function proposalVolume(input: {
+  history: WeekProposalHistory | undefined;
+  targetKm: number | null;
+  phase: ProposalPhase;
+  mode: ProposalMode;
+}): { km: number | null; deload: boolean; averageKm: number | null } {
+  const recent = input.history?.recentWeeksKm ?? [];
+  const averageKm = average(recent);
+  const deload = isDeloadWeek(recent);
+  let km = averageKm == null ? input.targetKm : averageKm + Math.min(GROWTH_SHARE * averageKm, GROWTH_MAX_KM);
+  if (km == null) return { km: null, deload, averageKm };
+  if (deload) km *= DELOAD_FACTOR;
+  if (input.phase === 'taper') km *= TAPER_FACTOR;
+  if (input.phase === 'race') km *= RACE_WEEK_FACTOR;
+  if (input.mode === 'light') km *= LIGHT_FACTOR;
+  if (input.targetKm != null) km = Math.min(km, input.targetKm);
+  return { km: Math.round(km), deload, averageKm: averageKm == null ? null : Math.round(averageKm) };
+}
+
+/** The long run: 1 km above the last one (less on a light week), at most 35% of the week and its time cap. */
+export function proposalLongKm(input: {
+  lastLongKm: number | null | undefined;
+  volumeKm: number;
+  easySlowPaceSeconds: number | null | undefined;
+  lighter: boolean;
+}): number | undefined {
+  const last = input.lastLongKm;
+  if (last == null || last <= 0) return undefined;
+  const wanted = input.lighter ? last * DELOAD_FACTOR : last + 1;
+  const capped = Math.min(wanted, LONG_MAX_SHARE * input.volumeKm, longRunCapKm(input.easySlowPaceSeconds));
+  return Math.max(MIN_RUN_KM, Math.round(capped));
+}
+
+/**
+ * The next workout of a type: the ladder is that type's Library workouts by main-part size. After the last one of
+ * the type: 90%+ → one step up, 70–89% → the same step, under 70% or not run → one step down; none → the lower third.
+ */
+type LadderInput = {
+  templates: readonly ProposalTemplate[];
+  workoutType: string;
+  recent: WeekProposalHistory['recentQuality'];
+  lighter: boolean;
+  /** The athlete's level: where a first time starts, and how high a step up may go (one level above). */
+  level?: ProposalLevel;
+};
+
+// ח3: levels, worked out from the numbers, never tagged by hand.
+export type ProposalLevel = 'beginner' | 'intermediate' | 'advanced';
+const LEVELS: ProposalLevel[] = ['beginner', 'intermediate', 'advanced'];
+
+/** The most main-part work of a type in one session (km), after Daniels: I 10, R 8, T 15, HM 16, by feel 12. */
+const TYPE_VOLUME_KM: Record<string, number> = { intervals: 10, repetitions: 8, tempo: 15, progression: 16, fartlek: 12, hills: 8 };
+const BEGINNER_SHARE = 0.4;
+const INTERMEDIATE_SHARE = 0.75;
+/** Recent weekly average (km): under 25 a beginner, under 50 intermediate. */
+const BEGINNER_UNDER_KM = 25;
+const INTERMEDIATE_UNDER_KM = 50;
+
+/** A workout's level: its main part as a share of the most Daniels allows for its type in one session. */
+export function templateLevel(template: Pick<ProposalTemplate, 'workoutType' | 'mainVolume'>): ProposalLevel {
+  const limit = TYPE_VOLUME_KM[normalizeWorkoutType(template.workoutType)] ?? 12;
+  const share = template.mainVolume / (limit * 1000);
+  return share < BEGINNER_SHARE ? 'beginner' : share < INTERMEDIATE_SHARE ? 'intermediate' : 'advanced';
+}
+
+/** An athlete's level from their recent weekly average; no runs yet = beginner. */
+export function athleteLevel(averageKm: number | null | undefined): ProposalLevel {
+  if (averageKm == null || averageKm < BEGINNER_UNDER_KM) return 'beginner';
+  return averageKm < INTERMEDIATE_UNDER_KM ? 'intermediate' : 'advanced';
+}
+
+export function levelLabel(level: ProposalLevel): string {
+  return level === 'beginner' ? t('Beginner level') : level === 'intermediate' ? t('Intermediate level') : t('Advanced level');
+}
+
+/** One type's Library workouts from the smallest main part up: the ladder the proposal climbs. */
+export function ladderFor(templates: readonly ProposalTemplate[], workoutType: string): ProposalTemplate[] {
+  return templates
+    .filter((template) => !template.sharpener && normalizeWorkoutType(template.workoutType) === workoutType && template.km > 0)
+    .sort((a, b) => (a.runwalkStep ?? -1) - (b.runwalkStep ?? -1) || a.mainVolume - b.mainVolume || a.km - b.km || a.templateId.localeCompare(b.templateId));
+}
+
+function ladderPick(input: LadderInput): { template: ProposalTemplate; why: string } | null {
+  const ladder = ladderFor(input.templates, input.workoutType);
+  if (ladder.length === 0) return null;
+  const last = [...input.recent].reverse().find((item) => normalizeWorkoutType(item.workoutType) === input.workoutType);
+  const at = last?.sourceTemplateId ? ladder.findIndex((template) => template.templateId === last.sourceTemplateId) : -1;
+  const rank = (template: ProposalTemplate) => LEVELS.indexOf(templateLevel(template));
+  const own = input.level ? LEVELS.indexOf(input.level) : -1;
+  const atLevel = own >= 0 ? ladder.findIndex((template) => rank(template) >= own) : -1;
+  let index = atLevel >= 0 ? atLevel : Math.floor((ladder.length - 1) / 3);
+  let why = atLevel >= 0 && input.level
+    ? t('First time in 6 weeks: the first {level} step', { level: levelLabel(input.level) })
+    : t('First time in 6 weeks: a low step');
+  if (last && at >= 0) {
+    const score = last.executed ? last.score ?? LADDER_SAME_SCORE : 0;
+    const step = score >= LADDER_UP_SCORE ? 1 : score >= LADDER_SAME_SCORE ? 0 : -1;
+    index = at + step;
+    why = !last.executed
+      ? t('A step down: the last one was not run')
+      : step > 0
+        ? t('A step up: {score}% last time', { score: Math.round(score) })
+        : step === 0
+          ? t('Same step: {score}% last time', { score: Math.round(score) })
+          : t('A step down: {score}% last time', { score: Math.round(score) });
+    // A step up stays within one level above the athlete's.
+    if (step > 0 && own >= 0 && index < ladder.length && rank(ladder[index]) > own + 1) {
+      index = at;
+      why = t('Same step: the top for the {level} level', { level: levelLabel(input.level!) });
+    }
+  }
+  if (input.lighter) {
+    index -= 1;
+    why = `${why} · ${t('lighter week')}`;
+  }
+  return { template: ladder[Math.max(0, Math.min(ladder.length - 1, index))], why };
+}
+
+export function pickOnLadder(input: LadderInput): ProposalTemplate | null {
+  return ladderPick(input)?.template ?? null;
+}
+
+/** Types in rotation order, the least recently done first. */
+function rotate(types: readonly string[], recent: WeekProposalHistory['recentQuality']): string[] {
+  const lastSeen = (type: string) => {
+    for (let index = recent.length - 1; index >= 0; index -= 1) {
+      if (normalizeWorkoutType(recent[index].workoutType) === type) return index;
+    }
+    return -1;
+  };
+  return [...types].sort((a, b) => lastSeen(a) - lastSeen(b) || types.indexOf(a) - types.indexOf(b));
+}
+
+/** Free days for quality: not the long run's day or a day next to it, not next to another quality, not just before a race. */
+export function qualityDates(input: {
+  free: readonly string[];
+  longDate: string | null;
+  hardDates: ReadonlySet<string>;
+  raceDates: readonly string[];
+  count: number;
+}): string[] {
+  const picked: string[] = [];
+  const blocked = (date: string) => {
+    const near = [addDays(date, -1), date, addDays(date, 1)];
+    if (input.longDate && near.includes(input.longDate)) return true;
+    if (near.some((item) => input.hardDates.has(item) || picked.includes(item))) return true;
+    return input.raceDates.some((race) => date <= race && addDays(date, RACE_CLEAR_DAYS) >= race);
+  };
+  const ordered = [...input.free].sort((a, b) => QUALITY_DAY_ORDER.indexOf(dayIndex(a)) - QUALITY_DAY_ORDER.indexOf(dayIndex(b)) || a.localeCompare(b));
+  for (const date of ordered) {
+    if (picked.length >= input.count) break;
+    if (QUALITY_DAY_ORDER.includes(dayIndex(date)) && !blocked(date)) picked.push(date);
+  }
+  return picked.sort();
+}
+
+/** The race pace a sharpener runs at for a race of this length. */
+export function sharpenerAnchor(distanceKm: number | null | undefined): string {
+  if (!distanceKm) return '10K';
+  return distanceKm <= 6 ? '5K' : distanceKm <= 15 ? '10K' : distanceKm <= 30 ? 'HM' : 'M';
+}
+
+/**
+ * ח2: the race week's one short session at race pace, 3 (else 4, else 2) days before the race, on a free day
+ * away from the coach's own sessions. The 3-day quality rule does not apply: it is short and keeps the legs sharp.
+ */
+export function sharpenerPick(input: {
+  templates: readonly ProposalTemplate[];
+  raceDate: string;
+  distanceKm: number | null | undefined;
+  free: readonly string[];
+  hardDates: ReadonlySet<string>;
+}): { date: string; template: ProposalTemplate; daysBefore: number } | null {
+  const anchor = sharpenerAnchor(input.distanceKm);
+  const template = input.templates.find((item) => item.sharpener === anchor);
+  if (!template) return null;
+  for (const daysBefore of SHARPENER_DAYS) {
+    const date = addDays(input.raceDate, -daysBefore);
+    const near = [addDays(date, -1), date, addDays(date, 1)].filter((item) => item !== input.raceDate);
+    if (input.free.includes(date) && !near.some((item) => input.hardDates.has(item))) return { date, template, daysBefore };
+  }
+  return null;
+}
+
+/** A run/walk athlete: ran a run/walk workout the coach gave in the last 6 weeks. */
+export function isRunwalkAthlete(history: WeekProposalHistory | undefined): boolean {
+  return (history?.recentQuality ?? []).some((item) => normalizeWorkoutType(item.workoutType) === RUNWALK);
+}
+
+/**
+ * ח4: the run/walk athlete's weekly session, one step a week up an ordered ladder (more running each step).
+ * Run last week → the next step; not run, under 70% or a lighter week → the same step; none on the ladder → the first.
+ */
+export function runwalkPick(input: { templates: readonly ProposalTemplate[]; recent: WeekProposalHistory['recentQuality']; lighter: boolean }): { template: ProposalTemplate; why: string } | null {
+  const ladder = input.templates.filter((item) => item.runwalkStep != null).sort((a, b) => a.runwalkStep! - b.runwalkStep!);
+  if (ladder.length === 0) return null;
+  const last = [...input.recent].reverse().find((item) => normalizeWorkoutType(item.workoutType) === RUNWALK);
+  const at = last
+    ? ladder.findIndex((item) => item.templateId === last.sourceTemplateId || (item.code.trim() !== '' && item.code.trim() === (last.code ?? '').trim()))
+    : -1;
+  if (!last || at < 0) return { template: ladder[0], why: t('Run/walk ladder: the first step') };
+  const passed = last.executed && (last.score == null || last.score >= LADDER_SAME_SCORE);
+  if (!passed || input.lighter) {
+    return { template: ladder[at], why: !last.executed ? t('Run/walk ladder: the same step, the last one was not run') : t('Run/walk ladder: the same step') };
+  }
+  const next = Math.min(ladder.length - 1, at + 1);
+  return { template: ladder[next], why: next > at ? t('Run/walk ladder: one step up') : t('Run/walk ladder: the top step') };
+}
+
+function predictedLongDate(free: readonly string[], athlete: WeekAutofillAthleteContext): string | null {
+  const preferred = athlete.longRunDay === 5 ? 5 : 6;
+  const other = preferred === 6 ? 5 : 6;
+  return free.find((date) => dayIndex(date) === preferred) ?? free.find((date) => dayIndex(date) === other) ?? null;
+}
+
+function reasonText(input: { phase: ProposalPhase; history: WeekProposalHistory | undefined; volumeKm: number; averageKm: number | null; deload: boolean }): string {
+  const race = input.history?.nextRace;
+  const parts: string[] = [];
+  if (race && input.phase !== 'maintenance') {
+    parts.push(race.weeksOut <= 0
+      ? t('Race this week')
+      : t('{weeks} weeks to {race}', { weeks: race.weeksOut, race: race.title || t('the race') }));
+  }
+  parts.push(input.averageKm != null
+    ? t('{km} km (3-week average {avg})', { km: input.volumeKm, avg: input.averageKm })
+    : t('{km} km', { km: input.volumeKm }));
+  if (input.deload) parts.push(t('Lighter week after 3 building weeks'));
+  return parts.join(' · ');
+}
+
+function whyLinesFor(input: {
+  phase: ProposalPhase;
+  history: WeekProposalHistory | undefined;
+  volumeKm: number;
+  averageKm: number | null;
+  deload: boolean;
+  longKm: number | undefined;
+  qualityCount: number;
+  mode: ProposalMode;
+  runwalk?: boolean;
+}): string[] {
+  const lines: string[] = [];
+  const race = input.history?.nextRace;
+  lines.push(race && input.phase !== 'maintenance'
+    ? (race.weeksOut <= 0
+      ? t('{phase}: the race is this week', { phase: phaseLabel(input.phase) })
+      : t('{phase}: {weeks} weeks to {race}', { phase: phaseLabel(input.phase), weeks: race.weeksOut, race: race.title || t('the race') }))
+    : t('{phase}: no race ahead', { phase: phaseLabel(input.phase) }));
+  if (input.runwalk) {
+    lines.push(t('Run/walk athlete: only the run/walk session, no easy runs around it'));
+    return lines;
+  }
+  lines.push(input.averageKm != null
+    ? t('{km} km: the last 3 weeks averaged {avg} km', { km: input.volumeKm, avg: input.averageKm })
+    : t('{km} km: your weekly target', { km: input.volumeKm }));
+  if (input.deload) lines.push(t('Lighter week after 3 building weeks'));
+  if (input.mode === 'light') lines.push(t('You chose a light week'));
+  const lastLong = input.history?.lastLongKm;
+  if (input.longKm != null && lastLong != null && lastLong > 0) {
+    lines.push(t('Long run {km} km: the last one was {last} km', { km: input.longKm, last: Math.round(lastLong) }));
+  }
+  lines.push(input.mode === 'no_quality'
+    ? t('No quality this week, as you chose')
+    : input.qualityCount === 1
+      ? t('One quality session')
+      : t('{count} quality sessions', { count: input.qualityCount }));
+  return lines;
+}
+
+/** The current quality sessions as locks: the coach's earlier changes, or the proposal frozen as shown. */
+export function frozenQuality(locks: AthleteLocks | undefined, shown: readonly AutofillSuggestion[]): QualityLock[] {
+  if (locks?.quality) return locks.quality;
+  return shown
+    .filter((item) => item.kind === 'quality' && item.templateId)
+    .map((item) => ({ date: item.date, templateId: item.templateId!, locked: false, why: item.why }));
+}
+
+/**
+ * Changing one quality session (another Library workout, another day, or null to delete it): the others stay as
+ * they are and the easy runs rebalance around them. A deleted day stays empty.
+ */
+export function editQualityLock(
+  locks: AthleteLocks,
+  shown: readonly AutofillSuggestion[],
+  fromDate: string,
+  change: { date?: string; templateId?: string } | null,
+): AthleteLocks {
+  const current = frozenQuality(locks, shown);
+  const own = current.find((item) => item.date === fromDate);
+  if (!own) return locks;
+  const rest = current.filter((item) => item !== own);
+  if (change == null) {
+    return { ...locks, quality: rest, skipDates: locks.skipDates.includes(fromDate) ? locks.skipDates : [...locks.skipDates, fromDate] };
+  }
+  const date = change.date ?? fromDate;
+  return {
+    ...locks,
+    runs: locks.runs.filter((run) => run.date !== date),
+    skipDates: locks.skipDates.filter((item) => item !== date),
+    quality: [...rest.filter((item) => item.date !== date), { date, templateId: change.templateId ?? own.templateId, locked: true }]
+      .sort((a, b) => a.date.localeCompare(b.date)),
+  };
+}
+
+function toPick(date: string, template: ProposalTemplate, why: string | undefined, locked: boolean): AutofillSuggestion {
+  return {
+    id: `sg:${date}:quality:single`,
+    date,
+    km: Math.max(1, Math.round(template.km)),
+    kind: 'quality',
+    slot: 'single',
+    target: { mode: 'none' },
+    locked,
+    code: template.code || template.name,
+    workoutType: normalizeWorkoutType(template.workoutType) || template.workoutType,
+    templateId: template.templateId,
+    name: template.name,
+    why,
+  };
+}
+
+const sameDate = (value: string) => (value || '').slice(0, 10);
+
+/**
+ * The proposed week: quality sessions on free days by the layout rules, the long run from the last one, and the
+ * autofill's easy runs for the rest of the volume. A "break" week proposes nothing.
+ */
+export function computeWeekProposal(input: ProposalInput): AutofillResult {
+  const { athlete, assignments, weekStart, today } = input;
+  const mode = input.mode ?? 'normal';
+  const history = athlete.history;
+  const phase = proposalPhase(history);
+  const volume = proposalVolume({ history, targetKm: athlete.targetKm != null && athlete.targetKm > 0 ? athlete.targetKm : null, phase, mode });
+  const review: string[] = [];
+  const notes: string[] = [];
+  if ((history?.painDates.length ?? 0) > 0) review.push(t('Reported pain in the last 10 days'));
+  if (!history || (average(history.recentWeeksKm) == null && history.lastLongKm == null)) review.push(t('No runs in the last 3 weeks'));
+
+  const plain = computeWeekAutofill(input);
+  if (volume.km == null) {
+    const reason = t('No weekly target and no recent runs');
+    return { ...plain, proposal: { phase: phaseLabel(phase), reason, mode, volumeKm: 0, review, notes, whyLines: [reason] } };
+  }
+  const info = (longKm?: number, qualityCount = 0) => ({
+    phase: phaseLabel(phase),
+    reason: reasonText({ phase, history, volumeKm: volume.km!, averageKm: volume.averageKm, deload: volume.deload }),
+    mode,
+    volumeKm: mode === 'break' ? 0 : volume.km!,
+    review,
+    notes,
+    whyLines: mode === 'break'
+      ? [t('A break week: nothing is proposed')]
+      : whyLinesFor({ phase, history, volumeKm: volume.km!, averageKm: volume.averageKm, deload: volume.deload, longKm, qualityCount, mode }),
+  });
+  if (mode === 'break') {
+    return { ...plain, targetKm: plain.targetKm, status: 'no_gap', suggestions: [], suggestedKm: 0, gapKm: 0, extension: null, proposal: info() };
+  }
+
+  const days = new Set(Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)));
+  const live = assignments.filter((item) => isLiveAssignment(item) && days.has(sameDate(item.scheduledDate)));
+  const coachQuality = live.filter((item) => !isAutofillOrigin(item) && (QUALITY_TYPES.has(normalizeWorkoutType(item.workoutType)) || normalizeWorkoutType(item.workoutType) === RUNWALK));
+  const rejected = new Set(input.rejectedDates ?? []);
+  const skip = new Set(input.locks?.skipDates ?? []);
+  const free = eligibleDates({ athlete, assignments, weekStart, today, ignore: new Set(input.removableIds ? Array.from(input.removableIds) : []) })
+    .filter((date) => !rejected.has(date) && !skip.has(date) && !(input.locks?.runs ?? []).some((run) => run.date === date));
+  const longDate = live.some((item) => (item.workoutType ?? '').toLowerCase() === 'long') ? null : predictedLongDate(free, athlete);
+  const raceDates = (athlete.blockedDates ?? []).filter((item) => item.reason === 'race').map((item) => sameDate(item.date));
+  const lighter = volume.deload || phase === 'taper' || mode === 'light' || review.length > 0;
+
+  // A run/walk athlete gets one run/walk session a week instead of quality.
+  const runwalk = isRunwalkAthlete(history);
+  const wanted = mode === 'no_quality' ? 0 : Math.max(0, (runwalk ? (phase === 'race' ? 0 : 1) : qualityCountFor(phase, volume.averageKm)) - coachQuality.length);
+  const picks: AutofillSuggestion[] = [];
+  const lockedQuality = mode === 'no_quality' ? undefined : input.locks?.quality;
+  if (lockedQuality) {
+    // The coach changed a quality session: exactly these stay, as kept or changed.
+    const byId = new Map(input.templates.map((template) => [template.templateId, template]));
+    for (const item of lockedQuality) {
+      const template = byId.get(item.templateId);
+      if (template && days.has(item.date)) picks.push(toPick(item.date, template, item.locked ? t('Your choice') : item.why, item.locked));
+    }
+  } else {
+    const dates = qualityDates({
+      free: free.filter((date) => date !== longDate),
+      longDate,
+      hardDates: new Set(live.filter((item) => !isAutofillOrigin(item)).map((item) => sameDate(item.scheduledDate))),
+      raceDates,
+      count: wanted,
+    });
+    const recent = history?.recentQuality ?? [];
+    const types = rotate(qualityTypesFor(phase, raceClass(history?.nextRace?.distanceKm)), recent);
+    const used = new Set<string>();
+    for (const date of dates) {
+      const pick = runwalk ? runwalkPick({ templates: input.templates, recent, lighter }) : types
+        .filter((type) => !used.has(type))
+        .map((type) => ladderPick({ templates: input.templates, workoutType: type, recent, lighter, level: athleteLevel(volume.averageKm) }))
+        .find((item) => item != null);
+      if (!pick) break;
+      used.add(normalizeWorkoutType(pick.template.workoutType));
+      picks.push(toPick(date, pick.template, pick.why, false));
+    }
+    const raceDate = raceDates.find((date) => days.has(date)) ?? (history?.nextRace && days.has(sameDate(history.nextRace.date)) ? sameDate(history.nextRace.date) : null);
+    if (phase === 'race' && !runwalk && mode !== 'no_quality' && coachQuality.length === 0 && raceDate) {
+      const sharpener = sharpenerPick({
+        templates: input.templates,
+        raceDate,
+        distanceKm: history?.nextRace?.distanceKm,
+        free: free.filter((date) => date !== longDate),
+        hardDates: new Set(live.filter((item) => !isAutofillOrigin(item)).map((item) => sameDate(item.scheduledDate))),
+      });
+      if (sharpener) picks.push(toPick(sharpener.date, sharpener.template, t('Race week: a short sharpener {days} days before the race', { days: sharpener.daysBefore }), false));
+    }
+    if (wanted > 0 && picks.length < wanted) notes.push(t('Not enough free days or Library workouts for every quality session'));
+  }
+
+  // A run/walk athlete gets the run/walk session only: no easy or long runs around it.
+  if (runwalk) {
+    const pickedKm = Math.round(picks.reduce((sum, pick) => sum + pick.km, 0) * 10) / 10;
+    const runwalkInfo = info(undefined, picks.length + coachQuality.length);
+    return {
+      ...plain,
+      targetKm: plain.targetKm ?? volume.km,
+      status: picks.length > 0 ? 'ok' : 'no_gap',
+      suggestions: picks,
+      suggestedKm: pickedKm,
+      gapKm: 0,
+      unbalanced: false,
+      extension: null,
+      proposal: {
+        ...runwalkInfo,
+        volumeKm: pickedKm,
+        whyLines: whyLinesFor({ phase, history, volumeKm: pickedKm, averageKm: volume.averageKm, deload: volume.deload, longKm: undefined, qualityCount: picks.length + coachQuality.length, mode, runwalk: true }),
+      },
+    };
+  }
+
+  // The picks count as planned sessions: the easy runs fill the rest of the volume around them.
+  const asAssignments: AutofillAssignment[] = picks.map((pick) => ({
+    assignedWorkoutId: `proposal:${pick.date}`,
+    scheduledDate: pick.date,
+    status: 'assigned',
+    workoutType: pick.workoutType,
+    code: pick.code,
+    estimatedDistanceMeters: pick.km * 1000,
+  }));
+  const longKm = proposalLongKm({ lastLongKm: history?.lastLongKm, volumeKm: volume.km, easySlowPaceSeconds: athlete.easyTarget.easySlowPaceSeconds, lighter });
+  const result = computeWeekAutofill({
+    ...input,
+    athlete: { ...athlete, targetKm: volume.km },
+    assignments: [...assignments, ...asAssignments],
+    longKm,
+  });
+  const suggestions = [...result.suggestions, ...picks].sort((a, b) => a.date.localeCompare(b.date));
+  const pickedKm = picks.reduce((sum, pick) => sum + pick.km, 0);
+  return {
+    ...result,
+    // The coach's own target stays the target on the board; the proposal's volume is in `proposal`.
+    targetKm: plain.targetKm ?? volume.km,
+    plannedQualityKm: Math.round((result.plannedQualityKm - pickedKm) * 10) / 10,
+    qualityCount: result.qualityCount - picks.length,
+    status: suggestions.length > 0 ? 'ok' : result.status,
+    suggestions,
+    suggestedKm: result.suggestedKm + pickedKm,
+    proposal: info(result.suggestions.find((item) => item.kind === 'long')?.km ?? longKm, picks.length + coachQuality.length),
+  };
+}
+
+/** Ready to approve with the others: has something to approve and nothing to look at first. */
+export function isProposalReady(result: AutofillResult | undefined): boolean {
+  return Boolean(result?.proposal && result.proposal.review.length === 0 && result.suggestions.length > 0);
+}
+
+/** Library workouts as the engine reads them, sized for one athlete's paces (time-only parts at 5:00/km). */
+export function toProposalTemplates(
+  templates: ReadonlyArray<{ templateId: string; name: string; code?: string | null; workoutType?: string | null; steps?: ReadonlyArray<WorkoutStep> | null }>,
+  pace: AthletePaceContext,
+): ProposalTemplate[] {
+  return templates
+    .filter((template) => QUALITY_TYPES.has(normalizeWorkoutType(template.workoutType ?? '')) || normalizeWorkoutType(template.workoutType ?? '') === RUNWALK)
+    .map((template) => {
+      const estimate = estimateWorkoutForAthlete(template.steps ?? [], pace);
+      const main = estimate.parts.main;
+      const asMeters = (part: { meters: number; seconds: number } | null) => (part ? part.meters || (part.seconds * 1000) / 300 : 0);
+      const seconds = estimate.seconds ?? 0;
+      const km = (estimate.meters ?? 0) > 0 ? (estimate.meters ?? 0) / 1000 : seconds / 300;
+      return {
+        templateId: template.templateId,
+        name: template.name,
+        code: template.code ?? '',
+        workoutType: normalizeWorkoutType(template.workoutType ?? ''),
+        km: Math.round(km * 10) / 10,
+        mainVolume: Math.round(asMeters(main)),
+      };
+    })
+    .filter((template) => template.km > 0);
+}

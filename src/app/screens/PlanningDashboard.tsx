@@ -8,6 +8,7 @@ import { toApiError } from '../api/client';
 import type { CoachDashboardResponse } from '../api/planning-contracts';
 import { CoachTodayInbox } from '../components/coach/CoachTodayInbox';
 import { RaceGoalSuggestions } from '../components/coach/race-forecast/RaceGoalSuggestions';
+import { WeekProposalCard } from '../components/coach-board/WeekProposalCard';
 import { DayReportPanel } from '../components/coach/DayReportPanel';
 import { CoachQuickActions } from '../components/coach/morning/CoachQuickActions';
 import { TeamWeekCard } from '../components/coach/morning/TeamWeekCard';
@@ -170,6 +171,7 @@ export function PlanningDashboard() {
       ) : (
         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 sm:items-start xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <div className="flex min-w-0 flex-col gap-3">
+            <WeekProposalCard />
             <RaceGoalSuggestions />
             {dashboard.status === 'loading' ? (
               <GlassLoadingState label={t('Loading team overview...')} />

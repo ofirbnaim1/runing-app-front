@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toApiError } from '../../api/client';
-import { applyWeekAutofill, cancelAssignmentBatch, getWeekAutofillContext, saveWeekAutofillSettings, updateAssignmentContent } from '../../api/coach';
+import { applyWeekAutofill, assignWorkoutTemplate, cancelAssignment, cancelAssignmentBatch, createWorkoutTemplate, getWeekAutofillContext, saveWeekAutofillSettings, updateAssignmentContent } from '../../api/coach';
 import type {
   AssignedWorkout,
   WeekAutofillAthleteContext,
   WeekAutofillBlockedDate,
   WeekAutofillContextResponse,
   WeekAutofillSettingsItem,
+  WorkoutTemplate,
+  WorkoutTemplateFolder,
 } from '../../api/planning-contracts';
 import { t, tn } from '../../i18n/i18n.ts';
 import { replaceAssignment as mergeAssignment } from '../planning/assignment-edit';
@@ -31,8 +33,13 @@ import {
   type AthleteLocks,
   type AutofillResult,
   type AutofillSuggestion,
+  type ProposalMode,
   type SuggestionEdit,
 } from './week-autofill.ts';
+import { computeWeekProposal, editQualityLock, type ProposalTemplate } from './week-proposal.ts';
+import { catalogCandidates, isCatalogPick, runwalkCandidates, sharpenerCandidates } from './week-proposal-catalog.ts';
+import { typeFolderId } from './assign-families';
+import { toPlanSteps } from '../planning/workout-builder-state';
 
 // The board's week autofill state: the context (A) of the shown week, the coach's edits (locks), the
 // live engine result per athlete, and the actions (target, rest day, approve, undo). Suggestions are
@@ -79,6 +86,12 @@ export type UseWeekAutofillOptions = {
   onReload: () => void;
   /** The board's calendar events: a race edited on the board (goal time, distance) shows in its plan at once. */
   events?: readonly CalendarEvent[];
+  /** The Library sized for one athlete: with it (and a backend that sends history) the week proposal builds the week. */
+  proposalTemplates?: (athleteId: string) => readonly ProposalTemplate[];
+  /** The Library folders: a catalog pick is saved in its type folder on approve. */
+  folders?: readonly WorkoutTemplateFolder[];
+  /** Catalog picks the approve saved to the Library. */
+  onTemplatesCreated?: (templates: WorkoutTemplate[]) => void;
 };
 
 /** The context's race details, overlaid with the board's live race events (matched by event id). */
@@ -108,7 +121,7 @@ function raceSignature(events: readonly CalendarEvent[] | undefined): string {
     .join('|');
 }
 
-export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, assignments, onAssignmentsChange, showToast, onReload, events }: UseWeekAutofillOptions) {
+export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, assignments, onAssignmentsChange, showToast, onReload, events, proposalTemplates, folders, onTemplatesCreated }: UseWeekAutofillOptions) {
   const [show, setShowState] = useState(readShowSuggestions);
   const [context, setContext] = useState<WeekAutofillContextResponse | null>(null);
   const [contextError, setContextError] = useState('');
@@ -116,6 +129,8 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
   const [rebalance, setRebalance] = useState<Record<string, string[]>>({});
   const [hidden, setHidden] = useState(false);
   const [busyIds, setBusyIds] = useState<string[]>([]);
+  // The week proposal's mode per athlete (normal / light / no quality / break); a new week starts at normal.
+  const [modes, setModes] = useState<Record<string, ProposalMode>>({});
   const request = useRef(0);
   const owner = useMemo(() => ({ clubId, coachEmail }), [clubId, coachEmail]);
 
@@ -183,7 +198,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
       if (!athlete) return;
       const mine = assignments.filter((item) => item.athleteId === row.athleteId);
       const rejection = rejectionOf(athlete);
-      const result = computeWeekAutofill({
+      const input = {
         athlete,
         assignments: mine,
         weekStart,
@@ -191,7 +206,10 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
         locks: locks[row.athleteId],
         removableIds: rebalance[row.athleteId],
         rejectedDates: rejection.dates,
-      });
+      };
+      const result = proposalTemplates && athlete.history
+        ? computeWeekProposal({ ...input, templates: proposalTemplates(row.athleteId), mode: modes[row.athleteId] })
+        : computeWeekAutofill(input);
       // A rejected week suggests nothing (no ghosts, no extension) until the coach restores it; its races still count.
       map.set(row.athleteId, rejection.all
         ? {
@@ -208,7 +226,15 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
         : result);
     });
     return map;
-  }, [assignments, contextByAthlete, effectiveToday, locks, rebalance, rows, weekStart]);
+  }, [assignments, contextByAthlete, effectiveToday, locks, modes, proposalTemplates, rebalance, rows, weekStart]);
+
+  useEffect(() => setModes({}), [weekStart]);
+
+  // A new mode is a new proposal: the athlete's edits go with the old one.
+  const setMode = useCallback((athleteId: string, mode: ProposalMode) => {
+    setModes((current) => ({ ...current, [athleteId]: mode }));
+    setLocks((current) => ({ ...current, [athleteId]: EMPTY_LOCKS }));
+  }, []);
 
   /** Ghost chips by board cell. Empty while suggestions are hidden. */
   const ghosts = useMemo(() => {
@@ -395,9 +421,23 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     });
     const occupied = result.suggestions.some((item) => item.date === toDate);
     if (!free.includes(toDate) || occupied) return false;
-    setLocks((current) => ({ ...current, [athleteId]: moveSuggestionDay(current[athleteId] ?? EMPTY_LOCKS, result.suggestions, fromDate, toDate) }));
+    // A quality session keeps its Library workout when it moves.
+    const pick = result.suggestions.some((item) => item.date === fromDate && item.kind === 'quality' && item.templateId);
+    setLocks((current) => ({
+      ...current,
+      [athleteId]: pick
+        ? editQualityLock(current[athleteId] ?? EMPTY_LOCKS, result.suggestions, fromDate, { date: toDate })
+        : moveSuggestionDay(current[athleteId] ?? EMPTY_LOCKS, result.suggestions, fromDate, toDate),
+    }));
     return true;
   }, [assignments, contextByAthlete, effectiveToday, rebalance, results, weekStart]);
+
+  /** The week proposal's edit sheet: another Library workout or day for a quality session, or null to delete it. */
+  const editQuality = useCallback((athleteId: string, fromDate: string, change: { date?: string; templateId?: string } | null) => {
+    const result = results.get(athleteId);
+    if (!result) return;
+    setLocks((current) => ({ ...current, [athleteId]: editQualityLock(current[athleteId] ?? EMPTY_LOCKS, result.suggestions, fromDate, change) }));
+  }, [results]);
 
   /** The days an edited suggestion can move to: free days without another suggestion, plus its own day. */
   const moveTargets = useCallback((athleteId: string, ownDate: string): string[] => {
@@ -482,21 +522,65 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
       let batchId: string | null = null;
       let createdCount = 0;
       let createdIds: string[] = [];
+      let pickedIds: string[] = [];
+      let pickFailed = false;
       if (included.length > 0) {
-        const response = await applyWeekAutofill({
-          ...owner,
-          weekStart,
-          replaceAssignmentIds: replaceAssignmentIds.length > 0 ? replaceAssignmentIds : undefined,
-          athletes: included.map((item) => ({ athleteId: item.athleteId, runs: [...item.suggestions.map(toApplyRun), ...raceRuns(item)] })),
-        });
-        const created = response.items ?? [];
-        onAssignmentsChange((current) => {
-          const known = new Set(current.map((item) => item.assignedWorkoutId));
-          return [...current.filter((item) => !replaceAssignmentIds.includes(item.assignedWorkoutId)), ...created.filter((item) => !known.has(item.assignedWorkoutId))];
-        });
-        batchId = response.assignmentBatchId ?? null;
-        createdCount = response.createdCount;
-        createdIds = created.map((item) => item.assignedWorkoutId);
+        // Quality picks are Library workouts: each is assigned from its template (sent like any board assign).
+        const isPick = (item: AutofillSuggestion) => item.kind === 'quality' && Boolean(item.templateId);
+        const apply = included
+          .map((item) => ({ athleteId: item.athleteId, runs: [...item.suggestions.filter((run) => !isPick(run)).map(toApplyRun), ...raceRuns(item)] }))
+          .filter((item) => item.runs.length > 0);
+        if (apply.length > 0 || replaceAssignmentIds.length > 0) {
+          const response = await applyWeekAutofill({
+            ...owner,
+            weekStart,
+            replaceAssignmentIds: replaceAssignmentIds.length > 0 ? replaceAssignmentIds : undefined,
+            athletes: apply,
+          });
+          const created = response.items ?? [];
+          onAssignmentsChange((current) => {
+            const known = new Set(current.map((item) => item.assignedWorkoutId));
+            return [...current.filter((item) => !replaceAssignmentIds.includes(item.assignedWorkoutId)), ...created.filter((item) => !known.has(item.assignedWorkoutId))];
+          });
+          batchId = response.assignmentBatchId ?? null;
+          createdCount = response.createdCount;
+          createdIds = created.map((item) => item.assignedWorkoutId);
+        }
+        const picks = included.flatMap((item) => item.suggestions.filter(isPick).map((run) => ({ athleteId: item.athleteId, run })));
+        // ה7: a catalog pick is saved to the Library first (once, however many athletes got it), then assigned.
+        const saving = new Map<string, Promise<WorkoutTemplate>>();
+        const templateOf = (templateId: string): Promise<string> => {
+          if (!isCatalogPick(templateId)) return Promise.resolve(templateId);
+          const candidate = [...catalogCandidates(), ...sharpenerCandidates(), ...runwalkCandidates()].find((item) => item.templateId === templateId);
+          if (!candidate) return Promise.reject(new Error(templateId));
+          const known = saving.get(templateId) ?? createWorkoutTemplate({
+            ...owner,
+            clientRequestId: crypto.randomUUID(),
+            name: candidate.name,
+            code: candidate.code,
+            notes: '',
+            workoutType: candidate.workoutType as WorkoutTemplate['workoutType'],
+            folderId: typeFolderId(folders ?? [], candidate.workoutType),
+            steps: toPlanSteps(candidate.steps),
+          });
+          saving.set(templateId, known);
+          return known.then((saved) => saved.templateId);
+        };
+        const settled = await Promise.allSettled(picks.map(({ athleteId, run }) => templateOf(run.templateId!)
+          .then((templateId) => assignWorkoutTemplate(templateId, { ...owner, scheduledDate: run.date, athleteId }))));
+        const saved = await Promise.allSettled([...saving.values()]);
+        const created = saved.flatMap((item) => (item.status === 'fulfilled' ? [item.value] : []));
+        if (created.length > 0) onTemplatesCreated?.(created);
+        const assigned = settled.flatMap((item) => (item.status === 'fulfilled' ? item.value.items ?? [] : []));
+        if (assigned.length > 0) {
+          onAssignmentsChange((current) => {
+            const known = new Set(current.map((item) => item.assignedWorkoutId));
+            return [...current, ...assigned.filter((item) => !known.has(item.assignedWorkoutId))];
+          });
+        }
+        pickedIds = assigned.map((item) => item.assignedWorkoutId);
+        createdCount += assigned.length;
+        if (settled.some((item) => item.status === 'rejected')) pickFailed = true;
       }
 
       const extended: AssignedWorkout[] = [];
@@ -519,14 +603,24 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
         parts.push(t('{count} runs were extended.', { count: extended.length }));
       }
       if (watchFailed) parts.push(t('The watch was not updated, try sending again.'));
-      const canUndo = Boolean(batchId) || extended.length > 0;
+      if (pickFailed) parts.push(t('Some quality sessions were not scheduled, try again.'));
+      const canUndo = Boolean(batchId) || extended.length > 0 || pickedIds.length > 0;
       showToast({
         message: parts.join(' '),
-        tone: watchFailed ? 'error' : 'success',
+        tone: watchFailed || pickFailed ? 'error' : 'success',
         onUndo: canUndo
           ? () => {
             void (async () => {
               try {
+                if (pickedIds.length > 0) {
+                  await Promise.all(pickedIds.map((id) => cancelAssignment(id, owner)));
+                  onAssignmentsChange((current) => current.filter((item) => !pickedIds.includes(item.assignedWorkoutId)));
+                  if (!batchId) {
+                    showToast({ message: t('The approved runs were removed.'), tone: 'success' });
+                    onReload();
+                    void loadContext();
+                  }
+                }
                 if (batchId) await undoApproval(batchId, createdIds);
                 if (extended.length > 0) {
                   await restoreRuns(extended);
@@ -548,7 +642,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     } finally {
       setBusyIds((current) => current.filter((id) => !ids.includes(id)));
     }
-  }, [assignments, contextByAthlete, onAssignmentsChange, onReload, owner, rebalance, restoreRuns, results, showToast, undoApproval, weekStart]);
+  }, [assignments, contextByAthlete, folders, loadContext, onAssignmentsChange, onReload, onTemplatesCreated, owner, rebalance, restoreRuns, results, showToast, undoApproval, weekStart]);
 
   /** "Approve and schedule" in the race-day editor: only that day's warm-up and race, as the coach left them. */
   const approveRace = useCallback(async (athleteId: string, plan: RaceDayPlan) => {
@@ -608,6 +702,9 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     cancelSuggestions,
     approve,
     approveRace,
+    setMode,
+    modes,
+    editQuality,
     rejectWeeks,
     rejectDay,
     restoreRejections,

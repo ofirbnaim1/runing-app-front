@@ -26,6 +26,7 @@ import {
   type ParamToken,
 } from './workout-catalog.ts';
 import { allForms, clubFormsVersion, formsOfType } from './workout-catalog-forms.ts';
+import { SHARPENER_FORM_ID } from './workout-catalog-quality.ts';
 import type { OfferedWorkoutType } from './workout-code.ts';
 
 /** The folder the old library is moved into; nothing in it counts as an existing workout. */
@@ -550,7 +551,8 @@ export function jumpFromQuery(query: string, families: ReadonlyArray<LibraryFami
   const anchor = ANCHOR_WORDS.find(([, pattern]) => words.some((word) => pattern.test(word)))?.[0] ?? '';
   const candidates = families
     .filter((family) => family.rep === rep && family.form)
-    .sort((x, y) => Number(y.anchor === anchor) - Number(x.anchor === anchor) || Number(x.catalogOnly) - Number(y.catalogOnly) || versions(y) - versions(x));
+    // The race-week sharpener is a special session: a plain "6×1k" means the regular reps.
+    .sort((x, y) => Number(x.form?.id === SHARPENER_FORM_ID) - Number(y.form?.id === SHARPENER_FORM_ID) || Number(y.anchor === anchor) - Number(x.anchor === anchor) || Number(x.catalogOnly) - Number(y.catalogOnly) || versions(y) - versions(x));
   const family = candidates[0];
   if (!family || !family.form) return null;
   const form = family.form;

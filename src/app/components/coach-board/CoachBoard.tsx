@@ -114,6 +114,8 @@ import { RaceDayEditor, RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { WeeklyTargetsSheet } from './WeeklyTargetsSheet';
 import { ghostLabel } from './week-autofill-view.ts';
 import { dayIndex } from './week-autofill.ts';
+import type { ProposalTemplate } from './week-proposal.ts';
+import { proposalPool } from './week-proposal-catalog.ts';
 import {
   cellsFromKeys,
   columnKeys,
@@ -316,8 +318,22 @@ export function CoachBoard({
   }, [activeTemplates, cellCreated]);
   const familyUsage = useMemo(() => templateUsage(history, lastUseByTemplate(assignments)), [assignments, history]);
   const familyReference = useMemo(() => referencePace(athletes), [athletes]);
+  // The week proposal picks quality from the Library and the catalog (ה7), sized for each athlete's paces.
+  const addCreatedTemplates = useCallback((saved: WorkoutTemplate[]) => setCellCreated((current) => [...current, ...saved]), []);
+  const proposalTemplates = useMemo(() => {
+    const paces = new Map(athletes.map((athlete) => [athlete.athleteId, athlete.pace]));
+    const cache = new Map<string, ProposalTemplate[]>();
+    return (athleteId: string) => {
+      const cached = cache.get(athleteId);
+      if (cached) return cached;
+      const sized = proposalPool(activeTemplates, paces.get(athleteId) ?? familyReference);
+      cache.set(athleteId, sized);
+      return sized;
+    };
+  }, [activeTemplates, athletes, familyReference]);
   const autofill = useWeekAutofill({
-    clubId, coachEmail, weekStart, today, rows: visibleRows, assignments, onAssignmentsChange, showToast, onReload, events,
+    clubId, coachEmail, weekStart, today, rows: visibleRows, assignments, onAssignmentsChange, showToast, onReload, events, proposalTemplates,
+    folders, onTemplatesCreated: addCreatedTemplates,
   });
   /** A race's goal time or distance is added in the race's own dialog. */
   const openRaceEvent = onEventClick

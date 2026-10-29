@@ -22,6 +22,7 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { AthleteForecastSheet } from '../components/coach/race-forecast/AthleteForecastSheet';
 import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
 import { formatDuration } from '../components/coach-board/race-plan.ts';
+import { WeekProposalRow } from '../components/coach-board/WeekProposalCard';
 import { AthletePeek, AthleteStatusSheet, AthleteTilesSkeleton, AthleteTilesView, type AthletesMobileView, type TileItem } from '../components/coach/AthletesMobile';
 import { TILE_SORT_OPTIONS, buildRing, groupTiles, sortTiles, type RingState, type TileSortKey } from '../utils/athleteTiles.ts';
 import { PlanningGroupsPanel } from './PlanningGroups';
@@ -1313,6 +1314,8 @@ export function PlanningAthletes() {
           {error ? (
             <GlassCard padding="sm" role="alert" className="g-small text-missed">{error}</GlassCard>
           ) : null}
+
+          <WeekProposalRow />
 
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-3 max-lg:contents">
             <div className="g-athletes-sticky lg:contents">

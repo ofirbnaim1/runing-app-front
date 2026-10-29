@@ -40,7 +40,9 @@ export function buildPanelCards(
     const hasWork = !rejectedAll && (hasApprovable(result) || result.extension != null);
     const missingGoal = !rejectedAll && racesMissingGoal(result).length > 0;
     if (!hasWork && !missingGoal && !rejectedAll && rejectedDates.length === 0) return;
-    cards.push({ athleteId: row.athleteId, name: row.name, result, hasWork, warned: hasWork && result.warnings.length > 0, rejectedAll, rejectedDates, missingGoal });
+    // A proposal with something to look at first (pain, no recent runs) is never selected by default.
+    const warned = hasWork && (result.warnings.length > 0 || (result.proposal?.review.length ?? 0) > 0);
+    cards.push({ athleteId: row.athleteId, name: row.name, result, hasWork, warned, rejectedAll, rejectedDates, missingGoal });
   });
   return cards;
 }

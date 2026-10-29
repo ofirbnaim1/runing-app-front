@@ -13,6 +13,7 @@ import { PlanningAssignments } from "./screens/PlanningAssignments";
 import { PlanningAthleteView } from "./screens/PlanningAthleteView";
 import { PlanningRaceCalculator } from "./screens/PlanningRaceCalculator";
 import { RaceForecastAccuracy } from "./screens/RaceForecastAccuracy";
+import { WeekProposal } from "./screens/WeekProposal";
 import { PlanningHealthDeclarations } from "./screens/PlanningHealthDeclarations";
 import { Progress } from "./screens/Progress";
 import { Messages } from "./screens/Messages";
@@ -397,6 +398,10 @@ export const router = createBrowserRouter([
       {
         path: "/planning/race-forecasts",
         element: <CoachRoute><RaceForecastAccuracy /></CoachRoute>,
+      },
+      {
+        path: "/planning/proposal",
+        element: <CoachRoute><WeekProposal /></CoachRoute>,
       },
       {
         path: COACH_HEALTH_DECLARATIONS_PATH,

@@ -444,7 +444,11 @@ function SlimCell({ row, date, chips, hasEvent, autofill, onFocus }: {
             ))}
           </span>
         ) : ghosts.length > 0 ? (
-          <span className="g-mboard-stripe is-ghost min-h-7 flex-1" aria-hidden="true" />
+          <span
+            className="g-mboard-stripe is-ghost min-h-7 flex-1"
+            style={ghosts.some((item) => item.kind === 'quality') ? { borderColor: typeColor(ghosts.find((item) => item.kind === 'quality')?.workoutType) } : undefined}
+            aria-hidden="true"
+          />
         ) : race ? (
           <Flag className="h-3.5 w-3.5 text-missed" aria-hidden="true" />
         ) : rest ? (

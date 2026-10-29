@@ -1,0 +1,543 @@
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { Check, Eye, Lock, Minus, Plus, Undo2, X } from 'lucide-react';
+import { t } from '../i18n/i18n.ts';
+import { BottomSheet, CardChevron, GlassCard, GlassEmptyState, GlassErrorState, GlassLoadingState, PageHeader, ToneBadge } from '../components/glass';
+import { useIsDesktopDialog } from '../components/ui/bottom-sheet';
+import { PageBackNavigation } from '../components/PageBackNavigation';
+import { BoardToast } from '../components/coach-board/BoardToast';
+import { WorkoutTypeTag } from '../components/coach-board/LibraryRecipeCard';
+import { typeColor } from '../components/coach-board/mobile-board.ts';
+import { useWeekProposals, type ProposalRow, type WeekProposalsApi } from '../components/coach-board/useWeekProposals';
+import { isAutofillOrigin, isLiveAssignment, weekDates, type AutofillSuggestion } from '../components/coach-board/week-autofill.ts';
+import { warningText } from '../components/coach-board/week-autofill-view.ts';
+import { PROPOSAL_MODES, PROPOSAL_MODE_LABELS, ladderFor, levelLabel, templateLevel } from '../components/coach-board/week-proposal.ts';
+import { isCatalogPick } from '../components/coach-board/week-proposal-catalog.ts';
+import { deltaText, proposalWeekStart, shortDate, statusLabel, statusTone, weekRangeText, type ProposalStatus, type StripCell } from '../components/coach-board/week-proposal-view.ts';
+import { describeBoardDay, todayIsoDate } from '../components/planning/assignment-board';
+import { shiftWeeks } from '../components/planning/schedule-weeks';
+import { normalizeWorkoutType } from '../components/planning/workout-code.ts';
+import { workoutTypeLabel } from '../utils/athleteWeek';
+import type { AssignedWorkout } from '../api/planning-contracts';
+
+// "שבוע מוצע" (coach only, from the Home card, the athletes tab and the board): every athlete's proposed week
+// next week, then one athlete's week in full with edits and a preview of what the athlete will get. On a phone
+// the athlete's week is its own page (?athlete=); on desktop it opens in a side panel beside the list.
+
+type Filter = 'all' | 'review' | 'ready' | 'approved';
+type EditTarget = { athleteId: string; date: string; suggestionId: string };
+
+const weekday = (date: string) => describeBoardDay(date)?.weekday ?? '';
+const live = (status: ProposalStatus) => status === 'review' || status === 'ready';
+
+function suggestionTitle(item: AutofillSuggestion): string {
+  if (item.kind === 'easy') return t('Easy run');
+  if (item.kind === 'long') return t('Long run');
+  return workoutTypeLabel(item.workoutType) || item.name || t('Workout');
+}
+
+/** Seven small day cells in the type colours; the coach's own sessions solid, proposals dashed. */
+function ProposalStrip({ weekStart, cells, faint }: { weekStart: string; cells: ReadonlyArray<StripCell | null>; faint?: boolean }) {
+  const days = weekDates(weekStart);
+  return (
+    <div className="g-wp-strip" data-faint={faint || undefined} aria-hidden="true">
+      {cells.map((cell, index) => (
+        <span key={days[index]} className="g-wp-sd" data-rest={!cell || undefined} data-fixed={cell?.fixed || undefined}
+          style={cell ? { color: typeColor(cell.type), borderColor: typeColor(cell.type) } : undefined}>
+          <span className="g-wp-sd-day">{weekday(days[index])}</span>
+          {cell ? <><b dir="auto">{cell.label}</b><small className="g-num">{cell.km}</small></> : <small>—</small>}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function StatusBadges({ api, row }: { api: WeekProposalsApi; row: ProposalRow }) {
+  const phase = api.autofill.results.get(row.athleteId)?.proposal?.phase;
+  return (
+    <span className="flex shrink-0 items-center gap-1.5">
+      {phase ? <ToneBadge tone="neutral">{phase}</ToneBadge> : null}
+      <ToneBadge tone={statusTone(row.status)}>{statusLabel(row.status)}</ToneBadge>
+    </span>
+  );
+}
+
+function reviewLines(api: WeekProposalsApi, athleteId: string): string[] {
+  const result = api.autofill.results.get(athleteId);
+  if (!result) return [];
+  return [...(result.proposal?.review ?? []), ...result.warnings.map((item) => warningText(item.code))];
+}
+
+function ProposalCard({ api, row, selected, onOpen }: { api: WeekProposalsApi; row: ProposalRow; selected: boolean; onOpen: () => void }) {
+  const mode = api.autofill.results.get(row.athleteId)?.proposal?.mode;
+  const review = row.status === 'review' ? reviewLines(api, row.athleteId) : [];
+  return (
+    <GlassCard padding="md" className="g-wp-card min-w-0" data-selected={selected || undefined}>
+      <button type="button" className="flex w-full min-w-0 flex-col gap-2 text-start" onClick={onOpen} aria-current={selected || undefined}>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="g-body min-w-0 flex-1 truncate font-semibold text-g-text">{row.name}</span>
+          <StatusBadges api={api} row={row} />
+          <CardChevron />
+        </span>
+        <ProposalStrip weekStart={api.weekStart} cells={row.cells} />
+        <span className="g-small flex min-w-0 flex-wrap justify-between gap-x-3 text-g-text-2">
+          <span><b className="g-num text-g-text">{t('{km} km', { km: row.km })}</b> · {deltaText(row.km, row.averageKm)}</span>
+          <span className="g-num">
+            {t('{count} quality', { count: row.qualityCount })}
+            {row.longKm ? ` · ${t('long {km}', { km: row.longKm })}` : ''}
+          </span>
+        </span>
+        {review.map((line) => <span key={line} className="g-small g-wp-warn">⚠ {line}</span>)}
+        {mode && mode !== 'normal' && live(row.status) ? <span className="g-small text-g-accent">◐ {t(PROPOSAL_MODE_LABELS[mode])}</span> : null}
+      </button>
+    </GlassCard>
+  );
+}
+
+function ProposalList({ api, selectedId, onOpen }: { api: WeekProposalsApi; selectedId: string | null; onOpen: (athleteId: string) => void }) {
+  const [filter, setFilter] = useState<Filter>('all');
+  const { counts, proposals } = api;
+  const list = proposals.filter((row) => filter === 'all' || row.status === filter);
+  const filters: Array<[Filter, string]> = [
+    ['all', t('All {count}', { count: proposals.length })],
+    ['review', t('To review {count}', { count: counts.review })],
+    ['ready', t('Ready {count}', { count: counts.ready })],
+    ['approved', t('Approved {count}', { count: counts.approved })],
+  ];
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-wrap gap-1.5" role="group" aria-label={t('Filter')}>
+        {filters.map(([value, label]) => (
+          <button key={value} type="button" className="g-chip g-chip-sm" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>
+        ))}
+      </div>
+      {list.length === 0 ? (
+        <GlassEmptyState title={proposals.length === 0 ? t('No athletes yet') : t('No athletes here right now')} />
+      ) : list.map((row) => (
+        <ProposalCard key={row.athleteId} api={api} row={row} selected={row.athleteId === selectedId} onOpen={() => onOpen(row.athleteId)} />
+      ))}
+    </div>
+  );
+}
+
+function goalLine(api: WeekProposalsApi, athleteId: string): string {
+  const race = api.autofill.contextByAthlete.get(athleteId)?.history?.nextRace;
+  if (!race) return t('No race ahead');
+  const name = race.title || (race.distanceKm ? t('{km} km', { km: race.distanceKm }) : t('Race'));
+  return race.weeksOut <= 0 ? t('{race} · this week', { race: name }) : t('{race} · in {weeks} weeks', { race: name, weeks: race.weeksOut });
+}
+
+type DayItem =
+  | { kind: 'own'; assignment: AssignedWorkout }
+  | { kind: 'suggestion'; suggestion: AutofillSuggestion };
+
+function dayItems(api: WeekProposalsApi, athleteId: string, date: string): DayItem[] {
+  const own = api.assignments
+    .filter((item) => item.athleteId === athleteId && isLiveAssignment(item) && item.scheduledDate.slice(0, 10) === date)
+    .map((assignment): DayItem => ({ kind: 'own', assignment }));
+  const runs = (api.autofill.results.get(athleteId)?.suggestions ?? [])
+    .filter((item) => item.date === date)
+    .map((suggestion): DayItem => ({ kind: 'suggestion', suggestion }));
+  return [...own, ...runs];
+}
+
+function DayName({ date }: { date: string }) {
+  return <span className="g-wp-dn">{weekday(date)}<small className="g-num">{shortDate(date)}</small></span>;
+}
+
+function Km({ km, locked }: { km: number; locked?: boolean }) {
+  return (
+    <span className="g-num g-body whitespace-nowrap font-semibold">
+      {locked ? <Lock className="me-1 inline h-3 w-3 text-g-muted" aria-label={t('Locked')} /> : null}
+      {Math.round(km * 10) / 10}<small className="g-caption g-muted"> {t('km')}</small>
+    </span>
+  );
+}
+
+function DayRows({ api, row, onEdit }: { api: WeekProposalsApi; row: ProposalRow; onEdit: (target: EditTarget) => void }) {
+  const editable = live(row.status);
+  const blocked = api.autofill.contextByAthlete.get(row.athleteId)?.blockedDates ?? [];
+  return (
+    <GlassCard padding="sm" className="flex min-w-0 flex-col">
+      {weekDates(api.weekStart).map((date) => {
+        const items = dayItems(api, row.athleteId, date);
+        if (items.length === 0) {
+          const block = blocked.find((item) => item.date === date);
+          const text = block?.reason === 'race' ? `${t('Race')}${block.title ? ` · ${block.title}` : ''}` : block ? t('Not available') : t('Rest');
+          return (
+            <div key={date} className="g-wp-dr" data-static="">
+              <DayName date={date} /><span className="g-wp-bar" data-rest="" /><span className="g-small g-muted">{text}</span>
+            </div>
+          );
+        }
+        return items.map((item, index) => {
+          const name = index === 0 ? <DayName date={date} /> : <span className="g-wp-dn" />;
+          if (item.kind === 'own') {
+            const type = normalizeWorkoutType(item.assignment.workoutType ?? '') || 'easy';
+            const approved = isAutofillOrigin(item.assignment);
+            return (
+              <div key={item.assignment.assignedWorkoutId} className="g-wp-dr" data-static="">
+                {name}<span className="g-wp-bar" style={{ background: typeColor(type) }} />
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    <WorkoutTypeTag workoutType={type} className="g-type-tag-sm" />
+                    <span className="g-caption g-muted">{approved ? t('Approved · sent') : t('Scheduled by you')}</span>
+                  </span>
+                  {item.assignment.code ? <bdi dir="ltr" className="g-num g-small text-g-text-2 text-start">{item.assignment.code}</bdi> : null}
+                </span>
+                <Km km={(item.assignment.estimatedDistanceMeters ?? 0) / 1000} />
+              </div>
+            );
+          }
+          const run = item.suggestion;
+          const type = run.kind === 'quality' ? normalizeWorkoutType(run.workoutType ?? '') || 'other' : run.kind;
+          return (
+            <button key={run.id} type="button" className="g-wp-dr" disabled={!editable}
+              onClick={() => onEdit({ athleteId: row.athleteId, date, suggestionId: run.id })}>
+              {name}<span className="g-wp-bar" style={{ background: typeColor(type) }} />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-start">
+                {run.kind === 'quality'
+                  ? <span><WorkoutTypeTag workoutType={type} className="g-type-tag-sm" /></span>
+                  : <span className="g-small font-semibold text-g-text">{suggestionTitle(run)}</span>}
+                {run.code ? <bdi dir="ltr" className="g-num g-small text-g-text-2 text-start">{run.code}</bdi> : null}
+                {run.kind === 'easy' ? <span className="g-caption g-muted">{t('No pace target')}</span> : null}
+                {run.why ? <span className="g-caption text-g-accent">↳ {run.why}</span> : null}
+                {isCatalogPick(run.templateId) ? <span className="g-caption g-muted">{t('From the catalog: saved to your Library on approval')}</span> : null}
+              </span>
+              <Km km={run.km} locked={run.locked} />
+            </button>
+          );
+        });
+      })}
+    </GlassCard>
+  );
+}
+
+function AthleteDetail({ api, row, onEdit, onPreview }: { api: WeekProposalsApi; row: ProposalRow; onEdit: (target: EditTarget) => void; onPreview: () => void }) {
+  const result = api.autofill.results.get(row.athleteId);
+  const info = result?.proposal;
+  const mode = info?.mode ?? api.autofill.modes[row.athleteId] ?? 'normal';
+  const review = row.status === 'review' ? reviewLines(api, row.athleteId) : [];
+  const busy = api.autofill.busyIds.includes(row.athleteId);
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <GlassCard padding="md" className="flex min-w-0 flex-col gap-3">
+        <StatusBadges api={api} row={row} />
+        <div className="g-wp-stats">
+          <span><b className="g-num">{row.km}</b>{t('km')}</span>
+          <span><b className="g-num">{row.qualityCount}</b>{t('Quality')}</span>
+          <span><b className="g-num">{row.longKm ?? '—'}</b>{t('Long')}</span>
+        </div>
+        <span className="g-small text-g-text-2">{deltaText(row.km, row.averageKm)}</span>
+        <div className="g-wp-cmp">
+          <span className="g-caption g-muted">{t('Week before')}</span>
+          <ProposalStrip weekStart={shiftWeeks(api.weekStart, -1)} cells={row.previousCells} faint />
+          <span className="g-caption font-semibold text-g-text">{t('Proposed')}</span>
+          <ProposalStrip weekStart={api.weekStart} cells={row.cells} />
+        </div>
+        {info ? (
+          <div className="flex min-w-0 flex-wrap gap-1.5" role="group" aria-label={t('Week mode')}>
+            {PROPOSAL_MODES.map((value) => (
+              <button key={value} type="button" className="g-chip g-chip-sm" aria-pressed={mode === value}
+                disabled={!live(row.status) || busy} onClick={() => api.autofill.setMode(row.athleteId, value)}>
+                {t(PROPOSAL_MODE_LABELS[value])}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </GlassCard>
+      {review.length > 0 ? (
+        <GlassCard padding="md" className="g-wp-flag flex min-w-0 flex-col gap-1">
+          <b className="g-small g-wp-warn">⚠ {t('To review')}</b>
+          {review.map((line) => <span key={line} className="g-small text-g-text-2">{line}</span>)}
+        </GlassCard>
+      ) : null}
+      <DayRows api={api} row={row} onEdit={onEdit} />
+      {info?.notes.length ? (
+        <GlassCard padding="md" className="flex min-w-0 flex-col gap-1">
+          <b className="g-small">{t('Notes')}</b>
+          {info.notes.map((line) => <span key={line} className="g-small text-g-text-2">{line}</span>)}
+        </GlassCard>
+      ) : null}
+      {info?.whyLines.length ? (
+        <GlassCard padding="md" className="flex min-w-0 flex-col gap-1">
+          <b className="g-small">{t('Why this week')}</b>
+          {info.whyLines.map((line) => <span key={line} className="g-small text-g-text-2">• {line}</span>)}
+        </GlassCard>
+      ) : null}
+      <button type="button" className="g-btn" onClick={onPreview}>
+        <Eye aria-hidden="true" />{t('How {name} will see the week after approval', { name: row.name })}
+      </button>
+    </div>
+  );
+}
+
+function Decision({ api, row }: { api: WeekProposalsApi; row: ProposalRow }) {
+  const busy = api.autofill.busyIds.includes(row.athleteId);
+  if (live(row.status)) {
+    return (
+      <>
+        <button type="button" className="g-btn min-w-0 flex-1" disabled={busy} onClick={() => void api.autofill.rejectWeeks([row.athleteId])}>
+          <X aria-hidden="true" />{t('Reject')}
+        </button>
+        <button type="button" className="g-btn g-btn-accent min-w-0 flex-1" disabled={busy} onClick={() => void api.autofill.approve([row.athleteId])}>
+          <Check aria-hidden="true" />{t('Approve and send')}
+        </button>
+      </>
+    );
+  }
+  if (row.status === 'rejected') {
+    return (
+      <button type="button" className="g-btn w-full" disabled={busy} onClick={() => void api.autofill.restoreRejections(row.athleteId)}>
+        <Undo2 aria-hidden="true" />{t('Bring the proposal back')}
+      </button>
+    );
+  }
+  return null;
+}
+
+function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; target: EditTarget | null; onTarget: (target: EditTarget) => void; onClose: () => void }) {
+  const row = target ? api.proposals.find((item) => item.athleteId === target.athleteId) : undefined;
+  const result = target ? api.autofill.results.get(target.athleteId) : undefined;
+  const dayRuns = target ? (result?.suggestions ?? []).filter((item) => item.date === target.date) : [];
+  const run = dayRuns.find((item) => item.id === target?.suggestionId) ?? dayRuns[0];
+  const templates = target ? api.proposalTemplates(target.athleteId) : [];
+  const type = run?.kind === 'quality' ? normalizeWorkoutType(run.workoutType ?? '') : '';
+  const ladder = useMemo(() => (type ? ladderFor(templates, type) : []), [templates, type]);
+  const families = useMemo(() => {
+    const types = [...new Set(templates.map((item) => normalizeWorkoutType(item.workoutType)))];
+    return types.filter((value) => value && !['easy', 'long', 'recovery', 'race'].includes(value) && ladderFor(templates, value).length > 0);
+  }, [templates]);
+  const moveDates = target && run ? api.autofill.moveTargets(target.athleteId, target.date) : [];
+  const open = Boolean(target && row && run);
+
+  const move = (date: string) => {
+    if (!target || !run || date === target.date) return;
+    if (api.autofill.moveSuggestion(target.athleteId, target.date, date)) onTarget({ ...target, date, suggestionId: run.id.replace(target.date, date) });
+  };
+  const setKm = (km: number) => {
+    if (!target || !run) return;
+    const other = dayRuns.find((item) => item !== run);
+    const morning = run.slot === 'evening' && other ? other.km : km;
+    const evening = run.slot === 'evening' ? km : other?.km ?? 0;
+    api.autofill.editSuggestion(target.athleteId, {
+      fromDate: target.date, toDate: target.date, kind: run.kind, split: other ? 'double' : 'single', km: morning, eveningKm: evening, target: run.target,
+    });
+  };
+  const pickFamily = (value: string) => {
+    if (!target || !run) return;
+    const next = ladderFor(templates, value);
+    const at = Math.max(0, ladder.findIndex((item) => item.templateId === run.templateId));
+    const pick = next[Math.min(at, next.length - 1)];
+    if (pick) api.autofill.editQuality(target.athleteId, target.date, { templateId: pick.templateId });
+  };
+  const remove = () => {
+    if (!target || !run) return;
+    if (run.kind === 'quality') api.autofill.editQuality(target.athleteId, target.date, null);
+    else api.autofill.deleteSuggestionDay(target.athleteId, target.date);
+    onClose();
+  };
+
+  return (
+    <BottomSheet open={open} onOpenChange={(next) => { if (!next) onClose(); }} size="md"
+      title={row && target ? `${row.name} · ${weekday(target.date)} ${shortDate(target.date)}` : ''}
+      footer={<button type="button" className="g-btn g-btn-accent w-full" onClick={onClose}>{t('Done')}</button>}>
+      {open && run && target && row ? (
+        <div className="flex min-w-0 flex-col gap-3">
+          {run.kind === 'quality' ? (
+            <>
+              <span className="g-small g-muted">{t('The {type} ladder: your Library and the catalog', { type: workoutTypeLabel(type) || type })}</span>
+              <div className="g-wp-group">
+                {ladder.map((step) => (
+                  <button key={step.templateId} type="button" className="g-wp-gr" aria-pressed={step.templateId === run.templateId}
+                    onClick={() => api.autofill.editQuality(target.athleteId, target.date, { templateId: step.templateId })}>
+                    <bdi dir="ltr" className="g-num g-small">{step.code || step.name}</bdi>
+                    <span className="g-num g-caption g-muted">
+                      {levelLabel(templateLevel(step))} · {isCatalogPick(step.templateId) ? `${t('Catalog')} · ` : ''}{t('{km} km', { km: Math.round(step.km) })}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {families.length > 1 ? (
+                <>
+                  <span className="g-small g-muted">{t('Another family')}</span>
+                  <div className="flex min-w-0 flex-wrap gap-1.5">
+                    {families.map((value) => (
+                      <button key={value} type="button" className="g-chip g-chip-sm" aria-pressed={value === type} onClick={() => pickFamily(value)}>
+                        {workoutTypeLabel(value) || value}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+            </>
+          ) : (
+            <div className="g-wp-group">
+              <div className="g-wp-gr" data-static="">
+                <span className="g-small">{t('{title} · distance', { title: suggestionTitle(run) })}</span>
+                <span className="flex items-center gap-2">
+                  <button type="button" className="g-icon-btn" aria-label={t('One km less')} disabled={run.km <= 3} onClick={() => setKm(Math.max(3, Math.round(run.km) - 1))}>
+                    <Minus className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <b className="g-num g-body">{Math.round(run.km)}</b>
+                  <button type="button" className="g-icon-btn" aria-label={t('One km more')} onClick={() => setKm(Math.round(run.km) + 1)}>
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </span>
+              </div>
+              {run.kind === 'easy' ? (
+                <div className="g-wp-gr" data-static="">
+                  <span className="g-small">{t('Target')}</span><span className="g-small g-muted">{t('No pace target')}</span>
+                </div>
+              ) : null}
+            </div>
+          )}
+          {moveDates.length > 1 ? (
+            <>
+              <span className="g-small g-muted">{t('Move to another day')}</span>
+              <div className="flex min-w-0 flex-wrap gap-1.5">
+                {weekDates(api.weekStart).map((date) => (
+                  <button key={date} type="button" className="g-chip g-chip-sm" aria-pressed={date === target.date}
+                    disabled={date !== target.date && !moveDates.includes(date)} onClick={() => move(date)}>
+                    {weekday(date)}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : null}
+          <button type="button" className="g-btn" onClick={remove}><X aria-hidden="true" />{t('Remove from the proposal')}</button>
+          <span className="g-caption g-muted">{t('Every change locks the workout 🔒, and the easy runs rebalance around it to the proposed volume.')}</span>
+        </div>
+      ) : null}
+    </BottomSheet>
+  );
+}
+
+/** What the athlete gets after approval: plain workouts, no "proposed", no reasons and no phase. */
+function PreviewSheet({ api, row, onClose }: { api: WeekProposalsApi; row: ProposalRow | undefined; onClose: () => void }) {
+  const lines = row
+    ? weekDates(api.weekStart).flatMap((date) => dayItems(api, row.athleteId, date).map((item) => {
+      if (item.kind === 'own') {
+        const type = normalizeWorkoutType(item.assignment.workoutType ?? '') || 'easy';
+        return { id: item.assignment.assignedWorkoutId, date, type, title: item.assignment.name || workoutTypeLabel(type), code: item.assignment.code ?? '', km: (item.assignment.estimatedDistanceMeters ?? 0) / 1000 };
+      }
+      const run = item.suggestion;
+      const type = run.kind === 'quality' ? normalizeWorkoutType(run.workoutType ?? '') || 'other' : run.kind;
+      return { id: run.id, date, type, title: run.kind === 'quality' ? run.name || suggestionTitle(run) : suggestionTitle(run), code: run.code ?? '', km: run.km };
+    }))
+    : [];
+  return (
+    <BottomSheet open={Boolean(row)} onOpenChange={(next) => { if (!next) onClose(); }} size="md"
+      title={row ? t('How {name} will see the week', { name: row.name }) : ''}>
+      {row ? (
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className="g-small text-g-text-2">{t('Regular workouts, like any workout you schedule. No "proposed", no reasons and no phase.')}</span>
+          <div className="g-wp-group">
+            {lines.map((line) => (
+              <div key={line.id} className="g-wp-gr" data-static="">
+                <span className="g-wp-bar" style={{ background: typeColor(line.type) }} />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <b className="g-small">{weekday(line.date)} {shortDate(line.date)} · {line.title}</b>
+                  {line.code ? <bdi dir="ltr" className="g-num g-caption g-muted text-start">{line.code}</bdi> : null}
+                </span>
+                <span className="g-num g-small whitespace-nowrap">{t('{km} km', { km: Math.round(line.km * 10) / 10 })}</span>
+              </div>
+            ))}
+            {lines.length === 0 ? <div className="g-wp-gr g-small" data-static="">{t('No workouts this week')}</div> : null}
+          </div>
+        </div>
+      ) : null}
+    </BottomSheet>
+  );
+}
+
+export function WeekProposal() {
+  const [params, setParams] = useSearchParams();
+  const desktop = useIsDesktopDialog();
+  const today = todayIsoDate();
+  const weekStart = params.get('week') || proposalWeekStart(today) || shiftWeeks(today, 1);
+  const api = useWeekProposals(weekStart);
+  const athleteId = params.get('athlete');
+  const row = athleteId ? api.proposals.find((item) => item.athleteId === athleteId) : undefined;
+  const [editing, setEditing] = useState<EditTarget | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+
+  const openAthlete = (id: string | null) => {
+    const next = new URLSearchParams(params);
+    if (id) next.set('athlete', id);
+    else next.delete('athlete');
+    // On a phone the athlete is its own page: back returns to the list.
+    setParams(next, { replace: desktop || !id });
+    if (!desktop) window.scrollTo(0, 0);
+  };
+
+  const readyIds = api.proposals.filter((item) => item.status === 'ready').map((item) => item.athleteId);
+  const approveReady = (
+    <button type="button" className="g-btn g-btn-accent w-full" disabled={readyIds.length === 0 || api.autofill.busyIds.length > 0}
+      onClick={() => void api.autofill.approve(readyIds)}>
+      <Check aria-hidden="true" />
+      {readyIds.length > 0 ? t('Approve {count} ready', { count: readyIds.length }) : t('No ready weeks')}
+    </button>
+  );
+
+  const phoneAthlete = !desktop && athleteId;
+  const back = phoneAthlete
+    ? <button type="button" className="g-btn g-btn-sm" onClick={() => openAthlete(null)}>{t('Week proposal')}</button>
+    : <PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} />;
+  const title = phoneAthlete ? row?.name ?? t('Week proposal') : t('Week proposal');
+  const subtitle = phoneAthlete
+    ? goalLine(api, athleteId)
+    : t('{range} · {count} athletes', { range: weekRangeText(weekStart), count: api.proposals.length });
+
+  let body;
+  if (api.load.status === 'loading') body = <GlassLoadingState label={t('Building the proposed weeks...')} />;
+  else if (api.load.status === 'error') body = <GlassErrorState title={t('Could not load the proposed weeks.')} description={api.load.message} onRetry={api.reload} />;
+  else if (api.contextError) body = <GlassErrorState title={t('Could not load the proposed weeks.')} description={api.contextError} onRetry={api.reload} />;
+  else if (phoneAthlete) {
+    body = row ? (
+      <>
+        <AthleteDetail api={api} row={row} onEdit={setEditing} onPreview={() => setPreview(row.athleteId)} />
+        <div className="g-wp-cta"><Decision api={api} row={row} /></div>
+      </>
+    ) : <GlassEmptyState title={t('This athlete is not in the proposal')} />;
+  } else if (desktop) {
+    body = (
+      <div className="g-wp-layout" data-aside={row ? '' : undefined}>
+        <div className="flex min-w-0 flex-col gap-3">
+          <ProposalList api={api} selectedId={athleteId} onOpen={openAthlete} />
+          <div className="g-wp-cta">{approveReady}</div>
+        </div>
+        {row ? (
+          <aside className="g-glass g-card g-wp-side flex min-w-0 flex-col gap-3" aria-label={row.name}>
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <b className="g-body block truncate">{row.name}</b>
+                <span className="g-caption g-muted">{goalLine(api, row.athleteId)}</span>
+              </div>
+              <button type="button" className="g-icon-btn" aria-label={t('Close')} onClick={() => openAthlete(null)}><X className="h-4 w-4" aria-hidden="true" /></button>
+            </div>
+            <AthleteDetail api={api} row={row} onEdit={setEditing} onPreview={() => setPreview(row.athleteId)} />
+            <div className="flex min-w-0 gap-2"><Decision api={api} row={row} /></div>
+          </aside>
+        ) : null}
+      </div>
+    );
+  } else {
+    body = (
+      <>
+        <ProposalList api={api} selectedId={null} onOpen={openAthlete} />
+        <div className="g-wp-cta">{approveReady}</div>
+      </>
+    );
+  }
+
+  return (
+    <div className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-10 pt-safe lg:px-0 lg:pb-0 lg:pt-0" data-testid="week-proposal">
+      <PageHeader leading={back} title={title} subtitle={subtitle} />
+      {body}
+      <EditSheet api={api} target={editing} onTarget={setEditing} onClose={() => setEditing(null)} />
+      <PreviewSheet api={api} row={preview ? api.proposals.find((item) => item.athleteId === preview) : undefined} onClose={() => setPreview(null)} />
+      <BoardToast toast={api.toast} onDismiss={api.dismissToast} />
+    </div>
+  );
+}

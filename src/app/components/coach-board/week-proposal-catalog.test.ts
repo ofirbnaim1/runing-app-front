@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { setLang } from '../../i18n/i18n.ts';
+import { catalogCandidates, isCatalogPick, proposalPool, runwalkCandidates, sharpenerCandidates, withCatalog } from './week-proposal-catalog.ts';
+import { ladderFor, type ProposalTemplate } from './week-proposal.ts';
+
+setLang('he');
+
+const tpl = (templateId: string, workoutType: string, mainVolume: number, code = templateId): ProposalTemplate => ({
+  templateId, name: code, code, workoutType, km: 10, mainVolume,
+});
+
+test('catalog: one workout per ladder step of each quality type, within Daniels caps', () => {
+  const list = catalogCandidates();
+  assert.ok(list.length > 30);
+  assert.ok(list.every((item) => isCatalogPick(item.templateId) && item.steps.length > 0 && item.code));
+  for (const type of ['tempo', 'intervals', 'hills']) assert.ok(list.some((item) => item.workoutType === type), type);
+  assert.equal(new Set(list.map((item) => item.templateId)).size, list.length);
+});
+
+test('catalog fills only the steps the Library leaves empty, never a saved code', () => {
+  const library = [tpl('lib-a', 'intervals', 5000), tpl('lib-b', 'intervals', 8000)];
+  const catalog = [
+    tpl('catalog:x', 'intervals', 5100),  // same step as lib-a
+    tpl('catalog:y', 'intervals', 3000),  // an empty step below
+    tpl('catalog:z', 'intervals', 3050),  // the same empty step again
+    tpl('catalog:w', 'intervals', 6500, 'lib-b'), // already saved under its code
+    tpl('catalog:t', 'tempo', 5000),
+  ];
+  const pool = withCatalog(library, catalog);
+  assert.deepEqual(ladderFor(pool, 'intervals').map((item) => item.templateId), ['catalog:y', 'lib-a', 'lib-b']);
+  assert.ok(pool.some((item) => item.templateId === 'catalog:t'));
+});
+
+test('race-week sharpeners: one per race pace, kept out of the ladders, a saved copy stands in', () => {
+  const pool = proposalPool([], { anchors: null, thresholdPaceSeconds: 240 });
+  const marked = pool.filter((item) => item.sharpener);
+  assert.deepEqual(marked.map((item) => item.sharpener), ['5K', '10K', 'HM', 'M']);
+  assert.ok(marked.every((item) => isCatalogPick(item.templateId) && item.workoutType === 'intervals'));
+  assert.ok(catalogCandidates().every((item) => !item.templateId.includes('int-sharpener')));
+  const saved = { templateId: 'lib-1', name: 'x', code: sharpenerCandidates()[1].code, workoutType: 'intervals', steps: sharpenerCandidates()[1].steps };
+  const withSaved = proposalPool([saved], { anchors: null, thresholdPaceSeconds: 240 });
+  assert.equal(withSaved.find((item) => item.sharpener === '10K')?.templateId, 'lib-1');
+});
+
+test('the run/walk ladder goes from the most walking up, one step each', () => {
+  const ladder = runwalkCandidates();
+  assert.ok(ladder.length >= 10);
+  assert.deepEqual(ladder.map((item) => item.runwalkStep), ladder.map((_, index) => index));
+  assert.match(ladder[0].templateId, /rnw-30-90/);
+  assert.match(ladder[ladder.length - 1].templateId, /rnw-600-60/);
+  const pool = proposalPool([], { anchors: null, thresholdPaceSeconds: 240 });
+  assert.equal(pool.filter((item) => item.runwalkStep != null).length, ladder.length);
+});

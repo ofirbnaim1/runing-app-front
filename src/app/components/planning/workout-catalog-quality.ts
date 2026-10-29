@@ -125,10 +125,13 @@ function intervalSequence(id: string, title: string, sequence: number[], blurb: 
   };
 }
 
+/** The race-week sharpener's form (the week proposal places it, never as a regular ladder step). */
+export const SHARPENER_FORM_ID = 'int-sharpener';
+
 const INTERVALS: CatalogForm[] = [
-  intervalByDistance(200, [8, 10, 12, 16, 20], [30, 45, 60, 90], { reps: 12, rest: 60 }),
+  intervalByDistance(200, [6, 8, 10, 12, 16, 20], [30, 45, 60, 90], { reps: 12, rest: 60 }),
   intervalByDistance(300, [8, 10, 12, 15], [45, 60, 90], { reps: 10, rest: 60 }),
-  intervalByDistance(400, [6, 8, 10, 12, 16, 20], [45, 60, 90, 120], { reps: 10, rest: 90 }),
+  intervalByDistance(400, [4, 6, 8, 10, 12, 16, 20], [45, 60, 90, 120], { reps: 10, rest: 90 }),
   intervalByDistance(500, [6, 8, 10, 12], [60, 90, 120], { reps: 8, rest: 90 }),
   intervalByDistance(600, [5, 6, 8, 10, 12], [60, 90, 120, 180], { reps: 8, rest: 90 }),
   intervalByDistance(800, [4, 5, 6, 8, 10], [90, 120, 180, 240], { reps: 6, rest: 120 }),
@@ -138,9 +141,9 @@ const INTERVALS: CatalogForm[] = [
   intervalByDistance(1500, [3, 4, 5, 6], [120, 180, 240], { reps: 5, rest: 180 }),
   intervalByDistance(1600, [3, 4, 5, 6], [120, 180, 240], { reps: 4, rest: 180 }),
   intervalByDistance(2000, [2, 3, 4, 5], [180, 240, 300], { reps: 3, rest: 240 }),
-  intervalByTime(30, [10, 12, 16, 20], [30, 60, 90], { reps: 12, rest: 60 }),
+  intervalByTime(30, [6, 8, 10, 12, 16, 20], [30, 60, 90], { reps: 12, rest: 60 }),
   intervalByTime(45, [8, 10, 12, 15], [45, 60, 90], { reps: 10, rest: 60 }),
-  intervalByTime(60, [8, 10, 12, 15, 20], [30, 60, 90, 120], { reps: 10, rest: 60 }),
+  intervalByTime(60, [4, 6, 8, 10, 12, 15, 20], [30, 60, 90, 120], { reps: 10, rest: 60 }),
   intervalByTime(90, [6, 8, 10, 12], [60, 90, 120], { reps: 8, rest: 90 }),
   intervalByTime(120, [5, 6, 8, 10], [60, 90, 120], { reps: 6, rest: 90 }),
   intervalByTime(180, [4, 5, 6, 7, 8], [90, 120, 180], { reps: 5, rest: 120 }),
@@ -193,6 +196,20 @@ const INTERVALS: CatalogForm[] = [
       recovery(q.rest),
       ...(index < 3 ? [run(d(2000), 'T'), recovery(q.rest)] : []),
     ]).filter((step): step is WorkoutStep => step !== null),
+    cap: noCap,
+  },
+  {
+    // ח2: the race week's one short session, a few days out: race pace, nothing that tires.
+    id: SHARPENER_FORM_ID,
+    type: 'intervals',
+    group: 'd1000',
+    title: tk('Race-week sharpener'),
+    blurb: tk('A few reps at race pace, 2–4 days before the race'),
+    rows: repsAxis([2, 3, 4, 5]),
+    cols: paceAxis(['5K', '10K', 'HM', 'M']),
+    chips: [repDistance([1000, 400, 2000]), restAxis([s(60), s(90), s(120)])],
+    defaults: { reps: n(3), pace: a('10K'), rep: d(1000), rest: s(90) },
+    main: (q) => [reps(count(q), q.rep, pace(q), q.rest)],
     cap: noCap,
   },
 ];
@@ -838,7 +855,7 @@ const FARTLEK: CatalogForm[] = [
     group: 'free',
     title: tk('Free fartlek by feel'),
     blurb: tk('The athlete picks when and how long to push'),
-    rows: minutesAxis([20, 30, 40, 50, 60, 80]),
+    rows: minutesAxis([8, 10, 12, 20, 30, 40, 50, 60, 80]),
     cols: null,
     chips: [],
     defaults: { duration: m(30) },
@@ -928,11 +945,11 @@ function hillByDistance(meters: number, counts: number[], defaults: { reps: numb
 }
 
 const HILLS: CatalogForm[] = [
-  hillByTime(8, [6, 8, 10, 12], { reps: 8, pace: '3K' }),
-  hillByTime(10, [6, 8, 10, 12], { reps: 8, pace: '3K' }),
-  hillByTime(15, [6, 8, 10], { reps: 8, pace: '3K' }),
-  hillByTime(20, [6, 8, 10, 12], { reps: 8, pace: '3K' }),
-  hillByTime(30, [6, 8, 10, 12], { reps: 8, pace: '5K' }),
+  hillByTime(8, [4, 6, 8, 10, 12], { reps: 8, pace: '3K' }),
+  hillByTime(10, [4, 6, 8, 10, 12], { reps: 8, pace: '3K' }),
+  hillByTime(15, [4, 6, 8, 10], { reps: 8, pace: '3K' }),
+  hillByTime(20, [4, 6, 8, 10, 12], { reps: 8, pace: '3K' }),
+  hillByTime(30, [4, 6, 8, 10, 12], { reps: 8, pace: '5K' }),
   hillByTime(45, [6, 8, 10], { reps: 8, pace: '5K' }),
   hillByTime(60, [5, 6, 8, 10, 12], { reps: 8, pace: '5K' }),
   hillByTime(75, [5, 6, 8], { reps: 6, pace: '5K' }),
@@ -941,7 +958,7 @@ const HILLS: CatalogForm[] = [
   hillByTime(180, [3, 4, 5, 6], { reps: 4, pace: 'T' }),
   hillByTime(240, [3, 4, 5], { reps: 3, pace: 'T' }),
   hillByTime(300, [2, 3, 4], { reps: 3, pace: 'T' }),
-  hillByDistance(100, [6, 8, 10, 12], { reps: 8, pace: '3K' }),
+  hillByDistance(100, [4, 6, 8, 10, 12], { reps: 8, pace: '3K' }),
   hillByDistance(200, [6, 8, 10], { reps: 8, pace: '5K' }),
   hillByDistance(300, [5, 6, 8], { reps: 6, pace: '5K' }),
   hillByDistance(400, [4, 5, 6, 8], { reps: 6, pace: '5K' }),

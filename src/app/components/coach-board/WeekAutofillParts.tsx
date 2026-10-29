@@ -22,6 +22,7 @@ import {
   parseKmInput,
   warningText,
 } from './week-autofill-view.ts';
+import { WorkoutTypeTag } from './LibraryRecipeCard';
 
 // Pieces of the board's week autofill: ghost chips, the athlete's week summary (target, meter,
 // approve), the suggestion editor, the rest-day block and the sticky approval bar.
@@ -60,7 +61,8 @@ export function GhostChip({
       onClick={onClick}
       onContextMenu={(event) => event.preventDefault()}
     >
-      <span className="g-num t-small font-semibold leading-tight text-g-text">{label}</span>
+      {item.kind === 'quality' ? <WorkoutTypeTag workoutType={item.workoutType} className="g-type-tag-sm" /> : null}
+      <bdi dir={item.kind === 'quality' ? 'ltr' : undefined} className="g-num t-small font-semibold leading-tight text-g-text">{label}</bdi>
       {detail.slot || detail.target ? (
         <span className="flex min-w-0 flex-wrap items-center gap-x-1 t-caption text-g-text-2">
           {detail.slot ? <span>{detail.slot}</span> : null}

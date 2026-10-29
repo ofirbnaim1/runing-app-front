@@ -96,3 +96,10 @@ test('cell keys round-trip', () => {
   assert.equal(parsed?.formId, 'int-d400');
   assert.equal(catalogCell(item, parsed?.params).key, key);
 });
+
+test('short versions for beginners: 4×400, fartlek by feel from 8m, hill sprints from 4', () => {
+  assert.equal(form('int-d400').rows.values[0], n(4));
+  assert.equal(form('frt-free').rows.values[0], m(8));
+  assert.equal(form('hil-t10').rows.values[0], n(4));
+  assert.equal(form('hil-sprints-strides').rows.values[0], n(4));
+});

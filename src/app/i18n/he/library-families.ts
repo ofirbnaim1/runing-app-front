@@ -373,6 +373,8 @@ export const libraryFamiliesHe: Dictionary = {
   "Short rest inside a set, a long one between sets": "מנוחה קצרה בתוך סט, ארוכה בין סטים",
   "Reps per set": "חזרות בסט",
   "Michigan": "מישיגן",
+  "Race-week sharpener": "חידוד לפני מירוץ",
+  "A few reps at race pace, 2–4 days before the race": "כמה חזרות בקצב המירוץ, 2–4 ימים לפני המירוץ",
   "1600-1200-800-400 at I, with 2K at T between": "1600-1200-800-400 בקצב I, עם 2 ק\"מ בקצב T ביניהן",
   "By Daniels": "לפי דניאלס",
   "Continuous tempo by time": "טמפו רציף לפי זמן",

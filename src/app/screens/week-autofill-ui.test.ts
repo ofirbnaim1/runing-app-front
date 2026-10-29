@@ -31,7 +31,8 @@ test('the board loads the week context, shows ghost chips and recomputes on ever
   assert.match(board, /useWeekAutofill\(\{/);
   assert.match(hook, /getWeekAutofillContext\(\{ \.\.\.owner, weekStart \}\)/);
   assert.match(hook, /const results = useMemo\(/);
-  assert.match(hook, /computeWeekAutofill\(\{/);
+  assert.match(hook, /computeWeekAutofill\(input\)/);
+  assert.match(hook, /computeWeekProposal\(\{ \.\.\.input, templates: proposalTemplates\(row\.athleteId\), mode: modes\[row\.athleteId\] \}\)/);
   assert.match(board, /<GhostChip/);
   assert.match(parts, /className=\{`g-ghost-chip /);
   assert.match(parts, /data-locked=\{item\.locked \? 'true' : 'false'\}/);

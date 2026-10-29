@@ -24,7 +24,8 @@ export function slotLabel(slot: AutofillSlot): string {
 }
 
 /** "קל · 8" / "ארוכה · 26". */
-export function ghostLabel(item: Pick<AutofillSuggestion, 'kind' | 'km'>): string {
+export function ghostLabel(item: Pick<AutofillSuggestion, 'kind' | 'km' | 'code'>): string {
+  if (item.kind === 'quality' && item.code) return item.code;
   return item.kind === 'long' ? t('Long · {km}', { km: item.km }) : t('Easy · {km}', { km: item.km });
 }
 
