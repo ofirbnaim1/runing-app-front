@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from 'react';
-import { Check, ChevronLeft, ChevronRight, Flag, Pencil, Plus, Star } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Flag, Plus, Star } from 'lucide-react';
 import type { AssignedWorkout, WorkoutStep } from '../../api/planning-contracts';
 import { t, tk } from '../../i18n/i18n.ts';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
@@ -24,11 +24,12 @@ import { dayFill, gridColumns, stepDay, swipeStep, typeColor, weekKmText } from 
 import { RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
 import { dayIndex } from './week-autofill.ts';
+import { PlanTable, type LensPlanTable } from './BoardFitLens';
 
 // Board spec option B, the phone: the whole week as a grid. The focused day is one wide column of full cells
 // (type, main block, km, main pace, status); the other six days are slim stripes in the workout type's colour.
 // A stripe or a day header focuses that day, a swipe moves a day (past the week's edge, to the next week), an
-// empty cell of the focused day is picked for "Assign to N", and a workout opens its sheet: details, edit,
+// empty cell of the focused day is picked for "Assign to N", and a workout opens its sheet: the lens's parts table at this athlete's paces with "Edit in the builder",
 // move by day chips, duplicate, Garmin, remove.
 
 export type MobileWeekBoardProps = Omit<DayFirstViewProps, 'openChipId' | 'onOpenChipChange'> & {
@@ -37,8 +38,8 @@ export type MobileWeekBoardProps = Omit<DayFirstViewProps, 'openChipId' | 'onOpe
   /** Past the week's edge: the neighbouring week, focused on `date`. */
   onStepWeek: (step: -1 | 1, date: string) => void;
   onMove: (assignment: AssignedWorkout, date: string) => void;
-  /** The in-place editor (✎) of a scheduled workout, or null when it cannot be edited. */
-  editorFor: (assignment: AssignedWorkout, close: () => void) => ReactNode | null;
+  /** The board lens's table for one workout: its parts at this athlete's paces, and "Edit in the builder". */
+  planTableFor: (chip: BoardChip<AssignedWorkout>) => LensPlanTable;
   /** The phone band's week cell: range text, ±1 week, and a way back when off this week. */
   weekBand: { label: string; onStep: (step: -1 | 1) => void; onThisWeek?: () => void };
 };
@@ -105,7 +106,7 @@ export function MobileWeekBoard({
   paceOf,
   onStepWeek,
   onMove,
-  editorFor,
+  planTableFor,
 }: MobileWeekBoardProps) {
   const days = useMemo(() => weekDays(weekStart), [weekStart]);
   const focusIndex = Math.max(0, days.indexOf(selectedDate));
@@ -308,7 +309,7 @@ export function MobileWeekBoard({
         onShowInList={(assignment) => { setSheet(null); onShowInList(assignment); }}
         onMove={(assignment, date) => { setSheet(null); onMove(assignment, date); }}
         onAddAnother={(chip) => { setSheet(null); onAdd(chip.athleteId, chip.date); }}
-        editorFor={editorFor}
+        planTable={sheetChip ? planTableFor(sheetChip) : null}
       />
       <AthleteSheet
         row={sheetRow}
@@ -471,7 +472,7 @@ const SHEET_ACTION_LABELS: Record<Exclude<BoardMenuAction, 'move'>, string> = {
 };
 
 function WorkoutSheet({
-  chip, days, today, athleteName, pace, onClose, onAction, onToggleKey, onShowInList, onMove, onAddAnother, editorFor,
+  chip, days, today, athleteName, pace, onClose, onAction, onToggleKey, onShowInList, onMove, onAddAnother, planTable,
 }: {
   chip: BoardChip<AssignedWorkout> | null;
   days: string[];
@@ -484,15 +485,12 @@ function WorkoutSheet({
   onShowInList: (assignment: AssignedWorkout) => void;
   onMove: (assignment: AssignedWorkout, date: string) => void;
   onAddAnother: (chip: BoardChip<AssignedWorkout>) => void;
-  editorFor: MobileWeekBoardProps['editorFor'];
+  planTable: LensPlanTable | null;
 }) {
-  const [editing, setEditing] = useState(false);
   const [moving, setMoving] = useState(false);
   const assignment = chip?.assignment;
   const actions = assignment ? availableBoardActions(assignment, chip.pending, todayIsoDate()) : [];
-  const editor = assignment && editing ? editorFor(assignment, () => setEditing(false)) : null;
-  const canEdit = assignment ? editorFor(assignment, () => undefined) != null : false;
-  const close = () => { setEditing(false); setMoving(false); onClose(); };
+  const close = () => { setMoving(false); onClose(); };
   const steps = (assignment?.resolvedSteps ?? []) as WorkoutStep[];
   const summary = assignment ? cellSummary({ steps, code: liveWorkoutCode({ ...assignment, steps }), pace, estimatedMeters: assignment.estimatedDistanceMeters }) : null;
   return (
@@ -515,7 +513,8 @@ function WorkoutSheet({
             {summary.meters != null ? <span className="g-num t-small text-g-text-2">{formatPlannedDistance(summary.meters / 1000)}</span> : null}
             {summary.mainPace != null ? <span className="g-num t-small text-g-muted">{formatPace(summary.mainPace)}</span> : null}
           </div>
-          {editor ?? <BoardChipPreview assignment={assignment} titled />}
+          <BoardChipPreview assignment={assignment} titled />
+          {planTable && !chip.pending ? <PlanTable table={planTable} /> : null}
 
           {moving ? (
             <div className="flex min-w-0 flex-col gap-2" data-testid="mboard-move">
@@ -545,9 +544,6 @@ function WorkoutSheet({
           ) : null}
 
           <ul className="g-mboard-list m-0 list-none p-0" data-testid="mboard-actions">
-            {canEdit && !editing ? (
-              <SheetRow icon={<Pencil className="h-4 w-4" aria-hidden="true" />} label={t('Edit')} onClick={() => setEditing(true)} />
-            ) : null}
             {actions.includes('move') ? <SheetRow label={t('Move to another date')} onClick={() => setMoving((value) => !value)} pressed={moving} /> : null}
             {actions.filter((action): action is Exclude<BoardMenuAction, 'move' | 'remove'> => action !== 'move' && action !== 'remove').map((action) => (
               <SheetRow key={action} label={t(SHEET_ACTION_LABELS[action])} onClick={() => onAction(action, assignment)} />
