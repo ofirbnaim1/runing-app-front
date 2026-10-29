@@ -39,8 +39,10 @@ type WheelProps = {
 
 function Wheel({ label, options, value, onPick, pad = false }: WheelProps) {
   const listRef = useRef<HTMLDivElement>(null);
-  // True while the person scrolls this list by hand; programmatic centering never picks.
-  const userScrollRef = useRef(false);
+  // A finger is on the list: nothing is picked until it lifts, however long it rests.
+  const touchingRef = useRef(false);
+  // The list is moving because of center(), not the person: that scroll never picks.
+  const programmaticRef = useRef(false);
   const settleRef = useRef<number | undefined>(undefined);
   const mountedRef = useRef(false);
   const latest = useRef({ value, onPick });
@@ -49,41 +51,60 @@ function Wheel({ label, options, value, onPick, pad = false }: WheelProps) {
   const center = (option: number | null, behavior: ScrollBehavior) => {
     const list = listRef.current;
     const item = option == null ? null : list?.querySelector<HTMLElement>(`[data-value="${option}"]`);
-    if (list && item) list.scrollTo({ top: item.offsetTop - (list.clientHeight - item.offsetHeight) / 2, behavior });
+    if (!list || !item) return;
+    const top = Math.max(0, item.offsetTop - (list.clientHeight - item.offsetHeight) / 2);
+    if (Math.abs(list.scrollTop - top) < 1) return;
+    programmaticRef.current = true;
+    list.scrollTo({ top, behavior });
   };
 
-  // The chosen number always sits in the middle band: on open, after a tap, and when the value changes
-  // from outside (typing, ±15s). Not while the person is scrolling the list.
+  // The chosen number always sits in the middle band: on open, after a tap or a scroll, and when the value
+  // changes from outside (typing, ±15s). Never under a finger.
   useEffect(() => {
-    if (!userScrollRef.current) center(value, mountedRef.current ? 'smooth' : 'auto');
+    if (!touchingRef.current) center(value, mountedRef.current ? 'smooth' : 'auto');
     mountedRef.current = true;
   }, [value]);
   useEffect(() => () => window.clearTimeout(settleRef.current), []);
 
-  // Like a phone time picker: the number that stops in the middle band is picked, so a flick is enough.
+  // Like a phone time picker: once the list stops and no finger is on it, the number in the middle band is
+  // picked, so a flick is enough and the band always shows the value.
   const settle = () => {
     window.clearTimeout(settleRef.current);
-    if (!userScrollRef.current) return;
     settleRef.current = window.setTimeout(() => {
       const list = listRef.current;
-      if (!list) return;
+      if (!list || touchingRef.current) return;
+      if (programmaticRef.current) {
+        programmaticRef.current = false;
+        return;
+      }
       const middle = list.scrollTop + list.clientHeight / 2;
       let nearest: HTMLElement | null = null;
       for (const item of list.querySelectorAll<HTMLElement>('[role="option"]')) {
         if (!nearest || Math.abs(item.offsetTop + item.offsetHeight / 2 - middle) < Math.abs(nearest.offsetTop + nearest.offsetHeight / 2 - middle)) nearest = item;
       }
-      userScrollRef.current = false;
       if (!nearest) return;
       const next = Number(nearest.dataset.value);
       if (next !== latest.current.value) latest.current.onPick(next);
       else center(next, 'smooth');
-    }, 120);
+    }, 140);
   };
-  const grab = () => { userScrollRef.current = true; };
+  // The person takes over: a running center() no longer counts as programmatic.
+  const grab = () => {
+    programmaticRef.current = false;
+  };
+  const press = () => {
+    touchingRef.current = true;
+    grab();
+    window.clearTimeout(settleRef.current);
+  };
+  // Lifting the finger without momentum fires no more scroll events, so settle from here too.
+  const release = () => {
+    touchingRef.current = false;
+    settle();
+  };
   // A tap scrolls the tapped number into the middle band and picks it.
   const tap = (option: number) => {
     window.clearTimeout(settleRef.current);
-    userScrollRef.current = false;
     if (option === latest.current.value) center(option, 'smooth');
     else onPick(option);
   };
@@ -97,7 +118,9 @@ function Wheel({ label, options, value, onPick, pad = false }: WheelProps) {
           aria-label={label}
           // The sheet must not take the drag: the list scrolls and its buttons stay tappable.
           data-vaul-no-drag=""
-          onTouchStart={grab}
+          onTouchStart={press}
+          onTouchEnd={release}
+          onTouchCancel={release}
           onWheel={grab}
           onScroll={settle}
           className="g-tile flex h-44 w-full min-w-0 snap-y snap-mandatory flex-col gap-0.5 overflow-y-auto overscroll-contain p-1"

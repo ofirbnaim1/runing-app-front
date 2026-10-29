@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Flag, Target } from 'lucide-react';
 import { getAthleteRaceForecast, type AthleteRaceForecast } from '../../../api/race-forecasts';
 import { toApiError } from '../../../api/client';
@@ -35,6 +35,7 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
   const [customGoal, setCustomGoal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [goalError, setGoalError] = useState<string | null>(null);
+  const customRef = useRef<HTMLElement>(null);
   const athleteId = athlete?.athleteId;
 
   useEffect(() => {
@@ -65,6 +66,11 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
   const forecast = state.status === 'ready' ? state.result.forecast ?? null : null;
   const upcomingRace = state.status === 'ready' ? state.result.upcomingRace ?? null : null;
 
+  // "זמן אחר" opens in the sheet body (it scrolls), never in the footer: the open wheel would crowd a small phone.
+  useEffect(() => {
+    if (customGoal) customRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [customGoal]);
+
   // Saves the goal of the upcoming race at this distance; the approved goal line follows.
   const saveGoal = (goalSeconds: number) => {
     if (!upcomingRace || saving) return;
@@ -89,32 +95,20 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
       title={athlete ? t('Forecast · {name}', { name: athlete.name }) : ''}
       data-testid="athlete-forecast"
       footer={forecast && state.status === 'ready' ? (
-        upcomingRace ? (
+        upcomingRace ? (customGoal ? undefined : (
           <div className="flex w-full min-w-0 flex-col gap-2">
-            {customGoal ? (
-              <GoalAdjuster
-                initialSeconds={rangeTileSeconds(forecast, tile)}
-                distanceKm={state.result.distanceKm}
-                busy={saving}
-                onApprove={saveGoal}
-                onCancel={() => setCustomGoal(false)}
-              />
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="g-btn g-btn-accent w-full justify-center"
-                  disabled={saving}
-                  onClick={() => saveGoal(rangeTileSeconds(forecast, tile))}
-                >
-                  <Target className="h-4 w-4" aria-hidden="true" />
-                  {t('Set {time} as the goal for {race}', { time: formatDuration(rangeTileSeconds(forecast, tile)), race: upcomingRace.title })}
-                </button>
-                <button type="button" className="g-btn g-btn-sm self-center" disabled={saving} onClick={() => setCustomGoal(true)}>
-                  {t('Other time')}
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              className="g-btn g-btn-accent w-full justify-center"
+              disabled={saving}
+              onClick={() => saveGoal(rangeTileSeconds(forecast, tile))}
+            >
+              <Target className="h-4 w-4" aria-hidden="true" />
+              {t('Set {time} as the goal for {race}', { time: formatDuration(rangeTileSeconds(forecast, tile)), race: upcomingRace.title })}
+            </button>
+            <button type="button" className="g-btn g-btn-sm self-center" disabled={saving} onClick={() => setCustomGoal(true)}>
+              {t('Other time')}
+            </button>
             {goalError ? <p className="g-small text-partial m-0 text-center" role="alert">{goalError}</p> : null}
             <span className="g-small g-muted text-center">
               {upcomingRace.approvedGoalSeconds
@@ -122,7 +116,7 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
                 : t('The athlete sees the new goal and the race pace table')}
             </span>
           </div>
-        ) : onSetRace ? (
+        )) : onSetRace ? (
           <button
             type="button"
             className="g-btn g-btn-accent w-full justify-center"
@@ -201,6 +195,20 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
               <h3 className="g-label m-0">{t('Breakdown')}</h3>
               <ForecastBreakdown forecast={forecast} />
             </section>
+
+            {customGoal && upcomingRace ? (
+              <section ref={customRef} className="flex min-w-0 flex-col gap-2" data-testid="forecast-custom-goal">
+                <h3 className="g-label m-0">{t('Other time')} · {upcomingRace.title}</h3>
+                <GoalAdjuster
+                  initialSeconds={rangeTileSeconds(forecast, tile)}
+                  distanceKm={state.result.distanceKm}
+                  busy={saving}
+                  onApprove={saveGoal}
+                  onCancel={() => setCustomGoal(false)}
+                />
+                {goalError ? <p className="g-small text-partial m-0" role="alert">{goalError}</p> : null}
+              </section>
+            ) : null}
           </>
         )}
       </div>
