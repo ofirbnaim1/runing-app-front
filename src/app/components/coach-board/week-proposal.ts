@@ -375,6 +375,7 @@ function whyLinesFor(input: {
   longKm: number | undefined;
   qualityCount: number;
   mode: ProposalMode;
+  runwalk?: boolean;
 }): string[] {
   const lines: string[] = [];
   const race = input.history?.nextRace;
@@ -383,6 +384,10 @@ function whyLinesFor(input: {
       ? t('{phase}: the race is this week', { phase: phaseLabel(input.phase) })
       : t('{phase}: {weeks} weeks to {race}', { phase: phaseLabel(input.phase), weeks: race.weeksOut, race: race.title || t('the race') }))
     : t('{phase}: no race ahead', { phase: phaseLabel(input.phase) }));
+  if (input.runwalk) {
+    lines.push(t('Run/walk athlete: only the run/walk session, no easy runs around it'));
+    return lines;
+  }
   lines.push(input.averageKm != null
     ? t('{km} km: the last 3 weeks averaged {avg} km', { km: input.volumeKm, avg: input.averageKm })
     : t('{km} km: your weekly target', { km: input.volumeKm }));
@@ -544,6 +549,27 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
       if (sharpener) picks.push(toPick(sharpener.date, sharpener.template, t('Race week: a short sharpener {days} days before the race', { days: sharpener.daysBefore }), false));
     }
     if (wanted > 0 && picks.length < wanted) notes.push(t('Not enough free days or Library workouts for every quality session'));
+  }
+
+  // A run/walk athlete gets the run/walk session only: no easy or long runs around it.
+  if (runwalk) {
+    const pickedKm = Math.round(picks.reduce((sum, pick) => sum + pick.km, 0) * 10) / 10;
+    const runwalkInfo = info(undefined, picks.length + coachQuality.length);
+    return {
+      ...plain,
+      targetKm: plain.targetKm ?? volume.km,
+      status: picks.length > 0 ? 'ok' : 'no_gap',
+      suggestions: picks,
+      suggestedKm: pickedKm,
+      gapKm: 0,
+      unbalanced: false,
+      extension: null,
+      proposal: {
+        ...runwalkInfo,
+        volumeKm: pickedKm,
+        whyLines: whyLinesFor({ phase, history, volumeKm: pickedKm, averageKm: volume.averageKm, deload: volume.deload, longKm: undefined, qualityCount: picks.length + coachQuality.length, mode, runwalk: true }),
+      },
+    };
   }
 
   // The picks count as planned sessions: the easy runs fill the rest of the volume around them.

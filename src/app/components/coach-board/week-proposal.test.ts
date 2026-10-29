@@ -294,13 +294,15 @@ test('run/walk athletes: one run/walk session a week, one step up the ladder whe
   assert.equal(runwalkPick({ templates: ladder, recent: recent('rw-1', false), lighter: false })?.template.templateId, 'rw-1');
   assert.equal(runwalkPick({ templates: ladder, recent: recent('rw-1', true, 50), lighter: false })?.template.templateId, 'rw-1');
   assert.equal(runwalkPick({ templates: ladder, recent: recent('rw-2', true), lighter: false })?.template.templateId, 'rw-2');
-  // In the week: the run/walk step instead of quality.
-  const week = computeWeekProposal({
+  // In the week: the run/walk step instead of quality, and no easy or long runs around it.
+  const result = computeWeekProposal({
     athlete: athlete({ history: history({ recentWeeksKm: [12, 14, 13], lastLongKm: 5, recentQuality: recent('rw-0', true) }) }),
     assignments: [],
     weekStart: WEEK,
     today: WEEK,
     templates: [...LIBRARY, ...ladder],
-  }).suggestions.filter((item) => item.kind === 'quality');
-  assert.deepEqual(week.map((item) => item.templateId), ['rw-1']);
+  });
+  assert.deepEqual(result.suggestions.map((item) => [item.kind, item.templateId]), [['quality', 'rw-1']]);
+  assert.equal(result.suggestedKm, result.suggestions[0].km);
+  assert.equal(result.proposal?.volumeKm, result.suggestions[0].km);
 });
