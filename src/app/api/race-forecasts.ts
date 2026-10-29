@@ -69,6 +69,15 @@ export interface RaceForecast {
   steadyRuns: number;
   efforts: RaceForecastEffort[];
   blocks: RaceForecastBlock[];
+  /** Personal calibration from the athlete's own race results; null until the first result. */
+  calibration?: RaceForecastCalibration | null;
+}
+
+/** How much the athlete's past races moved the forecast (positive = slower). */
+export interface RaceForecastCalibration {
+  percent: number;
+  seconds: number;
+  races: { title: string; date: string; forecastSeconds: number; actualSeconds: number }[];
 }
 
 export interface RaceForecastItem {
@@ -102,6 +111,8 @@ export interface RaceForecastItem {
   gapPercent?: number | null;
   approvedGapPercent?: number | null;
   withinRange?: boolean | null;
+  /** What this race's result changed in the athlete's next forecasts (from the result on). */
+  calibrationAfter?: { percent: number; seconds: number } | null;
 }
 
 export interface RaceForecastDetail {
@@ -130,6 +141,8 @@ export interface AthleteRaceForecast {
   forecast?: RaceForecast | null;
   /** Garmin is connected but the last 12 weeks hold too few runs. */
   notEnoughData: boolean;
+  /** The athlete's next race at this distance (if any): the forecast can become its goal. */
+  upcomingRace?: { eventId: string; title: string; date: string; approvedGoalSeconds?: number | null; athleteGoalSeconds?: number | null } | null;
 }
 
 export interface ApproveRaceGoalInput {

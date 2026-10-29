@@ -94,6 +94,18 @@ export function RaceForecastResultCard({ activityId, distanceKm }: { activityId:
           })}
         </p>
       ) : null}
+      {item.calibrationAfter ? (
+        <p className="g-rf-cal g-small m-0" data-testid="result-calibration">
+          <span className="g-rf-cal-dot" aria-hidden="true" />
+          {t("{name}'s next forecasts were calibrated by this race: {direction} by {percent} ({amount} at {distance})", {
+            name: item.athleteName.split(' ')[0] ?? item.athleteName,
+            percent: formatPercent(Math.abs(item.calibrationAfter.percent)),
+            amount: formatDuration(Math.abs(item.calibrationAfter.seconds)),
+            direction: item.calibrationAfter.seconds >= 0 ? t('slower') : t('faster'),
+            distance,
+          })}
+        </p>
+      ) : null}
       <p className="g-small g-muted m-0">
         {t('The result was added to the accuracy check. {name}: {count} races, average gap {athlete}. Club: {clubCount} races, {club}.', {
           name: item.athleteName,
