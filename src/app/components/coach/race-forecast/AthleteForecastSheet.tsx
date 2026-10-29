@@ -7,7 +7,7 @@ import { BottomSheet, GlassLoadingState } from '../../glass';
 import { formatDuration } from '../../coach-board/race-plan.ts';
 import { FORECAST_DISTANCES, parseForecastKm, raceDistanceLabel, racePace, readinessPercent } from '../../../utils/raceForecast.ts';
 import { approveRaceGoal } from '../../../api/race-forecasts';
-import { CalibrationLine, ConfidenceBadge, ForecastBreakdown, RangeTiles, rangeTileSeconds, type RangeTileKey, ReadinessLine, VdotChart } from './RaceForecastParts';
+import { CalibrationLine, ConfidenceBadge, ForecastBreakdown, GoalAdjuster, RangeTiles, rangeTileSeconds, type RangeTileKey, ReadinessLine, VdotChart } from './RaceForecastParts';
 
 type Props = {
   clubId: string;
@@ -32,6 +32,9 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
   const [otherText, setOtherText] = useState('');
   const [state, setState] = useState<State>({ status: 'loading' });
   const [tile, setTile] = useState<RangeTileKey>('goal');
+  const [customGoal, setCustomGoal] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [goalError, setGoalError] = useState<string | null>(null);
   const athleteId = athlete?.athleteId;
 
   useEffect(() => {
@@ -45,6 +48,8 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
     let cancelled = false;
     setState({ status: 'loading' });
     setTile('goal');
+    setCustomGoal(false);
+    setGoalError(null);
     getAthleteRaceForecast(clubId, athleteId, distanceKm)
       .then((result) => { if (!cancelled) setState({ status: 'ready', result }); })
       .catch((reason) => { if (!cancelled) setState({ status: 'error', message: toApiError(reason).message || t('Could not load the forecast.') }); });
@@ -58,6 +63,23 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
   };
   const otherInvalid = other && otherText.trim() !== '' && parseForecastKm(otherText) == null;
   const forecast = state.status === 'ready' ? state.result.forecast ?? null : null;
+  const upcomingRace = state.status === 'ready' ? state.result.upcomingRace ?? null : null;
+
+  // Saves the goal of the upcoming race at this distance; the approved goal line follows.
+  const saveGoal = (goalSeconds: number) => {
+    if (!upcomingRace || saving) return;
+    setSaving(true);
+    setGoalError(null);
+    approveRaceGoal(clubId, upcomingRace.eventId, { source: 'coach', goalSeconds })
+      .then(() => {
+        setCustomGoal(false);
+        setState((current) => (current.status === 'ready' && current.result.upcomingRace
+          ? { ...current, result: { ...current.result, upcomingRace: { ...current.result.upcomingRace, approvedGoalSeconds: goalSeconds } } }
+          : current));
+      })
+      .catch((reason) => setGoalError(toApiError(reason).message || t('Could not approve the goal.')))
+      .finally(() => setSaving(false));
+  };
 
   return (
     <BottomSheet
@@ -67,19 +89,36 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
       title={athlete ? t('Forecast · {name}', { name: athlete.name }) : ''}
       data-testid="athlete-forecast"
       footer={forecast && state.status === 'ready' ? (
-        state.result.upcomingRace ? (
+        upcomingRace ? (
           <div className="flex w-full min-w-0 flex-col gap-2">
-            <button
-              type="button"
-              className="g-btn g-btn-accent w-full justify-center"
-              onClick={() => void approveRaceGoal(clubId, state.result.upcomingRace!.eventId, { source: 'coach', goalSeconds: rangeTileSeconds(forecast, tile) })}
-            >
-              <Target className="h-4 w-4" aria-hidden="true" />
-              {t('Set {time} as the goal for {race}', { time: formatDuration(rangeTileSeconds(forecast, tile)), race: state.result.upcomingRace.title })}
-            </button>
+            {customGoal ? (
+              <GoalAdjuster
+                initialSeconds={rangeTileSeconds(forecast, tile)}
+                distanceKm={state.result.distanceKm}
+                busy={saving}
+                onApprove={saveGoal}
+                onCancel={() => setCustomGoal(false)}
+              />
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="g-btn g-btn-accent w-full justify-center"
+                  disabled={saving}
+                  onClick={() => saveGoal(rangeTileSeconds(forecast, tile))}
+                >
+                  <Target className="h-4 w-4" aria-hidden="true" />
+                  {t('Set {time} as the goal for {race}', { time: formatDuration(rangeTileSeconds(forecast, tile)), race: upcomingRace.title })}
+                </button>
+                <button type="button" className="g-btn g-btn-sm self-center" disabled={saving} onClick={() => setCustomGoal(true)}>
+                  {t('Other time')}
+                </button>
+              </>
+            )}
+            {goalError ? <p className="g-small text-partial m-0 text-center" role="alert">{goalError}</p> : null}
             <span className="g-small g-muted text-center">
-              {state.result.upcomingRace.approvedGoalSeconds
-                ? t('Approved goal today {time} · the athlete sees the new goal and the race pace table', { time: formatDuration(state.result.upcomingRace.approvedGoalSeconds) })
+              {upcomingRace.approvedGoalSeconds
+                ? t('Approved goal today {time} · the athlete sees the new goal and the race pace table', { time: formatDuration(upcomingRace.approvedGoalSeconds) })
                 : t('The athlete sees the new goal and the race pace table')}
             </span>
           </div>

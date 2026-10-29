@@ -9,7 +9,8 @@
 .g-rf-chart { width: 100%; height: auto; max-width: 100%; display: block; }
 .g-rf-chart-blend { stroke: color-mix(in srgb, var(--g-accent) 70%, transparent); stroke-width: 1.5; stroke-dasharray: 4 4; }
 .g-rf-chart-block { fill: color-mix(in srgb, var(--g-t-thr) 80%, transparent); }
-.g-rf-chart-effort { fill: none; stroke: var(--g-t-race); stroke-width: 2; }
+.g-rf-chart-effort { fill: none; stroke: var(--g-t-long); stroke-width: 2; }
+.g-rf-chart-axis { display: flex; min-width: 0; justify-content: space-between; margin-top: -4px; }
 .g-rf-chart-label { font-size: 10px; fill: var(--g-muted); }
 .g-rf-card { display: flex; min-width: 0; flex-direction: column; gap: 10px; }
 .g-rf-card + .g-rf-card { border-top: 1px solid var(--g-hair-soft); padding-top: 14px; }
