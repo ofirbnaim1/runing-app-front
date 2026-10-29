@@ -351,7 +351,7 @@ export function AthleteFeedbackChip({ activityId, feedback, onSaved, autoOpen = 
     <span id={FEEDBACK_CARD_ID} className={variant === 'link' ? 'inline-flex min-w-0 scroll-mt-28' : 'block scroll-mt-28'} data-testid="athlete-feedback-chip">
       <button type="button" className={variant === 'link' ? 'g-meta-action min-w-0' : 'g-btn g-btn-sm'} onClick={() => setOpen(true)} aria-haspopup="dialog" data-testid="athlete-feedback-chip-button">
         {hasFeedback && feedback ? <Check aria-hidden="true" className="h-4 w-4 text-actual" /> : <Pencil aria-hidden="true" className="h-4 w-4" />}
-        <span>{t('How did it feel?')}</span>
+        <span className="shrink-0">{t('How did it feel?')}</span>
         {hasFeedback && feedback ? (
           variant === 'link'
             // One line with the date and Share: the phone shows "RPE 5", wider screens add the word.

@@ -38,7 +38,7 @@ export function ShareRunButton({ variant = 'button', ...props }: ShareComposerPr
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={variant === 'link' ? 'g-meta-action' : 'g-btn g-btn-sm'} onClick={() => setOpen(true)} data-testid="share-run-button">
+      <button type="button" className={variant === 'link' ? 'g-meta-action shrink-0' : 'g-btn g-btn-sm'} onClick={() => setOpen(true)} data-testid="share-run-button">
         <Share2 aria-hidden="true" />
         {t('Share')}
       </button>

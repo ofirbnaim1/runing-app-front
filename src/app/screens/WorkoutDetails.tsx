@@ -244,8 +244,11 @@ export function WorkoutDetails() {
         onSaved={(saved) => setWorkout((current) => (current ? { ...current, athleteFeedback: saved } : current))}
       />
       <ShareRunButton variant="link" workout={workout} athleteEmail={athleteEmail} title={heading.title} dateText={dateText} />
-      {workout.activityId ? <CompareWithPastLink athleteEmail={athleteEmail} activityId={workout.activityId} /> : null}
     </span>
+  ) : null;
+  // Its own line under the date row: three actions never fit one phone line, and squeezed they overlapped.
+  const compareLink = canGiveFeedback && workout.activityId ? (
+    <span className="t-small flex min-w-0 empty:hidden" data-testid="run-compare-row"><CompareWithPastLink athleteEmail={athleteEmail} activityId={workout.activityId} /></span>
   ) : null;
 
   const streamSections = describeStreamSections(streamState);
@@ -275,6 +278,7 @@ export function WorkoutDetails() {
                 <span className="inline-flex shrink-0 items-center gap-1.5"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{dateText}{startTime ? ` · ${startTime}` : ''}</span>
                 {metaActions}
               </span>
+              {compareLink}
               <span className="t-small g-sub flex flex-wrap items-center gap-x-2.5 gap-y-1 empty:hidden">{sport ? <span>{sport}</span> : null}{sport && matchSourceLabel && !canGiveFeedback ? <span aria-hidden="true" className="g-dot h-1 w-1" /> : null}{matchSourceLabel && !canGiveFeedback ? <span>{matchSourceLabel}</span> : null}</span>
               {statusTag || reviewChip ? <span className="flex flex-wrap items-center gap-2" data-testid="run-date-status">{statusTag}{reviewChip}</span> : null}
             </span>
