@@ -146,6 +146,7 @@ export function RaceGoalSuggestions() {
             {editing === item.eventId ? (
               <GoalAdjuster
                 initialSeconds={forecast?.forecastSeconds ?? item.athleteGoalSeconds ?? 0}
+                distanceKm={item.distanceKm}
                 busy={isBusy}
                 onApprove={(goalSeconds) => approve(item, { source: 'coach', goalSeconds })}
                 onCancel={() => setEditing(null)}

@@ -295,9 +295,10 @@ export function ApprovedSplits({ distanceKm, approvedSeconds }: { distanceKm: nu
   );
 }
 
-/** The time wheel with ±15s nudges and one "approve as goal" button. */
-export function GoalAdjuster({ initialSeconds, busy, onApprove, onCancel }: {
+/** The time wheel with the pace per km of the chosen time, ±15s nudges and one "approve as goal" button. */
+export function GoalAdjuster({ initialSeconds, distanceKm, busy, onApprove, onCancel }: {
   initialSeconds: number;
+  distanceKm: number;
   busy: boolean;
   onApprove: (seconds: number) => void;
   onCancel?: () => void;
@@ -309,6 +310,9 @@ export function GoalAdjuster({ initialSeconds, busy, onApprove, onCancel }: {
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <DurationField label={t('Goal time')} value={value} onChange={setValue} invalid={seconds == null} />
+      {seconds != null && distanceKm > 0 ? (
+        <span className="g-small g-muted g-num" data-testid="goal-adjuster-pace">{t('Pace {pace} per km', { pace: racePace(seconds, distanceKm) })}</span>
+      ) : null}
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <button type="button" className="g-btn g-btn-sm" onClick={() => nudge(-GOAL_STEP_SECONDS)} disabled={busy}>
           <span dir="ltr">−15s</span>
