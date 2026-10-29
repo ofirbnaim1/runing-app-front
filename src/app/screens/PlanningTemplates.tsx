@@ -818,6 +818,7 @@ export function PlanningTemplates() {
             templates={templates}
             folders={folders}
             phone={phone}
+            pace={familyReference}
             query={phone ? railQuery : undefined}
             newRef={railNewRef}
             onSave={saveRailDraft}
