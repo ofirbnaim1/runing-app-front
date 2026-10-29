@@ -1,4 +1,4 @@
-// Pure helpers for the coach's athlete screenshot: phone-frame geometry and the encode budget.
+// Pure helpers for the coach's capture attached to a message: the encode budget and the file name.
 // Kept free of DOM so they run under node --test; the canvas work lives in preview/phoneFrame.ts.
 
 /** Server limit (WorkoutCommentLimits.ImageMaxBytes) — stay under it with a small margin. */
@@ -7,44 +7,6 @@ export const SCREENSHOT_TARGET_BYTES = SCREENSHOT_MAX_BYTES - 64 * 1024;
 
 /** Encoder qualities tried in order until the image fits the budget. */
 export const SCREENSHOT_QUALITIES = [0.9, 0.82, 0.74, 0.66, 0.56, 0.46];
-
-export type PhoneFrameGeometry = {
-  width: number;
-  height: number;
-  bezel: number;
-  outerRadius: number;
-  innerRadius: number;
-  /** Band above the screen that holds the island (the frame has no safe area, so it must not cover the app). */
-  statusBar: number;
-  island: { x: number; y: number; width: number; height: number } | null;
-};
-
-/**
- * Bezel around a screen of screenWidth × screenHeight (device pixels). All sizes scale with the screen width
- * so a 2× capture gets a 2× frame. The island sits in its own status-bar band above the screen, so it never
- * covers the app's header; a strip too short for it gets no island and no band.
- */
-export function phoneFrameGeometry(screenWidth: number, screenHeight: number): PhoneFrameGeometry {
-  const unit = screenWidth / 390;
-  const bezel = Math.round(14 * unit);
-  const innerRadius = Math.round(44 * unit);
-  const islandWidth = Math.round(118 * unit);
-  const islandHeight = Math.round(34 * unit);
-  const width = screenWidth + bezel * 2;
-  const withIsland = screenHeight >= islandHeight * 6;
-  const statusBar = withIsland ? Math.round(54 * unit) : 0;
-  return {
-    width,
-    height: screenHeight + statusBar + bezel * 2,
-    bezel,
-    outerRadius: innerRadius + bezel,
-    innerRadius,
-    statusBar,
-    island: withIsland
-      ? { x: Math.round((width - islandWidth) / 2), y: bezel + Math.round((statusBar - islandHeight) / 2), width: islandWidth, height: islandHeight }
-      : null,
-  };
-}
 
 /** Next encode attempt after one that came out `bytes` big at `quality`; null when out of options. */
 export function nextScreenshotAttempt(

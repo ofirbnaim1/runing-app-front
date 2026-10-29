@@ -1,23 +1,23 @@
-// Coach screenshot (opened only from the coach <-> athlete conversation): the athlete's real app runs in a
-// read-only frame at phone width (see preview/athleteViewRealm.ts); the coach picks a screen, scrolls to the
-// spot, and captures it — with a phone frame by default, the visible screen or the whole scroll. The result is
-// attached to the message being written, saved to the device, or shared. Nothing is sent to the athlete until
-// the coach sends the message, and capturing itself notifies no one.
+// Coach "Cards from the screen" (opened only from the coach <-> athlete conversation): the same picker the athlete
+// has under Share on their run page, over the athlete's own run page. That page loads, unseen, in the read-only
+// athlete view frame (see preview/athleteViewRealm.ts) at phone width; the cards are captured there, so the image
+// is exactly what the athlete sees. The result is attached to the message being written, saved, or shared.
+// Nothing is sent to the athlete until the coach sends the message, and capturing itself notifies no one.
 import { t } from '../../i18n/i18n.ts';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Download, Paperclip, RotateCcw, Share2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { WorkoutThreadKind } from '../../api/contracts';
-import { BottomSheet, ChoiceChips } from '../glass';
-import { cn } from '../ui/utils';
+import { getAthletePlannedWorkoutDetail } from '../../api/coach';
+import { useSession } from '../../session-provider';
+import { BottomSheet, GlassLoadingState } from '../glass';
+import { ShareScreenCards } from '../share/ShareScreenCards';
+import type { ScreenCardsSource } from '../share/screenCardsCapture';
 import { ATHLETE_VIEW_PARAM } from '../../preview/athleteViewRealm.ts';
-import type { CaptureMode, CaptureScreenFn } from '../../preview/captureScreen.ts';
-import { drawPhoneFrame, encodeScreenshot } from '../../preview/phoneFrame.ts';
-import { screenshotFileName } from '../../utils/screenshotImage.ts';
+import { encodeScreenshot } from '../../preview/phoneFrame.ts';
+import { SCREENSHOT_TARGET_BYTES, screenshotFileName } from '../../utils/screenshotImage.ts';
 
 const PHONE_WIDTH = 390;
 const PHONE_HEIGHT = 844;
-
-type ScreenKey = 'workout' | 'home' | 'workouts' | 'progress' | 'me';
 
 export type CapturedScreenshot = { blob: Blob; previewUrl: string };
 
@@ -32,215 +32,137 @@ export type AthleteScreenCaptureProps = {
   onAttach: (shot: CapturedScreenshot) => void;
 };
 
-function workoutPath(kind: WorkoutThreadKind, id: string) {
-  return kind === 'assignment' ? `/workouts/scheduled/${encodeURIComponent(id)}` : `/workout/${encodeURIComponent(id)}`;
-}
+type FrameState =
+  | { status: 'resolving' }
+  | { status: 'loading'; activityId: string }
+  | { status: 'ready'; activityId: string; source: ScreenCardsSource }
+  | { status: 'no-run' }
+  | { status: 'error' };
 
-function frameSrc(path: string, athleteEmail: string) {
-  return `${path}?${ATHLETE_VIEW_PARAM}=${encodeURIComponent(athleteEmail)}`;
-}
-
-/** The capture function appears once the frame's app has booted; wait for it rather than fail. */
-async function waitForCapture(frame: HTMLIFrameElement | null, timeoutMs = 8000): Promise<CaptureScreenFn> {
+/** The athlete's run page fills in as its data arrives: wait until the card list is there and stops changing. */
+async function waitForCards(frame: () => HTMLIFrameElement | null, cancelled: () => boolean, timeoutMs = 20000): Promise<ScreenCardsSource | null> {
   const started = Date.now();
-  for (;;) {
-    const capture = (frame?.contentWindow as (Window & { __rcCaptureScreen?: CaptureScreenFn }) | null)?.__rcCaptureScreen;
-    if (capture) return capture;
-    if (Date.now() - started > timeoutMs) throw new Error('capture-unavailable');
-    await new Promise((resolve) => window.setTimeout(resolve, 150));
+  let last = '';
+  while (!cancelled() && Date.now() - started < timeoutMs) {
+    const source = frame()?.contentWindow?.__rcScreenCards;
+    const found = source?.available() ?? [];
+    const key = found.join(',');
+    if (source && found.length > 0 && key === last) return source;
+    last = key;
+    await new Promise((resolve) => window.setTimeout(resolve, 450));
   }
+  return null;
 }
 
-function Toggle({ label, checked, onChange, disabled, testId }: { label: string; checked: boolean; onChange: (next: boolean) => void; disabled?: boolean; testId: string }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      disabled={disabled}
-      className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 rounded-[14px] border border-[var(--g-hair)] bg-[rgba(255,255,255,0.05)] px-3.5 text-start text-sm font-medium text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)]"
-      data-testid={testId}
-    >
-      <span className="min-w-0 truncate">{label}</span>
-      <span aria-hidden="true" className={cn('g-toggle shrink-0', checked && 'is-on')} />
-    </button>
-  );
+/** Large stacks (the whole page) are re-encoded to fit the 3 MB message limit. */
+async function fitForMessage(blob: Blob): Promise<Blob> {
+  if (blob.size <= SCREENSHOT_TARGET_BYTES) return blob;
+  const bitmap = await createImageBitmap(blob);
+  const canvas = document.createElement('canvas');
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return encodeScreenshot(canvas);
 }
 
 export function AthleteScreenCapture({ open, onOpenChange, athleteEmail, athleteName, kind, id, onAttach }: AthleteScreenCaptureProps) {
-  const [screen, setScreen] = useState<ScreenKey>('workout');
-  const [withFrame, setWithFrame] = useState(true);
-  const [wholeScroll, setWholeScroll] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [shot, setShot] = useState<CapturedScreenshot | null>(null);
-  const [frameKey, setFrameKey] = useState(0);
-  const [scale, setScale] = useState(1);
+  const { authContext } = useSession();
+  const clubId = authContext?.activeClub?.clubId?.trim() || authContext?.club?.clubId?.trim() || '';
+  const [state, setState] = useState<FrameState>({ status: 'resolving' });
+  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
-  const stageRef = useRef<HTMLDivElement | null>(null);
-  const attachedRef = useRef(false);
 
-  const screens = useMemo(
-    () => [
-      { value: 'workout' as const, label: t('This workout'), path: workoutPath(kind, id) },
-      { value: 'home' as const, label: t('Home'), path: '/' },
-      { value: 'workouts' as const, label: t('Workouts'), path: '/workouts' },
-      { value: 'progress' as const, label: t('Progress'), path: '/progress' },
-      { value: 'me' as const, label: t('Me'), path: '/me' },
-    ],
-    [id, kind],
-  );
-  const path = screens.find((item) => item.value === screen)?.path ?? '/';
-
-  // A fresh start on every open; a shot that was not attached is released.
+  // A fresh start on every open: find the athlete's run behind this conversation.
   useEffect(() => {
-    if (!open) return;
-    setScreen('workout');
-    setError('');
-    setShot(null);
-    setFrameKey((key) => key + 1);
-  }, [open]);
-
-  useEffect(() => () => {
-    if (shot && !attachedRef.current) URL.revokeObjectURL(shot.previewUrl);
-  }, [shot]);
-
-  // Fit the 390×844 phone into the sheet: never wider than the stage, never taller than most of the screen.
-  useEffect(() => {
-    const stage = stageRef.current;
-    if (!open || !stage || typeof ResizeObserver === 'undefined') return undefined;
-    const fit = () => {
-      const maxHeight = Math.max(320, window.innerHeight * 0.58);
-      setScale(Math.min(1, stage.clientWidth / PHONE_WIDTH, maxHeight / PHONE_HEIGHT));
-    };
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(stage);
-    return () => observer.disconnect();
-  }, [open, shot]);
-
-  const capture = useCallback(async () => {
-    setBusy(true);
-    setError('');
-    try {
-      const run = await waitForCapture(frameRef.current);
-      const mode: CaptureMode = wholeScroll ? 'page' : 'viewport';
-      const canvas = await run(mode);
-      const blob = await encodeScreenshot(withFrame ? drawPhoneFrame(canvas) : canvas);
-      attachedRef.current = false;
-      setShot({ blob, previewUrl: URL.createObjectURL(blob) });
-    } catch {
-      setError(t('Could not capture the screen. Wait for it to load and try again.'));
-    } finally {
-      setBusy(false);
+    if (!open) return undefined;
+    let cancelled = false;
+    setMessage(null);
+    if (kind === 'activity') {
+      setState({ status: 'loading', activityId: id });
+      return undefined;
     }
-  }, [wholeScroll, withFrame]);
+    setState({ status: 'resolving' });
+    getAthletePlannedWorkoutDetail(id, { clubId, athleteEmail })
+      .then((workout) => {
+        if (cancelled) return;
+        const activityId = workout.garminActivityId?.trim();
+        setState(activityId ? { status: 'loading', activityId } : { status: 'no-run' });
+      })
+      .catch(() => { if (!cancelled) setState({ status: 'error' }); });
+    return () => { cancelled = true; };
+  }, [athleteEmail, clubId, id, kind, open]);
 
-  const fileName = shot ? screenshotFileName(athleteName, new Date(), shot.blob.type) : '';
-  const shareFile = useMemo(() => (shot ? new File([shot.blob], fileName, { type: shot.blob.type }) : null), [fileName, shot]);
-  const canShare = Boolean(shareFile && typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [shareFile] }));
+  const loadingId = state.status === 'loading' ? state.activityId : '';
+  useEffect(() => {
+    if (!open || !loadingId) return undefined;
+    let cancelled = false;
+    void waitForCards(() => frameRef.current, () => cancelled).then((source) => {
+      if (cancelled) return;
+      setState(source ? { status: 'ready', activityId: loadingId, source } : { status: 'error' });
+    });
+    return () => { cancelled = true; };
+  }, [loadingId, open]);
 
-  const save = () => {
-    if (!shot) return;
-    const link = document.createElement('a');
-    link.href = shot.previewUrl;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  };
+  const attach = useCallback(async (blob: Blob) => {
+    try {
+      const fitted = await fitForMessage(blob);
+      onAttach({ blob: fitted, previewUrl: URL.createObjectURL(fitted) });
+      onOpenChange(false);
+    } catch {
+      setMessage({ tone: 'error', text: t('Could not capture the cards. Try again.') });
+    }
+  }, [onAttach, onOpenChange]);
 
-  const share = () => {
-    if (!shareFile) return;
-    // Called straight from the tap: iOS needs the user gesture.
-    navigator.share({ files: [shareFile] }).catch(() => undefined);
-  };
-
-  const attach = () => {
-    if (!shot) return;
-    attachedRef.current = true;
-    onAttach(shot);
-    onOpenChange(false);
-  };
-
-  const footer = shot ? (
-    <>
-      <button type="button" className="g-btn" onClick={() => setShot(null)} data-testid="capture-retake">
-        <RotateCcw aria-hidden="true" className="h-4 w-4" />
-        {t('Retake')}
-      </button>
-      <button type="button" className="g-btn" onClick={save} data-testid="capture-save">
-        <Download aria-hidden="true" className="h-4 w-4" />
-        {t('Save')}
-      </button>
-      {canShare ? (
-        <button type="button" className="g-btn" onClick={share} data-testid="capture-share">
-          <Share2 aria-hidden="true" className="h-4 w-4" />
-          {t('Share')}
-        </button>
-      ) : null}
-      <button type="button" className="g-btn g-btn-accent" onClick={attach} data-testid="capture-attach">
-        <Paperclip aria-hidden="true" className="h-4 w-4" />
-        {t('Attach to message')}
-      </button>
-    </>
-  ) : (
-    <button type="button" className="g-btn g-btn-accent" onClick={() => void capture()} disabled={busy} data-testid="capture-shoot">
-      <Camera aria-hidden="true" className="h-4 w-4" />
-      {busy ? t('Capturing…') : t('Capture')}
-    </button>
-  );
+  const activityId = state.status === 'loading' || state.status === 'ready' ? state.activityId : '';
+  const fileBase = screenshotFileName(athleteName, new Date(), 'image/png').replace(/\.png$/, '');
 
   return (
     <BottomSheet
       open={open}
       onOpenChange={onOpenChange}
-      title={t("{name}'s screen", { name: athleteName })}
-      description={t('Exactly what the athlete sees. View only — nothing here changes their data, and they are not notified.')}
-      footer={footer}
-      size="xl"
+      title={t("Cards from {name}'s screen", { name: athleteName })}
+      description={t('View only — the athlete is not notified.')}
       data-testid="athlete-screen-capture"
     >
       <div className="flex min-w-0 flex-col gap-3">
-        {shot ? null : (
-          <>
-            <ChoiceChips ariaLabel={t('Screen')} value={screen} onChange={setScreen} options={screens} />
-            <div className="flex min-w-0 flex-wrap gap-2">
-              <Toggle label={t('Phone frame')} checked={withFrame} onChange={setWithFrame} disabled={busy} testId="capture-frame-toggle" />
-              <Toggle label={t('Whole scroll')} checked={wholeScroll} onChange={setWholeScroll} disabled={busy} testId="capture-scroll-toggle" />
-            </div>
-          </>
+        {state.status === 'ready' ? (
+          <ShareScreenCards
+            key={state.activityId}
+            title=""
+            dateText=""
+            fileBase={fileBase}
+            source={state.source}
+            onAttach={(blob) => void attach(blob)}
+            onSaved={(text) => setMessage({ tone: 'ok', text })}
+            onError={(text) => setMessage({ tone: 'error', text })}
+          />
+        ) : state.status === 'no-run' ? (
+          <p className="m-0 text-sm text-g-muted" data-testid="capture-no-run">{t('No run yet for this workout, so there are no cards to capture.')}</p>
+        ) : state.status === 'error' ? (
+          <p role="alert" className="m-0 text-sm text-missed">{t("Could not open the athlete's run page. Try again.")}</p>
+        ) : (
+          <GlassLoadingState label={t("Opening the athlete's run page…")} />
         )}
-        <div ref={stageRef} className="flex min-w-0 justify-center">
-          {shot ? (
-            <img
-              src={shot.previewUrl}
-              alt={t('Screenshot preview')}
-              className="block max-h-[50dvh] max-w-full rounded-[18px] object-contain shadow-[0_12px_40px_rgba(0,0,0,0.45)]"
-              data-testid="capture-preview"
-            />
-          ) : (
-            <div
-              className="relative shrink-0 overflow-hidden rounded-[34px] border border-[rgba(255,255,255,0.14)] bg-[#0b0d12] shadow-[0_12px_40px_rgba(0,0,0,0.45)]"
-              style={{ width: PHONE_WIDTH * scale, height: PHONE_HEIGHT * scale }}
-            >
-              {open ? (
-                <iframe
-                  key={`${frameKey}:${path}`}
-                  ref={frameRef}
-                  src={frameSrc(path, athleteEmail)}
-                  title={t("{name}'s screen", { name: athleteName })}
-                  className="absolute left-0 top-0 border-0"
-                  style={{ width: PHONE_WIDTH, height: PHONE_HEIGHT, transform: `scale(${scale})`, transformOrigin: 'top left' }}
-                  data-testid="athlete-view-frame"
-                />
-              ) : null}
-            </div>
-          )}
-        </div>
-        {error ? <p role="alert" className="g-small m-0 text-missed">{error}</p> : null}
+        {message ? <p role={message.tone === 'error' ? 'alert' : 'status'} className={message.tone === 'error' ? 'g-small m-0 text-missed' : 'g-small m-0 text-g-muted'}>{message.text}</p> : null}
       </div>
+      {open && activityId
+        ? createPortal(
+          // Unseen but on screen and painted: an off-screen or hidden frame may stop drawing its map and charts.
+          <iframe
+            key={activityId}
+            ref={frameRef}
+            src={`/workout/${encodeURIComponent(activityId)}?${ATHLETE_VIEW_PARAM}=${encodeURIComponent(athleteEmail)}`}
+            title={t("{name}'s screen", { name: athleteName })}
+            aria-hidden="true"
+            tabIndex={-1}
+            className="pointer-events-none fixed left-0 top-0 border-0 opacity-0"
+            style={{ width: PHONE_WIDTH, height: PHONE_HEIGHT }}
+            data-testid="athlete-view-frame"
+          />,
+          document.body,
+        )
+        : null}
     </BottomSheet>
   );
 }
