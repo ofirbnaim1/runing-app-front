@@ -223,7 +223,7 @@ test('today grid: problems first, then done, planned, unplanned and rest; the li
     dayAthlete('Part Paz', 'partial', { actualKm: 4.5 }),
     dayAthlete('Miss Moe', 'missed', { plannedKm: 8 }),
   ];
-  assert.deepEqual(sortAttendance(rows).map((row) => row.displayName), ['Miss Moe', 'Part Paz', 'Done Dana', 'Planned Pat', 'Free Fay', 'Rest Ron']);
+  assert.deepEqual(sortAttendance(rows).map((row) => row.displayName), ['Miss Moe', 'Done Dana', 'Part Paz', 'Planned Pat', 'Free Fay', 'Rest Ron']);
   assert.equal(getAttendanceState(rows[1]), 'unplanned');
   assert.equal(getAttendanceState(rows[2]), 'planned');
   assert.equal(describeAttendance(rows[3]), '84%');
@@ -235,10 +235,10 @@ test('today grid: problems first, then done, planned, unplanned and rest; the li
 
 test('group week: segments skip empty parts; the trend is a sentence on ratios only', () => {
   const segments = buildWeekSegments({ completedCount: 70, partialCount: 8, missedCount: 0, upcomingCount: 25 });
-  assert.deepEqual(segments.map((segment) => [segment.key, segment.count]), [['completed', 70], ['partial', 8], ['upcoming', 25]]);
-  assert.equal(segments[2].label, '25 expected');
-  // Older backend without completedCount: done minus partial.
-  assert.equal(buildWeekSegments({ doneCount: 10, partialCount: 3 })[0].count, 7);
+  assert.deepEqual(segments.map((segment) => [segment.key, segment.count]), [['completed', 78], ['upcoming', 25]]);
+  assert.equal(segments[1].label, '25 expected');
+  // Older backend without completedCount: done holds the partial runs already.
+  assert.equal(buildWeekSegments({ doneCount: 10, partialCount: 3 })[0].count, 10);
 
   const previousWeek = { weekStart: '2026-10-11', doneCount: 40, dueCount: 48, distanceKm: 700, teamAdherence: 0.84, teamCompliance: 0.81 };
   assert.equal(

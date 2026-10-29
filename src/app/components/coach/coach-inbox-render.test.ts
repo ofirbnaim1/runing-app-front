@@ -171,11 +171,11 @@ test('the week strip renders seven labelled days and nothing without days', asyn
       { date: '2026-10-17', status: 'planned' },
     ], '2026-10-15');
     const html = renderToStaticMarkup(createElement(WeekStrip, { days, name: 'Dana' }));
-    assert.match(html, /<ol[^>]*aria-label="Dana&#x27;s week: 1 done · 1 partly done · 1 missed · 2 planned · 1 unplanned run"/);
+    assert.match(html, /<ol[^>]*aria-label="Dana&#x27;s week: 2 done · 1 missed · 2 planned · 1 unplanned run"/);
     assert.equal(html.match(/<li /g)?.length, 7);
     assert.match(html, /title="Tue: missed"/);
     assert.match(html, /<span class="sr-only">Thu: unplanned run \(today\)<\/span>/);
-    for (const status of ['done', 'rest', 'missed', 'partial', 'unplanned_run', 'planned']) {
+    for (const status of ['done', 'rest', 'missed', 'unplanned_run', 'planned']) {
       assert.match(html, new RegExp(`data-status="${status}"`), status);
     }
     assert.equal(renderToStaticMarkup(createElement(WeekStrip, { days: [], name: 'Dana' })), '');
@@ -240,8 +240,8 @@ test('today grid, the group week, the 7-day strip and the quick actions render t
     const week = renderToStaticMarkup(createElement(TeamWeekCard as never, { data: dashboard } as never));
     assert.match(week, /The group&#x27;s week[\s\S]*?742 km/);
     assert.match(week, /Adherence[\s\S]*?90%[\s\S]*?Execution quality[\s\S]*?82%/);
-    assert.equal(week.match(/data-seg=/g)?.length, 8);
-    assert.match(week, /role="img" aria-label="70 completed, 8 partial, 9 missed, 25 expected"/);
+    assert.equal(week.match(/data-seg=/g)?.length, 6);
+    assert.match(week, /role="img" aria-label="78 completed, 9 missed, 25 expected"/);
     assert.match(week, /Adherence rose from 84% to 90%/);
     assert.doesNotMatch(week, /ProgressBar|workouts<\//);
     const empty = renderToStaticMarkup(createElement(TeamWeekCard as never, { data: { weekStart: '2026-10-25', teamAdherence: null, teamCompliance: null } } as never));

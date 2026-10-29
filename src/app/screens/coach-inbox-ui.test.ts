@@ -112,7 +112,7 @@ test('the roster shows a week strip per athlete, handled reasons muted, and a we
 test('the week strip draws a different shape per status and labels every day', () => {
   const strip = read('src/app/components/coach/WeekStrip.tsx');
   assert.match(strip, /status === 'done' \? <circle[^>]*fill="var\(--g-actual\)"/);
-  assert.match(strip, /status === 'partial' \?[\s\S]*?<path d="M7 2a5 5 0 0 0 0 10Z" fill="var\(--g-partial\)"/);
+  assert.doesNotMatch(strip, /status === 'partial'/);
   assert.match(strip, /status === 'missed' \? <path d="M3\.5 3\.5l7 7M10\.5 3\.5l-7 7"/);
   assert.match(strip, /status === 'planned' \? <circle[^>]*stroke="var\(--g-planned\)"/);
   assert.match(strip, /status === 'unplanned_run' \? <circle cx="7" cy="7" r="2\.25"/);

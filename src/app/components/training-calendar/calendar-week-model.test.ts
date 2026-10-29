@@ -40,7 +40,7 @@ const runs = [run({}), run({ activityId: 'r2', workoutName: 'Easy', date: '2026-
 
 test('an entry status is one of the five app statuses (a past plan without a run reads "missed")', () => {
   assert.equal(getEntryStatus({ state: 'done', assignedWorkoutId: 'a' }), 'completed');
-  assert.equal(getEntryStatus({ state: 'partial', assignedWorkoutId: 'a' }), 'partial');
+  assert.equal(getEntryStatus({ state: 'partial', assignedWorkoutId: 'a' }), 'completed');
   assert.equal(getEntryStatus({ state: 'open', assignedWorkoutId: 'a' }), 'missed');
   assert.equal(getEntryStatus({ state: 'today', assignedWorkoutId: 'a' }), 'planned');
   assert.equal(getEntryStatus({ state: 'upcoming', assignedWorkoutId: 'a' }), 'planned');

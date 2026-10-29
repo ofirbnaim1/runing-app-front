@@ -83,7 +83,7 @@ test('rows follow the group and athlete filters', () => {
 
 test('chips show the status as a word and a tone, plus the key-session mark', () => {
   assert.deepEqual(describeChipStatus({ executionStatus: 'completed' }), { label: 'Completed', tone: 'actual' });
-  assert.deepEqual(describeChipStatus({ executionStatus: 'Partial' }), { label: 'Partial', tone: 'partial' });
+  assert.deepEqual(describeChipStatus({ executionStatus: 'Partial' }), { label: 'Completed', tone: 'actual' });
   assert.deepEqual(describeChipStatus({ executionStatus: 'missed' }), { label: 'Missed', tone: 'missed' });
   assert.deepEqual(describeChipStatus({ status: 'assigned' }), { label: 'Planned', tone: 'planned' });
   const [chip] = buildCoachBoard(athletes, [item('k', 'a', WEEK, { isKeySession: true, executionStatus: 'completed', status: 'completed' })], WEEK)

@@ -4,14 +4,13 @@
 
 import { t, tk, tn } from '../i18n/i18n.ts';
 
-export const WEEK_STRIP_STATUSES = ['done', 'partial', 'missed', 'planned', 'unplanned_run', 'rest'] as const;
+export const WEEK_STRIP_STATUSES = ['done', 'missed', 'planned', 'unplanned_run', 'rest'] as const;
 
 export type WeekStripStatus = (typeof WEEK_STRIP_STATUSES)[number];
 
 /** How a day is read aloud and in the tooltip (English keys: render with t()). */
 export const WEEK_STRIP_STATUS_WORDS: Readonly<Record<WeekStripStatus, string>> = {
   done: tk('done'),
-  partial: tk('partly done'),
   missed: tk('missed'),
   planned: tk('planned'),
   unplanned_run: tk('unplanned run'),
@@ -36,6 +35,8 @@ const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 /** A backend status as one of the six strip statuses; anything unknown reads as rest. */
 export function normalizeWeekDayStatus(status: string | null | undefined): WeekStripStatus {
   const key = (status ?? '').trim().toLowerCase();
+  // Done or not done only (2026-10-29): a partly done day is a done day.
+  if (key === 'partial') return 'done';
   return (WEEK_STRIP_STATUSES as readonly string[]).includes(key) ? (key as WeekStripStatus) : 'rest';
 }
 
@@ -83,7 +84,6 @@ export function summarizeWeekStrip(days: ReadonlyArray<Pick<WeekStripDay, 'statu
       const count = counts.get(status) ?? 0;
       switch (status) {
         case 'done': return tn(count, '{count} done', '{count} done');
-        case 'partial': return tn(count, '{count} partly done', '{count} partly done');
         case 'missed': return t('{count} missed', { count });
         case 'planned': return t('{count} planned', { count });
         default: return t('{count} unplanned run', { count });

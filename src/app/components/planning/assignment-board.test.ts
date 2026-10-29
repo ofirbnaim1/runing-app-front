@@ -95,7 +95,7 @@ test('execution summary labels follow backend executionStatus', () => {
 
   assert.equal(s([]).label, 'No athletes');
   assert.deepEqual([s(['completed', 'completed', 'planned']).label, s(['completed', 'completed', 'planned']).tone], ['2/3 done', 'actual']);
-  assert.deepEqual([s(['completed', 'partial', 'missed']).label, s(['completed', 'partial']).tone], ['1 done · 1 partial', 'partial']);
+  assert.deepEqual([s(['completed', 'partial', 'missed']).label, s(['completed', 'partial']).tone], ['2/3 done', 'actual']);
   assert.deepEqual([s(['missed', 'planned']).label, s(['missed']).tone], ['1/2 missed', 'missed']);
   assert.equal(s(['missed']).label, 'Missed');
   assert.deepEqual([s(['planned', 'planned']).label, s(['planned']).tone], ['Scheduled', 'planned']);

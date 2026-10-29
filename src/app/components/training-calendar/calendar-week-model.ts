@@ -10,7 +10,7 @@ import { addDaysToKey, buildAthleteWeek, weekStartKey, type AthleteWeek, type We
 export function getEntryStatus(entry: Pick<WeekEntry, 'state' | 'assignedWorkoutId'>): ExecutionStatus {
   switch (entry.state) {
     case 'done': return 'completed';
-    case 'partial': return 'partial';
+    case 'partial': return 'completed';
     case 'missed':
     case 'open': return 'missed';
     case 'cancelled': return 'cancelled';

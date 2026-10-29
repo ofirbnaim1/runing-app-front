@@ -444,15 +444,17 @@ export function getWeakestWorkout(athlete: CoachPulseAthlete): CoachPulseWorkout
 // ---------------------------------------------------------------------------------------------
 // "Today" attendance grid: one avatar per athlete, problems first.
 
-export type AttendanceState = 'missed' | 'partial' | 'completed' | 'planned' | 'unplanned' | 'rest';
-const ATTENDANCE_ORDER: readonly AttendanceState[] = ['missed', 'partial', 'completed', 'planned', 'unplanned', 'rest'];
+export type AttendanceState = 'missed' | 'completed' | 'planned' | 'unplanned' | 'rest';
+const ATTENDANCE_ORDER: readonly AttendanceState[] = ['missed', 'completed', 'planned', 'unplanned', 'rest'];
 
 export function getAttendanceState(athlete: Pick<CoachDayAthlete, 'status' | 'unplannedRuns'>): AttendanceState {
   switch (athlete.status) {
     case 'missed':
-    case 'partial':
     case 'completed':
       return athlete.status;
+    // Done or not done only: a partly done workout is done.
+    case 'partial':
+      return 'completed';
     case 'pending':
       return 'planned';
     default:
@@ -460,7 +462,7 @@ export function getAttendanceState(athlete: Pick<CoachDayAthlete, 'status' | 'un
   }
 }
 
-/** Missed, partial, done, planned, unplanned, rest; by name inside each status. */
+/** Missed, done, planned, unplanned, rest; by name inside each status. */
 export function sortAttendance<T extends Pick<CoachDayAthlete, 'status' | 'unplannedRuns' | 'displayName'>>(athletes: readonly T[]): T[] {
   const rank = (athlete: T) => ATTENDANCE_ORDER.indexOf(getAttendanceState(athlete));
   return [...athletes].sort((a, b) => rank(a) - rank(b) || a.displayName.localeCompare(b.displayName, getLang()));
@@ -471,10 +473,10 @@ const formatKm = (value: number) => (value >= 10 ? Math.round(value).toString() 
 /** The line under an avatar: compliance when done, else the km (planned, or run without a plan). */
 export function describeAttendance(athlete: Pick<CoachDayAthlete, 'status' | 'unplannedRuns' | 'complianceScore' | 'plannedKm' | 'actualKm'>): string {
   const state = getAttendanceState(athlete);
-  if ((state === 'completed' || state === 'partial') && athlete.complianceScore != null) {
+  if (state === 'completed' && athlete.complianceScore != null) {
     return `${Math.round(athlete.complianceScore * 100)}%`;
   }
-  if (state === 'completed' || state === 'partial' || state === 'unplanned') {
+  if (state === 'completed' || state === 'unplanned') {
     const run = state === 'unplanned' ? athlete.unplannedRuns.reduce((sum, item) => sum + (item.distanceKm ?? 0), 0) : athlete.actualKm;
     return run > 0 ? t('{km} km', { km: formatKm(run) }) : '';
   }
@@ -485,17 +487,17 @@ export function describeAttendance(athlete: Pick<CoachDayAthlete, 'status' | 'un
 // ---------------------------------------------------------------------------------------------
 // The team's week: two meters, one stacked bar and a trend sentence.
 
-export type WeekSegmentKey = 'completed' | 'partial' | 'missed' | 'upcoming';
+export type WeekSegmentKey = 'completed' | 'missed' | 'upcoming';
 export type WeekSegment = { key: WeekSegmentKey; count: number; label: string };
 
 export function buildWeekSegments(data: Pick<CoachDashboardResponse, 'completedCount' | 'doneCount' | 'partialCount' | 'missedCount' | 'upcomingCount'>): WeekSegment[] {
   const partial = data.partialCount ?? 0;
-  const completed = data.completedCount ?? Math.max(0, (data.doneCount ?? 0) - partial);
+  // Done or not done only: partly done workouts count as completed.
+  const completed = (data.completedCount ?? Math.max(0, (data.doneCount ?? 0) - partial)) + partial;
   const missed = data.missedCount ?? 0;
   const upcoming = data.upcomingCount ?? 0;
   const segments: WeekSegment[] = [
     { key: 'completed', count: completed, label: t('{count} completed', { count: completed }) },
-    { key: 'partial', count: partial, label: t('{count} partial', { count: partial }) },
     { key: 'missed', count: missed, label: t('{count} missed', { count: missed }) },
     { key: 'upcoming', count: upcoming, label: t('{count} expected', { count: upcoming }) },
   ];
