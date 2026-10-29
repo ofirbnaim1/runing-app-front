@@ -120,7 +120,7 @@ export function RaceForecastDetailSheet({ clubId, item, onOpenChange, onApproved
           {!race.forecastFrozen ? (
             <section className="flex min-w-0 flex-col gap-2">
               <h3 className="g-label m-0">{race.approvedGoalSeconds ? t('Change the approved goal') : t('Approve a goal')}</h3>
-              <GoalAdjuster initialSeconds={race.approvedGoalSeconds ?? forecast.forecastSeconds} busy={busy} onApprove={approve} />
+              <GoalAdjuster initialSeconds={race.approvedGoalSeconds ?? forecast.forecastSeconds} distanceKm={race.distanceKm} busy={busy} onApprove={approve} />
               {error ? <p className="g-small text-partial m-0" role="alert">{error}</p> : null}
             </section>
           ) : null}
