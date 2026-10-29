@@ -11,7 +11,9 @@ import { clearPageTitle, getPageTitle, setPageTitle } from '../shell/pageTitle.t
 test('status chip: five statuses, colours only from statusTone', () => {
   assert.equal(getStatusChipSpec('completed').label, 'Done');
   assert.equal(getStatusChipSpec('completed').badgeClass, 'g-badge-good');
-  assert.equal(getStatusChipSpec('partial').badgeClass, 'g-badge-partial');
+  // A tag says only done or not done: a partial run is tagged Done.
+  assert.equal(getStatusChipSpec('partial').badgeClass, 'g-badge-good');
+  assert.equal(getStatusChipSpec('partial').label, 'Done');
   assert.equal(getStatusChipSpec('missed').badgeClass, 'g-badge-bad');
   assert.equal(getStatusChipSpec('planned').badgeClass, 'g-badge-planned');
   assert.equal(getStatusChipSpec('unplanned').badgeClass, 'g-badge-neutral');
@@ -48,8 +50,9 @@ test('foundation components render', async () => {
       renderToStaticMarkup(createElement(MemoryRouter, null, createElement(component as never, props as never)));
 
     const chip = render(glass.StatusChip, { status: 'partial' });
-    assert.match(chip, /g-badge g-badge-partial/);
-    assert.match(chip, />Partial</);
+    // A tag says only done or not done: a partial run is tagged Done.
+    assert.match(chip, /g-badge g-badge-good/);
+    assert.match(chip, />Done</);
 
     const unnamed = render(glass.WorkoutRow, { status: 'unplanned', distanceText: '8.2 km', paceText: '5:52' });
     assert.match(unnamed, /g-workout-row-name">Unplanned</);

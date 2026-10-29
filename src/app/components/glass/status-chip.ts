@@ -1,8 +1,9 @@
 // Pure helpers behind StatusChip and WorkoutRow. No React, so they run under `node --test`.
-// The five statuses of the app: Done / Partial / Missed / Planned / Unplanned (Hebrew: בוצע / חלקי /
-// לא בוצע / מתוכנן / לא מתוכנן). Colours come only from statusTone.ts.
+// The tags of the app: Done / Missed / Planned / Unplanned (Hebrew: בוצע / לא בוצע / מתוכנן / לא מתוכנן).
+// A partial run is tagged Done: a tag says only done or not done. Colours come only from statusTone.ts.
 
 import type { ExecutionStatus } from '../../api/execution-status';
+import { getTagStatus } from '../../api/execution-status.ts';
 import { t } from '../../i18n/i18n.ts';
 import { getExecutionStatusMeaning, getStatusTone, type StatusMeaning } from '../../utils/statusTone.ts';
 
@@ -17,7 +18,7 @@ export type StatusChipSpec = {
 };
 
 export function getStatusChipLabel(status: ExecutionStatus): string {
-  switch (status) {
+  switch (getTagStatus(status)) {
     case 'completed': return t('Done');
     case 'partial': return t('Partial');
     case 'missed': return t('Missed');
@@ -27,7 +28,8 @@ export function getStatusChipLabel(status: ExecutionStatus): string {
   }
 }
 
-export function getStatusChipSpec(status: ExecutionStatus): StatusChipSpec {
+export function getStatusChipSpec(rawStatus: ExecutionStatus): StatusChipSpec {
+  const status = getTagStatus(rawStatus);
   const meaning = getExecutionStatusMeaning(status);
   const tone = getStatusTone(meaning);
   return { status, meaning, badgeClass: tone.badgeClass, dotClass: tone.fillClass, label: getStatusChipLabel(status) };

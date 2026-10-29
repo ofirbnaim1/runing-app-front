@@ -47,6 +47,11 @@ export function readExecutionStatus(item: unknown): ExecutionStatus | null {
   return normalizeExecutionStatus((item as { executionStatus?: unknown }).executionStatus);
 }
 
+/** A run's tag says only done or not done (2026-10-29): a partial run is tagged "Done", in its colour too. */
+export function getTagStatus(status: ExecutionStatus): ExecutionStatus {
+  return status === 'partial' ? 'completed' : status;
+}
+
 /** Display label for a status; a non-empty override (e.g. "Done", "5 of 6 reps") wins. */
 export function getExecutionStatusLabel(status: ExecutionStatus, override?: string | null): string {
   const trimmed = override?.trim();

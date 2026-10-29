@@ -41,7 +41,6 @@ import {
   buildComplianceSummaryView,
   buildPaceChartInputs,
   describeActivityMatchSource,
-  getStatusBadgeDetail,
   indexComplianceSteps,
 } from '../utils/workoutCompliance';
 import { normalizeWorkoutStepType, summarizeSupportingPhases } from '../utils/workoutDetailsPresentation';
@@ -197,7 +196,7 @@ export function WorkoutDetails() {
   // Unplanned: ONE tag. An unnamed run is titled with it; a named run keeps its name and wears the tag.
   const statusTag = !executionStatus || heading.titleIsUnplannedTag
     ? null
-    : <StatusBadge status={executionStatus} label={getStatusBadgeDetail(executionStatus, workout.compliance)} className="self-start" />;
+    : <StatusBadge status={executionStatus} className="self-start" />;
 
   // Garmin auto-laps every 1 km, so unlapped runs have laps identical to the km splits: the card shows the km rows then.
   const lapsRepeatSplits = isActualOnly && streamState.status === 'ready' && lapsDuplicateKmSplits(workout.laps, streamState.stream.splits);
