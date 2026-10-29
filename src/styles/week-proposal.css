@@ -42,3 +42,6 @@ button.g-wp-gr[aria-pressed='true'] { background: color-mix(in srgb, var(--g-acc
   .g-wp-layout[data-aside] { grid-template-columns: minmax(0, 1fr) 26rem; align-items: start; }
   .g-wp-cta { bottom: 16px; }
 }
+
+/* The edit sheet: the planned paces stay in view above the scrolling ladder. */
+.g-wp-pinned { position: sticky; top: 0; z-index: 2; display: flex; min-width: 0; flex-direction: column; gap: 8px; padding-bottom: 8px; background: var(--g-surface-popover); }
