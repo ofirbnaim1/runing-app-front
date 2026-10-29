@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setLang } from '../../i18n/i18n.ts';
-import { catalogCandidates, isCatalogPick, proposalPool, sharpenerCandidates, withCatalog } from './week-proposal-catalog.ts';
+import { catalogCandidates, isCatalogPick, proposalPool, runwalkCandidates, sharpenerCandidates, withCatalog } from './week-proposal-catalog.ts';
 import { ladderFor, type ProposalTemplate } from './week-proposal.ts';
 
 setLang('he');
@@ -41,4 +41,14 @@ test('race-week sharpeners: one per race pace, kept out of the ladders, a saved 
   const saved = { templateId: 'lib-1', name: 'x', code: sharpenerCandidates()[1].code, workoutType: 'intervals', steps: sharpenerCandidates()[1].steps };
   const withSaved = proposalPool([saved], { anchors: null, thresholdPaceSeconds: 240 });
   assert.equal(withSaved.find((item) => item.sharpener === '10K')?.templateId, 'lib-1');
+});
+
+test('the run/walk ladder goes from the most walking up, one step each', () => {
+  const ladder = runwalkCandidates();
+  assert.ok(ladder.length >= 10);
+  assert.deepEqual(ladder.map((item) => item.runwalkStep), ladder.map((_, index) => index));
+  assert.match(ladder[0].templateId, /rnw-30-90/);
+  assert.match(ladder[ladder.length - 1].templateId, /rnw-600-60/);
+  const pool = proposalPool([], { anchors: null, thresholdPaceSeconds: 240 });
+  assert.equal(pool.filter((item) => item.runwalkStep != null).length, ladder.length);
 });

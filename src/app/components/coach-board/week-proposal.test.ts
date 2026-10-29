@@ -15,6 +15,8 @@ import {
   qualityDates,
   sharpenerAnchor,
   athleteLevel,
+  isRunwalkAthlete,
+  runwalkPick,
   templateLevel,
   type ProposalTemplate,
 } from './week-proposal.ts';
@@ -280,4 +282,25 @@ test('levels come from the numbers: the workout from Daniels volume, the athlete
   assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i2'), lighter: false, level: 'beginner' })?.templateId, 'i3');
   assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i3'), lighter: false, level: 'beginner' })?.templateId, 'i3');
   assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i3'), lighter: false, level: 'intermediate' })?.templateId, 'i4');
+});
+
+test('run/walk athletes: one run/walk session a week, one step up the ladder when the last was run', () => {
+  const ladder = [0, 1, 2].map((step) => ({ ...template(`rw-${step}`, 'runwalk', 3000, 4), runwalkStep: step }));
+  const recent = (id: string, executed: boolean, score: number | null = 90) => [{ date: day(-5), code: id.toUpperCase(), workoutType: 'runwalk', sourceTemplateId: id, executed, score }];
+  assert.equal(isRunwalkAthlete(history()), false);
+  assert.equal(isRunwalkAthlete(history({ recentQuality: recent('rw-0', true) })), true);
+  assert.equal(runwalkPick({ templates: ladder, recent: [], lighter: false })?.template.templateId, 'rw-0');
+  assert.equal(runwalkPick({ templates: ladder, recent: recent('rw-0', true), lighter: false })?.template.templateId, 'rw-1');
+  assert.equal(runwalkPick({ templates: ladder, recent: recent('rw-1', false), lighter: false })?.template.templateId, 'rw-1');
+  assert.equal(runwalkPick({ templates: ladder, recent: recent('rw-1', true, 50), lighter: false })?.template.templateId, 'rw-1');
+  assert.equal(runwalkPick({ templates: ladder, recent: recent('rw-2', true), lighter: false })?.template.templateId, 'rw-2');
+  // In the week: the run/walk step instead of quality.
+  const week = computeWeekProposal({
+    athlete: athlete({ history: history({ recentWeeksKm: [12, 14, 13], lastLongKm: 5, recentQuality: recent('rw-0', true) }) }),
+    assignments: [],
+    weekStart: WEEK,
+    today: WEEK,
+    templates: [...LIBRARY, ...ladder],
+  }).suggestions.filter((item) => item.kind === 'quality');
+  assert.deepEqual(week.map((item) => item.templateId), ['rw-1']);
 });

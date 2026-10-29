@@ -41,6 +41,8 @@ export type ProposalTemplate = {
   mainVolume: number;
   /** A race-week sharpener at this race pace (ח2): placed only in the race week, never a ladder step. */
   sharpener?: string;
+  /** A step of the run/walk ladder (ח4), from the most walking up: the run/walk athletes' weekly session. */
+  runwalkStep?: number;
 };
 
 export type ProposalInput = AutofillInput & {
@@ -66,6 +68,7 @@ const LADDER_UP_SCORE = 90;
 const LADDER_SAME_SCORE = 70;
 
 const QUALITY_TYPES = new Set(['tempo', 'intervals', 'repetitions', 'fartlek', 'progression', 'hills']);
+const RUNWALK = 'runwalk';
 /** Quality days in preference order: Tuesday, Thursday, Wednesday, Monday, Sunday, Friday. */
 const QUALITY_DAY_ORDER = [2, 4, 3, 1, 0, 5];
 
@@ -212,7 +215,7 @@ export function levelLabel(level: ProposalLevel): string {
 export function ladderFor(templates: readonly ProposalTemplate[], workoutType: string): ProposalTemplate[] {
   return templates
     .filter((template) => !template.sharpener && normalizeWorkoutType(template.workoutType) === workoutType && template.km > 0)
-    .sort((a, b) => a.mainVolume - b.mainVolume || a.km - b.km || a.templateId.localeCompare(b.templateId));
+    .sort((a, b) => (a.runwalkStep ?? -1) - (b.runwalkStep ?? -1) || a.mainVolume - b.mainVolume || a.km - b.km || a.templateId.localeCompare(b.templateId));
 }
 
 function ladderPick(input: LadderInput): { template: ProposalTemplate; why: string } | null {
@@ -315,6 +318,31 @@ export function sharpenerPick(input: {
     if (input.free.includes(date) && !near.some((item) => input.hardDates.has(item))) return { date, template, daysBefore };
   }
   return null;
+}
+
+/** A run/walk athlete: ran a run/walk workout the coach gave in the last 6 weeks. */
+export function isRunwalkAthlete(history: WeekProposalHistory | undefined): boolean {
+  return (history?.recentQuality ?? []).some((item) => normalizeWorkoutType(item.workoutType) === RUNWALK);
+}
+
+/**
+ * ח4: the run/walk athlete's weekly session, one step a week up an ordered ladder (more running each step).
+ * Run last week → the next step; not run, under 70% or a lighter week → the same step; none on the ladder → the first.
+ */
+export function runwalkPick(input: { templates: readonly ProposalTemplate[]; recent: WeekProposalHistory['recentQuality']; lighter: boolean }): { template: ProposalTemplate; why: string } | null {
+  const ladder = input.templates.filter((item) => item.runwalkStep != null).sort((a, b) => a.runwalkStep! - b.runwalkStep!);
+  if (ladder.length === 0) return null;
+  const last = [...input.recent].reverse().find((item) => normalizeWorkoutType(item.workoutType) === RUNWALK);
+  const at = last
+    ? ladder.findIndex((item) => item.templateId === last.sourceTemplateId || (item.code.trim() !== '' && item.code.trim() === (last.code ?? '').trim()))
+    : -1;
+  if (!last || at < 0) return { template: ladder[0], why: t('Run/walk ladder: the first step') };
+  const passed = last.executed && (last.score == null || last.score >= LADDER_SAME_SCORE);
+  if (!passed || input.lighter) {
+    return { template: ladder[at], why: !last.executed ? t('Run/walk ladder: the same step, the last one was not run') : t('Run/walk ladder: the same step') };
+  }
+  const next = Math.min(ladder.length - 1, at + 1);
+  return { template: ladder[next], why: next > at ? t('Run/walk ladder: one step up') : t('Run/walk ladder: the top step') };
 }
 
 function predictedLongDate(free: readonly string[], athlete: WeekAutofillAthleteContext): string | null {
@@ -463,7 +491,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
 
   const days = new Set(Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)));
   const live = assignments.filter((item) => isLiveAssignment(item) && days.has(sameDate(item.scheduledDate)));
-  const coachQuality = live.filter((item) => !isAutofillOrigin(item) && QUALITY_TYPES.has(normalizeWorkoutType(item.workoutType)));
+  const coachQuality = live.filter((item) => !isAutofillOrigin(item) && (QUALITY_TYPES.has(normalizeWorkoutType(item.workoutType)) || normalizeWorkoutType(item.workoutType) === RUNWALK));
   const rejected = new Set(input.rejectedDates ?? []);
   const skip = new Set(input.locks?.skipDates ?? []);
   const free = eligibleDates({ athlete, assignments, weekStart, today, ignore: new Set(input.removableIds ? Array.from(input.removableIds) : []) })
@@ -472,7 +500,9 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   const raceDates = (athlete.blockedDates ?? []).filter((item) => item.reason === 'race').map((item) => sameDate(item.date));
   const lighter = volume.deload || phase === 'taper' || mode === 'light' || review.length > 0;
 
-  const wanted = mode === 'no_quality' ? 0 : Math.max(0, qualityCountFor(phase, volume.averageKm) - coachQuality.length);
+  // A run/walk athlete gets one run/walk session a week instead of quality.
+  const runwalk = isRunwalkAthlete(history);
+  const wanted = mode === 'no_quality' ? 0 : Math.max(0, (runwalk ? (phase === 'race' ? 0 : 1) : qualityCountFor(phase, volume.averageKm)) - coachQuality.length);
   const picks: AutofillSuggestion[] = [];
   const lockedQuality = mode === 'no_quality' ? undefined : input.locks?.quality;
   if (lockedQuality) {
@@ -494,7 +524,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     const types = rotate(qualityTypesFor(phase, raceClass(history?.nextRace?.distanceKm)), recent);
     const used = new Set<string>();
     for (const date of dates) {
-      const pick = types
+      const pick = runwalk ? runwalkPick({ templates: input.templates, recent, lighter }) : types
         .filter((type) => !used.has(type))
         .map((type) => ladderPick({ templates: input.templates, workoutType: type, recent, lighter, level: athleteLevel(volume.averageKm) }))
         .find((item) => item != null);
@@ -503,7 +533,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
       picks.push(toPick(date, pick.template, pick.why, false));
     }
     const raceDate = raceDates.find((date) => days.has(date)) ?? (history?.nextRace && days.has(sameDate(history.nextRace.date)) ? sameDate(history.nextRace.date) : null);
-    if (phase === 'race' && mode !== 'no_quality' && coachQuality.length === 0 && raceDate) {
+    if (phase === 'race' && !runwalk && mode !== 'no_quality' && coachQuality.length === 0 && raceDate) {
       const sharpener = sharpenerPick({
         templates: input.templates,
         raceDate,
@@ -558,7 +588,7 @@ export function toProposalTemplates(
   pace: AthletePaceContext,
 ): ProposalTemplate[] {
   return templates
-    .filter((template) => QUALITY_TYPES.has(normalizeWorkoutType(template.workoutType ?? '')))
+    .filter((template) => QUALITY_TYPES.has(normalizeWorkoutType(template.workoutType ?? '')) || normalizeWorkoutType(template.workoutType ?? '') === RUNWALK)
     .map((template) => {
       const estimate = estimateWorkoutForAthlete(template.steps ?? [], pace);
       const main = estimate.parts.main;

@@ -1,5 +1,5 @@
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
-import { a, catalogCell, formMatrix, withDefaults, type CatalogAnchor, type CatalogCell } from '../planning/workout-catalog.ts';
+import { a, catalogCell, formMatrix, tokenNumber, withDefaults, type CatalogAnchor, type CatalogCell } from '../planning/workout-catalog.ts';
 import { catalogForm, formsOfType } from '../planning/workout-catalog-forms.ts';
 import { SHARPENER_FORM_ID } from '../planning/workout-catalog-quality.ts';
 import { normalizeWorkoutType, type OfferedWorkoutType } from '../planning/workout-code.ts';
@@ -69,19 +69,56 @@ export function sharpenerCandidates(): Array<CatalogCandidate & { sharpener: Cat
   return sharpeners;
 }
 
+/** ח4: the run/walk ladder, 30 minutes each: from the most walking up, a longer run at the same share next. */
+let runwalk: Array<CatalogCandidate & { runwalkStep: number }> | null = null;
+
+export function runwalkCandidates(): Array<CatalogCandidate & { runwalkStep: number }> {
+  if (runwalk) return runwalk;
+  const share = (cell: CatalogCell) => {
+    const on = tokenNumber(cell.params.on ?? 's0');
+    const off = tokenNumber((cell.params.off ?? 'w0').replace(/^w/, 's'));
+    return on + off > 0 ? on / (on + off) : 0;
+  };
+  const cells = formsOfType('runwalk')
+    .filter((form) => form.group === 'ratio')
+    .map((form) => catalogCell(form, withDefaults(form)))
+    .filter((cell) => !cell.cap && cell.km > 0)
+    .sort((x, y) => share(x) - share(y) || tokenNumber(x.params.on ?? 's0') - tokenNumber(y.params.on ?? 's0'));
+  runwalk = cells.map((cell, index) => ({
+    templateId: `${CATALOG_PICK_PREFIX}${cell.key}`, name: cell.code, code: cell.code, workoutType: 'runwalk', steps: cell.steps, runwalkStep: index,
+  }));
+  return runwalk;
+}
+
 /**
  * The race-week sharpeners for the pool: a Library workout with the same code stands in for the catalog one, so
  * approving it again does not save a copy. Marked, so the regular ladders never climb them.
  */
 export function withSharpeners(library: readonly ProposalTemplate[], catalog: readonly ProposalTemplate[], anchors: ReadonlyMap<string, string>): ProposalTemplate[] {
-  const byCode = new Map(library.map((item) => [item.code.trim(), item]));
-  const marked = catalog.flatMap((item) => {
+  return [...library, ...standIns(library, catalog, (item) => {
     const anchor = anchors.get(item.templateId);
-    if (!anchor) return [];
-    const saved = byCode.get(item.code.trim());
-    return [{ ...(saved ?? item), sharpener: anchor }];
+    return anchor ? { sharpener: anchor } : null;
+  })];
+}
+
+/** The run/walk ladder for the pool, a Library workout with the same code standing in (ח4). */
+export function withRunwalk(library: readonly ProposalTemplate[], catalog: readonly ProposalTemplate[], steps: ReadonlyMap<string, number>): ProposalTemplate[] {
+  const marked = standIns(library, catalog, (item) => {
+    const step = steps.get(item.templateId);
+    return step == null ? null : { runwalkStep: step };
   });
-  return [...library, ...marked];
+  // A Library workout on the ladder is there once, as its step.
+  const onLadder = new Set(marked.map((item) => item.templateId));
+  return [...library.filter((item) => !onLadder.has(item.templateId)), ...marked];
+}
+
+function standIns(library: readonly ProposalTemplate[], catalog: readonly ProposalTemplate[], mark: (item: ProposalTemplate) => Partial<ProposalTemplate> | null): ProposalTemplate[] {
+  const byCode = new Map(library.map((item) => [item.code.trim(), item]));
+  return catalog.flatMap((item) => {
+    const extra = mark(item);
+    if (!extra) return [];
+    return [{ ...(byCode.get(item.code.trim()) ?? item), ...extra }];
+  });
 }
 
 /**
@@ -115,5 +152,8 @@ export function proposalPool(
   const own = toProposalTemplates(library, pace);
   const race = sharpenerCandidates();
   const anchors = new Map(race.map((item) => [item.templateId, item.sharpener]));
-  return withSharpeners(withCatalog(own, toProposalTemplates(catalogCandidates(), pace)), toProposalTemplates(race, pace), anchors);
+  const ladder = runwalkCandidates();
+  const steps = new Map(ladder.map((item) => [item.templateId, item.runwalkStep]));
+  const pool = withSharpeners(withCatalog(own, toProposalTemplates(catalogCandidates(), pace)), toProposalTemplates(race, pace), anchors);
+  return withRunwalk(pool, toProposalTemplates(ladder, pace), steps);
 }
