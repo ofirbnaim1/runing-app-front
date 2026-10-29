@@ -92,6 +92,18 @@ export function plannedLengthLabel(block: Pick<StepBlock, 'plannedDistanceKm' | 
   return block.splitLabel;
 }
 
+/**
+ * A distance segment row's length is always the distance run, as Garmin Connect lists it ("5.00 km", "0.84 km");
+ * the plan only for a segment not run or a timed one.
+ */
+export function segmentLengthLabel(block: Pick<StepBlock, 'status' | 'plannedDistanceKm' | 'actualDistanceKm' | 'splitLabel'>): string {
+  const actual = block.actualDistanceKm;
+  if (block.status !== 'not_run' && finite(block.plannedDistanceKm) && block.plannedDistanceKm > 0 && finite(actual) && actual > 0) {
+    return t('{value} km', { value: actual.toFixed(2) });
+  }
+  return plannedLengthLabel(block);
+}
+
 export type LadderSummary = {
   /** "800 m" when every work segment has the same length; '' otherwise or for a single segment (the count is in hits). */
   name: string;
