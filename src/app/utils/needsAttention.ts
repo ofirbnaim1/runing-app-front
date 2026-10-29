@@ -194,7 +194,7 @@ export function getAttentionShortAction(reason: string | null | undefined): stri
 export type AttentionLink = { to: string; label: string; state?: Record<string, unknown> };
 
 /** The workout an item points at (workout_to_review): the assignment id, its linked run and the athlete's email. */
-export type AttentionTarget = { workoutId?: string | null; activityId?: string | null; athleteEmail?: string | null; threadKey?: string | null };
+export type AttentionTarget = { workoutId?: string | null; activityId?: string | null; athleteEmail?: string | null; threadKey?: string | null; raceDate?: string | null };
 
 /** The backend thread key ("w:{assignedWorkoutId}" / "a:{activityId}") as the conversations tab's kind and id. */
 export function parseThreadKey(threadKey: string | null | undefined): { kind: 'assignment' | 'activity'; id: string } | null {
@@ -259,8 +259,11 @@ export function getAttentionLink(reason: string | null | undefined, athleteId: s
       // The board, on that athlete, where the coach schedules the test run.
       return { to: `/planning/assignments?athleteId=${id}`, label: t('Schedule a test run') };
     case 'race_soon':
-      // The race workout and its race-day plan live on the board.
-      return { to: `/planning/assignments?athleteId=${id}`, label: t('Open the race plan') };
+      // The race workout and its race-day plan live on the board: with the race's day (newer backend) the board
+      // opens on it with the race-day plan already open; without it, on that athlete.
+      return /^\d{4}-\d{2}-\d{2}$/.test(target?.raceDate ?? '')
+        ? { to: `/planning/assignments?athleteId=${id}&date=${target!.raceDate}&focus=race`, label: t('Open the race plan') }
+        : { to: `/planning/assignments?athleteId=${id}`, label: t('Open the race plan') };
     case 'new_comment':
       return { to: getConversationLink(athleteId, target?.threadKey), label: t('Open the conversation') };
     case 'missed_key_session':

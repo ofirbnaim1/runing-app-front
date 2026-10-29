@@ -225,9 +225,14 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
   const dateParam = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.get('date') ?? '') ? searchParams.get('date')! : null;
   const [weekStart, setWeekStart] = useState(() => {
     const week = searchParams.get('week') ?? '';
-    return startOfWeek(/^\d{4}-\d{2}-\d{2}$/.test(week) ? week : todayIsoDate());
+    return startOfWeek(/^\d{4}-\d{2}-\d{2}$/.test(week) ? week : dateParam ?? todayIsoDate());
   });
   const [selectedDate, setSelectedDate] = useState(() => dateParam ?? todayIsoDate());
+  // `?focus=race` (the coach inbox's "Race-day plan"): the board opens that athlete's race-day plan on `?date=`.
+  const [openRacePlan] = useState(() => {
+    const athleteId = searchParams.get('athleteId')?.trim() ?? '';
+    return searchParams.get('focus') === 'race' && dateParam && athleteId ? { athleteId, date: dateParam } : null;
+  });
 
   // "Copy this week to…"
   const [copyOpen, setCopyOpen] = useState(false);
@@ -838,6 +843,7 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
       onReload={() => void loadAssignments(filters)}
       events={calendarEvents}
       onEventClick={(event) => openEventDialog(event, event.date)}
+      openRacePlan={openRacePlan}
       rangeSelection={selectMode ? selection : null}
       onToggleRangeDay={selectMode ? (date) => setSelection((current) => toggleRangeDay(current, date)) : undefined}
       menuActions={boardMenuActions}

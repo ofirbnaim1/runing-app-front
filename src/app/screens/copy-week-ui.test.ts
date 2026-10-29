@@ -9,8 +9,8 @@ test('the week board uses Sunday-start weeks, like copy week and the coach hub',
   const scheduled = read('src/app/screens/PlanningAssignments.tsx');
 
   assert.equal(scheduled.includes('startOfIsoWeek'), false);
-  // `?week=` (the board button opening the assign tab) picks the week; otherwise this week.
-  assert.match(scheduled, /return startOfWeek\(.*\? week : todayIsoDate\(\)\);/);
+  // `?week=` (the board button opening the assign tab) picks the week; else `?date=`'s week (the race-day plan link); else this week.
+  assert.match(scheduled, /return startOfWeek\(.*\? week : dateParam \?\? todayIsoDate\(\)\);/);
   assert.match(scheduled, /onWeekChange=\{\(next\) => \{ setWeekStart\(next\); setSelectedDate\(pickSelectedDate\(next, today\)\); \}\}/);
 });
 
