@@ -149,10 +149,10 @@ export function toExecutionStatus(status: CoachDayStatus): ExecutionStatus | nul
 
 export function getDayStatusLabel(status: CoachDayStatus): string {
   switch (status) {
+    // A tag says only done or not done: a partial run reads "Completed".
     case 'completed':
-      return t('Completed');
     case 'partial':
-      return t('Partial');
+      return t('Completed');
     case 'missed':
       return t('Missed');
     case 'pending':

@@ -8,7 +8,6 @@ import type {
   WorkoutComplianceStepDto,
   WorkoutStepGroupDto,
 } from '../api/contracts';
-import type { ExecutionStatus } from '../api/execution-status';
 import {
   EASY_SLOWER_IS_FINE,
   describeOneSidedPaceDelta,
@@ -50,19 +49,6 @@ export function accuracyToPercent(value: number | null | undefined): number | nu
 /** "Steps hit 4/6" style fraction, or null without both numbers. */
 export function formatStepsFraction(hit: number | null | undefined, total: number | null | undefined): string | null {
   return isFiniteNumber(hit) && isFiniteNumber(total) && total > 0 ? `${hit}/${total}` : null;
-}
-
-/**
- * Status badge label with the compliance detail, e.g. "Partial · 4 of 6 steps". Only a partial run gets the count:
- * "Completed" stands alone (its duration-weighted status next to a plain step count read as a contradiction).
- * The status itself always comes from `executionStatus`.
- */
-export function getStatusBadgeDetail(status: ExecutionStatus, compliance: ComplianceSummaryDto | null | undefined): string | null {
-  if (status !== 'partial') return null;
-  const hit = compliance?.stepsHit;
-  const total = compliance?.stepsTotal;
-  if (!isFiniteNumber(hit) || !isFiniteNumber(total) || total <= 0) return null;
-  return t('Partial · {hit} of {total} steps', { hit, total });
 }
 
 export type ComplianceResultView = {

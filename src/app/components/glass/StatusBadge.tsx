@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { ExecutionStatus } from '../../api/execution-status';
-import { getExecutionStatusLabel } from '../../api/execution-status.ts';
+import { getExecutionStatusLabel, getTagStatus } from '../../api/execution-status.ts';
 import { cn } from '../ui/utils';
 import { getBadgeToneClass, getExecutionStatusTone, type GlassTone } from './glass-utils.ts';
 
@@ -30,7 +30,8 @@ export type StatusBadgeProps = {
 };
 
 /** Badge for a backend `executionStatus` (completed / partial / missed / planned / unplanned / cancelled). */
-export function StatusBadge({ status, label, className }: StatusBadgeProps) {
+export function StatusBadge({ status: rawStatus, label, className }: StatusBadgeProps) {
+  const status = getTagStatus(rawStatus);
   return (
     <span className={cn('g-badge', getBadgeToneClass(getExecutionStatusTone(status)), className)} data-status={status}>
       {getExecutionStatusLabel(status, label)}

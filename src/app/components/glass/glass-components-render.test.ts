@@ -16,9 +16,10 @@ test('Glass components render the design-system classes and accessible semantics
     assert.match(completed, /class="g-badge g-badge-good"/);
     assert.match(completed, /data-status="completed"/);
     assert.match(completed, />Completed</);
-    const reps = render(glass.StatusBadge, { status: 'partial', label: '5 of 6 reps' });
-    assert.match(reps, /g-badge-partial/);
-    assert.match(reps, />5 of 6 reps</);
+    // A partial run is tagged Completed, in the done colour.
+    const partial = render(glass.StatusBadge, { status: 'partial' });
+    assert.match(partial, /g-badge-good/);
+    assert.match(partial, />Completed</);
     assert.match(render(glass.StatusBadge, { status: 'unplanned' }), /g-badge-neutral[^>]*>Unplanned</);
     assert.match(render(glass.StatusBadge, { status: 'missed', label: 'Done' }), /g-badge-bad[^>]*>Done</);
 

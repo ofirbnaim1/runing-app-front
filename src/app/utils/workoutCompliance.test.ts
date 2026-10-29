@@ -12,7 +12,6 @@ import {
   formatStepsFraction,
   getComplianceScorePercent,
   getOneSidedPaceTarget,
-  getStatusBadgeDetail,
   indexComplianceSteps,
   indexOneSidedPaceTargets,
   scoreToPercent,
@@ -30,14 +29,10 @@ test('score percent prefers scorePercent and falls back to score', () => {
   assert.equal(accuracyToPercent(undefined), null);
 });
 
-test('steps fraction and badge detail need both numbers', () => {
+test('steps fraction needs both numbers', () => {
   assert.equal(formatStepsFraction(4, 6), '4/6');
   assert.equal(formatStepsFraction(4, 0), null);
   assert.equal(formatStepsFraction(null, 6), null);
-  assert.equal(getStatusBadgeDetail('partial', { stepsHit: 4, stepsTotal: 6 }), 'Partial · 4 of 6 steps');
-  assert.equal(getStatusBadgeDetail('completed', { stepsHit: 1, stepsTotal: 5 }), null);
-  assert.equal(getStatusBadgeDetail('missed', { stepsHit: 0, stepsTotal: 6 }), null);
-  assert.equal(getStatusBadgeDetail('partial', null), null);
 });
 
 test('step results follow the contract colours', () => {
