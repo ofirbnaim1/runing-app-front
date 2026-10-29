@@ -11,7 +11,7 @@ import { typeColor } from '../components/coach-board/mobile-board.ts';
 import { useWeekProposals, type ProposalRow, type WeekProposalsApi } from '../components/coach-board/useWeekProposals';
 import { isAutofillOrigin, isLiveAssignment, weekDates, type AutofillSuggestion } from '../components/coach-board/week-autofill.ts';
 import { warningText } from '../components/coach-board/week-autofill-view.ts';
-import { PROPOSAL_MODES, PROPOSAL_MODE_LABELS, ladderFor } from '../components/coach-board/week-proposal.ts';
+import { PROPOSAL_MODES, PROPOSAL_MODE_LABELS, ladderFor, levelLabel, templateLevel } from '../components/coach-board/week-proposal.ts';
 import { isCatalogPick } from '../components/coach-board/week-proposal-catalog.ts';
 import { deltaText, proposalWeekStart, shortDate, statusLabel, statusTone, weekRangeText, type ProposalStatus, type StripCell } from '../components/coach-board/week-proposal-view.ts';
 import { describeBoardDay, todayIsoDate } from '../components/planning/assignment-board';
@@ -353,7 +353,7 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
                     onClick={() => api.autofill.editQuality(target.athleteId, target.date, { templateId: step.templateId })}>
                     <bdi dir="ltr" className="g-num g-small">{step.code || step.name}</bdi>
                     <span className="g-num g-caption g-muted">
-                      {isCatalogPick(step.templateId) ? `${t('Catalog')} · ` : ''}{t('{km} km', { km: Math.round(step.km) })}
+                      {levelLabel(templateLevel(step))} · {isCatalogPick(step.templateId) ? `${t('Catalog')} · ` : ''}{t('{km} km', { km: Math.round(step.km) })}
                     </span>
                   </button>
                 ))}

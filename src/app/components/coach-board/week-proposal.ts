@@ -175,7 +175,38 @@ type LadderInput = {
   workoutType: string;
   recent: WeekProposalHistory['recentQuality'];
   lighter: boolean;
+  /** The athlete's level: where a first time starts, and how high a step up may go (one level above). */
+  level?: ProposalLevel;
 };
+
+// ח3: levels, worked out from the numbers, never tagged by hand.
+export type ProposalLevel = 'beginner' | 'intermediate' | 'advanced';
+const LEVELS: ProposalLevel[] = ['beginner', 'intermediate', 'advanced'];
+
+/** The most main-part work of a type in one session (km), after Daniels: I 10, R 8, T 15, HM 16, by feel 12. */
+const TYPE_VOLUME_KM: Record<string, number> = { intervals: 10, repetitions: 8, tempo: 15, progression: 16, fartlek: 12, hills: 8 };
+const BEGINNER_SHARE = 0.4;
+const INTERMEDIATE_SHARE = 0.75;
+/** Recent weekly average (km): under 25 a beginner, under 50 intermediate. */
+const BEGINNER_UNDER_KM = 25;
+const INTERMEDIATE_UNDER_KM = 50;
+
+/** A workout's level: its main part as a share of the most Daniels allows for its type in one session. */
+export function templateLevel(template: Pick<ProposalTemplate, 'workoutType' | 'mainVolume'>): ProposalLevel {
+  const limit = TYPE_VOLUME_KM[normalizeWorkoutType(template.workoutType)] ?? 12;
+  const share = template.mainVolume / (limit * 1000);
+  return share < BEGINNER_SHARE ? 'beginner' : share < INTERMEDIATE_SHARE ? 'intermediate' : 'advanced';
+}
+
+/** An athlete's level from their recent weekly average; no runs yet = beginner. */
+export function athleteLevel(averageKm: number | null | undefined): ProposalLevel {
+  if (averageKm == null || averageKm < BEGINNER_UNDER_KM) return 'beginner';
+  return averageKm < INTERMEDIATE_UNDER_KM ? 'intermediate' : 'advanced';
+}
+
+export function levelLabel(level: ProposalLevel): string {
+  return level === 'beginner' ? t('Beginner level') : level === 'intermediate' ? t('Intermediate level') : t('Advanced level');
+}
 
 /** One type's Library workouts from the smallest main part up: the ladder the proposal climbs. */
 export function ladderFor(templates: readonly ProposalTemplate[], workoutType: string): ProposalTemplate[] {
@@ -189,8 +220,13 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
   if (ladder.length === 0) return null;
   const last = [...input.recent].reverse().find((item) => normalizeWorkoutType(item.workoutType) === input.workoutType);
   const at = last?.sourceTemplateId ? ladder.findIndex((template) => template.templateId === last.sourceTemplateId) : -1;
-  let index = Math.floor((ladder.length - 1) / 3);
-  let why = t('First time in 6 weeks: a low step');
+  const rank = (template: ProposalTemplate) => LEVELS.indexOf(templateLevel(template));
+  const own = input.level ? LEVELS.indexOf(input.level) : -1;
+  const atLevel = own >= 0 ? ladder.findIndex((template) => rank(template) >= own) : -1;
+  let index = atLevel >= 0 ? atLevel : Math.floor((ladder.length - 1) / 3);
+  let why = atLevel >= 0 && input.level
+    ? t('First time in 6 weeks: the first {level} step', { level: levelLabel(input.level) })
+    : t('First time in 6 weeks: a low step');
   if (last && at >= 0) {
     const score = last.executed ? last.score ?? LADDER_SAME_SCORE : 0;
     const step = score >= LADDER_UP_SCORE ? 1 : score >= LADDER_SAME_SCORE ? 0 : -1;
@@ -202,6 +238,11 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
         : step === 0
           ? t('Same step: {score}% last time', { score: Math.round(score) })
           : t('A step down: {score}% last time', { score: Math.round(score) });
+    // A step up stays within one level above the athlete's.
+    if (step > 0 && own >= 0 && index < ladder.length && rank(ladder[index]) > own + 1) {
+      index = at;
+      why = t('Same step: the top for the {level} level', { level: levelLabel(input.level!) });
+    }
   }
   if (input.lighter) {
     index -= 1;
@@ -455,7 +496,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     for (const date of dates) {
       const pick = types
         .filter((type) => !used.has(type))
-        .map((type) => ladderPick({ templates: input.templates, workoutType: type, recent, lighter }))
+        .map((type) => ladderPick({ templates: input.templates, workoutType: type, recent, lighter, level: athleteLevel(volume.averageKm) }))
         .find((item) => item != null);
       if (!pick) break;
       used.add(normalizeWorkoutType(pick.template.workoutType));

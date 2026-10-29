@@ -14,6 +14,8 @@ import {
   proposalVolume,
   qualityDates,
   sharpenerAnchor,
+  athleteLevel,
+  templateLevel,
   type ProposalTemplate,
 } from './week-proposal.ts';
 
@@ -260,4 +262,22 @@ test('moving a quality session keeps its workout on the new day', () => {
   const moved = second.suggestions.find((item) => item.kind === 'quality')!;
   assert.equal(moved.date, to);
   assert.equal(moved.templateId, pick.templateId);
+});
+
+test('levels come from the numbers: the workout from Daniels volume, the athlete from recent km', () => {
+  assert.equal(templateLevel(template('i1', 'intervals', 3000)), 'beginner');
+  assert.equal(templateLevel(template('i2', 'intervals', 5000)), 'intermediate');
+  assert.equal(templateLevel(template('i3', 'intervals', 8000)), 'advanced');
+  assert.equal(templateLevel(template('t1', 'threshold', 8000)), 'intermediate');
+  assert.deepEqual([athleteLevel(null), athleteLevel(20), athleteLevel(30), athleteLevel(60)], ['beginner', 'beginner', 'intermediate', 'advanced']);
+  const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 5000), template('i4', 'intervals', 8000), template('i5', 'intervals', 9500)];
+  // First time: the athlete's level starts at its first step.
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: [], lighter: false, level: 'beginner' })?.templateId, 'i1');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: [], lighter: false, level: 'intermediate' })?.templateId, 'i3');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: [], lighter: false, level: 'advanced' })?.templateId, 'i4');
+  // A beginner climbs into intermediate, not straight to advanced.
+  const done = (id: string) => [{ date: day(-5), code: id, workoutType: 'intervals', sourceTemplateId: id, executed: true, score: 95 }];
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i2'), lighter: false, level: 'beginner' })?.templateId, 'i3');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i3'), lighter: false, level: 'beginner' })?.templateId, 'i3');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i3'), lighter: false, level: 'intermediate' })?.templateId, 'i4');
 });
