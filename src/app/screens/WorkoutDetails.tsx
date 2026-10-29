@@ -235,7 +235,7 @@ export function WorkoutDetails() {
   const feedbackSlot = canGiveFeedback ? null : <AthleteFeedbackReadOnlyCard feedback={workout.athleteFeedback} />;
   // Spaced, not dot-separated: when the pair wraps to its own line no separator is left hanging at a line end.
   const metaActions = canGiveFeedback ? (
-    <span className="inline-flex min-w-0 items-center gap-x-4" data-testid="run-meta-actions">
+    <span className="t-small flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2" data-testid="run-meta-actions">
       <AthleteFeedbackChip
         variant="link"
         activityId={workout.activityId}
@@ -244,11 +244,8 @@ export function WorkoutDetails() {
         onSaved={(saved) => setWorkout((current) => (current ? { ...current, athleteFeedback: saved } : current))}
       />
       <ShareRunButton variant="link" workout={workout} athleteEmail={athleteEmail} title={heading.title} dateText={dateText} />
+      {workout.activityId ? <CompareWithPastLink athleteEmail={athleteEmail} activityId={workout.activityId} /> : null}
     </span>
-  ) : null;
-  // Its own line under the date row: three actions never fit one phone line, and squeezed they overlapped.
-  const compareLink = canGiveFeedback && workout.activityId ? (
-    <span className="t-small flex min-w-0 empty:hidden" data-testid="run-compare-row"><CompareWithPastLink athleteEmail={athleteEmail} activityId={workout.activityId} /></span>
   ) : null;
 
   const streamSections = describeStreamSections(streamState);
@@ -273,14 +270,13 @@ export function WorkoutDetails() {
           subtitle={(
             <span className="flex min-w-0 flex-col gap-2">
               {isAthlete ? null : <AthleteIdentity athlete={coachAthlete} email={athleteEmail} />}
-              {/* Fixed rows: date · time, "How was it?" and Share on ONE line (the RPE text shortens first), the tags at the bottom. */}
-              <span className="t-small g-sub flex min-w-0 items-center gap-x-4" data-testid="run-date">
+              {/* Two fixed rows under the name: date · time with the status tags, then "How was it?", Share and Compare. */}
+              <span className="t-small g-sub flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2" data-testid="run-date">
                 <span className="inline-flex shrink-0 items-center gap-1.5"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{dateText}{startTime ? ` · ${startTime}` : ''}</span>
-                {metaActions}
+                {statusTag || reviewChip ? <span className="inline-flex flex-wrap items-center gap-2" data-testid="run-date-status">{statusTag}{reviewChip}</span> : null}
               </span>
-              {compareLink}
+              {metaActions}
               <span className="t-small g-sub flex flex-wrap items-center gap-x-2.5 gap-y-1 empty:hidden">{sport ? <span>{sport}</span> : null}{sport && matchSourceLabel && !canGiveFeedback ? <span aria-hidden="true" className="g-dot h-1 w-1" /> : null}{matchSourceLabel && !canGiveFeedback ? <span>{matchSourceLabel}</span> : null}</span>
-              {statusTag || reviewChip ? <span className="flex flex-wrap items-center gap-2" data-testid="run-date-status">{statusTag}{reviewChip}</span> : null}
             </span>
           )}
           actions={canGiveFeedback ? undefined : (
