@@ -764,7 +764,7 @@ function fartlekShape(id: string, group: string, title: string, segments: Segmen
     defaults: { duration: m(defaults.duration), pace: a(defaults.pace), float: 'vshape' },
     main,
     cap: fartlekCap(main),
-    ...(group === 'named' ? { codeWord: id.replace(/^frt-/, '').toUpperCase() } : {}),
+    ...(group === 'named' ? { named: true } : {}),
   };
 }
 
@@ -988,7 +988,7 @@ const HILLS: CatalogForm[] = [
     defaults: { reps: n(8), rep: s(90), pace: a('10K') },
     main: (q) => [repeat(count(q), [run(q.rep, pace(q)), float(q.rep)])],
     cap: (q) => climbCap(q, count(q) * tokenNumber(q.rep)),
-    codeWord: 'KENYAN',
+    named: true,
   },
   {
     id: 'hil-flat',

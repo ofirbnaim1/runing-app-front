@@ -84,10 +84,14 @@ const mmss = (seconds: number | null | undefined) => {
 };
 
 type Cell = { top: string; bottom: string };
-type SetCells = { work: Cell | null; rest: Cell | null };
+type SetCells = { work: Cell | null; rest: Cell | null; after: Cell | null };
 type Row = { warmup: Cell | null; strides: Cell | null; sets: SetCells[]; cooldown: Cell | null; total: Cell; meters: number | null };
 
 const isRestKind = (step: WorkoutStep) => ['rest', 'recover', 'recovery'].includes(kindOf(step));
+
+const restCell = (step: WorkoutStep | null): Cell | null => (step
+  ? { top: compactExtent(step as never) || '—', bottom: kindOf(step) === 'rest' ? t('standing') : t('easy jog') }
+  : null);
 
 /** The athlete's numbers for each part: pace over time, the rest's length over its kind, the total. */
 function reviewRow(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext | undefined): Row {
@@ -107,7 +111,8 @@ function reviewRow(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext |
     strides: leaf(parts.strides[0]?.children?.find((child) => !isRestKind(child))),
     sets: mainSets(steps).map((set) => ({
       work: leaf(set.work),
-      rest: set.rest ? { top: compactExtent(set.rest as never) || '—', bottom: kindOf(set.rest) === 'rest' ? t('standing') : t('easy jog') } : null,
+      rest: restCell(set.rest),
+      after: restCell(set.after),
     })),
     cooldown: paced(estimate.parts.cooldown),
     total: {
@@ -137,6 +142,7 @@ function columnHeads(steps: ReadonlyArray<WorkoutStep>) {
       return {
         work: ltr(`${set.reps > 1 ? `${set.reps}×` : ''}${extent}${pace ? `@${pace}` : ''}`),
         rest: set.rest ? ltr(`${set.reps}×${compactExtent(set.rest as never)}`) : null,
+        after: set.after ? ltr(compactExtent(set.after as never)) : null,
       };
     }),
     cooldown: parts.cooldown.length ? extentOf(parts.cooldown) : null,
@@ -433,7 +439,7 @@ export function AssignPartsTable({
   const heads = useMemo(() => columnHeads(steps), [steps]);
   const allIds = sections.flatMap((section) => section.members.map((member) => member.athleteId));
   const allOn = Boolean(selection) && allIds.length > 0 && allIds.every((id) => selection?.checked.has(id));
-  const setColumns = heads.sets.reduce((sum, set) => sum + 1 + (set.rest ? 1 : 0), 0);
+  const setColumns = heads.sets.reduce((sum, set) => sum + 1 + (set.rest ? 1 : 0) + (set.after ? 1 : 0), 0);
   const columns = (selection ? 1 : 0) + 1 + (heads.warmup ? 1 : 0) + (heads.strides ? 1 : 0) + (setColumns || (heads.strides ? 0 : 1)) + (heads.cooldown ? 1 : 0) + 1 + 1;
 
   const cell = (value: Cell | null, main = false) => (
@@ -469,6 +475,7 @@ export function AssignPartsTable({
             <Fragment key={index}>
               {cell(row.sets[index]?.work ?? null, true)}
               {set.rest ? cell(row.sets[index]?.rest ?? null) : null}
+              {set.after ? cell(row.sets[index]?.after ?? null) : null}
             </Fragment>
           )) : heads.strides ? null : cell(null, true)}
           {heads.cooldown ? cell(row.cooldown) : null}
@@ -546,6 +553,12 @@ export function AssignPartsTable({
                     <td colSpan={2}>{row.sets[index]?.rest?.top} · {row.sets[index]?.rest?.bottom}</td>
                   </tr>
                 ) : null}
+                {row.sets[index]?.after ? (
+                  <tr className="is-rest">
+                    <th scope="row">{t('Rest between sets')}</th>
+                    <td colSpan={2}>{row.sets[index]?.after?.top} · {row.sets[index]?.after?.bottom}</td>
+                  </tr>
+                ) : null}
               </Fragment>
             ))}
             {line('c', t('Cool-down'), row.cooldown)}
@@ -611,6 +624,7 @@ export function AssignPartsTable({
                   <small>{set.work}</small>
                 </th>
                 {set.rest ? <th>{t('Rest')}<small>{set.rest}</small></th> : null}
+                {set.after ? <th>{t('Rest between sets')}<small>{set.after}</small></th> : null}
               </Fragment>
             )) : heads.strides ? null : <th className="is-main">{t('Main part')}</th>}
             {heads.cooldown ? <th>{t('Cool-down')}<small>{heads.cooldown}</small></th> : null}
@@ -766,14 +780,17 @@ export function AssignFlowReview({
           {recipe.warmup ? <li className="g-af-seg"><span>{t('Warm-up')}</span><b>{recipe.warmup}</b></li> : null}
           {recipe.strides.length ? <li className="g-af-seg"><span>{t('Strides')}</span><b>{stridesLine(recipe.strides)}</b></li> : null}
           {recipe.mains.map((block, index) => (
-            <li key={index} className="g-af-seg is-main">
-              <span>{recipe.mains.length > 1 ? t(stages ? 'Main part · stage {n}' : 'Main part · set {n}', { n: index + 1 }) : t('Main part')}</span>
-              <b>
-                {block.repeats ? `${block.repeats} × ` : ''}{block.extent}
-                {block.anchor ? <> {t('pace {anchor}', { anchor: block.anchor })}</> : null}
-                {block.rest ? <span className="g-af-rest"> · {t('rest {value}', { value: block.rest })}</span> : null}
-              </b>
-            </li>
+            <Fragment key={index}>
+              <li className="g-af-seg is-main">
+                <span>{recipe.mains.length > 1 ? t(stages ? 'Main part · stage {n}' : 'Main part · set {n}', { n: index + 1 }) : t('Main part')}</span>
+                <b>
+                  {block.repeats ? `${block.repeats} × ` : ''}{block.extent}
+                  {block.anchor ? <> {t('pace {anchor}', { anchor: block.anchor })}</> : null}
+                  {block.rest ? <span className="g-af-rest"> · {t('rest {value}', { value: block.rest })}</span> : null}
+                </b>
+              </li>
+              {block.after ? <li className="g-af-seg"><span>{t('Rest between sets')}</span><b>{block.after}</b></li> : null}
+            </Fragment>
           ))}
           {recipe.cooldown ? <li className="g-af-seg"><span>{t('Cool-down')}</span><b>{recipe.cooldown}</b></li> : null}
         </ol>

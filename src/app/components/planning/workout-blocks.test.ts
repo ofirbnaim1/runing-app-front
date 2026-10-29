@@ -68,7 +68,7 @@ test('two quality blocks write both in the code; Daniels warns on too little res
     { kind: 'work', reps: 1, length: meters(2000), target: anchorTarget('T'), rest: { kind: 'jog', length: minutes(2) }, sets: 1, setRest: NO_REST },
     { kind: 'work', reps: 4, length: meters(400), target: anchorTarget('3K'), rest: { kind: 'jog', length: { kind: 'time', seconds: 20 } }, sets: 1, setRest: NO_REST },
   ];
-  assert.match(blocksCode('tempo', blocks), /^TMPO·2K@T\+4×\(400@R\+20s\)·/);
+  assert.match(blocksCode('tempo', blocks), /^TMPO·2K@T\+2m›4×\(400@R\+20s\)·/);
   assert.equal(blockWarnings(blocks).length, 1);
 });
 

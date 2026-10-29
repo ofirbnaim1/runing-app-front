@@ -89,7 +89,8 @@ export function organizedType(template: WorkoutTemplate): WorkoutTypeValue {
 /** A code whose main block is a word (INTV·MICHIGAN, FRTK·MONA, STRD·DRILLS+6×100) names a known session. */
 export function isNamedSession(code: string | null | undefined): boolean {
   const main = (code ?? '').split('·')[1] ?? '';
-  return /[A-Z]{4,}/.test(main.replace(/strides/gi, ''));
+  // A pace after @ (FEEL, MAX) is not a session's name.
+  return /[A-Z]{4,}/.test(main.replace(/strides/gi, '').replace(/@[A-Z0-9]+/g, ''));
 }
 
 function sameText(a: string | null | undefined, b: string | null | undefined) {

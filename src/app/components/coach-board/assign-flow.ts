@@ -140,6 +140,8 @@ export type MainBlock = {
   anchor: string;
   /** "1:30", "2′"; '' without a rest. */
   rest: string;
+  /** The rest or float before the next block (3′ between 3×2 km and 4×400 m); '' after the last one. */
+  after: string;
 };
 
 export type RecipeCard = {
@@ -178,9 +180,9 @@ export function isEasyRun(step: WorkoutStep | null): boolean {
   return vdot ? vdot.target === 'vdot_easy' && vdot.percent === 100 && !vdot.offsetSeconds : /^(vdot_)?easy$/i.test(notes);
 }
 
-/** Two or more single runs in a row, no reps and no rest: a progression's stages, not sets. */
+/** Two or more single runs in a row, no reps and no rest between them: a progression's stages, not sets. */
 export function isStageSequence(sets: ReadonlyArray<MainSet>): boolean {
-  return sets.length > 1 && sets.every((set) => set.reps === 1 && !set.rest);
+  return sets.length > 1 && sets.every((set) => set.reps === 1 && !set.rest && !set.after);
 }
 
 function bookend(steps: ReadonlyArray<WorkoutStep>): string {
@@ -199,20 +201,13 @@ export function assignParts(steps: ReadonlyArray<WorkoutStep>): { warmup: Workou
 }
 
 function blocksOf(list: ReadonlyArray<WorkoutStep>): MainBlock[] {
-  const blocks: MainBlock[] = [];
-  list.forEach((step) => {
-    if (kindOf(step) === 'repeat') {
-      const children = step.children ?? [];
-      const work = children.find((child) => kindOf(child) === 'run' && classifyStepIntensity(child) === 'hard')
-        ?? children.find((child) => !isRest(child));
-      const rest = children.find(isRest);
-      if (!work) return;
-      blocks.push({ repeats: repeatsOf(step), extent: compactExtent(work), anchor: anchorOf(work), rest: rest ? compactExtent(rest) : '' });
-    } else if (!isRest(step)) {
-      blocks.push({ repeats: null, extent: compactExtent(step), anchor: anchorOf(step), rest: '' });
-    }
-  });
-  return blocks;
+  return setsOf(list).filter((set) => set.work).map((set) => ({
+    repeats: kindOf(set.step) === 'repeat' ? set.reps : null,
+    extent: set.work ? compactExtent(set.work) : '',
+    anchor: set.anchor,
+    rest: set.rest ? compactExtent(set.rest) : '',
+    after: set.after ? compactExtent(set.after) : '',
+  }));
 }
 
 /** The main part as blocks: each repeat set (8 × 800 m · pace I · rest 1:30), else each running step. Strides are not main. */
@@ -220,20 +215,35 @@ export function mainBlocks(steps: ReadonlyArray<WorkoutStep>): MainBlock[] {
   return blocksOf(assignParts(steps).main);
 }
 
-/** Each set of the main part (2 × 1 km, 4 × 400 m, 10′ at 3:50): its running step, rest, count and pace letter. */
-export type MainSet = { step: WorkoutStep; work: WorkoutStep | null; rest: WorkoutStep | null; reps: number; anchor: string };
+/**
+ * Each set of the main part (2 × 1 km, 4 × 400 m, 10′ at 3:50): its running step, rest, count and pace letter, and
+ * the rest or float that follows it before the next set (a pyramid's 1′ floats, 3′ between 3×2 km and 4×400 m).
+ */
+export type MainSet = { step: WorkoutStep; work: WorkoutStep | null; rest: WorkoutStep | null; after: WorkoutStep | null; reps: number; anchor: string };
 
-export function mainSets(steps: ReadonlyArray<WorkoutStep>): MainSet[] {
-  return assignParts(steps).main.flatMap((step): MainSet[] => {
+function setsOf(list: ReadonlyArray<WorkoutStep>): MainSet[] {
+  const sets: MainSet[] = [];
+  list.forEach((step) => {
     if (kindOf(step) === 'repeat') {
       const children = step.children ?? [];
       const work = children.find((child) => kindOf(child) === 'run' && classifyStepIntensity(child) === 'hard')
         ?? children.find((child) => !isRest(child)) ?? null;
-      return [{ step, work, rest: children.find(isRest) ?? null, reps: repeatsOf(step), anchor: work ? anchorOf(work) : '' }];
+      sets.push({ step, work, rest: children.find(isRest) ?? null, after: null, reps: repeatsOf(step), anchor: work ? anchorOf(work) : '' });
+    } else if (isRest(step)) {
+      // A rest between sets belongs to the set before it: the structure always shows it.
+      const last = sets[sets.length - 1];
+      if (last && !last.after) last.after = step;
+    } else {
+      sets.push({ step, work: step, rest: null, after: null, reps: 1, anchor: anchorOf(step) });
     }
-    // A rest between sets is counted in the total, not as a set of its own.
-    return isRest(step) ? [] : [{ step, work: step, rest: null, reps: 1, anchor: anchorOf(step) }];
   });
+  // The jog into the cool-down is not a rest between sets.
+  if (sets.length) sets[sets.length - 1].after = null;
+  return sets;
+}
+
+export function mainSets(steps: ReadonlyArray<WorkoutStep>): MainSet[] {
+  return setsOf(assignParts(steps).main);
 }
 
 /** A fixed colour per pace letter so I, T, M and R read at a glance; a typed pace (3:50) is neutral. */
@@ -390,13 +400,7 @@ function setPace(work: WorkoutStep | null): EditableSet['pace'] {
 
 /** The rest step between each main set and the next one (3′ between 3×1500 and 4×400); null after the last set. */
 function restsBetweenSets(steps: ReadonlyArray<WorkoutStep>): Array<WorkoutStep | null> {
-  const main = assignParts(steps).main;
-  const sets = mainSets(steps);
-  return sets.map((set, index) => {
-    const next = sets[index + 1];
-    if (!next) return null;
-    return main.slice(main.indexOf(set.step) + 1, main.indexOf(next.step)).find(isRest) ?? null;
-  });
+  return mainSets(steps).map((set) => set.after);
 }
 
 export function editableShape(steps: ReadonlyArray<WorkoutStep>): EditableShape {

@@ -306,10 +306,28 @@ export function paceOffsetOf(target: string | null | undefined): string {
   return Number(match[2]) ? `${match[1]}${Number(match[2])}s` : '';
 }
 
-/** The pace a code writes after `@`: the anchor and its adjustment (T-5s, M95%); null without an anchor. */
+// Efforts without a race pace still get an `@` in a code: by feel and all-out (a test).
+const FEEL_WORDS = /תחושה|\bfeel\b/i;
+const MAX_WORDS = /\bmax\b|all[- ]?out|מקסימלי|מרבי/i;
+const MAX_EFFORT = 'max';
+
+/** The pace a code writes after `@`: the anchor and its adjustment (T-5s, M95%), a typed pace, FEEL or MAX; else null. */
 export function paceLabelOf(target: string | null | undefined): string | null {
   const anchor = paceAnchorOf(target);
-  return anchor ? `${anchor}${paceOffsetOf(target)}` : null;
+  if (anchor) return `${anchor}${paceOffsetOf(target)}`;
+  // A pace the coach typed (3:50) is written as is.
+  const typed = (target ?? '').trim().match(/^\d{1,2}:\d{2}$/);
+  if (typed) return typed[0];
+  if (FEEL_WORDS.test(target ?? '')) return 'FEEL';
+  if (MAX_WORDS.test(target ?? '')) return 'MAX';
+  return null;
+}
+
+/** A test's running without a pace is run all-out: `TEST·5K@MAX`. */
+function withMaxEffort(step: WorkoutStep): WorkoutStep {
+  if (isRepeat(step)) return { ...step, children: (step.children ?? []).map(withMaxEffort) };
+  if (isWarmupOrCooldown(step) || isRecovery(step) || (step.plannedNotes ?? '').trim()) return step;
+  return { ...step, plannedNotes: MAX_EFFORT };
 }
 
 function formatWork(step: WorkoutStep): string {
@@ -349,6 +367,82 @@ function formatRepetition(measured: ReadonlyArray<WorkoutStep>, style: RecoveryS
   });
   return measured.length === 1 ? text : `(${text})`;
 }
+
+/** A recovery as it follows its work: `+90s`, `+2mW`, a fartlek float `/1m`, a hill jog-down `+↓`. */
+function recoveryText(step: WorkoutStep, style: RecoveryStyle): string {
+  const running = !isWalk(step) && (step.stepType || '').toLowerCase() !== 'rest';
+  if (running && style === 'downhill') return '+↓';
+  if (running && style === 'float') return `/${formatWork(step)}`;
+  return `+${formatWork(step)}`;
+}
+
+// Types whose main part is never a sequence of sets (their main block reads as one run).
+const NO_SEQUENCE_TYPES: ReadonlySet<WorkoutTypeValue> = new Set<WorkoutTypeValue>(['easy', 'long', 'recovery', 'runwalk', 'strides']);
+
+/**
+ * A main part made of several sets with recoveries between them, written in full so the name shows the structure:
+ * a ladder at one pace and one recovery `(1-2-3-4-3-2-1m@10K/1m)` / `(400-800-1.2K-800-400@5K+90s)`, otherwise each
+ * set with its own pace and recovery, chained with ›: `1K@T+45s›2K@T+105s›1K@T`, `3×(2K@T+90s)+3m›4×(400@5K+1m)`.
+ * Null when the main part is one set or one run (the usual main block applies).
+ */
+function sequenceBlock(steps: ReadonlyArray<WorkoutStep>, style: RecoveryStyle): string | null {
+  const core = steps.filter((step) => !isWarmupOrCooldown(step) && (isRepeat(step) || stepSeconds(step) > 0 || stepMeters(step) > 0));
+  type Unit = { work: string; leaf: WorkoutStep | null; anchor: string | null; rest: string };
+  const units: Unit[] = [];
+  for (const step of core) {
+    if (isRecovery(step)) {
+      const last = units[units.length - 1];
+      if (last && !last.rest) last.rest = recoveryText(step, style);
+      continue;
+    }
+    if (isRepeat(step)) {
+      const children = step.children ?? [];
+      if (children.some(isRepeat)) return null;
+      const measured = children.filter((child) => stepSeconds(child) > 0 || stepMeters(child) > 0);
+      if (!measured.some((child) => !isRecovery(child))) continue;
+      units.push({ work: `${repeatCountOf(step)}×${formatRepetition(measured, style, true)}`, leaf: null, anchor: null, rest: '' });
+      continue;
+    }
+    const anchor = paceLabelOf(step.plannedNotes);
+    units.push({ work: `${formatWork(step)}${anchor ? `@${anchor}` : ''}`, leaf: step, anchor, rest: '' });
+  }
+  if (units.length < 2) return null;
+  const between = units.slice(0, -1).some((unit) => unit.rest);
+  if (!between && units.filter((unit) => !unit.leaf).length < 2) return null;
+  // The jog into the cool-down is not part of the block.
+  units[units.length - 1].rest = '';
+
+  const leaves = units.map((unit) => unit.leaf);
+  const rests = units.slice(0, -1).map((unit) => unit.rest);
+  if (leaves.every(Boolean) && units.length >= 3 && units.every((unit) => unit.anchor && unit.anchor === units[0].anchor) && rests.every((rest) => rest === rests[0])) {
+    const list = leaves as WorkoutStep[];
+    const lengths = (() => {
+      if (list.every((step) => stepMeters(step) > 0)) return list.map((step) => formatCodeDistance(stepMeters(step))).join('-');
+      const seconds = list.map(stepSeconds);
+      if (seconds.some((value) => !(value > 0))) return null;
+      if (seconds.every((value) => value % 60 === 0)) return `${seconds.map((value) => value / 60).join('-')}m`;
+      if (seconds.every((value) => value < 300)) return `${seconds.join('-')}s`;
+      return null;
+    })();
+    const same = new Set(list.map((step) => `${stepMeters(step)}|${stepSeconds(step)}`)).size === 1;
+    if (lengths && !same && list.every((step) => !stepSuffix(step))) return `(${lengths}@${units[0].anchor}${rests[0]})`;
+  }
+
+  // Consecutive identical sets are counted: 1K@M+1m›1K@M+1m reads 2×(1K@M+1m). The last set joins its group like the
+  // last repetition of a repeat, whose recovery a repeat also writes: 4×(15s@10K/15s), not 3×(15s@10K/15s)›15s@10K.
+  const merged: Array<{ work: string; text: string; count: number; leaf: boolean }> = [];
+  units.forEach((unit, index) => {
+    const text = `${unit.work}${unit.rest}`;
+    const last = merged[merged.length - 1];
+    const closing = index === units.length - 1 && last?.work === unit.work;
+    if (last && last.leaf && unit.leaf && (last.text === text || closing)) last.count += 1;
+    else merged.push({ work: unit.work, text, count: 1, leaf: Boolean(unit.leaf) });
+  });
+  return merged.map((part) => (part.count > 1 ? `${part.count}×(${part.text})` : part.text)).join('›');
+}
+
+/** The longest code a workout can store. */
+const CODE_MAX_LENGTH = 80;
 
 type MainSet = { count: number; work: string };
 
@@ -423,11 +517,12 @@ function mainBlockOfPlainRun(steps: ReadonlyArray<WorkoutStep>, type: WorkoutTyp
     else segments.push({ anchor, steps: [step] });
   }
   const paced = segments.filter((segment) => segment.anchor && segment.anchor !== 'E');
+  // A progression and a test name every pace, E too (a MAF test is 8K@E); an easy run leaves E bare.
+  const named = type === 'progression' || type === 'test';
   if (segments.length === 1 || paced.length === 0) {
     const anchor = segments.length === 1 ? segments[0].anchor : null;
-    return { ...whole, text: anchor && anchor !== 'E' ? `${whole.text}@${anchor}` : whole.text, chained: false };
+    return { ...whole, text: anchor && (anchor !== 'E' || named) ? `${whole.text}@${anchor}` : whole.text, chained: false };
   }
-  const named = type === 'progression';
   const text = segments
     .map((segment, index) => {
       const size = sizeOf(segment.steps)?.text ?? '';
@@ -546,12 +641,16 @@ export function generateWorkoutCode(
   const strides = STRIDES_FINISH_TYPES.has(codeType) ? list.reduce((sum, step) => sum + stridesCount(step), 0) : 0;
   // Strides right after the warm-up belong to the warm-up, never the main block (a 20′ tempo stays "20m@T").
   const warmupStrides = (step: WorkoutStep, index: number) => stridesCount(step) > 0 && list[index - 1]?.stepType === 'warmup';
-  const body = list.filter((step, index) => !(strides > 0 && stridesCount(step) > 0) && !warmupStrides(step, index));
+  const kept = list.filter((step, index) => !(strides > 0 && stridesCount(step) > 0) && !warmupStrides(step, index));
+  const body = codeType === 'test' ? kept.map(withMaxEffort) : kept;
 
-  const main = findMainSet(body, recoveryStyleOf(codeType));
+  const sequence = NO_SEQUENCE_TYPES.has(codeType) ? null : sequenceBlock(body, recoveryStyleOf(codeType));
+  const main = sequence ? null : findMainSet(body, recoveryStyleOf(codeType));
   let block: string | null = null;
   let repeatsTotal = false;
-  if (main) {
+  if (sequence) {
+    block = sequence;
+  } else if (main) {
     block = `${main.set.count}×${main.set.work}`;
   } else {
     const plain = mainBlockOfPlainRun(body, codeType);
@@ -564,6 +663,8 @@ export function generateWorkoutCode(
   if (block && strides > 0) block += `+${strides} strides`;
   const parts = [prefix, block].filter((part): part is string => Boolean(part));
   if (block && !repeatsTotal && totalMeters >= 100) parts.push(formatCodeTotal(totalMeters, estimated));
+  // A long structure keeps its sets and recoveries; the total gives way first.
+  if (parts.length > 2 && parts.join(SEPARATOR).length > CODE_MAX_LENGTH) parts.pop();
   return parts.join(SEPARATOR);
 }
 
@@ -597,7 +698,7 @@ export function liveWorkoutCode(workout: {
   const head = (code: string) =>
     normalizeCodeText(code)
       .replace(/^(thrs|mpce|half)\b/, 'tmpo')
-      .replace(/@[a-z0-9]+(?:[+-]\d+s|\d+%)?/g, '')
+      .replace(/@[a-z0-9:]+(?:[+-]\d+s|\d+%)?/g, '')
       // Progressions from before "@ before every pace": 6K E›3K T›2K@10K.
       .replace(/(\d[km]?) [a-z0-9]+(?=›)/g, '$1')
       .split(' ')
