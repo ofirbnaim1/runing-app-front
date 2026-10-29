@@ -1,6 +1,6 @@
 import type { WeekAutofillAthleteContext, WeekProposalHistory, WorkoutStep } from '../../api/planning-contracts.ts';
 import { t } from '../../i18n/i18n.ts';
-import { normalizeWorkoutType } from '../planning/workout-code.ts';
+import { liveWorkoutCode, normalizeWorkoutType } from '../planning/workout-code.ts';
 import { estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate.ts';
 import {
   addDays,
@@ -624,7 +624,8 @@ export function toProposalTemplates(
       return {
         templateId: template.templateId,
         name: template.name,
-        code: template.code ?? '',
+        // The code as the Library shows it: a generated code is regenerated from the steps, with every pace.
+        code: liveWorkoutCode(template),
         workoutType: normalizeWorkoutType(template.workoutType ?? ''),
         km: Math.round(km * 10) / 10,
         mainVolume: Math.round(asMeters(main)),

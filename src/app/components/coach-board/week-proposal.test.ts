@@ -18,6 +18,7 @@ import {
   isRunwalkAthlete,
   runwalkPick,
   templateLevel,
+  toProposalTemplates,
   type ProposalTemplate,
 } from './week-proposal.ts';
 
@@ -305,4 +306,10 @@ test('run/walk athletes: one run/walk session a week, one step up the ladder whe
   assert.deepEqual(result.suggestions.map((item) => [item.kind, item.templateId]), [['quality', 'rw-1']]);
   assert.equal(result.suggestedKm, result.suggestions[0].km);
   assert.equal(result.proposal?.volumeKm, result.suggestions[0].km);
+});
+
+test('the code is the one the Library shows: an old generated code gets its paces back', () => {
+  const steps = [{ stepKey: 's1', stepType: 'run', advancementType: 'automatic', durationKind: 'time', durationValue: 25, durationUnit: 'minutes', plannedNotes: 'vdot_threshold', repeatCount: null, children: [] }];
+  const [template] = toProposalTemplates([{ templateId: 't', name: 'Tempo', code: 'TMPO·25m', workoutType: 'tempo', steps }], {});
+  assert.equal(template.code, 'TMPO·25m@T·~5.8KM');
 });
