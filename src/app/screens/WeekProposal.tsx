@@ -352,12 +352,28 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
         <div className="flex min-w-0 flex-col gap-3">
           {run.kind === 'quality' ? (
             <>
-              {/* The paces stay pinned while the ladder scrolls under them: a pick swaps the table in place. */}
-              {steps.length > 0 ? (
+              {/* The paces and the families stay pinned while the ladder scrolls under them: a pick swaps the table in place. */}
+              {steps.length > 0 || families.length > 1 ? (
                 <div className="g-wp-pinned" data-testid="wp-pinned-paces">
-                  <span className="g-small g-muted">{t('Planned paces')}</span>
-                  <AssignPartsTable steps={steps} compact cards={!desktop}
-                    sections={[{ key: 'athlete', name: '', members: [{ athleteId: row.athleteId, name: pickedName, steps, pace: api.paceOf(row.athleteId) }] }]} />
+                  {steps.length > 0 ? (
+                    <>
+                      <span className="g-small g-muted">{t('Planned paces')}</span>
+                      <AssignPartsTable steps={steps} compact cards={!desktop}
+                        sections={[{ key: 'athlete', name: '', members: [{ athleteId: row.athleteId, name: pickedName, steps, pace: api.paceOf(row.athleteId) }] }]} />
+                    </>
+                  ) : null}
+                  {families.length > 1 ? (
+                    <>
+                      <span className="g-small g-muted">{t('Another family')}</span>
+                      <div className="flex min-w-0 flex-wrap gap-1.5" data-testid="wp-families">
+                        {families.map((value) => (
+                          <button key={value} type="button" className="g-chip g-chip-sm" aria-pressed={value === type} onClick={() => pickFamily(value)}>
+                            {workoutTypeLabel(value) || value}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  ) : null}
                 </div>
               ) : null}
               <span className="g-small g-muted">{t('The {type} ladder: your Library and the catalog', { type: workoutTypeLabel(type) || type })}</span>
@@ -372,18 +388,6 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
                   </button>
                 ))}
               </div>
-              {families.length > 1 ? (
-                <>
-                  <span className="g-small g-muted">{t('Another family')}</span>
-                  <div className="flex min-w-0 flex-wrap gap-1.5">
-                    {families.map((value) => (
-                      <button key={value} type="button" className="g-chip g-chip-sm" aria-pressed={value === type} onClick={() => pickFamily(value)}>
-                        {workoutTypeLabel(value) || value}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              ) : null}
             </>
           ) : (
             <div className="g-wp-group">
