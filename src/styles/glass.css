@@ -2557,6 +2557,8 @@ input[type='date'] {
   [data-capturing='true'] .sticky { position: static; }
   .g-ladder-rep { background: rgba(255,255,255,0.025); }
   .g-ladder-rep.is-expandable { cursor: pointer; }
+  /* "Skipped by the lap button · 0.84 of 4 km" under a segment the lap button ended; starts under the segment name. */
+  .g-ladder-note { margin: 0; padding: 2px 4px 6px 4px; padding-inline-start: 52px; font-size: 12px; line-height: 1.4; color: var(--g-muted); }
   .g-ladder-rep.is-expandable:hover { background: rgba(255,255,255,0.045); }
   .g-ladder-group.is-open .g-ladder-rep { border-radius: 12px 12px 0 0; background: color-mix(in srgb, var(--g-accent) 10%, transparent); }
   .g-ladder-lap { min-height: 34px; border-radius: 0; background: color-mix(in srgb, var(--g-accent) 5%, transparent); border-inline-start: 2px solid color-mix(in srgb, var(--g-accent) 45%, transparent); }

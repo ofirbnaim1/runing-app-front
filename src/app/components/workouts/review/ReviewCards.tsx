@@ -20,7 +20,7 @@ import {
 import { formatAppDate, formatDistanceValue, formatDuration } from '../../../utils/formatters';
 import { GlassCard, ToneBadge } from '../../glass';
 import { cn } from '../../ui/utils';
-import { blockName } from './ExecutionProfile';
+import { blockName, describePartial } from './ExecutionProfile';
 import { dotPosition, endBlocks, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone, type ExtraRun, type LadderItem } from './segment-ladder';
 import { CommentImage } from '../WorkoutThread';
 import { t } from '../../../i18n/i18n.ts';
@@ -276,6 +276,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
           <bdi dir="ltr" className={cn('g-ladder-pace font-bold', tone ? PACE_TONE[tone] : 'text-g-text')}>{ran ? paceClock(block.actualPaceSeconds) : '—'}</bdi>
           <span className="g-ladder-hr">{hr ?? '—'}</span>
         </div>
+        {block.endedByLap ? <p className="g-ladder-note" data-testid={`review-segment-${block.stepIndex}-skipped`}>{describePartial(block)}</p> : null}
         {isOpen ? (
           <div id={panelId}>
             {laps.map((km) => {
