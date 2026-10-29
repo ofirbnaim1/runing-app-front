@@ -6,6 +6,7 @@ import { BottomSheet, GlassLoadingState } from '../../glass';
 import { formatDuration } from '../../coach-board/race-plan.ts';
 import { daysUntilText, raceDayText, raceDistanceLabel, racePace, readinessPercent } from '../../../utils/raceForecast.ts';
 import {
+  CalibrationLine,
   ApprovedSplits,
   ConfidenceBadge,
   ForecastBreakdown,
@@ -98,7 +99,8 @@ export function RaceForecastDetailSheet({ clubId, item, onOpenChange, onApproved
             </span>
           </div>
 
-          <RangeTiles forecast={forecast} selected={tile} onSelect={setTile} />
+          <CalibrationLine forecast={forecast} />
+            <RangeTiles forecast={forecast} selected={tile} onSelect={setTile} />
           <ReadinessLine forecast={forecast} />
 
           <section className="flex min-w-0 flex-col gap-2">

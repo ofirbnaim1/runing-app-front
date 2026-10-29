@@ -6,6 +6,8 @@ import { ToneBadge } from '../../glass';
 import { formatDuration, parseGoalTime } from '../../coach-board/race-plan.ts';
 import {
   GOAL_STEP_SECONDS,
+  raceDayText,
+  racePace,
   approvedSplits,
   confidenceLabel,
   confidenceLevel,
@@ -67,6 +69,7 @@ export function RangeTiles({ forecast, selected = 'goal', onSelect }: { forecast
           >
             <span className="g-label">{tile.label}</span>
             <span className={active ? 'g-rf-time-main g-num' : 'g-rf-time g-num'} dir="ltr">{formatDuration(rangeTileSeconds(forecast, tile.key))}</span>
+            <span className="g-small g-muted g-num">{t('{pace}/km', { pace: racePace(rangeTileSeconds(forecast, tile.key), forecast.distanceKm) })}</span>
           </button>
         );
       })}
@@ -112,6 +115,14 @@ export function ForecastBreakdown({ forecast }: { forecast: RaceForecast }) {
             <td>—</td>
             <td className="g-num" dir="ltr">{signedDuration(impacts[1].seconds)}</td>
           </tr>
+          <tr>
+            <td>{t('Calibration')}</td>
+            <td className="g-muted">{forecast.calibration
+              ? t('{count} past races · {percent}', { count: String(forecast.calibration.races.length), percent: formatPercent(forecast.calibration.percent) })
+              : t('No past race results yet')}</td>
+            <td>—</td>
+            <td className="g-num" dir="ltr">{forecast.calibration ? signedDuration(forecast.calibration.seconds) : '—'}</td>
+          </tr>
         </tbody>
       </table>
     </div>
@@ -123,6 +134,37 @@ function signalSource(key: string, count: number) {
   if (key === 'pr') return t('{count} records and race efforts', { count: String(count) });
   if (key === 'key') return t('{count} fast blocks of 8m and more', { count: String(count) });
   return t('{count} steady runs with heart rate', { count: String(count) });
+}
+
+/** "מכויל": which of the athlete's races moved the forecast, and by how much. */
+export function CalibrationLine({ forecast }: { forecast: RaceForecast }) {
+  const calibration = forecast.calibration;
+  if (!calibration || calibration.races.length === 0) {
+    return <span className="g-small g-muted">{t('Not calibrated yet: no race result for this athlete.')}</span>;
+  }
+  const last = calibration.races[0];
+  const words = calibration.seconds === 0 ? t('no change')
+    : calibration.seconds > 0 ? t('now slower by {amount}', { amount: formatDuration(Math.abs(calibration.seconds)) })
+    : t('now faster by {amount}', { amount: formatDuration(Math.abs(calibration.seconds)) });
+  return (
+    <span className="g-rf-cal g-small" data-testid="forecast-calibration">
+      <span className="g-rf-cal-dot" aria-hidden="true" />
+      {calibration.races.length === 1
+        ? t('Calibrated by {race} ({date}): forecast {forecast}, result {actual} · {words}', {
+          race: last.title,
+          date: raceDayText(last.date),
+          forecast: formatDuration(last.forecastSeconds),
+          actual: formatDuration(last.actualSeconds),
+          words,
+        })
+        : t('Calibrated by {count} races of the last 12 months (latest {race}, {date}) · {words}', {
+          count: String(calibration.races.length),
+          race: last.title,
+          date: raceDayText(last.date),
+          words,
+        })}
+    </span>
+  );
 }
 
 export function ReadinessLine({ forecast }: { forecast: RaceForecast }) {
@@ -310,7 +352,7 @@ export function RaceForecastExplainer() {
     t('The forecast is locked the day before the race and does not change after it.'),
     t('Gap is the difference between the forecast and the result, in percent of the result.'),
     t('Within the range: the result landed between the conservative and the ambitious time.'),
-    t('As races add up, the weights are calibrated by the gaps.'),
+    t("Each race result of the last 12 months calibrates the athlete's next forecasts: the gap counts up to 4%, a newer race weighs more, and the share grows from half (one race) to three quarters (three races and more)."),
     t('Not taken into account: weather, course and tapering before the race.'),
   ];
   return (

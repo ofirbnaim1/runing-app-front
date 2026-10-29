@@ -11,7 +11,7 @@ import { toApiError } from '../../../api/client';
 import { t } from '../../../i18n/i18n.ts';
 import { getPlanningSession } from '../../../planning-session';
 import { formatDuration } from '../../coach-board/race-plan.ts';
-import { RACE_FORECASTS_PATH, comparableResultSeconds, raceDayText, raceDistanceLabel, readinessPercent, suggestionVsGoal } from '../../../utils/raceForecast.ts';
+import { RACE_FORECASTS_PATH, comparableResultSeconds, raceDayText, raceDistanceLabel, racePace, readinessPercent, suggestionVsGoal } from '../../../utils/raceForecast.ts';
 import { ConfidenceBadge, GoalAdjuster, confidenceReason } from './RaceForecastParts';
 import { RaceForecastDetailSheet } from './RaceForecastDetailSheet';
 
@@ -111,7 +111,12 @@ export function RaceGoalSuggestions() {
                 <span className="t-body font-semibold text-g-text">{item.athleteName}</span>
                 <span className="g-small g-muted">{raceDistanceLabel(item.distanceKm)} · {raceDayText(item.date)}</span>
               </div>
-              {forecast ? <span className="g-rf-time-main g-num" dir="ltr">{formatDuration(forecast.forecastSeconds)}</span> : null}
+              {forecast ? (
+                <div className="flex shrink-0 flex-col items-end">
+                  <span className="g-rf-time-main g-num" dir="ltr">{formatDuration(forecast.forecastSeconds)}</span>
+                  <span className="g-small g-muted g-num">{t('{pace}/km', { pace: racePace(forecast.forecastSeconds, item.distanceKm) })}</span>
+                </div>
+              ) : null}
             </div>
 
             {forecast ? (

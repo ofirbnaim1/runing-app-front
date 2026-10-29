@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { getRaceForecastAccuracy, type RaceForecastAccuracy, type RaceForecastItem } from '../../../api/race-forecasts';
+import { getRaceForecastAccuracy, setRaceCalibrationExcluded, type RaceForecastAccuracy, type RaceForecastItem } from '../../../api/race-forecasts';
 import { t } from '../../../i18n/i18n.ts';
 import { getPlanningSession } from '../../../planning-session';
 import { GlassCard } from '../../glass';
@@ -20,6 +20,7 @@ const meanAbs = (values: number[]) => (values.length ? values.reduce((sum, value
 export function RaceForecastResultCard({ activityId, distanceKm }: { activityId: string; distanceKm: number }) {
   const { clubId } = getPlanningSession();
   const [data, setData] = useState<{ item: RaceForecastItem; accuracy: RaceForecastAccuracy } | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setData(null);
@@ -38,6 +39,14 @@ export function RaceForecastResultCard({ activityId, distanceKm }: { activityId:
 
   if (!data) return null;
   const { item, accuracy } = data;
+  const toggleCalibration = () => {
+    if (!clubId || saving) return;
+    setSaving(true);
+    setRaceCalibrationExcluded(clubId, item.eventId, !item.calibrationExcluded)
+      .then((updated) => setData((current) => (current ? { ...current, item: updated } : current)))
+      .catch(() => undefined)
+      .finally(() => setSaving(false));
+  };
   // A short course is compared as its time at the race distance (the server converts it at the same VDOT).
   const actual = comparableResultSeconds(item)!;
   const shortCourse = item.actualAtRaceDistanceSeconds != null && item.actualDistanceKm != null;
@@ -94,6 +103,26 @@ export function RaceForecastResultCard({ activityId, distanceKm }: { activityId:
           })}
         </p>
       ) : null}
+      {item.calibrationAfter ? (
+        <p className="g-rf-cal g-small m-0" data-testid="result-calibration">
+          <span className="g-rf-cal-dot" aria-hidden="true" />
+          {t("{name}'s next forecasts were calibrated by this race: {direction} by {percent} ({amount} at {distance})", {
+            name: item.athleteName.split(' ')[0] ?? item.athleteName,
+            percent: formatPercent(Math.abs(item.calibrationAfter.percent)),
+            amount: formatDuration(Math.abs(item.calibrationAfter.seconds)),
+            direction: item.calibrationAfter.seconds >= 0 ? t('forecasts slower') : t('forecasts faster'),
+            distance,
+          })}
+        </p>
+      ) : null}
+      {item.calibrationExcluded ? (
+        <p className="g-small g-muted m-0" data-testid="result-calibration-excluded">{t('This race does not calibrate the next forecasts.')}</p>
+      ) : null}
+      <div className="flex">
+        <button type="button" className="g-btn g-btn-sm" onClick={toggleCalibration} disabled={saving}>
+          {item.calibrationExcluded ? t('Calibrate by this race') : t('Do not calibrate by this race')}
+        </button>
+      </div>
       <p className="g-small g-muted m-0">
         {t('The result was added to the accuracy check. {name}: {count} races, average gap {athlete}. Club: {clubCount} races, {club}.', {
           name: item.athleteName,

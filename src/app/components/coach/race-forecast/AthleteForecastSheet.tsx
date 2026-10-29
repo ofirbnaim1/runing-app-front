@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Flag } from 'lucide-react';
+import { Flag, Target } from 'lucide-react';
 import { getAthleteRaceForecast, type AthleteRaceForecast } from '../../../api/race-forecasts';
 import { toApiError } from '../../../api/client';
 import { t } from '../../../i18n/i18n.ts';
 import { BottomSheet, GlassLoadingState } from '../../glass';
 import { formatDuration } from '../../coach-board/race-plan.ts';
 import { FORECAST_DISTANCES, parseForecastKm, raceDistanceLabel, racePace, readinessPercent } from '../../../utils/raceForecast.ts';
-import { ConfidenceBadge, ForecastBreakdown, RangeTiles, rangeTileSeconds, type RangeTileKey, ReadinessLine, VdotChart } from './RaceForecastParts';
+import { approveRaceGoal } from '../../../api/race-forecasts';
+import { CalibrationLine, ConfidenceBadge, ForecastBreakdown, RangeTiles, rangeTileSeconds, type RangeTileKey, ReadinessLine, VdotChart } from './RaceForecastParts';
 
 type Props = {
   clubId: string;
@@ -64,17 +65,34 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
       onOpenChange={onOpenChange}
       size="xl"
       title={athlete ? t('Forecast · {name}', { name: athlete.name }) : ''}
-      description={t('Nothing is saved and the athlete does not see it.')}
       data-testid="athlete-forecast"
-      footer={onSetRace && forecast && state.status === 'ready' ? (
-        <button
-          type="button"
-          className="g-btn g-btn-accent w-full justify-center"
-          onClick={() => onSetRace({ distanceKm: state.result.distanceKm, goalSeconds: rangeTileSeconds(forecast, tile) })}
-        >
-          <Flag className="h-4 w-4" aria-hidden="true" />
-          {t('Set a race')}
-        </button>
+      footer={forecast && state.status === 'ready' ? (
+        state.result.upcomingRace ? (
+          <div className="flex w-full min-w-0 flex-col gap-2">
+            <button
+              type="button"
+              className="g-btn g-btn-accent w-full justify-center"
+              onClick={() => void approveRaceGoal(clubId, state.result.upcomingRace!.eventId, { source: 'coach', goalSeconds: rangeTileSeconds(forecast, tile) })}
+            >
+              <Target className="h-4 w-4" aria-hidden="true" />
+              {t('Set {time} as the goal for {race}', { time: formatDuration(rangeTileSeconds(forecast, tile)), race: state.result.upcomingRace.title })}
+            </button>
+            <span className="g-small g-muted text-center">
+              {state.result.upcomingRace.approvedGoalSeconds
+                ? t('Approved goal today {time} · the athlete sees the new goal and the race pace table', { time: formatDuration(state.result.upcomingRace.approvedGoalSeconds) })
+                : t('The athlete sees the new goal and the race pace table')}
+            </span>
+          </div>
+        ) : onSetRace ? (
+          <button
+            type="button"
+            className="g-btn g-btn-accent w-full justify-center"
+            onClick={() => onSetRace({ distanceKm: state.result.distanceKm, goalSeconds: rangeTileSeconds(forecast, tile) })}
+          >
+            <Flag className="h-4 w-4" aria-hidden="true" />
+            {t('Set a race')}
+          </button>
+        ) : undefined
       ) : undefined}
     >
       <div className="flex min-w-0 flex-col gap-5">
@@ -131,6 +149,7 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
               </span>
             </div>
 
+            <CalibrationLine forecast={forecast} />
             <RangeTiles forecast={forecast} selected={tile} onSelect={setTile} />
             <ReadinessLine forecast={forecast} />
 

@@ -69,6 +69,32 @@ export interface RaceForecast {
   steadyRuns: number;
   efforts: RaceForecastEffort[];
   blocks: RaceForecastBlock[];
+  /** The model time before the personal calibration (null on forecasts from before it). */
+  uncalibratedSeconds?: number | null;
+  /** Personal calibration from the athlete's own race results; null until the first result. */
+  calibration?: RaceForecastCalibration | null;
+}
+
+/** How much the athlete's past races moved the forecast (positive = slower). */
+export interface RaceForecastCalibration {
+  percent: number;
+  /** Seconds added to this forecast (negative = faster). */
+  seconds: number;
+  /** The races that count (last 12 months, not excluded), newest first. */
+  races: RaceForecastCalibrationRace[];
+}
+
+export interface RaceForecastCalibrationRace {
+  eventId: string;
+  title: string;
+  date: string;
+  /** The uncalibrated forecast and the result. */
+  forecastSeconds: number;
+  actualSeconds: number;
+  /** After the ±4% cap; positive = slower than the forecast. */
+  gapPercent: number;
+  /** 1 on the forecast day, halving every 6 months. */
+  weight: number;
 }
 
 export interface RaceForecastItem {
@@ -102,6 +128,10 @@ export interface RaceForecastItem {
   gapPercent?: number | null;
   approvedGapPercent?: number | null;
   withinRange?: boolean | null;
+  /** The coach chose not to calibrate by this race. */
+  calibrationExcluded?: boolean;
+  /** While this race counts: the athlete's calibration today and its seconds at this race's distance. */
+  calibrationAfter?: { percent: number; seconds: number } | null;
 }
 
 export interface RaceForecastDetail {
@@ -130,6 +160,8 @@ export interface AthleteRaceForecast {
   forecast?: RaceForecast | null;
   /** Garmin is connected but the last 12 weeks hold too few runs. */
   notEnoughData: boolean;
+  /** The athlete's next race at this distance (if any): the forecast can become its goal. */
+  upcomingRace?: { eventId: string; title: string; date: string; approvedGoalSeconds?: number | null; athleteGoalSeconds?: number | null } | null;
 }
 
 export interface ApproveRaceGoalInput {
@@ -157,6 +189,13 @@ export async function getRaceForecastDetail(clubId: string, eventId: string) {
 export async function getAthleteRaceForecast(clubId: string, athleteId: string, distanceKm: number) {
   const response = await cachedGet<AthleteRaceForecast>(
     `/api/coach/race-forecasts/athletes/${encodeURIComponent(athleteId)}`, { params: { clubId, distanceKm } });
+  return response.data;
+}
+
+/** "Do not calibrate by this race" (exclude = true) and back. */
+export async function setRaceCalibrationExcluded(clubId: string, eventId: string, exclude: boolean) {
+  const response = await apiClient.post<RaceForecastItem>(
+    `/api/coach/race-forecasts/${encodeURIComponent(eventId)}/calibration`, { exclude }, { params: { clubId } });
   return response.data;
 }
 

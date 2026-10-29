@@ -25,3 +25,7 @@
 @media (min-width: 1024px) {
   .g-rf-layout[data-aside] { grid-template-columns: minmax(0, 1fr) 22rem; align-items: start; }
 }
+
+.g-rf-cal { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.75rem; border-radius: 999px; width: fit-content; max-width: 100%;
+  background: color-mix(in srgb, var(--g-accent, #a78bfa) 14%, transparent); color: var(--g-text); }
+.g-rf-cal-dot { width: 0.5rem; height: 0.5rem; border-radius: 999px; flex-shrink: 0; background: var(--g-accent, #a78bfa); }
