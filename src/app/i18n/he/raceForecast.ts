@@ -96,7 +96,8 @@ export const raceForecastHe: Dictionary = {
   'The forecast is locked the day before the race and does not change after it.': 'החיזוי ננעל יום לפני התחרות, ולא משתנה אחריה.',
   'Gap is the difference between the forecast and the result, in percent of the result.': 'פער הוא ההפרש בין החיזוי לתוצאה, באחוזים מהתוצאה.',
   'Within the range: the result landed between the conservative and the ambitious time.': 'בתוך הטווח: התוצאה יצאה בין הזמן השמרני לשאפתני.',
-  'As races add up, the weights are calibrated by the gaps.': 'ככל שמצטברים מירוצים, המשקלים מתכיילים לפי הפערים.',
+  "Each race result of the last 12 months calibrates the athlete's next forecasts: the gap counts up to 4%, a newer race weighs more, and the share grows from half (one race) to three quarters (three races and more).":
+    'כל תוצאת מירוץ מ-12 החודשים האחרונים מכיילת את החיזויים הבאים של הספורטאי: הפער נספר עד 4%, מירוץ חדש שוקל יותר, והחלק שנלקח עולה מחצי (מירוץ אחד) לשלושה רבעים (שלושה מירוצים ומעלה).',
   'Not taken into account: weather, course and tapering before the race.': 'לא נלקחים בחשבון: מזג אוויר, מסלול והורדת עומס לפני התחרות.',
 
   // Accuracy sub-screen
@@ -161,6 +162,10 @@ export const raceForecastHe: Dictionary = {
   'Approved goal today {time} · the athlete sees the new goal and the race pace table': 'היעד המאושר היום {time} · הספורטאי יראה את היעד החדש ואת טבלת הקצבים',
   'The athlete sees the new goal and the race pace table': 'הספורטאי יראה את היעד החדש ואת טבלת הקצבים',
   "{name}'s next forecasts were calibrated by this race: {direction} by {percent} ({amount} at {distance})": 'החיזויים הבאים של {name} כוילו לפי המירוץ הזה: {direction} ב-{percent} ({amount} ל-{distance})',
-  'slower': 'איטיים',
-  'faster': 'מהירים',
+  'Calibrated by {count} races of the last 12 months (latest {race}, {date}) · {words}': 'מכויל לפי {count} מירוצים מ-12 החודשים האחרונים (האחרון: {race}, {date}) · {words}',
+  'Do not calibrate by this race': 'לא לכייל לפי המירוץ הזה',
+  'Calibrate by this race': 'לכייל לפי המירוץ הזה',
+  'This race does not calibrate the next forecasts.': 'המירוץ הזה לא משמש לכיול החיזויים הבאים.',
+  'forecasts slower': 'איטיים',
+  'forecasts faster': 'מהירים',
 };

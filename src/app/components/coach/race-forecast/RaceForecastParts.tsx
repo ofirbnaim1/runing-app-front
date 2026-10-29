@@ -143,18 +143,26 @@ export function CalibrationLine({ forecast }: { forecast: RaceForecast }) {
     return <span className="g-small g-muted">{t('Not calibrated yet: no race result for this athlete.')}</span>;
   }
   const last = calibration.races[0];
+  const words = calibration.seconds === 0 ? t('no change')
+    : calibration.seconds > 0 ? t('now slower by {amount}', { amount: formatDuration(Math.abs(calibration.seconds)) })
+    : t('now faster by {amount}', { amount: formatDuration(Math.abs(calibration.seconds)) });
   return (
     <span className="g-rf-cal g-small" data-testid="forecast-calibration">
       <span className="g-rf-cal-dot" aria-hidden="true" />
-      {t('Calibrated by {race} ({date}): forecast {forecast}, result {actual} · {words}', {
-        race: last.title,
-        date: raceDayText(last.date),
-        forecast: formatDuration(last.forecastSeconds),
-        actual: formatDuration(last.actualSeconds),
-        words: calibration.seconds === 0 ? t('no change')
-          : calibration.seconds > 0 ? t('now slower by {amount}', { amount: formatDuration(Math.abs(calibration.seconds)) })
-          : t('now faster by {amount}', { amount: formatDuration(Math.abs(calibration.seconds)) }),
-      })}
+      {calibration.races.length === 1
+        ? t('Calibrated by {race} ({date}): forecast {forecast}, result {actual} · {words}', {
+          race: last.title,
+          date: raceDayText(last.date),
+          forecast: formatDuration(last.forecastSeconds),
+          actual: formatDuration(last.actualSeconds),
+          words,
+        })
+        : t('Calibrated by {count} races of the last 12 months (latest {race}, {date}) · {words}', {
+          count: String(calibration.races.length),
+          race: last.title,
+          date: raceDayText(last.date),
+          words,
+        })}
     </span>
   );
 }
@@ -344,7 +352,7 @@ export function RaceForecastExplainer() {
     t('The forecast is locked the day before the race and does not change after it.'),
     t('Gap is the difference between the forecast and the result, in percent of the result.'),
     t('Within the range: the result landed between the conservative and the ambitious time.'),
-    t('As races add up, the weights are calibrated by the gaps.'),
+    t("Each race result of the last 12 months calibrates the athlete's next forecasts: the gap counts up to 4%, a newer race weighs more, and the share grows from half (one race) to three quarters (three races and more)."),
     t('Not taken into account: weather, course and tapering before the race.'),
   ];
   return (
