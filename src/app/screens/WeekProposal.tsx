@@ -6,6 +6,7 @@ import { BottomSheet, CardChevron, GlassCard, GlassEmptyState, GlassErrorState, 
 import { useIsDesktopDialog } from '../components/ui/bottom-sheet';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { BoardToast } from '../components/coach-board/BoardToast';
+import { AssignPartsTable } from '../components/coach-board/AssignFlowReview';
 import { WorkoutTypeTag } from '../components/coach-board/LibraryRecipeCard';
 import { typeColor } from '../components/coach-board/mobile-board.ts';
 import { useWeekProposals, type ProposalRow, type WeekProposalsApi } from '../components/coach-board/useWeekProposals';
@@ -310,6 +311,8 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
   }, [templates]);
   const moveDates = target && run ? api.autofill.moveTargets(target.athleteId, target.date) : [];
   const open = Boolean(target && row && run);
+  const desktop = useIsDesktopDialog();
+  const steps = useMemo(() => (run?.kind === 'quality' ? api.workoutSteps(run.templateId) : []), [api.workoutSteps, run?.kind, run?.templateId]);
 
   const move = (date: string) => {
     if (!target || !run || date === target.date) return;
@@ -346,6 +349,13 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
         <div className="flex min-w-0 flex-col gap-3">
           {run.kind === 'quality' ? (
             <>
+              {steps.length > 0 ? (
+                <>
+                  <span className="g-small g-muted">{t('Planned paces')}</span>
+                  <AssignPartsTable steps={steps} compact cards={!desktop}
+                    sections={[{ key: 'athlete', name: '', members: [{ athleteId: row.athleteId, name: row.name, steps, pace: api.paceOf(row.athleteId) }] }]} />
+                </>
+              ) : null}
               <span className="g-small g-muted">{t('The {type} ladder: your Library and the catalog', { type: workoutTypeLabel(type) || type })}</span>
               <div className="g-wp-group">
                 {ladder.map((step) => (

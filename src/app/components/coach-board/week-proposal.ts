@@ -1,6 +1,6 @@
 import type { WeekAutofillAthleteContext, WeekProposalHistory, WorkoutStep } from '../../api/planning-contracts.ts';
 import { t } from '../../i18n/i18n.ts';
-import { normalizeWorkoutType } from '../planning/workout-code.ts';
+import { liveWorkoutCode, normalizeWorkoutType } from '../planning/workout-code.ts';
 import { estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate.ts';
 import {
   addDays,
@@ -119,8 +119,20 @@ function qualityTypesFor(phase: ProposalPhase, race: RaceClass): string[] {
   }
 }
 
-function qualityCountFor(phase: ProposalPhase, averageKm: number | null): number {
-  const count = phase === 'build' || phase === 'specific' ? 2 : phase === 'race' ? 0 : 1;
+/** No race ahead: one quality session the week after a race or in a lighter week, else two. */
+export function maintenanceQuality(lastRaceDate: string | null | undefined, weekStart: string, lighter: boolean): number {
+  return lighter || isWeekAfterRace(lastRaceDate, weekStart) ? 1 : 2;
+}
+
+/** The race was in the 7 days before the week starts. */
+export function isWeekAfterRace(lastRaceDate: string | null | undefined, weekStart: string): boolean {
+  if (!lastRaceDate) return false;
+  const days = (Date.parse(weekStart) - Date.parse(lastRaceDate.slice(0, 10))) / 86_400_000;
+  return days > 0 && days <= 7;
+}
+
+function qualityCountFor(phase: ProposalPhase, averageKm: number | null, maintenance = 1): number {
+  const count = phase === 'build' || phase === 'specific' ? 2 : phase === 'race' ? 0 : phase === 'maintenance' ? maintenance : 1;
   return averageKm != null && averageKm < ONE_QUALITY_UNDER_KM ? Math.min(1, count) : count;
 }
 
@@ -376,6 +388,7 @@ function whyLinesFor(input: {
   qualityCount: number;
   mode: ProposalMode;
   runwalk?: boolean;
+  afterRace?: boolean;
 }): string[] {
   const lines: string[] = [];
   const race = input.history?.nextRace;
@@ -392,6 +405,7 @@ function whyLinesFor(input: {
     ? t('{km} km: the last 3 weeks averaged {avg} km', { km: input.volumeKm, avg: input.averageKm })
     : t('{km} km: your weekly target', { km: input.volumeKm }));
   if (input.deload) lines.push(t('Lighter week after 3 building weeks'));
+  if (input.afterRace) lines.push(t('The week after the race: one quality session'));
   if (input.mode === 'light') lines.push(t('You chose a light week'));
   const lastLong = input.history?.lastLongKm;
   if (input.longKm != null && lastLong != null && lastLong > 0) {
@@ -488,7 +502,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     notes,
     whyLines: mode === 'break'
       ? [t('A break week: nothing is proposed')]
-      : whyLinesFor({ phase, history, volumeKm: volume.km!, averageKm: volume.averageKm, deload: volume.deload, longKm, qualityCount, mode }),
+      : whyLinesFor({ phase, history, volumeKm: volume.km!, averageKm: volume.averageKm, deload: volume.deload, longKm, qualityCount, mode, afterRace: phase === 'maintenance' && mode !== 'no_quality' && isWeekAfterRace(history?.lastRaceDate, input.weekStart) }),
   });
   if (mode === 'break') {
     return { ...plain, targetKm: plain.targetKm, status: 'no_gap', suggestions: [], suggestedKm: 0, gapKm: 0, extension: null, proposal: info() };
@@ -507,7 +521,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
 
   // A run/walk athlete gets one run/walk session a week instead of quality.
   const runwalk = isRunwalkAthlete(history);
-  const wanted = mode === 'no_quality' ? 0 : Math.max(0, (runwalk ? (phase === 'race' ? 0 : 1) : qualityCountFor(phase, volume.averageKm)) - coachQuality.length);
+  const wanted = mode === 'no_quality' ? 0 : Math.max(0, (runwalk ? (phase === 'race' ? 0 : 1) : qualityCountFor(phase, volume.averageKm, maintenanceQuality(history?.lastRaceDate, input.weekStart, lighter))) - coachQuality.length);
   const picks: AutofillSuggestion[] = [];
   const lockedQuality = mode === 'no_quality' ? undefined : input.locks?.quality;
   if (lockedQuality) {
@@ -624,7 +638,8 @@ export function toProposalTemplates(
       return {
         templateId: template.templateId,
         name: template.name,
-        code: template.code ?? '',
+        // The code as the Library shows it: a generated code is regenerated from the steps, with every pace.
+        code: liveWorkoutCode(template),
         workoutType: normalizeWorkoutType(template.workoutType ?? ''),
         km: Math.round(km * 10) / 10,
         mainVolume: Math.round(asMeters(main)),
