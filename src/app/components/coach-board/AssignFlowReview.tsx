@@ -126,16 +126,17 @@ function columnHeads(steps: ReadonlyArray<WorkoutStep>) {
     strides: parts.strides.length
       ? parts.strides.map((set) => {
         const run = set.children?.find((child) => !isRestKind(child));
-        return ltr(`${Math.max(1, Math.round(Number(set.repeatCount) || 1))}× ${run ? compactExtent(run as never) : ''}`.trim());
+        return ltr(`${Math.max(1, Math.round(Number(set.repeatCount) || 1))}×${run ? compactExtent(run as never) : ''}`);
       }).join(' + ')
       : null,
     stages: isStageSequence(mainSets(steps)),
     sets: mainSets(steps).map((set) => {
       const extent = set.work ? compactExtent(set.work as never) : '';
-      const pace = set.anchor || (isEasyRun(set.work) ? t('easy') : '');
+      // Always "8×2m@I": the reps, the extent and its pace anchor in one run, an easy run as @E.
+      const pace = set.anchor || (isEasyRun(set.work) ? 'E' : '');
       return {
-        work: ltr(set.reps > 1 ? `${set.reps}× ${extent}` : extent) + (pace ? ` · ${pace}` : ''),
-        rest: set.rest ? ltr(`${set.reps}× ${compactExtent(set.rest as never)}`) : null,
+        work: ltr(`${set.reps > 1 ? `${set.reps}×` : ''}${extent}${pace ? `@${pace}` : ''}`),
+        rest: set.rest ? ltr(`${set.reps}×${compactExtent(set.rest as never)}`) : null,
       };
     }),
     cooldown: parts.cooldown.length ? extentOf(parts.cooldown) : null,

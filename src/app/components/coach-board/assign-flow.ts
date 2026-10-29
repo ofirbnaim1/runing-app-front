@@ -160,7 +160,7 @@ const kindOf = (step: WorkoutStep) => (step.stepType || '').trim().toLowerCase()
 const repeatsOf = (step: WorkoutStep) => Math.max(1, Math.round(Number(step.repeatCount) || 1));
 const isRest = (step: WorkoutStep) => ['rest', 'recover', 'recovery'].includes(kindOf(step));
 
-function anchorOf(step: WorkoutStep): string {
+export function anchorOf(step: WorkoutStep): string {
   const notes = (step.plannedNotes ?? '').trim();
   const vdot = parseVdotTarget(notes);
   if (!vdot) return notes && !/^(vdot_)?easy$/i.test(notes) ? notes : '';

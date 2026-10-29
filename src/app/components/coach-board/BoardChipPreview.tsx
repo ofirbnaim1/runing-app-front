@@ -5,8 +5,9 @@ import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { liveWorkoutCode } from '../planning/workout-code';
 import { StepsStructureBar, formatWorkoutMeta } from '../planning/WorkoutStructureBar';
 import { extentLine, paceLine } from './BoardFitLens';
-import { lensColumns, type LensRow } from './fit-lens';
+import { lensColumns, type LensColumn, type LensRow } from './fit-lens';
 import { RECIPE_PART_LABELS } from './workout-recipe';
+import { anchorOf } from './assign-flow';
 
 // S7-06: the preview a workout on the board shows on hover. Board studio 5: the large structure glyph, the
 // workout's parts at this athlete's paces. The athlete, the status, the week and the quick edit are on the
@@ -61,7 +62,7 @@ export function BoardChipPreview({ assignment, athleteRow, titled = false }: {
               return (
                 <tr key={column.key}>
                   <th scope="row" className={main.trim() || undefined}>{t(RECIPE_PART_LABELS[column.part])}</th>
-                  <td className={`g-num${main}`}><bdi>{column.segment || t('Lap')}{column.repeats > 1 ? ` ×${column.repeats}` : ''}</bdi></td>
+                  <td className={`g-num${main}`}><bdi dir="ltr">{segmentLine(column)}</bdi></td>
                   <td className={`g-num font-semibold text-g-text${main}`}>{cell ? paceLine(cell, paced) : ''}</td>
                   <td className={`g-num g-muted${main}`}>{cell ? extentLine(cell) : ''}</td>
                 </tr>
@@ -73,6 +74,12 @@ export function BoardChipPreview({ assignment, athleteRow, titled = false }: {
       {notes ? <p className="g-small g-muted m-0 line-clamp-3 break-words">{notes}</p> : null}
     </div>
   );
+}
+
+/** The same "8×2m@I" as the assign table: reps, the extent and, on the main part, its pace anchor. */
+function segmentLine(column: LensColumn): string {
+  const anchor = column.main ? anchorOf(column.step) : '';
+  return `${column.repeats > 1 ? `${column.repeats}×` : ''}${column.segment || t('Lap')}${anchor ? `@${anchor}` : ''}`;
 }
 
 /** "THRS · 2×(4K+3m)" and "thrs·2×(4k+3m)" are the same words: case, spaces and the middle dot do not count. */

@@ -313,6 +313,9 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
   const open = Boolean(target && row && run);
   const desktop = useIsDesktopDialog();
   const steps = useMemo(() => (run?.kind === 'quality' ? api.workoutSteps(run.templateId) : []), [api.workoutSteps, run?.kind, run?.templateId]);
+  // The sheet's title names the athlete, so the paces card is headed by the workout itself.
+  const picked = ladder.find((item) => item.templateId === run?.templateId);
+  const pickedName = picked ? `⁨${picked.code || picked.name}⁩` : run ? suggestionTitle(run) : '';
 
   const move = (date: string) => {
     if (!target || !run || date === target.date) return;
@@ -349,12 +352,13 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
         <div className="flex min-w-0 flex-col gap-3">
           {run.kind === 'quality' ? (
             <>
+              {/* The paces stay pinned while the ladder scrolls under them: a pick swaps the table in place. */}
               {steps.length > 0 ? (
-                <>
+                <div className="g-wp-pinned" data-testid="wp-pinned-paces">
                   <span className="g-small g-muted">{t('Planned paces')}</span>
                   <AssignPartsTable steps={steps} compact cards={!desktop}
-                    sections={[{ key: 'athlete', name: '', members: [{ athleteId: row.athleteId, name: row.name, steps, pace: api.paceOf(row.athleteId) }] }]} />
-                </>
+                    sections={[{ key: 'athlete', name: '', members: [{ athleteId: row.athleteId, name: pickedName, steps, pace: api.paceOf(row.athleteId) }] }]} />
+                </div>
               ) : null}
               <span className="g-small g-muted">{t('The {type} ladder: your Library and the catalog', { type: workoutTypeLabel(type) || type })}</span>
               <div className="g-wp-group">
