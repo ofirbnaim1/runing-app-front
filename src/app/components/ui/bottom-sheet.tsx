@@ -37,6 +37,15 @@ function getSnapshot() {
     && window.matchMedia(BOTTOM_SHEET_DESKTOP_QUERY).matches;
 }
 
+/**
+ * A layer portaled to <body> above an open sheet (e.g. the chat message menu) marks itself data-sheet-keep:
+ * a tap there must neither close the sheet nor be swallowed by it.
+ */
+const SHEET_KEEP_ATTR = "data-sheet-keep";
+function isKeptLayer(target: EventTarget | null): boolean {
+  return target instanceof Element && Boolean(target.closest(`[${SHEET_KEEP_ATTR}]`));
+}
+
 export function useIsDesktopDialog(): boolean {
   return React.useSyncExternalStore(subscribe, getSnapshot, () => false);
 }
@@ -108,7 +117,7 @@ export function BottomSheet({
             dir="rtl"
             data-sheet="dialog"
             data-testid={testId}
-            onInteractOutside={dismissible ? undefined : (event) => event.preventDefault()}
+            onInteractOutside={(event) => { if (!dismissible || isKeptLayer(event.target)) event.preventDefault(); }}
             onEscapeKeyDown={dismissible ? undefined : (event) => event.preventDefault()}
             className={cn(
               "g-sheet data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed left-1/2 top-1/2 z-[80] flex max-h-[min(85dvh,52rem)] w-[calc(100vw-2rem)] min-w-0 -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--g-r-lg)] p-6 outline-none",
@@ -136,6 +145,7 @@ export function BottomSheet({
           dir="rtl"
           data-sheet="sheet"
           data-testid={testId}
+          onPointerDownOutside={(event) => { if (isKeptLayer(event.target)) event.preventDefault(); }}
           style={{ maxHeight: "85dvh", paddingBottom: "calc(env(safe-area-inset-bottom) + 16px)" }}
           className={cn(
             "g-sheet fixed inset-x-0 bottom-0 z-[80] flex min-w-0 flex-col overflow-hidden rounded-t-[var(--g-r-lg)] border-b-0 px-4 pt-2 outline-none",

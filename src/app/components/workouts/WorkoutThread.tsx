@@ -475,7 +475,9 @@ function MessageMenu({
   const item = 'flex min-h-11 w-full items-center justify-between gap-3 border-0 border-b border-[var(--g-hair-soft)] bg-transparent px-4 text-start text-[15px] text-g-text last:border-b-0 hover:bg-white/[0.06] focus-visible:bg-white/[0.08] focus-visible:outline-none';
 
   return createPortal(
-    <div className="fixed inset-0 z-[90]" data-testid="message-menu">
+    // pointer-events-auto + data-sheet-keep: inside a conversation sheet, the open sheet disables taps on <body>
+    // and treats taps outside it as "close" — the menu sits outside it, so it opts back in.
+    <div className="pointer-events-auto fixed inset-0 z-[90]" data-sheet-keep="" data-testid="message-menu">
       <div className="g-menu-backdrop absolute inset-0" onClick={onClose} onWheel={onClose} onTouchMove={onClose} aria-hidden="true" />
       <div ref={blockRef} className={cn('absolute flex flex-col gap-2 px-0.5', side)} style={style}>
         <div className="g-menu-surface flex gap-0.5 rounded-full p-1" role="group" aria-label={t('Reactions')} data-testid="message-reactions-row">
