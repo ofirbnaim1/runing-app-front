@@ -10,7 +10,9 @@ import type { BoardToastState } from './BoardToast';
 import { useWeekAutofill } from './useWeekAutofill';
 import { addDays } from './week-autofill.ts';
 import type { ProposalTemplate } from './week-proposal.ts';
-import { proposalPool } from './week-proposal-catalog.ts';
+import { catalogCandidates, proposalPool, runwalkCandidates, sharpenerCandidates } from './week-proposal-catalog.ts';
+import type { AthletePaceContext } from './athlete-estimate';
+import type { WorkoutStep } from '../../api/planning-contracts';
 import {
   STATUS_ORDER,
   cellsKm,
@@ -110,6 +112,18 @@ export function useWeekProposals(weekStart: string) {
     };
   }, [active, reference, templates]);
 
+  // The planned paces of a proposed workout: its steps (Library or catalog) and the athlete's paces.
+  const workoutSteps = useCallback((templateId: string | null | undefined): WorkoutStep[] => {
+    if (!templateId) return [];
+    const saved = templates.find((template) => template.templateId === templateId);
+    if (saved) return saved.steps ?? [];
+    return [...catalogCandidates(), ...sharpenerCandidates(), ...runwalkCandidates()].find((item) => item.templateId === templateId)?.steps ?? [];
+  }, [templates]);
+  const paceOf = useCallback((athleteId: string): AthletePaceContext => {
+    const athlete = active.find((item) => item.athleteId === athleteId);
+    return athlete ? { anchors: athlete.paceAnchors, thresholdPaceSeconds: athlete.thresholdPaceSeconds } : reference;
+  }, [active, reference]);
+
   const showToast = useCallback((next: Omit<BoardToastState, 'id'>) => {
     toastCounter += 1;
     setToast({ ...next, id: toastCounter });
@@ -160,6 +174,8 @@ export function useWeekProposals(weekStart: string) {
     proposals,
     counts,
     proposalTemplates,
+    workoutSteps,
+    paceOf,
     autofill,
     assignments,
     toast,
