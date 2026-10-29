@@ -1,6 +1,6 @@
 import { t } from '../../i18n/i18n.ts';
 import type { AssignedWorkout } from '../../api/planning-contracts.ts';
-import { normalizeExecutionStatus, EXECUTION_STATUS_LABELS, type ExecutionStatus } from '../../api/execution-status.ts';
+import { getTagStatus, normalizeExecutionStatus, EXECUTION_STATUS_LABELS, type ExecutionStatus } from '../../api/execution-status.ts';
 import { addDaysIso, buildWeekDays } from '../planning/assignment-board.ts';
 import type { AthletePaceContext } from './athlete-estimate.ts';
 
@@ -91,7 +91,9 @@ const STATUS_TONES: Record<ExecutionStatus, BoardChipTone> = {
 
 /** Colour and word for a chip: the backend execution status, else the assignment status. */
 export function describeChipStatus(assignment: Pick<CoachBoardAssignment, 'status' | 'executionStatus'>): { label: string; tone: BoardChipTone } {
-  const execution = normalizeExecutionStatus(assignment.executionStatus);
+  const raw = normalizeExecutionStatus(assignment.executionStatus);
+  // Done or not done only: a partial run is a done chip, in the done colour.
+  const execution = raw ? getTagStatus(raw) : null;
   if (execution) return { label: t(EXECUTION_STATUS_LABELS[execution]), tone: STATUS_TONES[execution] };
   if (assignment.status === 'cancelled') return { label: t('Cancelled'), tone: 'neutral' };
   if (assignment.status === 'completed') return { label: t('Completed'), tone: 'actual' };

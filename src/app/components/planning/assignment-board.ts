@@ -184,9 +184,6 @@ export function summarizeAssignmentExecution(items: ReadonlyArray<Pick<BoardAssi
   } else if (active === 0) {
     label = t('Cancelled');
     tone = 'neutral';
-  } else if (counts.partial > 0) {
-    label = t('{completed} done · {partial} partial', { completed: counts.completed, partial: counts.partial });
-    tone = 'partial';
   } else if (done > 0) {
     label = t('{done}/{active} done', { done, active });
     tone = 'actual';

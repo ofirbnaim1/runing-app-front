@@ -181,6 +181,8 @@ export type CoachBoardProps = {
   /** Races, notes and unavailable spans of the week: an athlete's own show in their cells, club-wide and group ones in the day header. */
   events?: ReadonlyArray<CalendarEvent>;
   onEventClick?: (event: CalendarEvent) => void;
+  /** Open this athlete's race-day plan once the board has it (the coach inbox's "Race-day plan"). */
+  openRacePlan?: { athleteId: string; date: string } | null;
   /** "Select days" mode: tapping a day header picks the range (first and last day). */
   rangeSelection?: RangeSelection;
   onToggleRangeDay?: (date: string) => void;
@@ -216,6 +218,7 @@ export function CoachBoard({
   onClearAthleteFilter,
   events = [],
   onEventClick,
+  openRacePlan,
   rangeSelection = null,
   onToggleRangeDay,
   assignPage = false,
@@ -1218,6 +1221,14 @@ export function CoachBoard({
   };
 
   const racePlanAt = (cell: { athleteId: string; date: string }) => autofill.raceGhosts.get(boardCellKey(cell.athleteId, cell.date));
+  // Opened once, as soon as the plan is built; a race still missing its goal time stays a marker on the board.
+  const racePlanOpened = useRef(false);
+  const pendingRacePlan = openRacePlan ? autofill.raceGhosts.get(boardCellKey(openRacePlan.athleteId, openRacePlan.date)) : undefined;
+  useEffect(() => {
+    if (!openRacePlan || racePlanOpened.current || pendingRacePlan?.status !== 'ok') return;
+    racePlanOpened.current = true;
+    setRaceEditing({ athleteId: openRacePlan.athleteId, date: openRacePlan.date });
+  }, [openRacePlan, pendingRacePlan]);
   const renderRaceEditor = (athleteId: string, date: string, inSheet = false) => {
     const plan = racePlanAt({ athleteId, date });
     if (!plan || plan.status !== 'ok') return null;

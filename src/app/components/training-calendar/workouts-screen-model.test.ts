@@ -27,7 +27,7 @@ function day(dayKey: string, entries: WeekEntry[], isToday = false): WeekDay {
 
 test('node kinds follow the five states; an open past plan reads missed', () => {
   assert.equal(getNodeKind({ state: 'done' }), 'done');
-  assert.equal(getNodeKind({ state: 'partial' }), 'partial');
+  assert.equal(getNodeKind({ state: 'partial' }), 'done');
   assert.equal(getNodeKind({ state: 'open' }), 'missed');
   assert.equal(getNodeKind({ state: 'today' }), 'today');
   assert.equal(getNodeKind({ state: 'extra' }), 'unplanned');

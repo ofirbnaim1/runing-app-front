@@ -21,14 +21,13 @@ type GridState =
 
 const STATE_LABEL: Record<AttendanceState, string> = {
   completed: 'Completed',
-  partial: 'Partial',
   missed: 'Missed',
   planned: 'Planned',
   unplanned: 'Unplanned',
   rest: 'Rest',
 };
 
-const LEGEND: readonly AttendanceState[] = ['completed', 'partial', 'missed', 'planned', 'unplanned'];
+const LEGEND: readonly AttendanceState[] = ['completed', 'missed', 'planned', 'unplanned'];
 
 /** Where an avatar goes: the run, else the planned workout, else the athlete. */
 function athleteTarget(athlete: CoachDayAthlete): string {

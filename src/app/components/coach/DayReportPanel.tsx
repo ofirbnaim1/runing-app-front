@@ -276,8 +276,7 @@ export function DayReportPanel({ onCountChange, onTodaySummary }: {
                 ariaLabel={t('{done} of {planned} athletes did their workout', { done, planned: summary.athletesPlanned })}
               />
               <ul className="m-0 flex min-w-0 flex-1 list-none flex-col divide-y divide-g-hair-soft p-0">
-                <CountRow label={t('Completed')} value={summary.completed} tone="good" />
-                <CountRow label={t('Partial')} value={summary.partial} tone="partial" />
+                <CountRow label={t('Completed')} value={done} tone="good" />
                 <CountRow label={t('Missed')} value={summary.missed} tone="bad" />
                 <CountRow label={t('Pending')} value={summary.pending} tone="planned" />
               </ul>

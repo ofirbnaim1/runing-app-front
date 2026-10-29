@@ -24,7 +24,7 @@ function Meter({ label, value, hint }: { label: string; value: number | null | u
 
 /**
  * The group's week (A+ part D): adherence and execution quality as meters, one stacked bar of done /
- * partial / missed / expected with direct labels, and the change from last week in words.
+ * done / missed / expected with direct labels, and the change from last week in words.
  */
 export function TeamWeekCard({ data }: { data: CoachDashboardResponse }) {
   const segments = buildWeekSegments(data);
