@@ -194,6 +194,7 @@ export function VdotChart({ forecast }: { forecast: RaceForecast }) {
   const dayOf = (date?: string | null) => (date ? Math.round((asOf - Date.parse(`${date.slice(0, 10)}T12:00:00`)) / 86_400_000) : null);
   const blocks = forecast.blocks.map((block) => ({ days: dayOf(block.date), vdot: block.vdot })).filter((p) => p.days != null && p.days <= 84);
   const efforts = forecast.efforts.map((effort) => ({ days: dayOf(effort.date), vdot: effort.vdot })).filter((p) => p.days != null && p.days <= 84);
+  const olderEfforts = forecast.efforts.length - efforts.length;
   const all = [...blocks, ...efforts].map((p) => p.vdot).concat(forecast.vdot);
   if (blocks.length + efforts.length === 0) return <p className="g-small g-muted m-0">{t('No key sessions or races in the last 12 weeks.')}</p>;
   const min = Math.floor(Math.min(...all) - 1);
@@ -211,10 +212,21 @@ export function VdotChart({ forecast }: { forecast: RaceForecast }) {
         <line x1={pad} x2={W - pad} y1={y(forecast.vdot)} y2={y(forecast.vdot)} className="g-rf-chart-blend" />
         {blocks.map((p, i) => <circle key={`b${i}`} cx={x(p.days!)} cy={y(p.vdot)} r={3.5} className="g-rf-chart-block" />)}
         {efforts.map((p, i) => <circle key={`e${i}`} cx={x(p.days!)} cy={y(p.vdot)} r={4.5} className="g-rf-chart-effort" />)}
-        <text x={pad} y={Math.max(10, y(forecast.vdot) - 4)} className="g-rf-chart-label">{forecast.vdot}</text>
+        {/* LTR so the number grows into the chart instead of out of its left edge in the RTL page. */}
+        <text x={pad} y={Math.max(10, y(forecast.vdot) - 4)} direction="ltr" textAnchor="start" className="g-rf-chart-label">VDOT {forecast.vdot}</text>
       </svg>
+      <div className="g-rf-chart-axis g-small g-muted" aria-hidden="true">
+        <span>{t('vdot axis 12 weeks')}</span>
+        <span>{t('vdot axis 6 weeks')}</span>
+        <span>{t('vdot axis today')}</span>
+      </div>
       <figcaption className="g-small g-muted">
-        {t('Dots: key sessions · rings: records and race efforts · dashed line: the blended VDOT. Today on the left.')}
+        {[
+          blocks.length > 0 ? t('Dots: key sessions') : null,
+          efforts.length > 0 ? t('rings: records and race efforts') : null,
+          t('dashed line: the blended VDOT'),
+        ].filter(Boolean).join(' · ')}
+        {olderEfforts > 0 ? <span className="block">{t('Records older than 12 weeks count in the forecast but are not in the chart.')}</span> : null}
       </figcaption>
     </figure>
   );
