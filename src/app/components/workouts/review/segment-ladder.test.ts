@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { BAND_END, BAND_START, dotPosition, segmentMark, endBlocks, extraAfterWorkout, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone } from './segment-ladder.ts';
+import { BAND_END, BAND_START, dotPosition, segmentMark, endBlocks, extraAfterWorkout, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, segmentLengthLabel, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone } from './segment-ladder.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 
 const pace = { targetUnit: 'pace' as const, targetFast: 335, targetSlow: 345, oneSided: false };
@@ -64,6 +64,14 @@ test('planned length labels: meters below 1 km, km with one decimal, else the pl
   assert.match(plannedLengthLabel({ plannedDistanceKm: 1.2, splitLabel: '' }), /^1\.2 /);
   assert.match(plannedLengthLabel({ plannedDistanceKm: 2, splitLabel: '' }), /^2\.0 /);
   assert.equal(plannedLengthLabel({ plannedDistanceKm: null, splitLabel: '90 sec' }), '90 sec');
+});
+
+test('a segment run off its plan shows what was run, like Garmin; close to plan or not run keeps the plan', () => {
+  assert.match(segmentLengthLabel(block({ plannedDistanceKm: 4, actualDistanceKm: 0.84, status: 'big' })), /^0\.84 /);
+  assert.match(segmentLengthLabel(block({ plannedDistanceKm: 1.2, actualDistanceKm: 4.26 })), /^4\.26 /);
+  assert.match(segmentLengthLabel(block({ plannedDistanceKm: 0.8, actualDistanceKm: 0.83 })), /^800 /);
+  assert.match(segmentLengthLabel(block({ plannedDistanceKm: 5, actualDistanceKm: 5.2 })), /^5\.0 /);
+  assert.match(segmentLengthLabel(block({ plannedDistanceKm: 4, actualDistanceKm: null, status: 'not_run' })), /^4\.0 /);
 });
 
 test('the summary names the length of equal reps once, counts hits, sums distance and averages pace', () => {

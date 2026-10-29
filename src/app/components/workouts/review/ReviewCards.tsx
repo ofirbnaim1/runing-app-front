@@ -21,7 +21,7 @@ import { formatAppDate, formatDistanceValue, formatDuration } from '../../../uti
 import { GlassCard, ToneBadge } from '../../glass';
 import { cn } from '../../ui/utils';
 import { blockName, describePartial } from './ExecutionProfile';
-import { dotPosition, endBlocks, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone, type ExtraRun, type LadderItem } from './segment-ladder';
+import { dotPosition, endBlocks, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, segmentLengthLabel, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone, type ExtraRun, type LadderItem } from './segment-ladder';
 import { CommentImage } from '../WorkoutThread';
 import { t } from '../../../i18n/i18n.ts';
 
@@ -265,7 +265,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
             </button>
           ) : <span className="g-ladder-chev" aria-hidden="true" />}
           <span className="g-ladder-num">{number != null ? <span>{number}</span> : null}</span>
-          <span className="g-ladder-label"><bdi>{plannedLengthLabel(block)}</bdi></span>
+          <span className="g-ladder-label"><bdi>{segmentLengthLabel(block)}</bdi></span>
           <LadderTrack
             position={mark?.position ?? null}
             tone={tone}
