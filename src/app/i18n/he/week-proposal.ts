@@ -25,6 +25,7 @@ export const weekProposalHe: Dictionary = {
   'Run/walk ladder: the same step': 'סולם הליכה-ריצה: אותה מדרגה',
   'Run/walk ladder: one step up': 'סולם הליכה-ריצה: מדרגה אחת למעלה',
   'The week after the race: one quality session': 'שבוע אחרי מירוץ: אימון איכות אחד',
+  'Why this workout': 'למה האימון הזה',
   'Planned paces': 'קצבים מתוכננים',
   'Run/walk athlete: only the run/walk session, no easy runs around it': 'ספורטאי הליכה-ריצה: רק אימון הליכה-ריצה, בלי ריצות קלות סביבו',
   'Run/walk ladder: the top step': 'סולם הליכה-ריצה: המדרגה העליונה',
