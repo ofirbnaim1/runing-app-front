@@ -19,7 +19,7 @@ test('seven days, Sunday first, each with a spoken label', () => {
     'Sun: done',
     'Mon: rest',
     'Tue: missed',
-    'Wed: partly done',
+    'Wed: done',
     'Thu: unplanned run',
     'Fri: planned',
     'Sat: planned',
@@ -50,11 +50,12 @@ test('no days from an older backend: an empty strip', () => {
 test('statuses normalise to the six shapes', () => {
   assert.equal(normalizeWeekDayStatus('Unplanned_Run'), 'unplanned_run');
   assert.equal(normalizeWeekDayStatus(null), 'rest');
+  assert.equal(normalizeWeekDayStatus('partial'), 'done');
   assert.equal(normalizeWeekDayStatus('completed'), 'rest');
-  assert.deepEqual(Object.keys(WEEK_STRIP_STATUS_WORDS), ['done', 'partial', 'missed', 'planned', 'unplanned_run', 'rest']);
+  assert.deepEqual(Object.keys(WEEK_STRIP_STATUS_WORDS), ['done', 'missed', 'planned', 'unplanned_run', 'rest']);
 });
 
 test('the week in one line leaves rest days out', () => {
-  assert.equal(summarizeWeekStrip(buildWeekStrip(week)), '1 done · 1 partly done · 1 missed · 2 planned · 1 unplanned run');
+  assert.equal(summarizeWeekStrip(buildWeekStrip(week)), '2 done · 1 missed · 2 planned · 1 unplanned run');
   assert.equal(summarizeWeekStrip([{ status: 'rest' }]), '');
 });

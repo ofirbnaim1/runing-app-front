@@ -7,12 +7,6 @@ function DayMark({ status }: { status: WeekStripStatus }) {
   return (
     <svg className="h-3.5 w-3.5" viewBox="0 0 14 14" fill="none" aria-hidden="true" data-status={status}>
       {status === 'done' ? <circle cx="7" cy="7" r="5.5" fill="var(--g-actual)" /> : null}
-      {status === 'partial' ? (
-        <>
-          <circle cx="7" cy="7" r="5" stroke="var(--g-partial)" strokeWidth="1.5" />
-          <path d="M7 2a5 5 0 0 0 0 10Z" fill="var(--g-partial)" />
-        </>
-      ) : null}
       {status === 'missed' ? <path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="var(--g-missed)" strokeWidth="2" strokeLinecap="round" /> : null}
       {status === 'planned' ? <circle cx="7" cy="7" r="5" stroke="var(--g-planned)" strokeWidth="1.5" /> : null}
       {status === 'unplanned_run' ? <circle cx="7" cy="7" r="2.25" fill="#6ea8ff" /> : null}
@@ -28,7 +22,7 @@ type WeekStripProps = {
 };
 
 /**
- * Compact 7-day strip (Sunday first): filled = done, half = partial, × = missed, hollow =
+ * Compact 7-day strip (Sunday first): filled = done, × = missed, hollow =
  * planned, small dot = unplanned run, empty = rest. Each day has its own label ("Tue: missed").
  */
 export function WeekStrip({ days, name, className }: WeekStripProps) {

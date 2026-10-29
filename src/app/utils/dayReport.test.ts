@@ -75,8 +75,8 @@ test('filters by status, flagged and group; counts follow the group', () => {
   assert.deepEqual(filterDayRows(rows, 'flagged').map((r) => r.athleteId), ['b', 'c']);
   assert.deepEqual(filterDayRows(rows, 'all', 'g2').map((r) => r.athleteId), ['c', 'e']);
   assert.deepEqual(filterDayRows(rows, 'flagged', 'g2').map((r) => r.athleteId), ['c']);
-  assert.deepEqual(countDayFilters(rows), { all: 5, completed: 1, partial: 1, missed: 1, pending: 1, flagged: 2 });
-  assert.deepEqual(countDayFilters(rows, 'g1'), { all: 2, completed: 1, partial: 0, missed: 1, pending: 0, flagged: 1 });
+  assert.deepEqual(countDayFilters(rows), { all: 5, completed: 2, missed: 1, pending: 1, flagged: 2 });
+  assert.deepEqual(countDayFilters(rows, 'g1'), { all: 2, completed: 1, missed: 1, pending: 0, flagged: 1 });
 });
 
 test('sort by status puts misses first; by deviation puts missed, then the biggest miss; never mutates', () => {

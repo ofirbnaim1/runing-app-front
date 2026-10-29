@@ -175,7 +175,6 @@ export function WeekComplianceCard({ weekly }: { weekly: Loadable<AthleteWeeklyS
           )}
           <ul className="g-small m-0 flex list-none flex-col gap-1 p-0">
             <li className="g-sub"><span className="g-num text-g-text">{data.plannedCount ?? 0}</span> {t('planned')}</li>
-            {data.partialCount ? <li className="text-partial"><span className="g-num">{data.partialCount}</span> {t('partial')}</li> : null}
             {data.missedCount ? <li className="text-missed"><span className="g-num">{data.missedCount}</span> {t('missed')}</li> : null}
             {data.upcomingCount ? <li className="g-sub"><span className="g-num">{data.upcomingCount}</span> {t('still to come')}</li> : null}
             {data.unplannedRunCount ? <li className="g-sub"><span className="g-num">{data.unplannedRunCount}</span> {tn(data.unplannedRunCount, 'extra run', 'extra runs')}</li> : null}

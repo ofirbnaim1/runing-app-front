@@ -46,14 +46,13 @@ export function describeDeviation(percent: number | null | undefined): string {
     : t('{percent}% under the plan', { percent: Math.abs(rounded) });
 }
 
-export type DayFilter = 'all' | 'completed' | 'partial' | 'missed' | 'pending' | 'flagged';
+export type DayFilter = 'all' | 'completed' | 'missed' | 'pending' | 'flagged';
 
-export const DAY_FILTERS: ReadonlyArray<DayFilter> = ['all', 'completed', 'partial', 'missed', 'pending', 'flagged'];
+export const DAY_FILTERS: ReadonlyArray<DayFilter> = ['all', 'completed', 'missed', 'pending', 'flagged'];
 
 export const DAY_FILTER_LABELS: Readonly<Record<DayFilter, string>> = {
   all: tk('All'),
   completed: tk('Completed'),
-  partial: tk('Partial'),
   missed: tk('Missed'),
   pending: tk('Pending'),
   flagged: tk('Flagged'),
@@ -81,6 +80,9 @@ function matchesFilter(row: CoachDayAthlete, filter: DayFilter): boolean {
       return true;
     case 'flagged':
       return row.flags.length > 0;
+    // Done or not done only: "Completed" holds the partly done too.
+    case 'completed':
+      return row.status === 'completed' || row.status === 'partial';
     default:
       return row.status === filter;
   }
@@ -98,9 +100,10 @@ export function filterDayRows(rows: ReadonlyArray<CoachDayAthlete>, filter: DayF
 /** Chip counts for the group, so the numbers match what each chip shows. */
 export function countDayFilters(rows: ReadonlyArray<CoachDayAthlete>, groupId = ''): Record<DayFilter, number> {
   const scoped = rows.filter((row) => inGroup(row, groupId));
-  const counts = { all: scoped.length, completed: 0, partial: 0, missed: 0, pending: 0, flagged: 0 } as Record<DayFilter, number>;
+  const counts = { all: scoped.length, completed: 0, missed: 0, pending: 0, flagged: 0 } as Record<DayFilter, number>;
   for (const row of scoped) {
-    if (row.status in counts) counts[row.status as DayFilter] += 1;
+    const status = row.status === 'partial' ? 'completed' : row.status;
+    if (status in counts) counts[status as DayFilter] += 1;
     if (row.flags.length > 0) counts.flagged += 1;
   }
   return counts;
@@ -137,7 +140,7 @@ export function toExecutionStatus(status: CoachDayStatus): ExecutionStatus | nul
     case 'completed':
       return 'completed';
     case 'partial':
-      return 'partial';
+      return 'completed';
     case 'missed':
       return 'missed';
     case 'pending':

@@ -10,7 +10,7 @@ export type NodeKind = 'done' | 'partial' | 'missed' | 'planned' | 'today' | 'un
 export function getNodeKind(entry: Pick<WeekEntry, 'state'>): NodeKind {
   switch (entry.state) {
     case 'done': return 'done';
-    case 'partial': return 'partial';
+    case 'partial': return 'done';
     case 'missed':
     case 'open': return 'missed';
     case 'today': return 'today';
@@ -195,7 +195,7 @@ export function summarizeMonth(weeks: ReadonlyArray<Pick<AthleteWeek, 'days'>>, 
 
 /** The node of a history row, from the backend execution status. */
 export function nodeKindFromStatus(status: 'completed' | 'partial' | 'missed' | 'planned' | 'unplanned' | 'cancelled'): NodeKind {
-  return status === 'completed' ? 'done' : status;
+  return status === 'completed' || status === 'partial' ? 'done' : status;
 }
 
 // A milky pastel per calendar month (cycles every six months), so the month lines of the list read apart.
