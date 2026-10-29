@@ -93,14 +93,12 @@ export function plannedLengthLabel(block: Pick<StepBlock, 'plannedDistanceKm' | 
 }
 
 /**
- * A segment row's length: what was run when it is off the plan by more than 50 m and 5% (a step the lap button ended,
- * or a last step that took the running after the workout), as Garmin Connect lists it ("0.84 km"); the plan otherwise.
+ * A distance segment row's length is always the distance run, as Garmin Connect lists it ("5.00 km", "0.84 km");
+ * the plan only for a segment not run or a timed one.
  */
 export function segmentLengthLabel(block: Pick<StepBlock, 'status' | 'plannedDistanceKm' | 'actualDistanceKm' | 'splitLabel'>): string {
-  const planned = block.plannedDistanceKm;
   const actual = block.actualDistanceKm;
-  if (block.status !== 'not_run' && finite(planned) && planned > 0 && finite(actual) && actual > 0
-    && Math.abs(actual - planned) > Math.max(0.05, planned * 0.05)) {
+  if (block.status !== 'not_run' && finite(block.plannedDistanceKm) && block.plannedDistanceKm > 0 && finite(actual) && actual > 0) {
     return t('{value} km', { value: actual.toFixed(2) });
   }
   return plannedLengthLabel(block);

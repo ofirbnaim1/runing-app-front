@@ -66,11 +66,12 @@ test('planned length labels: meters below 1 km, km with one decimal, else the pl
   assert.equal(plannedLengthLabel({ plannedDistanceKm: null, splitLabel: '90 sec' }), '90 sec');
 });
 
-test('a segment run off its plan shows what was run, like Garmin; close to plan or not run keeps the plan', () => {
+test('a distance segment always shows the distance run, like Garmin; not run or timed keeps the plan', () => {
   assert.match(segmentLengthLabel(block({ plannedDistanceKm: 4, actualDistanceKm: 0.84, status: 'big' })), /^0\.84 /);
   assert.match(segmentLengthLabel(block({ plannedDistanceKm: 1.2, actualDistanceKm: 4.26 })), /^4\.26 /);
-  assert.match(segmentLengthLabel(block({ plannedDistanceKm: 0.8, actualDistanceKm: 0.83 })), /^800 /);
-  assert.match(segmentLengthLabel(block({ plannedDistanceKm: 5, actualDistanceKm: 5.2 })), /^5\.0 /);
+  assert.match(segmentLengthLabel(block({ plannedDistanceKm: 0.8, actualDistanceKm: 0.83 })), /^0\.83 /);
+  assert.match(segmentLengthLabel(block({ plannedDistanceKm: 5, actualDistanceKm: 5 })), /^5\.00 /);
+  assert.equal(segmentLengthLabel(block({ plannedDistanceKm: null, actualDistanceKm: 0.31, splitLabel: '90 sec' })), '90 sec');
   assert.match(segmentLengthLabel(block({ plannedDistanceKm: 4, actualDistanceKm: null, status: 'not_run' })), /^4\.0 /);
 });
 
