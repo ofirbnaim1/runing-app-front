@@ -7,6 +7,8 @@ import { normalizeExecutionStatus } from '../api/execution-status.ts';
 import { getLocale, t, tn } from '../i18n/i18n.ts';
 import { daysBetween, readDayKey, toTodayKey } from './homeToday.ts';
 import { isRunningWorkoutSummary } from './runningActivities.ts';
+import { WORKOUT_TYPE_LABELS } from '../components/planning/library-folders.ts';
+import { normalizeWorkoutType } from '../components/planning/workout-code.ts';
 
 export type WeekEntryState = 'done' | 'partial' | 'missed' | 'today' | 'upcoming' | 'open' | 'cancelled' | 'extra';
 
@@ -327,20 +329,10 @@ export function typeAccentVar(workoutType: string | null | undefined): string {
   }
 }
 
-/** Friendly name of a workout type; '' for unknown types. */
+/** A workout type's name exactly as the Library writes it (one wording app-wide); '' for unknown types. */
 export function workoutTypeLabel(workoutType: string | null | undefined): string {
-  switch ((workoutType || '').trim().toLowerCase()) {
-    case 'easy': return t('Easy run');
-    case 'threshold': return t('Tempo');
-    case 'tempo': return t('Tempo');
-    case 'intervals': return t('Intervals');
-    case 'repetitions': return t('Repetitions');
-    case 'hills': return t('Hills');
-    case 'long': return t('Long run');
-    case 'progression': return t('Progression run');
-    case 'race': return t('Race');
-    default: return '';
-  }
+  const type = normalizeWorkoutType((workoutType || '').trim().toLowerCase());
+  return type ? t(WORKOUT_TYPE_LABELS[type]) : '';
 }
 
 /** The hero's one-line message: what this week asks of the athlete, or how it went. */
