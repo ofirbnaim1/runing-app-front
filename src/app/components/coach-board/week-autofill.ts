@@ -23,7 +23,7 @@ export const TARGET_JUMP_WARN_RATIO = 1.1;
 export const AFTER_HARD_WEIGHT = 0.7;
 export const BALANCE_TOLERANCE_KM = 1;
 
-export type AutofillKind = 'easy' | 'long';
+export type AutofillKind = 'easy' | 'long' | 'quality';
 export type AutofillSlot = 'single' | 'morning' | 'evening';
 export type AutofillTarget = WeekAutofillRunTarget;
 export type AutofillWarningCode = 'quality_over_30' | 'target_jump' | 'cannot_place' | 'missing_pace';
@@ -39,6 +39,27 @@ export type AutofillSuggestion = {
   target: AutofillTarget;
   /** The coach edited or dragged it: it stays and the rest rebalance around it (R10). */
   locked: boolean;
+  /** A quality session the week proposal picked: its code and type (easy and long runs have none). */
+  code?: string;
+  workoutType?: string;
+  /** The Library workout a quality pick assigns on approve. */
+  templateId?: string;
+  name?: string;
+};
+
+export type ProposalMode = 'normal' | 'light' | 'no_quality' | 'break';
+
+/** What the week proposal adds to an athlete's result: the phase and the reason, shown to the coach only. */
+export type WeekProposalInfo = {
+  phase: string;
+  reason: string;
+  mode: ProposalMode;
+  /** Planned km of the proposed week (the engine's volume, at most the coach's target). */
+  volumeKm: number;
+  /** Something the coach should look at before approving (pain, no history): never in "approve all ready". */
+  review: string[];
+  /** Notes only, no action needed. */
+  notes: string[];
 };
 
 /** The slice of an assignment the engine reads (an AssignedWorkout satisfies it). */
@@ -105,6 +126,8 @@ export type AutofillResult = {
   racePlans: RaceDayPlan[];
   /** Km the week's unplanned race days add (the race, and the warm-up of an offered plan). */
   raceKm: number;
+  /** Set when the week proposal built this week (quality, long and easy runs). */
+  proposal?: WeekProposalInfo;
 };
 
 // ---- dates ------------------------------------------------------------------------------------------
@@ -234,6 +257,8 @@ export type AutofillInput = {
    * then dropped, so a rejected run is not redistributed to the other days.
    */
   rejectedDates?: readonly string[];
+  /** Week proposal: the long run's km (clamped to its cap); default = 26% of the target. */
+  longKm?: number;
 };
 
 /** Free days of the week for new runs (R2): not past, not rest, not blocked, nothing live planned. */
@@ -350,6 +375,7 @@ export function computeWeekAutofill(input: AutofillInput): AutofillResult {
         ...locked.filter((run) => run.kind === 'long').map((run) => run.date),
       ]),
       longPresent: kept.some(isLongAssignment) || locked.some((run) => run.kind === 'long'),
+      longKm: input.longKm,
       today,
       weekStart,
       warn,
@@ -450,6 +476,7 @@ type GenerateInput = {
   warn: (code: AutofillWarningCode) => void;
   athleteRest: Set<number>;
   blocked: Set<string>;
+  longKm?: number;
 };
 
 function generate(input: GenerateInput): AutofillSuggestion[] {
@@ -471,7 +498,7 @@ function generate(input: GenerateInput): AutofillSuggestion[] {
     const other = preferred === 6 ? 5 : 6;
     longDate = days.find((date) => dayIndex(date) === preferred) ?? days.find((date) => dayIndex(date) === other) ?? null;
     if (longDate) {
-      const wanted = Math.max(MIN_RUN_KM, Math.min(longCap, Math.round(LONG_RUN_SHARE * targetKm)));
+      const wanted = Math.max(MIN_RUN_KM, Math.min(longCap, Math.round(input.longKm ?? LONG_RUN_SHARE * targetKm)));
       longKm = Math.min(wanted, remaining);
       if (longKm < MIN_RUN_KM) {
         // Too little left for a long run: no long run, the rest is handled below.

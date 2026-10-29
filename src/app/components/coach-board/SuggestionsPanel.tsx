@@ -5,9 +5,11 @@ import { ToneBadge } from '../glass';
 import { cn } from '../ui/utils';
 import { formatDayLabel } from '../planning/schedule-weeks';
 import type { WeekAutofillApi } from './useWeekAutofill';
+import type { ProposalMode } from './week-autofill.ts';
 import { SuggestionEditor, WeekMeter } from './WeekAutofillParts';
 import { RaceDayEditor, RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { ghostDetail, ghostLabel, warningText } from './week-autofill-view.ts';
+import { PROPOSAL_MODES, PROPOSAL_MODE_LABELS } from './week-proposal.ts';
 import {
   buildPanelCards,
   cardKmLine,
@@ -36,13 +38,15 @@ export type SuggestionsPanelProps = {
   compact?: boolean;
   /** Opens a race event (by id) to add its goal time or distance. */
   onRaceEvent?: (eventId: string) => void;
+  /** Week proposal: the coach changes an athlete's week mode (normal, light, no quality, break). */
+  onMode?: (athleteId: string, mode: ProposalMode) => void;
 };
 
 export function useSuggestionCards(autofill: WeekAutofillApi, rows: ReadonlyArray<Row>): PanelCard[] {
   return useMemo(() => buildPanelCards(rows, autofill.results, autofill.contextByAthlete), [autofill.contextByAthlete, autofill.results, rows]);
 }
 
-export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHoverAthlete, compact = false, onRaceEvent }: SuggestionsPanelProps) {
+export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHoverAthlete, compact = false, onRaceEvent, onMode = autofill.setMode }: SuggestionsPanelProps) {
   const cards = useSuggestionCards(autofill, rows);
   const [filter, setFilter] = useState<PanelFilter>('all');
   const [picks, setPicks] = useState<Record<string, boolean>>({});
@@ -118,6 +122,7 @@ export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHover
             highlighted={highlightedId === card.athleteId}
             onHover={onHoverAthlete}
             onRaceEvent={onRaceEvent}
+            onMode={onMode}
           />
         ))}
       </ul>
@@ -150,8 +155,9 @@ export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHover
 }
 
 function SuggestionCard({
-  card, autofill, selected, onSelect, editing, onEdit, highlighted, onHover, onRaceEvent,
+  card, autofill, selected, onSelect, editing, onEdit, highlighted, onHover, onRaceEvent, onMode,
 }: {
+  onMode?: (athleteId: string, mode: ProposalMode) => void;
   card: PanelCard;
   autofill: WeekAutofillApi;
   selected: boolean;
@@ -199,6 +205,14 @@ function SuggestionCard({
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate text-sm font-semibold text-g-text" title={card.name}>{card.name}</span>
           <span className="g-num t-caption text-g-text-2">{cardKmLine(result)}</span>
+          {result.proposal ? (
+            <span className="t-caption min-w-0 break-words text-g-muted" data-testid="card-proposal-reason">
+              <span className="font-semibold text-g-text-2">{result.proposal.phase}</span> · {result.proposal.reason}
+            </span>
+          ) : null}
+          {result.proposal?.notes.map((line) => (
+            <span key={line} className="t-caption min-w-0 break-words text-g-muted" data-testid="card-proposal-note">{line}</span>
+          ))}
         </div>
         {card.hasWork ? (
           <div className="flex shrink-0 items-center gap-1">
@@ -218,6 +232,16 @@ function SuggestionCard({
       </div>
 
       {(card.hasWork || card.missingGoal) && result.targetKm != null ? <WeekMeter targetKm={result.targetKm} solidKm={solid} raceKm={result.raceKm ?? 0} suggestedKm={result.suggestedKm + (extension ? extension.toKm - extension.fromKm : 0)} /> : null}
+
+      {result.proposal && onMode ? (
+        <div className="g-chips min-w-0" role="group" aria-label={t('Week mode')} data-testid="card-proposal-mode">
+          {PROPOSAL_MODES.map((mode) => (
+            <button key={mode} type="button" className="g-chip g-chip-sm shrink-0" aria-pressed={result.proposal?.mode === mode} disabled={busy} onClick={() => onMode(card.athleteId, mode)}>
+              {t(PROPOSAL_MODE_LABELS[mode])}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {races.length > 0 ? (
         <ul className="m-0 flex min-w-0 list-none flex-col gap-1 p-0" data-testid="card-races">
@@ -259,6 +283,12 @@ function SuggestionCard({
             <ToneBadge key={item.code} tone="partial" plain className="max-w-full">
               <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span className="min-w-0 break-words">{warningText(item.code)}</span>
+            </ToneBadge>
+          ))}
+          {result.proposal?.review.map((line) => (
+            <ToneBadge key={line} tone="partial" plain className="max-w-full">
+              <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-words">{line}</span>
             </ToneBadge>
           ))}
         </div>

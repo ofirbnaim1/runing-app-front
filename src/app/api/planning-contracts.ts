@@ -1270,6 +1270,19 @@ export interface WeekAutofillAthleteContext {
   rejectedAllThisWeek?: boolean;
   /** Days of this week whose suggested run the coach rejected; nothing is suggested there. */
   rejectedDatesThisWeek?: string[];
+  /** Week proposal inputs: recent load, the quality ladder and the next race. Omitted by older backends. */
+  history?: WeekProposalHistory;
+}
+
+export interface WeekProposalHistory {
+  /** Completed km of the 3 weeks before this one, the latest first. */
+  recentWeeksKm: number[];
+  lastLongKm: number | null;
+  /** Coach-scheduled sessions of the 6 weeks before, oldest first. */
+  recentQuality: Array<{ date: string; code: string; workoutType: string; sourceTemplateId?: string | null; executed: boolean; score?: number | null }>;
+  /** Days of the last 10 with a run the athlete reported pain on. */
+  painDates: string[];
+  nextRace: { date: string; title?: string | null; distanceKm?: number | null; priority?: string | null; weeksOut: number } | null;
 }
 
 export interface WeekAutofillContextResponse {

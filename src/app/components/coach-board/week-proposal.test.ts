@@ -1,0 +1,194 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { WeekAutofillAthleteContext, WeekProposalHistory } from '../../api/planning-contracts.ts';
+import { setLang } from '../../i18n/i18n.ts';
+import { addDays, dayIndex, type AutofillAssignment } from './week-autofill.ts';
+import {
+  computeWeekProposal,
+  isDeloadWeek,
+  isProposalReady,
+  pickOnLadder,
+  proposalLongKm,
+  proposalPhase,
+  proposalVolume,
+  qualityDates,
+  type ProposalTemplate,
+} from './week-proposal.ts';
+
+setLang('he');
+
+const WEEK = '2026-10-18'; // a Sunday
+const day = (index: number) => addDays(WEEK, index);
+
+const history = (extra: Partial<WeekProposalHistory> = {}): WeekProposalHistory => ({
+  recentWeeksKm: [50, 52, 48],
+  lastLongKm: 16,
+  recentQuality: [],
+  painDates: [],
+  nextRace: null,
+  ...extra,
+});
+
+const athlete = (extra: Partial<WeekAutofillAthleteContext> = {}): WeekAutofillAthleteContext => ({
+  athleteId: 'a1',
+  targetKm: 70,
+  targetIsCarried: false,
+  previousWeekTargetKm: 60,
+  previousWeekCompletedKm: 50,
+  completedKm: 0,
+  unplannedRuns: [],
+  restDays: [5],
+  restDaysThisWeek: null,
+  longRunDay: 6,
+  easyTarget: { mode: 'none', easySlowPaceSeconds: 335, vdot: 48, hrLow: 150, hrHigh: 155, maxHr: 190 },
+  blockedDates: [],
+  history: history(),
+  ...extra,
+});
+
+const template = (templateId: string, workoutType: string, mainVolume: number, km = 12): ProposalTemplate => ({
+  templateId,
+  name: templateId,
+  code: templateId.toUpperCase(),
+  workoutType,
+  km,
+  mainVolume,
+});
+
+const LIBRARY: ProposalTemplate[] = [
+  template('int-a', 'intervals', 3000),
+  template('int-b', 'intervals', 5000),
+  template('int-c', 'intervals', 7000),
+  template('tmp-a', 'tempo', 4000),
+  template('tmp-b', 'threshold', 6000),
+  template('fk-a', 'fartlek', 3000),
+  template('hl-a', 'hills', 2000),
+  template('pr-a', 'progression', 8000),
+];
+
+const propose = (input: { athlete?: Partial<WeekAutofillAthleteContext>; assignments?: AutofillAssignment[]; mode?: 'normal' | 'light' | 'no_quality' | 'break' } = {}) =>
+  computeWeekProposal({
+    athlete: athlete(input.athlete),
+    assignments: input.assignments ?? [],
+    weekStart: WEEK,
+    today: WEEK,
+    templates: LIBRARY,
+    mode: input.mode,
+  });
+
+const race = (weeksOut: number, distanceKm = 21.1) => ({ date: day(weeksOut * 7 + 6), title: 'מרוץ', distanceKm, priority: 'A', weeksOut });
+
+test('phase follows the weeks to the A race by its distance', () => {
+  assert.equal(proposalPhase(history()), 'maintenance');
+  assert.equal(proposalPhase(history({ nextRace: race(0) })), 'race');
+  assert.equal(proposalPhase(history({ nextRace: race(2) })), 'taper');
+  assert.equal(proposalPhase(history({ nextRace: race(5) })), 'specific');
+  assert.equal(proposalPhase(history({ nextRace: race(10) })), 'build');
+  assert.equal(proposalPhase(history({ nextRace: race(14) })), 'base');
+  assert.equal(proposalPhase(history({ nextRace: race(3, 42.2) })), 'taper');
+  assert.equal(proposalPhase(history({ nextRace: race(2, 10) })), 'specific');
+});
+
+test('volume grows 8% from the 3-week average, at most 5 km, and never above the coach target', () => {
+  assert.deepEqual(proposalVolume({ history: history(), targetKm: 70, phase: 'maintenance', mode: 'normal' }), { km: 54, deload: false, averageKm: 50 });
+  assert.equal(proposalVolume({ history: history({ recentWeeksKm: [80, 82, 78] }), targetKm: 100, phase: 'base', mode: 'normal' }).km, 85);
+  assert.equal(proposalVolume({ history: history(), targetKm: 45, phase: 'base', mode: 'normal' }).km, 45);
+  assert.equal(proposalVolume({ history: history(), targetKm: 70, phase: 'base', mode: 'light' }).km, 43);
+  assert.equal(proposalVolume({ history: history({ recentWeeksKm: [] }), targetKm: 40, phase: 'base', mode: 'normal' }).km, 40);
+});
+
+test('three weeks that did not drop make a lighter fourth week', () => {
+  assert.equal(isDeloadWeek([54, 52, 50]), true);
+  assert.equal(isDeloadWeek([50, 52, 48]), false);
+  assert.equal(isDeloadWeek([54, 52, 0]), false);
+  assert.equal(proposalVolume({ history: history({ recentWeeksKm: [54, 52, 50] }), targetKm: 70, phase: 'base', mode: 'normal' }).km, 45);
+});
+
+test('the long run grows by 1 km, at most 35% of the week, shorter on a lighter week', () => {
+  assert.equal(proposalLongKm({ lastLongKm: 16, volumeKm: 60, easySlowPaceSeconds: 335, lighter: false }), 17);
+  assert.equal(proposalLongKm({ lastLongKm: 16, volumeKm: 40, easySlowPaceSeconds: 335, lighter: false }), 14);
+  assert.equal(proposalLongKm({ lastLongKm: 16, volumeKm: 60, easySlowPaceSeconds: 335, lighter: true }), 13);
+  assert.equal(proposalLongKm({ lastLongKm: null, volumeKm: 60, easySlowPaceSeconds: 335, lighter: false }), undefined);
+});
+
+test('the ladder steps up after 90%+, stays at 70-89%, steps down when missed; first time = lower third', () => {
+  const recent = (score: number | null, executed = true) => [{ date: day(-7), code: 'X', workoutType: 'intervals', sourceTemplateId: 'int-b', executed, score }];
+  const pick = (items: WeekProposalHistory['recentQuality'], lighter = false) =>
+    pickOnLadder({ templates: LIBRARY, workoutType: 'intervals', recent: items, lighter })?.templateId;
+  assert.equal(pick(recent(95)), 'int-c');
+  assert.equal(pick(recent(80)), 'int-b');
+  assert.equal(pick(recent(50)), 'int-a');
+  assert.equal(pick(recent(null, false)), 'int-a');
+  assert.equal(pick([]), 'int-a');
+  assert.equal(pick(recent(95), true), 'int-b');
+  assert.equal(pickOnLadder({ templates: LIBRARY, workoutType: 'tempo', recent: [], lighter: false })?.templateId, 'tmp-a');
+});
+
+test('quality days avoid the long run, each other and the 3 days before a race', () => {
+  const free = [0, 1, 2, 3, 4, 6].map(day);
+  assert.deepEqual(qualityDates({ free, longDate: day(6), hardDates: new Set(), raceDates: [], count: 2 }), [day(2), day(4)].sort());
+  // Thursday is next to the Friday long run: Tuesday and Sunday instead.
+  assert.deepEqual(qualityDates({ free, longDate: day(5), hardDates: new Set(), raceDates: [], count: 2 }), [day(0), day(2)]);
+  assert.deepEqual(qualityDates({ free, longDate: day(6), hardDates: new Set([day(3)]), raceDates: [], count: 2 }), [day(1)]);
+  assert.deepEqual(qualityDates({ free, longDate: null, hardDates: new Set(), raceDates: [day(4)], count: 1 }), [day(0)]);
+});
+
+test('a maintenance week: one quality from the Library, the long run from the last one, easy runs for the rest', () => {
+  const result = propose();
+  const quality = result.suggestions.filter((item) => item.kind === 'quality');
+  assert.equal(quality.length, 1);
+  assert.equal(dayIndex(quality[0].date), 2);
+  assert.ok(quality[0].templateId);
+  assert.deepEqual(quality[0].target, { mode: 'none' });
+  const long = result.suggestions.find((item) => item.kind === 'long');
+  assert.equal(long?.km, 17);
+  assert.equal(dayIndex(long!.date), 6);
+  assert.equal(result.suggestions.reduce((sum, item) => sum + item.km, 0), 54);
+  assert.equal(result.targetKm, 70);
+  assert.equal(result.proposal?.volumeKm, 54);
+  assert.equal(result.proposal?.phase, 'תחזוקה');
+  assert.ok(result.suggestions.every((item) => item.kind === 'quality' || item.target.mode === 'none'));
+  assert.equal(isProposalReady(result), true);
+});
+
+test('a build week has two quality sessions of different types, not next to each other or to the long run', () => {
+  const result = propose({ athlete: { history: history({ nextRace: race(10) }) } });
+  const quality = result.suggestions.filter((item) => item.kind === 'quality');
+  assert.equal(quality.length, 2);
+  assert.notEqual(quality[0].workoutType, quality[1].workoutType);
+  const long = result.suggestions.find((item) => item.kind === 'long')!;
+  for (const item of quality) {
+    assert.ok(Math.abs(dayIndex(item.date) - dayIndex(long.date)) > 1);
+  }
+  assert.ok(Math.abs(dayIndex(quality[0].date) - dayIndex(quality[1].date)) > 1);
+});
+
+test('a quality session the coach already planned counts toward the week', () => {
+  const coach: AutofillAssignment = { assignedWorkoutId: 'c1', scheduledDate: day(2), status: 'assigned', workoutType: 'intervals', estimatedDistanceMeters: 12000 };
+  const result = propose({ assignments: [coach] });
+  assert.equal(result.suggestions.filter((item) => item.kind === 'quality').length, 0);
+  assert.equal(result.qualityCount, 1);
+});
+
+test('modes: no quality drops the sessions, a break proposes nothing, a light week is shorter', () => {
+  assert.equal(propose({ mode: 'no_quality' }).suggestions.filter((item) => item.kind === 'quality').length, 0);
+  const rest = propose({ mode: 'break' });
+  assert.equal(rest.suggestions.length, 0);
+  assert.equal(rest.proposal?.mode, 'break');
+  const light = propose({ mode: 'light' });
+  assert.ok(light.suggestions.reduce((sum, item) => sum + item.km, 0) < 54);
+});
+
+test('reported pain or no runs puts the athlete under review: not in approve-all-ready', () => {
+  const pain = propose({ athlete: { history: history({ painDates: [day(-2)] }) } });
+  assert.equal(pain.proposal?.review.length, 1);
+  assert.equal(isProposalReady(pain), false);
+  const empty = propose({ athlete: { history: history({ recentWeeksKm: [0, 0, 0], lastLongKm: null }) } });
+  assert.ok((empty.proposal?.review.length ?? 0) > 0);
+  assert.equal(empty.proposal?.volumeKm, 70);
+});
+
+test('race week has no quality session', () => {
+  const result = propose({ athlete: { history: history({ nextRace: race(0) }) } });
+  assert.equal(result.suggestions.filter((item) => item.kind === 'quality').length, 0);
+});
