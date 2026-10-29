@@ -19,6 +19,7 @@ import {
   runwalkPick,
   templateLevel,
   toProposalTemplates,
+  maintenanceQuality,
   type ProposalTemplate,
 } from './week-proposal.ts';
 
@@ -141,8 +142,8 @@ test('quality days avoid the long run, each other and the 3 days before a race',
   assert.deepEqual(qualityDates({ free, longDate: null, hardDates: new Set(), raceDates: [day(4)], count: 1 }), [day(0)]);
 });
 
-test('a maintenance week: one quality from the Library, the long run from the last one, easy runs for the rest', () => {
-  const result = propose();
+test('the week after a race: one quality from the Library, the long run from the last one, easy runs for the rest', () => {
+  const result = propose({ athlete: { history: history({ lastRaceDate: day(-3) }) } });
   const quality = result.suggestions.filter((item) => item.kind === 'quality');
   assert.equal(quality.length, 1);
   assert.equal(dayIndex(quality[0].date), 2);
@@ -157,6 +158,18 @@ test('a maintenance week: one quality from the Library, the long run from the la
   assert.equal(result.proposal?.phase, 'תחזוקה');
   assert.ok(result.suggestions.every((item) => item.kind === 'quality' || item.target.mode === 'none'));
   assert.equal(isProposalReady(result), true);
+  assert.ok(result.proposal?.whyLines.includes('שבוע אחרי מירוץ: אימון איכות אחד'));
+});
+
+test('no race ahead: two quality sessions, one the week after a race or in a lighter week', () => {
+  const qualityOf = (result: ReturnType<typeof propose>) => result.suggestions.filter((item) => item.kind === 'quality').length;
+  assert.equal(qualityOf(propose()), 2);
+  assert.equal(qualityOf(propose({ athlete: { history: history({ lastRaceDate: day(-10) }) } })), 2);
+  assert.equal(qualityOf(propose({ mode: 'light' })), 1);
+  assert.equal(qualityOf(propose({ athlete: { history: history({ recentWeeksKm: [20, 22, 18] }) } })), 1);
+  assert.equal(maintenanceQuality(day(-7), WEEK, false), 1);
+  assert.equal(maintenanceQuality(day(-8), WEEK, false), 2);
+  assert.equal(maintenanceQuality(day(0), WEEK, false), 2);
 });
 
 test('a build week has two quality sessions of different types, not next to each other or to the long run', () => {
@@ -173,7 +186,7 @@ test('a build week has two quality sessions of different types, not next to each
 
 test('a quality session the coach already planned counts toward the week', () => {
   const coach: AutofillAssignment = { assignedWorkoutId: 'c1', scheduledDate: day(2), status: 'assigned', workoutType: 'intervals', estimatedDistanceMeters: 12000 };
-  const result = propose({ assignments: [coach] });
+  const result = propose({ assignments: [coach], athlete: { history: history({ lastRaceDate: day(-3) }) } });
   assert.equal(result.suggestions.filter((item) => item.kind === 'quality').length, 0);
   assert.equal(result.qualityCount, 1);
 });
@@ -249,10 +262,10 @@ test('changing a quality session keeps the others, locks it and rebalances the e
 });
 
 test('deleting a quality session leaves its day empty', () => {
-  const first = propose();
+  const first = propose({ athlete: { history: history({ lastRaceDate: day(-3) }) } });
   const pick = first.suggestions.find((item) => item.kind === 'quality')!;
   const locks = editQualityLock(EMPTY_LOCKS, first.suggestions, pick.date, null);
-  const second = propose({ locks });
+  const second = propose({ locks, athlete: { history: history({ lastRaceDate: day(-3) }) } });
   assert.ok(!second.suggestions.some((item) => item.date === pick.date));
   assert.equal(second.suggestions.filter((item) => item.kind === 'quality').length, 0);
 });

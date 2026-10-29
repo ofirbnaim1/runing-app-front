@@ -1285,6 +1285,8 @@ export interface WeekProposalHistory {
   /** Days of the last 10 with a run the athlete reported pain on. */
   painDates: string[];
   nextRace: { date: string; title?: string | null; distanceKm?: number | null; priority?: string | null; weeksOut: number } | null;
+  /** Latest confirmed race of the 14 days before the week start. */
+  lastRaceDate?: string | null;
 }
 
 export interface WeekAutofillContextResponse {
