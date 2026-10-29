@@ -96,8 +96,8 @@ test('the bottom nav is pinned to the visible bottom even when iOS leaves the la
   assert.match(nav, /document\.addEventListener\('focusout', settle\)/);
 });
 
-test('the coach screenshot of the athlete view leaves the bottom tab bar out', () => {
+test('screen card captures leave the bottom tab bar out', () => {
   const nav = read('src/app/components/BottomNav.tsx');
   assert.match(nav, /data-glass="nav-dock"[\s\S]*data-capture-skip="true"/);
-  assert.match(read('src/app/preview/captureScreen.ts'), /dataset\.captureSkip === 'true'/);
+  assert.match(read('src/app/components/share/screenCardsCapture.ts'), /dataset\.captureSkip === 'true'/);
 });

@@ -13,7 +13,7 @@
   document.documentElement.classList.add("dark");
   document.body.classList.add("dark");
   if (isAthleteViewRealm()) {
-    void import("./app/preview/captureScreen.ts").then((module) => module.exposeCaptureScreen());
+    void import("./app/components/share/screenCardsCapture.ts").then((module) => module.exposeScreenCards());
   } else {
     registerAppServiceWorker();
   }

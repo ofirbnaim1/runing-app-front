@@ -15,6 +15,7 @@ import { WorkoutReviewLayout } from '../components/workouts/review/WorkoutReview
 import { COACH_TODAY_ORIGIN } from '../navigation/backNavigation';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { ShareRunButton } from '../components/share/ShareComposer';
+import { ScreenCardsHeading } from '../components/share/ShareScreenCards';
 import { parseIntervalPattern } from '../utils/intervalPattern';
 import { inferWorkoutTypeFromName } from '../components/planning/workout-code';
 import { describeStreamSections, WorkoutStreamsSection } from '../components/workouts/WorkoutStreamsSection';
@@ -264,6 +265,7 @@ export function WorkoutDetails() {
       {/* Not .app-content: it clips overflow, which would stop the anchor bar from sticking. */}
       <div className="mx-auto flex w-full min-w-0 max-w-[1520px] flex-col gap-4 lg:gap-5">
         {backNavigation}
+        <ScreenCardsHeading title={heading.title} dateText={dateText} />
         <PageHeader
           oneLineTitle
           title={heading.title}

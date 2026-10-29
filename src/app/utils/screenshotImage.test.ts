@@ -4,27 +4,10 @@ import {
   SCREENSHOT_QUALITIES,
   SCREENSHOT_TARGET_BYTES,
   nextScreenshotAttempt,
-  phoneFrameGeometry,
   screenshotFileName,
 } from './screenshotImage.ts';
 import { canSendComment, commentImageState, makeOptimisticMessage, validateComment } from './workoutThread.ts';
 import { createMemoryStorage } from '../preview/athleteViewRealm.ts';
-
-test('the phone frame scales with the capture and keeps the island at the top', () => {
-  const frame = phoneFrameGeometry(780, 1688);
-  assert.equal(frame.bezel, 28);
-  assert.equal(frame.width, 780 + 56);
-  assert.equal(frame.statusBar, 108);
-  assert.equal(frame.height, 1688 + 108 + 56);
-  assert.equal(frame.outerRadius, frame.innerRadius + frame.bezel);
-  assert.ok(frame.island);
-  assert.equal(frame.island.x, Math.round((frame.width - frame.island.width) / 2));
-  // The island sits inside the status bar, above the first pixel of the app.
-  assert.ok(frame.island.y + frame.island.height <= frame.bezel + frame.statusBar);
-  const strip = phoneFrameGeometry(390, 100);
-  assert.equal(strip.island, null);
-  assert.equal(strip.statusBar, 0);
-});
 
 test('encoding steps down the quality, then the size, until it fits 3 MB', () => {
   assert.equal(nextScreenshotAttempt(0.9, SCREENSHOT_TARGET_BYTES, 1), null);
