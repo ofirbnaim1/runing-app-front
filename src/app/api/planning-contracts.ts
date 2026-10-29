@@ -783,6 +783,8 @@ export interface CoachAttentionItem {
   workouts?: ReadonlyArray<CoachAttentionWorkout> | null;
   /** pain_reported: the athlete's own pain note. feedback_note: the run note itself. */
   note?: string | null;
+  /** race_soon: the race's day (yyyy-MM-dd), so the link opens its race-day plan on the board. */
+  date?: string | null;
 }
 
 export interface CoachAttentionWorkout {

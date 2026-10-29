@@ -281,7 +281,7 @@ export function buildInboxRows(athletes: ReadonlyArray<InboxAthlete> | null | un
         detail: entry.detail ?? defaultDetail(entry.reason),
         occurredAt: entry.occurredAt,
         handled: typeof overrides[key] === 'boolean' ? overrides[key] : entry.handled,
-        link: getAttentionLink(entry.reason, athlete.athleteId, { workoutId: entry.workoutId, activityId: entry.activityId, athleteEmail: athlete.email, threadKey: entry.threadKey }),
+        link: getAttentionLink(entry.reason, athlete.athleteId, { workoutId: entry.workoutId, activityId: entry.activityId, athleteEmail: athlete.email, threadKey: entry.threadKey, raceDate: entry.date }),
       });
     });
   });

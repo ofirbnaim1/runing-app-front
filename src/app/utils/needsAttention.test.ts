@@ -119,6 +119,9 @@ test('a failed delivery links to the athlete scheduled workouts so the coach can
   assert.deepEqual(getAttentionLink('delivery_failed', 'a 1'), { to: '/planning/assignments?athleteId=a%201&view=list', label: 'Resend' });
   assert.deepEqual(getAttentionLink('missed_workouts', 'a1'), { to: '/planning/athlete-view?athleteId=a1&focus=conversation', label: 'Open the conversation' });
   assert.deepEqual(getAttentionLink(null, 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Open' });
+  // race_soon opens the board on the race's day with its race-day plan open; an older backend (no date) on the athlete.
+  assert.deepEqual(getAttentionLink('race_soon', 'a1', { raceDate: '2026-10-30' }), { to: '/planning/assignments?athleteId=a1&date=2026-10-30&focus=race', label: 'Open the race plan' });
+  assert.deepEqual(getAttentionLink('race_soon', 'a1'), { to: '/planning/assignments?athleteId=a1', label: 'Open the race plan' });
   // Nothing planned: the athlete page, where "Assign workout" schedules for them.
   assert.deepEqual(getAttentionLink('no_upcoming_plan', 'a1'), { to: '/planning/assignments?athleteId=a1', label: 'Schedule' });
   assert.deepEqual(getAttentionLink('pain_reported', 'a1'), { to: '/planning/athlete-view?athleteId=a1&focus=pain', label: 'See the pain report' });
