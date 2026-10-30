@@ -94,7 +94,10 @@ export function WorkoutDetails() {
   const location = useLocation();
   const { athleteEmail: sessionAthleteEmail, authContext } = useSession();
   const routeState = location.state as { athleteEmail?: string | null; workoutTitle?: string | null; comparisonAvailable?: boolean; plannedWorkoutKey?: string | null; focusPlannedVsActual?: boolean; focusFeedback?: boolean } | null;
-  const athleteEmail = routeState?.athleteEmail?.trim() || sessionAthleteEmail;
+  // A push or a shared link opens a coach on /workout/<id>?athleteEmail=…, without the navigation state.
+  const queryAthleteEmail = new URLSearchParams(location.search).get('athleteEmail')?.trim() || '';
+  const coachViewEmail = routeState?.athleteEmail?.trim() || queryAthleteEmail;
+  const athleteEmail = coachViewEmail || sessionAthleteEmail;
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
   // Only the athlete who ran gives feedback (athletes only ever load their own runs); coaches read it.
   const canGiveFeedback = canEditFeedback(authContext?.role);
@@ -131,9 +134,9 @@ export function WorkoutDetails() {
 
   // A coach opening a run clears its "not seen" dot on the training day (idempotent, best-effort).
   useEffect(() => {
-    if (isAthlete || !athleteEmail || !id || !routeState?.athleteEmail) return;
+    if (isAthlete || !athleteEmail || !id || !coachViewEmail) return;
     markCoachWorkoutSeen({ athleteEmail, kind: 'activity', id }).catch(() => undefined);
-  }, [isAthlete, athleteEmail, id, routeState?.athleteEmail]);
+  }, [isAthlete, athleteEmail, id, coachViewEmail]);
 
   const comparisonMode = workout?.plannedVsActual.mode ?? 'actual_only';
   const isLegacyFallback = comparisonMode === 'legacy_fallback';
@@ -213,7 +216,7 @@ export function WorkoutDetails() {
 
   // The review page (approved 2026-10-19) replaces the planned-vs-actual layout for a planned run with steps.
   const reviewMode = comparisonMode === 'planned_vs_actual' && meaningfulStepGroups.length > 0 && Boolean(workout.activityId);
-  const canMarkReviewed = !isAthlete && reviewMode && Boolean(routeState?.athleteEmail || athleteEmail);
+  const canMarkReviewed = !isAthlete && reviewMode && Boolean(athleteEmail);
   const toggleReviewed = async (reviewed: boolean) => {
     if (reviewSaving) return;
     setReviewSaving(true);
