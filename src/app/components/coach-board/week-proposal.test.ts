@@ -18,6 +18,8 @@ import {
   isRunwalkAthlete,
   runwalkPick,
   templateLevel,
+  typeCapKm,
+  painEffect,
   toProposalTemplates,
   workoutLevel,
   maintenanceQuality,
@@ -333,4 +335,65 @@ test('the Library tags a quality workout with the level the proposal gives it, a
   const [template] = toProposalTemplates([{ templateId: 't', name: 'Tempo', workoutType: 'tempo', steps }], {});
   assert.equal(workoutLevel('tempo', steps, {}), templateLevel(template));
   assert.equal(workoutLevel('easy', steps, {}), null);
+});
+
+test('caps follow Daniels: the smaller of the fixed cap and a share of the weekly km', () => {
+  assert.equal(typeCapKm('intervals', 87), 6.96);
+  assert.equal(typeCapKm('intervals', 150), 10);
+  assert.equal(typeCapKm('repetitions', 40), 2);
+  assert.equal(typeCapKm('threshold', 87), 8.7);
+  assert.equal(typeCapKm('intervals', null), 10);
+  // 87 km a week: 5.3 km of I work is three quarters of the cap.
+  assert.equal(templateLevel(template('i', 'intervals', 5300), 87), 'advanced');
+  assert.equal(templateLevel(template('i', 'intervals', 5300)), 'intermediate');
+});
+
+test('the work leaves the recoveries out: 8×(2m@I/2m) is 16 minutes at I', () => {
+  const anchors = { vdot: 63, isProvisional: false, easy: 270, easyFast: 250, marathon: 213, half: 205, tenK: 199, fiveK: 192, threshold: 196, interval: 182, repetition: 168 };
+  const steps = [{
+    stepKey: 'r', stepType: 'repeat', advancementType: 'automatic', durationKind: '', durationValue: null, durationUnit: '', plannedNotes: '', repeatCount: 8,
+    children: [
+      { stepKey: 'w', stepType: 'run', advancementType: 'automatic', durationKind: 'time', durationValue: 2, durationUnit: 'minutes', plannedNotes: 'vdot_interval', repeatCount: null, children: [] },
+      { stepKey: 'j', stepType: 'recovery', advancementType: 'automatic', durationKind: 'time', durationValue: 2, durationUnit: 'minutes', plannedNotes: 'vdot_easy', repeatCount: null, children: [] },
+    ],
+  }];
+  const [item] = toProposalTemplates([{ templateId: 'f', name: 'F', workoutType: 'fartlek', steps }], { anchors });
+  // 8 × 120 s at 3:02/km ≈ 5.3 km; the jogs would have added 3.6 km.
+  assert.ok(item.mainVolume > 5200 && item.mainVolume < 5350, String(item.mainVolume));
+});
+
+test('a step up never goes above the cap for the type', () => {
+  const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 4500)];
+  const done = (id: string) => [{ date: day(-5), code: id, workoutType: 'intervals', sourceTemplateId: id, executed: true, score: 98 }];
+  // 50 km a week: the I cap is 4 km, so i3 (4.5 km) is out of reach.
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i2'), lighter: false, level: 'advanced', weeklyKm: 50 })?.templateId, 'i2');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i2'), lighter: false, level: 'advanced', weeklyKm: 80 })?.templateId, 'i3');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: [], lighter: false, level: 'advanced', weeklyKm: 50 })?.templateId, 'i2');
+});
+
+const feedback = (date: string, pain = false, painLevel: number | null = null, painRegions: string[] = []) => ({ date, rpe: 5, pain, painLevel, painRegions });
+
+test('pain: a single mild report followed by a pain-free run is a note, not a lighter week', () => {
+  const past = history({ painDates: [day(-8)], recentFeedback: [feedback(day(-8), true, 1, ['glute_l']), feedback(day(-6)), feedback(day(-3))] });
+  assert.equal(painEffect(past)?.counts, false);
+  const result = propose({ athlete: { history: past } });
+  assert.equal(result.proposal?.review.length, 0);
+  assert.equal(result.proposal?.notes.length, 1);
+  assert.match(result.proposal!.notes[0], /ישבן שמאל/);
+  // The latest feedback, a level 2+ report or two pain days still count.
+  assert.equal(painEffect(history({ recentFeedback: [feedback(day(-6)), feedback(day(-2), true, 1)] }))?.counts, true);
+  assert.equal(painEffect(history({ recentFeedback: [feedback(day(-6), true, 2), feedback(day(-2))] }))?.counts, true);
+  assert.equal(painEffect(history({ recentFeedback: [feedback(day(-8), true), feedback(day(-6), true), feedback(day(-2))] }))?.counts, true);
+  // An older server without the feedback list: any pain day counts.
+  assert.equal(painEffect(history({ painDates: [day(-2)] }))?.counts, true);
+  assert.equal(painEffect(history()), null);
+});
+
+test('a step down says why: the pain report with its date and place, not just "a lighter week"', () => {
+  const recentQuality = [{ date: day(-5), code: 'INT-B', workoutType: 'intervals', sourceTemplateId: 'int-b', executed: true, score: 80 }];
+  const result = propose({ athlete: { history: history({ recentQuality, recentFeedback: [feedback(day(-2), true, 1, ['glute_l'])] }) } });
+  assert.match(result.proposal!.review[0], /ישבן שמאל/);
+  const why = result.suggestions.filter((item) => item.kind === 'quality').map((item) => item.why ?? '').join(' | ');
+  assert.match(why, /מדרגה אחת למטה: דיווח כאב ב-/);
+  assert.doesNotMatch(why, /שבוע קל יותר/);
 });

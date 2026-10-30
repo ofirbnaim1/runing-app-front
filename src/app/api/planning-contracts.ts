@@ -1284,6 +1284,8 @@ export interface WeekProposalHistory {
   recentQuality: Array<{ date: string; code: string; workoutType: string; sourceTemplateId?: string | null; executed: boolean; score?: number | null }>;
   /** Days of the last 10 with a run the athlete reported pain on. */
   painDates: string[];
+  /** Runs of the last 10 days with the athlete's feedback, oldest first (missing on an older server). */
+  recentFeedback?: Array<{ date: string; rpe: number; pain: boolean; painLevel?: number | null; painRegions: string[] }>;
   nextRace: { date: string; title?: string | null; distanceKm?: number | null; priority?: string | null; weeksOut: number } | null;
   /** Latest confirmed race of the 14 days before the week start. */
   lastRaceDate?: string | null;

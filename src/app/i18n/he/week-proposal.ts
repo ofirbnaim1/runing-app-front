@@ -85,4 +85,13 @@ export const weekProposalHe: Dictionary = {
   'Building the proposed weeks...': 'בונה את השבועות המוצעים...',
   'Could not load the proposed weeks.': 'לא הצלחנו לטעון את השבועות המוצעים.',
   'This athlete is not in the proposal': 'הספורטאי לא נמצא בהצעה',
+  'pain reported on {date} ({where})': 'דיווח כאב ב-{date} ({where})',
+  'pain reported on {date}': 'דיווח כאב ב-{date}',
+  'Mild {pain}, pain-free runs since: no change': '{pain}, כאב קל ואחריו ריצות בלי כאב: בלי שינוי',
+  'one step down: {cause}': 'מדרגה אחת למטה: {cause}',
+  'no runs in the last 3 weeks': 'אין ריצות ב-3 השבועות האחרונים',
+  'a light week, as you chose': 'שבוע קל, לפי הבחירה שלך',
+  'a lighter week after 3 building weeks': 'שבוע הורדה אחרי 3 שבועות עלייה',
+  'taper before the race': 'טייפר לפני המירוץ',
+  'Same step: at the cap for this type ({km} km of work)': 'אותה מדרגה: בתקרה לסוג הזה ({km} ק"מ עבודה)',
 };

@@ -26,6 +26,8 @@ export type PartEstimate = {
   meters: number;
   /** Average pace of the running in the part (recoveries left out); null when part of it is unknown. */
   avgPace: number | null;
+  /** Meters of the running only, recoveries left out (a time-only step without a pace at 5:00/km). */
+  workMeters: number;
 };
 
 export type WorkoutEstimate = {
@@ -184,7 +186,8 @@ export function estimatePart(steps: ReadonlyArray<WorkoutStep>, context: Athlete
   const runSeconds = running.reduce((sum, { estimate, count }) => sum + (estimate.seconds ?? 0) * count, 0);
   const runMeters = running.reduce((sum, { estimate, count }) => sum + (estimate.meters ?? 0) * count, 0);
   const avgPace = complete && runMeters > 0 ? Math.round((runSeconds / runMeters) * 1000) : null;
-  return { seconds, meters, avgPace };
+  const workMeters = running.reduce((sum, { estimate, count }) => sum + (estimate.meters ?? ((estimate.seconds ?? 0) * 1000) / 300) * count, 0);
+  return { seconds, meters, avgPace, workMeters: Math.round(workMeters) };
 }
 
 /** The whole workout for one athlete, with its warm-up, main part and cool-down. */
