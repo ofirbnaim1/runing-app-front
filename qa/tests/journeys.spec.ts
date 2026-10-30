@@ -57,10 +57,18 @@ test('week proposal: every athlete opens', async ({ page }, info) => {
       await page.goto('/planning/proposal');
       await audit.settle();
     }
+    const isNew = (await rows.nth(i).innerText()).includes(athlete('long').name.split(' ')[0]);
     await rows.nth(i).click();
     await audit.settle();
     const text = await page.locator('body').innerText();
     if (/NaN|undefined/.test(text)) audit.add('fail', 'journey', `athlete ${i + 1} in the proposal shows NaN/undefined`);
+    // A new athlete with no runs got 2×27 km easy (round 2, R1): a first week stays ≤25 km, every run ≤16 km.
+    if (isNew) {
+      const total = Number(await page.locator('.g-wp-stats b.g-num').first().innerText().catch(() => '0'));
+      const runs = (await page.locator('span.g-num.g-body.whitespace-nowrap').allInnerTexts()).map((km) => parseFloat(km)).filter((km) => !Number.isNaN(km));
+      if (total > 25) audit.add('fail', 'journey', `the new athlete's first week proposes ${total} km (max 25)`);
+      for (const km of runs.filter((km) => km > 16)) audit.add('fail', 'journey', `the new athlete gets a ${km} km run (max 16)`);
+    }
   }
   await audit.run();
   await done(audit);

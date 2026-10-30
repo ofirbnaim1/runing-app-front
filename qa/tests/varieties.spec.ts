@@ -24,7 +24,7 @@ async function checkNameNotCut(page: Page, audit: PageAudit, name: string) {
       return s.textOverflow === 'ellipsis' && he.scrollWidth > he.clientWidth + 1;
     })
     .map((e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ').slice(0, 50)), first);
-  for (const text of new Set(cut)) audit.add('warn', 'name-truncated', `the athlete name is cut with "…": ${text}`);
+  for (const text of new Set(cut)) audit.add('fail', 'name-truncated', `the athlete name is cut with "…": ${text}`);
 }
 
 const ATHLETE_SCREENS = [
@@ -74,8 +74,9 @@ test.describe('coach sees the varieties', () => {
     await checkNameNotCut(page, audit, athlete('long').name);
     await page.goto(`/planning/athlete-view?athleteId=${encodeURIComponent(athlete('itay').athleteId)}`);
     await audit.settle();
-    const text = await page.locator('body').innerText();
-    if (!/לא זמינ|לא אהיה זמין|חופשה/.test(text)) audit.add('warn', 'away-days', 'Itay\'s away days do not show on his board');
+    // Seeded on Thursday and Friday of this week: the week list must carry them as chips (round 2, R4).
+    const away = await page.locator('[data-testid="athlete-week-days"] [data-event-chip="unavailable"]').count();
+    if (away === 0) audit.add('fail', 'away-days', 'Itay\'s away days do not show on his week');
     await audit.run();
     const failures = await audit.finish();
     expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
