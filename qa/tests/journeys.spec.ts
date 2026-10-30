@@ -44,20 +44,23 @@ test('library: every type opens, codes follow the naming rule, a row opens the b
 });
 
 test('week proposal: every athlete opens', async ({ page }, info) => {
+  test.setTimeout(180_000);
   const audit = new PageAudit(page, info, 'journey-proposal');
+  const rows = page.locator('button.flex').filter({ hasText: /בדיקה|ויינברגר/ });
   await page.goto('/planning/proposal');
   await audit.settle();
-  const rows = page.locator('main button.flex, [role="main"] button.flex').filter({ hasText: /בדיקה|ויינברגר/ });
   const count = await rows.count();
   if (count < 4) audit.add('warn', 'journey', `the proposal lists ${count} of the 4 QA athletes`);
+  // Each athlete from a fresh list: on the desktop an open athlete replaces the list.
   for (let i = 0; i < count; i += 1) {
-    const before = page.url();
+    if (i) {
+      await page.goto('/planning/proposal');
+      await audit.settle();
+    }
     await rows.nth(i).click();
     await audit.settle();
     const text = await page.locator('body').innerText();
     if (/NaN|undefined/.test(text)) audit.add('fail', 'journey', `athlete ${i + 1} in the proposal shows NaN/undefined`);
-    if (page.url() !== before) await page.goBack(); else await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
   }
   await audit.run();
   await done(audit);
