@@ -25,6 +25,8 @@ export type CoachBoardAthlete = {
   name: string;
   /** The athlete's paces, for the Library computed for the athletes in focus. */
   pace?: AthletePaceContext;
+  /** False when the athlete has no Garmin: their workouts are not waiting for a Garmin send. */
+  garminConnected?: boolean;
 };
 
 export type CoachBoardGroup = {

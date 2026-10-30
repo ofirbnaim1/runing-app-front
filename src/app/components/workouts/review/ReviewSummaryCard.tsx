@@ -41,8 +41,10 @@ export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm,
   const sentence = buildReviewSentence(blocks, pillars, { plannedKm, actualKm });
   const rounded = score != null ? Math.round(score) : null;
   const ofPlan = (value: string) => <>{t('of')} <bdi dir="ltr">{value}</bdi></>;
+  // Timed steps (warm-up, jogs) are counted at an estimated pace, so the planned total is approximate.
+  const plannedKmApproximate = blocks.some((block) => block.plannedTimeSeconds != null && block.plannedDistanceKm == null);
   const facts: Array<{ key: string; label: string; actual: string; sub: ReactNode }> = [
-    { key: 'distance', label: t('Distance (km)'), actual: formatDistanceValue(actualKm), sub: plannedKm ? ofPlan(formatDistanceValue(plannedKm)) : null },
+    { key: 'distance', label: t('Distance (km)'), actual: formatDistanceValue(actualKm), sub: plannedKm ? ofPlan(`${plannedKmApproximate ? '~' : ''}${formatDistanceValue(plannedKm)}`) : null },
     { key: 'duration', label: t('Duration'), actual: formatDuration(actualSeconds), sub: planned ? ofPlan(`${planned.approximate ? '~' : ''}${formatDuration(planned.seconds)}`) : null },
   ];
   if (avgHr) facts.push({ key: 'hr', label: t('Avg HR'), actual: String(Math.round(avgHr)), sub: maxHr ? t('max {value}', { value: Math.round(maxHr) }) : null });

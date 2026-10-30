@@ -40,6 +40,7 @@ import { describeCoachAccessProblem } from "./navigation/coachAccessCopy.ts";
 import { BottomNav } from "./components/BottomNav";
 import { UserRoleHeader } from "./components/UserRoleHeader";
 import { useAthleteUnreadMessages } from "./components/shell/useAthleteUnreadMessages";
+import { useCoachUnreadConversations } from "./components/shell/useCoachUnreadConversations";
 import { PlanningConversations } from "./screens/PlanningConversations";
 import { SideRail } from "./components/shell/SideRail";
 import { ShellTopbarSlotProvider } from "./components/shell/ShellSlots";
@@ -77,6 +78,9 @@ function AppShell({ children, showBottomNav = true }: { children: React.ReactNod
   const headerImageUrl = authContext?.user?.profileImageUrl?.trim() || '';
   const isAthleteNav = normalizeNavRole(authContext?.role) === 'athlete';
   const unreadMessages = useAthleteUnreadMessages(showBottomNav && isAthleteNav ? athleteEmail : null);
+  // The coach's conversations with an unread athlete message, on the "Today" item where the inbox lives.
+  const unreadConversations = useCoachUnreadConversations(showBottomNav && Boolean(roleLabel));
+  const navBadges = { messages: unreadMessages, conversations: unreadConversations };
   const shellClassName = [
     'app-shell g-shell',
     showBottomNav ? 'app-shell-with-bottom-nav' : 'g-shell-no-rail',
@@ -95,13 +99,13 @@ function AppShell({ children, showBottomNav = true }: { children: React.ReactNod
           actionsRef={setTopbarActions}
         />
       ) : null}
-      {showBottomNav ? <SideRail messagesBadge={unreadMessages} /> : null}
+      {showBottomNav ? <SideRail badges={navBadges} /> : null}
       <ShellTopbarSlotProvider value={topbarActions}>
         <div className="g-shell-main" id="main-content">
           {children}
         </div>
       </ShellTopbarSlotProvider>
-      {showBottomNav ? <BottomNav messagesBadge={unreadMessages} /> : null}
+      {showBottomNav ? <BottomNav badges={navBadges} /> : null}
       {showBottomNav ? <NotificationsPrompt /> : null}
     </div>
   );

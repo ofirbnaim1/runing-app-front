@@ -346,7 +346,9 @@ export function AssignFlow({
         name: item.name,
         weekStart,
       }))]);
-      notify(tn(items.length, '{name} placed on the board for {count} athlete · waiting to be sent to Garmin', '{name} placed on the board for {count} athletes · waiting to be sent to Garmin', { name: template.name }), 'success');
+      notify(targets.some((athlete) => athlete.garminConnected !== false)
+        ? tn(items.length, '{name} placed on the board for {count} athlete · waiting to be sent to Garmin', '{name} placed on the board for {count} athletes · waiting to be sent to Garmin', { name: template.name })
+        : tn(items.length, '{name} placed on the board for {count} athlete', '{name} placed on the board for {count} athletes', { name: template.name }), 'success');
     } catch (err) {
       notify(t('Could not schedule: {message}', { message: toApiError(err).message }), 'error');
       return;
@@ -423,7 +425,10 @@ export function AssignFlow({
     if (failure) {
       notify(t('{count} scheduled, {failed} failed: {message}', { count: created.length, failed: targets.length - created.length, message: toApiError(failure.reason).message }), 'error');
     } else {
-      notify(tn(created.length, '{name} scheduled for {count} athlete · waiting to be sent to Garmin', '{name} scheduled for {count} athletes · waiting to be sent to Garmin', { name: template.name }), 'success');
+      // An athlete without Garmin sees the workout in the app right away: nothing waits for a Garmin send.
+      notify(targets.some((athlete) => athlete.garminConnected !== false)
+        ? tn(created.length, '{name} scheduled for {count} athlete · waiting to be sent to Garmin', '{name} scheduled for {count} athletes · waiting to be sent to Garmin', { name: template.name })
+        : tn(created.length, '{name} is scheduled for {count} athlete', '{name} is scheduled for {count} athletes', { name: template.name }), 'success');
     }
     afterSave(andNext);
   };

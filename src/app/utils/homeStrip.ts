@@ -148,7 +148,10 @@ export function buildWeekProgress(input: {
     totalKm,
     percent,
     deltaKm,
-    volumeText: totalKm ? t('{done} of {total} km', { done: oneDecimal(doneKm), total: oneDecimal(totalKm) }) : t('{done} km this week', { done: oneDecimal(doneKm) }),
+    // Past the plan, "72 of 29" reads as a typo: "72 ק"מ · תוכננו 29".
+    volumeText: !totalKm ? t('{done} km this week', { done: oneDecimal(doneKm) })
+      : doneKm > totalKm ? t('{done} km · {planned} planned', { done: oneDecimal(doneKm), planned: oneDecimal(totalKm) })
+        : t('{done} of {total} km', { done: oneDecimal(doneKm), total: oneDecimal(totalKm) }),
     compareText,
   };
 }

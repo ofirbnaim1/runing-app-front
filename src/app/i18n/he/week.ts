@@ -45,6 +45,7 @@ export const weekHe: Dictionary = {
 
   // Calendar (week + month in one screen)
   '{done} of {planned} km': '{done} מתוך {planned} ק"מ',
+  '{done} km · {planned} planned': '{done} ק"מ · תוכננו {planned}',
   '{km} km total': '{km} ק"מ',
   '{count} workouts on the day': { one: 'אימון אחד', other: '{count} אימונים' },
   'Week details': 'פירוט השבוע',

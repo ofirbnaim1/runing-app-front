@@ -1587,7 +1587,25 @@ body::after {
 }
 .g-route-map .maplibregl-ctrl-group button { width: 44px; height: 44px; }
 .g-route-map .maplibregl-ctrl-attrib { font-size: 12px; }
-.g-route-map .g-map-relief { display: inline-flex; align-items: center; justify-content: center; color: #1f1b24; }
+/* Map buttons as milky night glass, not MapLibre's white defaults on the dark map (QA 2026-10-30). */
+.g-route-map .maplibregl-ctrl-group {
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  background: rgba(32, 28, 40, 0.72);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+.g-route-map .maplibregl-ctrl-group button + button { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.g-route-map .maplibregl-ctrl-group button:not(:disabled):hover { background-color: rgba(255, 255, 255, 0.08); }
+/* MapLibre draws its icons dark; flip them to the light text tone. */
+.g-route-map .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1) brightness(0.92); }
+.g-route-map .maplibregl-ctrl-attrib.maplibregl-compact { background: rgba(32, 28, 40, 0.72); color: var(--g-text-2); }
+.g-route-map .maplibregl-ctrl-attrib.maplibregl-compact-show { background: rgba(32, 28, 40, 0.88); }
+.g-route-map .maplibregl-ctrl-attrib a { color: var(--g-text-2); }
+.g-route-map .maplibregl-ctrl-attrib-button { filter: invert(1) brightness(0.92); background-color: transparent; }
+.g-route-map .g-map-relief { display: inline-flex; align-items: center; justify-content: center; color: var(--g-text); }
 .g-route-map .g-map-relief[aria-pressed='true'] { background: var(--g-accent); color: #1f1b24; }
 /* Pace legend: slow (teal) on the right, fast (lilac) on the left, matching the route colours. */
 .g-map-legend {
@@ -2578,7 +2596,9 @@ input[type='date'] {
   .g-ladder-hr { width: 36px; flex: none; position: relative; text-align: center; font-size: 13px; color: var(--g-text-2); font-variant-numeric: tabular-nums; }
   .g-ladder-lap .g-ladder-hr { font-size: 12px; color: var(--g-muted); }
   .g-ladder-chev { width: 16px; height: 28px; flex: none; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--g-text-2); }
-  button.g-ladder-chev { cursor: pointer; }
+  button.g-ladder-chev { position: relative; cursor: pointer; }
+  /* A thumb-sized (32px) hit area around the small chevron; the icon itself stays 16px wide. */
+  button.g-ladder-chev::before { content: ''; position: absolute; inset: -2px -8px; }
   button.g-ladder-chev:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 1px; border-radius: 6px; }
   .g-ladder-rest .g-ladder-label { font-weight: 500; color: var(--g-muted); }
   .g-ladder-end { min-height: 44px; border-radius: 0; border-bottom: 1px solid var(--g-hair-soft); }
@@ -2591,6 +2611,8 @@ input[type='date'] {
   .g-ladder-line { position: absolute; top: 12px; inset-inline: 0; height: 2px; border-radius: 2px; background: rgba(255,255,255,0.08); }
   .g-ladder-band { position: absolute; top: 4px; bottom: 4px; inset-inline-start: 37.5%; width: 25%; padding: 0; border-radius: 6px; background: color-mix(in srgb, var(--g-accent) 14%, transparent); border: 1px solid color-mix(in srgb, var(--g-accent) 24%, transparent); }
   button.g-ladder-band { cursor: help; }
+  /* The band is 22×18 on a phone: a 32px hit area around it, the drawing stays the same. */
+  button.g-ladder-band::before { content: ''; position: absolute; inset: -7px -5px; }
   button.g-ladder-band:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
   .g-ladder-track.is-lap .g-ladder-band { background: color-mix(in srgb, var(--g-accent) 8%, transparent); border-style: dashed; }
   .g-ladder-dot { position: absolute; top: 6px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; pointer-events: none; }
@@ -3392,7 +3414,7 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-cm-att-ring[data-state="rest"] { --c: var(--g-hair); }
 [data-attendance="rest"] .g-cm-att-cell { opacity: 0.45; }
 .g-cm-att-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; line-height: 1.2; color: var(--g-text); }
-.g-cm-att-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.6875rem; line-height: 1.2; color: var(--g-muted); }
+.g-cm-att-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; line-height: 1.2; color: var(--g-muted); }
 .g-cm-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.75rem; color: var(--g-muted); }
 .g-cm-legend li { display: inline-flex; align-items: center; gap: 5px; }
 .g-cm-att-dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--c, var(--g-hair-strong)); }
@@ -3490,7 +3512,9 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-tile-group { font-size: 0.75rem; color: var(--g-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .g-tile-target { font-size: 0.75rem; color: var(--g-text-2); white-space: nowrap; }
 .g-tile-ring-target { margin-top: 2px; font-size: 0.6875rem; color: var(--g-text-2); }
-.g-tile-over { margin-inline: 6px; font-size: 0.75rem; font-weight: 600; color: var(--g-accent); }
+.g-tile-over { display: inline-block; margin-inline: 6px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; color: var(--g-accent); }
+/* A narrow phone tile: "+148%" moves under "ק"מ השבוע" instead of running past the tile edge (QA 2026-10-30). */
+.g-athlete-tile .g-tile-target { white-space: normal; }
 .g-tile-last { font-size: 0.75rem; color: var(--g-text-2); }
 .g-tile-last.is-stale { color: var(--g-muted); }
 .g-tile-status { display: flex; min-height: 22px; min-width: 0; align-items: center; }
@@ -3575,8 +3599,9 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-ghost-ic svg { width: 18px; height: 18px; }
 .g-mband .g-input { height: 42px; width: 100%; min-height: 0; border: 0; border-radius: 0; background: none; box-shadow: none; padding: 0 6px; gap: 4px; font-size: 13px; }
 .g-mband .g-icon-btn { width: 100%; height: 100%; min-width: 0; min-height: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--g-text-2); }
-.g-ring { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--g-muted); white-space: nowrap; }
-.g-ring svg { width: 18px; height: 18px; }
+/* Not ".g-ring": that name is the athlete tile's big ring, which this rule shrank to 18px (QA 2026-10-30). */
+.g-mband-ring { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--g-muted); white-space: nowrap; }
+.g-mband-ring svg { width: 18px; height: 18px; }
 .g-ring-bg { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 2.6; }
 .g-ring-fg { fill: none; stroke: var(--g-accent); stroke-width: 2.6; stroke-linecap: round; }
-.g-ring b { color: var(--g-text); font-weight: 700; }
+.g-mband-ring b { color: var(--g-text); font-weight: 700; }

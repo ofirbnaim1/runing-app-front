@@ -51,7 +51,7 @@ export const weekProposalHe: Dictionary = {
   'A break week: nothing is proposed': 'שבוע הפסקה: לא מוצע כלום',
   'Your choice': 'הבחירה שלך',
   '{km} km proposed for {count} athletes': '{km} ק"מ מוצעים ל-{count} ספורטאים',
-  '{names} need your look': '{names} צריך מבט שלך',
+  '{names} need your look': { one: '{names} צריך מבט שלך', other: '{names} צריכים מבט שלך' },
   'Every week is handled': 'כל השבועות טופלו',
   '{count} quality': '{count} איכות',
   'long {km}': 'ארוכה {km}',

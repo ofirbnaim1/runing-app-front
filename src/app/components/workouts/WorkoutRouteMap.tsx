@@ -157,7 +157,8 @@ export default function WorkoutRouteMap({ samples, scrubIndex = null, range = nu
         bearing,
         maxPitch: 80,
         cooperativeGestures: true,
-        attributionControl: { compact: true },
+        // Added below, bottom-left.
+        attributionControl: false,
         // Screenshots (the coach's capture and the athlete's "cards from the screen") read the map pixels back.
         canvasContextAttributes: { preserveDrawingBuffer: true },
         locale: {
@@ -192,8 +193,11 @@ export default function WorkoutRouteMap({ samples, scrubIndex = null, range = nu
       toggle.setState(relief);
     }, relief);
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true, showCompass: true, showZoom: true }), 'top-right');
-    map.addControl(toggle, 'top-right');
-    map.addControl(new maplibregl.FullscreenControl({ container: container.parentElement ?? container }), 'top-right');
+    // A phone map is ~200px tall: zoom+compass alone on the right, and relief over fullscreen over the (i) bottom-left,
+    // so no stack runs into another (QA 2026-10-30). Bottom corners stack the last-added control on top.
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+    map.addControl(new maplibregl.FullscreenControl({ container: container.parentElement ?? container }), 'bottom-left');
+    map.addControl(toggle, 'bottom-left');
 
     // The compact attribution opens itself whenever the source credits change, covering a fifth of a phone-sized map.
     // Start it collapsed; the (i) button still opens it.

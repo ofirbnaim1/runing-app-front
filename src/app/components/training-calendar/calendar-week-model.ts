@@ -54,6 +54,10 @@ export function kmText(km: number): string {
 
 /** "21 מתוך 48 ק"מ" with a plan, "21 ק"מ" without, '' for a week with neither plan nor run. */
 export function formatWeekKm(totals: Pick<WeekTotals, 'doneKm' | 'plannedKm'>): string {
+  // Over plan: "72 ק"מ · תוכננו 29" — "72 מתוך 29" reads as a typo.
+  if (totals.plannedKm > 0 && totals.doneKm > totals.plannedKm) {
+    return t('{done} km · {planned} planned', { done: kmText(totals.doneKm), planned: kmText(totals.plannedKm) });
+  }
   if (totals.plannedKm > 0) return t('{done} of {planned} km', { done: kmText(totals.doneKm), planned: kmText(totals.plannedKm) });
   if (totals.doneKm > 0) return t('{km} km total', { km: kmText(totals.doneKm) });
   return '';

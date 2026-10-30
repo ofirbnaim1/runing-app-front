@@ -67,7 +67,7 @@ function ScheduledRing({ scheduled, total, loading }: { scheduled: number; total
   const c = 2 * Math.PI * 7;
   const share = !loading && total > 0 ? Math.min(1, scheduled / total) : 0;
   return (
-    <span className="g-ring" aria-hidden="true">
+    <span className="g-mband-ring" aria-hidden="true">
       <svg viewBox="0 0 18 18">
         <circle className="g-ring-bg" cx="9" cy="9" r="7" />
         {share > 0 ? <circle className="g-ring-fg" cx="9" cy="9" r="7" strokeDasharray={`${share * c} ${c}`} transform="rotate(-90 9 9)" /> : null}

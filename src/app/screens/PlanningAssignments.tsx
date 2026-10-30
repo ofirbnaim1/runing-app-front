@@ -813,6 +813,7 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
         athleteId: athlete.athleteId,
         name: athleteDisplay(athlete),
         pace: { anchors: athlete.paceAnchors, thresholdPaceSeconds: athlete.thresholdPaceSeconds },
+        garminConnected: athlete.garminConnected,
       })),
       { groupId: filters.groupId, athleteId: filters.athleteId },
       groups,

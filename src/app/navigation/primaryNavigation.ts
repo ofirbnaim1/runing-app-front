@@ -126,3 +126,12 @@ export function isPrimaryNavItemActive(path: string, pathname: string, showWorko
       return pathname === path;
   }
 }
+
+/** Unread counts on the nav: the athlete's Messages tab, the coach's conversations (on "Today", where the inbox is). */
+export type NavBadges = { messages?: number; conversations?: number };
+
+export function navBadge(key: PrimaryNavKey, badges: NavBadges): number {
+  if (key === 'messages') return badges.messages ?? 0;
+  if (key === 'today' || key === 'coach') return badges.conversations ?? 0;
+  return 0;
+}

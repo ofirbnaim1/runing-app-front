@@ -147,7 +147,8 @@ export function buildThisWeekRing({ completedKm, targetKm, plannedKm }: ThisWeek
       value,
       max: target,
       label,
-      sub: t('of {target} km target', { target: formatKmShort(target) }),
+      // Past the target, "72 of 29" reads as a typo; name the target instead.
+      sub: value > target ? t('target {target} km', { target: formatKmShort(target) }) : t('of {target} km target', { target: formatKmShort(target) }),
       progressText: remaining > 0 ? t('{remaining} km to go', { remaining: formatKmShort(remaining) }) : t('Weekly target reached'),
       ariaLabel: t('{label} of {target} kilometres target, {percent} percent', { label, target: formatKmShort(target), percent }),
     };
@@ -158,7 +159,7 @@ export function buildThisWeekRing({ completedKm, targetKm, plannedKm }: ThisWeek
       value,
       max: planned,
       label,
-      sub: t('of {planned} km planned', { planned: formatKmShort(planned) }),
+      sub: value > planned ? t('{planned} km planned', { planned: formatKmShort(planned) }) : t('of {planned} km planned', { planned: formatKmShort(planned) }),
       progressText: t('No weekly target set'),
       ariaLabel: t('{label} of {planned} kilometres planned', { label, planned: formatKmShort(planned) }),
     };

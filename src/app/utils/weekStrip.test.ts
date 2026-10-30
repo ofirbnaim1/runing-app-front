@@ -16,10 +16,10 @@ test('seven days, Sunday first, each with a spoken label', () => {
   const days = buildWeekStrip(week, '2026-10-15');
   assert.equal(days.length, 7);
   assert.deepEqual(days.map((day) => day.label), [
-    'Sun: done',
+    'Sun: done (day)',
     'Mon: rest',
     'Tue: missed',
-    'Wed: done',
+    'Wed: done (day)',
     'Thu: unplanned run',
     'Fri: planned',
     'Sat: planned',

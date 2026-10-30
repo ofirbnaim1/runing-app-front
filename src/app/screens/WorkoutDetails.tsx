@@ -257,8 +257,9 @@ export function WorkoutDetails() {
   const segmentsAnchor: ActivityAnchor[] = activityDetailCard || streamSections.splits ? [{ key: 'segments', id: ACTIVITY_SECTION_IDS.segments, label: t('Segments') }] : [];
   const anchors: ActivityAnchor[] = [
     { key: 'summary', id: ACTIVITY_SECTION_IDS.summary, label: t('Summary') },
-    // An unplanned run's activity detail sits ahead of the chart, so its tab does too.
-    ...(isActualOnly ? [...segmentsAnchor, ...chartAnchor] : [...chartAnchor, ...segmentsAnchor]),
+    // One order for every run (2026-10-30): summary · chart · segments · zones · chat.
+    ...chartAnchor,
+    ...segmentsAnchor,
     ...(streamSections.zones ? [{ key: 'zones', id: ACTIVITY_SECTION_IDS.zones, label: t('Zones') }] : []),
     ...(workout.activityId ? [{ key: 'chat', id: ACTIVITY_SECTION_IDS.chat, label: t('Chat'), badge: unreadMessages }] : []),
   ];
@@ -360,9 +361,7 @@ export function WorkoutDetails() {
 
           <div className="order-2 flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1" data-testid="workout-details-main">
 
-            {activityDetailCard}
-
-            {id ? <WorkoutStreamsSection state={streamState} onRetry={retryStream} plan={planSpans} progression={inferWorkoutTypeFromName(heading.title) === 'progression'} hideSplits={isActualOnly} /> : null}
+            {id ? <WorkoutStreamsSection state={streamState} onRetry={retryStream} plan={planSpans} progression={inferWorkoutTypeFromName(heading.title) === 'progression'} hideSplits={isActualOnly} segments={activityDetailCard} /> : activityDetailCard}
 
             {!isActualOnly && supportingPhases.length > 0 ? (
               <GlassCard as="section" aria-labelledby="supporting-phases-heading" data-testid="supporting-phases-summary">

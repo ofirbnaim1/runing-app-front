@@ -138,7 +138,8 @@ test('the dock and the rail show a visible label under each icon', () => {
   for (const file of ['src/app/components/BottomNav.tsx', 'src/app/components/shell/SideRail.tsx']) {
     const nav = read(file);
     assert.match(nav, /<span className="g-nav-label">\{label\}<\/span>/, file);
-    assert.match(nav, /<NavItemIcon icon=\{icon\} badge=\{key === 'messages' \? messagesBadge : 0\} \/>/, file);
+    assert.match(nav, /const badge = navBadge\(key, badges\);/, file);
+    assert.match(nav, /<NavItemIcon icon=\{icon\} badge=\{badge\} \/>/, file);
     assert.doesNotMatch(nav, /sr-only/, file);
   }
   assert.match(css, /\.g-nav-label \{[\s\S]*?font: 600 12px/);
