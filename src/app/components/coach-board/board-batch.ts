@@ -65,6 +65,7 @@ export type EchoAssignment = {
   executionStatus?: unknown;
   origin?: string | null;
   createdAt?: string;
+  isKeySession?: boolean;
 };
 
 export type WeekEcho = { athleteId: string; date: string; templateId: string; name: string };
@@ -97,6 +98,26 @@ export function lastWeekEchoes(input: {
       echoes.set(key, { athleteId: item.athleteId, date, templateId, name: item.name });
     });
   return echoes;
+}
+
+export type WeekShadow = { id: string; name: string };
+
+/**
+ * Last week's key sessions and Library workouts, shifted onto the same weekday of the shown week, so the coach can
+ * compare the planned week with the last one by eye. Autofill runs nobody approved and cancelled ones are left out.
+ */
+export function lastWeekShadows(input: { lastWeek: ReadonlyArray<EchoAssignment>; athleteIds: readonly string[] }): Map<string, WeekShadow[]> {
+  const athletes = new Set(input.athleteIds);
+  const shadows = new Map<string, WeekShadow[]>();
+  [...input.lastWeek]
+    .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate) || (a.createdAt ?? '').localeCompare(b.createdAt ?? ''))
+    .forEach((item) => {
+      if (!athletes.has(item.athleteId) || !isLiveAssignment(item) || isAutofillOrigin(item)) return;
+      if (item.isKeySession !== true && !item.sourceTemplateId) return;
+      const key = boardCellKey(item.athleteId, addDays(item.scheduledDate.slice(0, 10), 7));
+      shadows.set(key, [...(shadows.get(key) ?? []), { id: item.assignedWorkoutId, name: item.name }]);
+    });
+  return shadows;
 }
 
 /** "Accept all": the echoes grouped by workout and day, one request each. */

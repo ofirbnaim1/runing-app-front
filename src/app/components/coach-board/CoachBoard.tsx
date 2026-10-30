@@ -91,7 +91,7 @@ import { cn } from '../ui/utils';
 import { WorkoutPickerSheet } from './WorkoutPickerSheet';
 import { DuplicateWorkoutDialog, RemoveWorkoutDialog } from './BoardActionDialogs';
 import { BoardChipPreview } from './BoardChipPreview';
-import { ChipMenuItems, GarminChipMark, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
+import { ChipMenuItems, GarminChipMark, LastWeekShadows, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
 import { MobileWeekBoard } from './MobileWeekBoard';
 import { useLibraryPrefs } from './useLibraryPrefs';
 import { useIsDesktopShell } from '../shell/ShellSlots';
@@ -1294,6 +1294,7 @@ export function CoachBoard({
             { athleteId: assignment.athleteId, date },
           )}
           planTableFor={planTableFor}
+          lastWeek={echo.shadows}
           onAction={runMenuAction}
           onShowInList={onShowInList}
           onToggleKey={onToggleKey}
@@ -1570,6 +1571,8 @@ export function CoachBoard({
                               )
                             ) : null}
                             {isRest ? <RestBlock label={t('Cancel rest day on {day}', { day: formatDayLabel(cell.date) })} onCancel={() => void toggleRestDay(cell.athleteId, cell.date, false)} /> : null}
+                            {/* Last week on this weekday, dashed, for comparison; the echo chip already shows it in a free cell. */}
+                            {echoItem && !away ? null : <LastWeekShadows items={echo.shadows.get(key)} />}
                             {echoItem && !away ? (
                               <button
                                 type="button"
