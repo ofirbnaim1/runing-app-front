@@ -22,6 +22,11 @@ test('delete-athlete error codes map to Hebrew; plain-string and unknown bodies 
     assert.equal(toApiError(failure(503, { errorCode: 'SOMETHING_ELSE', message: 'boom' })).message, 'משהו השתבש. אפשר לנסות שוב.');
     assert.equal(toApiError(failure(409, 'Athlete already exists')).message.length > 0, true);
     assert.equal(toApiError(failure(500, 'plain')).message, 'משהו השתבש. אפשר לנסות שוב.');
+    // ASP.NET's empty NotFound(): the reason phrase in English never reaches the screen.
+    const notFound = toApiError(failure(404, { title: 'Not Found', status: 404 })).message;
+    assert.doesNotMatch(notFound, /Not Found/);
+    assert.match(notFound, /[֐-׿]/);
+    assert.match(toApiError(failure(404, { title: 'Athlete not found' })).message, /.+/);
   } finally {
     setLang('en');
     await server.close();

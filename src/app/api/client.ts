@@ -152,8 +152,14 @@ function extractBackendMessage(data: unknown) {
   return (
     sanitizeApiErrorMessage(body.error?.message) ||
     sanitizeApiErrorMessage(body.message) ||
-    sanitizeApiErrorMessage(body.title)
+    sanitizeApiErrorMessage(isReasonPhrase(body.title) ? '' : body.title)
   );
+}
+
+// An empty NotFound()/Forbid() sends ProblemDetails whose title is only the HTTP reason phrase ("Not Found"):
+// that is not a message, so the Hebrew wording of the status is shown instead (full-chain robot, 2026-10-30).
+function isReasonPhrase(title: unknown) {
+  return typeof title === 'string' && /^(Bad Request|Unauthorized|Forbidden|Not Found|Method Not Allowed|Conflict|Gone|Unprocessable Entity)$/i.test(title.trim());
 }
 
 // Backend error codes with their own user-facing wording. The code wins over the status-based message.

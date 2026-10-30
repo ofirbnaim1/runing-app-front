@@ -29,6 +29,8 @@ const LEAKS: { pattern: RegExp; label: string; severity: Finding['severity'] }[]
   { pattern: /\b\d+\s+workouts?\b/i, label: 'English count', severity: 'warn' },
   { pattern: /\bYour average\b/i, label: 'English sentence', severity: 'warn' },
   { pattern: /\b(Loading|Something went wrong|Retry|Cancel|Save|Close)\b/, label: 'English UI word', severity: 'warn' },
+  // An HTTP reason phrase as the error text (the athlete's scheduled workout read "Not Found", 2026-10-30).
+  { pattern: /\b(Not Found|Bad Request|Forbidden|Unauthorized|Internal Server Error)\b/, label: 'raw HTTP error', severity: 'fail' },
   // Status words from a missing Hebrew key ("א א׳: done" on the coach athletes screen, 2026-10-30).
   { pattern: /(?<![A-Za-z])(done|missed|planned|upcoming|rest day|unplanned run)(?![A-Za-z])/, label: 'English status word', severity: 'warn' },
 ];
