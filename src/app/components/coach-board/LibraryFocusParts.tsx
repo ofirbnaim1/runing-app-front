@@ -3,6 +3,7 @@ import { ltr, t, tk } from '../../i18n/i18n.ts';
 import { EMPTY_METRIC, formatDuration, formatPace, formatPaceRange, formatPlannedDistance } from '../../utils/formatters';
 import { cn } from '../ui/utils';
 import { focusPartRows, MAX_FOCUS_COLUMNS, type FocusSummary, type PartRow, type Range } from './library-focus';
+import { FitOneLine } from '../brand/FitOneLine';
 
 // The per-athlete breakdown of a Library workout: warm-up / main part / cool-down / total. Up to four athletes
 // get a column each; with more, each part shows the range, and "Show each athlete" lists them one by one.
@@ -62,7 +63,7 @@ export function LibraryFocusParts({ summary, className }: { summary: FocusSummar
           <tr>
             <th scope="col" className="w-20 pb-1 text-start"><span className="sr-only">{t('Part')}</span></th>
             {athletes.map((athlete) => (
-              <th key={athlete.athleteId} scope="col" className="truncate pb-1 text-start font-semibold text-g-text" title={athlete.name}>{athlete.name}</th>
+              <th key={athlete.athleteId} scope="col" className="pb-1 text-start font-semibold text-g-text" title={athlete.name}><FitOneLine>{athlete.name}</FitOneLine></th>
             ))}
           </tr>
         </thead>
@@ -104,7 +105,7 @@ export function LibraryFocusParts({ summary, className }: { summary: FocusSummar
         <ul className="m-0 flex max-h-56 list-none flex-col gap-1 overflow-y-auto p-0">
           {summary.perAthlete.map(({ athlete, estimate }) => (
             <li key={athlete.athleteId} className="flex min-w-0 items-baseline gap-2 text-sm">
-              <span className="min-w-0 flex-1 truncate text-g-text" title={athlete.name}>{athlete.name}</span>
+              <FitOneLine className="flex-1 text-g-text" title={athlete.name}>{athlete.name}</FitOneLine>
               <span className="g-num">{estimate.status === 'complete' && estimate.meters != null ? formatPlannedDistance(estimate.meters / 1000) : EMPTY_METRIC}</span>
               <span className="g-num g-small g-muted">{formatPace(estimate.parts.main?.avgPace)}</span>
             </li>

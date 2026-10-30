@@ -25,6 +25,7 @@ import { GlassAvatar, GlassCard, ToneBadge } from '../glass';
 import { cn } from '../ui/utils';
 import { AttentionReasonBadge } from './AttentionReasonBadge';
 import { QuickReply } from './morning/QuickReply';
+import { FitOneLine } from '../brand/FitOneLine';
 
 type BackTarget = { to: string; label: string };
 
@@ -290,7 +291,7 @@ export function CoachTodayInbox({
       <li key={row.key} className={cn(rowShell, 'py-2 opacity-70')} data-handled="true">
         <GlassAvatar name={row.name} size="sm" />
         <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-0.5">
-          <span className="t-body min-w-0 truncate text-g-text">{row.name}</span>
+          <FitOneLine className="t-body text-g-text">{row.name}</FitOneLine>
           <span className="g-small g-muted min-w-0 break-words">{row.label}{time ? ` · ${time}` : ''}</span>
         </div>
         {canMarkHandled ? (

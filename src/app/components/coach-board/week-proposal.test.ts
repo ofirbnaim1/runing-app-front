@@ -216,7 +216,7 @@ test('reported pain or no runs puts the athlete under review: not in approve-all
   assert.equal(isProposalReady(pain), false);
   const empty = propose({ athlete: { history: history({ recentWeeksKm: [0, 0, 0], lastLongKm: null }) } });
   assert.ok((empty.proposal?.review.length ?? 0) > 0);
-  assert.equal(empty.proposal?.volumeKm, 70);
+  assert.equal(empty.proposal?.volumeKm, 25);
 });
 
 test('race week has no quality session', () => {
@@ -519,4 +519,42 @@ test('a coach session saved without a type still counts: its Library workout, co
   // The ladder now remembers the coach's intervals: 95% last time is a step up.
   const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 4500)];
   assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: read.recentQuality, lighter: false, weeklyKm: 80 })?.templateId, 'i3');
+});
+
+test('a new athlete with no runs gets a careful first week, never the target split over two days (QA R1)', () => {
+  // Only Tuesday and Wednesday are free, the coach's target is 54 km: the old engine proposed 27 + 27.
+  const result = computeWeekProposal({
+    athlete: athlete({
+      targetKm: 54,
+      restDays: [0, 1, 4, 5, 6],
+      easyTarget: { mode: 'none', easySlowPaceSeconds: null, vdot: null, hrLow: null, hrHigh: null, maxHr: null },
+      history: history({ recentWeeksKm: [0, 0, 0], lastLongKm: null }),
+    }),
+    assignments: [],
+    weekStart: WEEK,
+    today: WEEK,
+    templates: LIBRARY,
+  });
+  const runs = result.suggestions;
+  assert.ok(runs.length > 0);
+  assert.ok(runs.every((run) => run.km <= 15), runs.map((run) => run.km).join(','));
+  assert.ok(runs.filter((run) => run.kind === 'easy').every((run) => run.km <= 10));
+  assert.ok(runs.reduce((sum, run) => sum + run.km, 0) <= 25);
+  assert.ok(result.proposal?.notes.some((note) => note.includes('שבוע ראשון של 25')));
+  assert.equal(result.warnings.some((item) => item.code === 'cannot_place'), false);
+});
+
+test('a new athlete with free days gets at most 25 km, easy runs of 60 minutes at their pace', () => {
+  const result = computeWeekProposal({
+    athlete: athlete({ targetKm: 60, history: history({ recentWeeksKm: [], lastLongKm: null }) }),
+    assignments: [],
+    weekStart: WEEK,
+    today: WEEK,
+    templates: LIBRARY,
+  });
+  const total = result.suggestions.reduce((sum, run) => sum + run.km, 0);
+  assert.ok(total <= 25 && total > 0, String(total));
+  // 335 s/km: 60 minutes = 10 km, 90 minutes = 16 km.
+  assert.ok(result.suggestions.filter((run) => run.kind === 'easy').every((run) => run.km <= 10));
+  assert.ok(result.suggestions.filter((run) => run.kind === 'long').every((run) => run.km <= 16));
 });

@@ -148,3 +148,31 @@ test('the pain report from the coach home opens the page at the top with the pai
   assert.match(view, /card\.dataset\.focused = 'true'/);
   assert.match(read('src/styles/glass.css'), /\[data-testid="athlete-pain-card"\]\[data-focused="true"\] \{ animation: g-pain-focus/);
 });
+
+test('away days and races show on their own days of the athlete week, like the board (QA R4)', async () => {
+  await withServer(async (server) => {
+    const ui = await server.ssrLoadModule('/src/app/components/coach/CoachAthleteInsights.tsx');
+    const { MemoryRouter } = await server.ssrLoadModule('react-router');
+    const weekly = { status: 'ready', data: { weekStart: '2026-10-18', days: [] } };
+    const events = [
+      { eventId: 'e1', type: 'unavailable', title: 'חופשה', date: '2026-10-22', endDate: '2026-10-23', athleteId: 'a1' },
+      { eventId: 'e2', type: 'race', title: 'מרוץ 10K', date: '2026-10-24', athleteId: 'a1', racePriority: 'A', status: 'confirmed' },
+    ];
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(ui.WeekWorkoutsCard as never, {
+      weekly,
+      todayIso: '2026-10-20',
+      navigator: null,
+      onOpen: () => undefined,
+      onChanged: () => undefined,
+      dayList: { weekStart: '2026-10-18', addHref: (date: string) => buildAssignWorkoutPath('a1', date), events },
+    } as never)));
+    const days = html.split('<li class="g-tile').slice(1);
+    assert.equal(days.length, 7);
+    assert.deepEqual(days.map((day) => (day.match(/data-event-chip="unavailable"/g) ?? []).length), [0, 0, 0, 0, 1, 1, 0]);
+    assert.match(days[6], /data-event-chip="race"/);
+    assert.match(days[4], /חופשה/);
+  });
+  const screen = read('src/app/screens/PlanningAthleteView.tsx');
+  assert.match(screen, /events: selectedAthlete \? eventsForAthlete\(athleteEvents\.events/);
+  assert.match(screen, /summaryWeekStart < todayIso \? summaryWeekStart : todayIso/);
+});

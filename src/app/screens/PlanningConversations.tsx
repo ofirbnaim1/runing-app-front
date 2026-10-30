@@ -42,6 +42,7 @@ import {
   workoutRouteFor,
   type ConversationRef,
 } from '../utils/conversations.ts';
+import { FitOneLine } from '../components/brand/FitOneLine';
 
 type Filter = 'all' | 'unread';
 const LIST_LIMIT = 60;
@@ -65,7 +66,7 @@ function ConversationRow({ item, selected, onOpen }: { item: CoachConversationDt
         <GlassAvatar name={item.athleteName} email={item.athleteEmail} size="md" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-baseline gap-2">
-            <span className={cn('t-body min-w-0 flex-1 truncate', unread ? 'font-bold text-g-text' : 'font-semibold text-g-text')}>{item.athleteName}</span>
+            <FitOneLine className={cn('t-body flex-1', unread ? 'font-bold text-g-text' : 'font-semibold text-g-text')}>{item.athleteName}</FitOneLine>
             <time className="t-caption shrink-0 text-g-muted" dateTime={item.lastActivityAt}>{when}</time>
           </span>
           <span className="t-small min-w-0 truncate text-g-muted">{conversationTitle(item)}</span>
