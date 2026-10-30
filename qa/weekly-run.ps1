@@ -94,6 +94,9 @@ try {
   npm install --no-audit --no-fund *>> $log
   Remove-Item -Recurse -Force results -ErrorAction SilentlyContinue
   $env:QA_SEED_FILE = Join-Path $BackTree '.qa\athletes.json'
+  # The read-only production check compares the build production prints with the front's main.
+  git -C $FrontRepo fetch origin main --quiet *>> $log
+  $env:QA_EXPECTED_SHA = (git -C $FrontRepo rev-parse origin/main).Trim()
   Say 'running the suite'
   npx playwright test *>> $log
   $suiteExit = $LASTEXITCODE

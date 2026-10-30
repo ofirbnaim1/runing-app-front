@@ -22,9 +22,12 @@ export default defineConfig({
   },
   projects: [
     { name: 'setup', testMatch: /auth\.setup\.ts/, use: { ...devices['Desktop Chrome'] } },
+    // Production after a deploy, read-only (no login, no writes): `npx playwright test --project=prod`.
+    { name: 'prod', testMatch: /prod\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
     {
       name: 'phone',
       dependencies: ['setup'],
+      testIgnore: /prod\.spec\.ts/,
       // iPhone size and touch on Chromium: Playwright's WebKit on Windows does not paint backdrop blur,
       // so every milky glass surface looked see-through (false findings on 2026-10-30).
       use: { ...devices['iPhone 15'], defaultBrowserType: 'chromium', viewport: { width: 390, height: 844 } },
@@ -32,6 +35,7 @@ export default defineConfig({
     {
       name: 'desktop',
       dependencies: ['setup'],
+      testIgnore: /prod\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
   ],

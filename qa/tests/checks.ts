@@ -38,12 +38,17 @@ const LEAKS: { pattern: RegExp; label: string; severity: Finding['severity'] }[]
 const MIN_DESKTOP_FONT_PX = 12;
 const MIN_CONTRAST = 3;
 const MIN_PHONE_TAP_PX = 32;
+// Speed (owner 2026-10-30): one API call slower than this on the local QA backend is worth a look.
+const SLOW_API_MS = 2500;
+// A yes/no question heading starts with "האם" (owner rule); open questions start with one of these words.
+const QUESTION_WORDS = /^(האם|מה|מי|איך|למה|מדוע|מתי|איפה|היכן|כמה|לאן|מאיפה|איזה|איזו|אילו|באיזה|באיזו|עם מי|על מה)/;
 
 export class PageAudit {
   readonly findings: Finding[] = [];
   private readonly consoleErrors: string[] = [];
   private readonly serverErrors: string[] = [];
   private readonly missing: string[] = [];
+  private readonly slowCalls: string[] = [];
 
   constructor(private readonly page: Page, private readonly info: TestInfo, private readonly name: string) {
     page.on('pageerror', (error) => this.consoleErrors.push(`page error: ${error.message}`));
@@ -56,6 +61,12 @@ export class PageAudit {
       } else if (response.status() === 404) {
         this.missing.push(`404 ${response.request().method()} ${new URL(response.url()).pathname}`);
       }
+    });
+    page.on('requestfinished', (request) => {
+      const url = new URL(request.url());
+      if (!url.pathname.startsWith('/api/')) return;
+      const ms = request.timing().responseEnd;
+      if (ms > SLOW_API_MS) this.slowCalls.push(`${request.method()} ${url.pathname} ${(ms / 1000).toFixed(1)}s`);
     });
   }
 
@@ -72,6 +83,7 @@ export class PageAudit {
   async run() {
     for (const error of new Set(this.serverErrors)) this.add('fail', 'server-error', error);
     for (const error of new Set(this.missing)) this.add('warn', 'not-found', error);
+    if (this.slowCalls.length) this.add('warn', 'slow-api', `${this.slowCalls.length} API calls over ${SLOW_API_MS / 1000}s: ${[...new Set(this.slowCalls)].slice(0, 4).join(' | ')}`);
     // The browser's own "Failed to load resource" line repeats a response already listed above.
     for (const error of new Set(this.consoleErrors)) {
       if (!error.startsWith('Failed to load resource')) this.add('warn', 'console-error', error);
@@ -178,9 +190,22 @@ export class PageAudit {
         for (const el of Array.from(document.querySelectorAll('button, a[href], [role="button"], [role="tab"], [role="radio"]'))) {
           if (!visible(el) || el.closest('.maplibregl-map, [aria-hidden="true"]')) continue;
           const r = el.getBoundingClientRect();
-          if (r.width < 32 && r.height < 32) { smallTapCount++; if (smallTaps.length < 5) smallTaps.push(`${describe(el)} ${Math.round(r.width)}×${Math.round(r.height)}`); }
+          // A transparent ::before stretched past the button is its real hit area (the run ladder's chevrons).
+          const before = getComputedStyle(el, '::before');
+          const px = (v: string) => (v.endsWith('px') ? parseFloat(v) : 0);
+          const hit = before.content !== 'none' && before.position === 'absolute'
+            ? { width: r.width - px(before.left) - px(before.right), height: r.height - px(before.top) - px(before.bottom) }
+            : r;
+          if (hit.width < 32 && hit.height < 32) { smallTapCount++; if (smallTaps.length < 5) smallTaps.push(`${describe(el)} ${Math.round(r.width)}×${Math.round(r.height)}`); }
         }
       }
+
+      // Old browser dropdowns: every picker is the app's own sheet/menu (owner rule).
+      const nativeSelects = Array.from(document.querySelectorAll('select')).filter(visible).map(describe).slice(0, 5);
+      const questionHeadings = Array.from(document.querySelectorAll('h1, h2, h3, h4, [role="heading"], legend, [role="dialog"] [id$="title"]'))
+        .filter(visible)
+        .map((el) => (el as HTMLElement).innerText.trim().replace(/\s+/g, ' '))
+        .filter((text) => text.endsWith('?'));
 
       const heading = document.querySelector('h1');
       const headingTop = heading && visible(heading) ? heading.getBoundingClientRect().top + window.scrollY : null;
@@ -193,6 +218,7 @@ export class PageAudit {
         clipped,
         squashed,
         tinyText, tinyCount, faintText, faintCount, smallTaps, smallTapCount,
+        nativeSelects, questionHeadings,
         headingTop,
         headingText: heading ? heading.innerText.trim().slice(0, 40) : null,
         text: document.body.innerText,
@@ -207,6 +233,10 @@ export class PageAudit {
     // One grouped line per page: a design-wide size or colour choice shows up on many elements at once.
     if (facts.tinyCount) this.add('warn', 'small-text', `${facts.tinyCount} text elements under ${MIN_DESKTOP_FONT_PX}px on desktop, e.g. ${facts.tinyText.join(' | ')}`);
     if (facts.faintCount) this.add('warn', 'low-contrast', `${facts.faintCount} text elements under ${MIN_CONTRAST}:1 contrast, e.g. ${facts.faintText.join(' | ')}`);
+    if (facts.nativeSelects.length) this.add('warn', 'old-dropdown', `browser dropdown instead of the app's picker: ${facts.nativeSelects.join(' | ')}`);
+    for (const question of new Set(facts.questionHeadings)) {
+      if (!QUESTION_WORDS.test(question)) this.add('warn', 'question-heading', `"${question}": a yes/no question starts with "האם"`);
+    }
     if (facts.smallTapCount) this.add('warn', 'small-tap-target', `${facts.smallTapCount} buttons under ${MIN_PHONE_TAP_PX}×${MIN_PHONE_TAP_PX}px on the phone, e.g. ${facts.smallTaps.join(' | ')}`);
     if (facts.headingTop !== null && facts.headingTop < 8) {
       this.add('warn', 'header-clipped', `page title "${facts.headingText}" starts ${Math.round(facts.headingTop)}px from the top`);

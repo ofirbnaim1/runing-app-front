@@ -5,6 +5,8 @@ const logins = [
   { who: 'coach', ...seed.coach },
   { who: 'noa', ...athlete('noa') },
   { who: 'maya', ...athlete('maya') },
+  { who: 'itay', ...athlete('itay') },
+  { who: 'long', ...athlete('long') },
 ];
 
 for (const login of logins) {
