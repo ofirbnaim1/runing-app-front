@@ -14,7 +14,8 @@ param(
   [string]$SecretsFrom = 'C:\Dev\rc-wt\qa-agent-back\.qa',
   [string]$ReportsDir = 'C:\Dev\rc-wt\qa-weekly-reports'
 )
-$ErrorActionPreference = 'Stop'
+# PowerShell 5.1 turns any stderr line of git/npm into an error record, so failures are checked explicitly.
+$ErrorActionPreference = 'Continue'
 $TaskName = 'RunCompare QA weekly'
 $FrontTree = Join-Path $WorkRoot 'qa-weekly-front'
 $BackTree = Join-Path $WorkRoot 'qa-weekly-back'
@@ -39,11 +40,12 @@ function Say($text) { "$(Get-Date -Format 'HH:mm:ss') $text" | Out-File -Append 
 # Latest main; until the QA tooling is merged, the QA branch (main plus the tooling).
 function Update-Tree($repo, $tree, $probe) {
   git -C $repo fetch --quiet origin
-  if (-not (Test-Path $tree)) { git -C $repo worktree add --quiet --detach $tree origin/main }
+  if (-not (Test-Path $tree)) { git -C $repo worktree add --quiet --detach $tree origin/main 2>&1 | Out-Null }
+  if (-not (Test-Path $tree)) { throw "could not create the worktree $tree" }
   $ref = 'origin/main'
-  git -C $repo cat-file -e "origin/main:$probe" 2>$null
-  if ($LASTEXITCODE -ne 0) { $ref = 'origin/feat/qa-agent' }
-  git -C $tree checkout --quiet --force --detach $ref
+  if (-not (git -C $repo ls-tree --name-only origin/main -- $probe)) { $ref = 'origin/feat/qa-agent' }
+  git -C $tree checkout --quiet --force --detach $ref 2>&1 | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "could not check out $ref in $tree" }
   Say "$tree at $ref $(git -C $tree rev-parse --short HEAD)"
 }
 
@@ -64,13 +66,13 @@ try {
   Update-Tree $FrontRepo $FrontTree 'qa/package.json'
 
   # Local-only config, never in git.
-  Copy-Item (Join-Path $BackRepo 'appsettings.Development.json') $BackTree -Force
-  if (-not (Test-Path (Join-Path $BackTree '.qa'))) { Copy-Item $SecretsFrom (Join-Path $BackTree '.qa') -Recurse }
+  Copy-Item (Join-Path $BackRepo 'appsettings.Development.json') $BackTree -Force -ErrorAction Stop
+  if (-not (Test-Path (Join-Path $BackTree '.qa'))) { Copy-Item $SecretsFrom (Join-Path $BackTree '.qa') -Recurse -ErrorAction Stop }
 
   Get-Process GarminLambda -ErrorAction SilentlyContinue | Stop-Process -Force
   Say 'starting the QA backend'
   $backend = Start-Process python -ArgumentList '-I', '-X', 'utf8', 'scripts/qa/run_qa_backend.py' -WorkingDirectory $BackTree `
-    -RedirectStandardOutput (Join-Path $ReportsDir 'backend.log') -RedirectStandardError (Join-Path $ReportsDir 'backend.err.log') -PassThru -WindowStyle Hidden
+    -RedirectStandardOutput (Join-Path $ReportsDir 'backend.log') -RedirectStandardError (Join-Path $ReportsDir 'backend.err.log') -PassThru -WindowStyle Hidden -ErrorAction Stop
   $deadline = (Get-Date).AddMinutes(6)
   while ($true) {
     try { Invoke-WebRequest 'http://localhost:5080/' -UseBasicParsing -TimeoutSec 3 | Out-Null; break }
@@ -82,8 +84,9 @@ try {
   # The suite looks at "this week": move the seeded runs and plans to now.
   Push-Location $BackTree
   python -I -X utf8 scripts/qa/seed_qa_club.py *>> $log
+  $seedExit = $LASTEXITCODE
   Pop-Location
-  if ($LASTEXITCODE -ne 0) { throw 'seeding the QA club failed (see the log)' }
+  if ($seedExit -ne 0) { throw 'seeding the QA club failed (see the log)' }
 
   Push-Location $FrontTree
   npm install --no-audit --no-fund *>> $log
