@@ -1,6 +1,7 @@
 import type { WeekAutofillAthleteContext, WeekProposalHistory, WorkoutStep } from '../../api/planning-contracts.ts';
 import { t } from '../../i18n/i18n.ts';
-import { liveWorkoutCode, normalizeWorkoutType } from '../planning/workout-code.ts';
+import { inferWorkoutTypeFromName, liveWorkoutCode, normalizeWorkoutType } from '../planning/workout-code.ts';
+import { codeTypeOf } from '../planning/workout-code-reading.ts';
 import { regionLabel } from '../../utils/bodyMap.ts';
 import { estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate.ts';
 import {
@@ -345,6 +346,28 @@ export function painEffect(history: WeekProposalHistory | undefined): { counts: 
   return { counts, report: { date: latest.date, level: latest.painLevel ?? null, regions: latest.painRegions ?? [] } };
 }
 
+/**
+ * The past sessions as the ladder reads them. A coach's own session is often saved without a type: its Library
+ * workout's type, else its code's prefix, else its name. The score is 0–100 (an older server sent 0–1).
+ */
+export function readableHistory(history: WeekProposalHistory | undefined, templates: readonly ProposalTemplate[]): WeekProposalHistory | undefined {
+  if (!history) return history;
+  const typeOf = new Map(templates.map((template) => [template.templateId, normalizeWorkoutType(template.workoutType)]));
+  const resolve = (item: WeekProposalHistory['recentQuality'][number]) => {
+    const own = normalizeWorkoutType(item.workoutType);
+    if (own && own !== 'other') return own;
+    return (item.sourceTemplateId ? typeOf.get(item.sourceTemplateId) : '') || codeTypeOf(item.code) || inferWorkoutTypeFromName(item.name) || own;
+  };
+  return {
+    ...history,
+    recentQuality: history.recentQuality.map((item) => ({
+      ...item,
+      workoutType: resolve(item),
+      score: item.score != null && item.score <= 1 ? Math.round(item.score * 100) : item.score,
+    })),
+  };
+}
+
 /** Types in rotation order, the least recently done first. */
 function rotate(types: readonly string[], recent: WeekProposalHistory['recentQuality']): string[] {
   const lastSeen = (type: string) => {
@@ -555,7 +578,7 @@ const sameDate = (value: string) => (value || '').slice(0, 10);
 export function computeWeekProposal(input: ProposalInput): AutofillResult {
   const { athlete, assignments, weekStart, today } = input;
   const mode = input.mode ?? 'normal';
-  const history = athlete.history;
+  const history = readableHistory(athlete.history, input.templates);
   const phase = proposalPhase(history);
   const volume = proposalVolume({ history, targetKm: athlete.targetKm != null && athlete.targetKm > 0 ? athlete.targetKm : null, phase, mode });
   const review: string[] = [];

@@ -1281,7 +1281,8 @@ export interface WeekProposalHistory {
   recentWeeksKm: number[];
   lastLongKm: number | null;
   /** Coach-scheduled sessions of the 6 weeks before, oldest first. */
-  recentQuality: Array<{ date: string; code: string; workoutType: string; sourceTemplateId?: string | null; executed: boolean; score?: number | null }>;
+  /** Score: the run's compliance, 0–100 (0–1 on an older server). Name: missing on an older server. */
+  recentQuality: Array<{ date: string; code: string; workoutType: string; sourceTemplateId?: string | null; executed: boolean; score?: number | null; name?: string | null }>;
   /** Days of the last 10 with a run the athlete reported pain on. */
   painDates: string[];
   /** Runs of the last 10 days with the athlete's feedback, oldest first (missing on an older server). */

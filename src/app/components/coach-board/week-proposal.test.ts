@@ -20,6 +20,7 @@ import {
   templateLevel,
   typeCapKm,
   painEffect,
+  readableHistory,
   toProposalTemplates,
   workoutLevel,
   maintenanceQuality,
@@ -396,4 +397,17 @@ test('a step down says why: the pain report with its date and place, not just "a
   const why = result.suggestions.filter((item) => item.kind === 'quality').map((item) => item.why ?? '').join(' | ');
   assert.match(why, /מדרגה אחת למטה: דיווח כאב ב-/);
   assert.doesNotMatch(why, /שבוע קל יותר/);
+});
+
+test('a coach session saved without a type still counts: its Library workout, code or name says it', () => {
+  const recentQuality = [
+    { date: day(-12), code: '', workoutType: '', sourceTemplateId: 'i2', executed: true, score: 0.95 },
+    { date: day(-9), code: 'TMPO·25m@T', workoutType: '', sourceTemplateId: null, executed: true, score: 80 },
+    { date: day(-6), code: '', workoutType: 'other', sourceTemplateId: null, executed: false, score: null, name: 'Fartlek 30Min' },
+  ];
+  const read = readableHistory(history({ recentQuality }), [template('i2', 'intervals', 3000)])!;
+  assert.deepEqual(read.recentQuality.map((item) => [item.workoutType, item.score]), [['intervals', 95], ['tempo', 80], ['fartlek', null]]);
+  // The ladder now remembers the coach's intervals: 95% last time is a step up.
+  const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 4500)];
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: read.recentQuality, lighter: false, weeklyKm: 80 })?.templateId, 'i3');
 });
