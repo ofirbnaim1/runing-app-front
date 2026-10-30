@@ -107,6 +107,16 @@ export class PageAudit {
         }
       }
 
+      // A chart or ring drawn at width="72" but squeezed by some other CSS rule (the 18px ring of 2026-10-30).
+      const squashed: string[] = [];
+      for (const svg of Array.from(document.querySelectorAll('svg[width]'))) {
+        const declared = Number(svg.getAttribute('width'));
+        const shown = svg.getBoundingClientRect().width;
+        if (declared >= 32 && shown > 0 && shown < declared * 0.6 && squashed.length < 5) {
+          squashed.push(`${describe(svg.parentElement ?? svg)} drawn ${Math.round(shown)}px instead of ${declared}px`);
+        }
+      }
+
       const heading = document.querySelector('h1');
       const headingTop = heading && visible(heading) ? heading.getBoundingClientRect().top + window.scrollY : null;
 
@@ -116,6 +126,7 @@ export class PageAudit {
         overflowX: root.scrollWidth - root.clientWidth,
         offScreen,
         clipped,
+        squashed,
         headingTop,
         headingText: heading ? heading.innerText.trim().slice(0, 40) : null,
         text: document.body.innerText,
@@ -126,6 +137,7 @@ export class PageAudit {
     if (facts.overflowX > 1) this.add('warn', 'horizontal-scroll', `page scrolls sideways by ${facts.overflowX}px`);
     for (const el of facts.offScreen) this.add('warn', 'off-screen', `text outside the screen: ${el}`);
     for (const el of facts.clipped) this.add('warn', 'clipped-text', `text cut without "…": ${el}`);
+    for (const el of facts.squashed) this.add('warn', 'squashed-graphic', `graphic shrunk by CSS: ${el}`);
     if (facts.headingTop !== null && facts.headingTop < 8) {
       this.add('warn', 'header-clipped', `page title "${facts.headingText}" starts ${Math.round(facts.headingTop)}px from the top`);
     }
