@@ -10,6 +10,7 @@ import {
 } from './fit-lens';
 import type { AthletePaceContext } from './athlete-estimate';
 import { AssignPartsTable, type PartsTableSection } from './AssignFlowReview';
+import { FitOneLine } from '../brand/FitOneLine';
 
 // Board studio, stage 3: the fit lens under the board. A workout (the open Library card, the one pointed at, or
 // one on the board) for every target athlete, segment by segment. Four sizes: a bar, normal, dragged to any
@@ -301,7 +302,7 @@ function ActualTable({ table }: { table: LensActualTable }) {
         <tbody>
           {table.rows.map((row) => (
             <tr key={row.athleteId} data-athlete-id={row.athleteId}>
-              <th scope="row" className="g-lens-name"><span className="block truncate" title={row.name}>{row.name}</span></th>
+              <th scope="row" className="g-lens-name"><FitOneLine title={row.name}>{row.name}</FitOneLine></th>
               {row.state !== 'ready' ? (
                 <td colSpan={Math.max(1, table.columns.length)} className="g-muted">{row.state === 'loading' ? t('Loading…') : t('No laps for this run')}</td>
               ) : table.columns.map((label, index) => {

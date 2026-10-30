@@ -53,3 +53,20 @@ test('every first-run step shows the club logo and name, large on the last card'
   assert.match(onboarding, /stage !== 'done' \? <ClubBrand className="max-w-\[720px\]" \/>/);
   assert.match(onboarding, /<ClubBrand hero \/>/);
 });
+
+test('an athlete name is never cut with an ellipsis either: one line that shrinks, or two in a narrow cell (QA R2)', () => {
+  const places: Array<[string, RegExp]> = [
+    ['src/app/screens/WeekProposal.tsx', /<FitOneLine[^>]*>\{row\.name\}/],
+    ['src/app/components/coach-board/MobileWeekBoard.tsx', /<FitOneLine lines=\{2\}[^>]*>\{row\.name\}/],
+    ['src/app/components/coach-board/AssignFlowDatePhone.tsx', /<FitOneLine lines=\{2\}[^>]*>\{athlete\.name\}/],
+    ['src/app/components/coach-board/BoardFitLens.tsx', /<FitOneLine[^>]*>\{row\.name\}/],
+    ['src/app/components/coach-board/LibraryFocusParts.tsx', /<FitOneLine[^>]*>\{athlete\.name\}/],
+    ['src/app/components/coach/CoachTodayInbox.tsx', /<FitOneLine[^>]*>\{row\.name\}/],
+    ['src/app/components/coach/morning/PulseRow.tsx', /<FitOneLine[^>]*>\{athlete\.displayName\}/],
+    ['src/app/components/coach/DayAthleteCard.tsx', /<FitOneLine[^>]*>\{athlete\.displayName\}/],
+    ['src/app/components/coach/CoachAthleteInsights.tsx', /<FitOneLine[^>]*>\{row\.name\}/],
+    ['src/app/screens/PlanningConversations.tsx', /<FitOneLine[^>]*>\{item\.athleteName\}/],
+  ];
+  for (const [place, pattern] of places) assert.match(read(place), pattern, place);
+  assert.match(read('src/app/components/brand/FitOneLine.tsx'), /lines > 1 \? '\[overflow-wrap:anywhere\]'/);
+});

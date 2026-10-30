@@ -17,6 +17,7 @@ import {
 import { EMPTY_METRIC, formatDuration, formatPace } from '../../utils/formatters.ts';
 import { GlassAvatar, GlassCard, StatusBadge, StatusGlyph, ToneBadge } from '../glass';
 import { PainPointChips } from '../body/PainPointChips';
+import { FitOneLine } from '../brand/FitOneLine';
 
 export type DayCardAction =
   | { kind: 'workout'; athlete: CoachDayAthlete; workout: CoachDayWorkout }
@@ -188,7 +189,7 @@ export function DayAthleteCard({ athlete, athleteLink, onOpen }: DayAthleteCardP
         <Link to={athleteLink} className="flex min-w-0 items-center gap-3 no-underline" aria-label={t('Open {athlete}', { athlete: athlete.displayName })}>
           <GlassAvatar name={athlete.displayName} email={athlete.email} size="sm" />
           <span className="flex min-w-0 flex-col">
-            <span className="truncate text-sm font-semibold text-g-text">{athlete.displayName}</span>
+            <FitOneLine className="text-sm font-semibold text-g-text">{athlete.displayName}</FitOneLine>
             {subline ? <span className="g-small g-muted truncate">{subline}</span> : null}
           </span>
         </Link>

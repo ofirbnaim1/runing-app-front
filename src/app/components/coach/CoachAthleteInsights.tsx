@@ -33,6 +33,7 @@ import {
   type WeekWorkoutRow,
   type ZoneEditorRow,
 } from '../../utils/coachGlass';
+import { FitOneLine } from '../brand/FitOneLine';
 
 // Glass coach athlete view sections (backend docs/api-contract.md D1/D3/D5). Each card takes a
 // Loadable so a 404 / 501 (endpoint not deployed yet) renders a neutral "not available" line
@@ -90,7 +91,7 @@ export function VdotPacesCard({ profile, athleteId }: { profile: Loadable<Athlet
               <li key={row.code} className="flex min-w-0 items-center justify-between gap-3">
                 <span className="flex min-w-0 items-center gap-2">
                   <span className={`g-dot ${row.zoneColorClass ?? ''}`} aria-hidden="true" />
-                  <span className="truncate">{row.name}</span>
+                  <FitOneLine>{row.name}</FitOneLine>
                 </span>
                 <span dir="ltr" className="g-num shrink-0 [unicode-bidi:isolate]">{row.pace}</span>
               </li>

@@ -16,6 +16,7 @@ import { chipTag, dayCheck, pendingSummary, type PendingEntry } from './assign-f
 import { libraryItemType } from './library-search';
 import { dayFill, gridColumns, stepDay, swipeStep, typeColor } from './mobile-board';
 import type { AssignFlowDateProps } from './AssignFlowDate';
+import { FitOneLine } from '../brand/FitOneLine';
 
 // Assign flow, step 3 on the phone: the board itself. The chosen day is the wide column and shows the new workout
 // as a dashed tile per athlete; a swipe moves the day (into the next week at the edges); a tap on a tile moves only
@@ -140,7 +141,7 @@ export function AssignFlowDatePhone({
             return (
               <div role="row" key={athlete.athleteId} className="g-mboard-row grid" style={{ gridTemplateColumns: gridColumns(focusIndex) }} data-testid="assign-flow-date-row">
                 <div role="rowheader" className="g-mboard-name min-w-0 px-2.5 py-2">
-                  <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere] t-small font-semibold leading-tight text-g-text">{athlete.name}</span>
+                  <FitOneLine lines={2} className="t-small font-semibold leading-tight text-g-text">{athlete.name}</FitOneLine>
                   {weekKm.get(athlete.athleteId) ? <span className="t-caption g-num text-g-muted">{ltr(weekKm.get(athlete.athleteId) ?? '')}</span> : null}
                 </div>
                 {days.map((day, index) => {

@@ -5,12 +5,22 @@ import { cn } from '../ui/utils';
  * Keeps one line of text whole (the club name above all): when it is wider than its box the font shrinks until
  * it fits. It never wraps and never truncates with an ellipsis.
  */
-export function useFitOneLine<T extends HTMLElement>(ref: RefObject<T | null>, content: unknown) {
+export function useFitOneLine<T extends HTMLElement>(ref: RefObject<T | null>, content: unknown, lines = 1) {
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return undefined;
     const fit = () => {
       node.style.fontSize = '';
+      if (lines > 1) {
+        // A narrow cell: up to `lines` lines; the font shrinks only when the whole text needs more.
+        let size = parseFloat(getComputedStyle(node).fontSize);
+        const tall = () => node.scrollHeight > Math.ceil(parseFloat(getComputedStyle(node).lineHeight) * lines) + 1;
+        while (size > 8 && tall()) {
+          size -= 0.5;
+          node.style.fontSize = `${size}px`;
+        }
+        return;
+      }
       const room = node.clientWidth;
       const need = node.scrollWidth;
       if (room <= 0 || need <= room) return;
@@ -27,12 +37,15 @@ export function useFitOneLine<T extends HTMLElement>(ref: RefObject<T | null>, c
       observer?.disconnect();
       window.removeEventListener('resize', fit);
     };
-  }, [ref, content]);
+  }, [ref, content, lines]);
 }
 
-/** A single line that shrinks to fit instead of wrapping or truncating. */
-export function FitOneLine({ className, children, ...rest }: HTMLAttributes<HTMLSpanElement>) {
+/**
+ * A single line that shrinks to fit instead of wrapping or truncating. With `lines` (narrow cells, athlete names)
+ * the text may wrap onto that many lines and shrinks only when it needs more.
+ */
+export function FitOneLine({ className, children, lines = 1, ...rest }: HTMLAttributes<HTMLSpanElement> & { lines?: number }) {
   const ref = useRef<HTMLSpanElement | null>(null);
-  useFitOneLine(ref, children);
-  return <span ref={ref} className={cn('block min-w-0 max-w-full whitespace-nowrap', className)} {...rest}>{children}</span>;
+  useFitOneLine(ref, children, lines);
+  return <span ref={ref} className={cn('block min-w-0 max-w-full', lines > 1 ? '[overflow-wrap:anywhere]' : 'whitespace-nowrap', className)} {...rest}>{children}</span>;
 }

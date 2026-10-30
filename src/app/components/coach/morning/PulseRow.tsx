@@ -17,6 +17,7 @@ import { getAttentionLink, getConversationLink } from '../../../utils/needsAtten
 import { GlassAvatar } from '../../glass';
 import { useIsDesktopShell } from '../../shell/ShellSlots';
 import { BottomSheet } from '../../ui/bottom-sheet';
+import { FitOneLine } from '../../brand/FitOneLine';
 
 type BackTarget = { to: string; label: string };
 
@@ -81,7 +82,7 @@ function PulseAthleteRow({ athlete, back }: { athlete: CoachPulseAthlete; back: 
       <div className="flex min-w-0 items-center gap-2.5">
         <GlassAvatar name={athlete.displayName} email={athlete.email} size="sm" />
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="t-body min-w-0 truncate text-g-text">{athlete.displayName}</span>
+          <FitOneLine className="t-body text-g-text">{athlete.displayName}</FitOneLine>
           {athlete.repsTotal > 0 ? (
             <span className="g-small g-muted">{t('{hit} of {total} reps in range', { hit: athlete.repsHit, total: athlete.repsTotal })}</span>
           ) : null}

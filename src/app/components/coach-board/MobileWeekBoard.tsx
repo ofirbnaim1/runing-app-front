@@ -26,6 +26,7 @@ import { RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
 import { dayIndex } from './week-autofill.ts';
 import { PlanTable, type LensPlanTable } from './BoardFitLens';
+import { FitOneLine } from '../brand/FitOneLine';
 
 // Board spec option B, the phone: the whole week as a grid. The focused day is one wide column of full cells
 // (type, main block, km, main pace, status); the other six days are slim stripes in the workout type's colour.
@@ -236,7 +237,7 @@ export function MobileWeekBoard({
                       aria-label={t('{name}: the week', { name: row.name })}
                       data-testid="mboard-name"
                     >
-                      <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere] t-small font-semibold leading-tight text-g-text">{row.name}</span>
+                      <FitOneLine lines={2} className="t-small font-semibold leading-tight text-g-text">{row.name}</FitOneLine>
                       {km ? <span className={cn('g-num t-caption', over ? 'text-partial' : 'text-g-muted')} data-testid="mboard-km">{km}</span> : null}
                     </button>
                     <span className="g-mboard-flags">

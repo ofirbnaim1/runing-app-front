@@ -20,6 +20,7 @@ import { shiftWeeks } from '../components/planning/schedule-weeks';
 import { normalizeWorkoutType } from '../components/planning/workout-code.ts';
 import { workoutTypeLabel } from '../utils/athleteWeek';
 import type { AssignedWorkout } from '../api/planning-contracts';
+import { FitOneLine } from '../components/brand/FitOneLine';
 
 // "שבוע מוצע" (coach only, from the Home card, the athletes tab and the board): every athlete's proposed week
 // next week, then one athlete's week in full with edits and a preview of what the athlete will get. On a phone
@@ -96,7 +97,7 @@ function ProposalCard({ api, row, selected, onOpen }: { api: WeekProposalsApi; r
     <GlassCard padding="md" className="g-wp-card min-w-0" data-selected={selected || undefined}>
       <button type="button" className="flex w-full min-w-0 flex-col gap-2 text-start" onClick={onOpen} aria-current={selected || undefined}>
         <span className="flex min-w-0 items-center gap-2">
-          <span className="g-body min-w-0 flex-1 truncate font-semibold text-g-text">{row.name}</span>
+          <FitOneLine className="g-body flex-1 font-semibold text-g-text">{row.name}</FitOneLine>
           <StatusBadges api={api} row={row} />
           <CardChevron />
         </span>
@@ -548,7 +549,7 @@ export function WeekProposal() {
           <aside className="g-glass g-card g-wp-side flex min-w-0 flex-col gap-3" aria-label={row.name}>
             <div className="flex min-w-0 items-center gap-2">
               <div className="min-w-0 flex-1">
-                <b className="g-body block truncate">{row.name}</b>
+                <FitOneLine className="g-body font-bold">{row.name}</FitOneLine>
                 <span className="g-caption g-muted">{goalLine(api, row.athleteId)}</span>
               </div>
               <button type="button" className="g-icon-btn" aria-label={t('Close')} onClick={() => openAthlete(null)}><X className="h-4 w-4" aria-hidden="true" /></button>
