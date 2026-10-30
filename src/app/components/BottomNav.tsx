@@ -4,6 +4,7 @@ import { usePrimaryNav } from './shell/usePrimaryNav';
 import { NavItemIcon } from './shell/NavItemIcon';
 import { dockShift, isKeyboardField, isKeyboardOpen } from './shell/keyboard-field';
 import { t } from '../i18n/i18n.ts';
+import { navBadge, type NavBadges } from '../navigation/primaryNavigation.ts';
 
 /**
  * While a field is focused the keyboard covers the bottom of the screen and iOS/Android re-flow fixed
@@ -98,7 +99,7 @@ function useDockPinned(ref: RefObject<HTMLElement | null>) {
  * Mobile / tablet primary navigation: a floating, rounded capsule of translucent glass above the bottom edge.
  * Items and role rules come from navigation/primaryNavigation.ts (shared with the desktop SideRail).
  */
-export function BottomNav({ messagesBadge = 0 }: { messagesBadge?: number }) {
+export function BottomNav({ badges = {} }: { badges?: NavBadges }) {
   // The assign flow is desktop-only for now: the phone dock keeps the board's own scheduling.
   const navItems = usePrimaryNav().filter((item) => item.key !== 'assign');
   const keyboardOpen = useKeyboardOpen();
@@ -117,19 +118,22 @@ export function BottomNav({ messagesBadge = 0 }: { messagesBadge?: number }) {
     >
       {/* Items share the width, so five or six labelled items fit a 360px phone. */}
       <div className="g-tabbar">
-        {navItems.map(({ key, icon, label, title, path, active }) => (
-          <Link
-            key={path}
-            to={path}
-            title={title}
-            aria-label={key === 'messages' && messagesBadge > 0 ? t('{label}, {count} unread', { label, count: messagesBadge }) : undefined}
-            aria-current={active ? 'page' : undefined}
-            className={`g-nav-link${active ? ' is-on' : ''}`}
-          >
-            <NavItemIcon icon={icon} badge={key === 'messages' ? messagesBadge : 0} />
-            <span className="g-nav-label">{label}</span>
-          </Link>
-        ))}
+        {navItems.map(({ key, icon, label, title, path, active }) => {
+          const badge = navBadge(key, badges);
+          return (
+            <Link
+              key={path}
+              to={path}
+              title={title}
+              aria-label={badge > 0 ? t('{label}, {count} unread', { label, count: badge }) : undefined}
+              aria-current={active ? 'page' : undefined}
+              className={`g-nav-link${active ? ' is-on' : ''}`}
+            >
+              <NavItemIcon icon={icon} badge={badge} />
+              <span className="g-nav-label">{label}</span>
+            </Link>
+          );
+        })}
       </div>
     </nav>
   );
