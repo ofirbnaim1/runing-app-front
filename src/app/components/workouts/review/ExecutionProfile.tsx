@@ -543,7 +543,9 @@ function SegmentPanel({ block, stats, onPrevious, onNext }: { block: StepBlock; 
   const actualPace = paceClock(block.actualPaceSeconds);
   const parts: Array<{ label: string; value: string; unit?: string; sub?: string; zone?: number }> = [];
   if (block.status !== 'not_run' && actualPace !== '—') parts.push({ label: t('Pace'), value: actualPace });
-  if (target) parts.push({ label: t('Target'), value: target });
+  // A heart-rate target keeps its unit apart, small like "km", so the range fits its column.
+  if (target && block.targetUnit === 'hr') parts.push({ label: t('Target'), value: `${Math.round(block.targetFast!)}–${Math.round(block.targetSlow!)}`, unit: t('bpm') });
+  else if (target) parts.push({ label: t('Target'), value: target });
   if (block.status !== 'not_run') {
     if (block.actualDistanceKm != null) parts.push({ label: t('Distance'), value: formatDistanceValue(block.actualDistanceKm), unit: t('km') });
     if (block.actualTimeSeconds != null) parts.push({ label: t('Duration'), value: formatDuration(block.actualTimeSeconds) });
@@ -573,8 +575,8 @@ function SegmentPanel({ block, stats, onPrevious, onNext }: { block: StepBlock; 
                 {part.label}
                 {part.zone != null ? <span className="ms-1.5 rounded-[5px] px-[5px] t-caption font-extrabold text-[#1a1420]" style={{ background: `var(--g-z${part.zone})` }}>Z{part.zone}</span> : null}
               </dt>
-              <dd className="m-0 whitespace-nowrap g-num text-[18px] font-bold text-g-text">
-                <bdi dir="ltr">{part.value}</bdi>
+              <dd className="m-0 flex min-w-0 flex-wrap items-baseline g-num text-[18px] font-bold text-g-text">
+                <bdi dir="ltr" className="whitespace-nowrap">{part.value}</bdi>
                 {part.unit ? <small className="ms-[3px] t-small font-medium text-g-muted">{part.unit}</small> : null}
               </dd>
               {part.sub ? <span className="g-num t-small text-g-muted">{part.sub}</span> : null}

@@ -68,8 +68,8 @@ function useDockPinned(ref: RefObject<HTMLElement | null>) {
       nav.style.transform = shift ? `translate3d(0, ${shift}px, 0)` : '';
     };
     const schedule = () => { if (!frame) frame = window.requestAnimationFrame(pin); };
-    // The keyboard animates away over ~300ms; measure again once it has settled.
-    const settle = () => { schedule(); window.setTimeout(schedule, 350); window.setTimeout(schedule, 800); };
+    // The keyboard animates away over ~300ms, and a resumed app settles its viewport late; measure again after both.
+    const settle = () => { schedule(); for (const ms of [350, 800, 1600]) window.setTimeout(schedule, ms); };
     const onVisible = () => { if (document.visibilityState === 'visible') settle(); };
     schedule();
     viewport.addEventListener('resize', schedule);
@@ -78,6 +78,9 @@ function useDockPinned(ref: RefObject<HTMLElement | null>) {
     window.addEventListener('resize', schedule);
     window.addEventListener('orientationchange', settle);
     window.addEventListener('pageshow', settle);
+    window.addEventListener('focus', settle);
+    // A stale measure is corrected by the next touch at the latest.
+    window.addEventListener('touchstart', schedule, { passive: true });
     document.addEventListener('focusout', settle);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
@@ -88,6 +91,8 @@ function useDockPinned(ref: RefObject<HTMLElement | null>) {
       window.removeEventListener('resize', schedule);
       window.removeEventListener('orientationchange', settle);
       window.removeEventListener('pageshow', settle);
+      window.removeEventListener('focus', settle);
+      window.removeEventListener('touchstart', schedule);
       document.removeEventListener('focusout', settle);
       document.removeEventListener('visibilitychange', onVisible);
     };
