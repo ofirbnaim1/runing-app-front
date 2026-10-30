@@ -1,0 +1,163 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { Page, TestInfo } from '@playwright/test';
+
+// One finding = one thing a human should look at. "fail" blocks a merge (the app is broken);
+// "warn" goes to the weekly report (wording, layout, polish).
+export type Finding = {
+  severity: 'fail' | 'warn';
+  rule: string;
+  page: string;
+  project: string;
+  detail: string;
+  screenshot?: string;
+};
+
+// App-wide wording rules (owner decisions). Each entry: text that must never show, and what to write instead.
+const BANNED_TERMS: { pattern: RegExp; instead: string }[] = [
+  { pattern: /ריצה חופשית/, instead: 'לא מתוכנן' },
+  { pattern: /ריצת Garmin/, instead: 'לא מתוכנן / שם הריצה' },
+  { pattern: /מתאמנ(ים|ות|ת)?(?![א-ת])/, instead: 'ספורטאים' },
+  { pattern: /נרצו/, instead: 'רצת / בוצעו' },
+  { pattern: /(?<![א-ת])ק"צ(?![א-ת])/, instead: 'ק"מ' },
+];
+
+// English that leaked into the Hebrew UI, and values that mean a broken binding.
+const LEAKS: { pattern: RegExp; label: string; severity: Finding['severity'] }[] = [
+  { pattern: /\b(undefined|NaN|\[object Object\])\b/, label: 'raw value on screen', severity: 'fail' },
+  { pattern: /Invalid Date/, label: 'raw value on screen', severity: 'fail' },
+  { pattern: /\b\d+\s+workouts?\b/i, label: 'English count', severity: 'warn' },
+  { pattern: /\bYour average\b/i, label: 'English sentence', severity: 'warn' },
+  { pattern: /\b(Loading|Something went wrong|Retry|Cancel|Save|Close)\b/, label: 'English UI word', severity: 'warn' },
+];
+
+export class PageAudit {
+  readonly findings: Finding[] = [];
+  private readonly consoleErrors: string[] = [];
+  private readonly serverErrors: string[] = [];
+  private readonly missing: string[] = [];
+
+  constructor(private readonly page: Page, private readonly info: TestInfo, private readonly name: string) {
+    page.on('pageerror', (error) => this.consoleErrors.push(`page error: ${error.message}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error') this.consoleErrors.push(message.text().slice(0, 300));
+    });
+    page.on('response', (response) => {
+      if (response.status() >= 500) {
+        this.serverErrors.push(`${response.status()} ${response.request().method()} ${new URL(response.url()).pathname}`);
+      } else if (response.status() === 404) {
+        this.missing.push(`404 ${response.request().method()} ${new URL(response.url()).pathname}`);
+      }
+    });
+  }
+
+  add(severity: Finding['severity'], rule: string, detail: string) {
+    this.findings.push({ severity, rule, page: this.name, project: this.info.project.name, detail });
+  }
+
+  async settle() {
+    await this.page.waitForLoadState('networkidle').catch(() => undefined);
+    // Skeletons and count-up animations finish shortly after the last response.
+    await this.page.waitForTimeout(1200);
+  }
+
+  async run() {
+    for (const error of new Set(this.serverErrors)) this.add('fail', 'server-error', error);
+    for (const error of new Set(this.missing)) this.add('warn', 'not-found', error);
+    // The browser's own "Failed to load resource" line repeats a response already listed above.
+    for (const error of new Set(this.consoleErrors)) {
+      if (!error.startsWith('Failed to load resource')) this.add('warn', 'console-error', error);
+    }
+
+    const facts = await this.page.evaluate(() => {
+      const root = document.scrollingElement ?? document.documentElement;
+      const vw = window.innerWidth;
+      const visible = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        const s = getComputedStyle(el);
+        // 1px boxes are screen-reader-only text (sr-only), never seen.
+        return r.width > 2 && r.height > 2 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0;
+      };
+      const describe = (el: Element) => {
+        const text = (el as HTMLElement).innerText?.trim().replace(/\s+/g, ' ').slice(0, 60) ?? '';
+        const cls = typeof el.className === 'string' ? el.className.split(' ').slice(0, 3).join('.') : '';
+        return `<${el.tagName.toLowerCase()}${cls ? '.' + cls : ''}> "${text}"`;
+      };
+      const insideScroller = (el: Element) => {
+        for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+          const ox = getComputedStyle(p).overflowX;
+          if (ox === 'auto' || ox === 'scroll' || ox === 'hidden' || ox === 'clip') return true;
+        }
+        return false;
+      };
+
+      const offScreen: string[] = [];
+      const clipped: string[] = [];
+      for (const el of Array.from(document.body.querySelectorAll('*'))) {
+        if (!visible(el) || el.closest('[aria-hidden="true"], .maplibregl-map, svg, canvas')) continue;
+        const he = el as HTMLElement;
+        const hasOwnText = Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent?.trim());
+        if (!hasOwnText) continue;
+        const r = el.getBoundingClientRect();
+        if ((r.right > vw + 1 || r.left < -1) && offScreen.length < 8 && !insideScroller(el)) offScreen.push(describe(el));
+        const s = getComputedStyle(el);
+        if (clipped.length < 10 && (s.overflowX === 'hidden' || s.overflowX === 'clip')
+          && s.textOverflow !== 'ellipsis' && he.scrollWidth > he.clientWidth + 2) {
+          clipped.push(describe(el));
+        }
+      }
+
+      const heading = document.querySelector('h1');
+      const headingTop = heading && visible(heading) ? heading.getBoundingClientRect().top + window.scrollY : null;
+
+      return {
+        dir: getComputedStyle(document.body).direction,
+        htmlDir: document.documentElement.dir,
+        overflowX: root.scrollWidth - root.clientWidth,
+        offScreen,
+        clipped,
+        headingTop,
+        headingText: heading ? heading.innerText.trim().slice(0, 40) : null,
+        text: document.body.innerText,
+      };
+    });
+
+    if (facts.dir !== 'rtl') this.add('warn', 'rtl', `body direction is "${facts.dir}" (html dir="${facts.htmlDir}")`);
+    if (facts.overflowX > 1) this.add('warn', 'horizontal-scroll', `page scrolls sideways by ${facts.overflowX}px`);
+    for (const el of facts.offScreen) this.add('warn', 'off-screen', `text outside the screen: ${el}`);
+    for (const el of facts.clipped) this.add('warn', 'clipped-text', `text cut without "…": ${el}`);
+    if (facts.headingTop !== null && facts.headingTop < 8) {
+      this.add('warn', 'header-clipped', `page title "${facts.headingText}" starts ${Math.round(facts.headingTop)}px from the top`);
+    }
+
+    for (const term of BANNED_TERMS) {
+      const match = facts.text.match(term.pattern);
+      if (match) this.add('warn', 'wording', `"${match[0]}" on screen, write "${term.instead}" (${contextOf(facts.text, match.index!)})`);
+    }
+    for (const leak of LEAKS) {
+      const match = facts.text.match(leak.pattern);
+      if (match) this.add(leak.severity, 'english-or-raw', `${leak.label}: "${match[0]}" (${contextOf(facts.text, match.index!)})`);
+    }
+  }
+
+  async finish() {
+    const shotDir = path.resolve(import.meta.dirname, '../results/shots');
+    fs.mkdirSync(shotDir, { recursive: true });
+    const file = `${this.info.project.name}__${this.name}.png`;
+    // First screen = exactly what the user sees on opening (screens like the calendar open mid-page, so never
+    // scroll first). The full page paints fixed bars mid-page, so it is a backup only.
+    await this.page.screenshot({ path: path.join(shotDir, file) }).catch(() => undefined);
+    await this.page.screenshot({ path: path.join(shotDir, file.replace(/\.png$/, '__full.png')), fullPage: true }).catch(() => undefined);
+    for (const finding of this.findings) finding.screenshot = file;
+
+    const findingsDir = path.resolve(import.meta.dirname, '../results/findings');
+    fs.mkdirSync(findingsDir, { recursive: true });
+    fs.writeFileSync(path.join(findingsDir, file.replace(/\.png$/, '.json')), JSON.stringify(this.findings, null, 2));
+    await this.info.attach('findings', { body: JSON.stringify(this.findings, null, 2), contentType: 'application/json' });
+    return this.findings.filter((f) => f.severity === 'fail');
+  }
+}
+
+function contextOf(text: string, index: number) {
+  return '…' + text.slice(Math.max(0, index - 25), index + 35).replace(/\s+/g, ' ').trim() + '…';
+}

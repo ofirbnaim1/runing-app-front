@@ -1,0 +1,42 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// RunCompare QA agent. Runs the app from this checkout against the local QA backend
+// (running-app-lambda-aws: scripts/qa/run_qa_backend.py on :5080, QA_ DynamoDB tables only).
+const PORT = 5175;
+
+export default defineConfig({
+  testDir: './tests',
+  outputDir: './results/artifacts',
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
+  fullyParallel: true,
+  workers: 4,
+  reporter: [['list'], ['json', { outputFile: './results/run.json' }]],
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    locale: 'he-IL',
+    timezoneId: 'Asia/Jerusalem',
+    trace: 'retain-on-failure',
+  },
+  projects: [
+    { name: 'setup', testMatch: /auth\.setup\.ts/, use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'phone',
+      dependencies: ['setup'],
+      use: { ...devices['iPhone 15'], viewport: { width: 390, height: 844 } },
+    },
+    {
+      name: 'desktop',
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
+  ],
+  webServer: {
+    command: `npx vite --port ${PORT} --strictPort`,
+    cwd: '..',
+    url: `http://localhost:${PORT}`,
+    reuseExistingServer: true,
+    timeout: 120_000,
+    env: { VITE_API_URL: process.env.QA_API_URL ?? 'http://localhost:5080' },
+  },
+});
