@@ -1,4 +1,4 @@
-import { useMemo, useState, type DragEvent } from 'react';
+import { Fragment, useMemo, useState, type DragEvent } from 'react';
 import { BookmarkPlus, ChevronLeft, Copy, ListOrdered, Pencil, Plus, X } from 'lucide-react';
 import { t, tn } from '../../i18n/i18n.ts';
 import type { WorkoutStep, WorkoutTemplate } from '../../api/planning-contracts';
@@ -315,14 +315,17 @@ function CellRecipe({
         {recipe.warmup ? <div className="g-af-recipe-row"><span>{t('Warm-up')}</span><b>{recipe.warmup}</b></div> : null}
         {recipe.strides.length ? <div className="g-af-recipe-row"><span>{t('Strides')}</span><b>{stridesLine(recipe.strides)}</b></div> : null}
         {recipe.mains.map((block, index) => (
-          <div key={index} className="g-af-main-band">
-            <span>{t('Main part')}</span>
-            <b>
-              {block.repeats ? `${block.repeats} × ` : ''}{block.extent}
-              {block.anchor ? <> {t('pace {anchor}', { anchor: block.anchor })}</> : null}
-              {block.rest ? <span className="g-af-rest"> · {t('rest {value}', { value: block.rest })}</span> : null}
-            </b>
-          </div>
+          <Fragment key={index}>
+            <div className="g-af-main-band">
+              <span>{t('Main part')}</span>
+              <b>
+                {block.repeats ? `${block.repeats} × ` : ''}{block.extent}
+                {block.anchor ? <> {t('pace {anchor}', { anchor: block.anchor })}</> : null}
+                {block.rest ? <span className="g-af-rest"> · {t('rest {value}', { value: block.rest })}</span> : null}
+              </b>
+            </div>
+            {block.after ? <div className="g-af-recipe-row"><span>{t('Rest between sets')}</span><b>{block.after}</b></div> : null}
+          </Fragment>
         ))}
         {recipe.cooldown ? <div className="g-af-recipe-row"><span>{t('Cool-down')}</span><b>{recipe.cooldown}</b></div> : null}
       </div>

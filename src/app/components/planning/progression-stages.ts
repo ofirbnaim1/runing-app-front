@@ -1,6 +1,6 @@
 // "בנה שלבים": a progression as N stages, each a length (time or distance) at an anchor or a typed pace, slowest first
-// or in any order the coach drags. The steps are the catalog's (one run step per stage, the warm-up and cool-down only
-// when the first stage is faster than easy), so a saved one lands in the progression family. Pure, no React.
+// or in any order the coach drags. The steps are the catalog's (one run step per stage between the warm-up with Strides
+// and the cool-down, like every quality workout), so a saved one lands in the progression family. Pure, no React.
 
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
 import {

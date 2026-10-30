@@ -79,7 +79,7 @@ export function buildRail<T extends RailTemplate>(
     const codes = new Set(rows.map((row) => row.code));
     const bases: BaseRow[] = formsOfType(type).map((form) => {
       const cell = catalogCell(form);
-      return { kind: 'base', key: `f:${form.id}`, form, cell, cls: classifyWorkout(type, cell.steps, cell.code), title: formTitle(form) };
+      return { kind: 'base', key: `f:${form.id}`, form, cell, cls: classifyWorkout(type, cell.steps, cell.code, form.named), title: formTitle(form) };
     });
     const groups = (TYPE_GROUPS[type] ?? []).map((group) => ({
       id: group.id,

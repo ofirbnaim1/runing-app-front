@@ -55,9 +55,10 @@ test('quality sessions get the warm-up with Strides and the cool-down; easy runs
   assert.ok(!form('rcv-time').boardOnly);
 });
 
-test('a progression that starts at M gets a warm-up; one that starts easy does not', () => {
+test('every progression gets the warm-up, even one that starts easy', () => {
   assert.equal(catalogCell(form('prg-m-to-t')).steps[0].stepType, 'warmup');
-  assert.notEqual(catalogCell(form('prg-e-t')).steps[0].stepType, 'warmup');
+  assert.equal(catalogCell(form('prg-e-t')).steps[0].stepType, 'warmup');
+  assert.equal(catalogCell(form('prg-e-t')).steps.at(-1)?.stepType, 'cooldown');
 });
 
 test('Daniels caps: 30m straight at T, a 50m recovery run, 80m of 5K fartlek, a 40 km long run', () => {

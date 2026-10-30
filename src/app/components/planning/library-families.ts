@@ -127,7 +127,7 @@ export function formClass(form: CatalogForm): WorkoutClass {
   const known = FORM_CLASS.get(form.id);
   if (known) return known;
   const cell = catalogCell(form);
-  const found = classifyWorkout(form.type, cell.steps, cell.code);
+  const found = classifyWorkout(form.type, cell.steps, cell.code, form.named);
   FORM_CLASS.set(form.id, found);
   return found;
 }
@@ -148,7 +148,7 @@ const cellSignature = (cls: Pick<WorkoutClass, 'reps' | 'rest'>) => `${cls.reps}
 const sameVolume = (a: number, b: number) => Math.abs(a - b) <= Math.max(0.15, 0.04 * Math.max(a, b));
 
 function cellClass(cell: CatalogCell): WorkoutClass {
-  return classifyWorkout(cell.form.type, cell.steps, cell.code);
+  return classifyWorkout(cell.form.type, cell.steps, cell.code, cell.form.named);
 }
 
 function findCell(matrix: CatalogCell[][], cls: WorkoutClass): CatalogCell | null {

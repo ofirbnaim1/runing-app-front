@@ -13,7 +13,7 @@ const cellOf = (id: string, params = {}) => {
 test('every catalog shape classifies back into its own group', () => {
   const misses = CATALOG_FORMS.flatMap((form) => {
     const cell = catalogCell(form);
-    const found = classifyWorkout(form.type, cell.steps, cell.code).group;
+    const found = classifyWorkout(form.type, cell.steps, cell.code, form.named).group;
     return found === form.group ? [] : [`${form.id}: ${form.group} ≠ ${found}`];
   });
   assert.deepEqual(misses, []);

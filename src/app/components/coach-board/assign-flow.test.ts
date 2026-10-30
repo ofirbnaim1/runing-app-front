@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { AssignedWorkout, WorkoutStep, WorkoutTemplateFolder } from '../../api/planning-contracts.ts';
 import {
   adjustedName, applyAdjustment, assignParts, baseFields, chipTag, dayCheck, describeAdjustment, editableShape, explorerFolderOf, explorerFolders,
-  fieldErrors, folderPath, formatPaceField, isFixedFolder, lastUseByTemplate, mainSets, mergeLastUse, paceTone, parsePaceInput, pendingSummary, recipeCard, rosterLines,
+  fieldErrors, folderPath, formatPaceField, isFixedFolder, isStageSequence, lastUseByTemplate, mainSets, mergeLastUse, paceTone, parsePaceInput, pendingSummary, recipeCard, rosterLines,
   sortTemplates, thresholdOverLimit, weekQuality, withSets,
 } from './assign-flow.ts';
 
@@ -66,9 +66,9 @@ test('recipe card: warm-up and cool-down lines, one main block per set with anch
   const card = recipeCard(intervals());
   assert.equal(plain(card.warmup), '2.00 km easy');
   assert.equal(plain(card.cooldown), '2.00 km easy');
-  assert.deepEqual(card.mains, [{ repeats: 8, extent: '800 m', anchor: 'I', rest: '90s' }]);
+  assert.deepEqual(card.mains, [{ repeats: 8, extent: '800 m', anchor: 'I', rest: '90s', after: '' }]);
   const tempo = recipeCard([step({ stepType: 'run', durationValue: 6, durationUnit: 'km', plannedNotes: 'vdot_threshold+5s' })]);
-  assert.deepEqual(tempo.mains, [{ repeats: null, extent: tempo.mains[0].extent, anchor: 'T +5s', rest: '' }]);
+  assert.deepEqual(tempo.mains, [{ repeats: null, extent: tempo.mains[0].extent, anchor: 'T +5s', rest: '', after: '' }]);
 });
 
 // Warm-up, then 4 × 100 m strides, then the real main set 11 × 200 m.
@@ -380,4 +380,19 @@ test('✎ "Add a set" with no rest in the workout starts the new set after 3m', 
   const steps = [step({ stepType: 'run', durationKind: 'time', durationValue: 20, durationUnit: 'minutes', plannedNotes: 'vdot_threshold' })];
   const grown = withSets(steps, 2);
   assert.deepEqual(grown.map((item) => [item.stepType, item.durationValue, item.durationUnit]), [['run', 20, 'minutes'], ['recover', 3, 'minutes'], ['run', 20, 'minutes']]);
+});
+
+test('a rest between sets belongs to the set before it: the table always shows the structure', () => {
+  const run = (value: number, notes = 'vdot_10k') => step({ stepType: 'run', durationValue: value, durationUnit: 'minutes', plannedNotes: notes });
+  const float = () => step({ stepType: 'recover', durationValue: 1, durationUnit: 'minutes' });
+  const pyramid = [1, 2, 3, 2, 1].flatMap((value) => [run(value), float()]);
+  const sets = mainSets(pyramid);
+  assert.equal(sets.length, 5);
+  assert.ok(sets.slice(0, -1).every((set) => set.after?.stepType === 'recover'));
+  assert.equal(sets.at(-1)?.after, null);
+  // Floats between them: sets, not a progression's stages.
+  assert.equal(isStageSequence(sets), false);
+  assert.ok(recipeCard(pyramid).mains.slice(0, -1).every((block) => block.after !== ''));
+  // A progression's stages have nothing between them.
+  assert.equal(isStageSequence(mainSets([run(10, 'vdot_marathon'), run(10, 'vdot_threshold')])), true);
 });

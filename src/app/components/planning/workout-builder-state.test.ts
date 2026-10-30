@@ -47,7 +47,7 @@ test('a new workout files itself in the open folder, or nowhere', () => {
 test('the code follows the steps until the coach overrides it', () => {
   const value = builderValueFromTemplate({ ...template, code: '' } as WorkoutTemplate);
   assert.equal(value.codeManual, false);
-  assert.equal(resolveBuilderCode(value), 'INTV·6×(800+200)·6.0KM');
+  assert.equal(resolveBuilderCode(value), 'INTV·6×(800@3:30+200)·6.0KM');
 
   const typed = applyCodeInput(value, 'MY TRACK');
   assert.equal(typed.codeManual, true);
@@ -55,10 +55,10 @@ test('the code follows the steps until the coach overrides it', () => {
 
   const cleared = applyCodeInput(typed, '  ');
   assert.equal(cleared.codeManual, false);
-  assert.equal(resolveBuilderCode(cleared), 'INTV·6×(800+200)·6.0KM');
+  assert.equal(resolveBuilderCode(cleared), 'INTV·6×(800@3:30+200)·6.0KM');
 
   const changedSteps = { ...value, steps: [{ ...rep, repeatCount: 8 }] };
-  assert.equal(resolveBuilderCode(changedSteps), 'INTV·8×(800+200)·8.0KM');
+  assert.equal(resolveBuilderCode(changedSteps), 'INTV·8×(800@3:30+200)·8.0KM');
 });
 
 test('a stored code that differs from the suggestion is treated as typed by the coach', () => {
@@ -95,7 +95,7 @@ test('an assignment edit starts from its own content, with plan fields only', ()
   assert.equal(value.name, 'Track Tue');
   assert.equal(value.description, 'Why');
   assert.equal(value.folderId, '');
-  assert.equal(resolveBuilderCode(value), 'INTV·6×(800+200)·6.0KM');
+  assert.equal(resolveBuilderCode(value), 'INTV·6×(800@3:30+200)·6.0KM');
   const json = JSON.stringify(value.steps);
   assert.ok(!json.includes('stepEstimate'));
   assert.ok(!json.includes('resolvedPaceSecondsPerKm'));

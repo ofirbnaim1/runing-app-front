@@ -375,7 +375,9 @@ const isQuality = (block: WorkoutBlock) =>
 export function blocksCode(type: string, blocks: ReadonlyArray<WorkoutBlock>): string {
   const steps = blocksToSteps(blocks);
   const quality = blocks.filter(isQuality);
-  if (quality.length < 2) return generateWorkoutCode(type, steps);
+  const whole = generateWorkoutCode(type, steps);
+  // The code names every set with its rests (2K@T+2m›4×(400@R+20s)), like the catalog and the Library.
+  if (quality.length < 2 || whole.includes('›')) return whole;
   const words = quality.map((block) => generateWorkoutCode(type, blockSteps(block)).split('·')[1]).filter(Boolean);
   return [generateWorkoutCode(type, []), words.join('+'), formatCodeTotal(nominalWorkoutMeters(steps), hasTimed(steps))].join('·');
 }

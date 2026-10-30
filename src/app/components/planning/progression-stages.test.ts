@@ -10,14 +10,16 @@ const six: ProgressionStage[] = [
   { length: m(8), pace: 'T' }, { length: m(5), pace: '10K' }, { length: m(3), pace: 'I' },
 ];
 
-test('six stages from easy: one run per stage, no warm-up, a progression code', () => {
+test('six stages from easy: one run per stage inside the warm-up with Strides and the cool-down, a progression code', () => {
   const steps = stagesToSteps(six);
-  assert.equal(steps.length, 6);
-  assert.ok(steps.every((step) => step.stepType === 'run'));
+  assert.equal(steps.length, 9);
+  assert.equal(steps[0].stepType, 'warmup');
+  assert.equal(steps.at(-1)?.stepType, 'cooldown');
+  assert.ok(steps.slice(2, -1).every((step) => step.stepType === 'run'));
   assert.match(stagesCode(six), /^PROG·/);
   const summary = stagesSummary(six);
   assert.equal(summary.mainMinutes, 53);
-  assert.equal(summary.wrapped, false);
+  assert.equal(summary.wrapped, true);
   const heights = stairHeights(six);
   assert.ok(heights.every((h, i) => i === 0 || h > heights[i - 1]), `rising ${heights}`);
 });

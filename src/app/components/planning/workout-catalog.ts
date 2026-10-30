@@ -60,8 +60,8 @@ export type CatalogForm = {
   warmup?: boolean | ((params: CatalogParams) => boolean);
   /** Placed on the board only, never saved to the library (easy and recovery runs). */
   boardOnly?: boolean;
-  /** A named session: the word its code carries in place of the main block (FRTK·MONA·8.4). */
-  codeWord?: string;
+  /** A known session (Mona, Watson, Kenyan hills): grouped by its name, while its code spells out the structure. */
+  named?: boolean;
 };
 
 // ── Tokens ──────────────────────────────────────────────────────────────────────────────────────────
@@ -263,25 +263,18 @@ export function strides(count = 4, meters = 100, rest = 60): WorkoutStep {
   return repeat(count, [run(d(meters), '3K'), recovery(s(rest))]);
 }
 
-const QUALITY_TYPES: ReadonlySet<OfferedWorkoutType> = new Set<OfferedWorkoutType>(['intervals', 'tempo', 'repetitions', 'fartlek', 'hills', 'test', 'race']);
+// Every quality workout, a progression too (even one that starts easy), opens with 20m easy + Strides and closes with 10m easy.
+const QUALITY_TYPES: ReadonlySet<OfferedWorkoutType> = new Set<OfferedWorkoutType>(['intervals', 'tempo', 'repetitions', 'fartlek', 'progression', 'hills', 'test', 'race']);
 
-function hasWarmup(form: CatalogForm, params: CatalogParams, main: ReadonlyArray<WorkoutStep>): boolean {
+function hasWarmup(form: CatalogForm, params: CatalogParams): boolean {
   if (typeof form.warmup === 'function') return form.warmup(params);
   if (typeof form.warmup === 'boolean') return form.warmup;
-  // A progression that starts easy warms up in its first stage; one that starts at M or faster gets a warm-up.
-  if (form.type === 'progression') return firstLeafNotes(main) !== ANCHOR_NOTES.E;
   return QUALITY_TYPES.has(form.type);
-}
-
-function firstLeafNotes(steps: ReadonlyArray<WorkoutStep>): string {
-  const first = steps[0];
-  if (!first) return '';
-  return first.stepType === 'repeat' ? firstLeafNotes(first.children ?? []) : (first.plannedNotes ?? '');
 }
 
 /** The whole workout: 20′ easy warm-up ending with Strides 4×100 מ', the main part, 10′ easy cool-down (quality only). */
 export function wrapWorkout(form: CatalogForm, params: CatalogParams, main: ReadonlyArray<WorkoutStep>): WorkoutStep[] {
-  if (!hasWarmup(form, params, main)) return [...main];
+  if (!hasWarmup(form, params)) return [...main];
   return [measured('warmup', m(20), 'vdot_easy'), strides(), ...main, measured('cooldown', m(10), 'vdot_easy')];
 }
 
@@ -454,11 +447,6 @@ export function parseCellKey(key: string): { formId: string; params: Record<stri
 }
 
 /** `TYPE·block·km` with the block replaced by a session's name. */
-function withCodeWord(code: string, word: string): string {
-  const parts = code.split('·');
-  return parts.length >= 3 ? [parts[0], word, ...parts.slice(2)].join('·') : `${parts[0]}·${word}`;
-}
-
 export function catalogCell(form: CatalogForm, params: CatalogParams = {}): CatalogCell {
   const full = withDefaults(form, params);
   const main = withPaceOffset(form.main(full), full[OFFSET_KEY]);
@@ -468,7 +456,7 @@ export function catalogCell(form: CatalogForm, params: CatalogParams = {}): Cata
     form,
     params: full,
     steps,
-    code: form.codeWord ? withCodeWord(generateWorkoutCode(form.type, steps), form.codeWord) : generateWorkoutCode(form.type, steps),
+    code: generateWorkoutCode(form.type, steps),
     km: nominalWorkoutKm(steps),
     mainKm: nominalWorkoutKm(main),
     cap: reason ? t(reason.key, reason.params) : null,

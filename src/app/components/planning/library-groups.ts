@@ -329,7 +329,7 @@ function isShortFast(step: WorkoutStep): boolean {
   return short && FAST_ANCHORS.has(anchorOf(step));
 }
 
-function groupOf(type: OfferedWorkoutType, main: ReadonlyArray<WorkoutStep>, code: string, mainMeters: number): string {
+function groupOf(type: OfferedWorkoutType, main: ReadonlyArray<WorkoutStep>, named: boolean, mainMeters: number): string {
   const block = mainRepeat(main);
   const uniform = uniformRep(block);
   const alone = block !== null && main.every((step) => step === block);
@@ -359,7 +359,7 @@ function groupOf(type: OfferedWorkoutType, main: ReadonlyArray<WorkoutStep>, cod
       return runs.length > 0 ? 'combined' : MIXED_GROUP;
     }
     case 'fartlek':
-      if (isNamedSession(code)) return 'named';
+      if (named) return 'named';
       if (single || (block && alone && runSteps(block.children ?? []).some(isEasyRun))) return 'free';
       if (uniform && block && main.every((step) => step === block || (kindOf(step) === 'run' && isEasyRun(step)))) return 'fixed';
       return runs.length > 1 ? 'ladder' : MIXED_GROUP;
@@ -390,7 +390,7 @@ function groupOf(type: OfferedWorkoutType, main: ReadonlyArray<WorkoutStep>, cod
       if (uniform && alone) return rep.startsWith('d') ? 'distance' : 'ratio';
       return runs.length > 1 ? 'pyramid' : MIXED_GROUP;
     case 'hills':
-      if (single || isNamedSession(code)) return 'continuous';
+      if (single || named) return 'continuous';
       if (!block && runs.length <= 1) return MIXED_GROUP;
       return hillGroupOfSeconds(climbSeconds(runs));
     case 'strides': {
@@ -412,13 +412,13 @@ function groupOf(type: OfferedWorkoutType, main: ReadonlyArray<WorkoutStep>, cod
 }
 
 /**
- * Group, family and filter buckets of a workout of `type`, read off its steps and its code (named sessions). A workout
- * that fits no sub-group of its type lands in "Combined".
+ * Group, family and filter buckets of a workout of `type`, read off its steps, and its code or the catalog (named
+ * sessions). A workout that fits no sub-group of its type lands in "Combined".
  */
-export function classifyWorkout(type: OfferedWorkoutType, steps: ReadonlyArray<WorkoutStep>, code = ''): WorkoutClass {
+export function classifyWorkout(type: OfferedWorkoutType, steps: ReadonlyArray<WorkoutStep>, code = '', named = false): WorkoutClass {
   const main = mainSteps(steps);
   const mainMeters = nominalWorkoutMeters(main);
-  const group = groupOf(type, main, code, mainMeters);
+  const group = groupOf(type, main, named || isNamedSession(code), mainMeters);
   const block = mainRepeat(main);
   const uniform = uniformRep(block);
   const rep = uniform ? lengthToken(uniform.run) : '';
