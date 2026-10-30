@@ -84,6 +84,16 @@ export function noHistoryRunCaps(easySlowPaceSeconds: number | null | undefined)
     longKm: Math.max(MIN_RUN_KM, Math.floor((NO_HISTORY_LONG_MINUTES * 60) / pace)),
   };
 }
+
+/** An athlete the context sends with no history at all (just joined): the plain autofill under the first-week caps. */
+export function firstWeekAutofill(input: AutofillInput): AutofillResult {
+  const target = input.athlete.targetKm;
+  return computeWeekAutofill({
+    ...input,
+    athlete: { ...input.athlete, targetKm: target != null && target > NO_HISTORY_MAX_KM ? NO_HISTORY_MAX_KM : target },
+    runCaps: noHistoryRunCaps(input.athlete.easyTarget.easySlowPaceSeconds),
+  });
+}
 const LADDER_UP_SCORE = 90;
 const LADDER_SAME_SCORE = 70;
 

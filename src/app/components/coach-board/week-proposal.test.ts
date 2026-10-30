@@ -5,6 +5,7 @@ import { setLang } from '../../i18n/i18n.ts';
 import { addDays, dayIndex, EMPTY_LOCKS, type AthleteLocks, type AutofillAssignment } from './week-autofill.ts';
 import {
   computeWeekProposal,
+  firstWeekAutofill,
   editQualityLock,
   isDeloadWeek,
   isProposalReady,
@@ -557,4 +558,18 @@ test('a new athlete with free days gets at most 25 km, easy runs of 60 minutes a
   // 335 s/km: 60 minutes = 10 km, 90 minutes = 16 km.
   assert.ok(result.suggestions.filter((run) => run.kind === 'easy').every((run) => run.km <= 10));
   assert.ok(result.suggestions.filter((run) => run.kind === 'long').every((run) => run.km <= 16));
+});
+
+test('a new athlete the context sends with no history at all still gets the first-week caps (QA R1, round 2b)', () => {
+  // The screen skipped the proposal engine when `history` was missing, and the plain autofill split 54 km.
+  const result = firstWeekAutofill({
+    athlete: athlete({ targetKm: 54, restDays: [0, 1, 4, 5, 6], history: undefined }),
+    assignments: [],
+    weekStart: WEEK,
+    today: WEEK,
+  });
+  const runs = result.suggestions;
+  assert.ok(runs.length > 0);
+  assert.ok(runs.reduce((sum, run) => sum + run.km, 0) <= 25, runs.map((run) => run.km).join(','));
+  assert.ok(runs.every((run) => run.km <= 16), runs.map((run) => run.km).join(','));
 });
