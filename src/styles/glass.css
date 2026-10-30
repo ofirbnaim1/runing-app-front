@@ -3413,7 +3413,7 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-cm-att-ring[data-state="unplanned"] { --c: rgba(255, 255, 255, 0.42); border-style: dashed; }
 .g-cm-att-ring[data-state="rest"] { --c: var(--g-hair); }
 [data-attendance="rest"] .g-cm-att-cell { opacity: 0.45; }
-.g-cm-att-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; line-height: 1.2; color: var(--g-text); }
+.g-cm-att-name { max-width: 100%; text-align: center; font-size: 0.75rem; line-height: 1.2; color: var(--g-text); }
 .g-cm-att-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; line-height: 1.2; color: var(--g-muted); }
 .g-cm-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.75rem; color: var(--g-muted); }
 .g-cm-legend li { display: inline-flex; align-items: center; gap: 5px; }

@@ -66,7 +66,10 @@ test('an athlete name is never cut with an ellipsis either: one line that shrink
     ['src/app/components/coach/DayAthleteCard.tsx', /<FitOneLine[^>]*>\{athlete\.displayName\}/],
     ['src/app/components/coach/CoachAthleteInsights.tsx', /<FitOneLine[^>]*>\{row\.name\}/],
     ['src/app/screens/PlanningConversations.tsx', /<FitOneLine[^>]*>\{item\.athleteName\}/],
+    ['src/app/components/coach/morning/TodayAttendanceGrid.tsx', /<FitOneLine lines=\{2\}[^>]*>\{firstName\(athlete\.displayName\)\}/],
   ];
+  // The grid's own class must not bring the ellipsis back.
+  assert.doesNotMatch(read('src/styles/glass.css'), /\.g-cm-att-name \{[^}]*text-overflow: ellipsis/);
   for (const [place, pattern] of places) assert.match(read(place), pattern, place);
   assert.match(read('src/app/components/brand/FitOneLine.tsx'), /lines > 1 \? '\[overflow-wrap:anywhere\]'/);
 });

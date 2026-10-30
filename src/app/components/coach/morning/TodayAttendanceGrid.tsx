@@ -8,6 +8,7 @@ import { t, tn } from '../../../i18n/i18n.ts';
 import { withBackNavigation } from '../../../navigation/backNavigation';
 import { isEndpointUnavailable } from '../../../utils/coachGlass';
 import { describeAttendance, getAttendanceState, sortAttendance, type AttendanceState } from '../../../utils/coachMorning';
+import { FitOneLine } from '../../brand/FitOneLine';
 import { GlassAvatar, GlassErrorState, GlassSkeleton } from '../../glass';
 import { PulseRow } from './PulseRow';
 
@@ -149,7 +150,7 @@ export function TodayGridBody({ data, back, allLink }: { data: CoachDayReportRes
                   <span className="g-cm-att-ring" data-state={attendance}>
                     <GlassAvatar name={athlete.displayName} email={athlete.email} size="sm" />
                   </span>
-                  <span className="g-cm-att-name" dir="auto">{firstName(athlete.displayName)}</span>
+                  <FitOneLine lines={2} className="g-cm-att-name" dir="auto">{firstName(athlete.displayName)}</FitOneLine>
                   <span className="g-cm-att-sub g-num" dir="ltr">{line || ' '}</span>
                 </Link>
               </li>

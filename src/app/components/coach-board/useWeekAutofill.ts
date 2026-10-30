@@ -36,7 +36,7 @@ import {
   type ProposalMode,
   type SuggestionEdit,
 } from './week-autofill.ts';
-import { computeWeekProposal, editQualityLock, type ProposalTemplate } from './week-proposal.ts';
+import { computeWeekProposal, editQualityLock, firstWeekAutofill, type ProposalTemplate } from './week-proposal.ts';
 import { catalogCandidates, isCatalogPick, longFinishCandidates, runwalkCandidates, sharpenerCandidates } from './week-proposal-catalog.ts';
 import { typeFolderId } from './assign-families';
 import { toPlanSteps } from '../planning/workout-builder-state';
@@ -207,9 +207,10 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
         removableIds: rebalance[row.athleteId],
         rejectedDates: rejection.dates,
       };
+      // A proposal for an athlete with no history yet still keeps the first-week caps (round 2, R1).
       const result = proposalTemplates && athlete.history
         ? computeWeekProposal({ ...input, templates: proposalTemplates(row.athleteId), mode: modes[row.athleteId] })
-        : computeWeekAutofill(input);
+        : proposalTemplates ? firstWeekAutofill(input) : computeWeekAutofill(input);
       // A rejected week suggests no runs (no ghosts, no extension) until the coach restores it. Its race-day plans
       // stay: only rejecting the race day itself hides one (rejectedDates, in the engine).
       map.set(row.athleteId, rejection.all

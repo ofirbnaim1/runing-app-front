@@ -21,6 +21,8 @@ Add a row here with the test that would have caught it.
 | 2026-10-30 | New athlete with no runs got a 2×27 km week proposal (R1) | `journeys.spec.ts` proposal ≤25 km, run ≤16 km + `week-proposal.test.ts` |
 | 2026-10-30 | Athlete name cut with "…" on the proposal and the board (R2) | `varieties.spec.ts` name-truncated = fail + `club-name-fit.test.ts` |
 | 2026-10-30 | Home asked for an unsent Garmin draft and got 404 (Saturday night / month end, R3) | `clock.spec.ts` + backend `WorkoutReadServiceTests` draft hidden |
+| 2026-10-30 | R1 again: a new athlete with no history at all skipped the proposal engine (54 km) | `journeys.spec.ts` proposal + `week-proposal.test.ts` firstWeekAutofill |
+| 2026-10-30 | R2 again: long first name cut in the coach Today attendance grid | `varieties.spec.ts` /planning + `club-name-fit.test.ts` |
 | 2026-10-30 | Away days missing on the coach's athlete week (R4) | `varieties.spec.ts` away chip + `athlete-view-render.test.ts` |
 | 2026-10-30 | Long athlete name cut with "…" on coach screens | `varieties.spec.ts` |
 | 2026-10-30 | Garmin payload: name cut, Strides, pace as text, step limits | backend `Golden/GarminPayloadGoldenTests.cs` |
