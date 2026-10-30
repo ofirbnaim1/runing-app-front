@@ -3591,8 +3591,9 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-ghost-ic svg { width: 18px; height: 18px; }
 .g-mband .g-input { height: 42px; width: 100%; min-height: 0; border: 0; border-radius: 0; background: none; box-shadow: none; padding: 0 6px; gap: 4px; font-size: 13px; }
 .g-mband .g-icon-btn { width: 100%; height: 100%; min-width: 0; min-height: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--g-text-2); }
-.g-ring { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--g-muted); white-space: nowrap; }
-.g-ring svg { width: 18px; height: 18px; }
+/* Not ".g-ring": that name is the athlete tile's big ring, which this rule shrank to 18px (QA 2026-10-30). */
+.g-mband-ring { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--g-muted); white-space: nowrap; }
+.g-mband-ring svg { width: 18px; height: 18px; }
 .g-ring-bg { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 2.6; }
 .g-ring-fg { fill: none; stroke: var(--g-accent); stroke-width: 2.6; stroke-linecap: round; }
-.g-ring b { color: var(--g-text); font-weight: 700; }
+.g-mband-ring b { color: var(--g-text); font-weight: 700; }
