@@ -410,6 +410,8 @@ export interface WorkoutSummaryListItemDto {
   assignedWorkoutId?: string | null;
   /** Backend-computed; read with readExecutionStatus(). */
   executionStatus?: ExecutionStatus | null;
+  /** When the coach marked this run reviewed (ISO 8601 UTC), null when not reviewed. */
+  coachReviewedAtUtc?: string | null;
   /** D1: the athlete's local calendar day (yyyy-MM-dd). `date` stays the UTC day. */
   localDate?: string | null;
   /** D1: activity start in UTC (ISO 8601). */
@@ -492,6 +494,7 @@ export interface AthleteWorkoutListItemDto {
   compliance?: ComplianceSummaryDto | null;
   /** B14-lite: feedback on the run of a completed item, null otherwise. */
   athleteFeedback?: AthleteFeedbackDto | null;
+  coachReviewedAtUtc?: string | null;
 }
 
 export interface AthleteWorkoutListResponseDto {

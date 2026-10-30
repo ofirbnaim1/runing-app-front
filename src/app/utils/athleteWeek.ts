@@ -32,6 +32,8 @@ export type WeekEntry = {
   assignedWorkoutId: string | null;
   /** The coach marked it a key session; undefined when the server does not say. */
   isKeySession?: boolean;
+  /** The coach marked this workout (or its run) reviewed. */
+  reviewed?: boolean;
   state: WeekEntryState;
   plannedKm: number | null;
   plannedSeconds: number | null;
@@ -210,6 +212,7 @@ export function buildAthleteWeek(input: {
       targetSummary: (item.targetSummary || '').trim(),
       actual: linkedRun ? toActual(linkedRun) : null,
       moreRuns: [],
+      reviewed: Boolean(item.coachReviewedAtUtc || linkedRun?.coachReviewedAtUtc),
     };
     byDay.get(dayKey)?.push(entry);
     entryById.set(entry.id, entry);
@@ -228,6 +231,7 @@ export function buildAthleteWeek(input: {
       usedRuns.add(run.activityId);
       if (owner.actual) owner.moreRuns.push(toActual(run));
       else owner.actual = toActual(run);
+      if (run.coachReviewedAtUtc) owner.reviewed = true;
       continue;
     }
     // A run the backend linked to a plan outside this list is not a free run.
@@ -243,6 +247,7 @@ export function buildAthleteWeek(input: {
       targetSummary: '',
       actual: toActual(run),
       moreRuns: [],
+      reviewed: Boolean(run.coachReviewedAtUtc),
     });
   }
 

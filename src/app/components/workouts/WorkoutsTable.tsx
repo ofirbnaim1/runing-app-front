@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import type { ExecutionStatus } from '../../api/execution-status';
-import { StatusChip, getWorkoutRowName, shouldShowRowChip } from '../glass';
+import { ReviewedMark, StatusChip, getWorkoutRowName, shouldShowRowChip } from '../glass';
 import { cn } from '../ui/utils';
 import { t } from '../../i18n/i18n.ts';
 import { EMPTY_METRIC } from '../../utils/formatters';
@@ -19,6 +19,8 @@ export type WorkoutTableRow = {
   hrText: string;
   canOpen: boolean;
   canCompare: boolean;
+  /** The coach marked it reviewed. */
+  reviewed?: boolean;
 };
 
 type WorkoutsTableProps = {
@@ -110,7 +112,12 @@ export function WorkoutsTable({ rows, sort, onSort, selectMode, selectedIds, max
                 <td className="g-num whitespace-nowrap">{row.durationText || EMPTY_METRIC}</td>
                 <td className="g-num whitespace-nowrap" style={{ unicodeBidi: 'isolate' }}>{row.paceText || EMPTY_METRIC}</td>
                 <td className="g-num whitespace-nowrap">{row.hrText || EMPTY_METRIC}</td>
-                <td className="whitespace-nowrap">{showChip ? <StatusChip status={row.status} /> : <span className="g-muted">{EMPTY_METRIC}</span>}</td>
+                <td className="whitespace-nowrap">
+                  <span className="inline-flex items-center gap-2">
+                    {showChip ? <StatusChip status={row.status} /> : <span className="g-muted">{EMPTY_METRIC}</span>}
+                    {row.reviewed ? <ReviewedMark /> : null}
+                  </span>
+                </td>
               </tr>
             );
           })}
