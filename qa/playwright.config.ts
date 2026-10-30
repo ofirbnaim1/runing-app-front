@@ -7,6 +7,8 @@ const PORT = 5175;
 export default defineConfig({
   testDir: './tests',
   outputDir: './results/artifacts',
+  // Approved first-screen pictures, kept in git; `npm run baseline` refreshes them.
+  snapshotPathTemplate: '{testDir}/../baselines/{arg}{ext}',
   timeout: 60_000,
   expect: { timeout: 15_000 },
   fullyParallel: true,

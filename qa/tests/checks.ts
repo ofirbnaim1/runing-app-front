@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Page, TestInfo } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 
 // One finding = one thing a human should look at. "fail" blocks a merge (the app is broken);
 // "warn" goes to the weekly report (wording, layout, polish).
@@ -156,6 +156,25 @@ export class PageAudit {
     for (const leak of LEAKS) {
       const match = facts.text.match(leak.pattern);
       if (match) this.add(leak.severity, 'english-or-raw', `${leak.label}: "${match[0]}" (${contextOf(facts.text, match.index!)})`);
+    }
+  }
+
+  // The first screen against its approved picture (qa/baselines, refreshed with `npm run baseline` after a
+  // change the owner approved). A difference is a "warn" with the diff image: it is for a human to look at.
+  async compareBaseline() {
+    try {
+      await expect(this.page).toHaveScreenshot(`${this.info.project.name}__${this.name}.png`, {
+        animations: 'disabled',
+        caret: 'hide',
+        maxDiffPixelRatio: 0.02,
+        // Clocks and "x minutes ago" change every run.
+        mask: [this.page.locator('time, [data-testid="read-receipt-read"], [data-testid="read-receipt-sent"]')],
+      });
+    } catch (error) {
+      const text = error instanceof Error ? error.message : String(error);
+      if (/snapshot doesn't exist|writing actual/i.test(text)) return; // first run: nothing approved yet
+      const ratio = text.match(/ratio (\d+(?:\.\d+)?)/)?.[1];
+      this.add('warn', 'visual-diff', `first screen differs from the approved picture${ratio ? ` (${Math.round(Number(ratio) * 100)}% of pixels)` : ''}, see results/artifacts diff`);
     }
   }
 

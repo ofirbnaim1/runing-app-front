@@ -37,6 +37,7 @@ for (const screen of SCREENS) {
       const landed = new URL(page.url()).pathname;
       if (landed !== screen.path) audit.add('fail', 'redirect', `opened ${screen.path} but landed on ${landed}`);
       await audit.run();
+      await audit.compareBaseline();
       const failures = await audit.finish();
       expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
     });

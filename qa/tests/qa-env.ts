@@ -15,3 +15,5 @@ export const authFile = (who: string) => path.resolve(import.meta.dirname, `../.
 // Seeded FIT runs: activity id = 990000000 + index in seed_qa_club.py RUNS.
 export const RUN_WITH_PLAN = '990000002'; // Noa, Sunday, as_steps.fit vs "INT · 5×1K@I"
 export const RUN_UNPLANNED = '990000005'; // Noa, Wednesday evening, no_steps.fit
+// The chat flow writes here, not on a screen with an approved picture (a growing thread would read as a diff).
+export const RUN_FOR_CHAT = '990000003'; // Noa, Tuesday, no_steps.fit vs "EASY · 8K"
