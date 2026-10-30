@@ -32,8 +32,8 @@ const weekday = (date: string) => describeBoardDay(date)?.weekday ?? '';
 const live = (status: ProposalStatus) => status === 'review' || status === 'ready';
 
 function suggestionTitle(item: AutofillSuggestion): string {
-  if (item.kind === 'easy') return t('Easy run');
-  if (item.kind === 'long') return t('Long run');
+  if (item.kind === 'easy') return workoutTypeLabel('easy');
+  if (item.kind === 'long') return workoutTypeLabel('long');
   return workoutTypeLabel(item.workoutType) || item.name || t('Workout');
 }
 
@@ -397,7 +397,8 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
               {families.length > 1 ? (
                 <>
                   <span className="g-small g-muted">{t('Another family')}</span>
-                  <div className="flex min-w-0 flex-wrap gap-1.5">
+                  {/* One row that scrolls sideways, so the families never push the sheet down. */}
+                  <div className="g-wp-families" data-testid="wp-families">
                     {families.map((value) => (
                       <button key={value} type="button" className="g-chip g-chip-sm" aria-pressed={value === type} onClick={() => pickFamily(value)}>
                         {workoutTypeLabel(value) || value}
