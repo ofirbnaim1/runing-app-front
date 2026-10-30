@@ -13,7 +13,7 @@ import {
   countExpandedSteps,
   findMainTargetPace,
 } from '../components/planning/workout-structure';
-import { GlassCard, GlassLoadingState, PageHeader, Ring, StatTile, StatusChip, ToneBadge } from '../components/glass';
+import { GlassCard, GlassLoadingState, PageHeader, ReviewedMark, Ring, StatTile, StatusChip, ToneBadge } from '../components/glass';
 import { GarminDeliveryStatus } from '../components/planning/GarminDeliveryStatus';
 import { KeySessionBadge } from '../components/planning/KeySessionBadge';
 import { CustomizedBadge, TargetsRefreshedBadge, WorkoutCodeChip } from '../components/planning/WorkoutCodeChip';
@@ -310,6 +310,7 @@ export function ScheduledWorkoutDetails() {
             {enteredBy ? <span className="t-small g-sub">{enteredBy}</span> : null}
             <span className="flex flex-wrap items-center gap-2 empty:hidden" data-testid="scheduled-tags">
               {executionStatus ? <StatusChip status={executionStatus} /> : null}
+              {isAthlete && workout.coachReviewedAtUtc ? <ReviewedMark /> : null}
               {watchState ? <WatchStateChip state={watchState} /> : null}
               {isKeySession(workout) ? <KeySessionBadge /> : null}
               {!isAthlete && workout.isCustomized ? <CustomizedBadge /> : null}

@@ -521,6 +521,7 @@ export const coachHe: Dictionary = {
   "Suggest from last week": "הצעות מהשבוע שעבר",
   "Like last week ({count})": "כמו בשבוע שעבר ({count})",
   "Like last week": "כמו בשבוע שעבר",
+  "Last week: {name}": "בשבוע שעבר: {name}",
   "Like last week: {name}. Schedule for {athlete} on {day}": "כמו בשבוע שעבר: {name}. תזמון עבור {athlete} ב{day}",
   "Like last week. Click to schedule": "כמו בשבוע שעבר. לחיצה מתזמנת",
   "Schedule every dashed workout from last week": "תזמון כל האימונים המקווקווים מהשבוע שעבר",

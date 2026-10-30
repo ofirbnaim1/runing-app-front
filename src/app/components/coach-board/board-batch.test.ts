@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  columnKeys, groupCellsByDate, groupEchoes, lastWeekEchoes, mergeKeys, rectangleKeys, toggleCellKey,
+  columnKeys, groupCellsByDate, groupEchoes, lastWeekEchoes, lastWeekShadows, mergeKeys, rectangleKeys, toggleCellKey,
 } from './board-batch.ts';
 
 const days = ['2026-10-18', '2026-10-19', '2026-10-20', '2026-10-21'];
@@ -48,6 +48,23 @@ test('a free day this week echoes the Library workout of the same weekday last w
   });
   assert.deepEqual([...echoes.keys()], ['a|2026-10-20']);
   assert.deepEqual(echoes.get('a|2026-10-20'), { athleteId: 'a', date: '2026-10-20', templateId: 't1', name: 'Intervals' });
+});
+
+test("last week's key and Library sessions shadow the same weekday of the shown week, busy days and past days too", () => {
+  const shadows = lastWeekShadows({
+    lastWeek: [
+      assignment('a', '2026-10-13'), // Library → 10-20
+      assignment('a', '2026-10-13', { assignedWorkoutId: 'own', name: 'Fartlek', sourceTemplateId: null, isKeySession: true }), // key → 10-20
+      assignment('b', '2026-10-11'), // → 10-18, even if past
+      assignment('c', '2026-10-14', { sourceTemplateId: null }), // neither key nor Library
+      assignment('c', '2026-10-15', { origin: 'week_autofill' }),
+      assignment('c', '2026-10-16', { status: 'cancelled' }),
+      assignment('gone', '2026-10-13'),
+    ],
+    athleteIds: ids,
+  });
+  assert.deepEqual([...shadows.keys()], ['b|2026-10-18', 'a|2026-10-20']);
+  assert.deepEqual(shadows.get('a|2026-10-20')?.map((item) => item.name), ['Intervals', 'Fartlek']);
 });
 
 test('accepting all echoes groups them by workout and day', () => {

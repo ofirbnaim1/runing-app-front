@@ -29,4 +29,6 @@ export type UnifiedWorkoutCardPreview = {
   complianceScorePercent?: number | null;
   /** D2 compliance summary from the athlete workout list. */
   compliance?: ComplianceSummaryDto | null;
+  /** The coach marked this workout (or its run) reviewed. */
+  reviewed?: boolean;
 };

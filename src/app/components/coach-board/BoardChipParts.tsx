@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, CloudUpload } from 'lucide-react';
+import { AlertTriangle, Check, CloudUpload, History } from 'lucide-react';
 import type { AssignedWorkout } from '../../api/planning-contracts';
 import { t, tk } from '../../i18n/i18n.ts';
 import { DropdownMenuItem } from '../ui/dropdown-menu';
@@ -6,6 +6,7 @@ import { canToggleKeySession, getKeySessionMenuLabel, isKeySession } from '../pl
 import { availableBoardActions, type BoardMenuAction } from './board-actions';
 import { todayIsoDate } from '../planning/assignment-board';
 import { isAwaitingReview, isPendingId, type BoardChipTone } from './board-grid';
+import type { WeekShadow } from './board-batch';
 
 // Shared by the desktop chip and the phone day rows: tone colours, the action menu, the Garmin mark and the
 // "waiting for review" dot.
@@ -101,5 +102,25 @@ export function ReviewPendingMark({ assignment }: { assignment: AssignedWorkout 
       title={t('Waiting for review')}
       data-review-pending="true"
     />
+  );
+}
+
+/** Last week's key/Library sessions on this weekday, dashed and read-only: the week at a glance against the last one. */
+export function LastWeekShadows({ items }: { items: readonly WeekShadow[] | undefined }) {
+  if (!items || items.length === 0) return null;
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5" data-testid="board-last-week">
+      {items.map((item) => (
+        <span
+          key={item.id}
+          className="inline-flex min-w-0 items-center gap-1 rounded-g-sm border border-dashed border-g-hair-strong px-1.5 py-0.5 t-caption text-g-muted opacity-80"
+          title={t('Last week: {name}', { name: item.name })}
+          aria-label={t('Last week: {name}', { name: item.name })}
+        >
+          <History className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span className="truncate" dir="auto">{item.name}</span>
+        </span>
+      ))}
+    </div>
   );
 }

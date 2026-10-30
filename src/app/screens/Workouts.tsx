@@ -5,7 +5,7 @@ import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../ap
 import { fetchAthleteWorkouts, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { readExecutionStatus, type ExecutionStatus } from '../api/execution-status';
-import { GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, WorkoutRow } from '../components/glass';
+import { GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, ReviewedMark, WorkoutRow } from '../components/glass';
 import { WorkoutsFilterSheet, type WorkoutsFilterValue } from '../components/workouts/WorkoutsFilterSheet';
 import { WorkoutsTable, type WorkoutTableRow } from '../components/workouts/WorkoutsTable';
 import { formatAvgPace } from '../utils/paceMetrics';
@@ -90,6 +90,7 @@ function toCompletedCard(workout: WorkoutSummaryListItemDto): UnifiedWorkoutCard
     localDate: workout.localDate ?? null,
     startTimeUtc: workout.startTimeUtc ?? null,
     complianceScorePercent: scoreToPercent(workout.complianceScore),
+    reviewed: Boolean(workout.coachReviewedAtUtc),
   };
 }
 
@@ -115,6 +116,7 @@ function toUnifiedCard(workout: AthleteWorkoutListItemDto): UnifiedWorkoutCard {
     executionStatus: readExecutionStatus(workout),
     compliance: workout.compliance ?? null,
     complianceScorePercent: getComplianceScorePercent(workout.compliance),
+    reviewed: Boolean(workout.coachReviewedAtUtc),
   };
 }
 
@@ -139,6 +141,7 @@ export function mergeCompletedMetrics(
       localDate: completed.localDate ?? base.localDate ?? null,
       startTimeUtc: completed.startTimeUtc ?? null,
       complianceScorePercent: base.complianceScorePercent ?? scoreToPercent(completed.complianceScore),
+      reviewed: base.reviewed || Boolean(completed.coachReviewedAtUtc),
     }),
     toCompletedCard,
   );
@@ -567,9 +570,12 @@ export function Workouts({ embedded = false }: WorkoutsProps = {}) {
             <b>{workout.title || t('Run')}</b>
             {facts ? <span dir="auto">{facts}</span> : null}
           </span>
-          {selectMode && info.canCompare
-            ? <StatusNode kind={isSelected ? 'done' : 'planned'} label={isSelected ? t('Selected for compare') : t('Select for compare')} />
-            : <StatusNode kind={kind} label={nodeLabel(kind)} />}
+          <span className="flex shrink-0 items-center gap-2">
+            {workout.reviewed && !selectMode ? <ReviewedMark /> : null}
+            {selectMode && info.canCompare
+              ? <StatusNode kind={isSelected ? 'done' : 'planned'} label={isSelected ? t('Selected for compare') : t('Select for compare')} />
+              : <StatusNode kind={kind} label={nodeLabel(kind)} />}
+          </span>
         </button>
       </li>
     );
@@ -605,6 +611,7 @@ export function Workouts({ embedded = false }: WorkoutsProps = {}) {
       hrText: hr ? String(hr) : '',
       canOpen: info.canOpen,
       canCompare: info.canCompare,
+      reviewed: workout.reviewed,
     };
     return { row, card: workout, sortValues };
   });

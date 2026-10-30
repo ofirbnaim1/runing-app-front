@@ -100,6 +100,12 @@ function typeOfPrefix(prefix: string): WorkoutTypeValue | '' {
   return LEGACY_TYPE_PREFIXES[prefix] ?? '';
 }
 
+/** The type a code's prefix names (INTV·… → intervals, an older "INT · …" too); '' when it names none. */
+export function codeTypeOf(code: string | null | undefined): WorkoutTypeValue | '' {
+  const head = /^([A-Z]{2,4})\s*·/.exec((code ?? '').trim());
+  return head ? typeOfPrefix(head[1]) : '';
+}
+
 /** One size token: 2K, 1.5K, 400, 10m, 60s, 2mW (walk), 1mS (standing). */
 function readSize(token: string): string | null {
   const match = /^(\d+(?:\.\d+)?)(K|m|s)?(W|S)?$/.exec(token);

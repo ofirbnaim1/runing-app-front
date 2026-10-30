@@ -1,6 +1,6 @@
 import { Check, Flag } from 'lucide-react';
 import type { AssignedWorkout } from '../../api/planning-contracts';
-import { CardFooter, CardHeaderAction, StatusChip } from '../glass';
+import { CardFooter, CardHeaderAction, ReviewedMark, StatusChip } from '../glass';
 import { KeySessionBadge } from '../planning/KeySessionBadge';
 import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { buildWorkoutStructureSegments, condenseStructureSegments, findMainTargetPace, structureBarGap, type StructureSegmentKind } from '../planning/workout-structure';
@@ -97,6 +97,7 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
         {showChip ? (
           <div className="-mt-2.5 -mb-2 flex shrink-0 items-center gap-2 self-start">
             <StatusChip status={getEntryStatus(entry)} />
+            {entry.reviewed ? <ReviewedMark /> : null}
           </div>
         ) : null}
       </div>

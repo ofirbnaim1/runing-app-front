@@ -10,7 +10,7 @@ import { fetchWorkoutDetails } from '../api/runcompare';
 import { CompareWithPastLink } from '../components/compare/CompareWithPastLink';
 import { toApiError } from '../api/client';
 import { readExecutionStatus } from '../api/execution-status';
-import { GlassAvatar, GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, StatusBadge, ToneBadge } from '../components/glass';
+import { GlassAvatar, GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, ReviewedMark, StatusBadge, ToneBadge } from '../components/glass';
 import { WorkoutReviewLayout } from '../components/workouts/review/WorkoutReviewLayout';
 import { COACH_TODAY_ORIGIN } from '../navigation/backNavigation';
 import { PageBackNavigation } from '../components/PageBackNavigation';
@@ -94,7 +94,10 @@ export function WorkoutDetails() {
   const location = useLocation();
   const { athleteEmail: sessionAthleteEmail, authContext } = useSession();
   const routeState = location.state as { athleteEmail?: string | null; workoutTitle?: string | null; comparisonAvailable?: boolean; plannedWorkoutKey?: string | null; focusPlannedVsActual?: boolean; focusFeedback?: boolean } | null;
-  const athleteEmail = routeState?.athleteEmail?.trim() || sessionAthleteEmail;
+  // A push or a shared link opens a coach on /workout/<id>?athleteEmail=…, without the navigation state.
+  const queryAthleteEmail = new URLSearchParams(location.search).get('athleteEmail')?.trim() || '';
+  const coachViewEmail = routeState?.athleteEmail?.trim() || queryAthleteEmail;
+  const athleteEmail = coachViewEmail || sessionAthleteEmail;
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
   // Only the athlete who ran gives feedback (athletes only ever load their own runs); coaches read it.
   const canGiveFeedback = canEditFeedback(authContext?.role);
@@ -131,9 +134,9 @@ export function WorkoutDetails() {
 
   // A coach opening a run clears its "not seen" dot on the training day (idempotent, best-effort).
   useEffect(() => {
-    if (isAthlete || !athleteEmail || !id || !routeState?.athleteEmail) return;
+    if (isAthlete || !athleteEmail || !id || !coachViewEmail) return;
     markCoachWorkoutSeen({ athleteEmail, kind: 'activity', id }).catch(() => undefined);
-  }, [isAthlete, athleteEmail, id, routeState?.athleteEmail]);
+  }, [isAthlete, athleteEmail, id, coachViewEmail]);
 
   const comparisonMode = workout?.plannedVsActual.mode ?? 'actual_only';
   const isLegacyFallback = comparisonMode === 'legacy_fallback';
@@ -213,7 +216,7 @@ export function WorkoutDetails() {
 
   // The review page (approved 2026-10-19) replaces the planned-vs-actual layout for a planned run with steps.
   const reviewMode = comparisonMode === 'planned_vs_actual' && meaningfulStepGroups.length > 0 && Boolean(workout.activityId);
-  const canMarkReviewed = !isAthlete && reviewMode && Boolean(routeState?.athleteEmail || athleteEmail);
+  const canMarkReviewed = !isAthlete && reviewMode && Boolean(athleteEmail);
   const toggleReviewed = async (reviewed: boolean) => {
     if (reviewSaving) return;
     setReviewSaving(true);
@@ -228,9 +231,10 @@ export function WorkoutDetails() {
       setReviewSaving(false);
     }
   };
-  const reviewChip = !reviewMode ? null : isAthlete
-    ? (reviewedAt ? <ToneBadge tone="good" className="self-start"><CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />{t('Reviewed by the coach')}</ToneBadge> : null)
-    : <ToneBadge tone={reviewedAt ? 'good' : 'partial'} className="self-start">{reviewedAt ? t('Reviewed') : t('Waiting for review')}</ToneBadge>;
+  // The athlete sees the mark on any reviewed run; the coach's waiting/reviewed tag is for runs with a plan to review.
+  const reviewChip = isAthlete
+    ? (reviewedAt ? <ReviewedMark /> : null)
+    : !reviewMode ? null : <ToneBadge tone={reviewedAt ? 'good' : 'partial'} className="self-start">{reviewedAt ? t('Reviewed') : t('Waiting for review')}</ToneBadge>;
   // The athlete's "How did it feel?" and "Share" are links in the date row (approved 2026-10-19); the coach reads the feedback card.
   const feedbackSlot = canGiveFeedback ? null : <AthleteFeedbackReadOnlyCard feedback={workout.athleteFeedback} />;
   // Spaced, not dot-separated: when the pair wraps to its own line no separator is left hanging at a line end.

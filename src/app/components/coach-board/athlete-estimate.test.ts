@@ -59,6 +59,8 @@ test('an interval session: totals, warm-up / main / cool-down and the pace of th
   assert.equal(estimate.parts.main?.meters, 8250);
   assert.equal(estimate.parts.main?.seconds, 2280);
   assert.equal(estimate.parts.main?.avgPace, 244);
+  // The work alone: 5 × 1500 m, the walks left out.
+  assert.equal(estimate.parts.main?.workMeters, 7500);
   assert.equal(estimate.parts.cooldown?.seconds, 650);
   assert.equal(estimate.meters, 2769 + 8250 + 2000);
   assert.equal(estimate.seconds, 900 + 2280 + 650);

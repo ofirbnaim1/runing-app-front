@@ -1,4 +1,4 @@
-import { useEffect, type Ref } from 'react';
+import { useEffect, useRef, type Ref } from 'react';
 import { Link } from 'react-router';
 import { GlassAvatar } from '../glass/GlassAvatar';
 import { usePageTitle } from './pageTitle';
@@ -23,13 +23,32 @@ export type CoachTopBarProps = {
 export function CoachTopBar({ name, email = '', profileImageUrl = '', fallbackTitle, actionsRef }: CoachTopBarProps) {
   const title = usePageTitle();
 
+  const barRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
-    document.documentElement.dataset.coachBar = 'true';
-    return () => { delete document.documentElement.dataset.coachBar; };
+    const root = document.documentElement;
+    root.dataset.coachBar = 'true';
+    // Phones: what sticks under this bar (the activity anchor bar, table headers) sits at its real height, not
+    // the 48px of the athlete title bar; otherwise the two sticky glass bars overlap and shake while scrolling.
+    const bar = barRef.current;
+    const measure = () => {
+      if (bar && window.innerWidth < 1024) root.style.setProperty('--g-shell-bar-h', `${bar.offsetHeight}px`);
+      else root.style.removeProperty('--g-shell-bar-h');
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'function' && bar ? new ResizeObserver(measure) : null;
+    if (bar) observer?.observe(bar);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+      root.style.removeProperty('--g-shell-bar-h');
+      delete root.dataset.coachBar;
+    };
   }, []);
 
   return (
-    <header className="g-topbar flex" data-glass="topbar" data-variant="coach">
+    <header ref={barRef} className="g-topbar flex" data-glass="topbar" data-variant="coach">
       <div className="min-w-0 flex-1">
         <FitOneLine className="g-topbar-title" data-testid="coach-topbar-title">{title || fallbackTitle}</FitOneLine>
       </div>

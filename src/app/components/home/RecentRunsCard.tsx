@@ -3,7 +3,7 @@ import { readExecutionStatus } from '../../api/execution-status';
 import { formatDistanceValue } from '../../utils/formatters';
 import { formatAvgPace } from '../../utils/paceMetrics';
 import { Link } from 'react-router';
-import { CardChevron, GlassCard, WorkoutRow } from '../glass';
+import { CardChevron, GlassCard, ReviewedMark, StatusChip, WorkoutRow } from '../glass';
 import { cn } from '../ui/utils';
 import { t } from '../../i18n/i18n.ts';
 
@@ -45,6 +45,7 @@ export function RecentRunsCard({ runs, onOpen, formatDay, isUnread, className }:
                       {formatDay(run)}
                     </>
                   )}
+                  chip={run.coachReviewedAtUtc ? <span className="flex shrink-0 items-center gap-2"><StatusChip status={status} /><ReviewedMark /></span> : undefined}
                   onClick={() => onOpen(run)}
                 />
               </li>
