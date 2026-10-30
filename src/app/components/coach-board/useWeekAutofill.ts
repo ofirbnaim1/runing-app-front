@@ -37,7 +37,7 @@ import {
   type SuggestionEdit,
 } from './week-autofill.ts';
 import { computeWeekProposal, editQualityLock, type ProposalTemplate } from './week-proposal.ts';
-import { catalogCandidates, isCatalogPick, runwalkCandidates, sharpenerCandidates } from './week-proposal-catalog.ts';
+import { catalogCandidates, isCatalogPick, longFinishCandidates, runwalkCandidates, sharpenerCandidates } from './week-proposal-catalog.ts';
 import { typeFolderId } from './assign-families';
 import { toPlanSteps } from '../planning/workout-builder-state';
 
@@ -525,7 +525,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
       let pickFailed = false;
       if (included.length > 0) {
         // Quality picks are Library workouts: each is assigned from its template (sent like any board assign).
-        const isPick = (item: AutofillSuggestion) => item.kind === 'quality' && Boolean(item.templateId);
+        const isPick = (item: AutofillSuggestion) => (item.kind === 'quality' || item.kind === 'long') && Boolean(item.templateId);
         const apply = included
           .map((item) => ({ athleteId: item.athleteId, runs: [...item.suggestions.filter((run) => !isPick(run)).map(toApplyRun), ...raceRuns(item)] }))
           .filter((item) => item.runs.length > 0);
@@ -550,7 +550,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
         const saving = new Map<string, Promise<WorkoutTemplate>>();
         const templateOf = (templateId: string): Promise<string> => {
           if (!isCatalogPick(templateId)) return Promise.resolve(templateId);
-          const candidate = [...catalogCandidates(), ...sharpenerCandidates(), ...runwalkCandidates()].find((item) => item.templateId === templateId);
+          const candidate = [...catalogCandidates(), ...sharpenerCandidates(), ...runwalkCandidates(), ...longFinishCandidates()].find((item) => item.templateId === templateId);
           if (!candidate) return Promise.reject(new Error(templateId));
           const known = saving.get(templateId) ?? createWorkoutTemplate({
             ...owner,

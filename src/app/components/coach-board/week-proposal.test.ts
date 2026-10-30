@@ -18,7 +18,11 @@ import {
   isRunwalkAthlete,
   runwalkPick,
   templateLevel,
-  typeCapKm,
+  typeCapSeconds,
+  typeOrder,
+  learnedCapFactor,
+  weeklyMinutes,
+  isGoalRace,
   painEffect,
   readableHistory,
   toProposalTemplates,
@@ -284,16 +288,17 @@ test('moving a quality session keeps its workout on the new day', () => {
   assert.equal(moved.templateId, pick.templateId);
 });
 
-test('levels come from the numbers: the workout from Daniels volume, the athlete from recent km', () => {
-  assert.equal(templateLevel(template('i1', 'intervals', 3000)), 'beginner');
-  assert.equal(templateLevel(template('i2', 'intervals', 5000)), 'intermediate');
-  assert.equal(templateLevel(template('i3', 'intervals', 8000)), 'advanced');
+test('levels come from the numbers: the workout from Daniels work time, the athlete from recent km', () => {
+  // Work time: the test workouts run at 5:00/km; I is 35m of work at most.
+  assert.equal(templateLevel(template('i1', 'intervals', 2000)), 'beginner');
+  assert.equal(templateLevel(template('i2', 'intervals', 4000)), 'intermediate');
+  assert.equal(templateLevel(template('i3', 'intervals', 6000)), 'advanced');
   assert.equal(templateLevel(template('t1', 'threshold', 8000)), 'intermediate');
   assert.deepEqual([athleteLevel(null), athleteLevel(20), athleteLevel(30), athleteLevel(60)], ['beginner', 'beginner', 'intermediate', 'advanced']);
-  const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 5000), template('i4', 'intervals', 8000), template('i5', 'intervals', 9500)];
+  const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 4500), template('i4', 'intervals', 6000), template('i5', 'intervals', 6900)];
   // First time: the athlete's level starts at its first step.
   assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: [], lighter: false, level: 'beginner' })?.templateId, 'i1');
-  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: [], lighter: false, level: 'intermediate' })?.templateId, 'i3');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: [], lighter: false, level: 'intermediate' })?.templateId, 'i2');
   assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: [], lighter: false, level: 'advanced' })?.templateId, 'i4');
   // A beginner climbs into intermediate, not straight to advanced.
   const done = (id: string) => [{ date: day(-5), code: id, workoutType: 'intervals', sourceTemplateId: id, executed: true, score: 95 }];
@@ -338,15 +343,61 @@ test('the Library tags a quality workout with the level the proposal gives it, a
   assert.equal(workoutLevel('easy', steps, {}), null);
 });
 
-test('caps follow Daniels: the smaller of the fixed cap and a share of the weekly km', () => {
-  assert.equal(typeCapKm('intervals', 87), 6.96);
-  assert.equal(typeCapKm('intervals', 150), 10);
-  assert.equal(typeCapKm('repetitions', 40), 2);
-  assert.equal(typeCapKm('threshold', 87), 8.7);
-  assert.equal(typeCapKm('intervals', null), 10);
-  // 87 km a week: 5.3 km of I work is three quarters of the cap.
-  assert.equal(templateLevel(template('i', 'intervals', 5300), 87), 'advanced');
-  assert.equal(templateLevel(template('i', 'intervals', 5300)), 'intermediate');
+test('caps follow Daniels in work time: the smaller of the fixed cap and a share of the weekly running time', () => {
+  assert.equal(weeklyMinutes(50, 300), 250);
+  assert.equal(weeklyMinutes(30), 180);
+  assert.equal(weeklyMinutes(null), null);
+  assert.equal(typeCapSeconds('intervals', { weeklyMinutes: 300 }), 1440);
+  assert.equal(typeCapSeconds('intervals', { weeklyMinutes: 500 }), 2100);
+  assert.equal(typeCapSeconds('repetitions', { weeklyMinutes: 240 }), 720);
+  assert.equal(typeCapSeconds('threshold', { weeklyMinutes: 300 }), 1800);
+  assert.equal(typeCapSeconds('intervals'), 2100);
+  assert.equal(typeCapSeconds('intervals', { weeklyMinutes: 300, factor: 1.3 }), 1872);
+  // 300 minutes a week: 18m of I work is three quarters of the cap.
+  assert.equal(templateLevel(template('i', 'intervals', 3600), { weeklyMinutes: 300 }), 'advanced');
+  assert.equal(templateLevel(template('i', 'intervals', 3600)), 'intermediate');
+  // Amit: 7 km of tempo at 5:03 is 35m of work, at 30 km a week (6:30) still within a high step, not off the scale.
+  const tempo = { ...template('t7', 'tempo', 7000), mainSeconds: 7 * 303 };
+  assert.equal(Math.round(typeCapSeconds('tempo', { weeklyMinutes: weeklyMinutes(30, 390), factor: 1.3 }) / 60), 25);
+  assert.equal(templateLevel(tempo, { weeklyMinutes: weeklyMinutes(30, 390), factor: 1.3 }), 'advanced');
+});
+
+test('the cap factor is learned from the coach\'s own sessions: the median against Daniels, ×1.3 under 2 of them', () => {
+  const minutes = weeklyMinutes(30, 390);
+  const tempo = { ...template('t7', 'tempo', 7000), mainSeconds: 7 * 303 };
+  const intervals = { ...template('i5', 'intervals', 5000), mainSeconds: 5 * 270 };
+  const session = (id: string, type: string, daysAgo: number) => ({ date: day(-daysAgo), code: id, workoutType: type, sourceTemplateId: id, executed: true, score: 90 });
+  assert.deepEqual(learnedCapFactor([], [tempo], minutes), { factor: 1.3, sessions: 0 });
+  assert.deepEqual(learnedCapFactor([session('t7', 'tempo', 9)], [tempo], minutes), { factor: 1.3, sessions: 1 });
+  // Tempo 35m against 19.5m (×1.81) and intervals 22.5m against 15.6m (×1.44): the median ×1.63.
+  assert.deepEqual(learnedCapFactor([session('t7', 'tempo', 9), session('i5', 'intervals', 4)], [tempo, intervals], minutes), { factor: 1.63, sessions: 2 });
+  // Never above ×2 or below ×0.8.
+  const huge = { ...template('t9', 'tempo', 12000), mainSeconds: 3600 };
+  assert.equal(learnedCapFactor([session('t9', 'tempo', 9), session('t9', 'tempo', 2)], [huge], minutes).factor, 2);
+  const tiny = { ...template('t1', 'tempo', 1000), mainSeconds: 300 };
+  assert.equal(learnedCapFactor([session('t1', 'tempo', 9), session('t1', 'tempo', 2)], [tiny], minutes).factor, 0.8);
+});
+
+test('a tempo with under 1 km of work is not proposed (saved with the wrong main step)', () => {
+  const step = (type: string, value: number, unit: string, notes: string) => ({ stepKey: `${type}${value}`, stepType: type, advancementType: 'automatic', durationKind: 'distance', durationValue: value, durationUnit: unit, plannedNotes: notes, repeatCount: null, children: [] });
+  const shape = (main: ReturnType<typeof step>) => [step('warmup', 2, 'km', 'vdot_easy'), main, step('cooldown', 2, 'km', 'vdot_easy')];
+  const pool = toProposalTemplates([
+    { templateId: 'broken', name: 'TMPO·200@5K', workoutType: 'tempo', steps: shape(step('run', 200, 'meters', 'vdot_5k')) },
+    { templateId: 'fine', name: 'TMPO·5K@T', workoutType: 'tempo', steps: shape(step('run', 5, 'km', 'vdot_threshold')) },
+    { templateId: 'strides', name: 'INT·200', workoutType: 'intervals', steps: shape(step('run', 200, 'meters', 'vdot_5k')) },
+  ], {});
+  assert.deepEqual(pool.map((item) => item.templateId), ['fine', 'strides']);
+});
+
+test('the long run mostly finishes faster: one with the last km at M, not in a lighter week', () => {
+  const finish = (km: number): ProposalTemplate => ({ ...template(`lng-${km}`, 'long', Math.round(km * 0.25) * 1000, km), code: `LONG · ${km}K`, longFinish: 'M' });
+  const templates = [...LIBRARY, ...Array.from({ length: 25 }, (_, index) => finish(8 + index))];
+  const long = (mode?: 'light') => computeWeekProposal({ athlete: athlete(), assignments: [], weekStart: WEEK, today: WEEK, templates, mode })
+    .suggestions.find((item) => item.kind === 'long')!;
+  const normal = long();
+  assert.equal(normal.templateId, `lng-${Math.round(normal.km)}`);
+  assert.match(normal.why ?? '', /סיום מהיר/);
+  assert.equal(long('light').templateId ?? null, null);
 });
 
 test('the work leaves the recoveries out: 8×(2m@I/2m) is 16 minutes at I', () => {
@@ -366,10 +417,51 @@ test('the work leaves the recoveries out: 8×(2m@I/2m) is 16 minutes at I', () =
 test('a step up never goes above the cap for the type', () => {
   const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 4500)];
   const done = (id: string) => [{ date: day(-5), code: id, workoutType: 'intervals', sourceTemplateId: id, executed: true, score: 98 }];
-  // 50 km a week: the I cap is 4 km, so i3 (4.5 km) is out of reach.
-  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i2'), lighter: false, level: 'advanced', weeklyKm: 50 })?.templateId, 'i2');
+  // 40 km a week (240m at 6:00): the I cap is 19.2m of work, so i3 (22.5m) is out of reach.
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i2'), lighter: false, level: 'advanced', weeklyKm: 40 })?.templateId, 'i2');
   assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i2'), lighter: false, level: 'advanced', weeklyKm: 80 })?.templateId, 'i3');
-  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: [], lighter: false, level: 'advanced', weeklyKm: 50 })?.templateId, 'i2');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: [], lighter: false, level: 'advanced', weeklyKm: 40 })?.templateId, 'i2');
+  // The factor ×1.3 lifts it to 25m: i3 is in reach.
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i2'), lighter: false, level: 'advanced', cap: { weeklyMinutes: 240, factor: 1.3 } })?.templateId, 'i3');
+});
+
+test('a C race is run through: no phases from it, and in its week it takes one quality session\'s place', () => {
+  const cRace = { ...race(1, 10), priority: 'C' };
+  assert.equal(isGoalRace(cRace), false);
+  assert.equal(isGoalRace(race(1, 10)), true);
+  assert.equal(proposalPhase(history({ nextRace: cRace })), 'maintenance');
+  const quality = (result: ReturnType<typeof propose>) => result.suggestions.filter((item) => item.kind === 'quality').length;
+  assert.equal(quality(propose()), 2);
+  const withRace = propose({ athlete: { blockedDates: [{ date: day(3), reason: 'race', racePriority: 'C' }] as WeekAutofillAthleteContext['blockedDates'], history: history({ nextRace: { ...race(0, 10), date: day(3), priority: 'C' } }) } });
+  assert.equal(quality(withRace), 1);
+  assert.match(withRace.proposal!.notes.join(' '), /מירוץ C השבוע/);
+});
+
+test('the base phase holds two quality sessions from 60 km a week', () => {
+  const quality = (weeks: number[]) => propose({ athlete: { targetKm: 120, history: history({ recentWeeksKm: weeks, nextRace: race(14) }) } })
+    .suggestions.filter((item) => item.kind === 'quality').length;
+  assert.equal(quality([50, 52, 48]), 1);
+  assert.equal(quality([62, 64, 60]), 2);
+});
+
+test('types follow the goal race; a type done last week goes after the others', () => {
+  const tempo = { date: day(-3), code: 'x', workoutType: 'tempo', sourceTemplateId: null, executed: true, score: 90 };
+  assert.deepEqual(typeOrder(['tempo', 'progression', 'intervals'], [], WEEK), ['tempo', 'progression', 'intervals']);
+  assert.deepEqual(typeOrder(['tempo', 'progression', 'intervals'], [tempo], WEEK), ['progression', 'intervals', 'tempo']);
+  // Two weeks ago does not count.
+  assert.deepEqual(typeOrder(['tempo', 'intervals'], [{ ...tempo, date: day(-10) }], WEEK), ['tempo', 'intervals']);
+});
+
+test('in the specific phase the ladder keeps to the goal race pace when it has 2+ workouts at it', () => {
+  const ladder = [
+    { ...template('t-t', 'tempo', 3000), code: 'TMPO · 3K@T' },
+    { ...template('t-hm1', 'tempo', 5000), code: 'TMPO · 5K@HM' },
+    { ...template('t-hm2', 'tempo', 8000), code: 'TMPO · 8K@HM' },
+  ];
+  const at = (racePace?: string) => pickOnLadder({ templates: ladder, workoutType: 'tempo', recent: [], lighter: false, level: 'beginner', racePace })?.templateId;
+  assert.equal(at('HM'), 't-hm1');
+  assert.equal(at('10K'), 't-t');
+  assert.equal(at(), 't-t');
 });
 
 const feedback = (date: string, pain = false, painLevel: number | null = null, painRegions: string[] = []) => ({ date, rpe: 5, pain, painLevel, painRegions });

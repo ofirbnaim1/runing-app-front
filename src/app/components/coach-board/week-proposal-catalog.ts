@@ -1,5 +1,5 @@
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
-import { a, catalogCell, formMatrix, tokenNumber, withDefaults, type CatalogAnchor, type CatalogCell } from '../planning/workout-catalog.ts';
+import { a, catalogCell, d, formMatrix, tokenNumber, withDefaults, type CatalogAnchor, type CatalogCell } from '../planning/workout-catalog.ts';
 import { catalogForm, formsOfType } from '../planning/workout-catalog-forms.ts';
 import { SHARPENER_FORM_ID } from '../planning/workout-catalog-quality.ts';
 import { normalizeWorkoutType, type OfferedWorkoutType } from '../planning/workout-code.ts';
@@ -90,6 +90,47 @@ export function runwalkCandidates(): Array<CatalogCandidate & { runwalkStep: num
   return runwalk;
 }
 
+/** The long run with a faster finish (decision 4): its share at M (marathon or no race) or at HM (half and shorter). */
+const LONG_FINISH_SHARE: Record<'M' | 'HM', number> = { M: 0.25, HM: 0.15 };
+const LONG_FINISH_KM = { min: 8, max: 32 };
+
+type LongFinishCandidate = CatalogCandidate & { longFinish: 'M' | 'HM'; km: number; finishKm: number };
+let longFinishes: LongFinishCandidate[] | null = null;
+
+/** One long run with a faster finish per whole km and pace, the finish in whole km (2 at least). */
+export function longFinishCandidates(): LongFinishCandidate[] {
+  if (longFinishes) return longFinishes;
+  const list: LongFinishCandidate[] = [];
+  (['M', 'HM'] as const).forEach((anchor) => {
+    const form = catalogForm(`lng-finish-${anchor.toLowerCase()}`);
+    if (!form) return;
+    for (let km = LONG_FINISH_KM.min; km <= LONG_FINISH_KM.max; km += 1) {
+      const finishKm = Math.max(2, Math.round(km * LONG_FINISH_SHARE[anchor]));
+      const cell = catalogCell(form, { distance: d(km * 1000), finish: d(finishKm * 1000) });
+      if (cell.cap) continue;
+      list.push({ templateId: `${CATALOG_PICK_PREFIX}${cell.key}`, name: cell.code, code: cell.code, workoutType: 'long', steps: cell.steps, longFinish: anchor, km, finishKm });
+    }
+  });
+  longFinishes = list;
+  return list;
+}
+
+/** The long runs with a faster finish as the proposal reads them (a Library workout with the same code stands in). */
+export function proposalLongFinishes(library: ReadonlyArray<{ templateId: string; code?: string | null; workoutType?: string | null }> = []): ProposalTemplate[] {
+  const byCode = new Map(library
+    .filter((item) => normalizeWorkoutType(item.workoutType ?? '') === 'long' && (item.code ?? '').trim())
+    .map((item) => [item.code!.trim(), item.templateId]));
+  return longFinishCandidates().map((item) => ({
+    templateId: byCode.get(item.code.trim()) ?? item.templateId,
+    name: item.name,
+    code: item.code,
+    workoutType: 'long',
+    km: item.km,
+    mainVolume: item.finishKm * 1000,
+    longFinish: item.longFinish,
+  }));
+}
+
 /**
  * The race-week sharpeners for the pool: a Library workout with the same code stands in for the catalog one, so
  * approving it again does not save a copy. Marked, so the regular ladders never climb them.
@@ -155,5 +196,5 @@ export function proposalPool(
   const ladder = runwalkCandidates();
   const steps = new Map(ladder.map((item) => [item.templateId, item.runwalkStep]));
   const pool = withSharpeners(withCatalog(own, toProposalTemplates(catalogCandidates(), pace)), toProposalTemplates(race, pace), anchors);
-  return withRunwalk(pool, toProposalTemplates(ladder, pace), steps);
+  return [...withRunwalk(pool, toProposalTemplates(ladder, pace), steps), ...proposalLongFinishes(library)];
 }

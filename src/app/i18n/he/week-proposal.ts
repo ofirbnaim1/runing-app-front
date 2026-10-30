@@ -93,5 +93,8 @@ export const weekProposalHe: Dictionary = {
   'a light week, as you chose': 'שבוע קל, לפי הבחירה שלך',
   'a lighter week after 3 building weeks': 'שבוע הורדה אחרי 3 שבועות עלייה',
   'taper before the race': 'טייפר לפני המירוץ',
-  'Same step: at the cap for this type ({km} km of work)': 'אותה מדרגה: בתקרה לסוג הזה ({km} ק"מ עבודה)',
+  'Same step: at the cap for this type ({minutes}m of work)': 'אותה מדרגה: בתקרה לסוג הזה ({minutes}m עבודה)',
+  "A C race this week: it takes one quality session's place": 'מירוץ C השבוע: הוא במקום אימון איכות אחד',
+  'Long run with a faster finish: the last {km} km at {pace}': 'ארוכה עם סיום מהיר: {km} הק"מ האחרונים בקצב {pace}',
+  '{phase}: {race} is a C race, run through without a taper': '{phase}: {race} הוא מירוץ C, בלי טייפר',
 };
