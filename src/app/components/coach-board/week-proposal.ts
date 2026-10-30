@@ -70,6 +70,20 @@ const RACE_CLEAR_DAYS = 3;
 const SHARPENER_DAYS = [3, 4, 2];
 /** Under this average a week holds one quality session at most. */
 const ONE_QUALITY_UNDER_KM = 25;
+/** No runs to read (a new athlete): a first week of at most 25 km, easy runs of up to 60 minutes, a long one of 90. */
+export const NO_HISTORY_MAX_KM = 25;
+const NO_HISTORY_EASY_MINUTES = 60;
+const NO_HISTORY_LONG_MINUTES = 90;
+/** Without a known easy pace, the minutes are read at 6:00/km. */
+const NO_HISTORY_PACE_SECONDS = 360;
+
+export function noHistoryRunCaps(easySlowPaceSeconds: number | null | undefined): { easyKm: number; longKm: number } {
+  const pace = easySlowPaceSeconds && easySlowPaceSeconds > 0 ? easySlowPaceSeconds : NO_HISTORY_PACE_SECONDS;
+  return {
+    easyKm: Math.max(MIN_RUN_KM, Math.floor((NO_HISTORY_EASY_MINUTES * 60) / pace)),
+    longKm: Math.max(MIN_RUN_KM, Math.floor((NO_HISTORY_LONG_MINUTES * 60) / pace)),
+  };
+}
 const LADDER_UP_SCORE = 90;
 const LADDER_SAME_SCORE = 70;
 
@@ -721,6 +735,12 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   else if (pain) notes.push(t('Mild {pain}, pain-free runs since: no change', { pain: painText(pain.report) }));
   const noRuns = !history || (average(history.recentWeeksKm) == null && history.lastLongKm == null);
   if (noRuns) review.push(t('No runs in the last 3 weeks'));
+  // Nothing to grow from: a careful first week, never the coach's full target split over two days.
+  if (noRuns && volume.km != null && volume.km > NO_HISTORY_MAX_KM) {
+    notes.push(t('No runs to read: a first week of {km} km instead of {target} km', { km: NO_HISTORY_MAX_KM, target: volume.km }));
+    volume.km = NO_HISTORY_MAX_KM;
+  }
+  const runCaps = noRuns ? noHistoryRunCaps(athlete.easyTarget.easySlowPaceSeconds) : undefined;
 
   const plain = computeWeekAutofill(input);
   if (volume.km == null) {
@@ -849,6 +869,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     athlete: { ...athlete, targetKm: volume.km },
     assignments: [...assignments, ...asAssignments],
     longKm,
+    runCaps,
   });
   // Most weeks the long run finishes faster (progression): not in a lighter week, the taper or the race week.
   const finishPace = history?.nextRace && isGoalRace(history.nextRace) && raceClass(history.nextRace.distanceKm) !== 'marathon' ? 'HM' : 'M';

@@ -90,6 +90,7 @@ export const weekProposalHe: Dictionary = {
   'Mild {pain}, pain-free runs since: no change': '{pain}, כאב קל ואחריו ריצות בלי כאב: בלי שינוי',
   'one step down: {cause}': 'מדרגה אחת למטה: {cause}',
   'no runs in the last 3 weeks': 'אין ריצות ב-3 השבועות האחרונים',
+  'No runs to read: a first week of {km} km instead of {target} km': 'אין ריצות לקרוא מהן: שבוע ראשון של {km} ק"מ במקום {target} ק"מ',
   'a light week, as you chose': 'שבוע קל, לפי הבחירה שלך',
   'a lighter week after 3 building weeks': 'שבוע הורדה אחרי 3 שבועות עלייה',
   'taper before the race': 'טייפר לפני המירוץ',

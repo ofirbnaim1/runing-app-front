@@ -274,6 +274,11 @@ export type AutofillInput = {
   rejectedDates?: readonly string[];
   /** Week proposal: the long run's km (clamped to its cap); default = 26% of the target. */
   longKm?: number;
+  /**
+   * Week proposal for an athlete with no runs: each run at most these km, and what does not fit stays out
+   * (never piled onto the free days).
+   */
+  runCaps?: { easyKm: number; longKm: number };
 };
 
 /** Free days of the week for new runs (R2): not past, not rest, not blocked, nothing live planned. */
@@ -391,6 +396,7 @@ export function computeWeekAutofill(input: AutofillInput): AutofillResult {
       ]),
       longPresent: kept.some(isLongAssignment) || locked.some((run) => run.kind === 'long'),
       longKm: input.longKm,
+      runCaps: input.runCaps,
       today,
       weekStart,
       warn,
@@ -492,14 +498,15 @@ type GenerateInput = {
   athleteRest: Set<number>;
   blocked: Set<string>;
   longKm?: number;
+  runCaps?: { easyKm: number; longKm: number };
 };
 
 function generate(input: GenerateInput): AutofillSuggestion[] {
   const { targetKm, freeDates, athlete, target, qualityDates, warn } = input;
   const total = Math.round(input.gap);
   if (total < MIN_RUN_KM) return [];
-  const capKm = Math.max(MIN_RUN_KM, Math.round(EASY_RUN_CAP_SHARE * targetKm));
-  const doubles = targetKm >= DOUBLES_MIN_TARGET_KM;
+  const capKm = Math.min(Math.max(MIN_RUN_KM, Math.round(EASY_RUN_CAP_SHARE * targetKm)), input.runCaps?.easyKm ?? Infinity);
+  const doubles = targetKm >= DOUBLES_MIN_TARGET_KM && !input.runCaps;
   const out: AutofillSuggestion[] = [];
 
   // R3: one long run, when the week has none.
@@ -507,7 +514,7 @@ function generate(input: GenerateInput): AutofillSuggestion[] {
   let days = [...freeDates];
   let longDate: string | null = null;
   let longKm = 0;
-  const longCap = longRunCapKm(athlete.easyTarget.easySlowPaceSeconds);
+  const longCap = Math.min(longRunCapKm(athlete.easyTarget.easySlowPaceSeconds), input.runCaps?.longKm ?? Infinity);
   if (!input.longPresent) {
     const preferred = athlete.longRunDay === 5 ? 5 : 6;
     const other = preferred === 6 ? 5 : 6;
@@ -581,7 +588,7 @@ function generate(input: GenerateInput): AutofillSuggestion[] {
     longKm += add;
     leftover -= add;
   }
-  if (leftover > 0) {
+  if (leftover > 0 && !input.runCaps) {
     warn('cannot_place');
     const dates = Array.from(placed.keys()).sort();
     if (dates.length > 0) {
