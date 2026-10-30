@@ -7,6 +7,7 @@ const logins = [
   { who: 'maya', ...athlete('maya') },
   { who: 'itay', ...athlete('itay') },
   { who: 'long', ...athlete('long') },
+  { who: 'chain', ...athlete('chain') },
 ];
 
 for (const login of logins) {
