@@ -12,6 +12,7 @@ export const assignFlowHe: Dictionary = {
     one: '{name} שובץ לספורטאי אחד · ממתין לשליחה ל־Garmin',
     other: '{name} שובץ ל־{count} ספורטאים · ממתין לשליחה ל־Garmin',
   },
+  '{name} is scheduled for {count} athletes': { one: '{name} שובץ לספורטאי אחד', other: '{name} שובץ ל־{count} ספורטאים' },
   'Could not cancel: {message}': 'הביטול נכשל: {message}',
   'Could not send to Garmin: {message}': 'השליחה ל־Garmin נכשלה: {message}',
   '{sent} sent to Garmin, {failed} failed': '{sent} נשלחו ל־Garmin, {failed} נכשלו',

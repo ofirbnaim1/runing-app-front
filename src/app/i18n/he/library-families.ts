@@ -593,6 +593,7 @@ export const libraryFamiliesHe: Dictionary = {
     one: "{name} נוסף ללוח לספורטאי אחד · ממתין לשליחה ל־Garmin",
     other: "{name} נוסף ללוח ל־{count} ספורטאים · ממתין לשליחה ל־Garmin",
   },
+  "{name} placed on the board for {count} athletes": { one: "{name} נוסף ללוח לספורטאי אחד", other: "{name} נוסף ללוח ל־{count} ספורטאים" },
   "Families": "משפחות",
   "Library view": "תצוגת הספרייה",
   "Assign to athletes": "שבץ לספורטאים",
