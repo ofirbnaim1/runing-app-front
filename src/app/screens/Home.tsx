@@ -183,6 +183,15 @@ export function Home() {
     () => buildTodayOverview({ workouts: athleteWorkouts, runs: recentRuns ?? [], todayKey, today: dashboard?.today }),
     [athleteWorkouts, recentRuns, todayKey, dashboard?.today],
   );
+  // Today's result shows "נבדק" once the coach reviewed every run of the day (or its done workout).
+  const todayReviewed = useMemo(() => {
+    const reviewedRuns = new Set([
+      ...athleteWorkouts.filter((item) => item.activityId && item.coachReviewedAtUtc).map((item) => item.activityId),
+      ...(recentRuns ?? []).filter((run) => run.coachReviewedAtUtc).map((run) => run.activityId),
+    ]);
+    if (todayOverview.runs.length > 0) return todayOverview.runs.every((run) => reviewedRuns.has(run.activityId));
+    return todayOverview.plans.some((item) => item.state === 'done' && Boolean(item.workout.coachReviewedAtUtc));
+  }, [athleteWorkouts, recentRuns, todayOverview]);
   // The open workout of the day; once it is run, the done one (its wave is drawn "played").
   const todayAssignedWorkoutId = (todayOverview.plans.find((item) => item.state !== 'done') ?? todayOverview.plans.find((item) => item.state === 'done'))?.workout.assignedWorkoutId ?? null;
 
@@ -411,6 +420,7 @@ export function Home() {
             onOpenWorkout={handleOpenWorkout}
             onOpenResult={handleOpenTodayResult}
             canOpenWorkout={Boolean(athleteEmail)}
+            reviewed={todayReviewed}
             feedbackActivityId={feedbackInTodayCard ? feedbackPromptRun?.activityId : null}
             onRate={(activityId) => {
               const run = dashboard.recentWorkouts.find((item) => item.activityId === activityId);

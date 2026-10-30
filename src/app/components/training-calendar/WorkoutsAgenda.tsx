@@ -5,6 +5,7 @@ import { t } from '../../i18n/i18n.ts';
 import { formatWeekRange, type WeekDay, type WeekEntry } from '../../utils/athleteWeek.ts';
 import { EMPTY_METRIC, formatDuration, formatPace, formatPaceText } from '../../utils/formatters';
 import { awayEventsOn } from '../calendar-events/calendar-events';
+import { ReviewedMark } from '../glass';
 import { AwayDayRow } from './AwayDayRow';
 import { formatDayHeading } from './CalendarDayPanel';
 import { getMonthLabel } from './calendar-utils';
@@ -101,7 +102,7 @@ function AgendaDay({ day, active, away, onOpen, onOpenRun, onOpenAway }: {
   );
 }
 
-function AgendaEntry({ entry, onOpen }: { entry: WeekEntry; onOpen: (entry: WeekEntry) => void }) {
+export function AgendaEntry({ entry, onOpen }: { entry: WeekEntry; onOpen: (entry: WeekEntry) => void }) {
   return (
     <button
       type="button"
@@ -109,6 +110,7 @@ function AgendaEntry({ entry, onOpen }: { entry: WeekEntry; onOpen: (entry: Week
       style={kindStyle(getDayKind(entry))}
       data-done={entry.actual ? 'true' : undefined}
       data-state={entry.state}
+      data-reviewed={entry.reviewed ? 'true' : undefined}
       data-testid="agenda-row"
       onClick={() => onOpen(entry)}
     >
@@ -117,6 +119,7 @@ function AgendaEntry({ entry, onOpen }: { entry: WeekEntry; onOpen: (entry: Week
         <b>{getEntryTitle(entry)}</b>
         <AgendaFacts entry={entry} />
       </span>
+      {entry.reviewed ? <ReviewedMark className="self-center" /> : null}
     </button>
   );
 }
