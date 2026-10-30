@@ -159,7 +159,7 @@ export function WorkoutSelector({
 
       {canAddMore ? (
         <div className="space-y-3">
-          <h3 className="g-label m-0">{t('Available Workouts')}</h3>
+          <h3 className="g-label m-0">{t('Available Workouts ({count})', { count: workouts.length - selectedIds.length })}</h3>
 
           <label className="g-search min-w-0">
             <Search aria-hidden="true" className="h-4 w-4 shrink-0" />
@@ -191,13 +191,14 @@ export function WorkoutSelector({
           ) : null}
 
           <div className="space-y-2">
-            <div className="text-xs text-g-muted">
-              {searchQuery
-                ? t('Filtered workouts ({count})', { count: filteredWorkouts.length })
-                : startDate || endDate
-                  ? t('Workouts in date range ({count})', { count: filteredWorkouts.length })
-                  : t('Available Workouts ({count})', { count: filteredWorkouts.length })}
-            </div>
+            {/* The heading already says "available workouts"; this line only appears while a filter narrows it. */}
+            {searchQuery || startDate || endDate ? (
+              <div className="text-xs text-g-muted">
+                {searchQuery
+                  ? t('Filtered workouts ({count})', { count: filteredWorkouts.length })
+                  : t('Workouts in date range ({count})', { count: filteredWorkouts.length })}
+              </div>
+            ) : null}
             <div className="g-tile p-0">
               <div className="max-h-[min(20rem,45dvh)] overflow-x-hidden overflow-y-auto p-2 pb-3 sm:max-h-72">
                 {filteredWorkouts.length > 0 ? (

@@ -156,7 +156,7 @@ export function clampLabelCenter(center: number, width: number, chartWidth: numb
 
 export type RepTick = { index: number; repNumber: number };
 
-/** Rep numbers under the ribbon: all when wide, odd ones when mid, 1/5/10… when dense; the chosen rep always. */
+/** Rep numbers under the ribbon: all when wide, odd ones (plus any even one with room) when mid, 1/5/10… when dense; the chosen rep always. */
 export function repNumberTicks(
   reps: ReadonlyArray<RepTick>,
   boxes: ReadonlyArray<ColumnBox>,
@@ -166,7 +166,10 @@ export function repNumberTicks(
 ): RepTick[] {
   const last = reps.reduce((max, rep) => Math.max(max, rep.repNumber), 0);
   const wanted = (n: number) => density === 'wide' || n === last || (density === 'mid' ? n % 2 === 1 : n === 1 || n % 5 === 0);
-  const shown = reps.filter((rep) => rep.index === selectedIndex || wanted(rep.repNumber));
+  // Wanted numbers claim their place first; any other rep still gets its number when it has room
+  // (a wide block between two narrow ones lost its "4" on phones, 2026-10-30).
+  const extra = density === 'mid' ? reps.filter((rep) => rep.index !== selectedIndex && !wanted(rep.repNumber)) : [];
+  const shown = [...reps.filter((rep) => rep.index === selectedIndex || wanted(rep.repNumber)), ...extra];
   const selected = shown.find((rep) => rep.index === selectedIndex);
   const out: RepTick[] = [];
   for (const rep of shown) {

@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { CalendarRange } from 'lucide-react';
-import { t } from '../../i18n/i18n.ts';
+import { t, tn } from '../../i18n/i18n.ts';
 import { CardChevron } from '../glass';
 import { todayIsoDate } from '../planning/assignment-board';
 import { useWeekProposals } from './useWeekProposals';
@@ -37,7 +37,7 @@ function WeekProposalSummary({ weekStart }: { weekStart: string }) {
         <span className="g-small text-g-text-2">{t('{km} km proposed for {count} athletes', { km: Math.round(km), count: live.length })}</span>
       ) : null}
       {review.length > 0 ? (
-        <span className="g-small g-wp-warn">⚠ {t('{names} need your look', { names: review.join(', ') })}</span>
+        <span className="g-small g-wp-warn">⚠ {tn(review.length, '{names} needs your look', '{names} need your look', { names: review.join(', ') })}</span>
       ) : live.length === 0 ? (
         <span className="g-small text-g-text-2">✓ {t('Every week is handled')}</span>
       ) : null}

@@ -121,6 +121,14 @@ test('rep numbers thin out with density and always include the chosen rep', () =
   assert.equal(wide.length, 5);
 });
 
+test('mid density still numbers an even rep that has room', () => {
+  // 2026-10-30: a wide rep 4 between narrow reps lost its number on phones.
+  const boxes = layoutColumns([0.6, 2, 0.8, 0.4, 0.4], 330, 6);
+  const ticks = repNumberTicks([1, 2, 3, 4, 5].map((n) => ({ index: n - 1, repNumber: n })), boxes, null, 'mid');
+  assert.ok(ticks.some((tick) => tick.repNumber === 2));
+  for (let i = 1; i < ticks.length; i++) assert.ok(boxes[ticks[i].index].c - boxes[ticks[i - 1].index].c >= 16);
+});
+
 test('a pointer picks the nearest column', () => {
   const boxes = layoutColumns([1, 1, 1], 99, 0);
   assert.equal(nearestColumn(boxes, 0), 0);

@@ -531,6 +531,8 @@ export const shellHe: Dictionary = {
   "Weekly target reached": "יעד השבוע הושג",
   "{label} of {target} kilometres target, {percent} percent": "{label} מתוך יעד של {target} קילומטרים, {percent} אחוז",
   "of {planned} km planned": "מתוך {planned} ק\"מ מתוכננים",
+  "{planned} km planned": "תוכננו {planned} ק\"מ",
+  "target {target} km": "יעד {target} ק\"מ",
   "No weekly target set": "לא הוגדר יעד שבועי",
   "{label} of {planned} kilometres planned": "{label} מתוך {planned} קילומטרים מתוכננים",
   "km this week": "ק\"מ השבוע",

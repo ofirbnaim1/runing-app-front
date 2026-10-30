@@ -1,5 +1,5 @@
 import { t, tn, ltr } from '../../i18n/i18n.ts';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import type { WorkoutStreamDto } from '../../api/contracts';
 import { buildSplitRows, formatSplitTime, formatStreamPace, formatZoneRange, hasStreamContent, zoneSecondsToMinutes } from '../../utils/workoutStreams';
 import { extractRouteSamples } from '../../utils/streamOverlay';
@@ -27,26 +27,30 @@ export function describeStreamSections(state: StreamState): { analysis: boolean;
 /**
  * B11: route map with the run's strips, km splits and time in zones for one run. The stream is loaded by the page (useWorkoutStream).
  * `hideSplits`: the page shows the km inside its own segments card instead (planned review, unplanned activity detail).
+ * `segments`: that card, placed where the km splits sit so every run reads chart · segments · zones (2026-10-30).
  * The route-and-data card shows for every completed run, athlete and coach alike (sketch A, 2026-10-19).
  */
-export function WorkoutStreamsSection({ state, onRetry, plan, progression = false, hideSplits = false }: { state: StreamState; onRetry: () => void; plan?: PlanStepSpan[]; progression?: boolean; hideSplits?: boolean }) {
+export function WorkoutStreamsSection({ state, onRetry, plan, progression = false, hideSplits = false, segments }: { state: StreamState; onRetry: () => void; plan?: PlanStepSpan[]; progression?: boolean; hideSplits?: boolean; segments?: ReactNode }) {
   if (state.status === 'loading') return <GlassLoadingState label={t('Loading route and charts...')} />;
   if (state.status === 'error') {
     return (
-      <GlassEmptyState
-        title={t('Route and charts could not load')}
-        description={state.message}
-        action={<button type="button" className="g-btn" onClick={onRetry}>{t('Try again')}</button>}
-      />
+      <>
+        <GlassEmptyState
+          title={t('Route and charts could not load')}
+          description={state.message}
+          action={<button type="button" className="g-btn" onClick={onRetry}>{t('Try again')}</button>}
+        />
+        {segments}
+      </>
     );
   }
   if (!hasStreamContent(state.stream)) {
-    return <GlassEmptyState title={t('No route or charts for this run')} description={t('Detailed data was not saved for this activity.')} />;
+    return <><GlassEmptyState title={t('No route or charts for this run')} description={t('Detailed data was not saved for this activity.')} />{segments}</>;
   }
-  return <StreamContent stream={state.stream} plan={plan} progression={progression} hideSplits={hideSplits} />;
+  return <StreamContent stream={state.stream} plan={plan} progression={progression} hideSplits={hideSplits} segments={segments} />;
 }
 
-function StreamContent({ stream, plan, progression, hideSplits }: { stream: WorkoutStreamDto; plan?: PlanStepSpan[]; progression: boolean; hideSplits: boolean }) {
+function StreamContent({ stream, plan, progression, hideSplits, segments }: { stream: WorkoutStreamDto; plan?: PlanStepSpan[]; progression: boolean; hideSplits: boolean; segments?: ReactNode }) {
   const samples = useMemo(() => extractRouteSamples(stream), [stream]);
   const [showAllSplits, setShowAllSplits] = useState(false);
   const splitRows = useMemo(() => {
@@ -150,7 +154,7 @@ function StreamContent({ stream, plan, progression, hideSplits }: { stream: Work
         />
       </GlassCard>
 
-      {splitsCard}
+      {segments ?? splitsCard}
 
       <GlassCard as="section" id={ACTIVITY_SECTION_IDS.zones} aria-labelledby="zones-heading" className="flex min-w-0 scroll-mt-28 flex-col gap-3">
         {/* Always open (2026-10-19); each zone also shows its share of the run. */}
