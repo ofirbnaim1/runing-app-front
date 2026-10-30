@@ -18,6 +18,41 @@ function nextWeekDay(offset: number) {
   return new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay() + 7 + offset);
 }
 
+const API_URL = process.env.QA_API_URL ?? 'http://localhost:5080';
+const E2E_NAME = /^(QA e2e |EASY·40m·~7\.3KM$)/;
+
+function coachStorage() {
+  const state = JSON.parse(fs.readFileSync(authFile('coach'), 'utf-8')) as { origins: { localStorage: { name: string; value: string }[] }[] };
+  const items = state.origins.flatMap((o) => o.localStorage);
+  return (name: string) => items.find((item) => item.name === name)?.value ?? '';
+}
+
+/** Cancels every live e2e workout from today on (both projects, and leftovers of earlier runs). QA backend only. */
+async function cancelE2eWorkouts() {
+  const read = coachStorage();
+  const headers = { Authorization: `Bearer ${read('runcompare_access_token')}`, 'Content-Type': 'application/json' };
+  const owner = { clubId: read('runcompare_planning_club_id'), coachEmail: read('runcompare_planning_coach_email') };
+  const query = new URLSearchParams({ clubId: owner.clubId, dateFrom: iso(new Date()), dateTo: iso(nextWeekDay(6)) });
+  const list = await fetch(`${API_URL}/api/coach/assignments?${query}`, { headers });
+  if (!list.ok) throw new Error(`list ${list.status}`);
+  const body = await list.json() as { items: { assignedWorkoutId: string; name?: string; status?: string }[] };
+  const mine = body.items.filter((item) => E2E_NAME.test(item.name ?? '') && item.status !== 'cancelled');
+  for (const item of mine) {
+    const response = await fetch(`${API_URL}/api/coach/assignments/${item.assignedWorkoutId}/cancel`, { method: 'POST', headers, body: JSON.stringify(owner) });
+    if (!response.ok) throw new Error(`cancel ${response.status}`);
+  }
+  // The desktop builder saves its workout to the Library: left there, it takes the phone's cell in the easy family.
+  const templates = await fetch(`${API_URL}/api/coach/workout-templates?clubId=${encodeURIComponent(owner.clubId)}`, { headers });
+  if (!templates.ok) throw new Error(`templates ${templates.status}`);
+  const library = await templates.json() as { items: { templateId: string; name?: string }[] };
+  for (const item of library.items.filter((template) => (template.name ?? '').startsWith('QA e2e '))) {
+    const owned = new URLSearchParams(owner);
+    const response = await fetch(`${API_URL}/api/coach/workout-templates/${item.templateId}?${owned}`, { method: 'DELETE', headers });
+    if (!response.ok) throw new Error(`delete template ${response.status}`);
+  }
+  return mine.length;
+}
+
 const failText = (failures: { rule: string; detail: string }[]) => failures.map((f) => `${f.rule}: ${f.detail}`).join('\n');
 
 async function finishAudit(audit: PageAudit) {
@@ -34,27 +69,21 @@ test.describe.serial('assign workout end to end', () => {
   const dayOffsetFor = (project: string) => (project === 'phone' ? 2 : 3);
   const maya = athlete('maya');
 
-  // Idempotent across reruns: each run's workout has a unique name, and is cancelled again at the end.
-  test.afterAll(async ({ browser }, info) => {
-    const name = nameFor(info.project.name);
-    const context = await browser.newContext({ storageState: authFile('coach'), viewport: { width: 1440, height: 900 }, locale: 'he-IL' });
-    const page = await context.newPage();
+  // Idempotent across reruns: every e2e workout of next week is cancelled again at the end, through the QA API.
+  // The screen cleanup cancelled one row only, and the leftovers read as a 54 km week for the new athlete (round 2b).
+  // One project at a time (the shared QA lock): the desktop's Library workout fills the phone's 40m cell while it exists.
+  test.beforeAll(async () => {
+    await acquireChatLock();
+    await cancelE2eWorkouts().catch(() => 0);
+  });
+  test.afterAll(async ({}, info) => {
     try {
-      await page.goto('/planning/assignments');
-      const rows = page.getByRole('button', { name: `פעולות נוספות עבור ${name}` });
-      await rows.first().waitFor({ timeout: 15_000 });
-      // Every row of this run, not only the first: nothing may pile up in the QA week between runs.
-      for (let left = await rows.count(); left > 0; left -= 1) {
-        await rows.first().click();
-        await page.getByRole('menuitem', { name: /^ביטול/ }).first().click();
-        await page.getByRole('dialog').getByRole('button', { name: 'ביטול האימון' }).click();
-        await expect(page.getByText('האימון המתוזמן בוטל.').first()).toBeVisible({ timeout: 10_000 });
-        await expect(rows).toHaveCount(left - 1, { timeout: 10_000 });
-      }
+      const cancelled = await cancelE2eWorkouts();
+      info.annotations.push({ type: 'cleanup', description: `cancelled ${cancelled} e2e workouts` });
     } catch (error) {
-      info.annotations.push({ type: 'cleanup', description: `could not cancel "${name}": ${String(error).slice(0, 150)}` });
+      info.annotations.push({ type: 'cleanup', description: `could not cancel the e2e workouts: ${String(error).slice(0, 150)}` });
     } finally {
-      await context.close();
+      releaseChatLock();
     }
   });
 
