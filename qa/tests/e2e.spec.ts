@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { PageAudit } from './checks';
-import { athlete, authFile, RUN_FOR_CHAT } from './qa-env';
+import { acquireChatLock, athlete, authFile, releaseChatLock, RUN_FOR_CHAT } from './qa-env';
 
 // Whole journeys across two people: what one side does must reach the other side's screen.
 // Everything writes only to the QA_ tables. Maya has no Garmin and no push subscription, so nothing leaves the QA backend.
@@ -133,23 +133,13 @@ test.describe.serial('messages notify the other side', () => {
   const unreadRow = (page: Page) => page.locator('[data-testid="conversation-row"][data-unread="true"]');
   let logOffset = 0;
   // Phone and desktop write to the same run thread; run side by side, one message was missing from the coach's
-  // view (see report). A lock file makes the two projects take turns so each journey is checked on its own.
-  const lock = path.resolve(import.meta.dirname, '../results/.messages.lock');
-
+  // view (see report). The chat lock makes every chat test take turns so each journey is checked on its own.
   test.beforeAll(async () => {
-    fs.mkdirSync(path.dirname(lock), { recursive: true });
-    for (let waited = 0; waited < 150_000; waited += 500) {
-      try {
-        if (fs.existsSync(lock) && Date.now() - fs.statSync(lock).mtimeMs > 120_000) fs.rmSync(lock, { force: true });
-        fs.writeFileSync(lock, String(process.pid), { flag: 'wx' });
-        break;
-      } catch {
-        await new Promise((resolve) => setTimeout(resolve, 500));
-      }
-    }
+    test.setTimeout(200_000);
+    await acquireChatLock();
     logOffset = fs.existsSync(BACKEND_LOG) ? fs.statSync(BACKEND_LOG).size : 0;
   });
-  test.afterAll(() => fs.rmSync(lock, { force: true }));
+  test.afterAll(releaseChatLock);
 
   async function send(page: Page, text: string) {
     const input = page.locator('textarea.g-composer-input').last();

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { PageAudit } from './checks';
-import { authFile, RUN_FOR_CHAT, RUN_WITH_PLAN } from './qa-env';
+import { acquireChatLock, authFile, releaseChatLock, RUN_FOR_CHAT, RUN_WITH_PLAN } from './qa-env';
 
 // Click flows: the bugs owners hit after a tap, a drag or a send, which a screen opened at rest never shows.
 // They write only to the QA_ tables (chat messages), never to prod.
@@ -96,6 +96,11 @@ test.describe.serial('run chat both ways', () => {
   // One text per device run: phone and desktop run side by side on the same conversation.
   const stamp = Date.now();
   const textFor = (project: string) => `בדיקת QA ${project} ${stamp}`;
+  test.beforeAll(async () => {
+    test.setTimeout(200_000);
+    await acquireChatLock();
+  });
+  test.afterAll(releaseChatLock);
 
   test.describe('athlete', () => {
     test.use({ storageState: authFile('noa') });

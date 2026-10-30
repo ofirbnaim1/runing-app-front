@@ -17,3 +17,20 @@ export const RUN_WITH_PLAN = '990000002'; // Noa, Sunday, as_steps.fit vs "INT Â
 export const RUN_UNPLANNED = '990000005'; // Noa, Wednesday evening, no_steps.fit
 // The chat flow writes here, not on a screen with an approved picture (a growing thread would read as a diff).
 export const RUN_FOR_CHAT = '990000003'; // Noa, Tuesday, no_steps.fit vs "EASY Â· 8K"
+
+// Every test that writes on RUN_FOR_CHAT takes this lock: run side by side, one test's message becomes the
+// thread's last line (the list preview) and an athlete opening the run marks the other test's reply as read.
+const CHAT_LOCK = path.resolve(import.meta.dirname, '../results/.chat.lock');
+export async function acquireChatLock() {
+  fs.mkdirSync(path.dirname(CHAT_LOCK), { recursive: true });
+  for (let waited = 0; waited < 170_000; waited += 500) {
+    try {
+      if (fs.existsSync(CHAT_LOCK) && Date.now() - fs.statSync(CHAT_LOCK).mtimeMs > 120_000) fs.rmSync(CHAT_LOCK, { force: true });
+      fs.writeFileSync(CHAT_LOCK, String(process.pid), { flag: 'wx' });
+      return;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+}
+export const releaseChatLock = () => fs.rmSync(CHAT_LOCK, { force: true });
