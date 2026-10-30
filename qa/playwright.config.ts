@@ -23,7 +23,9 @@ export default defineConfig({
     {
       name: 'phone',
       dependencies: ['setup'],
-      use: { ...devices['iPhone 15'], viewport: { width: 390, height: 844 } },
+      // iPhone size and touch on Chromium: Playwright's WebKit on Windows does not paint backdrop blur,
+      // so every milky glass surface looked see-through (false findings on 2026-10-30).
+      use: { ...devices['iPhone 15'], defaultBrowserType: 'chromium', viewport: { width: 390, height: 844 } },
     },
     {
       name: 'desktop',
