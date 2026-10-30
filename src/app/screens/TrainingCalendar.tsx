@@ -55,6 +55,14 @@ function agendaLine(pin: HTMLElement | null) {
 }
 
 /**
+ * A bottom sheet on an iPhone pins the page (body position fixed) and the window stops scrolling: the days
+ * neither follow nor take over the selection then, or each month added on top would select the one before it.
+ */
+function pageScrollLocked() {
+  return document.body.style.position === 'fixed';
+}
+
+/**
  * "אימונים" (/workouts): the month stays pinned and whole (beside the days on a computer) while the days
  * scroll under it, month after month, like a training diary. The day at the top of the list lights up in
  * the calendar; tapping a calendar day scrolls to it. Weekly and monthly totals live on Progress.
@@ -199,16 +207,35 @@ export function TrainingCalendar() {
     if (pending) {
       const row = document.getElementById(agendaRowId(pending.key));
       if (!row) return;
+      // A day picked in the month sheet: the sheet lets go of the page and puts its old scroll back first.
+      if (pageScrollLocked()) {
+        const wait = () => {
+          if (pageScrollLocked()) window.requestAnimationFrame(wait);
+          else window.requestAnimationFrame(() => setJumpTick((value) => value + 1));
+        };
+        window.requestAnimationFrame(wait);
+        return;
+      }
       pendingJumpRef.current = null;
       const line = agendaLine(pinRef.current) + 8;
-      lockUntilRef.current = Date.now() + (pending.smooth ? 900 : 150);
-      window.scrollTo({ top: Math.max(0, row.getBoundingClientRect().top + window.scrollY - line), behavior: pending.smooth ? 'smooth' : 'auto' });
+      const scroll = () => {
+        lockUntilRef.current = Date.now() + (pending.smooth ? 900 : 150);
+        window.scrollTo({ top: Math.max(0, row.getBoundingClientRect().top + window.scrollY - line), behavior: pending.smooth ? 'smooth' : 'auto' });
+      };
+      scroll();
       anchorRef.current = { key: pending.key, top: line };
+      // On opening the screen the router's scroll reset runs after this effect and takes the page back to the
+      // top, so the days would open weeks early; the jump runs again before the frame is painted.
+      if (!pending.smooth) {
+        window.requestAnimationFrame(() => {
+          if (row.isConnected && Math.abs(row.getBoundingClientRect().top - line) > 1) scroll();
+        });
+      }
       return;
     }
     const anchor = anchorRef.current;
     const row = anchor ? document.getElementById(agendaRowId(anchor.key)) : null;
-    if (!anchor || !row) return;
+    if (!anchor || !row || pageScrollLocked()) return;
     const delta = row.getBoundingClientRect().top - anchor.top;
     if (Math.abs(delta) <= 1) return;
     // Mid-glide a nudge would stop the glide short; aim it at the day again instead.
@@ -229,7 +256,7 @@ export function TrainingCalendar() {
     let frame = 0;
     const sync = () => {
       frame = 0;
-      if (pendingJumpRef.current || Date.now() < lockUntilRef.current) return;
+      if (pendingJumpRef.current || Date.now() < lockUntilRef.current || pageScrollLocked()) return;
       const line = agendaLine(pinRef.current) + 10;
       const days = document.querySelectorAll<HTMLElement>('[data-agenda-day]');
       const hit = Array.from(days).find((row) => row.getBoundingClientRect().bottom > line);
