@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { PageAudit } from './checks';
-import { acquireChatLock, athlete, authFile, releaseChatLock, RUN_FOR_CHAT } from './qa-env';
+import { acquireChatLock, athlete, authFile, releaseChatLock, RUN_FOR_CHAT, seed } from './qa-env';
 
 // Whole journeys across two people: what one side does must reach the other side's screen.
 // Everything writes only to the QA_ tables. Maya has no Garmin and no push subscription, so nothing leaves the QA backend.
@@ -41,12 +41,16 @@ test.describe.serial('assign workout end to end', () => {
     const page = await context.newPage();
     try {
       await page.goto('/planning/assignments');
-      const row = page.getByRole('button', { name: `פעולות נוספות עבור ${name}` }).first();
-      await row.waitFor({ timeout: 15_000 });
-      await row.click();
-      await page.getByRole('menuitem', { name: /^ביטול/ }).first().click();
-      await page.getByRole('dialog').getByRole('button', { name: 'ביטול האימון' }).click();
-      await expect(page.getByText('האימון המתוזמן בוטל.')).toBeVisible({ timeout: 10_000 });
+      const rows = page.getByRole('button', { name: `פעולות נוספות עבור ${name}` });
+      await rows.first().waitFor({ timeout: 15_000 });
+      // Every row of this run, not only the first: nothing may pile up in the QA week between runs.
+      for (let left = await rows.count(); left > 0; left -= 1) {
+        await rows.first().click();
+        await page.getByRole('menuitem', { name: /^ביטול/ }).first().click();
+        await page.getByRole('dialog').getByRole('button', { name: 'ביטול האימון' }).click();
+        await expect(page.getByText('האימון המתוזמן בוטל.').first()).toBeVisible({ timeout: 10_000 });
+        await expect(rows).toHaveCount(left - 1, { timeout: 10_000 });
+      }
     } catch (error) {
       info.annotations.push({ type: 'cleanup', description: `could not cancel "${name}": ${String(error).slice(0, 150)}` });
     } finally {
@@ -75,11 +79,12 @@ test.describe.serial('assign workout end to end', () => {
         await builder.getByRole('button', { name: 'שמירה והמשך' }).click();
       }
 
-      // Step 2: only Maya.
+      // Step 2: only Maya. Every other seeded athlete is unchecked: the new athlete was left in once, and the
+      // leftover runs read as a 54 km "proposal" for him (round 2b).
       const mayaBox = page.getByRole('checkbox', { name: maya.name });
       await mayaBox.waitFor({ timeout: 15_000 });
-      for (const other of ['איתי בדיקה', 'נועה בדיקה']) {
-        const box = page.getByRole('checkbox', { name: other });
+      for (const other of seed.athletes.filter((item) => item.key !== 'maya')) {
+        const box = page.getByRole('checkbox', { name: other.name });
         if (await box.count()) await box.uncheck();
       }
       if (!(await mayaBox.isChecked())) audit.add('fail', 'assign', 'Maya is not selected in step 2');
