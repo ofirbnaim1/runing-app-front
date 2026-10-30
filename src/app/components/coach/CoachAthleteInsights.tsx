@@ -16,6 +16,9 @@ import { CardFooter, CardHeader, CardHeaderAction, GlassCard, ProgressBar, Ring,
 import { ADHERENCE_HINT, ADHERENCE_LABEL, EXECUTION_HINT, EXECUTION_LABEL, buildPlanScores } from '../../utils/planScores';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { FeedbackChips } from '../workouts/AthleteFeedback';
+import { CalendarEventChip } from '../calendar-events/CalendarEventChip';
+import { eventsOnDate } from '../calendar-events/calendar-events';
+import type { CalendarEvent } from '../../api/range-events-contracts.ts';
 import { describeVdotSource, formatVdotValue, mapPaceTableForDisplay, mapZonesForDisplay } from '../../utils/trainingProfile';
 import {
   buildTrainingLoadBars,
@@ -202,7 +205,12 @@ type WeekWorkoutsCardProps = {
    * Day-by-day mode: when given, the week renders as seven days and an empty day shows a "+" that links here
    * (the Library on that day). Without it the card keeps the planned-vs-actual table.
    */
-  dayList?: { weekStart: string; addHref: (date: string) => string };
+  dayList?: {
+    weekStart: string;
+    addHref: (date: string) => string;
+    /** The athlete's races, notes and away days: each day shows its own as a chip, like the board (QA R4). */
+    events?: ReadonlyArray<CalendarEvent>;
+  };
 };
 
 function formatPlanned(row: WeekWorkoutRow) {
@@ -306,6 +314,9 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
             <li key={day.date} className={`g-tile flex min-w-0 items-stretch gap-3 p-3 ${day.date === todayIso ? 'ring-1 ring-[var(--g-hair-strong,var(--g-hair))]' : ''}`} data-today={day.date === todayIso ? 'true' : undefined}>
               <span className="g-small g-sub w-14 shrink-0 pt-1 font-semibold">{formatShortDay(day.date)}</span>
               <div className="flex min-w-0 flex-1 flex-col gap-2">
+                {eventsOnDate(dayList.events ?? [], day.date).map((event) => (
+                  <CalendarEventChip key={event.eventId} event={event} today={todayIso} className="w-fit" />
+                ))}
                 {day.rows.length === 0 ? (
                   <Link
                     className="g-btn g-btn-sm w-fit"

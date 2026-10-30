@@ -90,7 +90,7 @@ import { GoalsTimelineCard } from '../components/goals/GoalsTimelineCard';
 import { AthleteEventsCard } from '../components/calendar-events/AthleteEventsCard';
 import { AthleteMetricsCard } from '../components/metrics/AthleteMetricsCard';
 import { useCalendarEvents } from '../components/calendar-events/useCalendarEvents';
-import { describeNextRace, nextRace } from '../components/calendar-events/calendar-events';
+import { describeNextRace, eventsForAthlete, nextRace } from '../components/calendar-events/calendar-events';
 import { AppSelect } from '../components/glass';
 
 type AthleteViewFilters = {
@@ -439,7 +439,8 @@ export function PlanningAthleteView() {
   const eventsTo = useMemo(() => new Date(Date.parse(`${todayIso}T00:00:00Z`) + 180 * 86_400_000).toISOString().slice(0, 10), [todayIso]);
   const athleteEvents = useCalendarEvents(
     overviewMode === 'athlete' && selectedAthlete ? { role: 'coach', clubId: getPlanningSession().clubId, athleteId: selectedAthlete.athleteId } : null,
-    todayIso,
+    // From the shown week too, so its days carry their away days and races.
+    summaryWeekStart < todayIso ? summaryWeekStart : todayIso,
     eventsTo,
   );
   const upcomingRace = nextRace(athleteEvents.events, todayIso);
@@ -1072,7 +1073,11 @@ export function PlanningAthleteView() {
           setWeekReloadKey((value) => value + 1);
           void loadWorkouts();
         }}
-        dayList={{ weekStart: summaryWeekStart, addHref: (date) => buildAssignWorkoutPath(selectedAthleteId, date) }}
+        dayList={{
+          weekStart: summaryWeekStart,
+          addHref: (date) => buildAssignWorkoutPath(selectedAthleteId, date),
+          events: selectedAthlete ? eventsForAthlete(athleteEvents.events, selectedAthlete.athleteId, groups) : [],
+        }}
         navigator={(
           <WeekNavigator
             label={t('Athlete week')}
