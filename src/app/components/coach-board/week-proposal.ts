@@ -219,6 +219,20 @@ export function athleteLevel(averageKm: number | null | undefined): ProposalLeve
   return averageKm < INTERMEDIATE_UNDER_KM ? 'intermediate' : 'advanced';
 }
 
+/** Meters of a workout's main part for these paces (a time-only part at 5:00/km). */
+function mainVolumeMeters(steps: ReadonlyArray<WorkoutStep> | null | undefined, pace: AthletePaceContext): number {
+  const main = estimateWorkoutForAthlete(steps ?? [], pace).parts.main;
+  return main ? main.meters || (main.seconds * 1000) / 300 : 0;
+}
+
+/** A library workout's level as the Library tags it; null for types without levels (easy, long, run/walk…). */
+export function workoutLevel(workoutType: string | null | undefined, steps: ReadonlyArray<WorkoutStep> | null | undefined, pace: AthletePaceContext): ProposalLevel | null {
+  const type = normalizeWorkoutType(workoutType ?? '');
+  if (!QUALITY_TYPES.has(type)) return null;
+  const mainVolume = mainVolumeMeters(steps, pace);
+  return mainVolume > 0 ? templateLevel({ workoutType: type, mainVolume }) : null;
+}
+
 export function levelLabel(level: ProposalLevel): string {
   return level === 'beginner' ? t('Beginner level') : level === 'intermediate' ? t('Intermediate level') : t('Advanced level');
 }
@@ -631,8 +645,6 @@ export function toProposalTemplates(
     .filter((template) => QUALITY_TYPES.has(normalizeWorkoutType(template.workoutType ?? '')) || normalizeWorkoutType(template.workoutType ?? '') === RUNWALK)
     .map((template) => {
       const estimate = estimateWorkoutForAthlete(template.steps ?? [], pace);
-      const main = estimate.parts.main;
-      const asMeters = (part: { meters: number; seconds: number } | null) => (part ? part.meters || (part.seconds * 1000) / 300 : 0);
       const seconds = estimate.seconds ?? 0;
       const km = (estimate.meters ?? 0) > 0 ? (estimate.meters ?? 0) / 1000 : seconds / 300;
       return {
@@ -642,7 +654,7 @@ export function toProposalTemplates(
         code: liveWorkoutCode(template),
         workoutType: normalizeWorkoutType(template.workoutType ?? ''),
         km: Math.round(km * 10) / 10,
-        mainVolume: Math.round(asMeters(main)),
+        mainVolume: Math.round(mainVolumeMeters(template.steps, pace)),
       };
     })
     .filter((template) => template.km > 0);

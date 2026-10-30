@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type SyntheticEvent } from 'react';
 import { useSearchParams } from 'react-router';
-import { Check, Eye, Lock, Minus, Plus, Undo2, X } from 'lucide-react';
+import { Check, Eye, Info, Lock, Minus, Plus, Undo2, X } from 'lucide-react';
 import { t } from '../i18n/i18n.ts';
 import { BottomSheet, CardChevron, GlassCard, GlassEmptyState, GlassErrorState, GlassLoadingState, PageHeader, ToneBadge } from '../components/glass';
 import { useIsDesktopDialog } from '../components/ui/bottom-sheet';
@@ -35,6 +35,26 @@ function suggestionTitle(item: AutofillSuggestion): string {
   if (item.kind === 'easy') return workoutTypeLabel('easy');
   if (item.kind === 'long') return workoutTypeLabel('long');
   return workoutTypeLabel(item.workoutType) || item.name || t('Workout');
+}
+
+/** The (i) beside a proposed run's name: the reason it was picked opens under the row only when asked. It lives
+ * inside the row's button, so it is a focusable span that keeps its tap from opening the edit sheet. */
+function WhyInfo({ why }: { why: string }) {
+  const [open, setOpen] = useState(false);
+  const toggle = (event: SyntheticEvent) => {
+    event.stopPropagation();
+    event.preventDefault();
+    setOpen((value) => !value);
+  };
+  return (
+    <>
+      <span role="button" tabIndex={0} className="g-wp-why" aria-expanded={open} aria-label={t('Why this workout')}
+        onClick={toggle} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') toggle(event); }}>
+        <Info aria-hidden="true" className="h-3.5 w-3.5" />
+      </span>
+      {open ? <span className="g-wp-why-text g-caption" onClick={toggle}>{why}</span> : null}
+    </>
+  );
 }
 
 /** Seven small day cells in the type colours; the coach's own sessions solid, proposals dashed. */
@@ -197,12 +217,14 @@ function DayRows({ api, row, onEdit }: { api: WeekProposalsApi; row: ProposalRow
               onClick={() => onEdit({ athleteId: row.athleteId, date, suggestionId: run.id })}>
               {name}<span className="g-wp-bar" style={{ background: typeColor(type) }} />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-start">
-                {run.kind === 'quality'
-                  ? <span><WorkoutTypeTag workoutType={type} className="g-type-tag-sm" /></span>
-                  : <span className="g-small font-semibold text-g-text">{suggestionTitle(run)}</span>}
+                <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  {run.kind === 'quality'
+                    ? <WorkoutTypeTag workoutType={type} className="g-type-tag-sm" />
+                    : <span className="g-small font-semibold text-g-text">{suggestionTitle(run)}</span>}
+                  {run.why ? <WhyInfo why={run.why} /> : null}
+                </span>
                 {run.code ? <bdi dir="ltr" className="g-num g-small text-g-text-2 text-start">{run.code}</bdi> : null}
                 {run.kind === 'easy' ? <span className="g-caption g-muted">{t('No pace target')}</span> : null}
-                {run.why ? <span className="g-caption text-g-accent">↳ {run.why}</span> : null}
                 {isCatalogPick(run.templateId) ? <span className="g-caption g-muted">{t('From the catalog: saved to your Library on approval')}</span> : null}
               </span>
               <Km km={run.km} locked={run.locked} />

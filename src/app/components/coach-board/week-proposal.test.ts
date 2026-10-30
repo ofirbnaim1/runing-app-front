@@ -19,6 +19,7 @@ import {
   runwalkPick,
   templateLevel,
   toProposalTemplates,
+  workoutLevel,
   maintenanceQuality,
   type ProposalTemplate,
 } from './week-proposal.ts';
@@ -325,4 +326,11 @@ test('the code is the one the Library shows: an old generated code gets its pace
   const steps = [{ stepKey: 's1', stepType: 'run', advancementType: 'automatic', durationKind: 'time', durationValue: 25, durationUnit: 'minutes', plannedNotes: 'vdot_threshold', repeatCount: null, children: [] }];
   const [template] = toProposalTemplates([{ templateId: 't', name: 'Tempo', code: 'TMPO·25m', workoutType: 'tempo', steps }], {});
   assert.equal(template.code, 'TMPO·25m@T·~5.8KM');
+});
+
+test('the Library tags a quality workout with the level the proposal gives it, and nothing on an easy run', () => {
+  const steps = [{ stepKey: 's1', stepType: 'run', advancementType: 'automatic', durationKind: 'time', durationValue: 25, durationUnit: 'minutes', plannedNotes: 'vdot_threshold', repeatCount: null, children: [] }];
+  const [template] = toProposalTemplates([{ templateId: 't', name: 'Tempo', workoutType: 'tempo', steps }], {});
+  assert.equal(workoutLevel('tempo', steps, {}), templateLevel(template));
+  assert.equal(workoutLevel('easy', steps, {}), null);
 });
