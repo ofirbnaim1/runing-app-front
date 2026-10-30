@@ -8,6 +8,7 @@ export { CardChevron, CardFooter, CardHeader, CardHeaderAction } from './CardHea
 export { PageHeader } from './PageHeader';
 export type { PageHeaderProps } from './PageHeader';
 export { StatusChip } from './StatusChip';
+export { ReviewedMark } from './ReviewedMark';
 export type { StatusChipProps } from './StatusChip';
 export { WorkoutRow } from './WorkoutRow';
 export type { WorkoutRowProps } from './WorkoutRow';

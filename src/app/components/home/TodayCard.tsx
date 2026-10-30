@@ -9,7 +9,7 @@ import { buildExecution } from '../../utils/planScores';
 import { blockRiseDelay, useElementWidth } from '../planning/WorkoutStructureBar';
 import type { StructureSegment } from '../planning/builder-structure';
 import { abbreviateChapter, buildStructureChapters, layoutStructure } from '../planning/structure-motif';
-import { CardHeader, CardHeaderAction, GlassCard, StatusChip } from '../glass';
+import { CardHeader, CardHeaderAction, GlassCard, ReviewedMark, StatusChip } from '../glass';
 import { PLAN_SCORE_TEXT_CLASS } from '../PlanScores';
 import { cn } from '../ui/utils';
 import { t, tn } from '../../i18n/i18n.ts';
@@ -39,6 +39,8 @@ type TodayCardProps = {
   /** The run the athlete is asked to rate ("How was it?"), when it is one of today's runs. */
   feedbackActivityId?: string | null;
   onRate?: (activityId: string) => void;
+  /** The coach reviewed today's done workout: the mark sits next to the status chip. */
+  reviewed?: boolean;
 };
 
 /** Numbers and clocks stay left-to-right and isolated inside RTL text. */
@@ -371,6 +373,7 @@ export function TodayCard({
   canOpenWorkout,
   feedbackActivityId,
   onRate,
+  reviewed = false,
 }: TodayCardProps) {
   if (loadState === 'loading') return <TodayCardSkeleton />;
   if (loadState === 'error') return <TodayCardError onRetry={onRetry} />;
@@ -395,7 +398,7 @@ export function TodayCard({
   const score = kind === 'done' && singleRun?.linked ? buildExecution(singleRun.score) : null;
 
   const chip = kind === 'done'
-    ? <StatusChip status={result} />
+    ? (reviewed ? <span className="flex shrink-0 items-center gap-2"><StatusChip status={result} /><ReviewedMark /></span> : <StatusChip status={result} />)
     : kind === 'planned' && openPlans[0]?.state === 'missed'
       ? <StatusChip status="missed" />
       : kind === 'planned' && delivery
