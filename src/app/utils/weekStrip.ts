@@ -10,7 +10,7 @@ export type WeekStripStatus = (typeof WEEK_STRIP_STATUSES)[number];
 
 /** How a day is read aloud and in the tooltip (English keys: render with t()). */
 export const WEEK_STRIP_STATUS_WORDS: Readonly<Record<WeekStripStatus, string>> = {
-  done: tk('done'),
+  done: tk('done (day)'),
   missed: tk('missed'),
   planned: tk('planned'),
   unplanned_run: tk('unplanned run'),

@@ -62,7 +62,7 @@ export const coachHe: Dictionary = {
   "partly done": "בוצע חלקית",
   "missed": "לא בוצע",
   "planned": "מתוכנן",
-  "done": "בוצע",
+  "done (day)": "בוצע",
   "unplanned run": "לא מתוכנן",
   "rest": "מנוחה",
   "{weekday}: {status}": "{weekday}: {status}",
