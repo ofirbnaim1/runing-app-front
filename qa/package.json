@@ -1,0 +1,14 @@
+{
+  "name": "runcompare-qa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "smoke": "playwright test",
+    "smoke:phone": "playwright test --project=phone",
+    "smoke:desktop": "playwright test --project=desktop",
+    "baseline": "playwright test tests/smoke.spec.ts --update-snapshots"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1"
+  }
+}

@@ -27,3 +27,9 @@ yarn-error.log*
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# QA agent (qa/): its own deps, browsers' run output and screenshots
+/qa/node_modules
+/qa/.auth
+/qa/results
+/qa/report

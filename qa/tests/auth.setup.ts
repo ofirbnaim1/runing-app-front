@@ -1,0 +1,24 @@
+import { test as setup, expect } from '@playwright/test';
+import { seed, athlete, authFile } from './qa-env';
+
+const logins = [
+  { who: 'coach', ...seed.coach },
+  { who: 'noa', ...athlete('noa') },
+  { who: 'maya', ...athlete('maya') },
+  { who: 'itay', ...athlete('itay') },
+  { who: 'long', ...athlete('long') },
+];
+
+for (const login of logins) {
+  setup(`login ${login.who}`, async ({ page }) => {
+    await page.goto('/login');
+    await page.locator('#login-email').fill(login.email);
+    await page.locator('#login-password').fill(login.password);
+    await page.locator('button[type="submit"]').click();
+    await expect(page).not.toHaveURL(/\/login/);
+    await page.waitForLoadState('networkidle');
+    // Dismissed once, like a real user would: otherwise the install card covers every phone screenshot.
+    await page.evaluate(() => localStorage.setItem('runcompare.installPrompt.dismissed.v1', '1'));
+    await page.context().storageState({ path: authFile(login.who) });
+  });
+}
