@@ -26,6 +26,8 @@ export const progressHe: Dictionary = {
   '{km} km less {same}': '{km} ק"מ פחות {same}',
   '{done} of {total} km planned for the week': '{done} מתוך {total} ק״מ מתוכננים לשבוע',
   '{done} of {total} km planned for the month': '{done} מתוך {total} ק״מ מתוכננים לחודש',
+  '{done} km · {total} planned for the week': '{done} ק״מ · תוכננו {total} לשבוע',
+  '{done} km · {total} planned for the month': '{done} ק״מ · תוכננו {total} לחודש',
   'Running time': 'זמן ריצה',
   'Where am I compared with the period before?': 'איפה אני ביחס לתקופה הקודמת?',
   'Cumulative vs {previous}': 'מצטבר מול {previous}',

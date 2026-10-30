@@ -14,7 +14,10 @@ export function PeriodHeroCard({ window, hero }: { window: PeriodWindow; hero: P
   const titleId = useId();
   const { current, previous, deltaKm, deltaPercent, plannedKm, keyWorkouts } = hero;
   const same = sameTimeText(window);
-  const planShare = plannedKm ? Math.min(100, Math.round((current.km / plannedKm) * 100)) : 0;
+  const planPercent = plannedKm ? Math.round((current.km / plannedKm) * 100) : 0;
+  const planShare = Math.min(100, planPercent);
+  // Past the plan, "72 of 29" reads as a typo: "72 ק״מ · תוכננו 29 לשבוע", and the label keeps the real percent.
+  const overPlan = Boolean(plannedKm) && current.km > (plannedKm ?? 0);
 
   return (
     <GlassCard
@@ -54,11 +57,13 @@ export function PeriodHeroCard({ window, hero }: { window: PeriodWindow; hero: P
       {plannedKm ? (
         <ProgressBar
           value={planShare}
-          label={t(window.period === 'week' ? '{done} of {total} km planned for the week' : '{done} of {total} km planned for the month', {
+          label={t(overPlan
+            ? (window.period === 'week' ? '{done} km · {total} planned for the week' : '{done} km · {total} planned for the month')
+            : (window.period === 'week' ? '{done} of {total} km planned for the week' : '{done} of {total} km planned for the month'), {
             done: formatKm(current.km),
             total: formatKm(plannedKm),
           })}
-          valueLabel={ltr(`${planShare}%`)}
+          valueLabel={ltr(`${planPercent}%`)}
           className="[&_.g-progress]:h-2.5 [&_.g-small]:text-[14px] lg:[&_.g-small]:text-[15px]"
         />
       ) : null}
