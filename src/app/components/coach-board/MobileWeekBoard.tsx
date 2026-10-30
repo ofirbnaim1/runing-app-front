@@ -15,7 +15,8 @@ import type { AthletePaceContext } from './athlete-estimate';
 import { availableBoardActions, type BoardMenuAction } from './board-actions';
 import { cellSummary } from './board-cell';
 import { boardCellKey, type BoardChip, type BoardRow } from './board-grid';
-import { GarminChipMark, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
+import type { WeekShadow } from './board-batch';
+import { GarminChipMark, LastWeekShadows, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
 import { BoardChipPreview } from './BoardChipPreview';
 import type { DayFirstViewProps } from './DayFirstView';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
@@ -42,6 +43,8 @@ export type MobileWeekBoardProps = Omit<DayFirstViewProps, 'openChipId' | 'onOpe
   planTableFor: (chip: BoardChip<AssignedWorkout>) => LensPlanTable;
   /** The phone band's week cell: range text, ±1 week, and a way back when off this week. */
   weekBand: { label: string; onStep: (step: -1 | 1) => void; onThisWeek?: () => void };
+  /** Last week's key/Library sessions by cell key, shown dashed in the focused day for comparison. */
+  lastWeek?: ReadonlyMap<string, WeekShadow[]>;
 };
 
 type SheetState = { kind: 'workout'; id: string } | { kind: 'athlete'; athleteId: string } | null;
@@ -107,6 +110,7 @@ export function MobileWeekBoard({
   onStepWeek,
   onMove,
   planTableFor,
+  lastWeek,
 }: MobileWeekBoardProps) {
   const days = useMemo(() => weekDays(weekStart), [weekStart]);
   const focusIndex = Math.max(0, days.indexOf(selectedDate));
@@ -262,6 +266,7 @@ export function MobileWeekBoard({
                       onRaceEvent={onRaceEvent}
                       onCancelRest={() => onToggleRestDay(row.athleteId, date, false)}
                       pace={paceOf(row.athleteId)}
+                      shadows={lastWeek?.get(boardCellKey(row.athleteId, date))}
                     />
                   ) : (
                     <SlimCell
@@ -324,7 +329,7 @@ export function MobileWeekBoard({
 }
 
 function FocusCell({
-  row, date, today, chips, events, onEventClick, autofill, picked, onTogglePick, onOpen, onEditGhost, onEditRace, onRaceEvent, onCancelRest, pace,
+  row, date, today, chips, events, onEventClick, autofill, picked, onTogglePick, onOpen, onEditGhost, onEditRace, onRaceEvent, onCancelRest, pace, shadows,
 }: {
   row: BoardRow<AssignedWorkout>;
   date: string;
@@ -341,6 +346,7 @@ function FocusCell({
   onRaceEvent?: (eventId: string) => void;
   onCancelRest: () => void;
   pace?: AthletePaceContext;
+  shadows?: WeekShadow[];
 }) {
   const ghosts = autofill.ghosts.get(boardCellKey(row.athleteId, date)) ?? [];
   const racePlan = autofill.raceGhosts.get(boardCellKey(row.athleteId, date));
@@ -357,6 +363,7 @@ function FocusCell({
       ) : null}
       {ghosts.map((item) => <GhostChip key={item.id} item={item} athleteName={row.name} onClick={onEditGhost} />)}
       {isRest ? <RestBlock label={t('Cancel rest day on {day}', { day: formatDayLabel(date) })} onCancel={onCancelRest} /> : null}
+      <LastWeekShadows items={shadows} />
       {empty ? (
         <button
           type="button"

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { listCoachAssignments } from '../../api/coach';
 import type { AssignedWorkout } from '../../api/planning-contracts';
 import { shiftWeeks, startOfWeek } from '../planning/schedule-weeks';
-import { ECHO_KEY, lastWeekEchoes, type WeekEcho } from './board-batch';
+import { ECHO_KEY, lastWeekEchoes, lastWeekShadows, type WeekEcho, type WeekShadow } from './board-batch';
 import { boardWeekRange } from './board-grid';
 
 function readEnabled(): boolean {
@@ -13,7 +13,10 @@ function readEnabled(): boolean {
   }
 }
 
-/** E2: last week's Library workouts, echoed on the same weekday this week (this week and later weeks only). */
+/**
+ * Last week's assignments, read once for two things: E2 echoes (a Library workout suggested in a free cell, this week
+ * and later, behind a toggle) and the dashed shadows of last week's key/Library sessions, always shown for comparison.
+ */
 export function useLastWeekEchoes(input: {
   clubId: string;
   groupId?: string;
@@ -29,22 +32,23 @@ export function useLastWeekEchoes(input: {
   const relevant = enabled && weekStart >= startOfWeek(today);
 
   useEffect(() => {
-    if (!relevant) {
-      setLastWeek([]);
-      return undefined;
-    }
     let cancelled = false;
     listCoachAssignments({ clubId, ...(groupId ? { groupId } : {}), ...boardWeekRange(shiftWeeks(weekStart, -1)) })
       .then((response) => { if (!cancelled) setLastWeek(response.items ?? []); })
       .catch(() => { if (!cancelled) setLastWeek([]); });
     return () => { cancelled = true; };
-  }, [clubId, groupId, relevant, weekStart]);
+  }, [clubId, groupId, weekStart]);
 
   const echoes = useMemo<Map<string, WeekEcho>>(
     () => (relevant
       ? lastWeekEchoes({ lastWeek, thisWeek: input.assignments, athleteIds: input.athleteIds, templateIds: input.templateIds, today })
       : new Map()),
     [input.assignments, input.athleteIds, input.templateIds, lastWeek, relevant, today],
+  );
+
+  const shadows = useMemo<Map<string, WeekShadow[]>>(
+    () => lastWeekShadows({ lastWeek, athleteIds: input.athleteIds }),
+    [input.athleteIds, lastWeek],
   );
 
   const setEnabled = useCallback((next: boolean) => {
@@ -56,5 +60,5 @@ export function useLastWeekEchoes(input: {
     }
   }, []);
 
-  return { enabled, setEnabled, echoes };
+  return { enabled, setEnabled, echoes, shadows };
 }
