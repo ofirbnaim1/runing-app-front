@@ -106,11 +106,11 @@ test('phase follows the weeks to the A race by its distance', () => {
   assert.equal(proposalPhase(history({ nextRace: race(2, 10) })), 'specific');
 });
 
-test('volume grows 8% from the 3-week average, at most 5 km, and never above the coach target', () => {
-  assert.deepEqual(proposalVolume({ history: history(), targetKm: 70, phase: 'maintenance', mode: 'normal' }), { km: 54, deload: false, averageKm: 50 });
-  assert.equal(proposalVolume({ history: history({ recentWeeksKm: [80, 82, 78] }), targetKm: 100, phase: 'base', mode: 'normal' }).km, 85);
+test('volume grows 8% from the strongest of the 3 weeks, at most 5 km, and never above the coach target', () => {
+  assert.deepEqual(proposalVolume({ history: history(), targetKm: 70, phase: 'maintenance', mode: 'normal' }), { km: 56, deload: false, averageKm: 52 });
+  assert.equal(proposalVolume({ history: history({ recentWeeksKm: [80, 82, 78] }), targetKm: 100, phase: 'base', mode: 'normal' }).km, 87);
   assert.equal(proposalVolume({ history: history(), targetKm: 45, phase: 'base', mode: 'normal' }).km, 45);
-  assert.equal(proposalVolume({ history: history(), targetKm: 70, phase: 'base', mode: 'light' }).km, 43);
+  assert.equal(proposalVolume({ history: history(), targetKm: 70, phase: 'base', mode: 'light' }).km, 45);
   assert.equal(proposalVolume({ history: history({ recentWeeksKm: [] }), targetKm: 40, phase: 'base', mode: 'normal' }).km, 40);
 });
 
@@ -118,7 +118,9 @@ test('three weeks that did not drop make a lighter fourth week', () => {
   assert.equal(isDeloadWeek([54, 52, 50]), true);
   assert.equal(isDeloadWeek([50, 52, 48]), false);
   assert.equal(isDeloadWeek([54, 52, 0]), false);
-  assert.equal(proposalVolume({ history: history({ recentWeeksKm: [54, 52, 50] }), targetKm: 70, phase: 'base', mode: 'normal' }).km, 45);
+  // A comeback from a break (5 → 32 → 63) is not a build: no lighter week.
+  assert.equal(isDeloadWeek([63, 32, 5]), false);
+  assert.equal(proposalVolume({ history: history({ recentWeeksKm: [54, 52, 50] }), targetKm: 70, phase: 'base', mode: 'normal' }).km, 47);
 });
 
 test('the long run grows by 1 km, at most 35% of the week, shorter on a lighter week', () => {
@@ -160,9 +162,9 @@ test('the week after a race: one quality from the Library, the long run from the
   const long = result.suggestions.find((item) => item.kind === 'long');
   assert.equal(long?.km, 17);
   assert.equal(dayIndex(long!.date), 6);
-  assert.equal(result.suggestions.reduce((sum, item) => sum + item.km, 0), 54);
+  assert.equal(result.suggestions.reduce((sum, item) => sum + item.km, 0), 56);
   assert.equal(result.targetKm, 70);
-  assert.equal(result.proposal?.volumeKm, 54);
+  assert.equal(result.proposal?.volumeKm, 56);
   assert.equal(result.proposal?.phase, 'תחזוקה');
   assert.ok(result.suggestions.every((item) => item.kind === 'quality' || item.target.mode === 'none'));
   assert.equal(isProposalReady(result), true);
@@ -205,7 +207,7 @@ test('modes: no quality drops the sessions, a break proposes nothing, a light we
   assert.equal(rest.suggestions.length, 0);
   assert.equal(rest.proposal?.mode, 'break');
   const light = propose({ mode: 'light' });
-  assert.ok(light.suggestions.reduce((sum, item) => sum + item.km, 0) < 54);
+  assert.ok(light.suggestions.reduce((sum, item) => sum + item.km, 0) < 56);
 });
 
 test('reported pain or no runs puts the athlete under review: not in approve-all-ready', () => {
@@ -437,11 +439,26 @@ test('a C race is run through: no phases from it, and in its week it takes one q
   assert.match(withRace.proposal!.notes.join(' '), /מירוץ C השבוע/);
 });
 
-test('the base phase holds two quality sessions from 60 km a week', () => {
+test('the base phase holds two quality sessions from 40 km a week', () => {
   const quality = (weeks: number[]) => propose({ athlete: { targetKm: 120, history: history({ recentWeeksKm: weeks, nextRace: race(14) }) } })
     .suggestions.filter((item) => item.kind === 'quality').length;
-  assert.equal(quality([50, 52, 48]), 1);
-  assert.equal(quality([62, 64, 60]), 2);
+  assert.equal(quality([34, 36, 33]), 1);
+  assert.equal(quality([42, 44, 41]), 2);
+});
+
+test('the volume starts from the strongest of the 3 weeks, so a break does not pull it down', () => {
+  const volume = proposalVolume({ history: history({ recentWeeksKm: [63, 32, 5] }), targetKm: 120, phase: 'base', mode: 'normal' });
+  assert.deepEqual(volume, { km: 68, deload: false, averageKm: 63 });
+});
+
+test("the coach's most given type leads, then the goal race's order", () => {
+  const intervals = (offset: number) => ({ date: day(offset), code: 'x', workoutType: 'intervals', sourceTemplateId: null, executed: true, score: 90 });
+  assert.deepEqual(typeOrder(['tempo', 'progression', 'fartlek'], [intervals(-10), intervals(-17)], WEEK), ['intervals', 'tempo', 'progression', 'fartlek']);
+  // One session is not a habit yet.
+  assert.deepEqual(typeOrder(['tempo', 'progression'], [intervals(-10)], WEEK), ['tempo', 'progression']);
+  // Done last week too: the coach's own type stays first, the goal race's type done last week goes last.
+  const tempo = { ...intervals(-4), workoutType: 'tempo' };
+  assert.deepEqual(typeOrder(['tempo', 'progression'], [intervals(-3), intervals(-10), tempo], WEEK), ['intervals', 'progression', 'tempo']);
 });
 
 test('types follow the goal race; a type done last week goes after the others', () => {

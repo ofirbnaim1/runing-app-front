@@ -41,7 +41,7 @@ export const weekProposalHe: Dictionary = {
   '{phase}: the race is this week': '{phase}: המירוץ השבוע',
   '{phase}: {weeks} weeks to {race}': '{phase}: {weeks} שבועות ל{race}',
   '{phase}: no race ahead': '{phase}: אין מירוץ קרוב',
-  '{km} km: the last 3 weeks averaged {avg} km': '{km} ק"מ: הממוצע ב-3 השבועות האחרונים היה {avg} ק"מ',
+  '{km} km: the strongest of the last 3 weeks was {avg} km': '{km} ק"מ: השבוע החזק מבין 3 האחרונים היה {avg} ק"מ',
   '{km} km: your weekly target': '{km} ק"מ: היעד השבועי שקבעת',
   'You chose a light week': 'בחרת שבוע קל',
   'Long run {km} km: the last one was {last} km': 'ארוכה {km} ק"מ: הקודמת הייתה {last} ק"מ',

@@ -56,7 +56,7 @@ export type ProposalInput = AutofillInput & {
   mode?: ProposalMode;
 };
 
-/** Weekly growth: 8% of the recent average, at most 5 km. */
+/** Weekly growth: 8% of the strongest recent week, at most 5 km. */
 const GROWTH_SHARE = 0.08;
 const GROWTH_MAX_KM = 5;
 const DELOAD_FACTOR = 0.8;
@@ -163,8 +163,8 @@ export function isWeekAfterRace(lastRaceDate: string | null | undefined, weekSta
   return days > 0 && days <= 7;
 }
 
-/** From this weekly average the base phase holds two quality sessions too. */
-const BASE_TWO_QUALITY_KM = 60;
+/** From this weekly volume the base phase holds two quality sessions too. */
+const BASE_TWO_QUALITY_KM = 40;
 
 function qualityCountFor(phase: ProposalPhase, averageKm: number | null, maintenance = 1): number {
   const base = averageKm != null && averageKm >= BASE_TWO_QUALITY_KM ? 2 : 1;
@@ -177,13 +177,23 @@ function average(values: readonly number[]): number | null {
   return run.length === 0 ? null : run.reduce((sum, value) => sum + value, 0) / run.length;
 }
 
-/** Three weeks in a row that did not drop: the fourth is a lighter one. */
+/** Under this share of the strongest week, the oldest of the 3 weeks was a break: the rise since is a comeback. */
+const COMEBACK_SHARE = 0.7;
+
+/** The strongest of the recent weeks, so a near-empty week (a break, a trip) does not pull the proposal down. */
+function strongest(values: readonly number[]): number | null {
+  const run = values.filter((value) => value > 0);
+  return run.length === 0 ? null : Math.max(...run);
+}
+
+/** Three weeks in a row that did not drop: the fourth is a lighter one, unless the rise was a comeback from a break. */
 export function isDeloadWeek(recent: readonly number[]): boolean {
   if (recent.length < 3 || recent.some((km) => km <= 0)) return false;
+  if (recent[2] < COMEBACK_SHARE * Math.max(...recent)) return false;
   return recent[0] >= recent[1] && recent[1] >= recent[2];
 }
 
-/** The week's km: the recent average grown by 8% (at most 5 km), then the phase and mode factors, at most the coach's target. */
+/** The week's km: the strongest recent week grown by 8% (at most 5 km), then the phase and mode factors, at most the coach's target. */
 export function proposalVolume(input: {
   history: WeekProposalHistory | undefined;
   targetKm: number | null;
@@ -191,7 +201,8 @@ export function proposalVolume(input: {
   mode: ProposalMode;
 }): { km: number | null; deload: boolean; averageKm: number | null } {
   const recent = input.history?.recentWeeksKm ?? [];
-  const averageKm = average(recent);
+  // `averageKm` is the basis the rest reads (level, caps, quality count): the strongest of the 3 weeks.
+  const averageKm = strongest(recent);
   const deload = isDeloadWeek(recent);
   let km = averageKm == null ? input.targetKm : averageKm + Math.min(GROWTH_SHARE * averageKm, GROWTH_MAX_KM);
   if (km == null) return { km: null, deload, averageKm };
@@ -468,13 +479,35 @@ export function readableHistory(history: WeekProposalHistory | undefined, templa
   };
 }
 
-/** A type done in the 7 days before the week goes after the others; otherwise the goal race's order stays. */
+/** The coach's own type needs this many sessions in the history before it leads the order. */
+const FAVOURITE_MIN = 2;
+
+/**
+ * The coach's most given type leads, then the goal race's order, so a week mixes the two (e.g. intervals as the coach
+ * gives them + tempo for a half). Of the goal race's types, one done in the 7 days before the week goes after the
+ * others; the coach's own type stays first, since the coach gives it week after week.
+ */
 export function typeOrder(types: readonly string[], recent: WeekProposalHistory['recentQuality'], weekStart: string): string[] {
+  const counts = new Map<string, number>();
+  for (const item of recent) {
+    const type = normalizeWorkoutType(item.workoutType);
+    if (QUALITY_TYPES.has(type)) counts.set(type, (counts.get(type) ?? 0) + 1);
+  }
+  const favourite = [...counts.entries()]
+    .filter(([, count]) => count >= FAVOURITE_MIN)
+    .sort((a, b) => b[1] - a[1] || rankIn(types, a[0]) - rankIn(types, b[0]))[0]?.[0];
+  const mixed = favourite && types.length > 0 ? [favourite, ...types.filter((type) => type !== favourite)] : [...types];
   const from = addDays(weekStart, -7);
   const lastWeek = new Set(recent
     .filter((item) => item.date.slice(0, 10) >= from && item.date.slice(0, 10) < weekStart)
     .map((item) => normalizeWorkoutType(item.workoutType)));
-  return [...types].sort((a, b) => Number(lastWeek.has(a)) - Number(lastWeek.has(b)) || types.indexOf(a) - types.indexOf(b));
+  const late = (type: string) => Number(type !== favourite && lastWeek.has(type));
+  return [...mixed].sort((a, b) => late(a) - late(b) || mixed.indexOf(a) - mixed.indexOf(b));
+}
+
+function rankIn(types: readonly string[], type: string): number {
+  const index = types.indexOf(type);
+  return index < 0 ? types.length : index;
 }
 
 /** Free days for quality: not the long run's day or a day next to it, not next to another quality, not just before a race. */
@@ -568,7 +601,7 @@ function reasonText(input: { phase: ProposalPhase; history: WeekProposalHistory 
       : t('{weeks} weeks to {race}', { weeks: race.weeksOut, race: race.title || t('the race') }));
   }
   parts.push(input.averageKm != null
-    ? t('{km} km (3-week average {avg})', { km: input.volumeKm, avg: input.averageKm })
+    ? t('{km} km (strongest of the last 3 weeks {avg})', { km: input.volumeKm, avg: input.averageKm })
     : t('{km} km', { km: input.volumeKm }));
   if (input.deload) parts.push(t('Lighter week after 3 building weeks'));
   return parts.join(' · ');
@@ -600,7 +633,7 @@ function whyLinesFor(input: {
     return lines;
   }
   lines.push(input.averageKm != null
-    ? t('{km} km: the last 3 weeks averaged {avg} km', { km: input.volumeKm, avg: input.averageKm })
+    ? t('{km} km: the strongest of the last 3 weeks was {avg} km', { km: input.volumeKm, avg: input.averageKm })
     : t('{km} km: your weekly target', { km: input.volumeKm }));
   if (input.deload) lines.push(t('Lighter week after 3 building weeks'));
   if (input.afterRace) lines.push(t('The week after the race: one quality session'));
