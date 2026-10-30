@@ -134,6 +134,13 @@ export class PageAudit {
       const match = facts.text.match(term.pattern);
       if (match) this.add('warn', 'wording', `"${match[0]}" on screen, write "${term.instead}" (${contextOf(facts.text, match.index!)})`);
     }
+    // "72 מתוך 29" reads as a typo: past the plan the screen should say "72 ק"מ · תוכננו 29".
+    for (const match of facts.text.matchAll(/(\d+(?:\.\d+)?)\s*מתוך\s*(?:יעד של\s*)?(\d+(?:\.\d+)?)/g)) {
+      if (Number(match[1]) > Number(match[2]) * 1.05) {
+        this.add('warn', 'over-plan', `"${match[0]}": more done than planned, write "${match[1]} ק"מ · תוכננו ${match[2]}" (${contextOf(facts.text, match.index!)})`);
+        break;
+      }
+    }
     for (const leak of LEAKS) {
       const match = facts.text.match(leak.pattern);
       if (match) this.add(leak.severity, 'english-or-raw', `${leak.label}: "${match[0]}" (${contextOf(facts.text, match.index!)})`);
