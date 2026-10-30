@@ -2592,7 +2592,9 @@ input[type='date'] {
   .g-ladder-hr { width: 36px; flex: none; position: relative; text-align: center; font-size: 13px; color: var(--g-text-2); font-variant-numeric: tabular-nums; }
   .g-ladder-lap .g-ladder-hr { font-size: 12px; color: var(--g-muted); }
   .g-ladder-chev { width: 16px; height: 28px; flex: none; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--g-text-2); }
-  button.g-ladder-chev { cursor: pointer; }
+  button.g-ladder-chev { position: relative; cursor: pointer; }
+  /* A thumb-sized (32px) hit area around the small chevron; the icon itself stays 16px wide. */
+  button.g-ladder-chev::before { content: ''; position: absolute; inset: -2px -8px; }
   button.g-ladder-chev:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 1px; border-radius: 6px; }
   .g-ladder-rest .g-ladder-label { font-weight: 500; color: var(--g-muted); }
   .g-ladder-end { min-height: 44px; border-radius: 0; border-bottom: 1px solid var(--g-hair-soft); }
@@ -2605,6 +2607,8 @@ input[type='date'] {
   .g-ladder-line { position: absolute; top: 12px; inset-inline: 0; height: 2px; border-radius: 2px; background: rgba(255,255,255,0.08); }
   .g-ladder-band { position: absolute; top: 4px; bottom: 4px; inset-inline-start: 37.5%; width: 25%; padding: 0; border-radius: 6px; background: color-mix(in srgb, var(--g-accent) 14%, transparent); border: 1px solid color-mix(in srgb, var(--g-accent) 24%, transparent); }
   button.g-ladder-band { cursor: help; }
+  /* The band is 22×18 on a phone: a 32px hit area around it, the drawing stays the same. */
+  button.g-ladder-band::before { content: ''; position: absolute; inset: -7px -5px; }
   button.g-ladder-band:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
   .g-ladder-track.is-lap .g-ladder-band { background: color-mix(in srgb, var(--g-accent) 8%, transparent); border-style: dashed; }
   .g-ladder-dot { position: absolute; top: 6px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; pointer-events: none; }
@@ -3406,7 +3410,7 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-cm-att-ring[data-state="rest"] { --c: var(--g-hair); }
 [data-attendance="rest"] .g-cm-att-cell { opacity: 0.45; }
 .g-cm-att-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; line-height: 1.2; color: var(--g-text); }
-.g-cm-att-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.6875rem; line-height: 1.2; color: var(--g-muted); }
+.g-cm-att-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; line-height: 1.2; color: var(--g-muted); }
 .g-cm-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.75rem; color: var(--g-muted); }
 .g-cm-legend li { display: inline-flex; align-items: center; gap: 5px; }
 .g-cm-att-dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--c, var(--g-hair-strong)); }
