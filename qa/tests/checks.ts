@@ -29,7 +29,15 @@ const LEAKS: { pattern: RegExp; label: string; severity: Finding['severity'] }[]
   { pattern: /\b\d+\s+workouts?\b/i, label: 'English count', severity: 'warn' },
   { pattern: /\bYour average\b/i, label: 'English sentence', severity: 'warn' },
   { pattern: /\b(Loading|Something went wrong|Retry|Cancel|Save|Close)\b/, label: 'English UI word', severity: 'warn' },
+  // Status words from a missing Hebrew key ("א א׳: done" on the coach athletes screen, 2026-10-30).
+  { pattern: /(?<![A-Za-z])(done|missed|planned|upcoming|rest day|unplanned run)(?![A-Za-z])/, label: 'English status word', severity: 'warn' },
 ];
+
+// Readability floors (owner 2026-10-30: "the text on the computer is too small"). WCAG AA for large text is 3:1.
+// The page code below repeats these numbers: page.evaluate cannot see this module's constants.
+const MIN_DESKTOP_FONT_PX = 12;
+const MIN_CONTRAST = 3;
+const MIN_PHONE_TAP_PX = 32;
 
 export class PageAudit {
   readonly findings: Finding[] = [];
@@ -117,6 +125,63 @@ export class PageAudit {
         }
       }
 
+      // Readability: tiny text, faint text, and phone buttons too small for a thumb.
+      const parseColor = (c: string) => {
+        const m = c.match(/rgba?\(([^)]+)\)/);
+        if (!m) return null;
+        const [r, g, b, a = 1] = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number);
+        return { r, g, b, a };
+      };
+      const luminance = ({ r, g, b }: { r: number; g: number; b: number }) => {
+        const ch = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+        return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
+      };
+      const blend = (top: { r: number; g: number; b: number; a: number }, under: { r: number; g: number; b: number }) => ({
+        r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a),
+      });
+      const pageBg = parseColor(getComputedStyle(document.body).backgroundColor) ?? { r: 255, g: 255, b: 255, a: 1 };
+      const base = pageBg.a > 0 ? pageBg : parseColor(getComputedStyle(document.documentElement).backgroundColor) ?? { r: 255, g: 255, b: 255, a: 1 };
+      // Background images and gradients make the colour unknowable: skip those rather than guess.
+      const backgroundOf = (el: Element) => {
+        const layers: { r: number; g: number; b: number; a: number }[] = [];
+        for (let p: Element | null = el; p; p = p.parentElement) {
+          const s = getComputedStyle(p);
+          if (s.backgroundImage !== 'none') return null;
+          const c = parseColor(s.backgroundColor);
+          if (c && c.a > 0) { layers.push(c); if (c.a >= 1) break; }
+        }
+        let color = { r: base.r, g: base.g, b: base.b };
+        for (const layer of layers.reverse()) color = blend(layer, color);
+        return color;
+      };
+      const tinyText: string[] = [];
+      const faintText: string[] = [];
+      let tinyCount = 0;
+      let faintCount = 0;
+      for (const el of Array.from(document.body.querySelectorAll('*'))) {
+        if (!visible(el) || el.closest('[aria-hidden="true"], .maplibregl-map, svg, canvas, [disabled], [aria-disabled="true"]')) continue;
+        if (!Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent?.trim())) continue;
+        const s = getComputedStyle(el);
+        const size = parseFloat(s.fontSize);
+        if (vw >= 1024 && size < 12) { tinyCount++; if (tinyText.length < 5) tinyText.push(`${describe(el)} ${size}px`); }
+        const fg = parseColor(s.color);
+        const bg = backgroundOf(el);
+        if (!fg || !bg || Number(s.opacity) < 1) continue;
+        const shown = blend(fg, bg);
+        const [l1, l2] = [luminance(shown), luminance(bg)].sort((a, b) => b - a);
+        const ratio = (l1 + 0.05) / (l2 + 0.05);
+        if (ratio < 3) { faintCount++; if (faintText.length < 5) faintText.push(`${describe(el)} ${ratio.toFixed(1)}:1`); }
+      }
+      const smallTaps: string[] = [];
+      let smallTapCount = 0;
+      if (vw < 600) {
+        for (const el of Array.from(document.querySelectorAll('button, a[href], [role="button"], [role="tab"], [role="radio"]'))) {
+          if (!visible(el) || el.closest('.maplibregl-map, [aria-hidden="true"]')) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width < 32 && r.height < 32) { smallTapCount++; if (smallTaps.length < 5) smallTaps.push(`${describe(el)} ${Math.round(r.width)}×${Math.round(r.height)}`); }
+        }
+      }
+
       const heading = document.querySelector('h1');
       const headingTop = heading && visible(heading) ? heading.getBoundingClientRect().top + window.scrollY : null;
 
@@ -127,6 +192,7 @@ export class PageAudit {
         offScreen,
         clipped,
         squashed,
+        tinyText, tinyCount, faintText, faintCount, smallTaps, smallTapCount,
         headingTop,
         headingText: heading ? heading.innerText.trim().slice(0, 40) : null,
         text: document.body.innerText,
@@ -138,6 +204,10 @@ export class PageAudit {
     for (const el of facts.offScreen) this.add('warn', 'off-screen', `text outside the screen: ${el}`);
     for (const el of facts.clipped) this.add('warn', 'clipped-text', `text cut without "…": ${el}`);
     for (const el of facts.squashed) this.add('warn', 'squashed-graphic', `graphic shrunk by CSS: ${el}`);
+    // One grouped line per page: a design-wide size or colour choice shows up on many elements at once.
+    if (facts.tinyCount) this.add('warn', 'small-text', `${facts.tinyCount} text elements under ${MIN_DESKTOP_FONT_PX}px on desktop, e.g. ${facts.tinyText.join(' | ')}`);
+    if (facts.faintCount) this.add('warn', 'low-contrast', `${facts.faintCount} text elements under ${MIN_CONTRAST}:1 contrast, e.g. ${facts.faintText.join(' | ')}`);
+    if (facts.smallTapCount) this.add('warn', 'small-tap-target', `${facts.smallTapCount} buttons under ${MIN_PHONE_TAP_PX}×${MIN_PHONE_TAP_PX}px on the phone, e.g. ${facts.smallTaps.join(' | ')}`);
     if (facts.headingTop !== null && facts.headingTop < 8) {
       this.add('warn', 'header-clipped', `page title "${facts.headingText}" starts ${Math.round(facts.headingTop)}px from the top`);
     }
