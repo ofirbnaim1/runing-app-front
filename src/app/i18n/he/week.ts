@@ -34,7 +34,7 @@ export const weekHe: Dictionary = {
 
   // Cards
   'Easy run': 'ריצה קלה',
-  'Progression run': 'ריצת התקדמות',
+  'Progression run': 'פרוגרשיין',
   'Not recorded': 'לא תועד',
   'Target pace': 'קצב יעד',
   'easy parts': 'חלקים קלים',

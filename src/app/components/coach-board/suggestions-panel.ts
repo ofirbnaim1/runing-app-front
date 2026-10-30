@@ -37,8 +37,9 @@ export function buildPanelCards(
     const context = contexts.get(row.athleteId);
     const rejectedAll = context?.rejectedAllThisWeek ?? false;
     const rejectedDates = context?.rejectedDatesThisWeek ?? [];
-    const hasWork = !rejectedAll && (hasApprovable(result) || result.extension != null);
-    const missingGoal = !rejectedAll && racesMissingGoal(result).length > 0;
+    // A rejected week has no runs or extension left, but its race-day plans still wait for the coach.
+    const hasWork = hasApprovable(result) || result.extension != null;
+    const missingGoal = racesMissingGoal(result).length > 0;
     if (!hasWork && !missingGoal && !rejectedAll && rejectedDates.length === 0) return;
     // A proposal with something to look at first (pain, no recent runs) is never selected by default.
     const warned = hasWork && (result.warnings.length > 0 || (result.proposal?.review.length ?? 0) > 0);

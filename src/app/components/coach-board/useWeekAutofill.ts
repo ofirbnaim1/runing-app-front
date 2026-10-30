@@ -17,7 +17,7 @@ import { assignmentContentPayload } from './board-actions';
 import { boardCellKey } from './board-grid';
 import type { BoardToastState } from './BoardToast';
 import type { CalendarEvent } from '../../api/range-events-contracts';
-import { raceDayKm, toRaceApplyRuns, type RaceDayEdit, type RaceDayPlan } from './race-plan.ts';
+import { toRaceApplyRuns, type RaceDayEdit, type RaceDayPlan } from './race-plan.ts';
 import {
   EMPTY_LOCKS,
   applySuggestionEdit,
@@ -210,7 +210,8 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
       const result = proposalTemplates && athlete.history
         ? computeWeekProposal({ ...input, templates: proposalTemplates(row.athleteId), mode: modes[row.athleteId] })
         : computeWeekAutofill(input);
-      // A rejected week suggests nothing (no ghosts, no extension) until the coach restores it; its races still count.
+      // A rejected week suggests no runs (no ghosts, no extension) until the coach restores it. Its race-day plans
+      // stay: only rejecting the race day itself hides one (rejectedDates, in the engine).
       map.set(row.athleteId, rejection.all
         ? {
           ...result,
@@ -220,8 +221,6 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
           warnings: [],
           extension: null,
           unbalanced: false,
-          racePlans: [],
-          raceKm: Math.round(result.racePlans.reduce((sum, plan) => sum - raceDayKm(plan, true) + raceDayKm(plan, false), result.raceKm) * 10) / 10,
         }
         : result);
     });

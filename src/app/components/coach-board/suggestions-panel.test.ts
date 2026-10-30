@@ -66,3 +66,10 @@ test('the km line: planned of target and the suggested km', () => {
   assert.equal(cardKmLine(result('a', 18)), '62 מתוך 80 · מוצעים 18');
   assert.equal(cardKmLine(result('a', 0)), '62 מתוך 80');
 });
+
+test('a rejected week keeps its race-day plan: the card still has work to approve', () => {
+  const race = { ...result('c', 0), racePlans: [{ date: '2026-10-30', status: 'ok', segments: [{ km: 5 }] }] } as unknown as AutofillResult;
+  const cards = buildPanelCards([{ athleteId: 'c', name: 'Yael' }], new Map([['c', race]]), contexts);
+  assert.equal(cards[0].rejectedAll, true);
+  assert.equal(cards[0].hasWork, true);
+});
