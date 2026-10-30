@@ -29,9 +29,11 @@ export function isKeyboardOpen(fieldFocused: boolean, viewportHeight: number | n
  * iOS can leave the layout viewport at the keyboard-open height after the keyboard closes, so `bottom: 0` lands
  * mid-screen until the page is reloaded. `navBottom` is the dock's measured bottom with `currentShift` applied;
  * 0 while pinch-zoomed (the dock then stays where the browser puts it) or when it is already in place.
+ * The dock only ever moves down: on returning to the app iOS briefly reports a short visual viewport (keyboard or
+ * app-switcher height) without a later resize, and lifting the dock to it left the tab bar stuck mid-screen.
  */
 export function dockShift(navBottom: number, currentShift: number, viewportBottom: number, scale = 1): number {
   if (scale > 1.01) return 0;
   const shift = Math.round(viewportBottom - (navBottom - currentShift));
-  return Math.abs(shift) <= 1 ? 0 : shift;
+  return shift <= 1 ? 0 : shift;
 }

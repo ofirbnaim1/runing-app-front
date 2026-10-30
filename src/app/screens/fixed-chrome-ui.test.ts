@@ -88,6 +88,9 @@ test('the bottom nav is pinned to the visible bottom even when iOS leaves the la
   assert.equal(dockShift(1168, 324, 844), 0);
   // Pinch-zoomed: left to the browser.
   assert.equal(dockShift(520, 0, 844, 2), 0);
+  // Back from the background iOS reports a short viewport (520px) for a moment: the dock never lifts to it.
+  assert.equal(dockShift(844, 0, 520), 0);
+  assert.equal(dockShift(844, 324, 196), 0);
 
   const nav = readFileSync(resolve(process.cwd(), 'src/app/components/BottomNav.tsx'), 'utf8');
   assert.match(nav, /useDockPinned\(navRef\)/);
