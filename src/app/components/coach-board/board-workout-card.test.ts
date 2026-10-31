@@ -77,7 +77,40 @@ test('הסרה removes at once with an undo that puts the same workout back on i
   assert.match(remove, /'\{name\} is back on \{day\}\. Send it to Garmin again\.'/);
 });
 
+test('the proposal card: עריכה and אישור ההצעה, then הזזה ליום אחר and דחיית ההצעה (one card, opened from the ghost or the panel)', () => {
+  assert.equal(board.match(/<BoardProposalCard/g)?.length, 1);
+  const proposal = card.slice(card.indexOf('export function BoardProposalCard'));
+  assert.match(proposal, /data-testid="board-proposal-card-edit"/);
+  assert.match(proposal, /data-testid="board-proposal-card-approve"/);
+  const rows = proposal.slice(proposal.indexOf('data-testid="board-proposal-card-actions"'));
+  assert.ok(rows.indexOf("t('Move to a different day')") > 0 && rows.indexOf("t('Move to a different day')") < rows.indexOf("t('Reject suggestion')"));
+  // The editor says the change stays in the suggestion; the day sheet offers the week's free days only.
+  assert.match(proposal, /note=\{t\('This is a suggestion\. The change is saved in it and sent only after approval\.'\)\}/);
+  assert.match(proposal, /isDisabled=\{\(date\) => !days\.includes\(date\)\}/);
+  // דחיית ההצעה rejects this day only, with the undo toast; אישור ההצעה approves this day only and opens the new workout.
+  assert.match(board, /setEditing\(null\);\r?\n\s+void autofill\.rejectDay\(editing\.athleteId, editing\.date\);/);
+  assert.match(board, /const ids = await autofill\.approveRun\(athleteId, date\);\r?\n\s+if \(ids\.length === 0\) return;\r?\n\s+setEditing\(null\);\r?\n\s+setCardId\(ids\[0\]\);/);
+  assert.doesNotMatch(board, /QualityPickEditor|QualityPickBuilder|renderPick/);
+});
+
+test('אישור ההצעה approves one day: the other quality sessions stay as shown, and the undo brings the suggestion back', () => {
+  const hook = read('src/app/components/coach-board/useWeekAutofill.ts');
+  const run = hook.slice(hook.indexOf('const approveRun'), hook.indexOf('const approveRace'));
+  assert.match(run, /const runs = result\?\.suggestions\.filter\(\(item\) => item\.date === date\) \?\? \[\];/);
+  assert.match(run, /athletes: \[\{ athleteId, runs: plain\.map\(toApplyRun\) \}\]/);
+  assert.match(run, /await assignPicks\(runs\.filter\(isPick\)/);
+  assert.match(run, /frozenQuality\(mine, result\.suggestions\)\.filter\(\(item\) => item\.date !== date\)/);
+  assert.match(run, /return before \? \{ \.\.\.rest, \[athleteId\]: before \} : rest;/);
+  assert.match(run, /t\('The suggestion was approved · waiting to be sent'\)/);
+  // The week's approve and the one-day approve assign Library picks the same way.
+  assert.equal(hook.match(/await assignPicks\(/g)?.length, 2);
+});
+
 test('the card speaks the approved words', () => {
+  assert.equal(he['Approve suggestion'], 'אישור ההצעה');
+  assert.equal(he['Reject suggestion'], 'דחיית ההצעה');
+  assert.equal(he['This is a suggestion. The change is saved in it and sent only after approval.'], 'זו הצעה. השינוי נשמר בהצעה ויישלח רק אחרי אישור.');
+  assert.equal(he['The suggestion was approved · waiting to be sent'], 'ההצעה אושרה · ממתין לשליחה');
   assert.equal(he['Move to a different day'], 'הזזה ליום אחר');
   assert.equal(he['Replace workout'], 'החלפת אימון');
   assert.equal(he['Edit'], 'עריכה');

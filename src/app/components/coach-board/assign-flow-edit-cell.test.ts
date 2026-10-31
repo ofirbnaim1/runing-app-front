@@ -55,6 +55,7 @@ test('a scheduled workout opens the one workout card (lens table + the one edito
   const lens = read('src/app/components/coach-board/BoardFitLens.tsx');
   assert.doesNotMatch(lens, /board-edit-builder|builder\?: \(\) => void/);
   const card = read('src/app/components/coach-board/BoardWorkoutCard.tsx');
-  assert.match(card, /<PlanTable table=\{planTable\} \/>/);
+  // One athlete in a sheet: the cards layout (2026-10-31: the wide table was cut in the sheet).
+  assert.match(card, /<PlanTable table=\{planTable\} cards \/>/);
   assert.match(card, /<AssignEditLayer/);
 });

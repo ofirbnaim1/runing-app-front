@@ -1,5 +1,5 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowLeftRight, ChevronLeft, Copy, FileText, List, Loader2, Pencil, Plus, RefreshCw, Send, Star, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeftRight, Check, ChevronLeft, Copy, FileText, List, Loader2, Pencil, Plus, RefreshCw, Send, Star, Trash2, Undo2, X } from 'lucide-react';
 import type { AssignedWorkout, WorkoutStep } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
@@ -8,7 +8,8 @@ import { canEditAssignmentContent, isOnAthleteWatch } from '../planning/assignme
 import { DayPicker } from '../planning/DayPicker';
 import { canToggleKeySession, getKeySessionMenuLabel, isKeySession } from '../planning/key-session';
 import { formatDayLabel } from '../planning/schedule-weeks';
-import { stepsToBlocks, type WorkoutBlock } from '../planning/workout-blocks';
+import { blocksCode, blocksToSteps, stepsToBlocks, type WorkoutBlock } from '../planning/workout-blocks';
+import { toPlanSteps } from '../planning/workout-builder-state';
 import { liveWorkoutCode } from '../planning/workout-code';
 import { cn } from '../ui/utils';
 import type { AthletePaceContext } from './athlete-estimate';
@@ -21,6 +22,7 @@ import { PlanTable, type LensPlanTable } from './BoardFitLens';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import { libraryItemType } from './library-search';
 import { typeColor } from './mobile-board';
+import type { AutofillSuggestion, QualityCustom } from './week-autofill.ts';
 
 // The one workout card on the board (approved sketch, 2026-10-31), the same on the phone and on desktop: a click, a
 // right-click or a tap on a workout opens it. The athlete's paces for the workout; עריכה (the one editor as a layer)
@@ -131,7 +133,7 @@ export function BoardWorkoutCard({
           {planTable && !chip.pending ? (
             <section className="flex min-w-0 flex-col gap-2" aria-label={t('Paces of {name}', { name: athleteName })}>
               <span className="t-small font-semibold text-g-text">{t('Paces of {name}', { name: athleteName })}</span>
-              <PlanTable table={planTable} />
+              <PlanTable table={planTable} cards />
             </section>
           ) : null}
           {canEdit && onWatch ? (
@@ -225,13 +227,177 @@ export function BoardWorkoutCard({
   );
 }
 
-function CardRow({ label, icon, danger = false, onClick, testId }: { label: string; icon: ReactNode; danger?: boolean; onClick: () => void; testId?: string }) {
+export type BoardProposalCardProps = {
+  /** The system's key session on the open day, or null when no card is open. */
+  run: AutofillSuggestion | null;
+  athleteName: string;
+  pace?: AthletePaceContext;
+  /** Its steps: the coach's version for this athlete, else its Library (or catalog) workout. */
+  steps: WorkoutStep[];
+  planTable: LensPlanTable | null;
+  /** The days it can move to: the week's free days, its own day included. */
+  days: readonly string[];
+  today: string;
+  /** Its athlete's suggestions are being approved or rejected. */
+  busy: boolean;
+  onClose: () => void;
+  /** עריכה: the coach's version for this athlete, kept in the suggestion until it is approved. */
+  onSaveEdit: (custom: QualityCustom) => void;
+  onMove: (date: string) => void;
+  onApprove: () => void;
+  onReject: () => void;
+  onReplace?: () => void;
+  onDuplicate?: () => void;
+};
+
+/**
+ * The same card for the system's key session (a dotted ghost on the board): עריכה keeps the change in the suggestion,
+ * אישור ההצעה makes it a workout waiting to be sent, and דחיית ההצעה rejects this day only (with an undo).
+ */
+export function BoardProposalCard({
+  run, athleteName, pace, steps, planTable, days, today, busy, onClose, onSaveEdit, onMove, onApprove, onReject, onReplace, onDuplicate,
+}: BoardProposalCardProps) {
+  const [editing, setEditing] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const [moveDay, setMoveDay] = useState('');
+  const id = run ? `${athleteName}|${run.date}|${run.templateId ?? ''}` : '';
+  const [shownId, setShownId] = useState(id);
+  if (id !== shownId) {
+    setShownId(id);
+    setEditing(false);
+    setMoving(false);
+  }
+
+  const blocks = useMemo(() => stepsToBlocks(steps), [steps]);
+  if (!run) return null;
+
+  const code = run.code || run.name || '';
+  const day = formatDayLabel(run.date);
+  const type = libraryItemType({ name: run.name ?? code, workoutType: run.workoutType, steps });
+  const summary = cellSummary({ steps, code, pace, estimatedMeters: run.km * 1000 });
+  const canMove = days.some((date) => date !== run.date);
+
+  const save = (next: WorkoutBlock[]) => {
+    setEditing(false);
+    if (JSON.stringify(next) === JSON.stringify(blocks)) return;
+    const nextCode = blocksCode(run.workoutType ?? '', next);
+    onSaveEdit({ name: nextCode || run.name || code, code: nextCode, steps: toPlanSteps(blocksToSteps(next)) });
+  };
+  const openMove = () => {
+    setMoveDay(run.date);
+    setMoving(true);
+  };
+
+  return (
+    <>
+      <BottomSheet
+        open
+        onOpenChange={(open) => { if (!open) onClose(); }}
+        title={<bdi dir="ltr">{code}</bdi>}
+        description={`${athleteName} · ${day}`}
+        size="lg"
+        className="g-workout-card"
+        data-testid="board-proposal-card"
+      >
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 t-small font-medium text-g-text-2" data-testid="board-proposal-card-status">
+              <span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-dotted border-g-accent" aria-hidden="true" />
+              {t('System suggestion')}
+            </span>
+            <span className="inline-flex" style={{ '--type': typeColor(type) } as CSSProperties}><WorkoutTypeTag workoutType={type} className="g-mboard-type" /></span>
+            {summary.meters != null ? <span className="g-num t-small text-g-text-2">{formatPlannedDistance(summary.meters / 1000)}</span> : null}
+            {summary.mainPace != null ? <span className="g-num t-small text-g-muted">{formatPace(summary.mainPace)}</span> : null}
+            {run.custom ? <span className="t-small text-g-muted" data-testid="board-proposal-card-custom">{t('Your version for this athlete')}</span> : null}
+          </div>
+
+          {planTable && planTable.steps.length > 0 ? (
+            <section className="flex min-w-0 flex-col gap-2" aria-label={t('Paces of {name}', { name: athleteName })}>
+              <span className="t-small font-semibold text-g-text">{t('Paces of {name}', { name: athleteName })}</span>
+              <PlanTable table={planTable} cards />
+            </section>
+          ) : (
+            <span className="t-small text-g-muted">{t('No structure for this workout')}</span>
+          )}
+
+          <div className="g-workout-card-acts">
+            {blocks ? (
+              <button type="button" className="g-btn" onClick={() => setEditing(true)} data-testid="board-proposal-card-edit">
+                <Pencil size={16} aria-hidden="true" /> {t('Edit')}
+              </button>
+            ) : null}
+            <button type="button" className="g-btn g-btn-accent" onClick={onApprove} disabled={busy} data-testid="board-proposal-card-approve">
+              {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
+              {t('Approve suggestion')}
+            </button>
+          </div>
+
+          <ul className="g-mboard-list m-0 list-none p-0" data-testid="board-proposal-card-actions">
+            {canMove ? <CardRow icon={<ArrowLeftRight size={16} />} label={t('Move to a different day')} onClick={openMove} testId="board-proposal-card-move" /> : null}
+            {onReplace ? <CardRow icon={<RefreshCw size={16} />} label={t('Replace workout')} onClick={onReplace} testId="board-proposal-card-replace" /> : null}
+            {onDuplicate ? <CardRow icon={<Copy size={16} />} label={t('Duplicate')} onClick={onDuplicate} testId="board-proposal-card-duplicate" /> : null}
+            <CardRow icon={<X size={16} />} label={t('Reject suggestion')} danger disabled={busy} onClick={onReject} testId="board-proposal-card-reject" />
+          </ul>
+        </div>
+      </BottomSheet>
+
+      {blocks ? (
+        <AssignEditLayer
+          open={editing}
+          scope={t('The workout of {name} · {day}', { name: athleteName, day })}
+          note={t('This is a suggestion. The change is saved in it and sent only after approval.')}
+          workoutType={run.workoutType ?? ''}
+          blocks={blocks}
+          pace={pace ?? { anchors: null }}
+          onCancel={() => setEditing(false)}
+          onSave={save}
+        />
+      ) : null}
+
+      <BottomSheet
+        open={moving}
+        onOpenChange={setMoving}
+        size="sm"
+        title={t('Move to a different day')}
+        description={<>{athleteName} · <bdi dir="ltr">{code}</bdi></>}
+        data-testid="board-proposal-move"
+        footer={(
+          <>
+            <button type="button" className="g-btn" onClick={() => setMoving(false)}>{t('Cancel')}</button>
+            <button
+              type="button"
+              className="g-btn g-btn-accent"
+              disabled={!moveDay || moveDay === run.date}
+              onClick={() => { setMoving(false); onMove(moveDay); }}
+              data-testid="board-proposal-move-go"
+            >
+              {!moveDay || moveDay === run.date ? t('Pick a day') : t('Move it to {day}', { day: formatDayLabel(moveDay) })}
+            </button>
+          </>
+        )}
+      >
+        {/* A suggestion stays in its week, on a free day. */}
+        <DayPicker
+          label={t('Day')}
+          value={moveDay}
+          onChange={setMoveDay}
+          today={today}
+          isDisabled={(date) => !days.includes(date)}
+          hint={t('Current day: {day}', { day })}
+        />
+      </BottomSheet>
+    </>
+  );
+}
+
+function CardRow({ label, icon, danger = false, disabled = false, onClick, testId }: { label: string; icon: ReactNode; danger?: boolean; disabled?: boolean; onClick: () => void; testId?: string }) {
   return (
     <li>
       <button
         type="button"
-        className={cn('g-mboard-action flex min-h-12 w-full items-center gap-3 px-3.5 text-start t-small font-medium', danger ? 'text-missed' : 'text-g-text')}
+        className={cn('g-mboard-action flex min-h-12 w-full items-center gap-3 px-3.5 text-start t-small font-medium disabled:opacity-50', danger ? 'text-missed' : 'text-g-text')}
         onClick={onClick}
+        disabled={disabled}
         data-testid={testId}
       >
         <span className={cn('inline-flex', danger ? 'text-missed' : 'text-g-muted')} aria-hidden="true">{icon}</span>

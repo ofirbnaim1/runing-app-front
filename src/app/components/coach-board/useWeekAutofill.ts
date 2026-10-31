@@ -37,7 +37,7 @@ import {
   type QualityCustom,
   type SuggestionEdit,
 } from './week-autofill.ts';
-import { computeWeekProposal, editQualityLock, firstWeekAutofill, type ProposalTemplate } from './week-proposal.ts';
+import { computeWeekProposal, editQualityLock, firstWeekAutofill, frozenQuality, type ProposalTemplate } from './week-proposal.ts';
 import { catalogCandidates, isCatalogPick, longFinishCandidates, runwalkCandidates, sharpenerCandidates } from './week-proposal-catalog.ts';
 import { typeFolderId } from './assign-families';
 import { toPlanSteps } from '../planning/workout-builder-state';
@@ -149,6 +149,9 @@ function raceSignature(events: readonly CalendarEvent[] | undefined): string {
     .sort()
     .join('|');
 }
+
+/** A quality or long-run session from the Library: assigned from its template, not with the week's other runs. */
+const isPick = (item: AutofillSuggestion) => (item.kind === 'quality' || item.kind === 'long') && Boolean(item.templateId);
 
 export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, assignments, onAssignmentsChange, showToast, onReload, events, proposalTemplates, folders, onTemplatesCreated }: UseWeekAutofillOptions) {
   const [show, setShowState] = useState(readShowSuggestions);
@@ -532,6 +535,50 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
   }, [onAssignmentsChange, owner]);
 
   /**
+   * Library picks (quality and long-run sessions): ה7, a catalog pick is saved to the Library first (once, however
+   * many athletes got it), then each is assigned from its template. Resolves to the new ids and whether one failed.
+   */
+  const assignPicks = useCallback(async (picks: readonly { athleteId: string; run: AutofillSuggestion }[]) => {
+    const saving = new Map<string, Promise<WorkoutTemplate>>();
+    const templateOf = (templateId: string): Promise<string> => {
+      if (!isCatalogPick(templateId)) return Promise.resolve(templateId);
+      const candidate = [...catalogCandidates(), ...sharpenerCandidates(), ...runwalkCandidates(), ...longFinishCandidates()].find((item) => item.templateId === templateId);
+      if (!candidate) return Promise.reject(new Error(templateId));
+      const known = saving.get(templateId) ?? createWorkoutTemplate({
+        ...owner,
+        clientRequestId: crypto.randomUUID(),
+        name: candidate.name,
+        code: candidate.code,
+        notes: '',
+        workoutType: candidate.workoutType as WorkoutTemplate['workoutType'],
+        folderId: typeFolderId(folders ?? [], candidate.workoutType),
+        steps: toPlanSteps(candidate.steps),
+      });
+      saving.set(templateId, known);
+      return known.then((saved) => saved.templateId);
+    };
+    const settled = await Promise.allSettled(picks.map(({ athleteId, run }) => templateOf(run.templateId!)
+      .then((templateId) => assignWorkoutTemplate(templateId, {
+        ...owner,
+        scheduledDate: run.date,
+        athleteId,
+        // The builder's version for this athlete only: the Library workout stays as it is.
+        adjustments: run.custom ? [{ athleteId, name: run.custom.name, code: run.custom.code, steps: run.custom.steps }] : undefined,
+      }))));
+    const saved = await Promise.allSettled([...saving.values()]);
+    const created = saved.flatMap((item) => (item.status === 'fulfilled' ? [item.value] : []));
+    if (created.length > 0) onTemplatesCreated?.(created);
+    const assigned = settled.flatMap((item) => (item.status === 'fulfilled' ? item.value.items ?? [] : []));
+    if (assigned.length > 0) {
+      onAssignmentsChange((current) => {
+        const known = new Set(current.map((item) => item.assignedWorkoutId));
+        return [...current, ...assigned.filter((item) => !known.has(item.assignedWorkoutId))];
+      });
+    }
+    return { ids: assigned.map((item) => item.assignedWorkoutId), failed: settled.some((item) => item.status === 'rejected') };
+  }, [folders, onAssignmentsChange, onTemplatesCreated, owner]);
+
+  /**
    * C: approves the given athletes' suggestions in one call. An athlete whose gap is under 5 km gets one of
    * the approved runs lengthened instead (a content edit, which also replaces it on the watch when it was sent).
    */
@@ -562,7 +609,6 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
       let pickFailed = false;
       if (included.length > 0) {
         // Quality picks are Library workouts: each is assigned from its template (sent like any board assign).
-        const isPick = (item: AutofillSuggestion) => (item.kind === 'quality' || item.kind === 'long') && Boolean(item.templateId);
         const apply = included
           .map((item) => ({ athleteId: item.athleteId, runs: [...item.suggestions.filter((run) => !isPick(run)).map(toApplyRun), ...raceRuns(item)] }))
           .filter((item) => item.runs.length > 0);
@@ -583,46 +629,10 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
           createdIds = created.map((item) => item.assignedWorkoutId);
         }
         const picks = included.flatMap((item) => item.suggestions.filter(isPick).map((run) => ({ athleteId: item.athleteId, run })));
-        // ה7: a catalog pick is saved to the Library first (once, however many athletes got it), then assigned.
-        const saving = new Map<string, Promise<WorkoutTemplate>>();
-        const templateOf = (templateId: string): Promise<string> => {
-          if (!isCatalogPick(templateId)) return Promise.resolve(templateId);
-          const candidate = [...catalogCandidates(), ...sharpenerCandidates(), ...runwalkCandidates(), ...longFinishCandidates()].find((item) => item.templateId === templateId);
-          if (!candidate) return Promise.reject(new Error(templateId));
-          const known = saving.get(templateId) ?? createWorkoutTemplate({
-            ...owner,
-            clientRequestId: crypto.randomUUID(),
-            name: candidate.name,
-            code: candidate.code,
-            notes: '',
-            workoutType: candidate.workoutType as WorkoutTemplate['workoutType'],
-            folderId: typeFolderId(folders ?? [], candidate.workoutType),
-            steps: toPlanSteps(candidate.steps),
-          });
-          saving.set(templateId, known);
-          return known.then((saved) => saved.templateId);
-        };
-        const settled = await Promise.allSettled(picks.map(({ athleteId, run }) => templateOf(run.templateId!)
-          .then((templateId) => assignWorkoutTemplate(templateId, {
-            ...owner,
-            scheduledDate: run.date,
-            athleteId,
-            // The builder's version for this athlete only: the Library workout stays as it is.
-            adjustments: run.custom ? [{ athleteId, name: run.custom.name, code: run.custom.code, steps: run.custom.steps }] : undefined,
-          }))));
-        const saved = await Promise.allSettled([...saving.values()]);
-        const created = saved.flatMap((item) => (item.status === 'fulfilled' ? [item.value] : []));
-        if (created.length > 0) onTemplatesCreated?.(created);
-        const assigned = settled.flatMap((item) => (item.status === 'fulfilled' ? item.value.items ?? [] : []));
-        if (assigned.length > 0) {
-          onAssignmentsChange((current) => {
-            const known = new Set(current.map((item) => item.assignedWorkoutId));
-            return [...current, ...assigned.filter((item) => !known.has(item.assignedWorkoutId))];
-          });
-        }
-        pickedIds = assigned.map((item) => item.assignedWorkoutId);
-        createdCount += assigned.length;
-        if (settled.some((item) => item.status === 'rejected')) pickFailed = true;
+        const assigned = await assignPicks(picks);
+        pickedIds = assigned.ids;
+        createdCount += assigned.ids.length;
+        if (assigned.failed) pickFailed = true;
       }
 
       const extended: AssignedWorkout[] = [];
@@ -684,7 +694,84 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     } finally {
       setBusyIds((current) => current.filter((id) => !ids.includes(id)));
     }
-  }, [assignments, contextByAthlete, folders, loadContext, onAssignmentsChange, onReload, onTemplatesCreated, owner, rebalance, restoreRuns, results, showToast, undoApproval, weekStart]);
+  }, [assignPicks, assignments, contextByAthlete, loadContext, onAssignmentsChange, onReload, owner, rebalance, restoreRuns, results, showToast, undoApproval, weekStart]);
+
+  /**
+   * "אישור ההצעה" on the workout card: only this day's suggestion. The week's other quality sessions stay as shown
+   * and the easy runs rebalance around it. Resolves to the new workouts' ids (none when nothing was approved).
+   */
+  const approveRun = useCallback(async (athleteId: string, date: string): Promise<string[]> => {
+    const result = results.get(athleteId);
+    const runs = result?.suggestions.filter((item) => item.date === date) ?? [];
+    if (!result || runs.length === 0) return [];
+    const before = locks[athleteId];
+    setBusyIds((current) => [...current, athleteId]);
+    try {
+      let batchId: string | null = null;
+      let batchIds: string[] = [];
+      const plain = runs.filter((run) => !isPick(run));
+      if (plain.length > 0) {
+        const response = await applyWeekAutofill({ ...owner, weekStart, athletes: [{ athleteId, runs: plain.map(toApplyRun) }] });
+        const created = response.items ?? [];
+        onAssignmentsChange((current) => {
+          const known = new Set(current.map((item) => item.assignedWorkoutId));
+          return [...current, ...created.filter((item) => !known.has(item.assignedWorkoutId))];
+        });
+        batchId = response.assignmentBatchId ?? null;
+        batchIds = created.map((item) => item.assignedWorkoutId);
+      }
+      const picked = await assignPicks(runs.filter(isPick).map((run) => ({ athleteId, run })));
+      const ids = [...batchIds, ...picked.ids];
+      if (ids.length > 0) {
+        setLocks((current) => {
+          const mine = current[athleteId] ?? EMPTY_LOCKS;
+          const quality = frozenQuality(mine, result.suggestions).filter((item) => item.date !== date);
+          const { [date]: _race, ...races } = mine.races ?? {};
+          return {
+            ...current,
+            [athleteId]: { ...mine, runs: mine.runs.filter((run) => run.date !== date), races, quality: mine.quality || quality.length > 0 ? quality : undefined },
+          };
+        });
+      }
+      showToast({
+        message: picked.failed ? t('Some quality sessions were not scheduled, try again.') : t('The suggestion was approved · waiting to be sent'),
+        tone: picked.failed ? 'error' : 'success',
+        onUndo: ids.length > 0
+          ? () => {
+            void (async () => {
+              try {
+                if (picked.ids.length > 0) {
+                  await Promise.all(picked.ids.map((id) => cancelAssignment(id, owner)));
+                  onAssignmentsChange((current) => current.filter((item) => !picked.ids.includes(item.assignedWorkoutId)));
+                }
+                setLocks((current) => {
+                  const { [athleteId]: _mine, ...rest } = current;
+                  return before ? { ...rest, [athleteId]: before } : rest;
+                });
+                if (batchId) {
+                  await undoApproval(batchId, batchIds);
+                } else {
+                  showToast({ message: t('The suggestion is back.'), tone: 'success' });
+                  onReload();
+                  void loadContext();
+                }
+              } catch (err) {
+                showToast({ message: t('Could not undo: {message}', { message: toApiError(err).message }), tone: 'error' });
+                onReload();
+              }
+            })();
+          }
+          : undefined,
+      });
+      return ids;
+    } catch (err) {
+      showToast({ message: t('Could not approve: {message}', { message: toApiError(err).message }), tone: 'error' });
+      onReload();
+      return [];
+    } finally {
+      setBusyIds((current) => current.filter((id) => id !== athleteId));
+    }
+  }, [assignPicks, loadContext, locks, onAssignmentsChange, onReload, owner, results, showToast, undoApproval, weekStart]);
 
   /** "Approve and schedule" in the race-day editor: only that day's warm-up and race, as the coach left them. */
   const approveRace = useCallback(async (athleteId: string, plan: RaceDayPlan) => {
@@ -743,6 +830,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     rebalancing: rebalance,
     cancelSuggestions,
     approve,
+    approveRun,
     approveRace,
     setMode,
     modes,

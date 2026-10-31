@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { authFile } from './qa-env';
 
-// A proposed key session on the coach board, end to end (2026-10-31): the paces card stays inside its popover/sheet,
-// the suggestions panel opens the same card, and back from another page returns to the open card, the same week and
-// the coach's builder version. Writes only "QA pick *" Library workouts, removed after. Run with --workers=1.
+// A proposed key session on the coach board, end to end (2026-10-31): it opens the one workout card, whose paces
+// table stays inside it; the suggestions panel opens the same card; a reload reopens it, and back from another page
+// keeps the same week and the coach's own version (עריכה). Writes only "QA pick *" Library workouts, removed after.
+// Run with --workers=1.
 test.use({ storageState: authFile('coach') });
 test.describe.configure({ mode: 'serial' });
 
@@ -63,8 +64,8 @@ async function openPanel(page: Page) {
   await page.getByRole('tab', { name: /^הצעות/ }).or(page.getByRole('button', { name: /^הצעות/ })).first().click({ timeout: 5000 }).catch(() => undefined);
 }
 async function expectCardFits(page: Page) {
-  const editor = page.getByTestId('quality-pick-editor');
-  await expect(editor).toBeVisible();
+  const editor = page.getByTestId('board-proposal-card');
+  await expect(editor).toBeVisible({ timeout: 15_000 });
   const plan = editor.getByTestId('fit-lens-plan');
   await expect(plan).toBeVisible();
   const outer = (await editor.boundingBox())!;
@@ -75,7 +76,7 @@ async function expectCardFits(page: Page) {
   expect(await plan.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 }
 
-test('a proposed key session: card fits, back returns to it, the builder version survives', async ({ page }, info) => {
+test('a proposed key session: the one card fits, a reload reopens it, the coach version survives back', async ({ page }, info) => {
   test.setTimeout(180_000);
   const phone = info.project.name === 'phone';
   await openWeek(page, phone);
@@ -93,25 +94,36 @@ test('a proposed key session: card fits, back returns to it, the builder version
   await expect(page).toHaveURL(/[?&]week=/);
   const week = new URL(page.url()).searchParams.get('week');
 
-  // The builder: the coach's own version for this athlete.
-  await page.getByTestId('board-edit-builder').first().click();
-  await page.getByRole('button', { name: 'שמירה עבור הספורטאי/ת' }).first().click();
-  await expect(page.getByTestId('quality-pick-editor')).toContainText('הגרסה שלך לספורטאי/ת');
+  // The card: עריכה and אישור ההצעה, then the rows; the editor says the change stays in the suggestion.
+  const card = page.getByTestId('board-proposal-card');
+  await expect(card.getByTestId('board-proposal-card-approve')).toHaveText(/אישור ההצעה/);
+  await expect(card.getByTestId('board-proposal-card-reject')).toHaveText(/דחיית ההצעה/);
+  await card.getByTestId('board-proposal-card-edit').click();
+  const layer = page.getByTestId('assign-edit-layer');
+  await expect(layer).toBeVisible();
+  await expect(layer.getByTestId('assign-edit-layer-note')).toHaveText('זו הצעה. השינוי נשמר בהצעה ויישלח רק אחרי אישור.');
+  await layer.getByTestId('bb-reps').last().locator('button').last().click();
+  await layer.getByTestId('assign-edit-layer-save').click();
+  await expect(layer).toBeHidden();
+  await expect(page.getByTestId('board-proposal-card-custom')).toHaveText('הגרסה שלך לספורטאי/ת');
 
-  // Another page, then back: the same week and the version kept; on desktop the card is open again. The phone
-  // sheet covers the tab bar, so the coach closes it first.
-  if (phone) await page.keyboard.press('Escape');
+  // A reload reopens the same card from the address, with the coach's version.
+  await page.reload();
+  await expectCardFits(page);
+  await expect(page.getByTestId('board-proposal-card-custom')).toHaveText('הגרסה שלך לספורטאי/ת');
+
+  // Closed, another page, then back: the same week, and the card opens again with the version kept.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('board-proposal-card')).toBeHidden();
   await page.getByRole('link', { name: 'ספרייה' }).first().click();
   await expect(page).not.toHaveURL(/planning\/assignments/);
   await page.goBack();
   await expect(page).toHaveURL(/planning\/assignments/);
   expect(new URL(page.url()).searchParams.get('week')).toBe(week);
-  if (phone) {
-    await page.getByText('10', { exact: true }).first().click();
-    await page.locator('[data-ghost-chip*="quality"]').first().click();
-  }
+  if (phone) await page.getByText('10', { exact: true }).first().click();
+  await page.locator('[data-ghost-chip*="quality"]').first().click();
   await expectCardFits(page);
-  await expect(page.getByTestId('quality-pick-editor')).toContainText('הגרסה שלך לספורטאי/ת');
+  await expect(page.getByTestId('board-proposal-card-custom')).toHaveText('הגרסה שלך לספורטאי/ת');
 });
 
 test('the suggestions panel opens the same paces card for a key session', async ({ page }, info) => {

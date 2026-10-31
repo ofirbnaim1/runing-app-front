@@ -86,28 +86,29 @@ test('Board studio 6: the phone picks a day, then athletes, then one workout ope
   assert.match(sheet, /data-testid="picker-assign"/);
 });
 
-test('Board: a proposed key session opens its planned paces table and the builder, not the easy-run editor', () => {
+test('Board: a proposed key session opens the one workout card with its planned paces, not the easy-run editor', () => {
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
-  const editor = read('src/app/components/coach-board/QualityPickEditor.tsx');
+  const card = read('src/app/components/coach-board/BoardWorkoutCard.tsx');
   const autofill = read('src/app/components/coach-board/useWeekAutofill.ts');
-  assert.match(board, /const pick = editorGroup\(\{ athleteId, date \}\)\.find\(\(item\) => item\.kind === 'quality'\);\s*if \(!pick\) return null;\s*return \(\s*<QualityPickEditor/);
-  assert.match(board, /if \(group\.some\(\(item\) => item\.kind === 'quality'\)\) \{\s*return renderPick\(/);
-  assert.match(board, /builder: \(\) => \{[\s\S]{0,140}setEditing\(null\);\s*setPickBuilder\(/);
-  assert.match(board, /onSave=\{\(custom\) => autofill\.editQuality\(pickBuilder\.athleteId, pickBuilder\.date, \{ custom \}\)\}/);
+  assert.match(board, /const proposalPick = editing \? editorGroup\(editing\)\.find\(isProposalPick\) : undefined;/);
+  assert.match(board, /if \(group\.length === 0 \|\| group\.some\(isProposalPick\)\) return null;/);
+  assert.match(board, /<Popover\.Root open=\{editing\?\.athleteId === cell\.athleteId && editing\.date === cell\.date && !proposalPick\}/);
+  assert.match(board, /onSaveEdit=\{\(custom\) => \{ if \(editing\) autofill\.editQuality\(editing\.athleteId, editing\.date, \{ custom \}\); \}\}/);
   // 2026-10-31: the wide table spilled out of the popover / was cut in the sheet: one athlete = the cards layout.
-  assert.match(editor, /<PlanTable table=\{table\} cards \/>/);
-  // The builder's version is assigned for this athlete only on approve; the Library workout is not changed.
+  const proposal = card.slice(card.indexOf('export function BoardProposalCard'));
+  assert.match(proposal, /<PlanTable table=\{planTable\} cards \/>/);
+  // The coach's version is assigned for this athlete only on approve; the Library workout is not changed.
   assert.match(autofill, /adjustments: run\.custom \? \[\{ athleteId, name: run\.custom\.name, code: run\.custom\.code, steps: run\.custom\.steps \}\] : undefined/);
-  assert.doesNotMatch(editor, /createWorkoutTemplate|updateWorkoutTemplate/);
+  assert.doesNotMatch(card, /createWorkoutTemplate|updateWorkoutTemplate/);
 });
 
 test('Board: the suggestions panel opens a key session with the same paces card (desktop side panel and phone sheet)', () => {
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
   const panel = read('src/app/components/coach-board/SuggestionsPanel.tsx');
-  assert.equal((board.match(/renderPick=\{\(athleteId, date, onDone\) => renderPick\(athleteId, date, onDone, true\)\}/g) ?? []).length, 2);
-  assert.match(panel, /const pick = Boolean\(renderPick\) && group\.some\(\(item\) => item\.kind === 'quality'\);/);
+  assert.equal((board.match(/onOpenPick=\{\(athleteId, date\) => setEditing\(\{ athleteId, date \}\)\}/g) ?? []).length, 2);
+  assert.match(panel, /const pick = Boolean\(onOpenPick\) && group\.some\(\(item\) => item\.kind === 'quality' && Boolean\(item\.templateId\)\);/);
   assert.match(panel, /disabled=\{!editing && !pick\}/);
-  assert.match(panel, /\{renderPick\(card\.athleteId, date, setEditDate\)\}/);
+  assert.match(panel, /onClick=\{\(\) => \(pick \? onOpenPick\?\.\(card\.athleteId, date\) : setEditDate\(/);
 });
 
 test('Board: back from a workout page returns to the open card, the same week and the coach edits', () => {
@@ -121,8 +122,8 @@ test('Board: back from a workout page returns to the open card, the same week an
   assert.match(autofill, /storeWeekDraft\(draftAt\.current\.clubId, draftAt\.current\.weekStart, \{ locks, modes \}\)/);
   // A tab-bar link is a click outside the card: it must not close it on the way out.
   assert.match(board, /onInteractOutside=\{keepCardOnLeave\}/);
-  // The builder closes back onto the card it was opened from.
-  assert.match(board, /if \(pickBuilder\.back\) setEditing\(/);
+  // עריכה is a layer over the card: closing it lands back on the card.
+  assert.doesNotMatch(board, /pickBuilder|QualityPickBuilder/);
 });
 
 test('Board: a proposed session code wraps inside its day cell', () => {

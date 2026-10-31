@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Check, Pencil, RotateCcw, X } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
 import { ToneBadge } from '../glass';
@@ -40,15 +40,15 @@ export type SuggestionsPanelProps = {
   onRaceEvent?: (eventId: string) => void;
   /** Week proposal: the coach changes an athlete's week mode (normal, light, no quality, break). */
   onMode?: (athleteId: string, mode: ProposalMode) => void;
-  /** A proposed key session's card (planned paces, day, builder), the same one the board opens; `onDone` gets its new day, or null once gone. */
-  renderPick?: (athleteId: string, date: string, onDone: (date: string | null) => void) => ReactNode;
+  /** A proposed key session opens the board's one workout card. */
+  onOpenPick?: (athleteId: string, date: string) => void;
 };
 
 export function useSuggestionCards(autofill: WeekAutofillApi, rows: ReadonlyArray<Row>): PanelCard[] {
   return useMemo(() => buildPanelCards(rows, autofill.results, autofill.contextByAthlete), [autofill.contextByAthlete, autofill.results, rows]);
 }
 
-export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHoverAthlete, compact = false, onRaceEvent, onMode = autofill.setMode, renderPick }: SuggestionsPanelProps) {
+export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHoverAthlete, compact = false, onRaceEvent, onMode = autofill.setMode, onOpenPick }: SuggestionsPanelProps) {
   const cards = useSuggestionCards(autofill, rows);
   const [filter, setFilter] = useState<PanelFilter>('all');
   const [picks, setPicks] = useState<Record<string, boolean>>({});
@@ -125,7 +125,7 @@ export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHover
             onHover={onHoverAthlete}
             onRaceEvent={onRaceEvent}
             onMode={onMode}
-            renderPick={renderPick}
+            onOpenPick={onOpenPick}
           />
         ))}
       </ul>
@@ -158,10 +158,10 @@ export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHover
 }
 
 function SuggestionCard({
-  card, autofill, selected, onSelect, editing, onEdit, highlighted, onHover, onRaceEvent, onMode, renderPick,
+  card, autofill, selected, onSelect, editing, onEdit, highlighted, onHover, onRaceEvent, onMode, onOpenPick,
 }: {
   onMode?: (athleteId: string, mode: ProposalMode) => void;
-  renderPick?: SuggestionsPanelProps['renderPick'];
+  onOpenPick?: SuggestionsPanelProps['onOpenPick'];
   card: PanelCard;
   autofill: WeekAutofillApi;
   selected: boolean;
@@ -302,9 +302,9 @@ function SuggestionCard({
         <ul className="m-0 flex min-w-0 list-none flex-col gap-1 p-0">
           {dates.map((date) => {
             const group = result.suggestions.filter((item) => item.date === date);
-            // A key session opens its own card without the ✎ edit mode: its paces are what the coach checks.
-            const pick = Boolean(renderPick) && group.some((item) => item.kind === 'quality');
-            const open = (editing || pick) && editDate === date;
+            // A key session opens the board's workout card, without the ✎ edit mode: its paces are what the coach checks.
+            const pick = Boolean(onOpenPick) && group.some((item) => item.kind === 'quality' && Boolean(item.templateId));
+            const open = editing && !pick && editDate === date;
             return (
               <li key={date} className="flex min-w-0 flex-col gap-1">
                 <div className="flex min-w-0 items-center gap-2 rounded-g-sm border border-dashed border-g-hair-strong px-2 py-1">
@@ -312,8 +312,9 @@ function SuggestionCard({
                     type="button"
                     className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-2 text-start disabled:cursor-default"
                     disabled={!editing && !pick}
-                    onClick={() => setEditDate((current) => (current === date ? null : date))}
-                    aria-expanded={editing || pick ? open : undefined}
+                    onClick={() => (pick ? onOpenPick?.(card.athleteId, date) : setEditDate((current) => (current === date ? null : date)))}
+                    aria-expanded={editing && !pick ? open : undefined}
+                    aria-haspopup={pick ? 'dialog' : undefined}
                     data-testid={pick ? 'card-quality-pick' : undefined}
                   >
                     <span className="t-small font-semibold text-g-text">{formatDayLabel(date)}</span>
@@ -341,11 +342,7 @@ function SuggestionCard({
                     <X aria-hidden="true" />
                   </button>
                 </div>
-                {open && pick && renderPick ? (
-                  <div className="rounded-g-sm border border-g-hair-soft p-2.5">
-                    {renderPick(card.athleteId, date, setEditDate)}
-                  </div>
-                ) : open ? (
+                {open ? (
                   <div className="rounded-g-sm border border-g-hair-soft p-2.5">
                     <SuggestionEditor
                       key={`${date}|${group.map((item) => `${item.slot}${item.km}`).join(',')}`}

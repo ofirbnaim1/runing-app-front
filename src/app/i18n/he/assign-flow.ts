@@ -214,4 +214,9 @@ export const assignFlowHe: Dictionary = {
   '{name} is back on {day}. Send it to Garmin again.': '{name} חזר ל{day}. צריך לשלוח אותו שוב ל־Garmin.',
   '{name}, {status}, key session. Open the workout': '{name}, {status}, אימון מפתח. פתיחת האימון',
   '{name}, {status}. Open the workout': '{name}, {status}. פתיחת האימון',
+  // The proposal card: the same card for the system's key session.
+  'Reject suggestion': 'דחיית ההצעה',
+  'This is a suggestion. The change is saved in it and sent only after approval.': 'זו הצעה. השינוי נשמר בהצעה ויישלח רק אחרי אישור.',
+  'The suggestion was approved · waiting to be sent': 'ההצעה אושרה · ממתין לשליחה',
+  'The suggestion is back.': 'ההצעה חזרה.',
 };
