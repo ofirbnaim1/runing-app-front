@@ -8,7 +8,8 @@ import { PlanningNotice } from './WorkoutStructureBar';
 import { summarizeWorkoutStructure } from './builder-structure';
 import { formatDuration } from './workout-step-utils';
 import { formatPlannedDistance } from '../../utils/formatters';
-import { folderSelectOptions } from './WorkoutBuilderDialog';
+import { BuilderPaceTools, folderSelectOptions } from './WorkoutBuilderDialog';
+import type { BuilderPaceAthlete } from './builder-pace-preview';
 import { BLOCK_LABELS, blockSummary, insertBlock, moveBlock, newBlock, type BlockKind } from './block-builder-model.ts';
 import { GARMIN_STEP_LIMIT, anchorTarget, blockWarnings, blocksToSteps, garminStepCount, meters, NO_REST, type WorkoutBlock } from './workout-blocks';
 import { useBuilderSync } from './use-builder-sync';
@@ -37,6 +38,8 @@ type PhoneWorkoutBuilderProps = {
   /** "חד-פעמי": assigned without staying in the Library. */
   onOnce?: () => void;
   onClose: () => void;
+  /** Athletes whose VDOT paces fixed paces are converted by (the same tools as the desktop dialog). */
+  paceAthletes?: ReadonlyArray<BuilderPaceAthlete>;
 };
 
 const isMain = (block: WorkoutBlock) => block.kind === 'work' || block.kind === 'ladder';
@@ -95,7 +98,7 @@ function BlockRow({ label, block, open, onToggle, onActions, children }: {
   );
 }
 
-export function PhoneWorkoutBuilder({ title, value, onChange, folders, defaultFolderId, duplicateName, error, saving, saveLabel, onSave, onOnce, onClose }: PhoneWorkoutBuilderProps) {
+export function PhoneWorkoutBuilder({ title, value, onChange, folders, defaultFolderId, duplicateName, error, saving, saveLabel, onSave, onOnce, onClose, paceAthletes = [] }: PhoneWorkoutBuilderProps) {
   const { blocks, suggestion } = useBuilderSync(value, onChange);
   const list = blocks ?? [];
   const [open, setOpen] = useState<string | null>(() => {
@@ -226,6 +229,7 @@ export function PhoneWorkoutBuilder({ title, value, onChange, folders, defaultFo
           </div>
         ) : null}
         {duplicateName ? <p className="g-bb-note" data-testid="pb-duplicate">{t('The same workout is already in the library: {name}', { name: duplicateName })}</p> : null}
+        <BuilderPaceTools paceAthletes={paceAthletes} value={value} onChange={onChange} />
 
         <div className="g-glist-stack">
           <GroupedSection title={t('Blocks')}>

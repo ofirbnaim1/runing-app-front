@@ -95,6 +95,7 @@ export function QualityPickBuilder({ run, steps, athleteId, athleteName, pace, o
   };
   const change = (next: WorkoutBuilderValue) => { setValue(next); setError(''); };
   const title = `${athleteName} · ${formatDayLabel(run.date)}`;
+  const paceAthletes = pace?.anchors ? [{ id: athleteId, name: athleteName, context: pace }] : [];
 
   if (phone && stepsToBlocks(value.steps)) {
     return (
@@ -110,6 +111,7 @@ export function QualityPickBuilder({ run, steps, athleteId, athleteName, pace, o
         saveLabel={t('Save for this athlete')}
         onSave={save}
         onClose={onClose}
+        paceAthletes={paceAthletes}
       />
     );
   }
@@ -128,7 +130,7 @@ export function QualityPickBuilder({ run, steps, athleteId, athleteName, pace, o
       saving={false}
       saveLabel={t('Save for this athlete')}
       onSave={save}
-      paceAthletes={pace?.anchors ? [{ id: athleteId, name: athleteName, context: pace }] : []}
+      paceAthletes={paceAthletes}
       footerNote={<span className="g-small g-muted">{t('Assigned on approval, for this athlete only. The Library workout stays as it is.')}</span>}
     />
   );
