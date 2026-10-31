@@ -265,7 +265,11 @@ export function AssignFlow({
     return { ...workout.template, steps: blocksToSteps(edit.blocks), code, name: code };
   }, [changed, code, edit.blocks, workout]);
   const duplicateName = changed ? sameCodeTemplate(templates, liveCode)?.name ?? null : null;
-  const baseNotes = workout?.template.notes ?? '';
+  // Notes start empty: the Library workout's notes are only a suggestion the coach approves (שכפול keeps its own).
+  const ownNotes = workout?.key.startsWith('a:') ?? false;
+  const libraryNotes = (workout?.template.notes ?? '').trim();
+  const baseNotes = ownNotes ? libraryNotes : '';
+  const suggestedNotes = ownNotes ? '' : libraryNotes;
   const notesText = notes ?? baseNotes;
   const notesChanged = notes !== null && notes.trim() !== baseNotes.trim();
   const edited = Boolean(workout && ((edit.blocks && liveCode !== edit.firstCode) || notesChanged));
@@ -419,7 +423,7 @@ export function AssignFlow({
   const fileWorkout = async (): Promise<WorkoutTemplate> => {
     if (!workout || !template) throw new Error(t('Choose a workout from the list'));
     if (workout.boardOnly || (workout.saved && !changed)) return template;
-    const filed = await saveWorkoutToLibrary({ owner, templates, folders, workoutType: template.workoutType, code, notes: notesText.trim(), steps: template.steps as WorkoutStep[] });
+    const filed = await saveWorkoutToLibrary({ owner, templates, folders, workoutType: template.workoutType, code, notes: libraryNotes, steps: template.steps as WorkoutStep[] });
     onLibrarySaved?.(filed.template, filed.folder);
     return filed.template;
   };
@@ -515,7 +519,7 @@ export function AssignFlow({
       }),
     }));
     if (!copy || copy.kind === 'template') onUsed(copy?.id ?? saved.templateId);
-    const notesOverride = copy || notesText.trim() !== (saved.notes ?? '').trim() ? { notes: notesText.trim() } : {};
+    const notesOverride = { notes: notesText.trim() };
     const post = (body: CreateWorkoutAssignmentRequest) => (copy?.kind === 'planned'
       ? assignPlannedWorkout(copy.id, body)
       : assignWorkoutTemplate(copy?.id ?? saved.templateId, body));
@@ -731,6 +735,7 @@ export function AssignFlow({
               paceName={fixed ? presetName : undefined}
               notes={notesText}
               onNotesChange={setNotes}
+              suggestedNotes={suggestedNotes}
               tips={workout.template.coachTips}
             />
             {footer(
