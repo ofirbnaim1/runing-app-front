@@ -14,7 +14,6 @@ const SCREENS: { who: string; name: string; path: string }[] = [
   { who: 'maya', name: 'athlete-no-garmin-home', path: '/dashboard' },
   { who: 'maya', name: 'athlete-no-garmin-workouts', path: '/workouts' },
   { who: 'coach', name: 'coach-board', path: '/planning' },
-  { who: 'coach', name: 'coach-assign', path: '/planning/assign' },
   { who: 'coach', name: 'coach-assignments', path: '/planning/assignments' },
   { who: 'coach', name: 'coach-athlete-view', path: '/planning/athlete-view' },
   { who: 'coach', name: 'coach-athletes', path: '/planning/athletes' },

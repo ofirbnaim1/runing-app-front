@@ -29,3 +29,5 @@ Add a row here with the test that would have caught it.
 | 2026-10-23 | Lap pace rounded to 10 m, step ended by the lap button, running after the plan | backend `Golden/GoldenRunsTests.cs` |
 | 2026-10-30 | Athlete's scheduled workout showed "Not Found" in English (HTTP reason phrase as the error) | `client-error-code.test.ts` + `checks.ts` raw HTTP error leak + `fullchain.spec.ts` |
 | 2026-10-30 | Full chain: coach assigns → athlete sees → run → "בוצע" + plan vs actual → coach "לבדיקה" → "נבדק" → athlete sees "נבדק" | `fullchain.spec.ts` |
+| 2026-10-31 | Leaving the Library mid-edit (assign flow, another tab, back) lost the workout | `flows.spec.ts` library draft + `library-draft.test.ts` |
+| 2026-10-31 | Desktop had a separate שיבוץ tab; assigning now starts in the Library (old links redirect) | `flows.spec.ts` old assign link + `e2e.spec.ts` assign from the Library + `assign-flow-render.test.ts` |

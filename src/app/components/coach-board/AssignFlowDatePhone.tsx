@@ -11,21 +11,40 @@ import { addDaysIso, describeBoardDay, formatWeekRange } from '../planning/assig
 import { formatDayLabel, shiftWeeks } from '../planning/schedule-weeks';
 import { boardCellKey } from './board-grid';
 import { ghostLabel } from './week-autofill-view.ts';
-import { isLiveAssignment } from './week-autofill';
+import { isLiveAssignment, type AutofillSuggestion } from './week-autofill';
 import { chipTag, dayCheck, pendingSummary, type PendingEntry } from './assign-flow';
 import { libraryItemType } from './library-search';
-import { dayFill, gridColumns, stepDay, swipeStep, typeColor } from './mobile-board';
-import type { AssignFlowDateProps } from './AssignFlowDate';
+import { NAME_COLUMN, dayFill, gridColumns, stepDay, swipeStep, typeColor } from './mobile-board';
+import { useIsDesktopShell } from '../shell/ShellSlots';
 import { FitOneLine } from '../brand/FitOneLine';
 
-// Assign flow, step 3 on the phone: the board itself. The chosen day is the wide column and shows the new workout
+// Assign flow, step 3 (phone and desktop): the board itself. The chosen day is the wide column and shows the new workout
 // as a dashed tile per athlete; a swipe moves the day (into the next week at the edges); a tap on a tile moves only
 // that athlete. Saving opens the summary of what waits for Garmin.
 
 /** What the new workout comes to for one athlete (their adjustment and paces): code, km and main pace. */
 export type AssignTile = { code: string; km: string; pace: string };
 
-export type AssignFlowDatePhoneProps = AssignFlowDateProps & {
+export type AssignFlowDatePhoneProps = {
+  weekStart: string;
+  today: string;
+  athletes: ReadonlyArray<{ athleteId: string; name: string }>;
+  assignments: ReadonlyArray<AssignedWorkout>;
+  /** The board's races, notes and away days: each row shows the athlete's own, their groups' and club-wide ones. */
+  events: ReadonlyArray<CalendarEvent>;
+  groups: ReadonlyArray<{ groupId: string; memberAthleteIds?: ReadonlyArray<string> }>;
+  /** The board's suggestions by board cell (dashed, not counted by the check). */
+  ghosts: ReadonlyMap<string, ReadonlyArray<AutofillSuggestion>>;
+  workoutType: string | null | undefined;
+  /** The new workout's chip ("INT 8×800"). */
+  chipLabel: string;
+  dayForAll: string;
+  onDayForAll: (date: string) => void;
+  overrides: ReadonlyMap<string, string>;
+  onOverride: (athleteId: string, date: string | null) => void;
+  saving: boolean;
+  onSave: (andNext: boolean) => void;
+  pending: ReadonlyArray<PendingEntry>;
   onWeekChange: (weekStart: string) => void;
   tiles: ReadonlyMap<string, AssignTile>;
   /** "15/45 km" per athlete, as on the board. */
@@ -56,6 +75,10 @@ export function AssignFlowDatePhone({
     if (!dayForAll && firstOpen) onDayForAll(firstOpen);
   }, [dayForAll, firstOpen, onDayForAll]);
   const focusIndex = Math.max(0, days.indexOf(dayForAll || firstOpen));
+  // The desktop has room for the whole week: every day wide, the chosen one marked.
+  const desk = useIsDesktopShell();
+  const columns = desk ? `${NAME_COLUMN} repeat(7, minmax(0,1fr))` : gridColumns(focusIndex);
+  const wide = (index: number) => desk || index === focusIndex;
 
   const step = (direction: -1 | 1) => {
     // Past days are skipped; past an edge the neighbouring week (never back before this one).
@@ -103,7 +126,7 @@ export function AssignFlowDatePhone({
         }}
       >
         <div role="grid" aria-label={t('Day and schedule')} className="min-w-0">
-          <div role="row" className="g-mboard-head sticky top-[calc(env(safe-area-inset-top)+4rem)] z-20 grid" style={{ gridTemplateColumns: gridColumns(focusIndex) }}>
+          <div role="row" className="g-mboard-head sticky top-[calc(env(safe-area-inset-top)+4rem)] z-20 grid" style={{ gridTemplateColumns: columns }}>
             <div role="columnheader" className="g-mboard-corner flex items-end px-2.5 pb-1.5">
               <span className="t-caption g-muted">{tn(athletes.length, '{count} athlete', '{count} athletes')}</span>
             </div>
@@ -123,7 +146,7 @@ export function AssignFlowDatePhone({
                     data-date={date}
                   >
                     <span className={cn('t-caption font-semibold leading-none', date === today ? 'text-g-accent' : focused ? 'text-g-text' : 'text-g-muted')}>
-                      {focused ? info?.weekday : info?.weekday.charAt(0)}
+                      {wide(index) ? info?.weekday : info?.weekday.charAt(0)}
                     </span>
                     <span className={cn('g-num leading-none', focused ? 'text-base font-bold text-g-text' : 't-small text-g-text-2', date === today && 'text-g-accent')}>{info?.day}</span>
                     <span className="g-mboard-fill" aria-hidden="true"><span style={{ inlineSize: `${Math.round(dayFill(onDay(date), athletes.length) * 100)}%` }} /></span>
@@ -139,7 +162,7 @@ export function AssignFlowDatePhone({
             const tile = tiles.get(athlete.athleteId);
             const check = checkFor(athlete.athleteId, date);
             return (
-              <div role="row" key={athlete.athleteId} className="g-mboard-row grid" style={{ gridTemplateColumns: gridColumns(focusIndex) }} data-testid="assign-flow-date-row">
+              <div role="row" key={athlete.athleteId} className="g-mboard-row grid" style={{ gridTemplateColumns: columns }} data-testid="assign-flow-date-row">
                 <div role="rowheader" className="g-mboard-name min-w-0 px-2.5 py-2">
                   <FitOneLine lines={2} className="t-small font-semibold leading-tight text-g-text">{athlete.name}</FitOneLine>
                   {weekKm.get(athlete.athleteId) ? <span className="t-caption g-num text-g-muted">{ltr(weekKm.get(athlete.athleteId) ?? '')}</span> : null}
@@ -147,7 +170,7 @@ export function AssignFlowDatePhone({
                 {days.map((day, index) => {
                   const chips = chipsOn(athlete.athleteId, day);
                   const isNew = day === date;
-                  if (index !== focusIndex) {
+                  if (!wide(index)) {
                     return (
                       <div role="gridcell" key={day} className="g-mboard-slim min-w-0">
                         <span className="flex h-full min-h-7 w-full items-stretch justify-center gap-[3px] py-1.5">
@@ -160,7 +183,7 @@ export function AssignFlowDatePhone({
                     );
                   }
                   return (
-                    <div role="gridcell" key={day} className="g-mboard-focus flex min-w-0 flex-col gap-1 p-1">
+                    <div role="gridcell" key={day} className={cn('g-mboard-focus flex min-w-0 flex-col gap-1 p-1', desk && index !== focusIndex && 'is-side')}>
                       {eventsOnDate(ownEvents, day).map((event) => (
                         <CalendarEventChip key={event.eventId} event={event} today={today} className="g-af-day-event" />
                       ))}
@@ -188,7 +211,7 @@ export function AssignFlowDatePhone({
                           ) : null}
                           {check.tone === 'warn' ? <span className="g-af-ptile-warn"><AlertTriangle size={12} />{check.label}</span> : null}
                         </button>
-                      ) : date ? (
+                      ) : date && index === focusIndex ? (
                         <button type="button" className="g-af-pelsewhere" onClick={() => setMoving(athlete.athleteId)} data-testid="assign-flow-elsewhere">
                           {t('Own day')} · {describeBoardDay(date)?.weekday ?? formatDayLabel(date)}
                         </button>

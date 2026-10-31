@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, Navigate, useSearchParams } from 'react-router';
+import { buildAssignWorkoutPath, readAssignFlowPreset } from '../components/planning/assign-athlete-link';
 import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, CopyPlus, Flag, List as ListIcon, MoreHorizontal, Plus, RefreshCw, Undo2, X } from 'lucide-react';
 import { DateRangeFields } from '../components/DateRangeFields';
 import { DayPicker } from '../components/planning/DayPicker';
@@ -860,6 +861,11 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
   );
 
   if (mode === 'assign') {
+    // The flow starts from the Library: an old "Assign" link without a workout lands there (athlete, day and week kept).
+    const preset = readAssignFlowPreset(searchParams);
+    if (!preset?.templateId && !preset?.cellKey) {
+      return <Navigate to={buildAssignWorkoutPath(preset?.athleteId, preset?.date, searchParams.get('week'))} replace />;
+    }
     return (
       <div className="flex min-w-0 flex-col gap-4 text-g-text">
         {error ? <PlanningNotice tone="error">{error}</PlanningNotice> : null}

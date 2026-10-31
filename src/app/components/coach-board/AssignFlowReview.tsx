@@ -1,9 +1,8 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Minus, Pencil, Plus, Replace, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronLeft, Loader2, Minus, Pencil, Plus, Replace, RotateCcw, X } from 'lucide-react';
 import { ltr, t, tn } from '../../i18n/i18n.ts';
 import type { WorkoutStep, WorkoutTemplate } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
-import { useIsDesktopShell } from '../shell/ShellSlots';
 import { CoachTipsPreview } from '../planning/CoachTips';
 import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { liveWorkoutCode } from '../planning/workout-code';
@@ -69,8 +68,10 @@ export type AssignFlowReviewProps = {
   /** The coach's notes for this assign; they start from the Library workout's notes. */
   notes: string;
   onNotesChange: (notes: string) => void;
-  onBack: () => void;
   onContinue: () => void;
+  /** A board day's "+": the button saves for that athlete and day instead of going on to the date step. */
+  continueLabel?: string;
+  busy?: boolean;
 };
 
 const kindOf = (step: WorkoutStep) => (step.stepType || '').toLowerCase();
@@ -659,9 +660,8 @@ export function AssignPartsTable({
 // ---- the table ----
 
 export function AssignFlowReview({
-  template, athletes, groups, checked, onCheckedChange, adjustments, onAdjust, onReplaceWorkout, notes, onNotesChange, onBack, onContinue,
+  template, athletes, groups, checked, onCheckedChange, adjustments, onAdjust, onReplaceWorkout, notes, onNotesChange, onContinue, continueLabel, busy = false,
 }: AssignFlowReviewProps) {
-  const phone = !useIsDesktopShell();
   const [editing, setEditing] = useState('');
   const [tipsOpen, setTipsOpen] = useState(true);
   const tips = (template.coachTips ?? []).filter((tip) => tip.title.trim() || tip.body.trim());
@@ -843,12 +843,11 @@ export function AssignFlowReview({
         steps={template.steps}
         sections={sections.map((section) => ({ key: section.key, name: section.name, members: members(section.members) }))}
         selection={{ checked, toggle }}
-        cards={phone}
+        cards
         testIds={{ row: 'assign-flow-review-row', edit: 'assign-flow-edit' }}
       />
 
       <div className="g-af-footer">
-        {phone ? null : <button type="button" className="g-btn" onClick={onBack}><ChevronRight size={16} />{t('Back to the Library')}</button>}
         <span className="g-small g-muted" data-testid="assign-flow-review-status">
           {tn(checked.size, '{count} checked', '{count} checked')}
           {adjustedCount ? ` · ${tn(adjustedCount, '{count} adjusted', '{count} adjusted')}` : ''}
@@ -856,8 +855,9 @@ export function AssignFlowReview({
             ? ` · ${unchecked.map((athlete) => t('{name} not checked ({done}/{planned} quality)', { name: athlete.name, done: athlete.quality.done, planned: athlete.quality.planned })).join(' · ')}`
             : unchecked.length > 2 ? ` · ${tn(unchecked.length, '{count} not checked', '{count} not checked')}` : ''}
         </span>
-        <button type="button" className="g-btn g-btn-accent" disabled={checked.size === 0} onClick={onContinue} data-testid="assign-flow-continue-date">
-          {t('Continue to the day')}{phone ? ` · ${checked.size}` : null} <ChevronLeft size={16} />
+        <button type="button" className="g-btn g-btn-accent" disabled={checked.size === 0 || busy} onClick={onContinue} data-testid="assign-flow-continue-date">
+          {busy ? <Loader2 size={14} className="animate-spin" /> : null}
+          {continueLabel ?? `${t('Continue to the day')} · ${checked.size}`} {continueLabel ? null : <ChevronLeft size={16} />}
         </button>
       </div>
     </div>

@@ -62,7 +62,7 @@ import { AppSelect, BottomSheet, GlassAvatar, GlassCard } from '../glass';
 import { BoardLibraryPanel, useLibraryLayout, type SidePanelTab } from './BoardLibraryPanel';
 import { SuggestionsPanel, useSuggestionCards } from './SuggestionsPanel';
 import { panelCount } from './suggestions-panel.ts';
-import { ASSIGN_PATH, LIBRARY_PATH, buildAssignFlowPath, libraryActionState, readAssignFlowPreset } from '../planning/assign-athlete-link';
+import { LIBRARY_PATH, buildAssignFlowPath, buildAssignWorkoutPath, libraryActionState, readAssignFlowPreset } from '../planning/assign-athlete-link';
 import { EMPTY_SELECTION, FamilyBrowser, type BrowserSelection } from '../planning/FamilyBrowser';
 import { CELL_DRAG_TYPE, TEMPLATE_DRAG_TYPE, type CellChoice } from '../planning/FamilyMatrixPane';
 import { AssignmentContentEditor } from '../planning/AssignmentContentEditor';
@@ -260,7 +260,7 @@ export function CoachBoard({
   const [actionBusy, setActionBusy] = useState(false);
   const [openChipId, setOpenChipId] = useState<string | null>(null);
   const [toast, setToast] = useState<BoardToastState | null>(null);
-  // "The plan is ready" composer (the assign flow is its own tab, ASSIGN_PATH).
+  // "The plan is ready" composer (the assign flow is its own page, reached from the Library).
   const [planReadyOpen, setPlanReadyOpen] = useState(false);
   const board = useMemo(() => buildCoachBoard(athletes, assignments, weekStart), [assignments, athletes, weekStart]);
   const [search, setSearch] = useState('');
@@ -603,6 +603,11 @@ export function CoachBoard({
     const created = await createCellWorkout(entry.form, entry.cell);
     if (created) await placeTemplate({ templateId: created.templateId, name: created.name, athleteId, date });
   }, [createCellWorkout, placeCellRun, placeTemplate]);
+
+  // The assign flow's "Workout" step and "Replace workout": back to the Library, keeping the athlete and day of a cell's "+".
+  const pickAssignWorkout = useCallback(() => {
+    navigate(buildAssignWorkoutPath(assignPreset?.athleteId, assignPreset?.date, weekStart));
+  }, [assignPreset, navigate, weekStart]);
 
   // "Assign to athletes" from the families tab: the שיבוץ tab opens on step 2 with this workout (this week).
   const assignFromFamily = useCallback(async (choice: CellChoice) => {
@@ -1197,13 +1202,11 @@ export function CoachBoard({
       ghosts={autofill.ghosts}
       onAssignmentsChange={onAssignmentsChange}
       templates={templates}
-      folders={folders}
-      favorites={favoriteSet}
       onUsed={prefs.markUsed}
       weekPlan={weekPlanOf}
-      onNewWorkout={() => navigate(LIBRARY_PATH, { state: withBackNavigation({}, { to: `${window.location.pathname}${window.location.search}`, label: t('Schedule a workout') }) })}
+      onPickWorkout={pickAssignWorkout}
       notify={notifyFlow}
-      onClose={() => undefined}
+      onClose={() => navigate(`/planning/assignments?week=${weekStart}`)}
     />
   );
   if (assignPage) {
@@ -1247,7 +1250,7 @@ export function CoachBoard({
           <button type="button" className="g-btn g-btn-sm g-btn-good-outline shrink-0" onClick={() => setPlanReadyOpen(true)} data-testid="plan-ready-button">
             <Megaphone aria-hidden="true" />{t('The plan is ready')}
           </button>
-          <button type="button" className="g-btn g-btn-sm g-btn-accent shrink-0" onClick={() => navigate(`${ASSIGN_PATH}?week=${weekStart}`)} data-testid="assign-flow-button">
+          <button type="button" className="g-btn g-btn-sm g-btn-accent shrink-0" onClick={() => navigate(buildAssignWorkoutPath(null, null, weekStart))} data-testid="assign-flow-button">
             {t('Schedule a workout')}<Plus aria-hidden="true" />
           </button>
           {moreMenu}
@@ -1286,7 +1289,7 @@ export function CoachBoard({
           athleteChip={athleteChip}
           loading={loading}
           dayCount={dayCount}
-          onAdd={(athleteId, date) => setPicker({ kind: 'place', athleteId, date })}
+          onAdd={(athleteId, date) => navigate(buildAssignWorkoutPath(athleteId, date, weekStart))}
           paceOf={(athleteId) => athleteById.get(athleteId)?.pace}
           onStepWeek={(step, date) => { clearSelection(); onWeekChange(shiftWeeks(weekStart, step)); onSelectedDateChange(date); }}
           onMove={(assignment, date) => void handleDrop(
@@ -1599,7 +1602,7 @@ export function CoachBoard({
                                 // Ctrl/⌘ or Shift (or a brush in hand): the cell's own click handler takes it.
                                 if (brush || event.ctrlKey || event.metaKey || event.shiftKey) return;
                                 clearSelection();
-                                setPicker({ kind: 'place', athleteId: cell.athleteId, date: cell.date });
+                                navigate(buildAssignWorkoutPath(cell.athleteId, cell.date, weekStart));
                               }}
                             >
                               <Plus className="h-4 w-4" aria-hidden="true" />
@@ -1888,7 +1891,7 @@ export function CoachBoard({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="min-w-[12rem]" data-testid="board-cell-menu">
             <DropdownMenuItem
-              onSelect={() => navigate(buildAssignFlowPath({ week: weekStart, athleteId: cellMenu.athleteId, date: cellMenu.date }))}
+              onSelect={() => navigate(buildAssignWorkoutPath(cellMenu.athleteId, cellMenu.date, weekStart))}
               data-testid="board-cell-assign-from-library"
             >
               <Library className="h-4 w-4" aria-hidden="true" /> {t('Assign from the Library')}

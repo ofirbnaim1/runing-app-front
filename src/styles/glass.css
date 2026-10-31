@@ -2965,7 +2965,6 @@ input[type='date'] {
   .g-af-pill.is-on { border-color: rgba(227, 160, 255, 0.55); background: rgba(227, 160, 255, 0.12); color: var(--g-text); }
   .g-af-pill input { position: absolute; opacity: 0; pointer-events: none; width: 0; height: 0; }
   .g-af-divider { width: 1px; height: 24px; background: var(--g-hair); }
-  .g-af-hint { font-size: 12px; color: var(--g-muted); }
   .g-af-danger { color: var(--g-bad); }
   .g-af-danger-solid { background: linear-gradient(180deg, #ff8f74, var(--g-bad)); color: #2a0f08; border-color: rgba(255, 122, 92, 0.6); }
   .g-af-footer {
@@ -3247,6 +3246,19 @@ input[type='date'] {
   .g-af-shell.is-phone .g-af-quick .g-af-pill { flex: none; }
   .g-af-shell.is-phone .g-af-review .g-af-footer > span { display: none; }
   .g-af-shell.is-phone .g-af-review .g-af-footer .g-btn-accent { flex: 1; justify-content: center; }
+  /* Desktop takes the phone layout: athlete cards three to a row (an open "התאמה" spans the row), the continue bar
+     sticks to the bottom of the scrolling body, and the date step is the phone's day board with the whole week open, centred. */
+  .g-af-shell.is-desk .g-af-card-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+  .g-af-shell.is-desk .g-af-card-group-head, .g-af-shell.is-desk .g-af-card.is-editing { grid-column: 1 / -1; }
+  .g-af-shell.is-desk .g-af-footer { position: sticky; bottom: 0; z-index: 20; margin-top: auto; }
+  .g-af-shell.is-desk .g-af-pdate { width: 100%; max-width: 1120px; margin-inline: auto; flex: 1; }
+  .g-af-shell.is-desk .g-af-pdate .g-af-footer { margin: 4px 0 12px; border: 1px solid var(--g-hair); border-radius: var(--g-r-md); }
+  .g-af-shell.is-desk .g-mboard-head { top: 0; }
+  .g-mboard-focus.is-side { background: transparent; border-inline: 1px solid rgba(255, 255, 255, 0.04); }
+  .g-af-for {
+    display: inline-flex; align-items: center; min-height: 28px; padding: 2px 12px; border-radius: 999px;
+    border: 1px solid rgba(227, 160, 255, 0.35); background: rgba(227, 160, 255, 0.1); color: var(--g-text); font-size: 13px; font-weight: 600;
+  }
   .g-af-editor { border-radius: 12px; border: 1px solid rgba(227, 160, 255, 0.3); background: var(--g-surface-solid); padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
   .g-af-editor-head { font-size: 13px; color: var(--g-text); }
   .g-af-editor-fields { display: flex; flex-wrap: wrap; gap: 14px 18px; }
@@ -3276,36 +3288,8 @@ input[type='date'] {
   .g-af-editor-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
   /* step 3: day and schedule */
-  .g-af-date { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
-  .g-af-days { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .g-af-day-chip { height: 36px; min-width: 64px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--g-hair); background: var(--g-tile-bg); color: var(--g-text-2); font-size: 13px; font-weight: 700; }
-  .g-af-day-chip:hover:not(:disabled) { border-color: var(--g-hair-strong); color: var(--g-text); }
-  .g-af-day-chip.is-on { background: var(--g-grad); color: var(--g-on-accent); border-color: transparent; }
-  .g-af-day-chip:disabled { opacity: 0.35; cursor: not-allowed; }
-  .g-af-days .g-af-hint { margin-inline-start: 8px; }
-  .g-af-weekgrid th { text-align: center; }
-  .g-af-weekgrid th:first-child, .g-af-weekgrid th:last-child { text-align: start; }
-  .g-af-weekgrid th.is-today { color: var(--g-accent); }
-  .g-af-table .g-af-day-cell { min-width: 96px; height: 58px; text-align: center; cursor: pointer; border-inline-start: 1px solid var(--g-hair); }
-  .g-af-table .g-af-day-cell:hover:not(.is-past) { background: rgba(255, 255, 255, 0.03); }
-  .g-af-table .g-af-day-cell.is-past { background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255, 255, 255, 0.025) 6px 12px); cursor: not-allowed; }
-  .g-af-table .g-af-day-cell.is-drop { background: rgba(227, 160, 255, 0.12); box-shadow: inset 0 0 0 1px var(--g-accent); }
-  .g-af-day-existing { display: block; margin: 2px auto; width: fit-content; max-width: 100%; padding: 2px 8px; border-radius: 7px; background: rgba(255, 255, 255, 0.06); color: var(--g-text-2); font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .g-af-day-new { display: inline-flex; align-items: center; gap: 3px; margin: 2px auto; padding: 3px 9px 3px 6px; border-radius: 8px; background: var(--g-grad); color: var(--g-on-accent); font-size: 12px; font-weight: 700; white-space: nowrap; cursor: grab; box-shadow: 0 4px 12px rgba(193, 119, 255, 0.35); }
-  .g-af-day-new:active { cursor: grabbing; }
-  .g-af-day-existing.is-suggestion { background: transparent; border: 1px dashed rgba(255, 255, 255, 0.22); color: var(--g-muted); font-weight: 500; }
   .g-af-day-event { margin: 2px 0; }
-  .g-af-day-ghost { display: inline-block; padding: 3px 10px; border-radius: 8px; border: 1px dashed var(--g-accent); color: var(--g-accent); font-size: 12px; font-weight: 600; }
-  .g-af-check-cell { min-width: 200px; font-size: 12px; font-weight: 600; }
-  .g-af-check-cell span { display: inline-flex; align-items: center; gap: 5px; }
-  .g-af-table .g-af-check-cell.is-ok { color: var(--g-good); }
-  .g-af-table .g-af-check-cell.is-warn { color: var(--g-warning); }
   .g-af-pending { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--g-r-md); border: 1px solid rgba(227, 160, 255, 0.3); background: rgba(227, 160, 255, 0.06); }
-  .g-af-pending-head { display: inline-flex; align-items: baseline; gap: 4px; font-size: 14px; color: var(--g-text); flex: 1; text-align: start; }
-  .g-af-pending-toggle { margin-inline-start: 10px; font-size: 12px; color: var(--g-accent); font-weight: 600; }
-  .g-af-pending-list { width: 100%; order: 3; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow-y: auto; }
-  .g-af-pending-list li { display: grid; grid-template-columns: 140px minmax(0, 1fr) 160px auto; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 8px; font-size: 13px; }
-  .g-af-pending-list li:hover { background: rgba(255, 255, 255, 0.04); }
   .g-af-pending-cancel { display: inline-flex; align-items: center; gap: 4px; color: var(--g-bad); font-size: 12px; font-weight: 600; }
 
   /* "The plan is ready" composer */

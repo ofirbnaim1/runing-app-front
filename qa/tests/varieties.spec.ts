@@ -55,7 +55,7 @@ for (const { who, paths } of ATHLETE_SCREENS) {
 
 test.describe('coach sees the varieties', () => {
   test.use({ storageState: authFile('coach') });
-  for (const path of ['/planning', '/planning/athletes', '/planning/proposal', '/planning/assign']) {
+  for (const path of ['/planning', '/planning/athletes', '/planning/proposal']) {
     test(`long name on ${path}`, async ({ page }, info) => {
       const audit = new PageAudit(page, info, `variety-coach${path.replaceAll('/', '-')}`);
       await page.goto(path);
