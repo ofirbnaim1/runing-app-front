@@ -82,9 +82,6 @@ function FoldArrow({ className, open, label, onClick }: { className: string; ope
 
 const LEVELS: ProposalLevel[] = ['beginner', 'intermediate', 'advanced'];
 
-/** SKETCH ONLY (2026-10-31): the order the coach compares in the sketch; fixed to the chosen one before merge. */
-export const LIBRARY_ORDER = { legacy: false, restLongFirst: true, levelHeads: true };
-
 const rowSteps = (row: RailRow<WorkoutTemplate>) => (row.kind === 'saved' ? row.template.steps as WorkoutStep[] : row.cell.steps);
 
 const sourceOfRow = (row: RailRow<WorkoutTemplate>): Source => (row.kind === 'saved'
@@ -152,9 +149,8 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
     }
     return map;
   }, [railType, pace]);
-  const ordered = (group: RailGroup<WorkoutTemplate>): RailRow<WorkoutTemplate>[] => (LIBRARY_ORDER.legacy
-    ? [...group.saved, ...group.bases]
-    : orderGroupRows<RailRow<WorkoutTemplate>>([...group.saved, ...group.bases], (row) => levels.get(row.key), (row) => kms.get(row.key) ?? 0, LIBRARY_ORDER));
+  const ordered = (group: RailGroup<WorkoutTemplate>) => orderGroupRows<RailRow<WorkoutTemplate>>(
+    [...group.saved, ...group.bases], (row) => levels.get(row.key), (row) => kms.get(row.key) ?? 0);
   const codes = useMemo(() => new Map(templates.map((one) => [one.code ?? '', one])), [templates]);
 
   const open = (next: Source) => {
@@ -281,14 +277,12 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
   const rowButton = (row: RailRow<WorkoutTemplate>) => {
     const active = source?.key === row.key;
     const fresh = row.kind === 'saved' && [...autoIds.current.values()].includes(row.template.templateId);
-    const rowLevel = LIBRARY_ORDER.levelHeads && !LIBRARY_ORDER.legacy ? null : levels.get(row.key);
     return (
       <li key={row.key}>
         <button type="button" className="g-rl-row" aria-current={active || undefined} onClick={() => open(sourceOfRow(row))} data-testid="lr-row">
           <span className="g-rl-row-code" dir="ltr">{row.kind === 'saved' ? row.code : row.cell.code}</span>
-          {rowLevel || row.kind === 'base' || fresh ? (
+          {row.kind === 'base' || fresh ? (
             <span className="g-rl-row-sub">
-              {rowLevel ? <span className="g-rl-level" data-level={rowLevel} data-testid="lr-level">{levelLabel(rowLevel)}</span> : null}
               {row.kind === 'base' ? <span>{t('Build from {title}', { title: row.title })}</span>
                 : fresh ? <span className="g-rl-badge is-fresh">{t('Saved just now')}</span> : null}
             </span>
@@ -315,7 +309,7 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
             <span>{group.label}</span>
             {group.saved.length ? <span className="g-rl-type-count g-num">{t('{count} saved', { count: group.saved.length })}</span> : null}
           </header>
-          {LIBRARY_ORDER.levelHeads && !LIBRARY_ORDER.legacy ? levelRuns(ordered(group)).map((run) => (
+          {levelRuns(ordered(group)).map((run) => (
             <div key={run.level ?? 'none'} className="g-rl-level-run">
               {run.level ? (
                 <div className="g-rl-level-head" data-level={run.level} data-testid="lr-level-head">
@@ -324,7 +318,7 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
               ) : null}
               <ul className="g-rl-rows">{run.rows.map(rowButton)}</ul>
             </div>
-          )) : <ul className="g-rl-rows">{ordered(group).map(rowButton)}</ul>}
+          ))}
         </section>
       ))}
       {railType?.old.length && !query.trim() && !pick.rep && !pick.group ? (
