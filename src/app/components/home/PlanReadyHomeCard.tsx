@@ -3,8 +3,9 @@ import { ChevronLeft, Megaphone, X } from 'lucide-react';
 import { GlassCard } from '../glass';
 import { t } from '../../i18n/i18n.ts';
 import { getAthletePlanReadyCard } from '../../api/runcompare';
+import { planReadySummary } from './plan-ready-card.ts';
 
-type PlanReadyCard = { weekStart: string; message: string; sentAt: string };
+type PlanReadyCard = { weekStart: string; message: string; sentAt: string; qualityCount?: number };
 
 const DISMISS_KEY = 'rc.planReady.dismissed';
 
@@ -24,7 +25,7 @@ function dismissWeek(weekStart: string) {
 }
 
 /** "The plan for the week is ready" from the coach: on Home for the week it was sent for, until the athlete closes it. */
-export function PlanReadyHomeCard({ weekStart, weekSummary, onOpenWeek }: { weekStart: string; weekSummary?: string; onOpenWeek: () => void }) {
+export function PlanReadyHomeCard({ weekStart, targetKm, onOpenWeek }: { weekStart: string; targetKm?: number | null; onOpenWeek: () => void }) {
   const [card, setCard] = useState<PlanReadyCard | null>(null);
 
   useEffect(() => {
@@ -37,6 +38,7 @@ export function PlanReadyHomeCard({ weekStart, weekSummary, onOpenWeek }: { week
   }, [weekStart]);
 
   if (!card) return null;
+  const weekSummary = card.qualityCount == null && !targetKm ? '' : planReadySummary(targetKm, card.qualityCount ?? 0);
   return (
     <GlassCard as="section" padding="sm" aria-label={t('The plan for the week is ready')} data-testid="plan-ready-home-card">
       <div className="flex min-w-0 items-start gap-3">
