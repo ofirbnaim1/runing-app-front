@@ -1081,10 +1081,15 @@ export function CoachBoard({
     const key = boardCellKey(athleteId, selectedDate);
     setSelectedCells((current) => (current.includes(key) ? current.filter((item) => item !== key) : [...current, key]));
   }, [selectedDate]);
+  // The whole day toggles on its own; cells picked on other days stay picked.
   const pickWholeDay = useCallback(() => {
     const free = visibleIds.map((athleteId) => boardCellKey(athleteId, selectedDate)).filter((key) => !takenKeys.has(key));
-    setSelectedCells((current) => (free.length > 0 && free.every((key) => current.includes(key)) ? [] : free));
+    setSelectedCells((current) => {
+      const others = current.filter((key) => !free.includes(key));
+      return free.length > 0 && free.every((key) => current.includes(key)) ? others : [...others, ...free];
+    });
   }, [selectedDate, takenKeys, visibleIds]);
+  const pickedDates = useMemo(() => new Set(cellsFromKeys(selectedCells).map((cell) => cell.date)), [selectedCells]);
   const freeTargets = cellsFromKeys(selectedCells.filter((key) => !takenKeys.has(key)));
   // The laps of the runs the lens shows, fetched once each.
   useEffect(() => {
@@ -1385,6 +1390,7 @@ export function CoachBoard({
           picked={dayPicked}
           onTogglePick={toggleDayPick}
           onPickAll={pickWholeDay}
+          pickedDates={pickedDates}
           pickBar={(
             <GlassCard padding="sm" className="flex w-full min-w-0 items-center gap-2" data-testid="day-pick-bar" role="region" aria-label={t('Assign to {count}', { count: freeTargets.length })}>
               <button type="button" className="g-btn" onClick={clearSelection} data-testid="day-pick-clear">{t('Clear selection')}</button>
@@ -1854,7 +1860,7 @@ export function CoachBoard({
         title={picker?.kind === 'replace' ? t('Replace {name}', { name: picker.assignment.name }) : t('Add a workout')}
         description={picker?.kind === 'replace'
           ? `${athleteName(picker.assignment.athleteId)} · ${formatDayLabel(picker.assignment.scheduledDate.slice(0, 10))}`
-          : picker?.kind === 'targets' ? `${tn(freeTargets.length, '{count} target', '{count} targets')} · ${formatDayLabel(selectedDate)}`
+          : picker?.kind === 'targets' ? paletteTargets
           : picker ? `${athleteName(picker.athleteId)} · ${formatDayLabel(picker.date)}` : ''}
         templates={activeTemplates}
         folders={folders}
