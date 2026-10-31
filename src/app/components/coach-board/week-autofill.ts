@@ -47,7 +47,12 @@ export type AutofillSuggestion = {
   name?: string;
   /** Why the proposal picked this quality session (the ladder step). */
   why?: string;
+  /** The coach's own version of the quality pick for this athlete (the builder): assigned instead, the Library unchanged. */
+  custom?: QualityCustom;
 };
+
+/** A quality pick reshaped in the builder for one athlete: sent as the assign's adjustment. */
+export type QualityCustom = { steps: WorkoutStep[]; name: string; code: string };
 
 export type ProposalMode = 'normal' | 'light' | 'no_quality' | 'break';
 
@@ -97,6 +102,7 @@ export type QualityLock = {
   /** The coach changed it (🔒); the others were frozen as proposed. */
   locked: boolean;
   why?: string;
+  custom?: QualityCustom;
 };
 
 export const EMPTY_LOCKS: AthleteLocks = { runs: [], skipDates: [] };

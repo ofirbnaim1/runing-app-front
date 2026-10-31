@@ -10,7 +10,7 @@ import type { BoardToastState } from './BoardToast';
 import { useWeekAutofill } from './useWeekAutofill';
 import { addDays } from './week-autofill.ts';
 import type { ProposalTemplate } from './week-proposal.ts';
-import { catalogCandidates, longFinishCandidates, proposalPool, runwalkCandidates, sharpenerCandidates } from './week-proposal-catalog.ts';
+import { proposalPool, proposalWorkoutSteps } from './week-proposal-catalog.ts';
 import type { AthletePaceContext } from './athlete-estimate';
 import type { WorkoutStep } from '../../api/planning-contracts';
 import {
@@ -114,10 +114,7 @@ export function useWeekProposals(weekStart: string) {
 
   // The planned paces of a proposed workout: its steps (Library or catalog) and the athlete's paces.
   const workoutSteps = useCallback((templateId: string | null | undefined): WorkoutStep[] => {
-    if (!templateId) return [];
-    const saved = templates.find((template) => template.templateId === templateId);
-    if (saved) return saved.steps ?? [];
-    return [...catalogCandidates(), ...sharpenerCandidates(), ...runwalkCandidates(), ...longFinishCandidates()].find((item) => item.templateId === templateId)?.steps ?? [];
+    return proposalWorkoutSteps(templates, templateId);
   }, [templates]);
   const paceOf = useCallback((athleteId: string): AthletePaceContext => {
     const athlete = active.find((item) => item.athleteId === athleteId);

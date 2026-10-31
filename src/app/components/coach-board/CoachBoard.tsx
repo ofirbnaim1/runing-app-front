@@ -109,12 +109,13 @@ import { canEditAssignmentContent, replaceAssignment as mergeAssignment } from '
 import { liveWorkoutCode } from '../planning/workout-code';
 import { useWeekAutofill } from './useWeekAutofill';
 import { AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock, SuggestionEditor } from './WeekAutofillParts';
+import { QualityPickBuilder, QualityPickEditor } from './QualityPickEditor';
 import { RaceDayEditor, RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { WeeklyTargetsSheet } from './WeeklyTargetsSheet';
 import { ghostLabel } from './week-autofill-view.ts';
-import { dayIndex } from './week-autofill.ts';
+import { dayIndex, type AutofillSuggestion } from './week-autofill.ts';
 import type { ProposalTemplate } from './week-proposal.ts';
-import { proposalPool } from './week-proposal-catalog.ts';
+import { proposalPool, proposalWorkoutSteps } from './week-proposal-catalog.ts';
 import {
   cellsFromKeys,
   columnKeys,
@@ -190,6 +191,10 @@ export type CoachBoardProps = {
 };
 
 let toastCounter = 0;
+
+// The seven days share the width the athletes column leaves (fixed table layout, so a long workout name truncates
+// instead of widening its day). The board scrolls sideways only when a day would drop below this.
+const BOARD_DAY_MIN = 64;
 
 export function CoachBoard({
   clubId,
@@ -267,6 +272,8 @@ export function CoachBoard({
   const visibleRows = useMemo(() => filterRowsByName(board.rows, search), [board.rows, search]);
   // Week autofill: ghost suggestions, the week summary per athlete, approval. Only the coach's approval saves.
   const [editing, setEditing] = useState<{ athleteId: string; date: string } | null>(null);
+  // "עריכה בבנאי" on a proposed key session: this athlete's own version, assigned on approve.
+  const [pickBuilder, setPickBuilder] = useState<{ athleteId: string; date: string } | null>(null);
   const [raceEditing, setRaceEditing] = useState<{ athleteId: string; date: string } | null>(null);
   const [targetsOpen, setTargetsOpen] = useState(false);
   const athleteName = useCallback(
@@ -1142,9 +1149,45 @@ export function CoachBoard({
 
   const editorGroup = (cell: { athleteId: string; date: string }) =>
     (autofill.results.get(cell.athleteId)?.suggestions ?? []).filter((item) => item.date === cell.date);
+  // A proposed key session's steps: the builder's version, else its Library or catalog workout.
+  const pickSteps = (run: AutofillSuggestion): WorkoutStep[] => run.custom?.steps ?? proposalWorkoutSteps(activeTemplates, run.templateId);
+  // The athlete's planned paces for it: the very table of the lens and the assign flow.
+  const pickTable = (athleteId: string, run: AutofillSuggestion): LensPlanTable => {
+    const steps = pickSteps(run);
+    const rows = planRows(steps, run.workoutType, [{ athleteId, date: run.date }], true);
+    const columns = lensColumns(steps);
+    return {
+      kind: 'plan',
+      key: run.id,
+      title: run.code || run.name || '',
+      subtitle: '',
+      columns,
+      groups: [{ id: '', label: '', rows }],
+      footer: lensFooter(rows, columns.length),
+      builder: () => { setEditing(null); setPickBuilder({ athleteId, date: run.date }); },
+      steps,
+      paces: new Map([[athleteId, athleteById.get(athleteId)?.pace]]),
+    };
+  };
   const renderEditor = (athleteId: string, date: string, inSheet = false) => {
     const group = editorGroup({ athleteId, date });
     if (group.length === 0) return null;
+    const pick = group.find((item) => item.kind === 'quality');
+    if (pick) {
+      return (
+        <QualityPickEditor
+          key={`${athleteId}|${date}|${pick.templateId}`}
+          athleteName={athleteName(athleteId)}
+          inSheet={inSheet}
+          date={date}
+          run={pick}
+          table={pickTable(athleteId, pick)}
+          days={autofill.moveTargets(athleteId, date)}
+          onMove={(toDate) => { autofill.editQuality(athleteId, date, { date: toDate }); setEditing({ athleteId, date: toDate }); }}
+          onDelete={() => { autofill.editQuality(athleteId, date, null); setEditing(null); }}
+        />
+      );
+    }
     return (
       <SuggestionEditor
         key={`${athleteId}|${date}|${group.map((item) => `${item.slot}${item.km}`).join(',')}`}
@@ -1339,7 +1382,7 @@ export function CoachBoard({
           {visibleRows.length === 0 ? (
             <p className="g-small g-muted m-0 p-4">{t('No athletes match these filters.')}</p>
           ) : (
-            <table className="w-full min-w-[46rem] border-separate border-spacing-0 text-start">
+            <table className="w-full table-fixed border-separate border-spacing-0 text-start" style={{ minWidth: nameColumn.width + board.days.length * BOARD_DAY_MIN }}>
               <caption className="sr-only">{t('Scheduled workouts by athlete and day, {range}', { range: formatWeekRange(weekStart) })}</caption>
               <thead>
                 <tr>
@@ -1351,7 +1394,7 @@ export function CoachBoard({
                     const info = describeBoardDay(date);
                     const picked = isDayInSelection(rangeSelection, date);
                     return (
-                      <th key={date} scope="col" className={`min-w-[5.5rem] px-1.5 py-2 text-start align-top ${picked ? 'bg-g-accent/15' : ''}`}>
+                      <th key={date} scope="col" className={`px-1.5 py-2 text-start align-top ${picked ? 'bg-g-accent/15' : ''}`}>
                         {!onToggleRangeDay || selecting ? (
                           /* Targets first: a day header picks the whole day (Ctrl/⌘ adds it) and shows it in the lens. */
                           <button
@@ -1446,7 +1489,7 @@ export function CoachBoard({
                             setCellDropKey(null);
                             void dropCatalogCell(cellKey, event.dataTransfer.getData(TEMPLATE_DRAG_TYPE), cell.athleteId, cell.date);
                           }}
-                          className={`min-w-[5.5rem] border-t ${brush && cell.date >= today ? 'cursor-copy' : ''} border-s border-g-hair-soft p-1 align-top transition-colors ${cell.date === today ? 'bg-white/[0.03]' : ''} ${away ? 'bg-white/[0.05]' : ''} ${isDayInSelection(rangeSelection, cell.date) ? 'bg-g-accent/10' : ''} ${cellTone}`}
+                          className={`border-t ${brush && cell.date >= today ? 'cursor-copy' : ''} border-s border-g-hair-soft p-1 align-top transition-colors ${cell.date === today ? 'bg-white/[0.03]' : ''} ${away ? 'bg-white/[0.05]' : ''} ${isDayInSelection(rangeSelection, cell.date) ? 'bg-g-accent/10' : ''} ${cellTone}`}
                         >
                           <div className="flex min-h-24 min-w-0 flex-col gap-1">
                             {cellEvents.map((event) => (
@@ -1559,7 +1602,7 @@ export function CoachBoard({
                                     sideOffset={8}
                                     collisionPadding={12}
                                     dir="rtl"
-                                    className="g-solid z-[65] w-80 max-w-[calc(100vw-1.5rem)] rounded-g-md border border-g-hair p-3 shadow-lg"
+                                    className={`g-solid z-[65] ${cellGhosts.some((item) => item.kind === 'quality') ? 'w-[30rem]' : 'w-80'} max-w-[calc(100vw-1.5rem)] rounded-g-md border border-g-hair p-3 shadow-lg`}
                                   >
                                     {renderEditor(cell.athleteId, cell.date)}
                                   </Popover.Content>
@@ -1832,7 +1875,11 @@ export function CoachBoard({
         <BottomSheet
           open={editing !== null && editorGroup(editing).length > 0}
           onOpenChange={(open) => { if (!open) setEditing(null); }}
-          title={editing && editorGroup(editing)[0]?.kind === 'long' ? t('Edit the long run') : t('Edit the suggested run')}
+          title={(() => {
+            const first = editing ? editorGroup(editing)[0] : undefined;
+            if (first?.kind === 'quality') return <bdi dir="ltr" className="g-num">{first.code || first.name}</bdi>;
+            return first?.kind === 'long' ? t('Edit the long run') : t('Edit the suggested run');
+          })()}
           size="md"
           data-testid="suggestion-editor-sheet"
         >
@@ -1905,6 +1952,22 @@ export function CoachBoard({
         </DropdownMenu>
       ) : null}
       <BoardToast key={toast?.id ?? 0} toast={toast} onDismiss={dismissToast} />
+      {(() => {
+        const run = pickBuilder ? editorGroup(pickBuilder).find((item) => item.kind === 'quality') : undefined;
+        if (!pickBuilder || !run) return null;
+        return (
+          <QualityPickBuilder
+            key={`${pickBuilder.athleteId}|${pickBuilder.date}`}
+            run={run}
+            steps={pickSteps(run)}
+            athleteId={pickBuilder.athleteId}
+            athleteName={athleteName(pickBuilder.athleteId)}
+            pace={athleteById.get(pickBuilder.athleteId)?.pace}
+            onSave={(custom) => autofill.editQuality(pickBuilder.athleteId, pickBuilder.date, { custom })}
+            onClose={() => setPickBuilder(null)}
+          />
+        );
+      })()}
       <AssignmentContentEditor
         assignment={builderTarget}
         athleteName={builderTarget ? athleteName(builderTarget.athleteId) : ''}
