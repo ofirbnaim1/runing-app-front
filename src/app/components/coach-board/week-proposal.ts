@@ -46,6 +46,8 @@ export type ProposalTemplate = {
   mainSeconds?: number;
   /** A long run with a faster finish at this race pace: proposed as the long run, never a ladder step. */
   longFinish?: string;
+  /** The plain long run at easy pace: the long run when the faster finish does not apply. Never a ladder step. */
+  longEasy?: boolean;
   /** A race-week sharpener at this race pace (ח2): placed only in the race week, never a ladder step. */
   sharpener?: string;
   /** A step of the run/walk ladder (ח4), from the most walking up: the run/walk athletes' weekly session. */
@@ -892,20 +894,30 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     longKm,
     runCaps,
   });
-  // Most weeks the long run finishes faster (progression): not in a lighter week, the taper or the race week.
+  // The long run is a key session: always a Library (or catalog) workout with its tag, code and paces, never one
+  // of the easy runs. Most weeks it finishes faster (progression): not in a lighter week, the taper or the race
+  // week, when it is the plain long run at easy pace.
   const finishPace = history?.nextRace && isGoalRace(history.nextRace) && raceClass(history.nextRace.distanceKm) !== 'marathon' ? 'HM' : 'M';
   const longRuns = result.suggestions.map((item) => {
-    if (item.kind !== 'long' || item.locked || lighter || phase === 'taper' || phase === 'race') return item;
-    const finish = input.templates.find((template) => template.longFinish === finishPace && template.km === Math.round(item.km));
-    if (!finish) return item;
+    if (item.kind !== 'long') return item;
+    const km = Math.round(item.km);
+    const finish = lighter || phase === 'taper' || phase === 'race'
+      ? undefined
+      : input.templates.find((template) => template.longFinish === finishPace && template.km === km);
+    const plain = finish ? undefined : nearestLongEasy(input.templates, km);
+    const chosen = finish ?? plain;
+    // A long run the coach edited keeps its km: it gets the workout of that km, or stays plain.
+    if (!chosen || (item.locked && chosen.km !== km)) return item;
     return {
       ...item,
-      km: finish.km,
-      code: finish.code || finish.name,
+      km: chosen.km,
+      code: chosen.code || chosen.name,
       workoutType: 'long',
-      templateId: finish.templateId,
-      name: finish.name,
-      why: t('Long run with a faster finish: the last {km} km at {pace}', { km: Math.round(finish.mainVolume / 1000), pace: finishPace }),
+      templateId: chosen.templateId,
+      name: chosen.name,
+      why: finish
+        ? t('Long run with a faster finish: the last {km} km at {pace}', { km: Math.round(finish.mainVolume / 1000), pace: finishPace })
+        : t('Long run at easy pace: {km} km', { km: chosen.km }),
     };
   });
   const suggestions = [...longRuns, ...picks].sort((a, b) => a.date.localeCompare(b.date));
@@ -921,6 +933,13 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     suggestedKm: result.suggestedKm + pickedKm,
     proposal: info(result.suggestions.find((item) => item.kind === 'long')?.km ?? longKm, picks.length + coachQuality.length),
   };
+}
+
+/** The plain long run closest to the wanted km (the catalog has one per whole km; the Library's own stands in). */
+function nearestLongEasy(templates: readonly ProposalTemplate[], km: number): ProposalTemplate | undefined {
+  return templates
+    .filter((template) => template.longEasy)
+    .sort((x, y) => Math.abs(x.km - km) - Math.abs(y.km - km) || x.km - y.km)[0];
 }
 
 /** Ready to approve with the others: has something to approve and nothing to look at first. */

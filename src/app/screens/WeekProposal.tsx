@@ -219,7 +219,7 @@ function DayRows({ api, row, onEdit }: { api: WeekProposalsApi; row: ProposalRow
               {name}<span className="g-wp-bar" style={{ background: typeColor(type) }} />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-start">
                 <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                  {run.kind === 'quality'
+                  {run.kind === 'quality' || run.kind === 'long'
                     ? <WorkoutTypeTag workoutType={type} className="g-type-tag-sm" />
                     : <span className="g-small font-semibold text-g-text">{suggestionTitle(run)}</span>}
                   {run.why ? <WhyInfo why={run.why} /> : null}
@@ -335,7 +335,7 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
   const moveDates = target && run ? api.autofill.moveTargets(target.athleteId, target.date) : [];
   const open = Boolean(target && row && run);
   const desktop = useIsDesktopDialog();
-  const steps = useMemo(() => (run?.kind === 'quality' ? run.custom?.steps ?? api.workoutSteps(run.templateId) : []), [api.workoutSteps, run?.custom, run?.kind, run?.templateId]);
+  const steps = useMemo(() => (run?.kind === 'quality' || run?.kind === 'long' ? run.custom?.steps ?? api.workoutSteps(run.templateId) : []), [api.workoutSteps, run?.custom, run?.kind, run?.templateId]);
   // The sheet's title names the athlete, so the paces card is headed by the workout itself.
   const picked = ladder.find((item) => item.templateId === run?.templateId);
   const pickedName = picked ? `⁨${picked.code || picked.name}⁩` : run ? suggestionTitle(run) : '';
@@ -411,6 +411,14 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
             </>
           ) : (
             <div className="g-wp-group">
+              {/* The long run is a Library workout: its planned paces, like a quality session's. */}
+              {run.kind === 'long' && steps.length > 0 ? (
+                <div className="g-wp-pinned" data-testid="wp-pinned-paces">
+                  <span className="g-small g-muted">{t('Planned paces')}</span>
+                  <AssignPartsTable steps={steps} compact cards={!desktop}
+                    athleteId={row.athleteId} athleteName={row.name} title={pickedName} />
+                </div>
+              ) : null}
               <div className="g-wp-gr" data-static="">
                 <span className="g-small">{t('{title} · distance', { title: suggestionTitle(run) })}</span>
                 <span className="flex items-center gap-2">
