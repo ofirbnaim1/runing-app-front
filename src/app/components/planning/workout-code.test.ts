@@ -303,3 +303,14 @@ test('every quality code has an @: by feel is @FEEL, a test is all-out @MAX, a t
   assert.equal(generateWorkoutCode('test', [paced(km(8), 'vdot_easy')]), 'TEST·8K@E');
   assert.match(generateWorkoutCode('tempo', [paced(minutes(20), '4:00')]), /^TMPO·20m@4:00/);
 });
+
+test('a pace chosen by word is written in English after the @: @fast, @medium; easy is @E', () => {
+  const rest = { ...minutes(1.5, 'recover'), plannedNotes: 'medium' };
+  assert.match(generateWorkoutCode('fartlek', [repeat(7, [paced(minutes(3), 'fast'), rest])]), /^FRTK·7×\(3m@fast\/90s\)/);
+  assert.match(generateWorkoutCode('fartlek', [repeat(7, [paced(minutes(3), 'fast'), minutes(1.5, 'recover')])]), /^FRTK·7×\(3m@fast\/90s\)/);
+  assert.match(generateWorkoutCode('fartlek', [repeat(6, [paced(minutes(2), 'medium'), minutes(1, 'recover')])]), /^FRTK·6×\(2m@medium\/1m\)/);
+  assert.match(generateWorkoutCode('progression', [paced(km(4), 'easy'), paced(km(4), 'medium'), paced(km(2), 'fast')]), /^PROG·4K@E›4K@medium›2K@fast/);
+  // Easy is the E pace: an easy run leaves it bare, an older jog stays @E.
+  assert.equal(generateWorkoutCode('easy', [paced(km(8), 'easy')]), 'EASY·8K');
+  assert.match(generateWorkoutCode('intervals', [repeat(8, [paced(minutes(4), 'vdot_interval'), { ...minutes(3, 'recover'), plannedNotes: 'easy' }])]), /^INTV·8×\(4m@I\+3m@E\)/);
+});

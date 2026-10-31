@@ -62,12 +62,14 @@ import { paceAthletesFrom } from '../components/planning/builder-pace-preview';
 import { countLibraryCleanup, LibraryCleanupSheet } from '../components/planning/LibraryCleanupSheet';
 import { LibraryOrganizeSheet } from '../components/planning/LibraryOrganizeSheet';
 import { planLibraryOrganize, type OrganizeRow } from '../components/planning/library-organize';
-import { buildAssignFlowPath, findPreselectedAthlete, readAssignAthleteId, readAssignDate, readLibraryAction, wantsNewLibraryWorkout } from '../components/planning/assign-athlete-link';
+import { assignPathFromLibrary, findPreselectedAthlete, readAssignAthleteId, readAssignDate, readLibraryAction, wantsNewLibraryWorkout } from '../components/planning/assign-athlete-link';
 import { EMPTY_SELECTION, FamilyBrowser, type BrowserSelection } from '../components/planning/FamilyBrowser';
 import { LibraryRailBrowser, type RailDraft } from '../components/planning/LibraryRailBrowser';
 import { describeWorkout } from '../components/planning/workout-description';
 import { stepsToBlocks } from '../components/planning/workout-blocks';
 import { useIsDesktopShell } from '../components/shell/ShellSlots';
+import { formatDayLabel } from '../components/planning/schedule-weeks';
+import { readLibraryDraft, writeLibraryDraft } from '../components/planning/library-draft';
 import type { CellChoice } from '../components/planning/FamilyMatrixPane';
 import { useLibraryPrefs } from '../components/coach-board/useLibraryPrefs';
 import { referencePace } from '../components/coach-board/assign-flow';
@@ -323,6 +325,27 @@ export function PlanningTemplates() {
     setFormOpen(true);
   };
 
+  // The full editor left open (the assign flow, another tab, back): it opens again as the coach left it, until saved or closed.
+  const editorRestore = useRef(readLibraryDraft(coachEmail).editor ?? null);
+  useEffect(() => {
+    const draft = editorRestore.current;
+    if (!draft) return;
+    const template = draft.templateId ? templates.find((item) => item.templateId === draft.templateId) : null;
+    if (draft.templateId && !template) {
+      if (!loading && templates.length > 0) editorRestore.current = null;
+      return;
+    }
+    editorRestore.current = null;
+    setEditing(template ?? null);
+    setForm(draft.form);
+    setFormError('');
+    setFormOpen(true);
+  }, [loading, templates]);
+  useEffect(() => {
+    if (editorRestore.current) return;
+    writeLibraryDraft(coachEmail, { editor: formOpen ? { templateId: editing?.templateId ?? null, form } : null });
+  }, [coachEmail, editing, form, formOpen]);
+
   // "New workout" from the planning hub lands here with the builder open.
   useEffect(() => {
     if (!wantsNewLibraryWorkout(location.state)) return;
@@ -390,15 +413,15 @@ export function PlanningTemplates() {
   // "Assign to athletes" (entry ב): the שיבוץ tab opens on step 2 with this workout; an easy or recovery cell goes as a board run.
   const assignFromFamily = async (choice: CellChoice) => {
     if (choice.template) {
-      navigate(buildAssignFlowPath({ templateId: choice.template.templateId }));
+      navigate(assignPathFromLibrary(location.search, { templateId: choice.template.templateId }));
       return;
     }
     if (choice.family.form?.boardOnly) {
-      navigate(buildAssignFlowPath({ cellKey: choice.cell.key }));
+      navigate(assignPathFromLibrary(location.search, { cellKey: choice.cell.key }));
       return;
     }
     const saved = await createFromCell(choice);
-    if (saved) navigate(buildAssignFlowPath({ templateId: saved.templateId }));
+    if (saved) navigate(assignPathFromLibrary(location.search, { templateId: saved.templateId }));
   };
 
   // A new workout with no folder chosen is filed in the folder of its type, created on first use.
@@ -768,7 +791,11 @@ export function PlanningTemplates() {
       />
 
       {preselectedAthlete ? (
-        <PlanningNotice tone="info">{t('Choose a workout to schedule for {name}.', { name: scheduleAthleteName(preselectedAthlete) })}</PlanningNotice>
+        <PlanningNotice tone="info">
+          {readAssignDate(location.search)
+            ? t('Choose a workout for {name} · {day}', { name: scheduleAthleteName(preselectedAthlete), day: formatDayLabel(readAssignDate(location.search)) })
+            : t('Choose a workout to schedule for {name}.', { name: scheduleAthleteName(preselectedAthlete) })}
+        </PlanningNotice>
       ) : null}
       {savedTemplate ? (
         <div
@@ -822,8 +849,9 @@ export function PlanningTemplates() {
             query={phone ? railQuery : undefined}
             newRef={railNewRef}
             onSave={saveRailDraft}
-            onAssign={(template) => navigate(buildAssignFlowPath({ templateId: template.templateId }))}
-            onAssignCell={(cellKey) => navigate(buildAssignFlowPath({ cellKey }))}
+            onAssign={(template) => navigate(assignPathFromLibrary(location.search, { templateId: template.templateId }))}
+            onAssignCell={(cellKey) => navigate(assignPathFromLibrary(location.search, { cellKey }))}
+            draftOwner={coachEmail}
             onEdit={openEdit}
             onEditDraft={openEditDraft}
           />

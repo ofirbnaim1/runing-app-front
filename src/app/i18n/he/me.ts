@@ -16,6 +16,7 @@ export const meHe: Dictionary = {
   'Me, male runner': 'אני כרץ',
   'Me, female runner': 'אני כרצה',
   'Me and running': 'אני והריצה',
+  'Paces and personal bests': 'קצבים ושיאים אישיים',
   'My details': 'הפרטים שלי',
   'My details, goals and settings': 'הפרטים, היעדים וההגדרות שלי',
   'Loading your profile...': 'טוען את הפרופיל...',

@@ -11,6 +11,7 @@ import type { OfferedWorkoutType } from './workout-code';
 import { describeWorkout } from './workout-description';
 import type { AthletePaceContext } from '../coach-board/athlete-estimate';
 import { levelLabel, workoutLevel, type ProposalLevel } from '../coach-board/week-proposal';
+import { readLibraryDraft, writeLibraryDraft } from './library-draft';
 
 // The library as a type rail (approved sketch, 2026-10-27). Desktop: rail · grouped list · builder, the rail and the
 // list fold away. Phone: a side rail beside the list, a row opens the builder full screen. A changed library workout
@@ -40,6 +41,8 @@ type Props = {
   query?: string;
   /** Phone: filled with "start a new workout", for the toolbar's + button. */
   newRef?: MutableRefObject<(() => void) | null>;
+  /** The coach: the open workout (and its unsaved changes) is kept for them when they leave the screen. */
+  draftOwner?: string;
 };
 
 type Source = { key: string; type: OfferedWorkoutType; title: string; steps: WorkoutStep[]; notes: string; template: WorkoutTemplate | null; base: BaseRow | null; blank: boolean };
@@ -93,7 +96,7 @@ const blankSource = (railType: RailType<WorkoutTemplate> | undefined): Source =>
   return { key: `new:${type}`, type, title: t('New workout'), steps, notes: '', template: null, base: null, blank: true };
 };
 
-export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, onAssign, onAssignCell, onEdit, onEditDraft, actions, query: outerQuery, newRef }: Props) {
+export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, onAssign, onAssignCell, onEdit, onEditDraft, actions, query: outerQuery, newRef, draftOwner = '' }: Props) {
   const rail = useMemo(() => buildRail(templates as WorkoutTemplate[], folders), [templates, folders]);
   const [type, setType] = useState<OfferedWorkoutType>('intervals');
   const railType = rail.find((one) => one.type === type) ?? rail[0];
@@ -112,6 +115,8 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
   // The workout saved from each start, so further changes update it instead of adding another.
   const autoIds = useRef(new Map<string, string>());
   const saveChain = useRef<Promise<WorkoutTemplate | null>>(Promise.resolve(null));
+  // The workout open when the coach left (the assign flow, another tab, back) opens again with its changes.
+  const restore = useRef(readLibraryDraft(draftOwner).rail ?? null);
 
   // Each row's level (quality types only), worked out from its main part like the week proposal does.
   const levels = useMemo(() => {
@@ -155,10 +160,34 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [railType?.type, phone]);
 
+  // After the first-open above, so the kept workout wins; saved rows wait for the workouts to load.
+  useEffect(() => {
+    const draft = restore.current;
+    if (!draft) return;
+    const row = rail.flatMap((one) => one.groups.flatMap((group) => [...group.saved, ...group.bases])).find((one) => one.key === draft.key);
+    const fresh = draft.key.startsWith('new:') ? blankSource(rail.find((one) => one.type === draft.type)) : null;
+    if (!row && !fresh) {
+      // Only a saved row can still be loading; anything else is gone (renamed, deleted).
+      if (templates.length > 0 || !draft.key.startsWith('t:')) restore.current = null;
+      return;
+    }
+    restore.current = null;
+    setType(row ? row.cls.type : draft.type);
+    open(row ? sourceOfRow(row) : fresh as Source);
+    if (draft.blocks) setBlocks(draft.blocks);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rail, templates.length]);
+
   const steps = blocks ? blocksToSteps(blocks) : source?.steps ?? [];
   const liveCode = source ? (blocks ? blocksCode(source.type, blocks) : source.title) : '';
   const changed = Boolean(source && blocks && liveCode !== startCode);
   const code = source && !changed && !source.blank ? source.title : liveCode;
+
+  // Kept until the coach closes it (phone) or opens another; "Assign" keeps the saved one open for "Change workout".
+  useEffect(() => {
+    if (restore.current) return;
+    writeLibraryDraft(draftOwner, { rail: source && (!phone || sheetOpen) ? { key: source.key, type: source.type, blocks: changed ? blocks : null } : null });
+  }, [draftOwner, source, blocks, changed, phone, sheetOpen]);
 
   const save = (): Promise<WorkoutTemplate | null> => {
     if (!source || !blocks) return Promise.resolve(source?.template ?? null);
@@ -183,7 +212,9 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
     setBusy(true);
     try {
       const saved = await save();
-      if (saved) onAssign(saved);
+      if (!saved) return;
+      writeLibraryDraft(draftOwner, { rail: { key: `t:${saved.templateId}`, type: source.type, blocks: null } });
+      onAssign(saved);
     } finally {
       setBusy(false);
     }

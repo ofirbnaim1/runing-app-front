@@ -11,10 +11,10 @@ test('athletes get Home, Workouts, Progress, Messages and You in that order (Mes
   assert.deepEqual(labels(items), ['Home', 'Workouts', 'Progress', 'Messages', 'You']);
 });
 
-test('coaches get Today, Athletes, Calendar, Assign, Library and You (no Payments item)', () => {
+test('coaches get Today, Athletes, Calendar, Library and You (no Assign or Payments item: assigning starts in the Library)', () => {
   const items = buildPrimaryNavItems({ isAthlete: false, showCoach: true, showOwner: false });
-  assert.deepEqual(paths(items), ['/planning', '/planning/athletes', '/planning/assignments', '/planning/assign', '/planning/templates', '/me']);
-  assert.deepEqual(labels(items), ['Today', 'Athletes', 'Calendar', 'Assign', 'Library', 'You']);
+  assert.deepEqual(paths(items), ['/planning', '/planning/athletes', '/planning/assignments', '/planning/templates', '/me']);
+  assert.deepEqual(labels(items), ['Today', 'Athletes', 'Calendar', 'Library', 'You']);
   assert.equal(items.find((item) => item.key === 'schedule')?.title, 'Calendar');
 });
 
@@ -22,7 +22,7 @@ test('the global owner has no Owner nav item: system management is a row inside 
   assert.deepEqual(paths(buildPrimaryNavItems({ isAthlete: false, showCoach: false, showOwner: true })), ['/me']);
   assert.deepEqual(
     labels(buildPrimaryNavItems({ isAthlete: false, showCoach: true, showOwner: true })),
-    ['Today', 'Athletes', 'Calendar', 'Assign', 'Library', 'You'],
+    ['Today', 'Athletes', 'Calendar', 'Library', 'You'],
   );
 });
 
@@ -87,6 +87,8 @@ test('coach sections each own their planning pages', () => {
   assert.equal(isPrimaryNavItemActive('/planning/athletes', '/workout/1', true), false);
   assert.equal(isPrimaryNavItemActive('/planning/assignments', '/planning/assignments', false), true);
   // The old planned-workouts path redirects to the Library, so it is never the current path itself.
+  // The assign flow starts from the Library, so the Library item stays lit on it.
+  assert.equal(isPrimaryNavItemActive('/planning/templates', '/planning/assign', false), true);
   assert.equal(isPrimaryNavItemActive('/planning/templates', '/planning/planned-workouts', false), false);
   assert.equal(isPrimaryNavItemActive('/planning/templates', '/settings', false), false);
 });

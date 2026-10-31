@@ -184,4 +184,7 @@ export const assignFlowHe: Dictionary = {
   'Suggested automatically ✓': 'מוצע אוטומטית ✓',
   '4×100 m · 60s': "4×100 מ' · 60s",
   'Save and continue · athletes': 'שמירה והמשך · ספורטאים',
+  'Choose a workout for {name} · {day}': 'בחירת אימון ל־{name} · {day}',
+  'For {name} · {day}': 'ל־{name} · {day}',
+  'Assign to {name} · {day}': 'שיבוץ ל־{name} · {day}',
 };

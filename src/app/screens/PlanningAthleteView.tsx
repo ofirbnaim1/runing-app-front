@@ -1,7 +1,7 @@
 ﻿import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { t, tn } from '../i18n/i18n.ts';
-import { ChevronDown, ChevronUp, Search } from 'lucide-react';
+import { ChevronDown, ChevronUp, Pencil, Search } from 'lucide-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import type { AthleteFeedbackDto, AthleteTrainingProfileDto, TrainingLoadResponseDto, WeeklyRunningTargetDto, WorkoutSummaryListItemDto, WorkoutThreadUnreadItemDto } from '../api/contracts';
 import {
@@ -82,7 +82,7 @@ import { AthleteViewTabs, athletePanelId, athleteTabId } from '../components/coa
 import { AthletePainCard } from '../components/coach/athlete-view/AthletePainCard';
 import { PlannedVsDoneCard } from '../components/coach/athlete-view/PlannedVsDoneCard';
 import { recentPainReports } from '../utils/painReports';
-import { PersonalRecordsCard } from '../components/planning/PersonalRecordsCard';
+import { MeRunnerCard } from '../components/me/MeSections';
 import { AthleteGoalSummary } from '../components/planning/AthleteGoalSummary';
 import { buildAssignWorkoutPath } from '../components/planning/assign-athlete-link';
 import { FitnessCard, type FitnessLoad } from '../components/fitness/FitnessCard';
@@ -1279,7 +1279,13 @@ export function PlanningAthleteView() {
     <div className="g-page-stack flex min-w-0 flex-col">
       <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4">
         <AthleteGoalSummary athlete={selectedAthlete} />
-        <PersonalRecordsCard athlete={selectedAthlete} />
+        {/* The athlete's own "Me and running" card: threshold, Easy/Medium/Fast, every training pace and the bests. */}
+        <MeRunnerCard
+          profile={selectedAthlete}
+          training={trainingProfile.status === 'ready' ? trainingProfile.data : null}
+          trainingLoading={trainingProfile.status === 'loading' || trainingProfile.status === 'idle'}
+          title={t('Paces and personal bests')}
+        />
       </div>
 
       <GoalsTimelineCard
@@ -1432,6 +1438,17 @@ export function PlanningAthleteView() {
                 )}
               </div>
             </div>
+          ) : null}
+          {groupPreviewRow?.date ? (
+            /* Group rows merge several athletes, so each athlete's copy is edited on the board for that day. */
+            <Link
+              to={`/planning/assignments?week=${getWeekStart(groupPreviewRow.date.slice(0, 10))}&date=${groupPreviewRow.date.slice(0, 10)}`}
+              className="g-btn g-btn-sm self-start"
+              data-testid="group-preview-edit"
+            >
+              <Pencil aria-hidden="true" className="h-4 w-4" />
+              {t('Edit on the board')}
+            </Link>
           ) : null}
         </DialogContent>
       </Dialog>

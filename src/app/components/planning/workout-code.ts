@@ -310,9 +310,13 @@ export function paceOffsetOf(target: string | null | undefined): string {
 const FEEL_WORDS = /תחושה|\bfeel\b/i;
 const MAX_WORDS = /\bmax\b|all[- ]?out|מקסימלי|מרבי/i;
 const MAX_EFFORT = 'max';
+// An effort word the builder stores is written as is: 3m@fast. Easy is the E pace (older jogs store it too), a walk is W.
+const EFFORT_WORDS = /^(medium|fast)$/i;
 
-/** The pace a code writes after `@`: the anchor and its adjustment (T-5s, M95%), a typed pace, FEEL or MAX; else null. */
+/** The pace a code writes after `@`: the anchor and its adjustment (T-5s, M95%), a typed pace, FEEL, MAX or an effort word; else null. */
 export function paceLabelOf(target: string | null | undefined): string | null {
+  const effort = (target ?? '').trim();
+  if (EFFORT_WORDS.test(effort)) return effort.toLowerCase();
   const anchor = paceAnchorOf(target);
   if (anchor) return `${anchor}${paceOffsetOf(target)}`;
   // A pace the coach typed (3:50) is written as is.
