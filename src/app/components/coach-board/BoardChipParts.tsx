@@ -6,8 +6,7 @@ import { canToggleKeySession, getKeySessionMenuLabel, isKeySession } from '../pl
 import { availableBoardActions, type BoardMenuAction } from './board-actions';
 import { todayIsoDate } from '../planning/assignment-board';
 import { isAwaitingReview, isPendingId, type BoardChipTone } from './board-grid';
-import type { WeekEcho, WeekShadow } from './board-batch';
-import { formatDayLabel } from '../planning/schedule-weeks';
+import type { WeekShadow } from './board-batch';
 
 // Shared by the desktop chip and the phone day rows: tone colours, the action menu, the Garmin mark and the
 // "waiting for review" dot.
@@ -103,26 +102,6 @@ export function ReviewPendingMark({ assignment }: { assignment: AssignedWorkout 
       title={t('Waiting for review')}
       data-review-pending="true"
     />
-  );
-}
-
-/** Last week's Library workout in a free cell, dashed: one tap (or click) schedules it. The phone and the computer share it. */
-export function LastWeekEchoChip({ item, athleteName, onPlace }: { item: WeekEcho; athleteName: string; onPlace: () => void }) {
-  return (
-    <button
-      type="button"
-      className="flex min-h-11 w-full min-w-0 flex-col items-start gap-0.5 rounded-g-sm border border-dashed border-g-hair-strong px-2 py-1.5 text-start opacity-75 transition-opacity hover:border-g-accent hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent"
-      aria-label={t('Like last week: {name}. Schedule for {athlete} on {day}', { name: item.name, athlete: athleteName, day: formatDayLabel(item.date) })}
-      title={t('Like last week. Click to schedule')}
-      data-testid="board-echo-chip"
-      onClick={onPlace}
-    >
-      <span className="line-clamp-2 min-w-0 break-words t-small font-semibold leading-tight text-g-muted">{item.name}</span>
-      <span className="inline-flex min-w-0 items-center gap-1 t-caption g-muted">
-        <History className="h-3 w-3 shrink-0" aria-hidden="true" />
-        <span className="truncate">{t('Like last week')}</span>
-      </span>
-    </button>
   );
 }
 

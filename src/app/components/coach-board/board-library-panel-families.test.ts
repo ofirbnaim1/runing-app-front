@@ -17,8 +17,6 @@ test('the board side panel: a families tab beside the Library, its content shown
       favorites: [],
       recent: [],
       onToggleFavorite: () => {},
-      isDragging: () => false,
-      onBeginDrag: () => {},
       families: createElement('div', { 'data-testid': 'families-content' }),
     };
     const library = renderToStaticMarkup(createElement(BoardLibraryPanel, base));

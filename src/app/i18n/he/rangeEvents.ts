@@ -24,10 +24,6 @@ export const rangeEventsHe: Dictionary = {
 
   // Warning when scheduling on an unavailable day
   "{first} and {second}": "{first} ו{second}",
-  "{name} is marked unavailable on this day": "{name} סומן/ה כלא זמין/ה ביום הזה",
-  "{names} are marked unavailable on this day": "{names} סומנו כלא זמינים ביום הזה",
-  "{base} ({reason}). You can still schedule it.": "{base} ({reason}). עדיין אפשר לתזמן.",
-  "{base}. You can still schedule it.": "{base}. עדיין אפשר לתזמן.",
 
   // Add / edit sheet
   "Edit event": "עריכת אירוע",

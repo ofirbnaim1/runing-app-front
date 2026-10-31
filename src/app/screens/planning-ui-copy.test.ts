@@ -17,24 +17,22 @@ test('planning screens remove obsolete helper and footer copy', () => {
   assert.equal(assignments.includes('Estimated from planned duration and pace targets.'), false);
 });
 
-test('the schedule done step keeps key actions while removing noisy success copy', () => {
-  // The post-schedule step now lives in the one schedule dialog.
-  const dialog = read('src/app/components/planning/ScheduleWorkoutDialog.tsx');
+test('the assign done step keeps key actions while removing noisy success copy', () => {
+  // The post-assign step lives in the one assign flow.
+  const done = read('src/app/components/coach-board/AssignFlowDatePhone.tsx');
 
-  assert.equal(dialog.includes('assignment created.'), false);
-  assert.equal(dialog.includes('assignments created.'), false);
-  assert.equal(dialog.includes('Send to Garmin uses the same manual delivery action as the assignments screen.'), false);
-  assert.equal(dialog.includes('Workout scheduled.'), true);
-  assert.equal(dialog.includes('Later'), true);
-  assert.equal(dialog.includes('Send to Garmin now'), true);
+  assert.equal(done.includes('assignment created.'), false);
+  assert.equal(done.includes('assignments created.'), false);
+  assert.match(done, /data-testid="assign-flow-send-garmin"/);
+  assert.match(done, /data-testid="assign-flow-another"/);
 });
 
 test('planned workout creation is guarded, and scheduling no longer creates planned copies', () => {
   const templates = read('src/app/screens/PlanningTemplates.tsx');
-  const dialog = read('src/app/components/planning/ScheduleWorkoutDialog.tsx');
+  const flow = read('src/app/components/coach-board/AssignFlow.tsx');
 
-  assert.equal(dialog.includes('submitGateRef.current.run'), true);
-  assert.equal(dialog.includes('createPlannedWorkout'), false);
+  assert.match(flow, /if \(!workout \|\| !template \|\| saving\) return;/);
+  assert.equal(flow.includes('createPlannedWorkout'), false);
   assert.equal(templates.includes('saveGateRef.current.run'), true);
   assert.equal(templates.includes('clientRequestId: createRequestIdRef.current'), true);
   assert.equal(templates.includes('globalThis.crypto.randomUUID()'), false);

@@ -19,7 +19,7 @@ test('saving a Library workout stays on the Library and offers "Schedule now"', 
   assert.equal(library.split('{ replace: true, state: null }').length - 1, 2);
   assert.match(library, /navigate\(`\$\{location\.pathname\}\$\{location\.search\}`, \{ replace: true, state: null \}\)/);
 
-  // Confirmation with the action that opens the schedule dialog for that workout.
+  // Confirmation with the action that opens the assign flow for that workout.
   assert.match(library, /data-testid="library-saved-notice"/);
   assert.match(library, /Saved “\{name\}” to your Library\./);
   assert.match(library, /onClick=\{\(\) => openSchedule\(savedTemplate\)\}>\s*<CalendarPlus aria-hidden=\"true\" \/>\s*\{t\('Schedule now'\)\}/);
@@ -37,16 +37,17 @@ test('a new Library workout saves in one step, with the summary as its preview',
   assert.match(builder, /<WorkoutSummaryPanel steps=\{value\.steps\} className="lg:self-start">\s*<RunAveragePace steps=\{value\.steps\} \/>/);
 });
 
-test('every Library card schedules in place through the one schedule dialog', () => {
+test('every Library card opens the one assign flow at עריכה with that workout', () => {
   const library = read('src/app/screens/PlanningTemplates.tsx');
 
   const card = read('src/app/components/planning/LibraryWorkoutCard.tsx');
   assert.match(card, /aria-label=\{t\('Schedule \{name\}', \{ name: template\.name \}\)\}\s*onClick=\{\(\) => \{ if \(actionsEnabled\) onSchedule\(template\); \}\}/);
   assert.match(library, /onSchedule=\{openSchedule\}/);
   assert.equal(/>\s*Assign\s*</.test(library), false);
-  assert.match(library, /<ScheduleWorkoutDialog\s+open=\{Boolean\(scheduleTemplate\)\}/);
-  assert.match(library, /source=\{scheduleTemplate \? scheduleSourceFromTemplate\(scheduleTemplate\) : null\}/);
-  // Athletes and groups load with the Library so the dialog has them; a roster failure does not hide the list.
+  assert.equal(library.includes('ScheduleWorkoutDialog'), false);
+  // The link keeps the athlete and day the Library was opened for.
+  assert.match(library, /const openSchedule = \(template: WorkoutTemplate\) => \{\s*setSavedTemplate\(null\);\s*navigate\(assignPathFromLibrary\(location\.search, \{ templateId: template\.templateId \}\)\);/);
+  // Athletes and groups load with the Library (the athlete line, the families); a roster failure does not hide the list.
   assert.match(library, /Promise\.allSettled\(\[\s*getWorkoutTemplates\(clubId\),\s*getPlanningAthletes\(clubId\),\s*getPlanningGroups\(clubId\),\s*\]\)/);
   // "New workout" links open the builder.
   assert.match(library, /if \(!wantsNewLibraryWorkout\(location\.state\)\) return;\s*openCreate\(\);/);

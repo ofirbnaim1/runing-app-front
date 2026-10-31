@@ -55,7 +55,7 @@ test('the conversations tab lists workouts with the unread ones first and a clea
   });
 });
 
-test('the week renders day by day and an empty day offers "+" into the Library on that day', async () => {
+test('the week renders day by day and an empty day offers "+" into the assign flow on that day', async () => {
   await withServer(async (server) => {
     const ui = await server.ssrLoadModule('/src/app/components/coach/CoachAthleteInsights.tsx');
     const { MemoryRouter } = await server.ssrLoadModule('react-router');
@@ -78,7 +78,7 @@ test('the week renders day by day and an empty day offers "+" into the Library o
     } as never)));
     assert.equal(html.match(/<li class="g-tile/g)?.length, 7);
     assert.match(html, /Easy 8 km/);
-    assert.match(html, /href="\/planning\/templates\?athleteId=a1&amp;date=2026-10-19"/);
+    assert.match(html, /href="\/planning\/assign\?athleteId=a1&amp;date=2026-10-19"/);
     assert.match(html, /data-today="true"/);
     // The open-workout button uses the one app-wide caption.
     assert.match(html, /Workout details/);
@@ -100,14 +100,14 @@ test('the side column shows the conversation, the next goal and the week in numb
   });
 });
 
-test('days of a week group their rows and keep empty days; the Library link carries a valid day only', () => {
+test('days of a week group their rows and keep empty days; the assign link carries a valid day only', () => {
   const days = groupWeekRowsByDay('2026-10-21', [{ date: '2026-10-20', n: 1 }, { date: '2026-10-20', n: 2 }, { date: '2026-10-24', n: 3 }]);
   assert.deepEqual(days.map((day) => day.date), ['2026-10-18', '2026-10-19', '2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23', '2026-10-24']);
   assert.equal(days[2].rows.length, 2);
   assert.equal(days[0].rows.length, 0);
-  assert.equal(buildAssignWorkoutPath('a1', '2026-10-19'), '/planning/templates?athleteId=a1&date=2026-10-19');
-  assert.equal(buildAssignWorkoutPath('a1', 'tomorrow'), '/planning/templates?athleteId=a1');
-  assert.equal(buildAssignWorkoutPath('', '2026-10-19'), '/planning/templates');
+  assert.equal(buildAssignWorkoutPath('a1', '2026-10-19'), '/planning/assign?athleteId=a1&date=2026-10-19');
+  assert.equal(buildAssignWorkoutPath('a1', 'tomorrow'), '/planning/assign?athleteId=a1');
+  assert.equal(buildAssignWorkoutPath('', '2026-10-19'), '/planning/assign');
   assert.equal(readAssignDate('?athleteId=a1&date=2026-10-19'), '2026-10-19');
   assert.equal(readAssignDate('?date=x'), '');
 });

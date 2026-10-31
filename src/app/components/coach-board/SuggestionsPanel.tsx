@@ -40,13 +40,15 @@ export type SuggestionsPanelProps = {
   onRaceEvent?: (eventId: string) => void;
   /** Week proposal: the coach changes an athlete's week mode (normal, light, no quality, break). */
   onMode?: (athleteId: string, mode: ProposalMode) => void;
+  /** A proposed key session opens the board's one workout card. */
+  onOpenPick?: (athleteId: string, date: string) => void;
 };
 
 export function useSuggestionCards(autofill: WeekAutofillApi, rows: ReadonlyArray<Row>): PanelCard[] {
   return useMemo(() => buildPanelCards(rows, autofill.results, autofill.contextByAthlete), [autofill.contextByAthlete, autofill.results, rows]);
 }
 
-export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHoverAthlete, compact = false, onRaceEvent, onMode = autofill.setMode }: SuggestionsPanelProps) {
+export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHoverAthlete, compact = false, onRaceEvent, onMode = autofill.setMode, onOpenPick }: SuggestionsPanelProps) {
   const cards = useSuggestionCards(autofill, rows);
   const [filter, setFilter] = useState<PanelFilter>('all');
   const [picks, setPicks] = useState<Record<string, boolean>>({});
@@ -123,6 +125,7 @@ export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHover
             onHover={onHoverAthlete}
             onRaceEvent={onRaceEvent}
             onMode={onMode}
+            onOpenPick={onOpenPick}
           />
         ))}
       </ul>
@@ -155,9 +158,10 @@ export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHover
 }
 
 function SuggestionCard({
-  card, autofill, selected, onSelect, editing, onEdit, highlighted, onHover, onRaceEvent, onMode,
+  card, autofill, selected, onSelect, editing, onEdit, highlighted, onHover, onRaceEvent, onMode, onOpenPick,
 }: {
   onMode?: (athleteId: string, mode: ProposalMode) => void;
+  onOpenPick?: SuggestionsPanelProps['onOpenPick'];
   card: PanelCard;
   autofill: WeekAutofillApi;
   selected: boolean;
@@ -298,15 +302,20 @@ function SuggestionCard({
         <ul className="m-0 flex min-w-0 list-none flex-col gap-1 p-0">
           {dates.map((date) => {
             const group = result.suggestions.filter((item) => item.date === date);
+            // A key session opens the board's workout card, without the ✎ edit mode: its paces are what the coach checks.
+            const pick = Boolean(onOpenPick) && group.some((item) => item.kind === 'quality' && Boolean(item.templateId));
+            const open = editing && !pick && editDate === date;
             return (
               <li key={date} className="flex min-w-0 flex-col gap-1">
                 <div className="flex min-w-0 items-center gap-2 rounded-g-sm border border-dashed border-g-hair-strong px-2 py-1">
                   <button
                     type="button"
                     className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-2 text-start disabled:cursor-default"
-                    disabled={!editing}
-                    onClick={() => setEditDate((current) => (current === date ? null : date))}
-                    aria-expanded={editing ? editDate === date : undefined}
+                    disabled={!editing && !pick}
+                    onClick={() => (pick ? onOpenPick?.(card.athleteId, date) : setEditDate((current) => (current === date ? null : date)))}
+                    aria-expanded={editing && !pick ? open : undefined}
+                    aria-haspopup={pick ? 'dialog' : undefined}
+                    data-testid={pick ? 'card-quality-pick' : undefined}
                   >
                     <span className="t-small font-semibold text-g-text">{formatDayLabel(date)}</span>
                     {group.map((item) => {
@@ -319,7 +328,7 @@ function SuggestionCard({
                         </span>
                       );
                     })}
-                    {editing ? <Pencil className="h-3 w-3 shrink-0 text-g-muted" aria-hidden="true" /> : null}
+                    {editing || pick ? <Pencil className="h-3 w-3 shrink-0 text-g-muted" aria-hidden="true" /> : null}
                   </button>
                   <button
                     type="button"
@@ -333,7 +342,7 @@ function SuggestionCard({
                     <X aria-hidden="true" />
                   </button>
                 </div>
-                {editing && editDate === date ? (
+                {open ? (
                   <div className="rounded-g-sm border border-g-hair-soft p-2.5">
                     <SuggestionEditor
                       key={`${date}|${group.map((item) => `${item.slot}${item.km}`).join(',')}`}

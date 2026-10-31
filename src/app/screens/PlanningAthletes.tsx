@@ -45,8 +45,7 @@ import {
 } from '../utils/athletesScreen.ts';
 import { WeekNavigator } from '../components/coach/WeekNavigator';
 import { WeekStrip } from '../components/coach/WeekStrip';
-import { ScheduleWorkoutDialog } from '../components/planning/ScheduleWorkoutDialog';
-import { scheduleSourceFromTemplate } from '../components/planning/schedule-dialog-state';
+import { buildAssignFlowPath } from '../components/planning/assign-athlete-link';
 import {
   createAthleteProfileImageUploadUrl,
   createPlanningAthlete,
@@ -54,11 +53,10 @@ import {
   getCoachRoster,
   getPlanningAthletes,
   getPlanningGroups,
-  getWorkoutTemplates,
   updatePlanningAthlete,
   updatePlanningGroup,
 } from '../api/coach';
-import type { Athlete, AthleteGroup, AthletePersonalBests, CoachRosterGroup, CoachRosterResponse, CreatePlanningAthleteRequest, WorkoutTemplate } from '../api/planning-contracts';
+import type { Athlete, AthleteGroup, AthletePersonalBests, CoachRosterGroup, CoachRosterResponse, CreatePlanningAthleteRequest } from '../api/planning-contracts';
 import { getPlanningSession } from '../planning-session';
 import { buildApiUrl, toApiError } from '../api/client';
 import {
@@ -468,9 +466,6 @@ export function PlanningAthletes() {
   const [sortDirection, setSortDirection] = useState<SortDirection>(defaultSortDirection(DEFAULT_ROSTER_SORT));
   // B6 multi-select: checkboxes, then "Schedule workout" or "Add to group" for everyone selected.
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
-  const [bulkScheduleOpen, setBulkScheduleOpen] = useState(false);
-  const [templates, setTemplates] = useState<WorkoutTemplate[] | null>(null);
-  const [templatesLoading, setTemplatesLoading] = useState(false);
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   const [groupTargetId, setGroupTargetId] = useState('');
   const [groupSaving, setGroupSaving] = useState(false);
@@ -482,8 +477,6 @@ export function PlanningAthletes() {
   const [forecastFor, setForecastFor] = useState<{ athleteId: string; name: string } | null>(null);
   const [raceFromForecast, setRaceFromForecast] = useState<{ athleteId: string; distanceKm: number; goalTime: string } | null>(null);
   const [statusAthleteId, setStatusAthleteId] = useState<string | null>(null);
-  // "Schedule" from the peek schedules that one athlete, not the selection.
-  const [scheduleIds, setScheduleIds] = useState<string[] | null>(null);
 
   const openActionErrorDialog =(title: string, message: string) => {
     setActionErrorDialog({
@@ -656,37 +649,17 @@ export function PlanningAthletes() {
     () => groups.filter((group) => group.status !== 'archived').sort((a, b) => a.name.localeCompare(b.name)),
     [groups],
   );
-  const libraryOptions = useMemo(
-    () => (templates ?? []).filter((template) => template.status !== 'archived').sort((a, b) => a.name.localeCompare(b.name)).map(scheduleSourceFromTemplate),
-    [templates],
-  );
   const groupPlan = groupTargetId ? planAddToGroup(groups, groupTargetId, selectedList) : null;
 
   const clearSelection = () => setSelectedIds(new Set());
 
-  // The Library loads the first time the coach schedules from here.
-  const openBulkSchedule = async () => {
-    setError('');
-    setSuccess('');
-    if (templates === null) {
-      try {
-        setTemplatesLoading(true);
-        const response = await getWorkoutTemplates(clubId);
-        setTemplates(response.items);
-      } catch (err) {
-        setError(toApiError(err).message);
-        return;
-      } finally {
-        setTemplatesLoading(false);
-      }
-    }
-    setBulkScheduleOpen(true);
-  };
+  // "שיבוץ אימון": the one assign flow, at בחירה, with the selected athletes (or the peek's one athlete); closing it
+  // comes back here.
+  const openBulkSchedule = () => navigate(buildAssignFlowPath({ athleteIds: selectedList, from: 'athletes' }));
 
   const openScheduleFor = (athleteId: string) => {
     setPeekIndex(null);
-    setScheduleIds([athleteId]);
-    void openBulkSchedule();
+    navigate(buildAssignFlowPath({ athleteId, from: 'athletes' }));
   };
 
   const openAddToGroup = () => {
@@ -1660,9 +1633,9 @@ export function PlanningAthletes() {
           data-testid="roster-bulk-bar"
         >
           <span className="g-small g-num px-1 text-g-text" aria-live="polite">{describeSelectedCount(selectedIds.size)}</span>
-          <button type="button" className="g-btn g-btn-accent" onClick={() => void openBulkSchedule()} disabled={templatesLoading}>
+          <button type="button" className="g-btn g-btn-accent" onClick={openBulkSchedule}>
             <CalendarPlus aria-hidden="true" />
-            {templatesLoading ? t('Loading...') : t('Schedule workout')}
+            {t('Schedule workout')}
           </button>
           <button type="button" className="g-btn" onClick={openAddToGroup} disabled={activeGroups.length === 0} title={activeGroups.length === 0 ? t('Create a group first') : undefined}>
             <Users aria-hidden="true" />
@@ -1735,21 +1708,6 @@ export function PlanningAthletes() {
           setSuccess(t('Status saved.'));
           void loadRoster();
         }}
-      />
-
-      <ScheduleWorkoutDialog
-        open={bulkScheduleOpen}
-        onOpenChange={(open) => { setBulkScheduleOpen(open); if (!open) setScheduleIds(null); }}
-        source={null}
-        workoutOptions={libraryOptions}
-        athletes={athletes}
-        groups={groups}
-        initialAthleteIds={scheduleIds ?? selectedList}
-        onScheduled={(created) => {
-          setSuccess(t('Scheduled for {athletes}.', { athletes: tn(created.length, '{count} athlete', '{count} athletes') }));
-          void loadRoster();
-        }}
-        onDelivered={() => void loadRoster()}
       />
 
       <Dialog open={groupDialogOpen} onOpenChange={(open) => { if (!groupSaving) setGroupDialogOpen(open); }}>

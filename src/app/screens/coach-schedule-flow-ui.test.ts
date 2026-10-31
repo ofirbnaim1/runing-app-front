@@ -22,12 +22,11 @@ test('the coach hub no longer sends coaches to Planned Workouts; the old path re
   assert.doesNotMatch(routes, /PlanningPlannedWorkouts/);
 });
 
-test('Scheduled Workouts schedules from the Library through the one dialog', () => {
+test('Scheduled Workouts schedules through the one assign flow', () => {
   const scheduled = read('src/app/screens/PlanningAssignments.tsx');
 
-  assert.match(scheduled, /<ScheduleWorkoutDialog\s+open=\{createOpen\}/);
-  assert.match(scheduled, /source=\{null\}\s+workoutOptions=\{libraryOptions\}/);
-  assert.match(scheduled, /\.map\(scheduleSourceFromTemplate\)/);
+  assert.equal(scheduled.includes('ScheduleWorkoutDialog'), false);
+  assert.match(scheduled, /const openCreateDialog = \(\) => \{[\s\S]*?navigate\(buildAssignFlowPath\(\{ week: weekStart, athleteId,/);
   assert.match(scheduled, /getWorkoutTemplates\(clubId\)/);
   // Estimates for older rows still find their (hidden) planned workout.
   assert.match(scheduled, /getPlannedWorkouts\(clubId, \{ includeHidden: true \}\)/);
