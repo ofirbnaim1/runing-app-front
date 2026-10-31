@@ -72,3 +72,4 @@ Add a row here with the test that would have caught it.
 | 2026-10-31 | Hill codes hid the jog-down time (`HILL·4×(30s@fast+↓)`), so the athlete could not tell how long to recover; older saved codes now regenerate as `+90s↓` | `workout-code.test.ts` hill jog-down time + liveWorkoutCode old `+↓` + `workout-code-reading.test.ts` `+90s↓` |
 | 2026-10-31 | Unplanned run missing from the coach's athlete screen (history opened on "coach workouts" only) | `journeys.spec.ts` unplanned listed + `completed-runs-ui.test.ts` |
 | 2026-10-31 | Watch workout run again after its plan was done showed one 15m step instead of two rounds; laps hid their duration on the phone | backend `WorkoutPlannedVsActualMapperTests` watch repeat + golden `fit-workout_written_twice`; `journeys.spec.ts` laps duration |
+| 2026-10-31 | Strides showed as a segments row ("Strides · 4 × 100 m"); the owner wants them never in the segments | `segment-ladder.test.ts` strides never appear |

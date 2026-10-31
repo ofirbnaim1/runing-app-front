@@ -170,7 +170,7 @@ test('the card shows the one neutral summary line, without the target', async ()
   }
 });
 
-test('a pass of a multi-step repeat is one set row; a plain repeat and strides group as approved', () => {
+test('a pass of a multi-step repeat is one set row; a plain repeat keeps a row per rep; strides never appear', () => {
   const timed = (stepIndex: number, minutes: number, iteration: number) => block({
     stepIndex, key: `t${stepIndex}`, plannedDistanceKm: null, plannedTimeSeconds: minutes * 60, splitLabel: `${minutes} min`,
     actualDistanceKm: minutes * 0.22, actualTimeSeconds: minutes * 60, repeat: { parentStepIndex: 10, iteration, count: 2 },
@@ -180,8 +180,8 @@ test('a pass of a multi-step repeat is one set row; a plain repeat and strides g
   });
   const ladder = [stride(3, 1), stride(5, 2), stride(7, 3), timed(11, 2, 1), timed(12, 1, 1), timed(13, 1, 1), timed(14, 1, 1), timed(15, 2, 2), timed(16, 1, 2), timed(17, 1, 2), timed(18, 1, 2)];
   const items = ladderItems(ladder);
-  assert.deepEqual(items.map((item) => item.kind), ['strides', 'set', 'set']);
-  const set = items[1] as Extract<typeof items[number], { kind: 'set' }>;
+  assert.deepEqual(items.map((item) => item.kind), ['set', 'set']);
+  const set = items[0] as Extract<typeof items[number], { kind: 'set' }>;
   assert.equal(set.blocks.length, 4);
   assert.match(setLengthLabel(set.blocks), /^5m/);
   assert.equal(setPartsLabel(set.blocks), '2+1+1+1');
@@ -230,4 +230,18 @@ test('the "Segments, main part" card is always open: no fold toggle', () => {
   const source = readFileSync(new URL('./ReviewCards.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /review-segments-toggle|setCardOpen|cardOpen/);
   assert.match(source, /<div id="review-segments-body"/);
+});
+
+test('strides never appear in the segments ladder (owner rule 2026-10-31)', () => {
+  const stride = (stepIndex: number, iteration: number) => block({
+    stepIndex, key: `s${stepIndex}`, kind: 'work', plannedDistanceKm: 0.1, splitLabel: '100 m', repeat: { parentStepIndex: 2, iteration, count: 4 },
+  });
+  // Easy 30 min + 4 × 100 m strides: the ladder is the easy run alone, strides are not counted anywhere on it.
+  const easy = block({ stepIndex: 0, key: 'e0', kind: 'work', plannedDistanceKm: null, plannedTimeSeconds: 1800, splitLabel: '30 min', actualDistanceKm: 5, actualTimeSeconds: 1800 });
+  const ladder = ladderBlocks([easy, stride(3, 1), stride(5, 2), stride(7, 3), stride(9, 4)]);
+  assert.deepEqual(ladder.map((b) => b.stepIndex), [0]);
+  assert.deepEqual(ladderItems(ladder).map((item) => item.kind), ['single']);
+  // Intervals with strides in the warm-up: the reps stay, the strides go.
+  const reps = [1, 2, 3].map((iteration) => block({ stepIndex: 10 + iteration, key: `r${iteration}`, kind: 'work', plannedDistanceKm: 1, repeat: { parentStepIndex: 10, iteration, count: 3 } }));
+  assert.deepEqual(ladderBlocks([stride(3, 1), stride(5, 2), ...reps]).map((b) => b.stepIndex), [11, 12, 13]);
 });

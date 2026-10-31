@@ -117,8 +117,10 @@ export type LadderSummary = {
 
 /** The work segments make the ladder; a workout without work steps shows all of its non-rest steps. */
 export function ladderBlocks(blocks: ReadonlyArray<StepBlock>): StepBlock[] {
-  const work = blocks.filter((block) => block.kind === 'work');
-  return work.length > 0 ? work : blocks.filter((block) => block.kind !== 'recovery');
+  // Strides never appear in the segments (owner's rule, 2026-10-31): judged on completion only, they would only add noise.
+  const kept = blocks.filter((block) => !isStride(block));
+  const work = kept.filter((block) => block.kind === 'work');
+  return work.length > 0 ? work : kept.filter((block) => block.kind !== 'recovery');
 }
 
 /** Warm-up and cool-down, listed under the ladder; empty when they are already on it. */
@@ -199,20 +201,21 @@ export function lapLabel(index: number, distanceMeters: number): string {
   return distanceMeters >= 950 ? t('Km {number}', { number: index }) : t('{value} m', { value: Math.round(distanceMeters / 10) * 10 });
 }
 
-/** A ladder row: one segment, or a group that opens to its segments (one pass of a multi-step set, or strides). */
+/** A ladder row: one segment, or a set pass that opens to its segments. */
 export type LadderItem =
   | { kind: 'single'; key: string; block: StepBlock }
-  | { kind: 'set' | 'strides'; key: string; blocks: StepBlock[] };
+  | { kind: 'set'; key: string; blocks: StepBlock[] };
 
 /** A segment of 100 m or less: strides. */
-const isStride = (block: StepBlock) => finite(block.plannedDistanceKm) && block.plannedDistanceKm > 0 && block.plannedDistanceKm <= 0.1;
+export const isStride = (block: StepBlock) => finite(block.plannedDistanceKm) && block.plannedDistanceKm > 0 && block.plannedDistanceKm <= 0.1;
 
 /**
  * The ladder rows (sketch approved 2026-10-21): each pass of a repeat with two or more work steps ("10 × (2′+1′+1′+1′)")
- * is one row that opens to its steps, and consecutive strides of one repeat are one "Strides" row. A plain repeat
- * (10 × 400 m with rests) keeps a row per rep.
+ * is one row that opens to its steps. A plain repeat (10 × 400 m with rests) keeps a row per rep. Strides never
+ * appear in the segments (owner's rule, 2026-10-31): they are judged on completion only and would only add noise.
  */
-export function ladderItems(ladder: ReadonlyArray<StepBlock>): LadderItem[] {
+export function ladderItems(blocks: ReadonlyArray<StepBlock>): LadderItem[] {
+  const ladder = blocks.filter((block) => !isStride(block));
   const items: LadderItem[] = [];
   const passKey = (block: StepBlock) => (block.repeat ? `${block.repeat.parentStepIndex}:${block.repeat.iteration}` : null);
   for (let index = 0; index < ladder.length;) {
@@ -224,17 +227,6 @@ export function ladderItems(ladder: ReadonlyArray<StepBlock>): LadderItem[] {
       items.push({ kind: 'set', key: `set-${pass}`, blocks: ladder.slice(index, end) });
       index = end;
       continue;
-    }
-    if (isStride(block)) {
-      const parent = block.repeat?.parentStepIndex ?? null;
-      end = index + 1;
-      const startsPass = (at: number) => at + 1 < ladder.length && passKey(ladder[at]) != null && passKey(ladder[at + 1]) === passKey(ladder[at]);
-      while (end < ladder.length && isStride(ladder[end]) && (ladder[end].repeat?.parentStepIndex ?? null) === parent && !startsPass(end)) end += 1;
-      if (end - index >= 2) {
-        items.push({ kind: 'strides', key: `strides-${block.stepIndex}`, blocks: ladder.slice(index, end) });
-        index = end;
-        continue;
-      }
     }
     items.push({ kind: 'single', key: block.key, block });
     index += 1;
@@ -279,7 +271,7 @@ export function setStats(blocks: ReadonlyArray<StepBlock>, hrOf: (block: StepBlo
 /** "10 × 5 min" for the summary when every set row has the same length; '' otherwise. */
 export function setsName(items: ReadonlyArray<LadderItem>): string {
   const sets = items.filter((item) => item.kind === 'set');
-  if (sets.length < 2 || sets.length !== items.filter((item) => item.kind !== 'strides').length) return '';
+  if (sets.length < 2 || sets.length !== items.length) return '';
   const lengths = new Set(sets.map((item) => setLengthLabel(item.blocks)));
   const [length] = [...lengths];
   return lengths.size === 1 && length ? `${sets.length} × ${length}` : '';
