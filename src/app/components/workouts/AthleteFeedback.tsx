@@ -353,10 +353,8 @@ export function AthleteFeedbackChip({ activityId, feedback, onSaved, autoOpen = 
         {hasFeedback && feedback ? <Check aria-hidden="true" className="h-4 w-4 text-actual" /> : <Pencil aria-hidden="true" className="h-4 w-4" />}
         <span className="shrink-0">{t('How did it feel?')}</span>
         {hasFeedback && feedback ? (
-          variant === 'link'
-            // One line with the date and Share: the phone shows "RPE 5", wider screens add the word.
-            ? <span className="g-num g-muted min-w-0 truncate font-normal" aria-hidden="true"><span className="sm:hidden">RPE {feedback.rpe}</span><span className="hidden sm:inline">{formatRpeLabel(feedback.rpe)}</span></span>
-            : <span className="g-num g-muted font-normal" aria-hidden="true">{formatRpeLabel(feedback.rpe)}</span>
+          // One label on every screen: "RPE 5 · Hard".
+          <span className={cn('g-num g-muted font-normal', variant === 'link' && 'min-w-0 truncate')} aria-hidden="true">{formatRpeLabel(feedback.rpe)}</span>
         ) : null}
       </button>
       <BottomSheet open={open} onOpenChange={setOpen} title={t('How did it feel?')} size="md" data-testid="athlete-feedback-sheet">

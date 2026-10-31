@@ -26,6 +26,19 @@ type Props = {
 const th = 'px-1 py-2 text-center';
 const td = 'whitespace-nowrap px-1 py-3 text-center align-middle t-cell tabular-nums text-g-text-2';
 const subTd = 'whitespace-nowrap px-1 py-2 text-center t-small tabular-nums text-g-muted';
+/** The phone hides the duration and grade columns; it writes them under the lap's name instead. */
+function PhoneExtra({ parts, className }: { parts: ReadonlyArray<readonly [string, string]>; className?: string }) {
+  const shown = parts.filter(([, value]) => value && value !== '—');
+  if (shown.length === 0) return null;
+  return (
+    <span className={cn('mt-0.5 block t-caption font-normal text-g-muted sm:hidden', className)} data-testid="segments-phone-extra">
+      {shown.map(([label, value], index) => (
+        <span key={label}>{index > 0 ? ' · ' : ''}{label} {ltr(value)}</span>
+      ))}
+    </span>
+  );
+}
+
 const fastestTag = <span className="inline-block shrink-0 whitespace-nowrap rounded-[6px] bg-[var(--g-good)] px-1.5 align-[1px] t-caption font-extrabold leading-[1.45] text-[#0d2a1c]" data-testid="activity-fastest-km">{t('Fastest km')}</span>;
 
 export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades, sectionId }: Props) {
@@ -102,6 +115,7 @@ export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades, s
                     <tr key={row.key} className={cn('border-b border-[var(--g-hair-soft)] last:border-b-0', row.fastest && 'bg-[rgba(95,212,154,0.12)]')} data-fastest={row.fastest ? 'true' : undefined}>
                       <th scope="row" className="py-3 pe-2 text-start align-middle text-base font-semibold text-g-text">
                         <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1"><bdi dir="ltr">{row.label}</bdi>{row.fastest ? fastestTag : null}</span>
+                        {showGrade ? <PhoneExtra parts={[[t('Grade %'), row.grade]]} /> : null}
                       </th>
                       <td className={td}><bdi dir="ltr">{row.time}</bdi></td>
                       <td className={cn(td, 'font-semibold !text-g-text')}><bdi dir="ltr">{row.pace}</bdi></td>
@@ -125,6 +139,7 @@ export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades, s
                             <span className="truncate">{name}</span>
                           </button>
                         ) : <span className="block truncate ps-[1.375rem] text-base font-semibold text-g-text">{name}</span>}
+                        <PhoneExtra className="ps-[1.375rem]" parts={[[t('Duration'), formatWorkoutLapDuration(lap)], ...(showGrade ? [[t('Grade %'), formatGrade(grades?.get(lap.lapIndex))] as [string, string]] : [])]} />
                       </th>
                       <td className={td}><bdi dir="ltr">{formatDistanceValue(lap.distanceKm)}</bdi></td>
                       <td className={cn(td, 'hidden sm:table-cell')}><bdi dir="ltr">{formatWorkoutLapDuration(lap)}</bdi></td>
@@ -134,7 +149,10 @@ export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades, s
                     </tr>
                     {isOpen ? kms.map((km) => (
                       <tr key={km.key} id={km.index === 1 ? panelId : undefined} className="bg-[rgba(255,255,255,0.025)]">
-                        <th scope="row" className="whitespace-nowrap py-2 pe-2 ps-[1.375rem] text-start t-small font-normal text-g-muted">{t('Km {number}', { number: km.index })}</th>
+                        <th scope="row" className="whitespace-nowrap py-2 pe-2 ps-[1.375rem] text-start t-small font-normal text-g-muted">
+                          {t('Km {number}', { number: km.index })}
+                          <PhoneExtra parts={[[t('Duration'), formatDuration(km.timeSeconds)]]} />
+                        </th>
                         <td className={subTd}><bdi dir="ltr">{formatDistanceValue(km.distanceMeters / 1000)}</bdi></td>
                         <td className={cn(subTd, 'hidden sm:table-cell')}><bdi dir="ltr">{formatDuration(km.timeSeconds)}</bdi></td>
                         <td className={subTd}><bdi dir="ltr">{paceClock(km.paceSeconds)}</bdi></td>
