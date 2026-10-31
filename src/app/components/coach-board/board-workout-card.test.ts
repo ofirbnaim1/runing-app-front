@@ -61,11 +61,27 @@ test('הזזה ליום אחר is a small day sheet over the card: same day disa
 test('עריכה saves for this athlete only, through the content endpoint; an unchanged save just closes', () => {
   assert.match(card, /if \(JSON\.stringify\(next\) === JSON\.stringify\(blocks\)\) \{\r?\n\s+setEditing\(false\);\r?\n\s+return;/);
   assert.match(board, /const code = blocksCode\(assignment\.workoutType \?\? '', blocks\);/);
-  assert.match(board, /steps: toPlanSteps\(blocksToSteps\(blocks\)\),/);
+  assert.match(board, /steps: toPlanSteps\(blocksToSteps\(blocks\)\) \}/);
   assert.match(board, /describeContentSave\(updated, isOnAthleteWatch\(assignment\), athleteName\(assignment\.athleteId\), null\)/);
   const layer = read('src/app/components/coach-board/AssignEditLayer.tsx');
   assert.match(layer, /disabled=\{saving\} data-testid="assign-edit-layer-save">\{saving \? t\('Saving…'\) : t\('Save'\)\}/);
   assert.match(layer, /data-testid="assign-edit-layer-error"/);
+});
+
+test('הערות המאמן/ת show on the card and edit in place, saved through the same content endpoint', () => {
+  // The Library and the assign flow fill the notes in; the coach sees them on the card and fixes them before the run.
+  assert.match(card, /<CardNotes key=\{chip\.id\} assignment=\{assignment\} editable=\{canEdit\} onSave=\{onSaveNotes\} \/>/);
+  const notes = card.slice(card.indexOf('function CardNotes'), card.indexOf('function CardRow'));
+  // Locked (done / past) with no notes: nothing; locked with notes: read only.
+  assert.match(notes, /if \(!saved && !editable\) return null;/);
+  assert.match(notes, /\{editable && draft === null \? \(/);
+  // An unchanged save just closes; an error keeps the draft open.
+  assert.match(notes, /if \(next === saved\) \{\r?\n\s+setDraft\(null\);\r?\n\s+return;/);
+  assert.match(notes, /if \(message\) setError\(message\);\r?\n\s+else setDraft\(null\);/);
+  assert.match(board, /const saveBoardNotes = useCallback\(\(assignment: AssignedWorkout, notes: string\) => saveBoardContent\(assignment, \{ notes \}\), \[saveBoardContent\]\);/);
+  assert.match(board, /onSaveNotes=\{saveBoardNotes\}/);
+  assert.equal(he['Coach notes'], 'הערות המאמן/ת');
+  assert.equal(he['Add notes'], 'הוספת הערות');
 });
 
 test('הסרה removes at once with an undo that puts the same workout back on its day (no confirm dialog)', () => {

@@ -43,6 +43,8 @@ export type BoardWorkoutCardProps = {
   onMove: (assignment: AssignedWorkout, date: string) => void;
   /** Saves the edited workout for this athlete; resolves to an error message, '' when saved. */
   onSaveEdit: (assignment: AssignedWorkout, blocks: WorkoutBlock[]) => Promise<string>;
+  /** Saves the coach's notes for this athlete's workout; resolves to an error message, '' when saved. */
+  onSaveNotes: (assignment: AssignedWorkout, notes: string) => Promise<string>;
   onSend: (assignment: AssignedWorkout) => Promise<void>;
   onToggleKey: (assignment: AssignedWorkout) => void;
   onShowInList: (assignment: AssignedWorkout) => void;
@@ -50,7 +52,7 @@ export type BoardWorkoutCardProps = {
 };
 
 export function BoardWorkoutCard({
-  chip, athleteName, pace, today, planTable, onClose, onAction, onMove, onSaveEdit, onSend, onToggleKey, onShowInList, onAddAnother,
+  chip, athleteName, pace, today, planTable, onClose, onAction, onMove, onSaveEdit, onSaveNotes, onSend, onToggleKey, onShowInList, onAddAnother,
 }: BoardWorkoutCardProps) {
   // The layers keep what they show while they close, so they leave as they were.
   const [editing, setEditing] = useState(false);
@@ -137,6 +139,7 @@ export function BoardWorkoutCard({
               <PlanTable table={planTable} cards />
             </section>
           ) : null}
+          <CardNotes key={chip.id} assignment={assignment} editable={canEdit} onSave={onSaveNotes} />
           {canEdit && onWatch ? (
             <p className="g-edit-layer-note m-0" data-testid="board-workout-card-watch">{t('The workout is already on the watch. Editing updates it there.')}</p>
           ) : null}
@@ -392,6 +395,76 @@ export function BoardProposalCard({
         />
       </BottomSheet>
     </>
+  );
+}
+
+// The coach's notes, as the athlete reads them (and the watch, under the description; the card's watch note says a save updates it). The Library and
+// the assign flow fill them in, so the card shows them and lets the coach fix them in place before the run.
+function CardNotes({ assignment, editable, onSave }: {
+  assignment: AssignedWorkout;
+  editable: boolean;
+  onSave: (assignment: AssignedWorkout, notes: string) => Promise<string>;
+}) {
+  const saved = (assignment.notes ?? '').trim();
+  // null = reading; a string = the draft being edited.
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  if (!saved && !editable) return null;
+
+  const save = async () => {
+    const next = (draft ?? '').trim();
+    if (next === saved) {
+      setDraft(null);
+      return;
+    }
+    setSaving(true);
+    setError('');
+    const message = await onSave(assignment, next);
+    setSaving(false);
+    if (message) setError(message);
+    else setDraft(null);
+  };
+
+  return (
+    <section className="g-workout-card-notes" aria-label={t('Coach notes')} data-testid="board-workout-card-notes">
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="min-w-0 flex-1 t-small font-semibold text-g-text">{t('Coach notes')}</span>
+        {editable && draft === null ? (
+          <button type="button" className="g-btn g-btn-sm" onClick={() => { setError(''); setDraft(saved); }} data-testid="board-workout-card-notes-edit">
+            {saved ? <Pencil size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
+            {saved ? t('Edit') : t('Add notes')}
+          </button>
+        ) : null}
+      </div>
+      {draft === null ? (
+        saved
+          ? <p className="g-workout-card-notes-text m-0" data-testid="board-workout-card-notes-text">{saved}</p>
+          : <p className="g-small g-muted m-0">{t('No notes. The athlete sees only the workout.')}</p>
+      ) : (
+        <>
+          <textarea
+            className="g-input g-af-notes-input"
+            rows={4}
+            maxLength={2000}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder={t('What should the athlete know about this workout?')}
+            aria-label={t('Coach notes')}
+            autoFocus
+            data-testid="board-workout-card-notes-input"
+          />
+          {error ? <p className="g-edit-layer-error m-0" role="alert">{error}</p> : null}
+          <div className="g-workout-card-acts">
+            <button type="button" className="g-btn" onClick={() => { setDraft(null); setError(''); }} disabled={saving}>{t('Cancel')}</button>
+            <button type="button" className="g-btn g-btn-accent" onClick={() => void save()} disabled={saving} data-testid="board-workout-card-notes-save">
+              {saving ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
+              {saving ? t('Saving…') : t('Save')}
+            </button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 

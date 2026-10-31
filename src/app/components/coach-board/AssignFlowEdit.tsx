@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ltr, t } from '../../i18n/i18n.ts';
 import type { WorkoutStep, WorkoutTemplateCoachTip } from '../../api/planning-contracts';
@@ -33,11 +34,13 @@ export type AssignFlowEditProps = {
   /** The coach's notes; left out in a layer that edits one athlete's version. */
   notes?: string;
   onNotesChange?: (notes: string) => void;
+  /** The Library workout's notes: shown as a draft until the coach approves it, never sent on its own. */
+  suggestedNotes?: string;
   /** The Library workout's professional tips, under the notes. */
   tips?: ReadonlyArray<WorkoutTemplateCoachTip>;
 };
 
-export function AssignFlowEdit({ scope, code, workoutType, steps, blocks, onBlocksChange, duplicateName, pace, paceName, notes, onNotesChange, tips }: AssignFlowEditProps) {
+export function AssignFlowEdit({ scope, code, workoutType, steps, blocks, onBlocksChange, duplicateName, pace, paceName, notes, onNotesChange, suggestedNotes, tips }: AssignFlowEditProps) {
   const type = normalizeWorkoutType(workoutType);
   const seconds = useMemo(() => estimateWorkoutForAthlete(steps, pace).seconds, [steps, pace]);
   const meta = [type ? t(WORKOUT_TYPE_LABELS[type]) : '', seconds ? t('About {time}', { time: ltr(formatDurationUnits(Math.round(seconds / 60) * 60)) }) : '']
@@ -84,9 +87,10 @@ export function AssignFlowEdit({ scope, code, workoutType, steps, blocks, onBloc
         </div>
       )}
       {onNotesChange ? (
-        <label className="g-af-edit-notes">
-          <span>{t('Coach notes')}</span>
+        <div className="g-af-edit-notes">
+          <label htmlFor="assign-flow-notes-input">{t('Coach notes')}</label>
           <textarea
+            id="assign-flow-notes-input"
             className="g-input g-af-notes-input"
             rows={3}
             value={notes ?? ''}
@@ -94,7 +98,17 @@ export function AssignFlowEdit({ scope, code, workoutType, steps, blocks, onBloc
             placeholder={t('For example: the last rep faster if it feels good')}
             data-testid="assign-flow-notes-input"
           />
-        </label>
+          {suggestedNotes && !(notes ?? '').trim() ? (
+            <div className="g-af-notes-suggestion" data-testid="assign-flow-notes-suggestion">
+              <span className="g-badge">{t('Suggested note')}</span>
+              <p className="g-af-notes-suggestion-text">{suggestedNotes}</p>
+              <button type="button" className="g-btn g-btn-sm" onClick={() => onNotesChange(suggestedNotes)} data-testid="assign-flow-notes-approve">
+                <Check size={13} aria-hidden="true" />
+                {t('Approve the suggestion')}
+              </button>
+            </div>
+          ) : null}
+        </div>
       ) : null}
       <CoachTipsPreview tips={tips} />
     </div>
