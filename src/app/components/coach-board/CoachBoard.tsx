@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useNavigationType } from 'react-router';
 import * as HoverCard from '@radix-ui/react-hover-card';
 import * as Popover from '@radix-ui/react-popover';
 import { ChevronLeft, ChevronRight, GripVertical, History, Library, Megaphone, MoreHorizontal, Paintbrush, Plus, Search, Sparkles, Star, X } from 'lucide-react';
@@ -236,6 +236,9 @@ export function CoachBoard({
   const [folders, setFolders] = useState<WorkoutTemplateFolder[]>([]);
   // The שיבוץ tab opened from the Library (a workout) or from a board day (an athlete and a day).
   const [assignPreset] = useState(() => (assignPage ? readAssignFlowPreset(window.location.search) : null));
+  // Back (or a reload) to the assign page brings back the step and the edits the coach left there.
+  const navigationType = useNavigationType();
+  const [resumeAssign] = useState(() => navigationType === 'POP');
   const prefs = useLibraryPrefs();
   // S7-07 / S7-06: the picker sheet serves "+" in a cell (place) and the menu's "Replace".
   // Several selected cells take their workout from the command palette (board studio 4).
@@ -1234,6 +1237,7 @@ export function CoachBoard({
     <AssignFlow
       layout="page"
       preset={assignPreset}
+      resume={resumeAssign}
       owner={owner}
       weekStart={weekStart}
       today={today}

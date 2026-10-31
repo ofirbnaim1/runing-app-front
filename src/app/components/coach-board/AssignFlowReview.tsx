@@ -437,7 +437,11 @@ export function AssignPartsTable({
   cards?: boolean;
   testIds?: { table?: string; row?: string; edit?: string };
 }) {
-  const heads = useMemo(() => columnHeads(steps), [steps]);
+  // The columns follow the widest version: an athlete whose own version adds a set gets its column (2026-10-31 QA).
+  const heads = useMemo(() => columnHeads(sections.reduce<ReadonlyArray<WorkoutStep>>(
+    (widest, section) => section.members.reduce((acc, member) => (mainSets(member.steps).length > mainSets(acc).length ? member.steps : acc), widest),
+    steps,
+  )), [steps, sections]);
   const allIds = sections.flatMap((section) => section.members.map((member) => member.athleteId));
   const allOn = Boolean(selection) && allIds.length > 0 && allIds.every((id) => selection?.checked.has(id));
   const setColumns = heads.sets.reduce((sum, set) => sum + 1 + (set.rest ? 1 : 0) + (set.after ? 1 : 0), 0);
@@ -507,6 +511,8 @@ export function AssignPartsTable({
 
   const memberCard = (member: PartsTableMember) => {
     const row = reviewRow(member.steps, member.pace);
+    // A card shows this athlete's own sets, also when their version adds or removes one.
+    const own = columnHeads(member.steps);
     const edit = member.edit;
     const line = (key: string, label: ReactNode, value: Cell | null, main = false) => (value ? (
       <tr key={key} className={cn(main && 'is-main')}>
@@ -540,11 +546,11 @@ export function AssignPartsTable({
           <tbody>
             {line('w', t('Warm-up'), row.warmup)}
             {line('s', t('Strides'), row.strides)}
-            {heads.sets.map((set, index) => (
+            {own.sets.map((set, index) => (
               <Fragment key={index}>
                 {line(`m${index}`, (
                   <>
-                    {heads.sets.length > 1 ? t(heads.stages ? 'Main part · stage {n}' : 'Main part · set {n}', { n: index + 1 }) : t('Main part')}
+                    {own.sets.length > 1 ? t(own.stages ? 'Main part · stage {n}' : 'Main part · set {n}', { n: index + 1 }) : t('Main part')}
                     <small>{set.work}</small>
                   </>
                 ), row.sets[index]?.work ?? null, true)}

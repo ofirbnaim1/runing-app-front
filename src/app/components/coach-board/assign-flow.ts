@@ -683,10 +683,21 @@ export function dayCheck(
   return { tone: 'ok', label: t('No quality next to it') };
 }
 
+/**
+ * A code block without its paces and the rest closing a bracket: "3×(2K@T/2m)" → "3×2K", "16×(400@5K+90s)" → "16×400".
+ * The brackets stay whole (cutting at the first "@" left "3×(2K").
+ */
+function blockTag(block: string): string {
+  return block
+    .replace(/@[^/+)\s]*/g, '')
+    .replace(/[/+]\d+(?:\.\d+)?[ms]\)/g, ')')
+    .replace(/\(([^()+/]*)\)/g, '$1');
+}
+
 /** The short tag a board chip shows in the week grid: the code's head and block ("TMPO 3x3K"), else the name. */
 export function chipTag(item: Pick<AssignedWorkout, 'code' | 'name'>): string {
   const parts = (item.code ?? '').split('·').map((part) => part.trim()).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0]} ${parts[1].replace(/@.*$/, '')}`;
+  if (parts.length >= 2) return `${parts[0]} ${blockTag(parts[1])}`;
   if (parts.length === 1) return parts[0];
   return item.name;
 }

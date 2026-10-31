@@ -36,3 +36,8 @@ Add a row here with the test that would have caught it.
 | 2026-10-31 | Coach's athlete profile showed only part of the paces the athlete sees (threshold, Easy/Medium/Fast, all paces) | `consistency.spec.ts` paces and bests |
 | 2026-10-31 | Approved 10K race did not update the athlete's 10K record (Yuval) | backend `RaceMetricProposalTests` ApprovingAFasterRace |
 | 2026-10-31 | Pace chosen by word (מהיר/בינוני/קל) had no @ in the workout code: FRTK·7×(3m/90s) instead of 7×(3m@fast/90s) | `workout-code.test.ts` pace chosen by word |
+| 2026-10-31 | Assign flow: the tile code was cut at its "@" ("THR 3×(2K") | `assign-flow.test.ts` chipTag brackets + `assign-edit.spec.ts` |
+| 2026-10-31 | Assign flow: a set added to one athlete's version was missing from their card and from the table columns | `assign-edit.spec.ts` own extra set |
+| 2026-10-31 | Assign flow: leaving for a tab and coming Back started the assign again (step 2, edits, days and notes gone) | `assign-flow-draft.test.ts` + `assign-edit.spec.ts` Back keeps the edits |
+| 2026-10-31 | Assign summary (phone): long athlete names cut with "…" | `assign-edit.spec.ts` summary names in full |
+| 2026-10-31 | "Edit for this workout" from a push link named the athlete by e-mail ("עודכן עבור qa.maya@…") | `assign-edit.spec.ts` edit moves the day and names the athlete |

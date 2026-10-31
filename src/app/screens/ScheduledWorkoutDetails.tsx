@@ -4,7 +4,7 @@ import { CalendarDays, Link2, Link2Off, MessageCircle, Pencil, Watch } from 'luc
 import type { AssignedWorkout } from '../api/planning-contracts';
 import type { WorkoutSummaryListItemDto } from '../api/contracts';
 import type { UnifiedWorkoutPreviewState } from './scheduledWorkoutTypes';
-import { getAthletePlannedWorkoutDetail } from '../api/coach';
+import { getAthletePlannedWorkoutDetail, getPlanningAthletes } from '../api/coach';
 import { fetchWorkouts, linkMyPlannedWorkoutActivity, unlinkMyPlannedWorkoutActivity } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { readExecutionStatus } from '../api/execution-status';
@@ -20,6 +20,7 @@ import { CustomizedBadge, TargetsRefreshedBadge, WorkoutCodeChip } from '../comp
 import { AssignmentContentEditor, type AssignmentContentSaved } from '../components/planning/AssignmentContentEditor';
 import { canEditAssignmentContent } from '../components/planning/assignment-edit';
 import { getPlanningSession } from '../planning-session';
+import { athleteDisplayName } from '../utils/coachGlass';
 import { isKeySession } from '../components/planning/key-session';
 import { cn } from '../components/ui/utils';
 import { WorkoutThreadSection } from '../components/workouts/WorkoutThreadSection';
@@ -107,6 +108,20 @@ export function ScheduledWorkoutDetails() {
   // for a "new message" link. On desktop (lg) there is room, so it is always shown and the row is hidden.
   const [threadUnread, setThreadUnread] = useState(0);
   const [editNotice, setEditNotice] = useState<{ message: string; warning: string } | null>(null);
+  // A push link or a direct address carries no athlete name: the coach's roster gives it (the e-mail is the fallback).
+  const [rosterName, setRosterName] = useState('');
+  useEffect(() => {
+    setRosterName('');
+    if (isAthlete || routeState?.athleteName?.trim() || !athleteEmail || !clubId) return;
+    let cancelled = false;
+    getPlanningAthletes(clubId)
+      .then((res) => {
+        const athlete = res.items.find((item) => item.email?.trim().toLowerCase() === athleteEmail.trim().toLowerCase());
+        if (!cancelled && athlete) setRosterName(athleteDisplayName(athlete));
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [isAthlete, routeState?.athleteName, athleteEmail, clubId]);
 
   useEffect(() => {
     if (!assignedWorkoutId || !athleteEmail || !clubId) {
@@ -541,7 +556,7 @@ export function ScheduledWorkoutDetails() {
       {canEdit ? (
         <AssignmentContentEditor
           assignment={editOpen ? workout : null}
-          athleteName={routeState?.athleteName?.trim() || workout.athleteEmail || ''}
+          athleteName={routeState?.athleteName?.trim() || rosterName || workout.athleteEmail || ''}
           clubId={clubId || planningSession.clubId}
           coachEmail={planningSession.coachEmail}
           onClose={() => setEditOpen(false)}

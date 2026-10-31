@@ -291,6 +291,10 @@ test('day check: a hard day next to another hard day or the long run warns; easy
   assert.equal(dayCheck('2026-10-29', 'easy', week, label).tone, 'ok');
   assert.equal(chipTag({ code: 'TMPO · 3x3K@T · 10K', name: 'x' }), 'TMPO 3x3K');
   assert.equal(chipTag({ code: '', name: 'Easy 8' }), 'Easy 8');
+  // 2026-10-31 QA: a bracketed block was cut at its "@" ("THR 3×(2K").
+  assert.equal(chipTag({ code: 'THR · 3×(2K@T/2m)', name: 'x' }), 'THR 3×2K');
+  assert.equal(chipTag({ code: 'INTV·16×(400@5K+90s)·~17.3KM', name: 'x' }), 'INTV 16×400');
+  assert.equal(chipTag({ code: 'INT · 2×(1K@T+400@I/2m)', name: 'x' }), 'INT 2×(1K+400)');
 });
 
 test('day check: the board\'s races, away days and workouts on the same day warn', () => {

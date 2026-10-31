@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, X } from 'lucide-react';
 import { t, tn } from '../../i18n/i18n.ts';
 import { applyWeekAutofill, assignWorkoutTemplate, cancelAssignment, sendGarminPending } from '../../api/coach';
@@ -16,6 +16,7 @@ import { createPendingAssignment, removeAssignments, resolvePending } from './bo
 import { applySendResults, mergeSendResponse, shouldContinueSending, type SendRunState } from './garmin-bulk';
 import type { AssignFlowPreset } from '../planning/assign-athlete-link';
 import { AssignFlowReview, type ReviewAthlete } from './AssignFlowReview';
+import { clearAssignDraft, draftScope, readAssignDraft, storeAssignDraft } from './assign-flow-draft';
 import { AssignFlowDatePhone, AssignPendingSheet, type AssignTile } from './AssignFlowDatePhone';
 import { estimateLeaf, estimateWorkoutForAthlete } from './athlete-estimate';
 import { weekKmText } from './mobile-board';
@@ -65,6 +66,8 @@ export type AssignFlowProps = {
   layout?: 'overlay' | 'page';
   /** Opened from the Library (a workout: straight to step 2) or from a board day (one athlete on that day). */
   preset?: AssignFlowPreset | null;
+  /** Back (or a reload) to this assign: the step and the edits the coach left come back. */
+  resume?: boolean;
 };
 
 type Step = 1 | 2 | 3;
@@ -94,29 +97,32 @@ const NO_GHOSTS: ReadonlyMap<string, ReadonlyArray<AutofillSuggestion>> = new Ma
 
 export function AssignFlow({
   owner, weekStart, today, onWeekChange, athletes, groups, assignments, events = NO_EVENTS, ghosts = NO_GHOSTS, onAssignmentsChange, templates,
-  onUsed, weekPlan, notify, onClose, onPickWorkout, layout = 'overlay', preset = null,
+  onUsed, weekPlan, notify, onClose, onPickWorkout, layout = 'overlay', preset = null, resume = false,
 }: AssignFlowProps) {
   const presetAthlete = preset?.athleteId && athletes.some((athlete) => athlete.athleteId === preset.athleteId) ? preset.athleteId : '';
   const allAthletes = () => new Set(presetAthlete ? [presetAthlete] : athletes.map((athlete) => athlete.athleteId));
   const [presetCell] = useState(() => (preset?.cellKey && !preset.templateId ? boardCellTemplate(preset.cellKey, owner) : null));
-  const [step, setStep] = useState<Step>(2);
+  const scope = draftScope(preset);
+  const [draft] = useState(() => (resume ? readAssignDraft(owner.coachEmail, scope) : null));
+  const draftWeek = draft?.week === weekStart ? draft : null;
+  const [step, setStep] = useState<Step>(draft?.step ?? 2);
   const [selectedId] = useState(preset?.templateId || presetCell?.templateId || '');
   const [cellWorkout] = useState<WorkoutTemplate | null>(presetCell);
   const phone = !useIsDesktopShell();
   // A board day's "+": the athlete and the day are chosen, so the athletes step saves (no date step).
   const direct = Boolean(presetAthlete && preset?.date);
-  const [checked, setChecked] = useState<Set<string>>(allAthletes);
-  const [adjustments, setAdjustments] = useState<Map<string, AdjustmentFields>>(new Map());
+  const [checked, setChecked] = useState<Set<string>>(() => (draft ? new Set(draft.checked) : allAthletes()));
+  const [adjustments, setAdjustments] = useState<Map<string, AdjustmentFields>>(() => new Map(draft?.adjustments ?? []));
   // Step 2's notes for this assign; null = the workout's own notes, unchanged.
-  const [notes, setNotes] = useState<string | null>(null);
-  const [dayForAll, setDayForAll] = useState(preset?.date ?? '');
+  const [notes, setNotes] = useState<string | null>(draft?.notes ?? null);
+  const [dayForAll, setDayForAll] = useState(draftWeek?.dayForAll ?? preset?.date ?? '');
   // The roster may arrive after the flow opens: start with everyone (or the board day's athlete) once it does.
   const roster = athletes.length;
   useEffect(() => {
     if (roster > 0) setChecked((current) => (current.size === 0 ? allAthletes() : current));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roster, presetAthlete]);
-  const [overrides, setOverrides] = useState<Map<string, string>>(new Map());
+  const [overrides, setOverrides] = useState<Map<string, string>>(() => new Map(draftWeek?.overrides ?? []));
   const [saving, setSaving] = useState(false);
   const [pending, setPending] = useState<PendingEntry[]>(() => readStoredPending(owner.coachEmail));
   useEffect(() => storePending(owner.coachEmail, pending), [owner.coachEmail, pending]);
@@ -287,7 +293,20 @@ export function AssignFlow({
   // After "Assign": what waits for Garmin (send now, another workout, or back to the board); "and continue" goes
   // straight to the Library for the next one. The pending list travels with the coach either way.
   const [summary, setSummary] = useState<'peek' | 'saved' | null>(null);
+  // Leaving for a tab or a link keeps this assign for Back; a save or a close ends it.
+  const ended = useRef(false);
+  useEffect(() => {
+    if (summary === 'saved' || ended.current) return;
+    storeAssignDraft(owner.coachEmail, { scope, week: weekStart, step, checked: [...checked], adjustments: [...adjustments], notes, dayForAll, overrides: [...overrides] });
+  }, [owner.coachEmail, scope, weekStart, step, checked, adjustments, notes, dayForAll, overrides, summary]);
+  const close = () => {
+    ended.current = true;
+    clearAssignDraft(owner.coachEmail);
+    onClose();
+  };
   const afterSave = (andNext: boolean) => {
+    ended.current = true;
+    clearAssignDraft(owner.coachEmail);
     if (andNext) onPickWorkout();
     else setSummary('saved');
   };
@@ -373,7 +392,7 @@ export function AssignFlow({
             );
           })}
         </ol>
-        {layout === 'overlay' ? <button type="button" className="g-btn g-btn-sm" onClick={onClose} data-testid="assign-flow-close"><X size={15} />{t('Close')}</button> : null}
+        {layout === 'overlay' ? <button type="button" className="g-btn g-btn-sm" onClick={close} data-testid="assign-flow-close"><X size={15} />{t('Close')}</button> : null}
       </header>
 
       <main className="g-af-body">
@@ -437,7 +456,7 @@ export function AssignFlow({
         sending={sending}
         onSendGarmin={() => void sendToGarmin()}
         onAnother={onPickWorkout}
-        onBackToBoard={() => { setSummary(null); onClose(); }}
+        onBackToBoard={() => { setSummary(null); close(); }}
       />
     </div>
   );
