@@ -8,7 +8,7 @@ import {
   clampLensHeight, LENS_HEIGHT_KEY, LENS_SIZE_KEY, LENS_WARNING_LABELS, readLensSize,
   type LensCell, type LensColumn, type LensFooter, type LensGroup, type LensRow, type LensSize,
 } from './fit-lens';
-import type { AthletePaceContext } from './athlete-estimate';
+import { FEEL_LABELS, type AthletePaceContext } from './athlete-estimate';
 import { AssignPartsTable, type PartsTableSection } from './AssignFlowReview';
 import { FitOneLine } from '../brand/FitOneLine';
 
@@ -215,6 +215,7 @@ export function BoardFitLens({ tables, hint, status, lens }: BoardFitLensProps) 
 }
 
 export function paceLine(cell: LensCell, paced: boolean): string {
+  if (cell.feel) return t(FEEL_LABELS[cell.feel]);
   return paced ? formatPace(cell.pace) : EMPTY_METRIC;
 }
 

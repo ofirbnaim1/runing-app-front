@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AthletePaceAnchors, WorkoutStep } from '../../api/planning-contracts.ts';
-import { estimateWorkoutForAthlete, resolveTargetPace, splitWorkoutParts, valueRange } from './athlete-estimate.ts';
+import { estimateWorkoutForAthlete, feelWordOf, resolveTargetPace, runsByFeel, splitWorkoutParts, valueRange } from './athlete-estimate.ts';
 
 // Paces in the shape of the server's paceAnchors (around VDOT 50).
 const vdot50: AthletePaceAnchors = {
@@ -85,4 +85,20 @@ test('a run without warm-up or cool-down is all main part', () => {
   assert.equal(parts.warmup.length + parts.cooldown.length, 0);
   assert.deepEqual(valueRange([300, null, 280, 310]), { low: 280, high: 310 });
   assert.equal(valueRange([null]), null);
+});
+
+test('feel words: easy/medium/fast/walk/by feel are shown as words, paces are not', () => {
+  assert.equal(feelWordOf('fast'), 'fast');
+  assert.equal(feelWordOf('med'), 'medium');
+  assert.equal(feelWordOf('לפי תחושה'), 'feel');
+  assert.equal(feelWordOf('vdot_threshold'), null);
+  assert.equal(feelWordOf('4:05'), null);
+  assert.equal(feelWordOf(''), null);
+});
+
+test('a workout with a step by feel has estimated totals; an easy jog recovery or a walk does not count', () => {
+  const leaf = (stepType: string, plannedNotes: string) => ({ stepKey: stepType, stepType, advancementType: 'automatic', durationKind: 'time', durationValue: 60, durationUnit: 'seconds', plannedNotes, repeatCount: null, children: [] }) as WorkoutStep;
+  assert.equal(runsByFeel([{ ...leaf('repeat', ''), repeatCount: 5, children: [leaf('run', 'fast'), leaf('recover', '')] }]), true);
+  assert.equal(runsByFeel([leaf('run', 'vdot_threshold'), leaf('recover', 'medium')]), true);
+  assert.equal(runsByFeel([leaf('run', 'vdot_threshold'), leaf('recover', 'easy'), leaf('recover', 'walk')]), false);
 });

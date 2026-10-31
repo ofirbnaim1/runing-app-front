@@ -1,6 +1,6 @@
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
 import { splitCodeTotal } from '../planning/workout-code-reading.ts';
-import { estimateLeaf, estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate.ts';
+import { estimateLeaf, estimateWorkoutForAthlete, feelWordOf, type AthletePaceContext } from './athlete-estimate.ts';
 import { recipeRows } from './workout-recipe.ts';
 
 // Board studio, stage 5: a workout in a board cell (option B). No chart: the type tag, the main block's code,
@@ -39,5 +39,7 @@ export function cellSummary(input: {
     ? estimate.meters
     : input.estimatedMeters && input.estimatedMeters > 0 ? input.estimatedMeters : null;
   const edge: CellEdge = rows.some((row) => row.main) ? 'hard' : rows.some((row) => row.part === 'run' || row.part === 'strides') ? 'easy' : 'recovery';
-  return { block: mainBlockOf(input.code), meters, mainPace: main ? estimateLeaf(main.step, context).pace : null, edge };
+  // A main block run by feel shows no pace: its code already says "@fast".
+  const mainPace = main && !feelWordOf(main.step.plannedNotes) ? estimateLeaf(main.step, context).pace : null;
+  return { block: mainBlockOf(input.code), meters, mainPace, edge };
 }

@@ -1,4 +1,5 @@
 import type { AthletePaceAnchors, WorkoutStep } from '../../api/planning-contracts.ts';
+import { tk } from '../../i18n/i18n.ts';
 import { applyVdotAdjustment, parseVdotTarget, type VdotTarget } from '../planning/vdot-targets.ts';
 
 // The coach board's per-athlete preview of a library workout: the same estimate the server stores when the
@@ -106,12 +107,49 @@ export function resolveTargetPace(plannedNotes: string | null | undefined, conte
   }
 }
 
+export type FeelWord = 'easy' | 'medium' | 'fast' | 'walk' | 'feel';
+
+export const FEEL_LABELS: Readonly<Record<FeelWord, string>> = {
+  easy: tk('Easy'),
+  medium: tk('Medium'),
+  fast: tk('Fast'),
+  walk: tk('Walk'),
+  feel: tk('by feel'),
+};
+
+/** How the builder stores "לפי תחושה" (ANCHOR_NOTES.feel). */
+const FEEL_NOTES = 'לפי תחושה';
+
+/**
+ * The effort word of a target run by feel (קל / בינוני / מהיר / הליכה / לפי תחושה); null for a pace, a Daniels
+ * anchor or heart rate. The pace behind the word only estimates time and distance and is never shown as a target.
+ */
+export function feelWordOf(plannedNotes: string | null | undefined): FeelWord | null {
+  const value = (plannedNotes ?? '').trim();
+  if (value === FEEL_NOTES) return 'feel';
+  const effort = value.toLowerCase();
+  if (effort === 'med') return 'medium';
+  return effort === 'easy' || effort === 'medium' || effort === 'fast' || effort === 'walk' ? effort : null;
+}
+
 function isRepeat(step: WorkoutStep): boolean {
   return (step.stepType || '').toLowerCase() === 'repeat';
 }
 
 function isRecovery(step: WorkoutStep): boolean {
   return ['recover', 'recovery', 'rest'].includes((step.stepType || '').toLowerCase());
+}
+
+/**
+ * Part of the workout is run by feel (an easy jog recovery and a walk aside): its pace only guesses the
+ * length, so the totals are marked ≈.
+ */
+export function runsByFeel(steps: ReadonlyArray<WorkoutStep> | null | undefined): boolean {
+  return (steps ?? []).some((step) => {
+    if (isRepeat(step)) return runsByFeel(step.children);
+    const feel = feelWordOf(step.plannedNotes);
+    return feel !== null && feel !== 'walk' && !(feel === 'easy' && isRecovery(step));
+  });
 }
 
 function isOpenStep(step: WorkoutStep): boolean {

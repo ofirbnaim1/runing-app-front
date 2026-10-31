@@ -20,6 +20,8 @@ type StepLike = Pick<
   'stepKey' | 'stepType' | 'durationKind' | 'durationValue' | 'durationUnit' | 'repeatCount' | 'resolvedPaceSecondsPerKm' | 'effortLabel' | 'resolvedDisplayText'
 > & {
   stepEstimate?: ResolvedWorkoutStep['stepEstimate'];
+  /** "effort_label": run by feel, its resolved pace only estimates the length. */
+  targetKind?: string;
   children?: StepLike[];
 };
 
@@ -117,10 +119,10 @@ export type MainTargetPace = {
   workSharePercent: number;
 };
 
-/** The fastest paced work step; null when no work step has a resolved pace. */
+/** The fastest paced work step; null when no work step has a target pace (one run by feel has none). */
 export function findMainTargetPace(steps: ReadonlyArray<StepLike>): MainTargetPace | null {
   const leaves = flattenLeaves(steps).map(({ step }) => step);
-  const work = leaves.filter((step) => getStructureSegmentKind(step.stepType) === 'work' && positive(step.resolvedPaceSecondsPerKm));
+  const work = leaves.filter((step) => getStructureSegmentKind(step.stepType) === 'work' && positive(step.resolvedPaceSecondsPerKm) && (step.targetKind || '').toLowerCase() !== 'effort_label');
   if (work.length === 0) {
     return null;
   }

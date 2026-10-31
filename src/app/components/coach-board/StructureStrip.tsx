@@ -3,7 +3,7 @@ import type { WorkoutStep } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
 import { compactExtent } from '../planning/structure-motif';
 import { formatPaceClock } from '../../utils/formatters';
-import { estimateLeaf, estimateStep, type AthletePaceContext } from './athlete-estimate';
+import { estimateLeaf, estimateStep, FEEL_LABELS, feelWordOf, type AthletePaceContext } from './athlete-estimate';
 import { anchorOf, assignParts, isEasyRun, mainSets, paceTone } from './assign-flow';
 
 // The workout on one row (approved sketch, 2026-10-31), the same on desktop and phone: warm-up and cool-down are thin
@@ -19,6 +19,12 @@ const isRest = (step: WorkoutStep) => ['rest', 'recover', 'recovery'].includes(k
 const repeatsOf = (step: WorkoutStep) => Math.max(1, Math.round(Number(step.repeatCount) || 1));
 const extentOf = (list: ReadonlyArray<WorkoutStep>) => list.map((step) => compactExtent(step as never)).filter(Boolean).join(' + ');
 const perKm = (pace: number | null | undefined) => (pace ? t('pace {pace}/km', { pace: formatPaceClock(pace) }) : '');
+/** "pace 3:50/km", or the effort word of a step run by feel ("מהיר"): its estimated pace is not a target. */
+const targetOf = (step: WorkoutStep | undefined, pace: AthletePaceContext) => {
+  if (!step) return '';
+  const feel = feelWordOf(step.plannedNotes);
+  return feel ? t(FEEL_LABELS[feel]) : perKm(estimateLeaf(step, pace).pace);
+};
 const clock = (seconds: number | null | undefined) => {
   if (!seconds) return '';
   const whole = Math.round(seconds);
@@ -50,7 +56,9 @@ function mainBars(main: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext): B
   return leaves.map((step, index) => {
     const extent = compactExtent(step as never);
     if (isRest(step)) {
-      return { key: `r${index}`, rest: true, grow: secondsOf(step, pace), tone: 'x', tip: kindOf(step) === 'rest' ? t('Rest {extent}', { extent }) : t('Jog {extent}', { extent }) };
+      const feel = feelWordOf(step.plannedNotes);
+      const tip = kindOf(step) === 'rest' ? t('Rest {extent}', { extent }) : feel && feel !== 'easy' ? `${extent} · ${t(FEEL_LABELS[feel])}` : t('Jog {extent}', { extent });
+      return { key: `r${index}`, rest: true, grow: secondsOf(step, pace), tone: 'x', tip };
     }
     run += 1;
     const value = estimateLeaf(step, pace);
@@ -60,7 +68,7 @@ function mainBars(main: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext): B
       rest: false,
       grow: secondsOf(step, pace),
       tone: anchor ? paceTone(anchor) : 'e',
-      tip: [runs > 1 ? t('Rep {n}', { n: run }) : '', extent, perKm(value.pace), clock(value.seconds)].filter(Boolean).join(' · '),
+      tip: [runs > 1 ? t('Rep {n}', { n: run }) : '', extent, targetOf(step, pace), clock(value.seconds)].filter(Boolean).join(' · '),
     };
   });
 }
@@ -74,7 +82,8 @@ export function mainCaption(steps: ReadonlyArray<WorkoutStep>, pace: AthletePace
   });
   if (sets.length !== 1) return { label: labels.join(' + '), pace: '', rest: '' };
   const [set] = sets;
-  const value = set.work ? estimateLeaf(set.work, pace).pace : null;
+  // A set run by feel has no target pace: its "@fast" already says it.
+  const value = set.work && !feelWordOf(set.work.plannedNotes) ? estimateLeaf(set.work, pace).pace : null;
   const rest = set.rest ? compactExtent(set.rest as never) : '';
   return {
     label: labels[0],
@@ -92,7 +101,7 @@ export function StructureStrip({ steps, pace, className }: { steps: ReadonlyArra
   const caption = mainCaption(steps, pace);
   const warmupText = warmup ? t('Warm-up {extent}', { extent: warmup }) : strides ? t('Strides') : '';
   const cooldownText = cooldown ? t('Cool-down {extent}', { extent: cooldown }) : '';
-  const bookendTip = (text: string, list: ReadonlyArray<WorkoutStep>) => [text, perKm(list[0] ? estimateLeaf(list[0], pace).pace : null)].filter(Boolean).join(' · ');
+  const bookendTip = (text: string, list: ReadonlyArray<WorkoutStep>) => [text, targetOf(list[0], pace)].filter(Boolean).join(' · ');
   const stridesTip = parts.strides.map((set) => {
     const run = (set.children ?? []).find((child) => !isRest(child));
     return ltr(`${repeatsOf(set)}×${run ? compactExtent(run as never) : ''}`);

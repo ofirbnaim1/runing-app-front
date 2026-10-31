@@ -67,12 +67,21 @@ function repeatTitle(step: ResolvedWorkoutStep): string {
   return t('{count}× ({parts})', { count, parts: repeatParts(step) });
 }
 
+/**
+ * A target run by feel ("fast", "medium"): the server resolves a pace behind it only to estimate time and distance,
+ * so the athlete sees the word, never that pace as a target.
+ */
+export function isFeelTarget(step: Pick<ResolvedWorkoutStep, 'targetKind'>): boolean {
+  return (step.targetKind || '').trim().toLowerCase() === 'effort_label';
+}
+
 function effortOf(step: ResolvedWorkoutStep): string {
-  return (step.effortLabel || '').trim();
+  const label = (step.effortLabel || '').trim();
+  return label && isFeelTarget(step) ? t(label) : label;
 }
 
 function paceOf(step: ResolvedWorkoutStep): string {
-  return positive(step.resolvedPaceSecondsPerKm) ? formatPaceClock(step.resolvedPaceSecondsPerKm) : '';
+  return positive(step.resolvedPaceSecondsPerKm) && !isFeelTarget(step) ? formatPaceClock(step.resolvedPaceSecondsPerKm) : '';
 }
 
 /** The fastest paced work step inside a repeat; the group's target. */
@@ -200,7 +209,7 @@ function withDeltas(steps: ResolvedWorkoutStep[], items: StepChapterItem[]): Ste
   return items.map((item, index) => {
     const step = steps[index];
     const pace = step.resolvedPaceSecondsPerKm;
-    if (isRestStep(step) || !positive(pace)) return item;
+    if (isRestStep(step) || !positive(pace) || isFeelTarget(step)) return item;
     const before = previous;
     previous = pace;
     const diff = before == null ? 0 : Math.round(pace - before);
@@ -239,6 +248,8 @@ export function measureMainPart(steps: ReadonlyArray<ResolvedWorkoutStep>, round
 export function estimateMainPart(steps: ReadonlyArray<ResolvedWorkoutStep>, rounds: number): string {
   const measure = measureMainPart(steps, rounds);
   if (!measure) return '';
+  // Run by feel: an estimated distance only (≈), the pace behind the effort word is not a target.
+  if (steps.some((step) => !isRepeat(step) && !isRestStep(step) && isFeelTarget(step))) return `≈ ${(measure.meters / 1000).toFixed(1)} ${t('km')}`;
   return t('{distance} km, {pace}/km', { distance: (measure.meters / 1000).toFixed(1), pace: formatPaceClock(measure.seconds / (measure.meters / 1000)) });
 }
 
@@ -265,6 +276,8 @@ export function findMainPartPace(steps: ReadonlyArray<ResolvedWorkoutStep>): Mai
   if (!hard) return null;
   const mainSteps = mainPartSteps(list, main.key, new Set(main.linkKeys));
   if (!mainSteps) return null;
+  // A main part run by feel has no target pace to show.
+  if (mainSteps.steps.some((step) => !isRepeat(step) && !isRestStep(step) && isFeelTarget(step))) return null;
   const measure = measureMainPart(mainSteps.steps, mainSteps.rounds);
   if (!measure) return null;
   const labels = new Set(mainSteps.steps.filter((step) => !isRepeat(step) && !isRestStep(step)).map((step) => (step.effortLabel || '').trim()));

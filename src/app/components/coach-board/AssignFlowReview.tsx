@@ -7,7 +7,17 @@ import { compactExtent } from '../planning/structure-motif';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { blocksToSteps, type WorkoutBlock } from '../planning/workout-blocks';
 import { liveWorkoutCode } from '../planning/workout-code';
-import { estimateLeaf, estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate';
+import { formatApproxTotal } from '../planning/builder-structure';
+import {
+  estimateLeaf,
+  estimateWorkoutForAthlete,
+  FEEL_LABELS,
+  feelWordOf,
+  resolveTargetPace,
+  runsByFeel,
+  splitWorkoutParts,
+  type AthletePaceContext,
+} from './athlete-estimate';
 import {
   assignParts,
   mainSets,
@@ -80,35 +90,51 @@ type Row = { warmup: Cell | null; strides: Cell | null; sets: SetCells[]; cooldo
 
 const isRestKind = (step: WorkoutStep) => ['rest', 'recover', 'recovery'].includes(kindOf(step));
 
-const restCell = (step: WorkoutStep | null): Cell | null => (step
-  ? { top: compactExtent(step as never) || '—', bottom: kindOf(step) === 'rest' ? t('standing') : t('easy jog') }
-  : null);
+/** The rest's length over how it is run: standing, a jog, a walk, an effort word or the pace it is run at. */
+const restCell = (step: WorkoutStep | null, context: AthletePaceContext): Cell | null => {
+  if (!step) return null;
+  const top = compactExtent(step as never) || '—';
+  if (kindOf(step) === 'rest') return { top, bottom: t('standing') };
+  const notes = (step.plannedNotes ?? '').trim();
+  const feel = feelWordOf(notes);
+  if (!notes || feel === 'easy') return { top, bottom: t('easy jog') };
+  if (feel) return { top, bottom: t(FEEL_LABELS[feel]) };
+  const value = resolveTargetPace(notes, context);
+  return { top, bottom: value ? formatPace(value) : t('easy jog') };
+};
 
-/** The athlete's numbers for each part: pace over time, the rest's length over its kind, the total. */
+/** The athlete's numbers for each part: pace over time (the word for a target run by feel), the rest's length over its kind, the total. */
 function reviewRow(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext | undefined): Row {
   const context = pace ?? { anchors: null };
   const estimate = estimateWorkoutForAthlete(steps, context);
   const parts = assignParts(steps);
-  const leaf = (step: WorkoutStep | null | undefined): Cell | null => {
+  const split = splitWorkoutParts(steps);
+  const approx = runsByFeel(steps);
+  const leaf =(step: WorkoutStep | null | undefined): Cell | null => {
     if (!step) return null;
     const value = estimateLeaf(step, context);
-    return { top: value.pace ? formatPace(value.pace) : '—', bottom: mmss(value.seconds) };
+    const feel = feelWordOf(step.plannedNotes);
+    return { top: feel ? t(FEEL_LABELS[feel]) : value.pace ? formatPace(value.pace) : '—', bottom: mmss(value.seconds) };
   };
-  const paced = (value: { avgPace: number | null; seconds: number } | null): Cell | null => (value
-    ? { top: value.avgPace ? formatPace(value.avgPace) : '—', bottom: mmss(value.seconds) }
-    : null);
+  const paced = (value: { avgPace: number | null; seconds: number } | null, list: ReadonlyArray<WorkoutStep>): Cell | null => {
+    if (!value) return null;
+    const words = new Set(list.map((step) => feelWordOf(step.plannedNotes)));
+    const [feel] = [...words];
+    return { top: words.size === 1 && feel ? t(FEEL_LABELS[feel]) : value.avgPace ? formatPace(value.avgPace) : '—', bottom: mmss(value.seconds) };
+  };
   return {
-    warmup: paced(estimate.parts.warmup),
+    warmup: paced(estimate.parts.warmup, split.warmup),
     strides: leaf(parts.strides[0]?.children?.find((child) => !isRestKind(child))),
     sets: mainSets(steps).map((set) => ({
       work: leaf(set.work),
-      rest: restCell(set.rest),
-      after: restCell(set.after),
+      rest: restCell(set.rest, context),
+      after: restCell(set.after, context),
     })),
-    cooldown: paced(estimate.parts.cooldown),
+    cooldown: paced(estimate.parts.cooldown, split.cooldown),
+    // Run by feel: the totals are an estimate (≈).
     total: {
-      top: estimate.meters ? formatPlannedDistance(estimate.meters / 1000) : '—',
-      bottom: estimate.status === 'unavailable' ? '—' : mmss(estimate.seconds),
+      top: estimate.meters ? formatApproxTotal(formatPlannedDistance(estimate.meters / 1000), approx) : '—',
+      bottom: estimate.status === 'unavailable' ? '—' : formatApproxTotal(mmss(estimate.seconds), approx && Boolean(estimate.seconds)),
     },
     meters: estimate.status === 'unavailable' ? null : estimate.meters,
   };

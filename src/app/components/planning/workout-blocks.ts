@@ -203,7 +203,8 @@ function parseRest(step: WorkoutStep | undefined): BlockRest | null {
   // A float at a pace; older workouts wrote it relative to the threshold pace ("pace +40s").
   const relative = /^pace\s*([+-])\s*(\d{1,2})s$/i.exec(notes);
   const target = relative ? anchorTarget('T', Number(relative[2]) * (relative[1] === '-' ? -1 : 1)) : parseTarget(notes);
-  return target?.kind === 'anchor' || target?.kind === 'pace' ? { kind: 'pace', length, target } : null;
+  // …or by feel ("30s · בינוני").
+  return target?.kind === 'anchor' || target?.kind === 'pace' || target?.kind === 'effort' || target?.kind === 'feel' ? { kind: 'pace', length, target } : null;
 }
 
 /** Run + optional rest pairs, in order; null when anything else is in the list. */
