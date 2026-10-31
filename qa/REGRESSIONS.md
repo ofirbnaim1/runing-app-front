@@ -59,6 +59,7 @@ Add a row here with the test that would have caught it.
 | 2026-10-31 | Compare rep paces and goal A/B/C meaning only on hover (P26) | `parity.spec.ts` hover-only check + `workout-comparison-source.test.ts` |
 | 2026-10-31 | System management: "רק את/ה רואה את זה" hidden on the phone (P25) | manual: the owner screen has no QA seed |
 | 2026-10-31 | Phone Groups tab had "קבוצה חדשה" only after the list loaded (desktop: top bar) | `parity.spec.ts` coach-athletes tabs |
+| 2026-10-31 | Finished run saved without its plan score: the watch wrote the workout twice in the FIT and processing failed on the repeated step (re-delivery then skipped the score) | backend `Golden/Runs/fit-workout_written_twice` + `GarminFitParserWorkoutStepAuditTests` WorkoutWrittenTwice + mapper RepeatedStepIndex + `PushNotificationTests` RedeliveryFillsCompliance (back #133, #134) |
 | 2026-10-31 | Assign flow structure strip + step-3 card line read "4:33 דק'/ק"מ/ק"מ" (per-km unit twice) | `structure-strip-render.test.ts` + `flows.spec.ts` library draft |
 | 2026-10-31 | Assign flow on the phone: a workout picked low in the list opened עריכה scrolled to the middle of the editor | `assign-entries.spec.ts` picked low opens at top |
 | 2026-10-31 | Board card "עריכה" named an unchanged workout by another code than the card ("TMPO·3×(2K@T+2m)·~12.5KM" vs "THR · 3×(2K@T/2m)") | `card-actions.spec.ts` card edit code + `assign-flow-edit-cell.test.ts` |
