@@ -29,7 +29,7 @@ import {
 } from '../../api/coach';
 import { formatCoachDeliveryFailure } from '../../utils/garminDelivery';
 import { toApiError } from '../../api/client';
-import type { AssignedWorkout, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
+import type { AssignedWorkout, UpdateAssignmentContentRequest, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import {
   boardCellKey,
   buildCoachBoard,
@@ -550,16 +550,10 @@ export function CoachBoard({
     }
   }, [copyAssignment, onAssignmentsChange, onReload, owner, showToast]);
 
-  // עריכה from the card: the one editor's blocks, saved to this athlete's workout only (the watch follows).
-  const saveBoardEdit = useCallback(async (assignment: AssignedWorkout, blocks: WorkoutBlock[]): Promise<string> => {
-    const code = blocksCode(assignment.workoutType ?? '', blocks);
+  // עריכה and the notes from the card: saved to this athlete's workout only (the watch follows; notes are its description there).
+  const saveBoardContent = useCallback(async (assignment: AssignedWorkout, patch: Partial<UpdateAssignmentContentRequest>): Promise<string> => {
     try {
-      const updated = await updateAssignmentContent(assignment.assignedWorkoutId, {
-        ...assignmentContentPayload(assignment, owner),
-        name: code || assignment.name,
-        code,
-        steps: toPlanSteps(blocksToSteps(blocks)),
-      });
+      const updated = await updateAssignmentContent(assignment.assignedWorkoutId, { ...assignmentContentPayload(assignment, owner), ...patch });
       onAssignmentsChange((current) => mergeAssignment(current, updated));
       const outcome = describeContentSave(updated, isOnAthleteWatch(assignment), athleteName(assignment.athleteId), null);
       showToast({ message: [outcome.message, outcome.garminWarning].filter(Boolean).join(' '), tone: outcome.garminWarning ? 'error' : 'success' });
@@ -568,6 +562,11 @@ export function CoachBoard({
       return toApiError(err).message;
     }
   }, [athleteName, onAssignmentsChange, owner, showToast]);
+  const saveBoardEdit = useCallback((assignment: AssignedWorkout, blocks: WorkoutBlock[]): Promise<string> => {
+    const code = blocksCode(assignment.workoutType ?? '', blocks);
+    return saveBoardContent(assignment, { name: code || assignment.name, code, steps: toPlanSteps(blocksToSteps(blocks)) });
+  }, [saveBoardContent]);
+  const saveBoardNotes = useCallback((assignment: AssignedWorkout, notes: string) => saveBoardContent(assignment, { notes }), [saveBoardContent]);
 
   // שליחה ל-Garmin from the card: one workout; a failure reads in the coach's words.
   const sendOne = useCallback(async (assignment: AssignedWorkout) => {
@@ -1567,6 +1566,7 @@ export function CoachBoard({
           { athleteId: assignment.athleteId, date },
         )}
         onSaveEdit={saveBoardEdit}
+        onSaveNotes={saveBoardNotes}
         onSend={sendOne}
         onToggleKey={onToggleKey}
         onShowInList={(assignment) => { setCardId(null); onShowInList(assignment); }}
