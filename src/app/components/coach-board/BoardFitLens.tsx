@@ -246,7 +246,8 @@ export function WeekBar({ row }: { row: LensRow }) {
 
 /** The same table as the assign flow's athletes step: warm-up, strides, each main set and its rest, cool-down, total.
  * The board's lens and the workout card both show it (the card has עריכה). */
-export function PlanTable({ table }: { table: LensPlanTable }) {
+/** `cards`: one card per athlete instead of the wide table, for a narrow popover or sheet that does not scroll sideways. */
+export function PlanTable({ table, cards = false }: { table: LensPlanTable; cards?: boolean }) {
   const { groups } = table;
   const multiGroup = groups.length > 1 || Boolean(groups[0]?.label);
   const sections: PartsTableSection[] = groups.map((group: LensGroup) => ({
@@ -274,7 +275,7 @@ export function PlanTable({ table }: { table: LensPlanTable }) {
       ) : null,
     })),
   }));
-  return <AssignPartsTable steps={table.steps} sections={sections} compact testIds={{ table: 'fit-lens-plan' }} />;
+  return <AssignPartsTable steps={table.steps} sections={sections} compact cards={cards} testIds={{ table: 'fit-lens-plan' }} />;
 }
 
 function ActualTable({ table }: { table: LensActualTable }) {

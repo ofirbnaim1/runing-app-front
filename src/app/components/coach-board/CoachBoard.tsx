@@ -88,6 +88,7 @@ import { estimateWorkoutForAthlete } from './athlete-estimate';
 import { weekEffect } from './library-focus';
 import { libraryItemType } from './library-search';
 import { dropLoadWarnings, LOAD_WARNING_LABELS } from './load-warnings';
+import { readAddressParam, replaceAddressParam } from '../../utils/addressParam';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { cn } from '../ui/utils';
 import { WorkoutPickerSheet } from './WorkoutPickerSheet';
@@ -199,6 +200,17 @@ let toastCounter = 0;
 // instead of widening its day). The board scrolls sideways only when a day would drop below this.
 const BOARD_DAY_MIN = 64;
 
+const OPEN_CARD_PARAM = 'card';
+
+/** A click on a link leaves the board: the open card stays in the address, so back returns to it. */
+function keepCardOnLeave(event: { target: EventTarget | null; preventDefault: () => void }) {
+  if ((event.target as Element | null)?.closest?.('a[href]')) event.preventDefault();
+}
+export function parseOpenCard(value: string | null): { athleteId: string; date: string } | null {
+  const match = /^(\d{4}-\d{2}-\d{2})~(.+)$/.exec(value ?? '');
+  return match ? { date: match[1], athleteId: match[2] } : null;
+}
+
 export function CoachBoard({
   clubId,
   coachEmail,
@@ -282,9 +294,12 @@ export function CoachBoard({
     return null;
   }, [board.rows, cardId]);
   // Week autofill: ghost suggestions, the week summary per athlete, approval. Only the coach's approval saves.
-  const [editing, setEditing] = useState<{ athleteId: string; date: string } | null>(null);
+  // The open suggestion card is kept in the address (`?card=date~athlete`): back from a workout page reopens it.
+  const [editing, setEditing] = useState<{ athleteId: string; date: string } | null>(() => parseOpenCard(readAddressParam(OPEN_CARD_PARAM)));
+  useEffect(() => { replaceAddressParam(OPEN_CARD_PARAM, editing ? `${editing.date}~${editing.athleteId}` : null); }, [editing]);
   // "עריכה בבנאי" on a proposed key session: this athlete's own version, assigned on approve.
-  const [pickBuilder, setPickBuilder] = useState<{ athleteId: string; date: string } | null>(null);
+  // `back`: opened from the board's card, which opens again when the builder closes.
+  const [pickBuilder, setPickBuilder] = useState<{ athleteId: string; date: string; back: boolean } | null>(null);
   const [raceEditing, setRaceEditing] = useState<{ athleteId: string; date: string } | null>(null);
   const [targetsOpen, setTargetsOpen] = useState(false);
   const athleteName = useCallback(
@@ -1221,29 +1236,39 @@ export function CoachBoard({
       columns,
       groups: [{ id: '', label: '', rows }],
       footer: lensFooter(rows, columns.length),
-      builder: () => { setEditing(null); setPickBuilder({ athleteId, date: run.date }); },
+      builder: () => {
+        const back = editing?.athleteId === athleteId && editing.date === run.date;
+        setEditing(null);
+        setPickBuilder({ athleteId, date: run.date, back });
+      },
       steps,
       paces: new Map([[athleteId, athleteById.get(athleteId)?.pace]]),
     };
   };
+  // A proposed key session: its planned paces, day, builder and delete. `onDone` gets the new day, or null once deleted.
+  const renderPick = (athleteId: string, date: string, onDone: (date: string | null) => void, inSheet = false) => {
+    const pick = editorGroup({ athleteId, date }).find((item) => item.kind === 'quality');
+    if (!pick) return null;
+    return (
+      <QualityPickEditor
+        key={`${athleteId}|${date}|${pick.templateId}`}
+        athleteName={athleteName(athleteId)}
+        inSheet={inSheet}
+        date={date}
+        run={pick}
+        table={pickTable(athleteId, pick)}
+        days={autofill.moveTargets(athleteId, date)}
+        onMove={(toDate) => { autofill.editQuality(athleteId, date, { date: toDate }); onDone(toDate); }}
+        onDelete={() => { autofill.editQuality(athleteId, date, null); onDone(null); }}
+      />
+    );
+  };
+
   const renderEditor = (athleteId: string, date: string, inSheet = false) => {
     const group = editorGroup({ athleteId, date });
     if (group.length === 0) return null;
-    const pick = group.find((item) => item.kind === 'quality');
-    if (pick) {
-      return (
-        <QualityPickEditor
-          key={`${athleteId}|${date}|${pick.templateId}`}
-          athleteName={athleteName(athleteId)}
-          inSheet={inSheet}
-          date={date}
-          run={pick}
-          table={pickTable(athleteId, pick)}
-          days={autofill.moveTargets(athleteId, date)}
-          onMove={(toDate) => { autofill.editQuality(athleteId, date, { date: toDate }); setEditing({ athleteId, date: toDate }); }}
-          onDelete={() => { autofill.editQuality(athleteId, date, null); setEditing(null); }}
-        />
-      );
+    if (group.some((item) => item.kind === 'quality')) {
+      return renderPick(athleteId, date, (toDate) => setEditing(toDate ? { athleteId, date: toDate } : null), inSheet);
     }
     return (
       <SuggestionEditor
@@ -1652,6 +1677,7 @@ export function CoachBoard({
                                     sideOffset={8}
                                     collisionPadding={12}
                                     dir="rtl"
+                                    onInteractOutside={keepCardOnLeave}
                                     className={`g-solid z-[65] ${cellGhosts.some((item) => item.kind === 'quality') ? 'w-[30rem]' : 'w-80'} max-w-[calc(100vw-1.5rem)] rounded-g-md border border-g-hair p-3 shadow-lg`}
                                   >
                                     {renderEditor(cell.athleteId, cell.date)}
@@ -1777,7 +1803,7 @@ export function CoachBoard({
           suggestions={{
             count: suggestionCount,
             content: (
-              <SuggestionsPanel autofill={autofill} rows={visibleRows} highlightedId={highlightedCardId} onHoverAthlete={setHoveredAthleteId} onRaceEvent={openRaceEvent} />
+              <SuggestionsPanel autofill={autofill} rows={visibleRows} highlightedId={highlightedCardId} onHoverAthlete={setHoveredAthleteId} onRaceEvent={openRaceEvent} renderPick={(athleteId, date, onDone) => renderPick(athleteId, date, onDone, true)} />
             ),
           }}
           tab={sideTab}
@@ -1970,7 +1996,7 @@ export function CoachBoard({
           size="lg"
           data-testid="suggestions-sheet"
         >
-          <SuggestionsPanel autofill={autofill} rows={visibleRows} compact onRaceEvent={openRaceEvent} />
+          <SuggestionsPanel autofill={autofill} rows={visibleRows} compact onRaceEvent={openRaceEvent} renderPick={(athleteId, date, onDone) => renderPick(athleteId, date, onDone, true)} />
         </BottomSheet>
       ) : null}
 
@@ -2027,7 +2053,10 @@ export function CoachBoard({
             athleteName={athleteName(pickBuilder.athleteId)}
             pace={athleteById.get(pickBuilder.athleteId)?.pace}
             onSave={(custom) => autofill.editQuality(pickBuilder.athleteId, pickBuilder.date, { custom })}
-            onClose={() => setPickBuilder(null)}
+            onClose={() => {
+              if (pickBuilder.back) setEditing({ athleteId: pickBuilder.athleteId, date: pickBuilder.date });
+              setPickBuilder(null);
+            }}
           />
         );
       })()}

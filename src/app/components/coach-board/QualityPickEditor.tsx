@@ -45,7 +45,7 @@ export function QualityPickEditor({ athleteName, inSheet = false, date, run, tab
 
       <div className="flex min-w-0 flex-col gap-1">
         <span className="g-field-label">{t('Planned paces')}</span>
-        {table.steps.length > 0 ? <PlanTable table={table} /> : <span className="g-small g-muted">{t('No structure for this workout')}</span>}
+        {table.steps.length > 0 ? <PlanTable table={table} cards /> : <span className="g-small g-muted">{t('No structure for this workout')}</span>}
       </div>
 
       {dayOptions.length > 1 ? (

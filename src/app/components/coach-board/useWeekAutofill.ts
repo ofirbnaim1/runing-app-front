@@ -64,6 +64,34 @@ function storeShowSuggestions(value: boolean): void {
   }
 }
 
+// The coach's unsaved edits of a week (changed sessions and week modes) last for the browser tab: leaving the
+// board for a workout page and coming back keeps them. They are still saved only on approval.
+export const WEEK_DRAFT_KEY = 'runningapp.board.weekDraft';
+
+type WeekDraft = { locks: Record<string, AthleteLocks>; modes: Record<string, ProposalMode> };
+
+const weekDraftKey = (clubId: string, weekStart: string) => `${WEEK_DRAFT_KEY}:${clubId}:${weekStart}`;
+
+export function readWeekDraft(clubId: string, weekStart: string): WeekDraft {
+  try {
+    const raw = globalThis.sessionStorage?.getItem(weekDraftKey(clubId, weekStart));
+    const draft = raw ? JSON.parse(raw) as Partial<WeekDraft> : null;
+    return { locks: draft?.locks ?? {}, modes: draft?.modes ?? {} };
+  } catch {
+    return { locks: {}, modes: {} };
+  }
+}
+
+function storeWeekDraft(clubId: string, weekStart: string, draft: WeekDraft): void {
+  try {
+    const key = weekDraftKey(clubId, weekStart);
+    if (Object.keys(draft.locks).length === 0 && Object.keys(draft.modes).length === 0) globalThis.sessionStorage?.removeItem(key);
+    else globalThis.sessionStorage?.setItem(key, JSON.stringify(draft));
+  } catch {
+    // Storage can be blocked or full; the edits then last until the board is left.
+  }
+}
+
 type Row = { athleteId: string; name: string };
 
 /** What the coach rejected for one athlete this week (stored with the settings, so it survives a reload). */
@@ -126,12 +154,12 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
   const [show, setShowState] = useState(readShowSuggestions);
   const [context, setContext] = useState<WeekAutofillContextResponse | null>(null);
   const [contextError, setContextError] = useState('');
-  const [locks, setLocks] = useState<Record<string, AthleteLocks>>({});
+  const [locks, setLocks] = useState<Record<string, AthleteLocks>>(() => readWeekDraft(clubId, weekStart).locks);
   const [rebalance, setRebalance] = useState<Record<string, string[]>>({});
   const [hidden, setHidden] = useState(false);
   const [busyIds, setBusyIds] = useState<string[]>([]);
   // The week proposal's mode per athlete (normal / light / no quality / break); a new week starts at normal.
-  const [modes, setModes] = useState<Record<string, ProposalMode>>({});
+  const [modes, setModes] = useState<Record<string, ProposalMode>>(() => readWeekDraft(clubId, weekStart).modes);
   const request = useRef(0);
   const owner = useMemo(() => ({ clubId, coachEmail }), [clubId, coachEmail]);
 
@@ -157,14 +185,14 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     }
   }, [owner, weekStart]);
 
-  // A new week starts clean: the edits belong to the week they were made in.
+  // Another week brings its own edits back (none for a week not edited in this tab).
   useEffect(() => {
-    setLocks({});
+    setLocks(readWeekDraft(owner.clubId, weekStart).locks);
     setRebalance({});
     setHidden(false);
     setContext(null);
     void loadContext();
-  }, [loadContext]);
+  }, [loadContext, owner.clubId, weekStart]);
 
   // A race added, moved or removed on the board changes which days are blocked: reload the context.
   const races = raceSignature(events);
@@ -229,7 +257,14 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     return map;
   }, [assignments, contextByAthlete, effectiveToday, locks, modes, proposalTemplates, rebalance, rows, weekStart]);
 
-  useEffect(() => setModes({}), [weekStart]);
+  useEffect(() => setModes(readWeekDraft(clubId, weekStart).modes), [clubId, weekStart]);
+
+  // Stored only when the edits change: a week switch reads the new week's edits first, so the old ones never land on it.
+  const draftAt = useRef({ clubId, weekStart });
+  draftAt.current = { clubId, weekStart };
+  useEffect(() => {
+    storeWeekDraft(draftAt.current.clubId, draftAt.current.weekStart, { locks, modes });
+  }, [locks, modes]);
 
   // A new mode is a new proposal: the athlete's edits go with the old one.
   const setMode = useCallback((athleteId: string, mode: ProposalMode) => {

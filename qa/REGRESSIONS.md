@@ -36,3 +36,7 @@ Add a row here with the test that would have caught it.
 | 2026-10-31 | Coach's athlete profile showed only part of the paces the athlete sees (threshold, Easy/Medium/Fast, all paces) | `consistency.spec.ts` paces and bests |
 | 2026-10-31 | Approved 10K race did not update the athlete's 10K record (Yuval) | backend `RaceMetricProposalTests` ApprovingAFasterRace |
 | 2026-10-31 | Pace chosen by word (מהיר/בינוני/קל) had no @ in the workout code: FRTK·7×(3m/90s) instead of 7×(3m@fast/90s) | `workout-code.test.ts` pace chosen by word |
+| 2026-10-31 | Board: the paces table spilled out of the proposed key session card (desktop) / scrolled sideways (phone) | `board-pick.spec.ts` card fits |
+| 2026-10-31 | Board: the suggestions panel ("הצעות", desktop and phone) did not open the key session paces card | `board-pick.spec.ts` suggestions panel |
+| 2026-10-31 | Board: back from another page landed on today's week, with the card closed and the coach's builder version lost; saving in the builder closed the card | `board-pick.spec.ts` back + builder |
+| 2026-10-31 | Board: a proposed session code (e.g. `INTV·16×(400@5K+90s)~17.3KM`) ran over the next days | `board-pick.spec.ts` code inside chip |

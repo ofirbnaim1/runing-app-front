@@ -32,7 +32,7 @@ test('one card for the phone and desktop: rendered once by the board, opened fro
   // Desktop: click and right-click open the same card; no actions menu on the chip.
   const chip = board.slice(board.indexOf('function BoardChipButton'));
   assert.doesNotMatch(chip, /DropdownMenu|ChipMenuItems/);
-  assert.match(chip, /onClick=\{\(\) => \{\n\s+if \(consumeDropClick\(\)\) return;\n\s+onOpen\(\);/);
+  assert.match(chip, /onClick=\{\(\) => \{\r?\n\s+if \(consumeDropClick\(\)\) return;\r?\n\s+onOpen\(\);/);
   assert.match(chip, /onContextMenu=\{\(event\) => \{[\s\S]*?event\.preventDefault\(\);[\s\S]*?onOpen\(\);/);
 });
 
@@ -59,7 +59,7 @@ test('הזזה ליום אחר is a small day sheet over the card: same day disa
 });
 
 test('עריכה saves for this athlete only, through the content endpoint; an unchanged save just closes', () => {
-  assert.match(card, /if \(JSON\.stringify\(next\) === JSON\.stringify\(blocks\)\) \{\n\s+setEditing\(false\);\n\s+return;/);
+  assert.match(card, /if \(JSON\.stringify\(next\) === JSON\.stringify\(blocks\)\) \{\r?\n\s+setEditing\(false\);\r?\n\s+return;/);
   assert.match(board, /const code = blocksCode\(assignment\.workoutType \?\? '', blocks\);/);
   assert.match(board, /steps: toPlanSteps\(blocksToSteps\(blocks\)\),/);
   assert.match(board, /describeContentSave\(updated, isOnAthleteWatch\(assignment\), athleteName\(assignment\.athleteId\), null\)/);

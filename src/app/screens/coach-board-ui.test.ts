@@ -90,11 +90,42 @@ test('Board: a proposed key session opens its planned paces table and the builde
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
   const editor = read('src/app/components/coach-board/QualityPickEditor.tsx');
   const autofill = read('src/app/components/coach-board/useWeekAutofill.ts');
-  assert.match(board, /const pick = group\.find\(\(item\) => item\.kind === 'quality'\);\s*if \(pick\) \{\s*return \(\s*<QualityPickEditor/);
-  assert.match(board, /builder: \(\) => \{ setEditing\(null\); setPickBuilder\(/);
+  assert.match(board, /const pick = editorGroup\(\{ athleteId, date \}\)\.find\(\(item\) => item\.kind === 'quality'\);\s*if \(!pick\) return null;\s*return \(\s*<QualityPickEditor/);
+  assert.match(board, /if \(group\.some\(\(item\) => item\.kind === 'quality'\)\) \{\s*return renderPick\(/);
+  assert.match(board, /builder: \(\) => \{[\s\S]{0,140}setEditing\(null\);\s*setPickBuilder\(/);
   assert.match(board, /onSave=\{\(custom\) => autofill\.editQuality\(pickBuilder\.athleteId, pickBuilder\.date, \{ custom \}\)\}/);
-  assert.match(editor, /<PlanTable table=\{table\} \/>/);
+  // 2026-10-31: the wide table spilled out of the popover / was cut in the sheet: one athlete = the cards layout.
+  assert.match(editor, /<PlanTable table=\{table\} cards \/>/);
   // The builder's version is assigned for this athlete only on approve; the Library workout is not changed.
   assert.match(autofill, /adjustments: run\.custom \? \[\{ athleteId, name: run\.custom\.name, code: run\.custom\.code, steps: run\.custom\.steps \}\] : undefined/);
   assert.doesNotMatch(editor, /createWorkoutTemplate|updateWorkoutTemplate/);
+});
+
+test('Board: the suggestions panel opens a key session with the same paces card (desktop side panel and phone sheet)', () => {
+  const board = read('src/app/components/coach-board/CoachBoard.tsx');
+  const panel = read('src/app/components/coach-board/SuggestionsPanel.tsx');
+  assert.equal((board.match(/renderPick=\{\(athleteId, date, onDone\) => renderPick\(athleteId, date, onDone, true\)\}/g) ?? []).length, 2);
+  assert.match(panel, /const pick = Boolean\(renderPick\) && group\.some\(\(item\) => item\.kind === 'quality'\);/);
+  assert.match(panel, /disabled=\{!editing && !pick\}/);
+  assert.match(panel, /\{renderPick\(card\.athleteId, date, setEditDate\)\}/);
+});
+
+test('Board: back from a workout page returns to the open card, the same week and the coach edits', () => {
+  const board = read('src/app/components/coach-board/CoachBoard.tsx');
+  const screen = read('src/app/screens/PlanningAssignments.tsx');
+  const autofill = read('src/app/components/coach-board/useWeekAutofill.ts');
+  assert.match(board, /useState<\{ athleteId: string; date: string \} \| null>\(\(\) => parseOpenCard\(readAddressParam\(OPEN_CARD_PARAM\)\)\)/);
+  assert.match(board, /replaceAddressParam\(OPEN_CARD_PARAM, editing \?/);
+  assert.match(screen, /replaceAddressParam\('week', weekStart\)/);
+  assert.match(autofill, /useState<Record<string, AthleteLocks>>\(\(\) => readWeekDraft\(clubId, weekStart\)\.locks\)/);
+  assert.match(autofill, /storeWeekDraft\(draftAt\.current\.clubId, draftAt\.current\.weekStart, \{ locks, modes \}\)/);
+  // A tab-bar link is a click outside the card: it must not close it on the way out.
+  assert.match(board, /onInteractOutside=\{keepCardOnLeave\}/);
+  // The builder closes back onto the card it was opened from.
+  assert.match(board, /if \(pickBuilder\.back\) setEditing\(/);
+});
+
+test('Board: a proposed session code wraps inside its day cell', () => {
+  const parts = read('src/app/components/coach-board/WeekAutofillParts.tsx');
+  assert.match(parts, /max-w-full font-semibold leading-tight text-g-text \[overflow-wrap:anywhere\]">\{label\}<\/bdi>/);
 });
