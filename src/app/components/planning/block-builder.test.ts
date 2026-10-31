@@ -8,6 +8,7 @@ import {
   blockSummary,
   hrText,
   hrValue,
+  duplicateBlock,
   insertBlock,
   moveBlock,
   newBlock,
@@ -106,4 +107,17 @@ test('the builder renders the blocks, the locked code (no Garmin counter tag) an
   } finally {
     await server.close();
   }
+});
+
+test('duplicate: a sequence is copied right after itself, steps and sets included; warm-up and cool-down are not', () => {
+  const sequence = newBlock('ladder');
+  const base = [newBlock('warmup'), sequence, newBlock('cooldown')];
+  const copied = duplicateBlock(base, 1);
+  assert.equal(copied.index, 2);
+  assert.deepEqual(copied.blocks.map((block) => block.kind), ['warmup', 'ladder', 'ladder', 'cooldown']);
+  assert.deepEqual(copied.blocks[2], sequence);
+  assert.notEqual(copied.blocks[2], sequence);
+  assert.ok(blocksToSteps(copied.blocks).length > blocksToSteps(base).length);
+  assert.deepEqual(duplicateBlock(base, 0).blocks, base);
+  assert.deepEqual(duplicateBlock(base, 2).blocks, base);
 });

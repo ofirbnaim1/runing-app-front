@@ -226,6 +226,15 @@ function setsOf(list: ReadonlyArray<WorkoutStep>): MainSet[] {
   list.forEach((step) => {
     if (kindOf(step) === 'repeat') {
       const children = step.children ?? [];
+      const hard = children.filter((child) => kindOf(child) === 'run' && classifyStepIntensity(child) === 'hard');
+      if (hard.length > 1) {
+        // A sequence (3 × (2 km M + 2 km HM + 2 km T + 3′)): one set per run, sharing the reps; the rest closes the last.
+        const rest = children.find(isRest) ?? null;
+        hard.forEach((work, index) => sets.push({
+          step, work, rest: index === hard.length - 1 ? rest : null, after: null, reps: repeatsOf(step), anchor: anchorOf(work),
+        }));
+        return;
+      }
       const work = children.find((child) => kindOf(child) === 'run' && classifyStepIntensity(child) === 'hard')
         ?? children.find((child) => !isRest(child)) ?? null;
       sets.push({ step, work, rest: children.find(isRest) ?? null, after: null, reps: repeatsOf(step), anchor: work ? anchorOf(work) : '' });
