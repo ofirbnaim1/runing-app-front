@@ -1,5 +1,6 @@
 import type { ExecutionStatus } from './execution-status';
 import type { AthleteFeedbackDto, WorkoutComplianceSummaryDto } from './contracts';
+import type { GoalItemDto } from './goals';
 
 export interface ListResponse<TItem> {
   items: TItem[];
@@ -121,9 +122,12 @@ export interface Athlete extends AuditMetadata {
   address: string;
   workplaceName: string;
   profileImageUrl: string;
+  /** The old single profile goal: an editor field only. Never display it; show nearestGoal. */
   goalName: string;
   goalDate: string;
   goalTargetTime: string;
+  /** The nearest goal still ahead from the goals timeline (calendar races + the profile goal); null when none. */
+  nearestGoal?: GoalItemDto | null;
   personalBests: AthletePersonalBests;
   personalRecords: PersonalRecordSet;
   maxPaceSecondsPerKm: number | null;

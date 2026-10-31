@@ -77,10 +77,10 @@ export function formatWeekKm(distanceKm: number | null | undefined, targetKm: nu
     : t('{distance} km', { distance });
 }
 
-/** "10K · 12.12" for a goal that is still ahead (today counts); empty when there is none. */
-export function formatNearestGoal(goalName: string | null | undefined, goalDate: string | null | undefined, todayIso: string): string {
-  const name = (goalName ?? '').trim();
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec((goalDate ?? '').trim());
+/** "10K · 12.12" for the athlete's nearest goal (the server's nearestGoal) while still ahead (today counts); empty when there is none. */
+export function formatNearestGoal(goal: { name?: string | null; date?: string | null } | null | undefined, todayIso: string): string {
+  const name = (goal?.name ?? '').trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec((goal?.date ?? '').trim());
   if (!name || !match) return '';
   if (`${match[1]}-${match[2]}-${match[3]}` < todayIso) return '';
   return `${name} · ${match[3]}.${match[2]}`;
