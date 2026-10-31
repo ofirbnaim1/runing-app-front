@@ -4,7 +4,7 @@ import { DayPicker } from '../planning/DayPicker';
 import { formatDayLabel } from '../planning/schedule-weeks';
 import { t } from '../../i18n/i18n.ts';
 
-// S7-06: the two small dialogs behind the board menu: pick a day for the copy, confirm a removal.
+// S7-06: the small dialog behind שכפול: pick a day for the copy.
 
 export function DuplicateWorkoutDialog({
   open,
@@ -50,43 +50,6 @@ export function DuplicateWorkoutDialog({
           <button type="button" className="g-btn" onClick={onCancel} disabled={busy}>{t('Cancel')}</button>
           <button type="button" className="g-btn g-btn-accent" disabled={!date || busy} onClick={() => onConfirm(date)}>
             {busy ? t('Copying...') : date ? t('Copy to {day}', { day: formatDayLabel(date) }) : t('Pick a day')}
-          </button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-export function RemoveWorkoutDialog({
-  open,
-  name,
-  athlete,
-  date,
-  busy,
-  onCancel,
-  onConfirm,
-}: {
-  open: boolean;
-  name: string;
-  athlete: string;
-  date: string;
-  busy: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next && !busy) onCancel(); }}>
-      <DialogContent dir="rtl" className="sm:max-w-md" data-testid="remove-dialog">
-        <DialogHeader>
-          <DialogTitle className="break-words">{t('Remove {name}?', { name })}</DialogTitle>
-          <DialogDescription className="text-g-muted">
-            {t('It is removed from {athlete} on {day}.', { athlete, day: formatDayLabel(date) })}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter className="gap-2">
-          <button type="button" className="g-btn" onClick={onCancel} disabled={busy}>{t('Keep it')}</button>
-          <button type="button" className="g-btn border-missed/45 text-missed" onClick={onConfirm} disabled={busy} data-testid="remove-confirm">
-            {busy ? t('Removing...') : t('Remove')}
           </button>
         </DialogFooter>
       </DialogContent>

@@ -94,12 +94,10 @@ test('the board wires the menu, hover preview, panel and picker sheet', () => {
   assert.match(board, /useLibraryLayout\(isDesktop\)/);
   assert.match(board, /updateAssignmentContent\(assignment\.assignedWorkoutId, templateContentPayload/);
   assert.match(board, /cancelAssignment\(assignment\.assignedWorkoutId, owner\)/);
-  assert.match(board, /<RemoveWorkoutDialog/);
+  assert.match(board, /<BoardWorkoutCard/);
   assert.match(board, /<HoverCard\.Root/);
   assert.match(board, /<WorkoutPickerSheet/);
   assert.match(board, /setPicker\(\{ kind: 'place'/);
-  const dialogs = readFileSync(new URL('./BoardActionDialogs.tsx', import.meta.url), 'utf8');
-  assert.match(dialogs, /data-testid="remove-confirm"/);
   const sheet = readFileSync(new URL('./WorkoutPickerSheet.tsx', import.meta.url), 'utf8');
   assert.match(sheet, /<BottomSheet/);
   const bottomSheet = readFileSync(new URL('../ui/bottom-sheet.tsx', import.meta.url), 'utf8');

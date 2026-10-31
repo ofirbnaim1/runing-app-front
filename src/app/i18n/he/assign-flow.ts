@@ -203,4 +203,15 @@ export const assignFlowHe: Dictionary = {
   '{count} edited': { one: 'אחד נערך', other: '{count} נערכו' },
   'What you changed in the editor will not be saved': 'מה ששינית בעורך לא יישמר',
   'Continue editing': 'המשך עריכה',
+  // The one workout card on the board (approved 2026-10-31)
+  'Move to a different day': 'הזזה ליום אחר',
+  'Move it to {day}': 'הזזה ל{day}',
+  'Replace workout': 'החלפת אימון',
+  'Current day: {day}': 'היום שנקבע: {day}',
+  'The workout of {name} · {day}': 'האימון של {name} · {day}',
+  'The workout is already on the watch. Editing updates it there.': 'האימון כבר בשעון. עריכה תעדכן אותו שם.',
+  'The workout is already on the watch. Saving updates it there.': 'האימון כבר בשעון. השמירה תעדכן אותו שם.',
+  '{name} is back on {day}. Send it to Garmin again.': '{name} חזר ל{day}. צריך לשלוח אותו שוב ל־Garmin.',
+  '{name}, {status}, key session. Open the workout': '{name}, {status}, אימון מפתח. פתיחת האימון',
+  '{name}, {status}. Open the workout': '{name}, {status}. פתיחת האימון',
 };

@@ -80,3 +80,11 @@ export function describeDuplicated(name: string, date: string): string {
 export function describeRemoved(name: string): string {
   return t('{name} was removed.', { name });
 }
+
+/** The workout card's שליחה ל-Garmin: assigned, ahead, and not on the watch yet (or the last send failed). */
+export function canSendToGarmin(assignment: Pick<AssignedWorkout, 'status' | 'scheduledDate' | 'deliveryStatus'>, today: string): boolean {
+  const delivery = (assignment.deliveryStatus ?? '').toLowerCase();
+  return (assignment.status ?? 'assigned') === 'assigned'
+    && assignment.scheduledDate.slice(0, 10) >= today
+    && (delivery === 'not_sent' || delivery === 'failed' || delivery === '');
+}

@@ -51,8 +51,6 @@ export const schedulingHe: Dictionary = {
   'Copy {name}': 'שכפול {name}',
   'Pick the day for the copy. It goes to the same athlete.': 'בחרו את היום לעותק. הוא נשאר אצל אותו ספורטאי/ת.',
   'Copy to {day}': 'שכפול ל-{day}',
-  'Remove {name}?': 'להסיר את {name}?',
-  'It is removed from {athlete} on {day}.': 'האימון יוסר אצל {athlete} ב{day}.',
   'This workout cannot be copied.': 'אי אפשר לשכפל את האימון הזה.',
   'Could not replace {name}: {message}': 'לא הצלחנו להחליף את {name}: {message}',
   'Could not remove {name}: {message}': 'לא הצלחנו להסיר את {name}: {message}',

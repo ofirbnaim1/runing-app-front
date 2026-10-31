@@ -18,11 +18,15 @@ export type AssignEditLayerProps = {
   workoutType: string;
   blocks: WorkoutBlock[];
   pace: AthletePaceContext;
+  /** The save is on its way (a workout on the board): שמירה waits. */
+  saving?: boolean;
+  /** Why the last save failed, shown above the buttons. */
+  error?: string;
   onCancel: () => void;
   onSave: (blocks: WorkoutBlock[]) => void;
 };
 
-export function AssignEditLayer({ open, scope, note, workoutType, blocks, pace, onCancel, onSave }: AssignEditLayerProps) {
+export function AssignEditLayer({ open, scope, note, workoutType, blocks, pace, saving = false, error, onCancel, onSave }: AssignEditLayerProps) {
   const [draft, setDraft] = useState(blocks);
   const [confirm, setConfirm] = useState(false);
   // Each opening starts from the blocks given; closing keeps the draft so the sheet leaves as it was.
@@ -35,7 +39,10 @@ export function AssignEditLayer({ open, scope, note, workoutType, blocks, pace, 
     }
   }
   const changed = JSON.stringify(draft) !== JSON.stringify(blocks);
-  const cancel = () => (changed ? setConfirm(true) : onCancel());
+  const cancel = () => {
+    if (saving) return;
+    if (changed) setConfirm(true); else onCancel();
+  };
 
   return (
     <>
@@ -49,8 +56,9 @@ export function AssignEditLayer({ open, scope, note, workoutType, blocks, pace, 
         data-testid="assign-edit-layer"
         footer={(
           <>
-            <button type="button" className="g-btn" onClick={cancel} data-testid="assign-edit-layer-cancel">{t('Cancel')}</button>
-            <button type="button" className="g-btn g-btn-accent" onClick={() => onSave(draft)} data-testid="assign-edit-layer-save">{t('Save')}</button>
+            {error ? <p className="g-edit-layer-error" role="alert" data-testid="assign-edit-layer-error">{error}</p> : null}
+            <button type="button" className="g-btn" onClick={cancel} disabled={saving} data-testid="assign-edit-layer-cancel">{t('Cancel')}</button>
+            <button type="button" className="g-btn g-btn-accent" onClick={() => onSave(draft)} disabled={saving} data-testid="assign-edit-layer-save">{saving ? t('Saving…') : t('Save')}</button>
           </>
         )}
       >

@@ -3622,6 +3622,11 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
   .g-sheet.g-edit-layer[data-sheet="sheet"] .g-sheet-handle { display: none; }
   .g-edit-layer .g-af-edit { padding-bottom: 4px; }
   .g-edit-layer-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(247, 209, 132, 0.3); background: rgba(247, 209, 132, 0.08); color: var(--g-text); font-size: 13px; line-height: 1.5; }
+  /* A failed save: its own line above ביטול / שמירה. */
+  .g-edit-layer-error { flex-basis: 100%; margin: 0; font-size: 13px; line-height: 1.5; color: var(--g-missed); text-align: start; }
+  /* The workout card: עריכה and שליחה ל-Garmin side by side, then the rows. */
+  .g-workout-card-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .g-workout-card-acts > .g-btn { flex: 1 1 140px; justify-content: center; gap: 8px; }
   /* The head card shows the code: the builder's own code line would say it twice. */
   .g-af-edit .g-bb-status { display: none; }
 

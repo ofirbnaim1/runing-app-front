@@ -41,7 +41,7 @@ test('step 3: a tap on an athlete opens their paces, and "Edit only for" opens t
   assert.match(layer, /<AssignFlowEdit/);
   assert.doesNotMatch(layer, /onNotesChange/);
   assert.match(layer, /dismissible=\{false\}/);
-  assert.match(layer, /const cancel = \(\) => \(changed \? setConfirm\(true\) : onCancel\(\)\)/);
+  assert.match(layer, /if \(changed\) setConfirm\(true\); else onCancel\(\);/);
   assert.match(layer, /title=\{t\('Discard your changes\?'\)\}/);
   // The flow: an athlete's version is blocks, checked and told on save.
   assert.match(flow, /useState<Map<string, WorkoutBlock\[\]>>/);
@@ -49,12 +49,12 @@ test('step 3: a tap on an athlete opens their paces, and "Edit only for" opens t
   assert.match(flow, /steps: toPlanSteps\(blocksToSteps\(own\)\)/);
 });
 
-test('the board lens and the phone sheet open a scheduled workout in the builder, through one table', () => {
-  assert.doesNotMatch(board, /<AdjustEditor/);
-  assert.match(board, /<AssignmentContentEditor/);
-  assert.match(board, /planTableFor=\{planTableFor\}/);
+test('a scheduled workout opens the one workout card (lens table + the one editor), not the builder', () => {
+  assert.doesNotMatch(board, /<AdjustEditor|<AssignmentContentEditor|builderFor/);
+  assert.match(board, /planTable=\{cardChip \? planTableFor\(cardChip\) : null\}/);
   const lens = read('src/app/components/coach-board/BoardFitLens.tsx');
-  assert.match(lens, /data-testid="board-edit-builder"/);
-  const sheet = read('src/app/components/coach-board/MobileWeekBoard.tsx');
-  assert.match(sheet, /<PlanTable table=\{planTable\} \/>/);
+  assert.doesNotMatch(lens, /board-edit-builder|builder\?: \(\) => void/);
+  const card = read('src/app/components/coach-board/BoardWorkoutCard.tsx');
+  assert.match(card, /<PlanTable table=\{planTable\} \/>/);
+  assert.match(card, /<AssignEditLayer/);
 });

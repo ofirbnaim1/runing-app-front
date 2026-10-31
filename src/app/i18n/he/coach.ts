@@ -334,7 +334,6 @@ export const coachHe: Dictionary = {
   "No athletes in this group yet. Use Add athletes to choose them.": "עדיין אין ספורטאים בקבוצה הזו. אפשר לבחור אותם דרך \"הוספת ספורטאים\".",
   "Members of {name}": "חברי {name}",
   "Remove {name} from {group}": "הסרת {name} מ-{group}",
-  "Removing...": "מסיר...",
   "Edit group": "עריכת קבוצה",
   "Create group": "יצירת קבוצה",
   "Athletes can belong to only one active group.": "ספורטאי/ת יכול/ה להשתייך רק לקבוצה פעילה אחת.",
