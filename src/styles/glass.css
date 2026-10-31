@@ -2989,11 +2989,17 @@ input[type='date'] {
     justify-content: space-between; gap: 2px; padding: 4px; border-radius: 999px;
     border: 1px solid var(--g-hair-soft, var(--g-hair)); background: var(--g-tile-bg);
   }
-  .g-af-shell.is-phone .g-af-step { flex: 1; justify-content: center; }
+  /* Each step as wide as its name ("ספורטאים" is the longest), the room left shared; under 360px only the current
+     step keeps its name, the others their number or ✓. */
+  .g-af-shell.is-phone .g-af-step { flex: 1 1 auto; justify-content: center; }
   .g-af-shell.is-phone .g-af-step-sep { display: none; }
-  .g-af-shell.is-phone .g-af-step button { flex: 1; justify-content: center; gap: 6px; padding: 6px 8px; }
+  .g-af-shell.is-phone .g-af-step button { flex: 1; justify-content: center; gap: 4px; padding: 6px; }
+  .g-af-shell.is-phone .g-af-step-text b { font-size: 13px; }
   .g-af-shell.is-phone .g-af-step-dot { width: 22px; height: 22px; font-size: 12px; }
   .g-af-shell.is-phone .g-af-step.is-current .g-af-step-dot { box-shadow: 0 0 0 3px rgba(227, 160, 255, 0.18); }
+  @media (max-width: 359px) {
+    .g-af-shell.is-phone .g-af-step:not(.is-current) .g-af-step-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  }
   .g-af-shell.is-phone .g-af-body { padding: 4px 16px 0; overflow: visible; }
   .g-af-shell.is-phone .g-af-footer {
     position: sticky; z-index: 20; bottom: calc(var(--g-dock-bottom) + var(--g-dock-item) + 2 * var(--g-dock-pad));

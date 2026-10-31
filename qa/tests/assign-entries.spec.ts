@@ -86,3 +86,40 @@ test('a workout picked low in the list opens עריכה at its top', async ({ pa
   await expect(page.getByTestId('assign-flow-step-2')).toHaveAttribute('aria-current', 'step', { timeout: 20_000 });
   await expect.poll(scrolled, { timeout: 5_000 }).toBeLessThan(40);
 });
+
+// 2026-10-31: at 360px the four steps did not fit: "ספורטאים" ran under the "4 תאריך" pill.
+test('the phone stepper fits every step on a narrow phone', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'phone', 'the phone stepper');
+  test.setTimeout(150_000);
+  for (const width of [320, 360, 375, 390]) {
+    const context = await browser.newContext({ storageState: authFile('coach'), viewport: { width, height: 780 }, isMobile: true, hasTouch: true, locale: 'he-IL' });
+    const page = await context.newPage();
+    await page.goto('/planning/assignments?view=list');
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: 'שיבוץ אימון', exact: true }).filter({ visible: true }).first().click();
+    await expectAtPick(page);
+    const fits = () => page.evaluate(() => [...document.querySelectorAll('.g-af-stepper-bar .g-af-step button')].flatMap((button, index, all) => {
+      const box = button.getBoundingClientRect();
+      const name = button.querySelector<HTMLElement>('.g-af-step-text b')!;
+      const label = name.getBoundingClientRect();
+      const next = all[index + 1]?.getBoundingClientRect();
+      const out: string[] = [];
+      if (label.width > 1 && (name.scrollWidth > name.clientWidth + 1 || label.left < box.left - 0.5 || label.right > box.right + 0.5)) out.push(`step ${index + 1} name is cut`);
+      if (next && next.right > box.left + 0.5 && next.left < box.right - 0.5) out.push(`steps ${index + 1} and ${index + 2} overlap`);
+      return out;
+    }));
+    expect(await fits(), `${width}px at בחירה`).toEqual([]);
+    await page.getByTestId('lr-row').filter({ visible: true }).first().click();
+    await expect(page.getByTestId('assign-flow-step-2')).toHaveAttribute('aria-current', 'step', { timeout: 20_000 });
+    expect(await fits(), `${width}px at עריכה`).toEqual([]);
+    await page.getByTestId('assign-flow-next').filter({ visible: true }).click();
+    await expect(page.getByTestId('assign-flow-step-3')).toHaveAttribute('aria-current', 'step', { timeout: 20_000 });
+    expect(await fits(), `${width}px at ספורטאים`).toEqual([]);
+    await page.getByTestId('assign-flow-step-1').click();
+    await page.getByTestId('assign-flow-step-3').click();
+    await page.getByTestId('assign-flow-continue-date').filter({ visible: true }).first().click();
+    await expect(page.getByTestId('assign-flow-step-4')).toHaveAttribute('aria-current', 'step', { timeout: 20_000 });
+    expect(await fits(), `${width}px at תאריך`).toEqual([]);
+    await context.close();
+  }
+});

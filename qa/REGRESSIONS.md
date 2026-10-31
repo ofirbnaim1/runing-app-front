@@ -62,3 +62,4 @@ Add a row here with the test that would have caught it.
 | 2026-10-31 | Assign flow structure strip + step-3 card line read "4:33 דק'/ק"מ/ק"מ" (per-km unit twice) | `structure-strip-render.test.ts` + `flows.spec.ts` library draft |
 | 2026-10-31 | Assign flow on the phone: a workout picked low in the list opened עריכה scrolled to the middle of the editor | `assign-entries.spec.ts` picked low opens at top |
 | 2026-10-31 | Board card "עריכה" named an unchanged workout by another code than the card ("TMPO·3×(2K@T+2m)·~12.5KM" vs "THR · 3×(2K@T/2m)") | `card-actions.spec.ts` card edit code + `assign-flow-edit-cell.test.ts` |
+| 2026-10-31 | Phone assign stepper: "ספורטאים" did not fit its step (cut under the "4 תאריך" pill at 360px) | `assign-entries.spec.ts` stepper fits at 320–390px |
