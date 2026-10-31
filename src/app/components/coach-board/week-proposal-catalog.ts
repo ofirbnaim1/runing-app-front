@@ -198,3 +198,11 @@ export function proposalPool(
   const pool = withSharpeners(withCatalog(own, toProposalTemplates(catalogCandidates(), pace)), toProposalTemplates(race, pace), anchors);
   return [...withRunwalk(pool, toProposalTemplates(ladder, pace), steps), ...proposalLongFinishes(library)];
 }
+
+/** The steps of a proposed quality workout: a Library one, or a catalog / sharpener / run-walk / long-finish form. */
+export function proposalWorkoutSteps(library: ReadonlyArray<{ templateId: string; steps?: WorkoutStep[] | null }>, templateId: string | null | undefined): WorkoutStep[] {
+  if (!templateId) return [];
+  const saved = library.find((template) => template.templateId === templateId);
+  if (saved) return saved.steps ?? [];
+  return [...catalogCandidates(), ...sharpenerCandidates(), ...runwalkCandidates(), ...longFinishCandidates()].find((item) => item.templateId === templateId)?.steps ?? [];
+}

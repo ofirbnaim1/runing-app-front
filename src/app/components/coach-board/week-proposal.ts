@@ -1,6 +1,6 @@
 import type { WeekAutofillAthleteContext, WeekProposalHistory, WorkoutStep } from '../../api/planning-contracts.ts';
 import { t } from '../../i18n/i18n.ts';
-import { inferWorkoutTypeFromName, liveWorkoutCode, normalizeWorkoutType } from '../planning/workout-code.ts';
+import { inferWorkoutTypeFromName, liveWorkoutCode, nominalWorkoutKm, normalizeWorkoutType } from '../planning/workout-code.ts';
 import { codeTypeOf } from '../planning/workout-code-reading.ts';
 import { regionLabel } from '../../utils/bodyMap.ts';
 import { estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate.ts';
@@ -19,6 +19,7 @@ import {
   type AthleteLocks,
   type AutofillSuggestion,
   type ProposalMode,
+  type QualityCustom,
   type QualityLock,
 } from './week-autofill.ts';
 
@@ -679,7 +680,7 @@ export function frozenQuality(locks: AthleteLocks | undefined, shown: readonly A
   if (locks?.quality) return locks.quality;
   return shown
     .filter((item) => item.kind === 'quality' && item.templateId)
-    .map((item) => ({ date: item.date, templateId: item.templateId!, locked: false, why: item.why }));
+    .map((item) => ({ date: item.date, templateId: item.templateId!, locked: false, why: item.why, custom: item.custom }));
 }
 
 /**
@@ -690,7 +691,7 @@ export function editQualityLock(
   locks: AthleteLocks,
   shown: readonly AutofillSuggestion[],
   fromDate: string,
-  change: { date?: string; templateId?: string } | null,
+  change: { date?: string; templateId?: string; custom?: QualityCustom } | null,
 ): AthleteLocks {
   const current = frozenQuality(locks, shown);
   const own = current.find((item) => item.date === fromDate);
@@ -704,13 +705,19 @@ export function editQualityLock(
     ...locks,
     runs: locks.runs.filter((run) => run.date !== date),
     skipDates: locks.skipDates.filter((item) => item !== date),
-    quality: [...rest.filter((item) => item.date !== date), { date, templateId: change.templateId ?? own.templateId, locked: true }]
+    // Another workout drops the builder's version; a move keeps it.
+    quality: [...rest.filter((item) => item.date !== date), {
+      date,
+      templateId: change.templateId ?? own.templateId,
+      locked: true,
+      custom: change.custom ?? (change.templateId && change.templateId !== own.templateId ? undefined : own.custom),
+    }]
       .sort((a, b) => a.date.localeCompare(b.date)),
   };
 }
 
-function toPick(date: string, template: ProposalTemplate, why: string | undefined, locked: boolean): AutofillSuggestion {
-  return {
+function toPick(date: string, template: ProposalTemplate, why: string | undefined, locked: boolean, custom?: QualityCustom): AutofillSuggestion {
+  const pick: AutofillSuggestion = {
     id: `sg:${date}:quality:single`,
     date,
     km: Math.max(1, Math.round(template.km)),
@@ -724,6 +731,10 @@ function toPick(date: string, template: ProposalTemplate, why: string | undefine
     name: template.name,
     why,
   };
+  if (!custom) return pick;
+  // The builder's version: its own code, name and km on the board, so the easy runs rebalance around it.
+  const km = nominalWorkoutKm(custom.steps);
+  return { ...pick, code: custom.code || custom.name || pick.code, name: custom.name || pick.name, km: km > 0 ? Math.max(1, Math.round(km)) : pick.km, custom };
 }
 
 const sameDate = (value: string) => (value || '').slice(0, 10);
@@ -806,7 +817,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     const byId = new Map(input.templates.map((template) => [template.templateId, template]));
     for (const item of lockedQuality) {
       const template = byId.get(item.templateId);
-      if (template && days.has(item.date)) picks.push(toPick(item.date, template, item.locked ? t('Your choice') : item.why, item.locked));
+      if (template && days.has(item.date)) picks.push(toPick(item.date, template, item.locked ? t('Your choice') : item.why, item.locked, item.custom));
     }
   } else {
     const dates = qualityDates({

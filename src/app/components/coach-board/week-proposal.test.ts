@@ -291,6 +291,21 @@ test('moving a quality session keeps its workout on the new day', () => {
   assert.equal(moved.templateId, pick.templateId);
 });
 
+test('the builder version of a quality session stays on a move, sets its own km and goes with another workout', () => {
+  const first = propose();
+  const pick = first.suggestions.find((item) => item.kind === 'quality')!;
+  const steps = [{ stepKey: 'k', stepType: 'run', advancementType: 'automatic', durationKind: 'distance', durationValue: 15, durationUnit: 'km', plannedNotes: 'vdot_threshold', repeatCount: null, children: [] }] as never[];
+  const custom = { name: 'My version', code: 'TMPO · 15K@T', steps };
+  const edited = editQualityLock(EMPTY_LOCKS, first.suggestions, pick.date, { custom });
+  const own = propose({ locks: edited }).suggestions.find((item) => item.kind === 'quality')!;
+  assert.deepEqual([own.code, own.km, own.templateId, own.custom?.steps.length], ['TMPO · 15K@T', 15, pick.templateId, 1]);
+  const to = pick.date === day(3) ? day(1) : day(3);
+  const moved = editQualityLock(edited, [own], pick.date, { date: to });
+  assert.equal(moved.quality!.find((item) => item.date === to)?.custom, custom);
+  const swapped = editQualityLock(edited, [own], pick.date, { templateId: 'pr-a' });
+  assert.equal(swapped.quality!.find((item) => item.date === pick.date)?.custom, undefined);
+});
+
 test('levels come from the numbers: the workout from Daniels work time, the athlete from recent km', () => {
   // Work time: the test workouts run at 5:00/km; I is 35m of work at most.
   assert.equal(templateLevel(template('i1', 'intervals', 2000)), 'beginner');
