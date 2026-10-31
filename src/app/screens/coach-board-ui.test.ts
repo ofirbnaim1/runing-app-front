@@ -85,3 +85,16 @@ test('Board studio 6: the phone picks a day, then athletes, then one workout ope
   assert.match(sheet, /footer=\{footer\}/);
   assert.match(sheet, /data-testid="picker-assign"/);
 });
+
+test('Board: a proposed key session opens its planned paces table and the builder, not the easy-run editor', () => {
+  const board = read('src/app/components/coach-board/CoachBoard.tsx');
+  const editor = read('src/app/components/coach-board/QualityPickEditor.tsx');
+  const autofill = read('src/app/components/coach-board/useWeekAutofill.ts');
+  assert.match(board, /const pick = group\.find\(\(item\) => item\.kind === 'quality'\);\s*if \(pick\) \{\s*return \(\s*<QualityPickEditor/);
+  assert.match(board, /builder: \(\) => \{ setEditing\(null\); setPickBuilder\(/);
+  assert.match(board, /onSave=\{\(custom\) => autofill\.editQuality\(pickBuilder\.athleteId, pickBuilder\.date, \{ custom \}\)\}/);
+  assert.match(editor, /<PlanTable table=\{table\} \/>/);
+  // The builder's version is assigned for this athlete only on approve; the Library workout is not changed.
+  assert.match(autofill, /adjustments: run\.custom \? \[\{ athleteId, name: run\.custom\.name, code: run\.custom\.code, steps: run\.custom\.steps \}\] : undefined/);
+  assert.doesNotMatch(editor, /createWorkoutTemplate|updateWorkoutTemplate/);
+});

@@ -34,6 +34,7 @@ import {
   type AutofillResult,
   type AutofillSuggestion,
   type ProposalMode,
+  type QualityCustom,
   type SuggestionEdit,
 } from './week-autofill.ts';
 import { computeWeekProposal, editQualityLock, firstWeekAutofill, type ProposalTemplate } from './week-proposal.ts';
@@ -433,7 +434,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
   }, [assignments, contextByAthlete, effectiveToday, rebalance, results, weekStart]);
 
   /** The week proposal's edit sheet: another Library workout or day for a quality session, or null to delete it. */
-  const editQuality = useCallback((athleteId: string, fromDate: string, change: { date?: string; templateId?: string } | null) => {
+  const editQuality = useCallback((athleteId: string, fromDate: string, change: { date?: string; templateId?: string; custom?: QualityCustom } | null) => {
     const result = results.get(athleteId);
     if (!result) return;
     setLocks((current) => ({ ...current, [athleteId]: editQualityLock(current[athleteId] ?? EMPTY_LOCKS, result.suggestions, fromDate, change) }));
@@ -567,7 +568,13 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
           return known.then((saved) => saved.templateId);
         };
         const settled = await Promise.allSettled(picks.map(({ athleteId, run }) => templateOf(run.templateId!)
-          .then((templateId) => assignWorkoutTemplate(templateId, { ...owner, scheduledDate: run.date, athleteId }))));
+          .then((templateId) => assignWorkoutTemplate(templateId, {
+            ...owner,
+            scheduledDate: run.date,
+            athleteId,
+            // The builder's version for this athlete only: the Library workout stays as it is.
+            adjustments: run.custom ? [{ athleteId, name: run.custom.name, code: run.custom.code, steps: run.custom.steps }] : undefined,
+          }))));
         const saved = await Promise.allSettled([...saving.values()]);
         const created = saved.flatMap((item) => (item.status === 'fulfilled' ? [item.value] : []));
         if (created.length > 0) onTemplatesCreated?.(created);

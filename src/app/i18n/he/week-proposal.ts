@@ -98,4 +98,7 @@ export const weekProposalHe: Dictionary = {
   "A C race this week: it takes one quality session's place": 'מירוץ C השבוע: הוא במקום אימון איכות אחד',
   'Long run with a faster finish: the last {km} km at {pace}': 'ארוכה עם סיום מהיר: {km} הק"מ האחרונים בקצב {pace}',
   '{phase}: {race} is a C race, run through without a taper': '{phase}: {race} הוא מירוץ C, בלי טייפר',
+  'Your version for this athlete': 'הגרסה שלך לספורטאי/ת',
+  'No structure for this workout': 'אין מבנה לאימון הזה',
+  'Assigned on approval, for this athlete only. The Library workout stays as it is.': 'ישובץ עם האישור ורק לספורטאי/ת הזה. האימון בספרייה לא משתנה.',
 };

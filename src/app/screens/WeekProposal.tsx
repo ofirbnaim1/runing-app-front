@@ -335,7 +335,7 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
   const moveDates = target && run ? api.autofill.moveTargets(target.athleteId, target.date) : [];
   const open = Boolean(target && row && run);
   const desktop = useIsDesktopDialog();
-  const steps = useMemo(() => (run?.kind === 'quality' ? api.workoutSteps(run.templateId) : []), [api.workoutSteps, run?.kind, run?.templateId]);
+  const steps = useMemo(() => (run?.kind === 'quality' ? run.custom?.steps ?? api.workoutSteps(run.templateId) : []), [api.workoutSteps, run?.custom, run?.kind, run?.templateId]);
   // The sheet's title names the athlete, so the paces card is headed by the workout itself.
   const picked = ladder.find((item) => item.templateId === run?.templateId);
   const pickedName = picked ? `⁨${picked.code || picked.name}⁩` : run ? suggestionTitle(run) : '';
