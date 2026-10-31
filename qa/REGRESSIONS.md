@@ -37,6 +37,15 @@ Add a row here with the test that would have caught it.
 | 2026-10-31 | Coach's athlete profile showed only part of the paces the athlete sees (threshold, Easy/Medium/Fast, all paces) | `consistency.spec.ts` paces and bests |
 | 2026-10-31 | Approved 10K race did not update the athlete's 10K record (Yuval) | backend `RaceMetricProposalTests` ApprovingAFasterRace |
 | 2026-10-31 | Pace chosen by word (מהיר/בינוני/קל) had no @ in the workout code: FRTK·7×(3m/90s) instead of 7×(3m@fast/90s) | `workout-code.test.ts` pace chosen by word |
+| 2026-10-31 | Board: the paces table spilled out of the proposed key session card (desktop) / scrolled sideways (phone) | `board-pick.spec.ts` card fits |
+| 2026-10-31 | Board: the suggestions panel ("הצעות", desktop and phone) did not open the key session paces card | `board-pick.spec.ts` suggestions panel |
+| 2026-10-31 | Board: back from another page landed on today's week, with the card closed and the coach's builder version lost; saving in the builder closed the card | `board-pick.spec.ts` reload + back + עריכה |
+| 2026-10-31 | Board: a proposed session code (e.g. `INTV·16×(400@5K+90s)~17.3KM`) ran over the next days | `board-pick.spec.ts` code inside chip |
+| 2026-10-31 | Board card: החלפת אימון / שכפול opened other screens (old picker, copy dialog) instead of the one assign flow; a replace could add a second workout on the day, and closing lost the card | `card-actions.spec.ts` replace + duplicate |
+| 2026-10-31 | Board: several picked cells ("שיבוץ ל־N") and the cell menu opened a picker sheet, a command palette or a brush instead of the one assign flow | `board-select.spec.ts` picked cells + cell menu |
+| 2026-10-31 | Assign flow: leaving it mid-edit (another tab, then back) opened the Library workout without the coach's change | `flows.spec.ts` left mid-edit |
+| 2026-10-31 | Board: the side panel dragged a Library workout onto a day (or Enter assigned it), and the families tab's "שיבוץ" dropped the picked athletes; now both open the one assign flow at עריכה with the picked athletes and day | `board-select.spec.ts` side panel |
+| 2026-10-31 | "שיבוץ אימון" on the athletes list, the workouts list and the Library opened a separate schedule dialog (other steps, other words, "תזמון"); now each opens the one assign flow and its "חזרה" returns to where it was opened | `assign-entries.spec.ts` athletes + workouts list + Library |
 | 2026-10-31 | Rule: every capability on the phone exists on the computer and the other way round | `parity.spec.ts` (warn per gap, every screen: tabs, menus, peek/board/Library drills incl. an athlete without Garmin, width-hidden columns, hover-only text, a button the other side shows only as text: "סטטוס" was a payments column header on the computer) |
 | 2026-10-31 | Phone board ⋯ had no "התכנית מוכנה"; desktop row menu had no סטטוס / תזמון / שליחת תזכורת (P1, P2, P3, P15) | `parity.spec.ts` parity fixes stay P1/P2/P3/P15 |
 | 2026-10-31 | Phone athletes: no "בחירת כל הספורטאים המוצגים", its own four sorts; desktop sorted only by column headers (P16, P17) | `parity.spec.ts` parity fixes stay P16/P17 + `coachGlass.test.ts` |
@@ -50,3 +59,8 @@ Add a row here with the test that would have caught it.
 | 2026-10-31 | Compare rep paces and goal A/B/C meaning only on hover (P26) | `parity.spec.ts` hover-only check + `workout-comparison-source.test.ts` |
 | 2026-10-31 | System management: "רק את/ה רואה את זה" hidden on the phone (P25) | manual: the owner screen has no QA seed |
 | 2026-10-31 | Phone Groups tab had "קבוצה חדשה" only after the list loaded (desktop: top bar) | `parity.spec.ts` coach-athletes tabs |
+| 2026-10-31 | Assign flow structure strip + step-3 card line read "4:33 דק'/ק"מ/ק"מ" (per-km unit twice) | `structure-strip-render.test.ts` + `flows.spec.ts` library draft |
+| 2026-10-31 | Assign flow on the phone: a workout picked low in the list opened עריכה scrolled to the middle of the editor | `assign-entries.spec.ts` picked low opens at top |
+| 2026-10-31 | Board card "עריכה" named an unchanged workout by another code than the card ("TMPO·3×(2K@T+2m)·~12.5KM" vs "THR · 3×(2K@T/2m)") | `card-actions.spec.ts` card edit code + `assign-flow-edit-cell.test.ts` |
+| 2026-10-31 | Phone assign stepper: "ספורטאים" did not fit its step (cut under the "4 תאריך" pill at 360px) | `assign-entries.spec.ts` stepper fits at 320–390px |
+| 2026-10-31 | Desktop "עריכת אימון" opened with the warm-up tip ("חימום 20m · 5:57/ק"מ") over the scope line: the dialog focused the strip's first chapter | `card-actions.spec.ts` card edit, no tip on opening |

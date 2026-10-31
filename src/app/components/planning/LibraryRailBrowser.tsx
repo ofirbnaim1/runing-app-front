@@ -1,24 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
-import { ChevronRight, Plus, Search, X } from 'lucide-react';
+import { ChevronRight, Plus, Search } from 'lucide-react';
 import type { WorkoutStep, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n';
-import { BlockBuilder } from './BlockBuilder';
-import { CoachTipsPanel } from './CoachTips';
-import { buildRail, narrowRail, orderGroupRows, repChoices, searchRail, type BaseRow, type RailGroup, type RailRow, type RailType, type SavedRow } from './library-rail-model';
-import { StepsStructureBar } from './WorkoutStructureBar';
-import { blocksCode, blocksToSteps, defaultBlocks, stepsToBlocks, type WorkoutBlock } from './workout-blocks';
+import { buildRail, narrowRail, orderGroupRows, repChoices, searchRail, type BaseRow, type RailGroup, type RailRow, type RailType } from './library-rail-model';
+import { blocksToSteps, defaultBlocks, stepsToBlocks } from './workout-blocks';
 import type { OfferedWorkoutType } from './workout-code';
-import { describeWorkout } from './workout-description';
 import { estimateWorkoutForAthlete, type AthletePaceContext } from '../coach-board/athlete-estimate';
 import { levelLabel, workoutLevel, type ProposalLevel } from '../coach-board/week-proposal';
-import { readLibraryDraft, writeLibraryDraft } from './library-draft';
 
-// The library as a type rail (approved sketch, 2026-10-27). Desktop: rail · grouped list · builder, the rail and the
-// list fold away. Phone: a side rail beside the list, a row opens the builder full screen. A changed library workout
-// is saved as a new one (filed by its main block) only when the coach assigns it; the one it started from stays.
-
-/** A saved workout or a fresh one, as the page stores it. */
-export type RailDraft = { workoutType: OfferedWorkoutType; code: string; notes: string; steps: WorkoutStep[] };
+// The library as a type rail (approved sketch, 2026-10-27), the one way to choose a workout: the Library screen and
+// step 1 of the assign flow (2026-10-31). Desktop: rail · grouped list in columns, the rail folds away. Phone: a side
+// rail beside the list. A row (or "New workout") is picked; it opens in the flow's "עריכה" step, never here.
 
 type Props = {
   templates: ReadonlyArray<WorkoutTemplate>;
@@ -26,26 +18,23 @@ type Props = {
   phone: boolean;
   /** The club's reference paces: sizes each workout's main part for its level tag. */
   pace: AthletePaceContext;
-  /** Creates the workout (`templateId` null) or updates the one saved earlier from the same start. */
-  onSave: (draft: RailDraft, templateId: string | null) => Promise<WorkoutTemplate | null>;
-  onAssign: (template: WorkoutTemplate) => void;
-  /** An easy or recovery shape, unchanged: placed on the board, never saved. */
-  onAssignCell: (cellKey: string) => void;
-  /** The full editor (name, description, notes). */
-  onEdit: (template: WorkoutTemplate) => void;
-  /** A changed or new workout, unsaved: the full editor opens with it and nothing is stored until it is saved there. */
-  onEditDraft: (draft: RailDraft) => void;
+  /** A row or "New workout" was tapped. */
+  onPick: (source: RailSource) => void;
+  /** The row of the workout already chosen (the flow's step 1), lit; its type opens first. */
+  pickedKey?: string;
+  /** "Rebuild" on a workout that does not build in blocks: the full editor. */
+  onEdit?: (template: WorkoutTemplate) => void;
   /** Buttons beside the title (refresh, guide). */
   actions?: ReactNode;
   /** Phone: the search text from the screen's toolbar (the search and + buttons sit beside the tabs there). */
   query?: string;
   /** Phone: filled with "start a new workout", for the toolbar's + button. */
   newRef?: MutableRefObject<(() => void) | null>;
-  /** The coach: the open workout (and its unsaved changes) is kept for them when they leave the screen. */
-  draftOwner?: string;
 };
 
-type Source = { key: string; type: OfferedWorkoutType; title: string; steps: WorkoutStep[]; notes: string; template: WorkoutTemplate | null; base: BaseRow | null; blank: boolean };
+/** What a pick carries: a saved workout, a catalog shape (`base`) or a blank one of the type. */
+export type RailSource = { key: string; type: OfferedWorkoutType; title: string; steps: WorkoutStep[]; notes: string; template: WorkoutTemplate | null; base: BaseRow | null; blank: boolean };
+type Source = RailSource;
 
 const TYPE_ICONS: Partial<Record<OfferedWorkoutType, string>> & { default: string } = {
   intervals: 'M3 17V9M7 17V5M11 17V9M15 17V5M19 17V9',
@@ -96,7 +85,13 @@ const blankSource = (railType: RailType<WorkoutTemplate> | undefined): Source =>
   return { key: `new:${type}`, type, title: t('New workout'), steps, notes: '', template: null, base: null, blank: true };
 };
 
-export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, onAssign, onAssignCell, onEdit, onEditDraft, actions, query: outerQuery, newRef, draftOwner = '' }: Props) {
+/** "New workout" of a type, for a link that carries only the type (`new=intervals`). */
+export function blankRailSource(templates: ReadonlyArray<WorkoutTemplate>, folders: ReadonlyArray<WorkoutTemplateFolder>, type: string): Source {
+  const rail = buildRail(templates as WorkoutTemplate[], folders);
+  return blankSource(rail.find((one) => one.type === type) ?? rail.find((one) => one.type === 'intervals'));
+}
+
+export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pickedKey = '', onEdit, actions, query: outerQuery, newRef }: Props) {
   const rail = useMemo(() => buildRail(templates as WorkoutTemplate[], folders), [templates, folders]);
   const [type, setType] = useState<OfferedWorkoutType>('intervals');
   const railType = rail.find((one) => one.type === type) ?? rail[0];
@@ -105,18 +100,17 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
   const [pick, setPick] = useState<{ rep?: string; group?: string }>({});
   const [level, setLevel] = useState<ProposalLevel | null>(null);
   const [railFolded, setRailFolded] = useState(false);
-  const [listFolded, setListFolded] = useState(false);
-  const [source, setSource] = useState<Source | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [blocks, setBlocks] = useState<WorkoutBlock[] | null>(null);
-  // The code the blocks had when opened: only a change from it is a change (a stored code may be spelled differently).
-  const [startCode, setStartCode] = useState('');
-  const [busy, setBusy] = useState(false);
-  // The workout saved from each start, so further changes update it instead of adding another.
-  const autoIds = useRef(new Map<string, string>());
-  const saveChain = useRef<Promise<WorkoutTemplate | null>>(Promise.resolve(null));
-  // The workout open when the coach left (the assign flow, another tab, back) opens again with its changes.
-  const restore = useRef(readLibraryDraft(draftOwner).rail ?? null);
+  // The chosen workout's type opens first, once its row is there (saved rows wait for the workouts to load).
+  const shownPicked = useRef('');
+  useEffect(() => {
+    if (!pickedKey || shownPicked.current === pickedKey) return;
+    const pickedType = pickedKey.startsWith('new:')
+      ? pickedKey.slice(4)
+      : rail.flatMap((one) => one.groups.flatMap((group) => [...group.saved, ...group.bases])).find((row) => row.key === pickedKey)?.cls.type;
+    if (!pickedType || !rail.some((one) => one.type === pickedType)) return;
+    shownPicked.current = pickedKey;
+    setType(pickedType as OfferedWorkoutType);
+  }, [pickedKey, rail]);
 
   // Each row's level (quality types only), worked out from its main part like the week proposal does.
   const levels = useMemo(() => {
@@ -151,101 +145,7 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
   }, [railType, pace]);
   const ordered = (group: RailGroup<WorkoutTemplate>) => orderGroupRows<RailRow<WorkoutTemplate>>(
     [...group.saved, ...group.bases], (row) => levels.get(row.key), (row) => kms.get(row.key) ?? 0);
-  const codes = useMemo(() => new Map(templates.map((one) => [one.code ?? '', one])), [templates]);
-
-  const open = (next: Source) => {
-    setSource(next);
-    const opened = stepsToBlocks(next.steps);
-    setBlocks(opened);
-    setStartCode(opened && !next.blank ? blocksCode(next.type, opened) : '');
-    if (phone) setSheetOpen(true);
-  };
-
-  // The first workout of the type is open on desktop.
-  useEffect(() => {
-    if (phone || !railType) return;
-    if (source && source.type === railType.type) return;
-    const first = railType.groups.flatMap((group) => [...group.saved, ...group.bases])[0];
-    if (first) open(sourceOfRow(first));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [railType?.type, phone]);
-
-  // After the first-open above, so the kept workout wins; saved rows wait for the workouts to load.
-  useEffect(() => {
-    const draft = restore.current;
-    if (!draft) return;
-    const row = rail.flatMap((one) => one.groups.flatMap((group) => [...group.saved, ...group.bases])).find((one) => one.key === draft.key);
-    const fresh = draft.key.startsWith('new:') ? blankSource(rail.find((one) => one.type === draft.type)) : null;
-    if (!row && !fresh) {
-      // Only a saved row can still be loading; anything else is gone (renamed, deleted).
-      if (templates.length > 0 || !draft.key.startsWith('t:')) restore.current = null;
-      return;
-    }
-    restore.current = null;
-    setType(row ? row.cls.type : draft.type);
-    open(row ? sourceOfRow(row) : fresh as Source);
-    if (draft.blocks) setBlocks(draft.blocks);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rail, templates.length]);
-
-  const steps = blocks ? blocksToSteps(blocks) : source?.steps ?? [];
-  const liveCode = source ? (blocks ? blocksCode(source.type, blocks) : source.title) : '';
-  const changed = Boolean(source && blocks && liveCode !== startCode);
-  const code = source && !changed && !source.blank ? source.title : liveCode;
-
-  // Kept until the coach closes it (phone) or opens another; "Assign" keeps the saved one open for "Change workout".
-  useEffect(() => {
-    if (restore.current) return;
-    writeLibraryDraft(draftOwner, { rail: source && (!phone || sheetOpen) ? { key: source.key, type: source.type, blocks: changed ? blocks : null } : null });
-  }, [draftOwner, source, blocks, changed, phone, sheetOpen]);
-
-  const save = (): Promise<WorkoutTemplate | null> => {
-    if (!source || !blocks) return Promise.resolve(source?.template ?? null);
-    const draft: RailDraft = { workoutType: source.type, code, notes: source.notes, steps: blocksToSteps(blocks) };
-    const key = source.key;
-    const run = async () => {
-      const known = autoIds.current.get(key) ?? null;
-      const same = codes.get(code);
-      if (same && same.templateId !== known) return same;
-      const saved = await onSave(draft, known);
-      if (saved) autoIds.current.set(key, saved.templateId);
-      return saved;
-    };
-    saveChain.current = saveChain.current.then(run, run);
-    return saveChain.current;
-  };
-
-  const assign = async () => {
-    if (!source) return;
-    if (!changed && source.template) { onAssign(source.template); return; }
-    if (!changed && source.base?.form.boardOnly) { onAssignCell(source.base.cell.key); return; }
-    setBusy(true);
-    try {
-      const saved = await save();
-      if (!saved) return;
-      writeLibraryDraft(draftOwner, { rail: { key: `t:${saved.templateId}`, type: source.type, blocks: null } });
-      onAssign(saved);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const edit = () => {
-    if (!source) return;
-    if (!changed && source.template) { onEdit(source.template); return; }
-    // Saved earlier by "Assign": edit that one. Otherwise nothing goes to the Library before "Assign".
-    const known = autoIds.current.get(source.key);
-    const saved = known ? templates.find((one) => one.templateId === known) : undefined;
-    if (saved) { onEdit(saved); return; }
-    if (!blocks) return;
-    onEditDraft({ workoutType: source.type, code, notes: source.notes, steps: blocksToSteps(blocks) });
-  };
-
-  const startNew = () => {
-    const next = blankSource(railType);
-    open(next);
-    if (!phone) { setRailFolded(true); setListFolded(true); }
-  };
+  const startNew = () => onPick(blankSource(railType));
   if (newRef) newRef.current = startNew;
 
   const pickType = (next: OfferedWorkoutType) => {
@@ -275,16 +175,14 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
   );
 
   const rowButton = (row: RailRow<WorkoutTemplate>) => {
-    const active = source?.key === row.key;
-    const fresh = row.kind === 'saved' && [...autoIds.current.values()].includes(row.template.templateId);
+    const active = pickedKey === row.key;
     return (
       <li key={row.key}>
-        <button type="button" className="g-rl-row" aria-current={active || undefined} onClick={() => open(sourceOfRow(row))} data-testid="lr-row">
+        <button type="button" className="g-rl-row" aria-current={active || undefined} onClick={() => onPick(sourceOfRow(row))} data-testid="lr-row">
           <span className="g-rl-row-code" dir="ltr">{row.kind === 'saved' ? row.code : row.cell.code}</span>
-          {row.kind === 'base' || fresh ? (
+          {row.kind === 'base' ? (
             <span className="g-rl-row-sub">
-              {row.kind === 'base' ? <span>{t('Build from {title}', { title: row.title })}</span>
-                : fresh ? <span className="g-rl-badge is-fresh">{t('Saved just now')}</span> : null}
+              {row.kind === 'base' ? <span>{t('Build from {title}', { title: row.title })}</span> : null}
             </span>
           ) : null}
         </button>
@@ -328,7 +226,7 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
             {railType.old.map((template) => (
               <li key={template.templateId} className="g-rl-old">
                 <span className="g-rl-row-code" dir="ltr">{template.code || template.name}</span>
-                <button type="button" className="g-btn g-btn-sm" onClick={() => onEdit(template)}>{t('Rebuild')}</button>
+                {onEdit ? <button type="button" className="g-btn g-btn-sm" onClick={() => onEdit(template)}>{t('Rebuild')}</button> : null}
               </li>
             ))}
           </ul>
@@ -370,41 +268,6 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
     </div>
   ) : null;
 
-  const about = source ? ((source.template?.description ?? '').trim() || (blocks ? describeWorkout(source.type, blocks) : '')) : '';
-  const pane = source ? (
-    <div className="g-rl-pane" data-testid="lr-pane">
-      <StepsStructureBar steps={steps} height={30} />
-      {blocks ? (
-        <BlockBuilder blocks={blocks} onChange={setBlocks} code={code} />
-      ) : (
-        <div className="g-bb-note g-bb-old">
-          <span className="g-badge g-badge-partial">{t('Old structure')}</span>
-          <span className="min-w-0 flex-1">{t('Kept as it is. It keeps working; to change the steps, rebuild it in blocks.')}</span>
-        </div>
-      )}
-      {/* What the athlete reads (or the builder's suggestion when it is empty), the coach's notes and the professional tips. */}
-      {about || source.notes ? (
-        <dl className="g-rl-about" data-testid="lr-about">
-          {about ? <div><dt>{t('About this workout')}</dt><dd>{about}</dd></div> : null}
-          {source.notes ? <div><dt>{t('Coach notes')}</dt><dd>{source.notes}</dd></div> : null}
-        </dl>
-      ) : null}
-      <CoachTipsPanel tips={source.template?.coachTips} />
-      {/* Pinned to the bottom: the live code (no Hebrew line under it) and the actions. */}
-      <div className="g-rl-foot" data-testid="lr-foot">
-        <div className="g-rl-pane-head">
-          <h2 className="g-rl-code" dir="ltr" data-testid="lr-code">{source.blank && !blocks ? source.title : code}</h2>
-        </div>
-        <div className="g-rl-actions">
-          <button type="button" className="g-btn g-btn-accent" onClick={() => void assign()} disabled={busy} data-testid="lr-assign">{t('Assign')}</button>
-          <button type="button" className="g-btn" onClick={edit} disabled={busy} data-testid="lr-edit">{t('Edit')}</button>
-        </div>
-      </div>
-    </div>
-  ) : (
-    <p className="g-small g-muted m-0 p-6">{t('Pick a workout from the list.')}</p>
-  );
-
   // Rep length (intervals) or group (the other types): the same chips on the phone and in the computer's list.
   const chipRow = chips.length > 1 ? (
     <div className="g-rl-chips" role="group" aria-label={railType?.type === 'intervals' ? t('Distance or time') : t('Group')} data-testid="lr-chips">
@@ -421,34 +284,26 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
         </div>
         <div className="g-rl-phone-main">
           {actions}
+          {outerQuery === undefined ? searchBox : null}
           {chipRow}
           {levelChips}
           {groupList(groups)}
         </div>
-        {sheetOpen && source ? (
-          <div className="g-rl-sheet" role="dialog" aria-modal="true" aria-label={code}>
-            <div className="g-rl-sheet-top">
-              <button type="button" className="g-icon-btn" aria-label={t('Close')} onClick={() => setSheetOpen(false)}><X aria-hidden="true" /></button>
-            </div>
-            <div className="g-rl-sheet-body">{pane}</div>
-          </div>
-        ) : null}
       </div>
     );
   }
 
   return (
-    <div className="g-rl g-rl-desk" data-rail-folded={railFolded || undefined} data-list-folded={listFolded || undefined}>
+    <div className="g-rl g-rl-desk" data-rail-folded={railFolded || undefined}>
       <aside className="g-rl-col g-rl-col-rail">{railNav}</aside>
-      <section className="g-rl-col g-rl-col-list" aria-label={railType?.label} data-folded={listFolded || undefined} {...(listFolded ? { inert: '' } : {})}>
+      <section className="g-rl-col g-rl-col-list" aria-label={railType?.label}>
+        {actions}
         {searchBox}
         {chipRow}
         {levelChips}
         {groupList(groups)}
       </section>
-      <section className="g-rl-col g-rl-col-pane">{actions}{pane}</section>
       <FoldArrow className="g-rl-fold-rail" open={!railFolded} label={railFolded ? t('Open the rail') : t('Fold the rail')} onClick={() => setRailFolded(!railFolded)} />
-      <FoldArrow className="g-rl-fold-list" open={!listFolded} label={listFolded ? t('Open the list') : t('Fold the list')} onClick={() => setListFolded(!listFolded)} />
     </div>
   );
 }

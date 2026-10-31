@@ -19,7 +19,7 @@ const GLOSSARY_SCREENS = [
   'src/app/screens/GarminError.tsx',
   'src/app/screens/Login.tsx',
   'src/app/navigation/primaryNavigation.ts',
-  'src/app/components/planning/ScheduleWorkoutDialog.tsx',
+  'src/app/components/coach-board/AssignFlow.tsx',
   'src/app/components/planning/BasicWorkoutStepEditor.tsx',
   'src/app/components/planning/assignment-row-link.ts',
   'src/app/components/planning/workout-preview.ts',

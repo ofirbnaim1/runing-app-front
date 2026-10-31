@@ -96,9 +96,6 @@ test('the screens wire the chip, the customized badge and the edit action', () =
   // Editing is a coach action: the athlete never gets the button.
   assert.match(details, /const canEdit = !isAthlete && canEditAssignmentContent\(workout\)/);
 
-  const dialog = read('src/app/components/planning/ScheduleWorkoutDialog.tsx');
-  assert.match(dialog, /<WorkoutCodeChip code=\{source\.code\} \/>/);
-
   const library = read('src/app/screens/PlanningTemplates.tsx');
   const card = read('src/app/components/planning/LibraryWorkoutCard.tsx');
   assert.match(card, /const code = liveWorkoutCode\(template\);/);

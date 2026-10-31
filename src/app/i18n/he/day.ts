@@ -29,7 +29,7 @@ export const dayHe: Dictionary = {
   'No athletes match this filter': 'אין ספורטאים שמתאימים לסינון הזה',
   'Show everyone': 'הצגת כולם',
   'No athletes in the club yet': 'עדיין אין ספורטאים במועדון',
-  'Add athletes and schedule workouts to see their day here.': 'צריך להוסיף ספורטאים ולתזמן אימונים כדי לראות כאן את היום שלהם.',
+  'Add athletes and schedule workouts to see their day here.': 'צריך להוסיף ספורטאים ולשבץ אימונים כדי לראות כאן את היום שלהם.',
 
   // Headline
   'No athletes in the club yet.': 'עדיין אין ספורטאים במועדון.',
@@ -77,7 +77,7 @@ export const dayHe: Dictionary = {
   // Hub teaser
   'Workouts today': 'אימוני היום',
   'All workouts today': 'לכל אימוני היום',
-  'No workouts scheduled for today.': 'אין אימונים מתוזמנים להיום.',
+  'No workouts scheduled for today.': 'אין אימונים משובצים להיום.',
   'Not seen': 'לא נצפה',
   'No personal bests recorded yet.': 'עדיין לא הוזנו שיאים אישיים.',
 };

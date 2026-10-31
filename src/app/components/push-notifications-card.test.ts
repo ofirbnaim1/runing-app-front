@@ -28,7 +28,7 @@ test('the notifications card renders each support state with the right controls'
     const on = render('enabled');
     assert.match(on, /שליחת התראת בדיקה/);
     assert.match(on, /כיבוי במכשיר הזה/);
-    assert.match(on, /כשספורטאי מסיים אימון מתוזמן/);
+    assert.match(on, /כשספורטאי מסיים אימון משובץ/);
     assert.match(on, /דו״ח ערב יומי/);
     assert.match(on, /name="workoutCompleted"/);
     assert.match(on, /name="eveningReport"/);

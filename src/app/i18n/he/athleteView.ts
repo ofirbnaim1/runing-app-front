@@ -24,7 +24,7 @@ export const athleteViewHe: Dictionary = {
   'The weekly history is not available yet.': 'היסטוריית השבועות עדיין לא זמינה.',
   'No planned or completed kilometres in the last 12 weeks.': 'אין קילומטרים מתוכננים או שבוצעו ב־12 השבועות האחרונים.',
   'Planned and done kilometres per week: {description}': 'קילומטרים מתוכננים ושבוצעו לפי שבוע: {description}',
-  'Schedule a workout on {day}': 'תזמון אימון ביום {day}',
+  'Schedule a workout on {day}': 'שיבוץ אימון ביום {day}',
   'Previous weeks': 'שבועות קודמים',
   'Search by workout name': 'חיפוש לפי שם אימון',
   'Account switching': 'החלפת חשבונות',

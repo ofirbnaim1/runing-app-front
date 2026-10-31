@@ -2989,11 +2989,17 @@ input[type='date'] {
     justify-content: space-between; gap: 2px; padding: 4px; border-radius: 999px;
     border: 1px solid var(--g-hair-soft, var(--g-hair)); background: var(--g-tile-bg);
   }
-  .g-af-shell.is-phone .g-af-step { flex: 1; justify-content: center; }
+  /* Each step as wide as its name ("ספורטאים" is the longest), the room left shared; under 360px only the current
+     step keeps its name, the others their number or ✓. */
+  .g-af-shell.is-phone .g-af-step { flex: 1 1 auto; justify-content: center; }
   .g-af-shell.is-phone .g-af-step-sep { display: none; }
-  .g-af-shell.is-phone .g-af-step button { flex: 1; justify-content: center; gap: 6px; padding: 6px 8px; }
+  .g-af-shell.is-phone .g-af-step button { flex: 1; justify-content: center; gap: 4px; padding: 6px; }
+  .g-af-shell.is-phone .g-af-step-text b { font-size: 13px; }
   .g-af-shell.is-phone .g-af-step-dot { width: 22px; height: 22px; font-size: 12px; }
   .g-af-shell.is-phone .g-af-step.is-current .g-af-step-dot { box-shadow: 0 0 0 3px rgba(227, 160, 255, 0.18); }
+  @media (max-width: 359px) {
+    .g-af-shell.is-phone .g-af-step:not(.is-current) .g-af-step-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  }
   .g-af-shell.is-phone .g-af-body { padding: 4px 16px 0; overflow: visible; }
   .g-af-shell.is-phone .g-af-footer {
     position: sticky; z-index: 20; bottom: calc(var(--g-dock-bottom) + var(--g-dock-item) + 2 * var(--g-dock-pad));
@@ -3032,7 +3038,6 @@ input[type='date'] {
   .g-af-pfooter { flex-direction: column; align-items: stretch; }
   .g-af-pfooter-actions { display: flex; gap: 10px; }
   .g-af-pfooter-actions .g-btn { flex: 1; justify-content: center; }
-  .g-af-ppending { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; border-radius: 999px; background: rgba(227, 160, 255, 0.12); color: var(--g-accent, #e3a0ff); font-size: 13px; font-weight: 600; }
   .g-af-pmove { display: flex; flex-direction: column; gap: 14px; padding-bottom: 8px; }
   .g-af-pmove-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
   .g-af-pmove-day {
@@ -3184,7 +3189,6 @@ input[type='date'] {
   .g-af-table td { padding: 10px 12px; border-bottom: 1px solid var(--g-hair); vertical-align: middle; color: var(--g-text-2); }
   .g-af-table tbody tr:hover td { background: rgba(255, 255, 255, 0.02); }
   .g-af-table tr.is-off td { opacity: 0.5; }
-  .g-af-table tr.is-editing td { background: rgba(227, 160, 255, 0.05); }
   .g-af-table .g-af-check { width: 40px; text-align: center; }
   .g-af-table input[type="checkbox"], .g-pr-roster input[type="checkbox"], .g-gb-athlete input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--g-accent-strong); cursor: pointer; }
   .g-af-table .g-af-athlete { min-width: 220px; color: var(--g-text); }
@@ -3192,7 +3196,8 @@ input[type='date'] {
   .g-af-athlete-meta { display: flex; gap: 10px; margin-top: 3px; font-size: 12px; color: var(--g-muted); font-variant-numeric: tabular-nums; }
   .g-af-preview { color: var(--g-accent); }
   .g-af-nopace { color: var(--g-warning); }
-  .g-af-adjusted { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: rgba(227, 160, 255, 0.14); color: var(--g-accent); font-size: 12px; font-weight: 700; }
+  .g-af-edited { display: inline-flex; align-items: center; min-height: 20px; padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(247, 209, 132, 0.4); color: #f7d184; font-size: 12px; font-weight: 600; }
+.g-af-source { display: inline-flex; align-items: center; min-height: 20px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--g-hair-strong); color: var(--g-text-2); font-size: 12px; font-weight: 600; }
   .g-af-warn-chip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 999px; background: rgba(255, 170, 90, 0.14); color: #ffb36b; font-size: 12px; font-weight: 700; }
   .g-af-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .g-af-num .g-af-top { display: block; color: var(--g-text); font-weight: 600; }
@@ -3201,10 +3206,6 @@ input[type='date'] {
   .g-af-num.is-main .g-af-top { color: #f7d184; }
   .g-af-table .g-af-group-row td { background: rgba(255, 255, 255, 0.025); color: var(--g-text); font-weight: 700; font-size: 12px; padding-top: 8px; padding-bottom: 8px; }
   .g-af-edit-cell { width: 44px; text-align: center; }
-  .g-af-edit-btn { width: 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: var(--g-muted); border: 1px solid transparent; }
-  .g-af-edit-btn:hover { color: var(--g-text); border-color: var(--g-hair); }
-  .g-af-edit-btn.is-on { color: var(--g-accent); background: rgba(227, 160, 255, 0.12); border-color: rgba(227, 160, 255, 0.35); }
-  .g-af-table .g-af-editor-row > td { padding: 0 12px 12px; background: rgba(227, 160, 255, 0.05); }
   /* step 2 on the phone: one milky card per athlete */
   .g-af-cards { display: flex; flex-direction: column; gap: 14px; }
   .g-af-card-group { display: flex; flex-direction: column; gap: 10px; }
@@ -3216,13 +3217,25 @@ input[type='date'] {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); transition: opacity 0.15s;
   }
   .g-af-card.is-off { opacity: 0.55; }
-  .g-af-card.is-editing { border-color: rgba(227, 160, 255, 0.35); }
+  /* Step 3: the checkbox only checks; the rest of the card opens the athlete's paces, "עריכה רק ל…" inside. */
+  .g-af-review-hint { margin: 0; font-size: 13px; line-height: 1.5; color: var(--g-text-2); }
+  .g-af-card-hit { all: unset; box-sizing: border-box; flex: 1; min-width: 0; display: grid; gap: 4px; cursor: pointer; border-radius: 10px; text-align: start; }
+  .g-af-card-hit:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 4px; }
+  .g-af-card-top { display: flex; align-items: flex-start; gap: 8px; }
+  .g-af-card-name-row { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .g-af-card-name-row .g-af-warn-chip { height: auto; min-height: 22px; padding: 2px 8px; white-space: normal; }
+  .g-af-card-chev { flex: none; margin-top: 3px; color: var(--g-muted); transition: transform 0.2s; }
+  .g-af-card-hit[aria-expanded="true"] .g-af-card-chev { transform: rotate(180deg); color: var(--g-accent); }
+  .g-af-card-line { font-size: 13px; color: var(--g-text-2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .g-af-card.is-peek { border-color: rgba(227, 160, 255, 0.32); }
+  .g-af-peek { display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid var(--g-hair); }
+  .g-af-peek-title { font-size: 13px; font-weight: 700; color: var(--g-text); }
   .g-af-card-head { display: flex; align-items: flex-start; gap: 10px; }
   .g-af-card-head .g-af-card-check { margin-top: 2px; }
   .g-af-card-who { min-width: 0; flex: 1; }
   .g-af-card-name { display: block; font-size: 16px; font-weight: 700; color: var(--g-text); line-height: 1.3; overflow-wrap: anywhere; }
   .g-af-card-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .g-af-card-chips .g-af-warn-chip, .g-af-card-chips .g-af-adjusted { height: auto; min-height: 22px; padding: 2px 8px; white-space: normal; }
+  .g-af-card-chips .g-af-warn-chip { height: auto; min-height: 22px; padding: 2px 8px; white-space: normal; }
   .g-af-card-parts { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
   .g-af-card-parts thead th { font-size: 12px; font-weight: 700; color: var(--g-muted); text-align: start; padding: 0 8px 4px; }
   .g-af-card-parts th[scope="row"] { text-align: start; font-weight: 600; color: var(--g-text-2); padding: 7px 8px; width: 46%; }
@@ -3235,21 +3248,15 @@ input[type='date'] {
   .g-af-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .g-af-card-total { font-size: 13px; color: var(--g-text-2); font-variant-numeric: tabular-nums; }
   .g-af-card-total b { color: var(--g-text); }
-  .g-af-card-edit {
-    display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px;
-    border: 1px solid var(--g-hair); background: var(--g-tile-bg); color: var(--g-text-2); font-size: 13px; font-weight: 600;
-  }
-  .g-af-card-edit.is-on { color: var(--g-accent); background: rgba(227, 160, 255, 0.12); border-color: rgba(227, 160, 255, 0.35); }
-  .g-af-card-editor .g-af-editor { padding: 12px; }
   .g-af-shell.is-phone .g-af-review-head { padding: 12px; }
   .g-af-shell.is-phone .g-af-quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
   .g-af-shell.is-phone .g-af-quick .g-af-pill { flex: none; }
   .g-af-shell.is-phone .g-af-review .g-af-footer > span { display: none; }
   .g-af-shell.is-phone .g-af-review .g-af-footer .g-btn-accent { flex: 1; justify-content: center; }
-  /* Desktop takes the phone layout: athlete cards three to a row (an open "התאמה" spans the row), the continue bar
+  /* Desktop takes the phone layout: athlete cards three to a row (an open card grows alone), the continue bar
      sticks to the bottom of the scrolling body, and the date step is the phone's day board with the whole week open, centred. */
   .g-af-shell.is-desk .g-af-card-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
-  .g-af-shell.is-desk .g-af-card-group-head, .g-af-shell.is-desk .g-af-card.is-editing { grid-column: 1 / -1; }
+  .g-af-shell.is-desk .g-af-card-group-head { grid-column: 1 / -1; }
   .g-af-shell.is-desk .g-af-footer { position: sticky; bottom: 0; z-index: 20; margin-top: auto; }
   .g-af-shell.is-desk .g-af-pdate { width: 100%; max-width: 1120px; margin-inline: auto; flex: 1; }
   .g-af-shell.is-desk .g-af-pdate .g-af-footer { margin: 4px 0 12px; border: 1px solid var(--g-hair); border-radius: var(--g-r-md); }
@@ -3589,3 +3596,76 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-ring-bg { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 2.6; }
 .g-ring-fg { fill: none; stroke: var(--g-accent); stroke-width: 2.6; stroke-linecap: round; }
 .g-mband-ring b { color: var(--g-text); font-weight: 700; }
+
+/* The one assign flow (approved sketch, 2026-10-31): step 1 is the Library rail, step 2 the editor with the one-row
+   structure strip, step 3 the athletes, step 4 the day. One footer: "חזרה" and the step's main button. */
+@layer components {
+  .g-af-body > .g-rl-desk { flex: 1; height: auto; min-height: 420px; }
+  .g-af-pick-for { margin: 0 0 12px; }
+  .g-af-shell .g-af-flow-footer > .g-btn-accent { margin-inline-start: auto; }
+  .g-af-shell.is-desk .g-af-flow-footer { position: sticky; bottom: 0; z-index: 20; margin-top: auto; }
+  .g-af-shell.is-phone .g-af-flow-footer { flex-wrap: nowrap; }
+  .g-af-shell.is-phone .g-af-flow-footer > .g-btn-accent { flex: 1; justify-content: center; }
+  .g-af-head-close { margin-inline-start: auto; }
+  .g-af-shell.is-phone .g-af-title { justify-content: space-between; }
+  .g-af-step-text small.is-on { color: var(--g-text-2); }
+
+  /* Step 2: the editor */
+  .g-af-edit { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 1040px; margin-inline: auto; padding-bottom: 16px; }
+  .g-af-edit-head { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--g-r-md); border: 1px solid var(--g-hair); background: var(--g-card-bg); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+  .g-af-edit-top { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; min-width: 0; }
+  .g-af-scope {
+    display: inline-flex; align-items: center; min-height: 26px; padding: 2px 10px; border-radius: 999px;
+    border: 1px solid rgba(227, 160, 255, 0.35); background: rgba(227, 160, 255, 0.12); color: var(--g-accent); font-size: 12.5px; font-weight: 600;
+  }
+  .g-af-edit-code { margin: 0; font-size: 17px; font-weight: 700; color: var(--g-text); overflow-wrap: anywhere; min-width: 0; }
+  .g-af-edit-meta { font-size: 13px; color: var(--g-muted); }
+  .g-af-edit-notes { display: flex; flex-direction: column; gap: 6px; }
+  .g-af-edit-notes > span { font-size: 12px; font-weight: 700; color: var(--g-muted); }
+  .g-af-edit .g-bb-note { margin: 0; }
+  /* The one editor as a layer: full screen on the phone, nothing in the header (the footer's ביטול / שמירה). */
+  .g-sheet.g-edit-layer[data-sheet="sheet"] { height: 100dvh; max-height: none !important; border-radius: 0 !important; padding-top: calc(env(safe-area-inset-top, 0px) + 16px) !important; }
+  .g-sheet.g-edit-layer[data-sheet="sheet"] .g-sheet-handle { display: none; }
+  .g-edit-layer .g-af-edit { padding-bottom: 4px; }
+  .g-edit-layer-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(247, 209, 132, 0.3); background: rgba(247, 209, 132, 0.08); color: var(--g-text); font-size: 13px; line-height: 1.5; }
+  /* A failed save: its own line above ביטול / שמירה. */
+  .g-edit-layer-error { flex-basis: 100%; margin: 0; font-size: 13px; line-height: 1.5; color: var(--g-missed); text-align: start; }
+  /* The workout card: עריכה and שליחה ל-Garmin side by side, then the rows. */
+  .g-workout-card-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .g-workout-card-acts > .g-btn { flex: 1 1 140px; justify-content: center; gap: 8px; }
+  /* The head card shows the code: the builder's own code line would say it twice. */
+  .g-af-edit .g-bb-status { display: none; }
+
+  /* The structure on one row: grey side chapters, the main set takes the width (bar length = time, height = effort). */
+  .g-ss { display: flex; gap: 4px; min-width: 0; width: 100%; }
+  .g-ss-ch { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .g-ss-ch.is-side { flex: 0 0 max(20%, 62px); }
+  .g-ss.is-both .g-ss-ch.is-side { flex-basis: max(17%, 62px); }
+  .g-ss-ch.is-main { flex: 1; }
+  .g-ss-bars { display: flex; align-items: flex-end; gap: 2px; height: 22px; border-bottom: 1px solid var(--g-hair); }
+  .g-ss-bars > i, .g-ss-strides { position: relative; display: block; min-width: 2px; border-radius: 3px 3px 1px 1px; outline: none; cursor: default; }
+  .g-ss-easy { flex: 1; height: 9px; background: rgba(203, 196, 216, 0.30); }
+  .g-ss-rep { flex-basis: 0; background: #f5a3b1; opacity: 0.82; }
+  .g-ss-rep[data-tone="e"] { background: #9fe0bb; }
+  .g-ss-rep[data-tone="m"] { background: #a9cdf7; }
+  .g-ss-rep[data-tone="t"] { background: #f7d184; }
+  .g-ss-rep[data-tone="k"] { background: #f7bc94; }
+  .g-ss-rep[data-tone="i"] { background: #f5a3b1; }
+  .g-ss-rep[data-tone="r"] { background: #e7b8ff; }
+  .g-ss-rep[data-tone="x"] { background: #cbc4d8; }
+  .g-ss-rest { flex-basis: 0; height: 5px; background: rgba(255, 255, 255, 0.16); }
+  .g-ss-strides { flex: none; display: flex; align-items: flex-end; gap: 2px; height: 15px; padding-inline: 2px; background: none; }
+  .g-ss-strides > i { display: block; width: 3px; height: 15px; border-radius: 2px; background: #e7b8ff; opacity: 0.82; }
+  .g-ss-bars > i:hover, .g-ss-bars > i:focus-visible, .g-ss-strides:hover, .g-ss-strides:focus-visible { opacity: 1; filter: brightness(1.12); }
+  .g-ss-cap { font-size: var(--t-caption); line-height: 1.3; color: var(--g-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+  .g-ss-ch.is-main .g-ss-cap { color: var(--g-text-2); }
+  .g-ss-ch.is-main .g-ss-cap b { color: var(--g-text); font-weight: 600; }
+  .g-ss [data-tip]:hover::after, .g-ss [data-tip]:focus::after {
+    content: attr(data-tip); position: absolute; z-index: 30; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+    padding: 4px 9px; border-radius: 8px; border: 1px solid var(--g-hair-strong); background: #2a2633; color: var(--g-text);
+    font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: none; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  }
+  /* RTL: the first chapter is on the right, the last on the left; their tips open inward. */
+  .g-ss-ch.is-first [data-tip]:hover::after, .g-ss-ch.is-first [data-tip]:focus::after { left: auto; right: 0; transform: none; }
+  .g-ss-ch.is-last [data-tip]:hover::after, .g-ss-ch.is-last [data-tip]:focus::after { left: 0; transform: none; }
+}

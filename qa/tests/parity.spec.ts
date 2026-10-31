@@ -227,7 +227,7 @@ const FIXED: { gap: string; who: string; path: string; phone?: Reach; desktop?: 
     desktop: { sees: (p) => p.getByRole('button', { name: 'התכנית מוכנה' }) },
   },
   { gap: 'P2 status in the row menu', who: 'coach', path: '/planning/athletes', desktop: { steps: [rowMenu('noa')], sees: (p) => p.getByRole('menuitem', { name: /סטטוס/ }) } },
-  { gap: 'P15 schedule in the row menu', who: 'coach', path: '/planning/athletes', desktop: { steps: [rowMenu('noa')], sees: (p) => p.getByRole('menuitem', { name: 'תזמון' }) } },
+  { gap: 'P15 schedule in the row menu', who: 'coach', path: '/planning/athletes', desktop: { steps: [rowMenu('noa')], sees: (p) => p.getByRole('menuitem', { name: 'שיבוץ', exact: true }) } },
   { gap: 'P3 Garmin reminder in the row menu', who: 'coach', path: '/planning/athletes', desktop: { steps: [rowMenu('maya')], sees: (p) => p.getByRole('menuitem', { name: 'שליחת תזכורת' }) } },
   {
     gap: 'P16 one sort list', who: 'coach', path: '/planning/athletes',

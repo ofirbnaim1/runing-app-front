@@ -9,11 +9,9 @@ test('Scheduled workouts has a Board view (athletes by day) next to the week and
   assert.match(scheduled, /\{ value: 'athletes', label: tk\('Board'\) \}/);
   assert.match(scheduled, /resolveInitialView\(searchParams\.get\('view'\), isDesktop\)/);
   assert.match(scheduled, /<CoachBoard\s/);
-  // Rows follow the group filter by membership; the cell "+" opens the one schedule dialog on that athlete and day.
+  // Rows follow the group filter by membership; the cell "+" opens the assign flow itself (no schedule dialog).
   assert.match(scheduled, /filterBoardAthletes\(/);
-  assert.match(scheduled, /onScheduleCell=\{openCellSchedule\}/);
-  assert.match(scheduled, /initialAthleteId=\{cellPreset\?\.athleteId \?\?/);
-  assert.match(scheduled, /initialDate=\{cellPreset\?\.date \?\?/);
+  assert.doesNotMatch(scheduled, /onScheduleCell|cellPreset|openCellSchedule/);
   // Chips keep "Move to…" through the existing day-picker dialog.
   assert.match(scheduled, /onMoveTo=\{openRescheduleDialog\}/);
   assert.match(scheduled, /title=\{t\(GLOSSARY\.calendar\)\}/);
@@ -29,13 +27,20 @@ test('the board drags with pointer events, no drag-and-drop library', () => {
   assert.match(drag, /document\.elementFromPoint/);
   assert.match(drag, /addEventListener\('touchmove', onTouchMove, \{ passive: false \}\)/);
   assert.match(board, /data-board-cell=\{key\}/);
-  // Move: the reschedule endpoint; schedule: the Library template endpoint; Undo cancels or moves back.
+  // A drag only moves a workout to another day (the reschedule endpoint); Undo cancels or moves back.
   assert.match(board, /rescheduleAssignment\(result\.assignmentId, \{ \.\.\.owner, scheduledDate: result\.toDate \}\)/);
-  // A drop on an athlete in Library focus schedules the whole focus in one request.
-  assert.match(board, /assignWorkoutTemplate\(input\.templateId, \{\s+\.\.\.owner,\s+scheduledDate: input\.date,\s+\.\.\.\(targets\.length > 1 \? \{ athleteIds: targets \} : \{ athleteId: input\.athleteId \}\)/);
   assert.match(board, /rollbackMove\(current, result\.assignmentId, result\.fromDate\)/);
-  assert.match(board, /resolvePending\(list, pending\.assignedWorkoutId, index === 0 \? created : \[\]\)/);
   assert.match(board, /await cancelAssignment\(id, owner\)/);
+  // 2026-10-31: a Library workout reaches the board only through the assign flow; no template drag, no matrix drop,
+  // no Enter shortcut. The open card's "שיבוץ" opens the flow at עריכה with the picked athletes.
+  assert.doesNotMatch(read('src/app/components/coach-board/board-drop.ts'), /kind: 'template'|kind: 'schedule'; templateId/);
+  assert.doesNotMatch(board, /kind: 'template'|placeTemplate|scheduleBatch|dataTransfer|onBeginDrag|event\.key !== 'Enter'/);
+  assert.doesNotMatch(read('src/app/components/coach-board/LibraryBrowser.tsx'), /onBeginDrag|useTouchDragGuard|cursor-grab/);
+  assert.doesNotMatch(read('src/app/components/planning/FamilyMatrixPane.tsx'), /draggable|onDragStart/);
+  assert.match(board, /navigate\(buildAssignFlowPath\(\{ week: weekStart, templateId: template\.templateId, \.\.\.selectionTargets \}\)\)/);
+  assert.match(board, /assignCount=\{selectionTargets\.athleteIds\.length\}\s+onAssign=\{assignTemplate\}/);
+  // The families tab's "שיבוץ" keeps the picked athletes too.
+  assert.match(board, /navigate\(buildAssignFlowPath\(\{ week: weekStart, \.\.\.workout, \.\.\.selectionTargets \}\)\);/);
 });
 
 test('the board is keyboard reachable, scrolls inside itself and keeps the athlete column in view', () => {
@@ -52,54 +57,79 @@ test('the board is keyboard reachable, scrolls inside itself and keeps the athle
   assert.match(board, /\{chip\.statusLabel\}/);
 });
 
-test('Board: last week echoes in free cells and one workout for several selected cells', () => {
+test('Board: last week dashed for comparison, several selected cells open the one assign flow', () => {
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
-  // E2: a dashed echo of last week's Library workout; a click schedules it, "Like last week" schedules them all.
-  assert.match(board, /useLastWeekEchoes\(\{ clubId, weekStart, today, athleteIds: visibleIds, assignments, templateIds \}\)/);
-  // The echo chip is shared with the phone's focused day (BoardChipParts), so both schedule it the same way.
-  const parts = read('src/app/components/coach-board/BoardChipParts.tsx');
-  const phone = read('src/app/components/coach-board/MobileWeekBoard.tsx');
-  assert.match(parts, /data-testid="board-echo-chip"/);
-  assert.match(board, /<LastWeekEchoChip item=\{echoItem\}/);
-  assert.match(phone, /<LastWeekEchoChip item=\{echo\}/);
-  assert.match(board, /scheduleBatch\(groupEchoes\(shownEchoes\.values\(\)\)\)/);
-  // E1: Ctrl/⌘ or Shift-click selects, the day header takes the whole day, one picker or one drop schedules all.
+  // Last week's key and Library sessions, dashed on the same weekday; no echo chip, no "Like last week".
+  assert.match(board, /useLastWeekShadows\(\{ clubId, weekStart, athleteIds: visibleIds \}\)/);
+  assert.match(board, /<LastWeekShadows items=\{weekShadows\.get\(key\)\} \/>/);
+  assert.doesNotMatch(board, /board-echo-chip|groupEchoes|useLastWeekEchoes/);
+  assert.doesNotMatch(read('src/app/components/coach-board/MobileWeekBoard.tsx'), /LastWeekEchoChip|board-echo-chip/);
+  // E1: Ctrl/⌘ or Shift-click selects, the day header takes the whole day; "שיבוץ ל־N" opens the assign flow with them.
   assert.match(board, /onClick=\{\(event\) => selectCell\(event, key\)\}/);
   assert.match(board, /onClick=\{\(event\) => toggleColumn\(date, event\.ctrlKey \|\| event\.metaKey\)\}/);
-  // Several selected cells take their workout from the command palette (board studio 4).
-  assert.match(board, /onClick=\{\(\) => setPaletteOpen\(true\)\} data-testid="board-selection-pick"/);
-  assert.match(board, /selectedCells\.includes\(boardCellKey\(result\.athleteId, result\.date\)\)/);
-  assert.match(board, /Promise\.allSettled\(requests\.map/);
+  assert.match(board, /const selectionTargets = selectionAssignTargets\(freeTargets\);/);
+  assert.match(board, /navigate\(buildAssignFlowPath\(\{ week: weekStart, \.\.\.selectionTargets \}\)\)/);
+  assert.match(board, /onClick=\{assignSelected\} data-testid="board-selection-assign"/);
+  // No brush, no command palette, no picker sheet: one way to pick a workout.
+  assert.doesNotMatch(board, /BoardCommandPalette|WorkoutPickerSheet|DuplicateWorkoutDialog|setPaletteOpen|setBrush/);
 });
 
-test('Board studio 6: the phone picks a day, then athletes, then one workout opened with the fit lens', () => {
+test('Board studio 6: the phone picks a day, then athletes, then "שיבוץ ל־N" opens the assign flow', () => {
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
   const day = read('src/app/components/coach-board/DayFirstView.tsx');
-  const sheet = read('src/app/components/coach-board/WorkoutPickerSheet.tsx');
   const browser = read('src/app/components/coach-board/LibraryBrowser.tsx');
   // Athlete chips for the day; one that already has a workout that day cannot be picked (it would be skipped).
   assert.match(day, /data-testid="day-pick-chips"/);
   assert.match(day, /disabled=\{busy\}/);
   assert.match(day, /\{picked\.size > 0 \? pickBar : footer\}/);
-  // A new day starts a new pick; "Assign to N" opens the sheet with the targets.
+  // A new day starts a new pick; "Assign to N" opens the assign flow with the picked athletes and the day.
   assert.match(board, /onSelectedDateChange=\{\(date\) => \{ clearSelection\(\);/);
-  assert.match(board, /onClick=\{\(\) => setPicker\(\{ kind: 'targets' \}\)\} data-testid="day-pick-assign"/);
-  assert.match(board, /renderLens: \(template\) => <PlanTable table=\{planLensTable\(template, freeTargets\)\} \/>/);
-  // A tap opens the row (the lens) instead of picking; the sticky footer assigns the open workout.
+  assert.match(board, /onClick=\{assignSelected\} data-testid="day-pick-assign"/);
+  // A Library row tap opens the row (the lens) instead of picking.
   assert.match(browser, /onClick=\{\(\) => \(renderOpen \? toggleOpen\(\) : onPick\?\.\(template\)\)\}/);
-  assert.match(sheet, /footer=\{footer\}/);
-  assert.match(sheet, /data-testid="picker-assign"/);
 });
 
-test('Board: a proposed key session opens its planned paces table and the builder, not the easy-run editor', () => {
+test('Board: a proposed key session opens the one workout card with its planned paces, not the easy-run editor', () => {
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
-  const editor = read('src/app/components/coach-board/QualityPickEditor.tsx');
+  const card = read('src/app/components/coach-board/BoardWorkoutCard.tsx');
   const autofill = read('src/app/components/coach-board/useWeekAutofill.ts');
-  assert.match(board, /const pick = group\.find\(\(item\) => item\.kind === 'quality'\);\s*if \(pick\) \{\s*return \(\s*<QualityPickEditor/);
-  assert.match(board, /builder: \(\) => \{ setEditing\(null\); setPickBuilder\(/);
-  assert.match(board, /onSave=\{\(custom\) => autofill\.editQuality\(pickBuilder\.athleteId, pickBuilder\.date, \{ custom \}\)\}/);
-  assert.match(editor, /<PlanTable table=\{table\} \/>/);
-  // The builder's version is assigned for this athlete only on approve; the Library workout is not changed.
+  assert.match(board, /const proposalPick = editing \? editorGroup\(editing\)\.find\(isProposalPick\) : undefined;/);
+  assert.match(board, /if \(group\.length === 0 \|\| group\.some\(isProposalPick\)\) return null;/);
+  assert.match(board, /<Popover\.Root open=\{editing\?\.athleteId === cell\.athleteId && editing\.date === cell\.date && !proposalPick\}/);
+  assert.match(board, /onSaveEdit=\{\(custom\) => \{ if \(editing\) autofill\.editQuality\(editing\.athleteId, editing\.date, \{ custom \}\); \}\}/);
+  // 2026-10-31: the wide table spilled out of the popover / was cut in the sheet: one athlete = the cards layout.
+  const proposal = card.slice(card.indexOf('export function BoardProposalCard'));
+  assert.match(proposal, /<PlanTable table=\{planTable\} cards \/>/);
+  // The coach's version is assigned for this athlete only on approve; the Library workout is not changed.
   assert.match(autofill, /adjustments: run\.custom \? \[\{ athleteId, name: run\.custom\.name, code: run\.custom\.code, steps: run\.custom\.steps \}\] : undefined/);
-  assert.doesNotMatch(editor, /createWorkoutTemplate|updateWorkoutTemplate/);
+  assert.doesNotMatch(card, /createWorkoutTemplate|updateWorkoutTemplate/);
+});
+
+test('Board: the suggestions panel opens a key session with the same paces card (desktop side panel and phone sheet)', () => {
+  const board = read('src/app/components/coach-board/CoachBoard.tsx');
+  const panel = read('src/app/components/coach-board/SuggestionsPanel.tsx');
+  assert.equal((board.match(/onOpenPick=\{\(athleteId, date\) => setEditing\(\{ athleteId, date \}\)\}/g) ?? []).length, 2);
+  assert.match(panel, /const pick = Boolean\(onOpenPick\) && group\.some\(\(item\) => item\.kind === 'quality' && Boolean\(item\.templateId\)\);/);
+  assert.match(panel, /disabled=\{!editing && !pick\}/);
+  assert.match(panel, /onClick=\{\(\) => \(pick \? onOpenPick\?\.\(card\.athleteId, date\) : setEditDate\(/);
+});
+
+test('Board: back from a workout page returns to the open card, the same week and the coach edits', () => {
+  const board = read('src/app/components/coach-board/CoachBoard.tsx');
+  const screen = read('src/app/screens/PlanningAssignments.tsx');
+  const autofill = read('src/app/components/coach-board/useWeekAutofill.ts');
+  assert.match(board, /useState<\{ athleteId: string; date: string \} \| null>\(\(\) => parseOpenCard\(readAddressParam\(OPEN_CARD_PARAM\)\)\)/);
+  assert.match(board, /replaceAddressParam\(OPEN_CARD_PARAM, editing \?/);
+  assert.match(screen, /replaceAddressParam\('week', weekStart\)/);
+  assert.match(autofill, /useState<Record<string, AthleteLocks>>\(\(\) => readWeekDraft\(clubId, weekStart\)\.locks\)/);
+  assert.match(autofill, /storeWeekDraft\(draftAt\.current\.clubId, draftAt\.current\.weekStart, \{ locks, modes \}\)/);
+  // A tab-bar link is a click outside the card: it must not close it on the way out.
+  assert.match(board, /onInteractOutside=\{keepCardOnLeave\}/);
+  // עריכה is a layer over the card: closing it lands back on the card.
+  assert.doesNotMatch(board, /pickBuilder|QualityPickBuilder/);
+});
+
+test('Board: a proposed session code wraps inside its day cell', () => {
+  const parts = read('src/app/components/coach-board/WeekAutofillParts.tsx');
+  assert.match(parts, /max-w-full font-semibold leading-tight text-g-text \[overflow-wrap:anywhere\]">\{label\}<\/bdi>/);
 });

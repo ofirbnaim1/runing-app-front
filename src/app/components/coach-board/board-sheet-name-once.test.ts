@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-test('phone board sheet: the workout name shows once, as the sheet title', () => {
-  const mobile = readFileSync(new URL('./MobileWeekBoard.tsx', import.meta.url), 'utf8');
-  assert.match(mobile, /title=\{chip\?\.name \?\? ''\}/);
-  assert.match(mobile, /<BoardChipPreview assignment=\{assignment\} titled \/>/);
+test('the workout card: the workout shows once, as the card title (no preview with its own name inside)', () => {
+  const card = readFileSync(new URL('./BoardWorkoutCard.tsx', import.meta.url), 'utf8');
+  assert.match(card, /title=\{<bdi dir="ltr">\{code\}<\/bdi>\}/);
+  assert.doesNotMatch(card, /BoardChipPreview/);
   const preview = readFileSync(new URL('./BoardChipPreview.tsx', import.meta.url), 'utf8');
   // Titled: no name line, and the code pill only when it reads differently from the name.
   assert.match(preview, /\{titled \? null : <span/);

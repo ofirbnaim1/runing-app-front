@@ -12,7 +12,7 @@ import { formatDayLabel, shiftWeeks } from '../planning/schedule-weeks';
 import { boardCellKey } from './board-grid';
 import { ghostLabel } from './week-autofill-view.ts';
 import { isLiveAssignment, type AutofillSuggestion } from './week-autofill';
-import { chipTag, dayCheck, pendingSummary, type PendingEntry } from './assign-flow';
+import { chipTag, dayCheck, type PendingEntry } from './assign-flow';
 import { libraryItemType } from './library-search';
 import { NAME_COLUMN, dayFill, gridColumns, stepDay, swipeStep, typeColor } from './mobile-board';
 import { useIsDesktopShell } from '../shell/ShellSlots';
@@ -43,20 +43,22 @@ export type AssignFlowDatePhoneProps = {
   overrides: ReadonlyMap<string, string>;
   onOverride: (athleteId: string, date: string | null) => void;
   saving: boolean;
-  onSave: (andNext: boolean) => void;
-  pending: ReadonlyArray<PendingEntry>;
+  onSave: () => void;
+  /** The button's words: "שיבוץ ל{name} · {day}", "שיבוץ ל־N ספורטאים". */
+  saveLabel?: string;
+  /** "חזרה": the step before. */
+  onBack?: () => void;
   onWeekChange: (weekStart: string) => void;
   tiles: ReadonlyMap<string, AssignTile>;
   /** "15/45 km" per athlete, as on the board. */
   weekKm: ReadonlyMap<string, string>;
-  onOpenPending: () => void;
 };
 
 const typeOf = (item: AssignedWorkout) => libraryItemType({ name: item.name, workoutType: item.workoutType, steps: (item.resolvedSteps ?? []) as WorkoutStep[] });
 
 export function AssignFlowDatePhone({
   weekStart, today, athletes, assignments, events, ghosts, groups, workoutType, chipLabel, dayForAll, onDayForAll, overrides, onOverride,
-  saving, onSave, pending, onWeekChange, tiles, weekKm, onOpenPending,
+  saving, onSave, saveLabel, onBack, onWeekChange, tiles, weekKm,
 }: AssignFlowDatePhoneProps) {
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDaysIso(weekStart, index)), [weekStart]);
   const [moving, setMoving] = useState<string | null>(null);
@@ -66,7 +68,6 @@ export function AssignFlowDatePhone({
   const dateOf = (athleteId: string) => overrides.get(athleteId) ?? dayForAll;
   const chipsOn = (athleteId: string, date: string) => live.filter((item) => item.athleteId === athleteId && item.scheduledDate.slice(0, 10) === date);
   const placed = athletes.filter((athlete) => dateOf(athlete.athleteId) >= today && dateOf(athlete.athleteId));
-  const summary = pendingSummary(pending);
   const newType = workoutType ?? null;
 
   // A day is always chosen on the phone: the first one still ahead in the week.
@@ -226,18 +227,11 @@ export function AssignFlowDatePhone({
       </div>
 
       <div className="g-af-footer g-af-pfooter">
-        {summary.count > 0 ? (
-          <button type="button" className="g-af-ppending" onClick={onOpenPending} data-testid="assign-flow-pending">
-            <Send size={14} />{t('Waiting to be sent: {count}', { count: summary.count })}
-          </button>
-        ) : null}
         <div className="g-af-pfooter-actions">
-          <button type="button" className="g-btn" disabled={saving || placed.length === 0} onClick={() => onSave(true)} data-testid="assign-flow-save-next">
-            {t('Schedule and continue')}
-          </button>
-          <button type="button" className="g-btn g-btn-accent" disabled={saving || placed.length === 0} onClick={() => onSave(false)} data-testid="assign-flow-save">
+          {onBack ? <button type="button" className="g-btn" onClick={onBack} data-testid="assign-flow-back">{t('Back')}</button> : null}
+          <button type="button" className="g-btn g-btn-accent" disabled={saving} onClick={onSave} data-testid="assign-flow-save">
             {saving ? <Loader2 size={14} className="animate-spin" /> : null}
-            {tn(placed.length, 'Assign to {count} athlete', 'Assign to {count} athletes')}
+            {saveLabel ?? tn(placed.length, 'Assign to {count} athlete', 'Assign to {count} athletes')}
           </button>
         </div>
       </div>
@@ -303,10 +297,12 @@ export type AssignPendingSheetProps = {
   onSendGarmin: () => void;
   onAnother: () => void;
   onBackToBoard: () => void;
+  /** The sheet's title instead of the count (החלפת אימון: "האימון הוחלף"). */
+  title?: string;
 };
 
-/** After a save on the phone: what waits for Garmin, by day, each one cancellable, and where to go next. */
-export function AssignPendingSheet({ open, onOpenChange, pending, names, onCancelPending, sending, onSendGarmin, onAnother, onBackToBoard }: AssignPendingSheetProps) {
+/** After a save: what this "שיבוץ" placed, by day, each one cancellable, and where to go next. */
+export function AssignPendingSheet({ open, onOpenChange, pending, names, onCancelPending, sending, onSendGarmin, onAnother, onBackToBoard, title }: AssignPendingSheetProps) {
   const byDay = useMemo(() => {
     const map = new Map<string, PendingEntry[]>();
     [...pending].sort((a, b) => a.date.localeCompare(b.date)).forEach((entry) => map.set(entry.date, [...(map.get(entry.date) ?? []), entry]));
@@ -316,7 +312,7 @@ export function AssignPendingSheet({ open, onOpenChange, pending, names, onCance
     <BottomSheet
       open={open}
       onOpenChange={onOpenChange}
-      title={pending.length > 0 ? t('Waiting to be sent: {count}', { count: pending.length }) : t('Nothing waiting to be sent')}
+      title={title ?? (pending.length > 0 ? t('Waiting to be sent: {count}', { count: pending.length }) : t('Nothing waiting to be sent'))}
       description={t('Sending puts the workouts on each athlete\'s watch and notifies them. You can also send later from the board.')}
       data-testid="assign-flow-summary"
       footer={(
@@ -328,7 +324,7 @@ export function AssignPendingSheet({ open, onOpenChange, pending, names, onCance
             </button>
           ) : null}
           <button type="button" className="g-btn w-full" onClick={onAnother} data-testid="assign-flow-another">{t('Another workout for the same athletes')}</button>
-          <button type="button" className="g-btn w-full" onClick={onBackToBoard} data-testid="assign-flow-back-board">{t('Back to the board')}</button>
+          <button type="button" className="g-btn w-full" onClick={onBackToBoard} data-testid="assign-flow-back-board">{t('Close')}</button>
         </div>
       )}
     >
@@ -343,7 +339,7 @@ export function AssignPendingSheet({ open, onOpenChange, pending, names, onCance
                     <b className="t-small block truncate">{names.get(entry.athleteId) ?? entry.athleteEmail}</b>
                     <span className="t-caption g-muted block truncate">{ltr(entry.name)}</span>
                   </span>
-                  <button type="button" className="g-af-pending-cancel" onClick={() => onCancelPending(entry)} aria-label={t('Cancel')}><X size={13} />{t('Cancel')}</button>
+                  {entry.replaced ? null : <button type="button" className="g-af-pending-cancel" onClick={() => onCancelPending(entry)} aria-label={t('Cancel')}><X size={13} />{t('Cancel')}</button>}
                 </li>
               ))}
             </ul>

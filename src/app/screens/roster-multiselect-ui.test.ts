@@ -17,9 +17,10 @@ test('the roster selects athletes and acts on all of them from a bulk bar', () =
   // "n selected · Schedule workout · Add to group · Clear"
   assert.match(roster, /\{describeSelectedCount\(selectedIds\.size\)\}/);
   for (const label of ["t('Schedule workout')", "t('Add to group')", "t('Clear')"]) assert.ok(roster.includes(label), label);
-  // Schedule: the one dialog, opened on the selected athletes, or on one athlete from the phone peek.
-  assert.match(roster, /<ScheduleWorkoutDialog\s+open=\{bulkScheduleOpen\}/);
-  assert.match(roster, /initialAthleteIds=\{scheduleIds \?\? selectedList\}/);
+  // Schedule: the one assign flow, opened on the selected athletes, or on one athlete from the phone peek.
+  assert.equal(roster.includes('ScheduleWorkoutDialog'), false);
+  assert.match(roster, /onClick=\{openBulkSchedule\}/);
+  assert.match(roster, /buildAssignFlowPath\(\{ athleteIds: selectedList, from: 'athletes' \}\)/);
   // Add to group: the existing groups API, old groups first.
   assert.match(roster, /planAddToGroup\(groups, groupTargetId, selectedList\)/);
   assert.match(roster, /await updatePlanningGroup\(update\.groupId, \{/);

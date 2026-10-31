@@ -49,10 +49,10 @@ test('scheduled workouts show the coach reason for a failed send, with raw text 
   assert.equal(source.includes('response.error ||'), false);
 });
 
-test('the send from the schedule dialog uses the coach failure wording too', () => {
-  const source = read('src/app/components/planning/ScheduleWorkoutDialog.tsx');
+test('the send from the assign flow never shows backend text', () => {
+  const source = read('src/app/components/coach-board/AssignFlow.tsx');
 
-  assert.match(source, /message: describeCoachDeliveryFailure\(response\.lastDeliveryErrorCode\)\.label/);
+  assert.match(source, /const response = await sendGarminPending\(/);
   assert.equal(source.includes('response.error ||'), false);
 });
 
@@ -96,10 +96,10 @@ test('Schedule workout on an athlete page opens the Library with that athlete pr
   // The phone button is a full 44px button.
   assert.match(athleteView, /<Link className="g-btn g-btn-accent lg:hidden" to=\{assignWorkoutPath\}>/);
 
-  // The Library reads ?athleteId= and hands it to the schedule dialog.
+  // The Library reads ?athleteId= and hands it on to the assign flow.
   assert.match(library, /const requestedAthleteId = readAssignAthleteId\(location\.search\)/);
   assert.match(library, /findPreselectedAthlete\(athletes, requestedAthleteId\)/);
-  assert.match(library, /initialAthleteId=\{preselectedAthlete\?\.athleteId\}/);
+  assert.match(library, /navigate\(assignPathFromLibrary\(location\.search, \{ templateId: template\.templateId \}\)\)/);
   assert.match(library, /Choose a workout to schedule for \{name\}\./);
 
   // Old ?athleteId= links to Planned Workouts redirect to the Library with the query kept (legacyRoutes.test.ts).

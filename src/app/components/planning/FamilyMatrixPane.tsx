@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type DragEvent } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { BookmarkPlus, ChevronLeft, Copy, ListOrdered, Pencil, Plus, X } from 'lucide-react';
 import { t, tn } from '../../i18n/i18n.ts';
 import type { WorkoutStep, WorkoutTemplate } from '../../api/planning-contracts';
@@ -17,10 +17,6 @@ import { formChips, formTitle, tokenText, type CatalogAxis, type CatalogCell, ty
 // The open family: its matrix (reps × rest, or the shape's own axes) with the km of every cell, the times each was
 // used, Daniels' hatched cells and the dashed ones missing inside the range in use; under it the chosen cell as a
 // recipe with the club's pace range, and the actions. On a phone the same pane is a bottom sheet.
-
-export const CELL_DRAG_TYPE = 'application/x-rc-cell';
-/** Set beside the cell key when the cell is a saved workout (the board schedules that one). */
-export const TEMPLATE_DRAG_TYPE = 'application/x-rc-template';
 
 export type CellChoice = { family: LibraryFamily<WorkoutTemplate>; cell: CatalogCell; template: WorkoutTemplate | null };
 
@@ -73,14 +69,6 @@ export function FamilyMatrixPane({
   if (!form) return null;
 
   const choice = (state: FamilyCellState): CellChoice => ({ family, cell: state.cell, template: state.members[0]?.template ?? null });
-  const onDrag = (event: DragEvent, state: FamilyCellState) => {
-    event.dataTransfer.setData(CELL_DRAG_TYPE, state.cell.key);
-    const saved = state.members[0]?.template;
-    if (saved) event.dataTransfer.setData(TEMPLATE_DRAG_TYPE, `${saved.templateId}
-${saved.name}`);
-    event.dataTransfer.setData('text/plain', state.cell.code);
-    event.dataTransfer.effectAllowed = 'copy';
-  };
 
   const cellButton = (state: FamilyCellState, label: string) => {
     const filled = state.members.length > 0;
@@ -94,8 +82,6 @@ ${saved.name}`);
         aria-selected={state.cell.key === selectedKey}
         aria-label={`${label} · ${t('{km} km', { km: state.cell.km.toFixed(1) })}${state.cell.cap ? ` · ${state.cell.cap}` : ''}`}
         title={state.cell.cap ?? (state.missing ? t('Missing in this family: click to create') : undefined)}
-        draggable
-        onDragStart={(event) => onDrag(event, state)}
         onClick={() => { setPickedId(''); onSelectCell(state.cell.key); }}
         onDoubleClick={() => onAssign(choice(state))}
         data-testid="family-cell"
@@ -215,7 +201,7 @@ ${saved.name}`);
           busy={busy}
         />
       ) : (
-        <p className="g-lf-hint">{t('Pick a cell to see the workout. Double-click goes straight to the athletes.')}</p>
+        <p className="g-lf-hint">{t('Pick a cell to see the workout. Double-click opens it for assigning.')}</p>
       )}
 
       {family.combined.length ? (

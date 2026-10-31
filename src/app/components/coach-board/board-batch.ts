@@ -1,8 +1,8 @@
 import { boardCellKey, parseBoardCellKey } from './board-grid.ts';
 import { addDays, isAutofillOrigin, isLiveAssignment } from './week-autofill.ts';
 
-// E1: several board cells selected at once (Ctrl/⌘-click, Shift-click for a rectangle, or a day header) get one
-// workout together. E2: a free day this week echoes what the athlete had on the same weekday last week.
+// E1: several board cells selected at once (Ctrl/⌘-click, Shift-click for a rectangle, or a day header) open the
+// assign flow together. Last week's key sessions show dashed on the same weekday of the shown week.
 
 export type BoardCellRef = { athleteId: string; date: string };
 
@@ -53,7 +53,18 @@ export function cellsFromKeys(keys: readonly string[]): BoardCellRef[] {
   return keys.map(parseBoardCellKey).filter((cell): cell is BoardCellRef => cell != null);
 }
 
-// ---- E2 last week's echo -----------------------------------------------------------------------------
+/**
+ * "שיבוץ ל־N": the picked athletes for the assign flow, with their day when every cell is on the same one. A single
+ * athlete goes as `athleteId` (the flow's fixed athlete); several as `athleteIds`.
+ */
+export function selectionAssignTargets(cells: ReadonlyArray<BoardCellRef>): { athleteId?: string; athleteIds: string[]; date?: string } {
+  const athleteIds = [...new Set(cells.map((cell) => cell.athleteId))];
+  const days = new Set(cells.map((cell) => cell.date));
+  const date = days.size === 1 ? [...days][0] : undefined;
+  return athleteIds.length === 1 ? { athleteId: athleteIds[0], athleteIds, date } : { athleteIds, date };
+}
+
+// ---- Last week's shadows ------------------------------------------------------------------------------
 
 export type EchoAssignment = {
   assignedWorkoutId: string;
@@ -67,38 +78,6 @@ export type EchoAssignment = {
   createdAt?: string;
   isKeySession?: boolean;
 };
-
-export type WeekEcho = { athleteId: string; date: string; templateId: string; name: string };
-
-/**
- * For each free day this week (today or later), the Library workout the athlete had on the same weekday last week.
- * Only workouts scheduled from a Library workout that still exists; autofill runs and cancelled ones are left out.
- */
-export function lastWeekEchoes(input: {
-  lastWeek: ReadonlyArray<EchoAssignment>;
-  thisWeek: ReadonlyArray<EchoAssignment>;
-  athleteIds: readonly string[];
-  templateIds: ReadonlySet<string>;
-  today: string;
-}): Map<string, WeekEcho> {
-  const athletes = new Set(input.athleteIds);
-  const busy = new Set(
-    input.thisWeek.filter((item) => isLiveAssignment(item)).map((item) => boardCellKey(item.athleteId, item.scheduledDate.slice(0, 10))),
-  );
-  const echoes = new Map<string, WeekEcho>();
-  [...input.lastWeek]
-    .sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''))
-    .forEach((item) => {
-      const templateId = item.sourceTemplateId ?? '';
-      if (!athletes.has(item.athleteId) || !templateId || !input.templateIds.has(templateId)) return;
-      if (!isLiveAssignment(item) || isAutofillOrigin(item)) return;
-      const date = addDays(item.scheduledDate.slice(0, 10), 7);
-      const key = boardCellKey(item.athleteId, date);
-      if (date < input.today || busy.has(key) || echoes.has(key)) return;
-      echoes.set(key, { athleteId: item.athleteId, date, templateId, name: item.name });
-    });
-  return echoes;
-}
 
 export type WeekShadow = { id: string; name: string };
 
@@ -119,17 +98,3 @@ export function lastWeekShadows(input: { lastWeek: ReadonlyArray<EchoAssignment>
     });
   return shadows;
 }
-
-/** "Accept all": the echoes grouped by workout and day, one request each. */
-export function groupEchoes(echoes: Iterable<WeekEcho>): Array<{ templateId: string; name: string; date: string; athleteIds: string[] }> {
-  const groups = new Map<string, { templateId: string; name: string; date: string; athleteIds: string[] }>();
-  for (const echo of echoes) {
-    const key = `${echo.templateId}|${echo.date}`;
-    const group = groups.get(key) ?? { templateId: echo.templateId, name: echo.name, date: echo.date, athleteIds: [] };
-    group.athleteIds.push(echo.athleteId);
-    groups.set(key, group);
-  }
-  return Array.from(groups.values()).sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
-}
-
-export const ECHO_KEY = 'rc.board.echo.v1';
