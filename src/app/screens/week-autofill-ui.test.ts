@@ -82,7 +82,7 @@ test('the suggestions tab: always beside the Library, on the rail with a count, 
   // Always there, for any week the board shows (no weekly push).
   assert.match(board, /suggestions=\{\{\s*count: suggestionCount/);
   assert.match(board, /data-testid="suggestions-sheet"/);
-  assert.match(board, /<SuggestionsPanel autofill=\{autofill\} rows=\{visibleRows\} compact onRaceEvent=\{openRaceEvent\} \/>/);
+  assert.match(board, /<SuggestionsPanel autofill=\{autofill\} rows=\{visibleRows\} compact onRaceEvent=\{openRaceEvent\} renderPick=/);
 });
 
 test('rejections: the week, one day (also from the ghost chip), restore, and the board highlights', () => {

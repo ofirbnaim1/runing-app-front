@@ -87,6 +87,7 @@ import {
   formatDuration,
   formatPace,
 } from '../components/planning/workout-step-utils';
+import { replaceAddressParam, readAddressParam } from '../utils/addressParam';
 import { formatAppDate } from '../utils/formatters';
 import { describeCoachDeliveryFailure, formatCoachDeliveryFailure, resolveCoachDeliveryBadge } from '../utils/garminDelivery';
 import {
@@ -228,6 +229,12 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
     return startOfWeek(/^\d{4}-\d{2}-\d{2}$/.test(week) ? week : dateParam ?? todayIsoDate());
   });
   const [selectedDate, setSelectedDate] = useState(() => dateParam ?? todayIsoDate());
+  // The shown week in the address: back from a workout page lands on this week, not on today's.
+  useEffect(() => {
+    replaceAddressParam('week', weekStart);
+    const date = readAddressParam('date');
+    if (date && startOfWeek(date) !== weekStart) replaceAddressParam('date', null);
+  }, [weekStart]);
   // `?focus=race` (the coach inbox's "Race-day plan"): the board opens that athlete's race-day plan on `?date=`.
   const [openRacePlan] = useState(() => {
     const athleteId = searchParams.get('athleteId')?.trim() ?? '';

@@ -62,7 +62,7 @@ export function GhostChip({
       onContextMenu={(event) => event.preventDefault()}
     >
       {item.kind === 'quality' ? <WorkoutTypeTag workoutType={item.workoutType} className="g-type-tag-sm" /> : null}
-      <bdi dir={item.kind === 'quality' ? 'ltr' : undefined} className="g-num t-small font-semibold leading-tight text-g-text">{label}</bdi>
+      <bdi dir={item.kind === 'quality' ? 'ltr' : undefined} className="g-num t-small max-w-full font-semibold leading-tight text-g-text [overflow-wrap:anywhere]">{label}</bdi>
       {detail.slot || detail.target ? (
         <span className="flex min-w-0 flex-wrap items-center gap-x-1 t-caption text-g-text-2">
           {detail.slot ? <span>{detail.slot}</span> : null}

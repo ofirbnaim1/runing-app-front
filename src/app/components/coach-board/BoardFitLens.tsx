@@ -248,7 +248,8 @@ export function WeekBar({ row }: { row: LensRow }) {
 
 /** The same table as the assign flow's athletes step: warm-up, strides, each main set and its rest, cool-down, total.
  * The board's lens and the phone's workout sheet both show it, with the same "Edit in the builder" under it. */
-export function PlanTable({ table }: { table: LensPlanTable }) {
+/** `cards`: one card per athlete instead of the wide table, for a narrow popover or sheet that does not scroll sideways. */
+export function PlanTable({ table, cards = false }: { table: LensPlanTable; cards?: boolean }) {
   const { groups, builder } = table;
   const multiGroup = groups.length > 1 || Boolean(groups[0]?.label);
   const sections: PartsTableSection[] = groups.map((group: LensGroup) => ({
@@ -278,7 +279,7 @@ export function PlanTable({ table }: { table: LensPlanTable }) {
   }));
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <AssignPartsTable steps={table.steps} sections={sections} compact testIds={{ table: 'fit-lens-plan', edit: 'fit-lens-edit' }} />
+      <AssignPartsTable steps={table.steps} sections={sections} compact cards={cards} testIds={{ table: 'fit-lens-plan', edit: 'fit-lens-edit' }} />
       {builder ? (
         <button type="button" className="g-btn g-btn-sm gap-2 self-start" onClick={builder} data-testid="board-edit-builder">
           <Pencil className="h-4 w-4" aria-hidden="true" />
