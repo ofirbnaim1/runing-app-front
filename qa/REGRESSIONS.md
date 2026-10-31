@@ -50,3 +50,4 @@ Add a row here with the test that would have caught it.
 | 2026-10-31 | Compare rep paces and goal A/B/C meaning only on hover (P26) | `parity.spec.ts` hover-only check + `workout-comparison-source.test.ts` |
 | 2026-10-31 | System management: "רק את/ה רואה את זה" hidden on the phone (P25) | manual: the owner screen has no QA seed |
 | 2026-10-31 | Phone Groups tab had "קבוצה חדשה" only after the list loaded (desktop: top bar) | `parity.spec.ts` coach-athletes tabs |
+| 2026-10-31 | Finished run never reached the coach's Today: the watch wrote the workout twice in the FIT and processing failed on the repeated step | backend `Golden/Runs/fit-workout_written_twice` + `GarminFitParserWorkoutStepAuditTests` WorkoutWrittenTwice + mapper RepeatedStepIndex |
