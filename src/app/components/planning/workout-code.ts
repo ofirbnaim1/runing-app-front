@@ -310,9 +310,13 @@ export function paceOffsetOf(target: string | null | undefined): string {
 const FEEL_WORDS = /תחושה|\bfeel\b/i;
 const MAX_WORDS = /\bmax\b|all[- ]?out|מקסימלי|מרבי/i;
 const MAX_EFFORT = 'max';
+// An effort word the builder stores is written as is: 3m@fast (a walk is already W).
+const EFFORT_WORDS = /^(easy|medium|fast)$/i;
 
-/** The pace a code writes after `@`: the anchor and its adjustment (T-5s, M95%), a typed pace, FEEL or MAX; else null. */
+/** The pace a code writes after `@`: the anchor and its adjustment (T-5s, M95%), a typed pace, FEEL, MAX or an effort word; else null. */
 export function paceLabelOf(target: string | null | undefined): string | null {
+  const effort = (target ?? '').trim();
+  if (EFFORT_WORDS.test(effort)) return effort.toLowerCase();
   const anchor = paceAnchorOf(target);
   if (anchor) return `${anchor}${paceOffsetOf(target)}`;
   // A pace the coach typed (3:50) is written as is.
@@ -528,18 +532,19 @@ function mainBlockOfPlainRun(steps: ReadonlyArray<WorkoutStep>, type: WorkoutTyp
     if (last && last.anchor === anchor) last.steps.push(step);
     else segments.push({ anchor, steps: [step] });
   }
-  const paced = segments.filter((segment) => segment.anchor && segment.anchor !== 'E');
+  const isEasy = (anchor: string | null) => anchor === 'E' || anchor === 'easy';
+  const paced = segments.filter((segment) => segment.anchor && !isEasy(segment.anchor));
   // A progression and a test name every pace, E too (a MAF test is 8K@E); an easy run leaves E bare.
   const named = type === 'progression' || type === 'test';
   if (segments.length === 1 || paced.length === 0) {
     const anchor = segments.length === 1 ? segments[0].anchor : null;
-    return { ...whole, text: anchor && (anchor !== 'E' || named) ? `${whole.text}@${anchor}` : whole.text, chained: false };
+    return { ...whole, text: anchor && (!isEasy(anchor) || named) ? `${whole.text}@${anchor}` : whole.text, chained: false };
   }
   const text = segments
     .map((segment, index) => {
       const size = sizeOf(segment.steps)?.text ?? '';
       const anchor = segment.anchor ?? (named ? 'E' : null);
-      if (!anchor || (anchor === 'E' && !named)) return size;
+      if (!anchor || (isEasy(anchor) && !named)) return size;
       return `${size}@${anchor}`;
     })
     .join('›');
