@@ -21,7 +21,7 @@ import { formatAppDate, formatDistanceValue, formatDuration } from '../../../uti
 import { GlassCard, ToneBadge } from '../../glass';
 import { cn } from '../../ui/utils';
 import { blockName, describePartial } from './ExecutionProfile';
-import { dotPosition, endBlocks, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, segmentLengthLabel, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone, type ExtraRun, type LadderItem } from './segment-ladder';
+import { dotPosition, endBlocks, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, segmentLengthLabel, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, stridesRows, targetTip, valueTone, type ExtraRun, type LadderItem } from './segment-ladder';
 import { CommentImage } from '../WorkoutThread';
 import { t } from '../../../i18n/i18n.ts';
 
@@ -209,6 +209,12 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
   const points = stream?.points ?? [];
   const ladder = useMemo(() => ladderBlocks(blocks), [blocks]);
   const ends = useMemo(() => endBlocks(blocks), [blocks]);
+  // Strides sit under the ladder with the warm-up and cool-down, in the order they were run.
+  const strides = useMemo(() => stridesRows(blocks), [blocks]);
+  const endRows = useMemo(() => [
+    ...ends.map((block) => ({ kind: 'end' as const, stepIndex: block.stepIndex, block })),
+    ...strides.map((row) => ({ kind: 'strides' as const, stepIndex: row.stepIndex, row })),
+  ].sort((left, right) => left.stepIndex - right.stepIndex), [ends, strides]);
   const items = useMemo(() => ladderItems(ladder), [ladder]);
   const rows = useMemo(() => new Map(ladder.map((block) => {
     const span = spans?.find((candidate) => candidate.stepIndex === block.stepIndex);
@@ -321,7 +327,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
     );
   };
 
-  // A set pass or strides: one row with a small dot per segment, opening to the segment rows.
+  // A set pass: one row with a small dot per segment, opening to the segment rows.
   const setRow = (item: Exclude<LadderItem, { kind: 'single' }>, number: number) => {
     const isOpen = open.has(item.key);
     const panelId = `segment-set-${item.key}`;
@@ -331,8 +337,8 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
       return { block, mark: block.status !== 'not_run' ? segmentMark(value, block) : null };
     });
     const allGood = marks.every(({ mark }) => mark?.tone === 'good');
-    const label = item.kind === 'strides' ? t('Strides') : setLengthLabel(item.blocks);
-    const parts = item.kind === 'strides' ? `${item.blocks.length} × ${plannedLengthLabel(item.blocks[0])}` : setPartsLabel(item.blocks);
+    const label = setLengthLabel(item.blocks);
+    const parts = setPartsLabel(item.blocks);
     return (
       <div key={item.key} className={cn('g-ladder-group g-ladder-set', isOpen && 'is-open')}>
         <div className="g-ladder-row g-ladder-rep is-expandable" onClick={() => toggle(item.key)} data-testid={`review-segment-${item.key}`}>
@@ -340,8 +346,8 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
             <ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 transition-transform motion-reduce:transition-none', isOpen && 'rotate-180')} />
           </button>
           <span className="g-ladder-num"><span>{number}</span></span>
-          {/* A set shows only its length; its steps (2+1+1+1) are behind the chevron. Strides keep "3 × 100 m". */}
-          <span className="g-ladder-label g-ladder-set-label"><bdi>{label}</bdi>{item.kind === 'strides' ? <bdi className="g-ladder-set-parts">{parts}</bdi> : null}</span>
+          {/* A set shows only its length; its steps (2+1+1+1) are behind the chevron. */}
+          <span className="g-ladder-label g-ladder-set-label"><bdi>{label}</bdi></span>
           <span className="g-ladder-track">
             <span className="g-ladder-line" aria-hidden="true" />
             <span className="g-ladder-band" aria-hidden="true" />
@@ -402,9 +408,24 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
             <span><span aria-hidden="true" style={{ color: DOT_FILL.fast }}>● </span>{t('Faster than the target')}</span>
             <span><span aria-hidden="true" style={{ color: DOT_FILL.slow }}>● </span>{t('Slower than the target')}</span>
           </div>
-          {ends.length > 0 || extra ? (
+          {endRows.length > 0 || extra ? (
             <ul className="m-0 flex list-none flex-col p-0" data-testid="review-segments-ends">
-              {ends.map((block) => (
+              {endRows.map((entry) => entry.kind === 'strides' ? (() => {
+                const { row } = entry;
+                const stats = setStats(row.blocks, (block) => block.avgHr ?? null);
+                const parts = row.done === row.blocks.length ? `${row.blocks.length} × ${plannedLengthLabel(row.blocks[0])}` : `${row.done}/${row.blocks.length} × ${plannedLengthLabel(row.blocks[0])}`;
+                const km = row.blocks.reduce((sum, block) => sum + (block.actualDistanceKm ?? 0), 0);
+                return (
+                  <li key={row.key} className="g-ladder-row g-ladder-end" data-testid={`review-strides-${row.stepIndex}`}>
+                    <span className="g-ladder-chev" aria-hidden="true" />
+                    <span className="g-ladder-num" aria-hidden="true"><i className="g-ladder-end-dot" /></span>
+                    <span className="min-w-0 flex-1 truncate text-base font-semibold text-g-text"><bdi>{t('Strides')}</bdi> · <bdi dir="ltr">{parts}</bdi></span>
+                    <bdi className="g-ladder-end-dist t-cell tabular-nums text-g-text-2">{km > 0 ? t('{value} km', { value: formatDistanceValue(km) }) : '—'}</bdi>
+                    <bdi dir="ltr" className="g-ladder-pace font-bold text-g-text">{row.done > 0 ? paceClock(stats.paceSeconds) : '—'}</bdi>
+                    <span className="g-ladder-hr">{stats.hr ?? '—'}</span>
+                  </li>
+                );
+              })() : (() => { const { block } = entry; return (
                 <li key={block.key} className="g-ladder-row g-ladder-end" data-testid={`review-segment-${block.stepIndex}`}>
                   <span className="g-ladder-chev" aria-hidden="true" />
                   <span className="g-ladder-num" aria-hidden="true"><i className="g-ladder-end-dot" /></span>
@@ -413,7 +434,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
                   <bdi dir="ltr" className="g-ladder-pace font-bold text-g-text">{block.status === 'not_run' ? '—' : paceClock(block.actualPaceSeconds)}</bdi>
                   <span className="g-ladder-hr">{block.avgHr != null ? Math.round(block.avgHr) : '—'}</span>
                 </li>
-              ))}
+              ); })())}
               {extra ? (
                 <li className="g-ladder-row g-ladder-end" data-testid="review-segment-extra">
                   <span className="g-ladder-chev" aria-hidden="true" />

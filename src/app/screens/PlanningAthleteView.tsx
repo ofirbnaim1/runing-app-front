@@ -379,7 +379,9 @@ export function PlanningAthleteView() {
   const [selectedAthleteId, setSelectedAthleteId] = useState(initialView.athleteId);
   const [selectedGroupId, setSelectedGroupId] = useState(initialView.groupId);
   const [searchQuery, setSearchQuery] = useState('');
-  const [workoutSource, setWorkoutSource] = useState<WorkoutSourceFilter>('coach');
+  // Every run the athlete did, planned or not: an unplanned run hidden by a "coach workouts" default was
+  // reported missing (Chen, 2026-10-31).
+  const [workoutSource, setWorkoutSource] = useState<WorkoutSourceFilter>('all');
   const [filters, setFilters] = useState<AthleteViewFilters>(emptyFilters);
   const [assignments, setAssignments] = useState<AssignedWorkout[]>([]);
   const [completedWorkouts, setCompletedWorkouts] = useState<WorkoutSummaryListItemDto[]>([]);

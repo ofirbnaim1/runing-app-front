@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { PageAudit } from './checks';
-import { athlete, authFile } from './qa-env';
+import { athlete, authFile, RUN_UNPLANNED } from './qa-env';
 
 // Coach journeys the owner walks by hand every week: Library → builder, the week proposal of every athlete,
 // an athlete's execution report and the race plan. Clicks and reads only: nothing is saved or approved, so no
@@ -99,6 +99,44 @@ test('race plan opens from the athlete header', async ({ page }, info) => {
     const text = await page.locator('body').innerText();
     if (/NaN|undefined/.test(text)) audit.add('fail', 'journey', 'the race plan shows NaN/undefined');
   } else audit.add('warn', 'journey', 'Itay\'s race next week is not on his page');
+  await audit.run();
+  await done(audit);
+});
+
+// Chen 31.10.2026: her unplanned run was missing from her athlete screen (the history opened on "coach
+// workouts" only), and its recorded laps showed no duration on the phone, so 2×15 min could not be read.
+test('athlete screen lists an unplanned run without touching the filter', async ({ page }, info) => {
+  const audit = new PageAudit(page, info, 'journey-unplanned-listed');
+  await page.goto(`/planning/athlete-view?athleteId=${encodeURIComponent(athlete('noa').athleteId)}`);
+  await audit.settle();
+  const unplanned = page.getByText('לא מתוכנן', { exact: true }).first();
+  if (!(await unplanned.count())) audit.add('fail', 'journey', 'no "לא מתוכנן" run listed on the athlete screen by default');
+  const source = page.locator('#athlete-workout-source');
+  if (await source.count()) {
+    const value = await source.inputValue().catch(() => '');
+    if (value && value !== 'all') audit.add('fail', 'journey', `the source filter opens on "${value}" instead of every run`);
+  }
+  await audit.run();
+  await done(audit);
+});
+
+test('recorded laps of an unplanned run show a duration', async ({ page }, info) => {
+  const audit = new PageAudit(page, info, 'journey-laps-duration');
+  await page.goto(`/workout/${RUN_UNPLANNED}?athleteEmail=${encodeURIComponent(athlete('noa').email)}`);
+  await audit.settle();
+  const card = page.getByTestId('activity-detail-section');
+  if (!(await card.count())) {
+    audit.add('fail', 'journey', 'the unplanned run has no "פרטי הפעילות" card');
+  } else {
+    const toggle = card.locator('button[aria-controls="activity-detail-body"]');
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+    await audit.settle();
+    const laps = card.getByTestId('recorded-laps-table');
+    if (await laps.count()) {
+      const header = laps.locator('th', { hasText: 'משך' });
+      if (!(await header.count()) || !(await header.first().isVisible())) audit.add('fail', 'journey', 'recorded laps hide the duration column');
+    }
+  }
   await audit.run();
   await done(audit);
 });
