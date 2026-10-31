@@ -101,12 +101,12 @@ export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades, s
             <table className="w-full table-fixed border-collapse" data-testid={kmMode ? 'km-splits-table' : 'recorded-laps-table'}>
               <thead>
                 <tr className="border-b border-[var(--g-hair)] t-caption font-semibold text-g-muted">
-                  <th className="w-[30%] py-2 pe-2 text-start sm:w-[24%]">{kmMode ? t('Km') : t('Lap')}</th>
+                  <th className="w-[24%] py-2 pe-2 text-start">{kmMode ? t('Km') : t('Lap')}</th>
                   <th className={th}>{kmMode ? t('Time (min:sec)') : t('Distance')}</th>
-                  {kmMode ? null : <th className={cn(th, 'hidden sm:table-cell')}>{t('Duration')}</th>}
+                  {kmMode ? null : <th className={th}>{t('Duration')}</th>}
                   <th className={th}>{t('Pace')}</th>
                   {showGrade ? <th className={cn(th, 'hidden sm:table-cell')}>{t('Grade %')}</th> : null}
-                  <th className="w-[17%] py-2 ps-1 text-center sm:w-[12%]">{t('HR')}</th>
+                  <th className="w-[14%] py-2 ps-1 text-center sm:w-[12%]">{t('HR')}</th>
                 </tr>
               </thead>
               {kmMode ? (
@@ -142,7 +142,7 @@ export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades, s
                         <PhoneExtra className="ps-[1.375rem]" parts={[[t('Duration'), formatWorkoutLapDuration(lap)], ...(showGrade ? [[t('Grade %'), formatGrade(grades?.get(lap.lapIndex))] as [string, string]] : [])]} />
                       </th>
                       <td className={td}><bdi dir="ltr">{formatDistanceValue(lap.distanceKm)}</bdi></td>
-                      <td className={cn(td, 'hidden sm:table-cell')}><bdi dir="ltr">{formatWorkoutLapDuration(lap)}</bdi></td>
+                      <td className={td}><bdi dir="ltr">{formatWorkoutLapDuration(lap)}</bdi></td>
                       <td className={cn(td, 'font-semibold !text-g-text')}><bdi dir="ltr">{formatLapPace(lap)}</bdi></td>
                       {showGrade ? <td className={cn(td, 'hidden sm:table-cell')} data-testid={`lap-grade-${lap.lapIndex}`}>{ltr(formatGrade(grades?.get(lap.lapIndex)))}</td> : null}
                       <td className={td}>{lap.avgHr > 0 ? lap.avgHr : '—'}</td>
@@ -154,7 +154,7 @@ export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades, s
                           <PhoneExtra parts={[[t('Duration'), formatDuration(km.timeSeconds)]]} />
                         </th>
                         <td className={subTd}><bdi dir="ltr">{formatDistanceValue(km.distanceMeters / 1000)}</bdi></td>
-                        <td className={cn(subTd, 'hidden sm:table-cell')}><bdi dir="ltr">{formatDuration(km.timeSeconds)}</bdi></td>
+                        <td className={subTd}><bdi dir="ltr">{formatDuration(km.timeSeconds)}</bdi></td>
                         <td className={subTd}><bdi dir="ltr">{paceClock(km.paceSeconds)}</bdi></td>
                         {showGrade ? <td className={cn(subTd, 'hidden sm:table-cell')} /> : null}
                         <td className={subTd}>{km.avgHr ?? '—'}</td>
