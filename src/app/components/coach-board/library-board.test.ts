@@ -89,17 +89,15 @@ test('replace and undo use the content body; duplicate picks the right endpoint'
   assert.equal(duplicateSource({ sourceTemplateId: null, plannedWorkoutId: '' }), null);
 });
 
-test('the board wires the menu, hover preview, panel and picker sheet', () => {
+test('the board wires the card, hover preview, panel and the cell menu into the assign flow', () => {
   const board = readFileSync(new URL('./CoachBoard.tsx', import.meta.url), 'utf8');
   assert.match(board, /useLibraryLayout\(isDesktop\)/);
-  assert.match(board, /updateAssignmentContent\(assignment\.assignedWorkoutId, templateContentPayload/);
   assert.match(board, /cancelAssignment\(assignment\.assignedWorkoutId, owner\)/);
   assert.match(board, /<BoardWorkoutCard/);
   assert.match(board, /<HoverCard\.Root/);
-  assert.match(board, /<WorkoutPickerSheet/);
-  assert.match(board, /setPicker\(\{ kind: 'place'/);
-  const sheet = readFileSync(new URL('./WorkoutPickerSheet.tsx', import.meta.url), 'utf8');
-  assert.match(sheet, /<BottomSheet/);
+  // A right-click on a cell: one "שיבוץ אימון" into the flow, and a rest day this week.
+  assert.match(board, /onSelect=\{\(\) => navigate\(buildAssignWorkoutPath\(cellMenu\.athleteId, cellMenu\.date, weekStart\)\)\} data-testid="board-cell-assign"/);
+  assert.doesNotMatch(board, /board-cell-assign-from-library|templateContentPayload/);
   const bottomSheet = readFileSync(new URL('../ui/bottom-sheet.tsx', import.meta.url), 'utf8');
   assert.match(bottomSheet, /85dvh/);
   assert.match(bottomSheet, /safe-area-inset-bottom/);

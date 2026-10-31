@@ -5,7 +5,6 @@ import type {
   WorkoutTemplate,
 } from '../../api/planning-contracts.ts';
 import { t } from '../../i18n/i18n.ts';
-import { formatDayLabel } from '../planning/schedule-weeks.ts';
 
 // S7-06: what the menu of a workout on the board does, as plain data. The screen sends these through
 // the existing endpoints: content PUT (replace), schedule POST (duplicate), cancel (remove).
@@ -71,10 +70,6 @@ export function duplicateRequest(assignment: Pick<AssignedWorkout, 'athleteId'>,
 
 export function describeReplaced(oldName: string, newName: string): string {
   return t('Replaced {old} with {name}.', { old: oldName, name: newName });
-}
-
-export function describeDuplicated(name: string, date: string): string {
-  return t('Copied {name} to {day}.', { name, day: formatDayLabel(date) });
 }
 
 export function describeRemoved(name: string): string {

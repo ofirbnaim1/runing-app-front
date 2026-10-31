@@ -88,16 +88,19 @@ export const ASSIGN_FROM_PARAM = 'from';
 /** החלפת אימון / שכפול on the board's workout card: the workout the flow replaces (at בחירה) or copies (at ספורטאים). */
 export const ASSIGN_REPLACE_PARAM = 'replace';
 export const ASSIGN_DUPLICATE_PARAM = 'duplicate';
+/** The athletes marked on the board ("שיבוץ ל־N"), comma-separated: the flow starts with exactly them. */
+export const ASSIGN_ATHLETES_PARAM = 'athletes';
 
 /**
  * What the assign flow opens with: a Library workout, a catalog cell (an easy or recovery cell is a board run that is
- * never saved in the Library) or a new workout of a type (all step 2), and/or one athlete on one day (board "+"), or
- * a board workout to replace or copy (its athlete and day with it).
+ * never saved in the Library) or a new workout of a type (all step 2), and/or one athlete on one day (board "+"), the
+ * athletes marked on the board (with their day when it is one), or a board workout to replace or copy (its athlete
+ * and day with it).
  */
-export type AssignFlowPreset = { templateId: string; cellKey: string; newType: string; athleteId: string; date: string; from: string; replace: string; duplicate: string };
+export type AssignFlowPreset = { templateId: string; cellKey: string; newType: string; athleteId: string; athleteIds: string[]; date: string; from: string; replace: string; duplicate: string };
 
-/** "/planning/assign?week=…&template=…|cell=…|new=…&replace=…|duplicate=…&athleteId=…&date=…&from=…" with only the parts given. */
-export function buildAssignFlowPath(preset: { week?: string; templateId?: string; cellKey?: string; newType?: string; replace?: string; duplicate?: string; athleteId?: string; date?: string; from?: string }): string {
+/** "/planning/assign?week=…&template=…|cell=…|new=…&replace=…|duplicate=…&athleteId=…|athletes=…&date=…&from=…" with only the parts given. */
+export function buildAssignFlowPath(preset: { week?: string; templateId?: string; cellKey?: string; newType?: string; replace?: string; duplicate?: string; athleteId?: string; athleteIds?: readonly string[]; date?: string; from?: string }): string {
   const params = new URLSearchParams();
   if (preset.week) params.set('week', preset.week);
   if (preset.templateId) params.set(ASSIGN_TEMPLATE_PARAM, preset.templateId);
@@ -106,6 +109,7 @@ export function buildAssignFlowPath(preset: { week?: string; templateId?: string
   if (preset.replace) params.set(ASSIGN_REPLACE_PARAM, preset.replace);
   else if (preset.duplicate) params.set(ASSIGN_DUPLICATE_PARAM, preset.duplicate);
   if (preset.athleteId) params.set(ASSIGN_ATHLETE_PARAM, preset.athleteId);
+  else if (preset.athleteIds?.length) params.set(ASSIGN_ATHLETES_PARAM, [...new Set(preset.athleteIds)].join(','));
   if (preset.date && /^\d{4}-\d{2}-\d{2}$/.test(preset.date)) params.set(ASSIGN_DATE_PARAM, preset.date);
   if (preset.from) params.set(ASSIGN_FROM_PARAM, preset.from);
   const query = params.toString();
@@ -119,12 +123,13 @@ export function readAssignFlowPreset(search: string | URLSearchParams): AssignFl
     cellKey: params.get(ASSIGN_CELL_PARAM)?.trim() || '',
     newType: params.get(ASSIGN_NEW_PARAM)?.trim() || '',
     athleteId: readAssignAthleteId(params),
+    athleteIds: [...new Set((params.get(ASSIGN_ATHLETES_PARAM) ?? '').split(',').map((id) => id.trim()).filter(Boolean))],
     date: readAssignDate(params),
     from: params.get(ASSIGN_FROM_PARAM)?.trim() || '',
     replace: params.get(ASSIGN_REPLACE_PARAM)?.trim() || '',
     duplicate: params.get(ASSIGN_DUPLICATE_PARAM)?.trim() || '',
   };
-  return preset.templateId || preset.cellKey || preset.newType || preset.athleteId || preset.date || preset.replace || preset.duplicate ? preset : null;
+  return preset.templateId || preset.cellKey || preset.newType || preset.athleteId || preset.athleteIds.length || preset.date || preset.replace || preset.duplicate ? preset : null;
 }
 
 /** The workout card's החלפת אימון / שכפול: the assign flow for that workout's athlete and day, back to the card on close. */

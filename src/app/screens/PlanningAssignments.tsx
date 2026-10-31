@@ -217,8 +217,6 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
   const [storedView, setView] = useState<AssignmentView>(() => resolveInitialView(searchParams.get('view'), isDesktop));
   // The board (athletes by day: a table on desktop, day-first on a phone) and the list (C5); an old `?view=board` link opens the board.
   const view = mode === 'assign' ? ('athletes' as AssignmentView) : effectiveView(storedView, isDesktop);
-  // The cell "+" on the board opens the schedule dialog on that athlete and day.
-  const [cellPreset, setCellPreset] = useState<{ athleteId: string; date: string } | null>(null);
   const assignmentsRequest = useRef(0);
   const [focusKey, setFocusKey] = useState<string | null>(null);
   // Sunday-first weeks, like the coach hub and the copy-week endpoint.
@@ -392,14 +390,6 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
   const openCreateDialog = () => {
     setError('');
     setSuccess('');
-    setCellPreset(null);
-    setCreateOpen(true);
-  };
-
-  const openCellSchedule = (athleteId: string, date: string) => {
-    setError('');
-    setSuccess('');
-    setCellPreset({ athleteId, date });
     setCreateOpen(true);
   };
 
@@ -847,7 +837,6 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
       onMoveTo={openRescheduleDialog}
       onShowInList={showAssignmentInList}
       onToggleKey={(assignment) => void handleToggleKeySession(assignment)}
-      onScheduleCell={openCellSchedule}
       onReload={() => void loadAssignments(filters)}
       events={calendarEvents}
       onEventClick={(event) => openEventDialog(event, event.date)}
@@ -1213,8 +1202,8 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
         workoutOptions={libraryOptions}
         athletes={athletes}
         groups={groups}
-        initialAthleteId={cellPreset?.athleteId ?? (filters.athleteId && athleteMap.has(filters.athleteId) ? filters.athleteId : undefined)}
-        initialDate={cellPreset?.date ?? (activeView === 'athletes' ? selectedDate : undefined)}
+        initialAthleteId={filters.athleteId && athleteMap.has(filters.athleteId) ? filters.athleteId : undefined}
+        initialDate={activeView === 'athletes' ? selectedDate : undefined}
         onScheduled={() => {
           setSuccess(t('Workout scheduled.'));
           void loadAssignments(filters);

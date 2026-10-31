@@ -69,3 +69,21 @@ test('the full editor keeps a workout left mid-edit; the rail only picks and the
   assert.match(library, /editor: formOpen \? \{ templateId: editing\?\.templateId \?\? null, form \} : null/);
   assert.match(library, /assignPathFromLibrary\(/);
 });
+
+test('the assign flow keeps its change when the coach leaves mid-edit; "שיבוץ" or leaving without assigning ends it', () => {
+  withStorage((store) => {
+    const flow = { key: 't:abc', blocks: [] as never[], notes: 'קל' };
+    writeLibraryDraft('coach@x.com', { flow });
+    assert.deepEqual(readLibraryDraft('coach@x.com').flow, flow);
+    writeLibraryDraft('coach@x.com', { flow: null });
+    assert.equal(store.size, 0);
+  });
+  const flow = readFileSync(resolve(process.cwd(), 'src/app/components/coach-board/AssignFlow.tsx'), 'utf8');
+  // Restored only for the same workout (the link's key), on open and once the Library or the week's workouts load.
+  assert.match(flow, /const draftFor = \(next: FlowWorkout \| null\) => \(next && draft\?\.key === next\.key \? draft : null\);/);
+  assert.match(flow, /const \[edit, setEdit\] = useState\(\(\) => editFor\(initial\)\);/);
+  assert.equal(flow.match(/setEdit\(editFor\(next\)\);\s+setNotes\(draftFor\(next\)\?\.notes \?\? null\);/g)?.length, 2);
+  assert.match(flow, /if \(summary\) writeLibraryDraft\(owner\.coachEmail, \{ flow: null \}\);/);
+  assert.match(flow, /flow: edited \? \{ key: workout\.key, blocks: edit\.blocks, notes \} : null/);
+  assert.match(flow, /writeLibraryDraft\(owner\.coachEmail, \{ flow: null \}\); onClose\(\); \}\} data-testid="assign-flow-exit-leave"/);
+});

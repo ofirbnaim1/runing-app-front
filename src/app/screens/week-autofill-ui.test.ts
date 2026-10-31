@@ -120,9 +120,9 @@ test('the toggle is remembered in localStorage inside try/catch and lives in the
   assert.match(board, /key: 'autofill-toggle', label: t\('Show suggestions'\), pressed: autofill\.active/);
 });
 
-test('rest days: a per-week rest from the cell picker, a hatched cell and a cancel', () => {
-  assert.match(board, /onRestDay=\{picker\?\.kind === 'place'/);
-  assert.match(read('src/app/components/coach-board/WorkoutPickerSheet.tsx'), /t\('Rest day this week'\)/);
+test('rest days: a per-week rest from the cell menu, a hatched cell and a cancel', () => {
+  assert.match(board, /onSelect=\{\(\) => void toggleRestDay\(cellMenu\.athleteId, cellMenu\.date, true\)\} data-testid="board-cell-rest-day"/);
+  assert.match(board, /t\('Rest day this week'\)/);
   assert.match(hook, /restDaysThisWeek: next/);
   assert.match(parts, /g-rest-block/);
   assert.match(parts, /t\('Cancel rest day'\)/);

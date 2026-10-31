@@ -44,9 +44,6 @@ export type LibraryBrowserProps = {
   listClassName?: string;
   /** The athletes the workouts are computed for (the targets picked on the board); empty shows the plain workout. */
   focus?: ReadonlyArray<FocusAthlete>;
-  /** Brush mode: pick a workout, then each click on a day schedules it. */
-  onBrush?: (template: WorkoutTemplate) => void;
-  brushId?: string | null;
   /** The open card is the workout in the fit lens (and the one Enter assigns); pointing at a row shows it as ghosts. */
   onOpenTemplate?: (template: WorkoutTemplate | null) => void;
   onHoverTemplate?: (template: WorkoutTemplate | null) => void;
@@ -74,8 +71,6 @@ export function LibraryBrowser({
   className,
   listClassName,
   focus = [],
-  onBrush,
-  brushId = null,
   onOpenTemplate,
   onHoverTemplate,
   assignCount = 0,
@@ -141,8 +136,6 @@ export function LibraryBrowser({
         actions={mode === 'drag' ? {
           assignCount,
           onAssign: onAssign ? () => onAssign(template) : undefined,
-          onBrush: onBrush ? () => onBrush(template) : undefined,
-          brushing: brushId === template.templateId,
           onEdit: onEdit ? () => onEdit(template) : undefined,
           onDuplicate: onDuplicate && isBlockWorkout(template.steps) ? () => onDuplicate(template) : undefined,
         } : null}

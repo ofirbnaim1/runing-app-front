@@ -16,6 +16,7 @@ import { WORKOUT_TYPE_LABELS } from '../planning/library-folders';
 import { blocksCode, blocksToSteps, stepsToBlocks, type WorkoutBlock } from '../planning/workout-blocks';
 import { LibraryRailBrowser, blankRailSource, type RailSource } from '../planning/LibraryRailBrowser';
 import { sameCodeTemplate, saveWorkoutToLibrary } from '../planning/library-save';
+import { readLibraryDraft, writeLibraryDraft } from '../planning/library-draft';
 import type { CoachBoardAthlete } from './board-grid';
 import { createPendingAssignment, removeAssignments, resolvePending } from './board-drop';
 import { applySendResults, mergeSendResponse, shouldContinueSending, type SendRunState } from './garmin-bulk';
@@ -104,7 +105,9 @@ export function AssignFlow({
   folders, onLibrarySaved, pace, onUsed, weekPlan, notify, onClose, layout = 'overlay', preset = null,
 }: AssignFlowProps) {
   const presetAthlete = preset?.athleteId && athletes.some((athlete) => athlete.athleteId === preset.athleteId) ? preset.athleteId : '';
-  const allAthletes = () => new Set(presetAthlete ? [presetAthlete] : athletes.map((athlete) => athlete.athleteId));
+  // The board's marked athletes ("שיבוץ ל־N"), those still in the roster; otherwise everyone.
+  const presetMarked = (preset?.athleteIds ?? []).filter((id) => athletes.some((athlete) => athlete.athleteId === id));
+  const allAthletes = () => new Set(presetAthlete ? [presetAthlete] : presetMarked.length ? presetMarked : athletes.map((athlete) => athlete.athleteId));
   const phone = !useIsDesktopShell();
   // The card's החלפת אימון / שכפול: the board workout replaced or copied (a copy that becomes another workout is an assign).
   const [mode, setMode] = useState<FlowMode>(preset?.replace ? 'replace' : preset?.duplicate ? 'duplicate' : 'assign');
@@ -167,8 +170,16 @@ export function AssignFlow({
     return preset.newType ? fromSource(blankRailSource(templates, folders, preset.newType)) : null;
   });
   const firstStep: Step = preset?.duplicate ? 3 : initial || preset?.templateId ? 2 : 1;
+  // A workout left mid-edit (another tab, then back) opens again with its change; the draft is this coach's, in this tab.
+  const [draft] = useState(() => readLibraryDraft(owner.coachEmail).flow ?? null);
+  const draftFor = (next: FlowWorkout | null) => (next && draft?.key === next.key ? draft : null);
+  const editFor = (next: FlowWorkout | null) => {
+    const start = editStart(next);
+    const kept = draftFor(next);
+    return kept?.blocks && start.blocks ? { ...start, blocks: kept.blocks } : start;
+  };
   const [workout, setWorkout] = useState<FlowWorkout | null>(initial);
-  const [edit, setEdit] = useState(() => editStart(initial));
+  const [edit, setEdit] = useState(() => editFor(initial));
   const [startKey, setStartKey] = useState(initial?.key ?? (preset?.templateId ? `t:${preset.templateId}` : preset?.duplicate ? `a:${preset.duplicate}` : ''));
   const [step, setStep] = useState<Step>(firstStep);
   const [hist, setHist] = useState<Step[]>([]);
@@ -177,7 +188,7 @@ export function AssignFlow({
   // Each athlete's own version (step 3 "עריכה רק ל…"), in blocks.
   const [adjustments, setAdjustments] = useState<Map<string, WorkoutBlock[]>>(new Map());
   // The editor's notes for this assign; null = the workout's own notes, unchanged.
-  const [notes, setNotes] = useState<string | null>(null);
+  const [notes, setNotes] = useState<string | null>(() => draftFor(initial)?.notes ?? null);
   const [dayForAll, setDayForAll] = useState(copyFlow ? '' : preset?.date ?? '');
   const [overrides, setOverrides] = useState<Map<string, string>>(new Map());
   // The coach chose another workout, other athletes or other days (the editor's changes are told from the blocks).
@@ -205,7 +216,8 @@ export function AssignFlow({
       presetDone.current = true;
       const next = fromTemplate(found);
       setWorkout(next);
-      setEdit(editStart(next));
+      setEdit(editFor(next));
+      setNotes(draftFor(next)?.notes ?? null);
     } else if (templates.length > 0) {
       presetDone.current = true;
       setStep(1);
@@ -222,7 +234,8 @@ export function AssignFlow({
       setCopied(found);
       const next = fromAssignment(found);
       setWorkout(next);
-      setEdit(editStart(next));
+      setEdit(editFor(next));
+      setNotes(draftFor(next)?.notes ?? null);
     } else if (assignments.length > 0) {
       copyDone.current = true;
       setMode('assign');
@@ -256,6 +269,11 @@ export function AssignFlow({
   const notesChanged = notes !== null && notes.trim() !== baseNotes.trim();
   const edited = Boolean(workout && ((edit.blocks && liveCode !== edit.firstCode) || notesChanged));
   const dirty = touched || edited || adjustments.size > 0;
+  // The change outlives leaving the flow; "שיבוץ" and "Leave without assigning" end it, an untouched workout clears it.
+  useEffect(() => {
+    if (summary) writeLibraryDraft(owner.coachEmail, { flow: null });
+    else if (workout) writeLibraryDraft(owner.coachEmail, { flow: edited ? { key: workout.key, blocks: edit.blocks, notes } : null });
+  }, [edit.blocks, edited, notes, owner.coachEmail, summary, workout]);
 
   const reviewAthletes = useMemo<ReviewAthlete[]>(() => athletes.map((athlete) => {
     const week = weekPlan(athlete.athleteId);
@@ -301,7 +319,7 @@ export function AssignFlow({
       window.history.replaceState(window.history.state, '', buildAssignFlowPath({
         week: weekStart, ...(next?.link ?? {}),
         ...(as === 'replace' ? { replace: preset?.replace } : as === 'duplicate' ? { duplicate: preset?.duplicate } : {}),
-        athleteId: preset?.athleteId, date: copyFlow ? undefined : preset?.date, from: preset?.from,
+        athleteId: preset?.athleteId, athleteIds: preset?.athleteIds, date: copyFlow ? undefined : preset?.date, from: preset?.from,
       }));
     } catch {
       /* The flow keeps its own state; only a reload would open the first workout again. */
@@ -807,7 +825,7 @@ export function AssignFlow({
         footer={(
           <>
             <button type="button" className="g-btn" onClick={() => setConfirmExit(false)}>{t('Keep assigning')}</button>
-            <button type="button" className="g-btn g-btn-danger" onClick={() => { setConfirmExit(false); onClose(); }} data-testid="assign-flow-exit-leave">{t('Leave without assigning')}</button>
+            <button type="button" className="g-btn g-btn-danger" onClick={() => { setConfirmExit(false); writeLibraryDraft(owner.coachEmail, { flow: null }); onClose(); }} data-testid="assign-flow-exit-leave">{t('Leave without assigning')}</button>
           </>
         )}
       />

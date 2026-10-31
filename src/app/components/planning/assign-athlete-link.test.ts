@@ -5,6 +5,7 @@ import {
   LIBRARY_PATH,
   NEW_LIBRARY_WORKOUT_STATE,
   PLANNED_WORKOUTS_PATH,
+  buildAssignFlowPath,
   buildAssignWorkoutPath,
   buildCardActionPath,
   findPreselectedAthlete,
@@ -68,6 +69,19 @@ test('the card\'s החלפת אימון / שכפול open the assign flow with t
   assert.equal(copy?.replace, '');
   // Only the workout is enough to open the flow.
   assert.equal(readAssignFlowPreset('?duplicate=w9')?.duplicate, 'w9');
+});
+
+test('"שיבוץ ל־N" on the board opens the flow with the marked athletes (and their day when it is one)', () => {
+  const path = buildAssignFlowPath({ week: '2026-11-01', athleteIds: ['a1', 'a2', 'a1'], date: '2026-11-03' });
+  assert.equal(path, '/planning/assign?week=2026-11-01&athletes=a1%2Ca2&date=2026-11-03');
+  const preset = readAssignFlowPreset(path.slice(path.indexOf('?')));
+  assert.deepEqual(preset?.athleteIds, ['a1', 'a2']);
+  assert.equal(preset?.athleteId, '');
+  assert.equal(preset?.date, '2026-11-03');
+  // Only the athletes are enough; one athlete stays ?athleteId=.
+  assert.deepEqual(readAssignFlowPreset('?athletes= a3 ,,a4')?.athleteIds, ['a3', 'a4']);
+  assert.equal(buildAssignFlowPath({ athleteId: 'a1', athleteIds: ['a2'] }), '/planning/assign?athleteId=a1');
+  assert.deepEqual(readAssignFlowPreset('?athleteId=a1')?.athleteIds, []);
 });
 
 test('library card actions travel as router state and read back safely', () => {

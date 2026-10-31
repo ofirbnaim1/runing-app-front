@@ -9,11 +9,9 @@ test('Scheduled workouts has a Board view (athletes by day) next to the week and
   assert.match(scheduled, /\{ value: 'athletes', label: tk\('Board'\) \}/);
   assert.match(scheduled, /resolveInitialView\(searchParams\.get\('view'\), isDesktop\)/);
   assert.match(scheduled, /<CoachBoard\s/);
-  // Rows follow the group filter by membership; the cell "+" opens the one schedule dialog on that athlete and day.
+  // Rows follow the group filter by membership; the cell "+" opens the assign flow itself (no schedule dialog).
   assert.match(scheduled, /filterBoardAthletes\(/);
-  assert.match(scheduled, /onScheduleCell=\{openCellSchedule\}/);
-  assert.match(scheduled, /initialAthleteId=\{cellPreset\?\.athleteId \?\?/);
-  assert.match(scheduled, /initialDate=\{cellPreset\?\.date \?\?/);
+  assert.doesNotMatch(scheduled, /onScheduleCell|cellPreset|openCellSchedule/);
   // Chips keep "Move to…" through the existing day-picker dialog.
   assert.match(scheduled, /onMoveTo=\{openRescheduleDialog\}/);
   assert.match(scheduled, /title=\{t\(GLOSSARY\.calendar\)\}/);
@@ -52,38 +50,35 @@ test('the board is keyboard reachable, scrolls inside itself and keeps the athle
   assert.match(board, /\{chip\.statusLabel\}/);
 });
 
-test('Board: last week echoes in free cells and one workout for several selected cells', () => {
+test('Board: last week dashed for comparison, several selected cells open the one assign flow', () => {
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
-  // E2: a dashed echo of last week's Library workout; a click schedules it, "Like last week" schedules them all.
-  assert.match(board, /useLastWeekEchoes\(\{ clubId, weekStart, today, athleteIds: visibleIds, assignments, templateIds \}\)/);
-  assert.match(board, /data-testid="board-echo-chip"/);
-  assert.match(board, /scheduleBatch\(groupEchoes\(shownEchoes\.values\(\)\)\)/);
-  // E1: Ctrl/⌘ or Shift-click selects, the day header takes the whole day, one picker or one drop schedules all.
+  // Last week's key and Library sessions, dashed on the same weekday; no echo chip, no "Like last week".
+  assert.match(board, /useLastWeekShadows\(\{ clubId, weekStart, athleteIds: visibleIds \}\)/);
+  assert.match(board, /<LastWeekShadows items=\{weekShadows\.get\(key\)\} \/>/);
+  assert.doesNotMatch(board, /board-echo-chip|groupEchoes|useLastWeekEchoes/);
+  // E1: Ctrl/⌘ or Shift-click selects, the day header takes the whole day; "שיבוץ ל־N" opens the assign flow with them.
   assert.match(board, /onClick=\{\(event\) => selectCell\(event, key\)\}/);
   assert.match(board, /onClick=\{\(event\) => toggleColumn\(date, event\.ctrlKey \|\| event\.metaKey\)\}/);
-  // Several selected cells take their workout from the command palette (board studio 4).
-  assert.match(board, /onClick=\{\(\) => setPaletteOpen\(true\)\} data-testid="board-selection-pick"/);
-  assert.match(board, /selectedCells\.includes\(boardCellKey\(result\.athleteId, result\.date\)\)/);
-  assert.match(board, /Promise\.allSettled\(requests\.map/);
+  assert.match(board, /const selectionTargets = selectionAssignTargets\(freeTargets\);/);
+  assert.match(board, /navigate\(buildAssignFlowPath\(\{ week: weekStart, \.\.\.selectionTargets \}\)\)/);
+  assert.match(board, /onClick=\{assignSelected\} data-testid="board-selection-assign"/);
+  // No brush, no command palette, no picker sheet: one way to pick a workout.
+  assert.doesNotMatch(board, /BoardCommandPalette|WorkoutPickerSheet|DuplicateWorkoutDialog|setPaletteOpen|setBrush/);
 });
 
-test('Board studio 6: the phone picks a day, then athletes, then one workout opened with the fit lens', () => {
+test('Board studio 6: the phone picks a day, then athletes, then "שיבוץ ל־N" opens the assign flow', () => {
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
   const day = read('src/app/components/coach-board/DayFirstView.tsx');
-  const sheet = read('src/app/components/coach-board/WorkoutPickerSheet.tsx');
   const browser = read('src/app/components/coach-board/LibraryBrowser.tsx');
   // Athlete chips for the day; one that already has a workout that day cannot be picked (it would be skipped).
   assert.match(day, /data-testid="day-pick-chips"/);
   assert.match(day, /disabled=\{busy\}/);
   assert.match(day, /\{picked\.size > 0 \? pickBar : footer\}/);
-  // A new day starts a new pick; "Assign to N" opens the sheet with the targets.
+  // A new day starts a new pick; "Assign to N" opens the assign flow with the picked athletes and the day.
   assert.match(board, /onSelectedDateChange=\{\(date\) => \{ clearSelection\(\);/);
-  assert.match(board, /onClick=\{\(\) => setPicker\(\{ kind: 'targets' \}\)\} data-testid="day-pick-assign"/);
-  assert.match(board, /renderLens: \(template\) => <PlanTable table=\{planLensTable\(template, freeTargets\)\} \/>/);
-  // A tap opens the row (the lens) instead of picking; the sticky footer assigns the open workout.
+  assert.match(board, /onClick=\{assignSelected\} data-testid="day-pick-assign"/);
+  // A Library row tap opens the row (the lens) instead of picking.
   assert.match(browser, /onClick=\{\(\) => \(renderOpen \? toggleOpen\(\) : onPick\?\.\(template\)\)\}/);
-  assert.match(sheet, /footer=\{footer\}/);
-  assert.match(sheet, /data-testid="picker-assign"/);
 });
 
 test('Board: a proposed key session opens the one workout card with its planned paces, not the easy-run editor', () => {

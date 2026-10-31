@@ -11,5 +11,4 @@ export const mobileBoardHe: Dictionary = {
   'Tap an empty cell to pick it, a stripe to open that day, swipe for the next day': 'הקשה על תא ריק בוחרת אותו, על פס פותחת את היום, החלקה עוברת ליום הבא',
   'Pick {name} on {day}': 'בחירת {name} ב{day}',
   'Add another workout on this day': 'אימון נוסף ביום הזה',
-  'To which day?': 'לאיזה יום?',
 };

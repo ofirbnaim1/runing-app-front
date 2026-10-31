@@ -102,7 +102,7 @@ test('a proposed key session: the one card fits, a reload reopens it, the coach 
   const layer = page.getByTestId('assign-edit-layer');
   await expect(layer).toBeVisible();
   await expect(layer.getByTestId('assign-edit-layer-note')).toHaveText('זו הצעה. השינוי נשמר בהצעה ויישלח רק אחרי אישור.');
-  await layer.getByTestId('bb-reps').last().locator('button').last().click();
+  await layer.getByTestId('bb-reps').filter({ visible: true }).last().locator('button').last().click();
   await layer.getByTestId('assign-edit-layer-save').click();
   await expect(layer).toBeHidden();
   await expect(page.getByTestId('board-proposal-card-custom')).toHaveText('הגרסה שלך לספורטאי/ת');

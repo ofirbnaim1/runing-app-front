@@ -36,8 +36,6 @@ type BoardLibraryPanelProps = {
   onToggleFavorite: (templateId: string) => void;
   isDragging: () => boolean;
   onBeginDrag: (template: WorkoutTemplate, event: ReactPointerEvent<HTMLElement>) => void;
-  onBrush?: (template: WorkoutTemplate) => void;
-  brushId?: string | null;
   onOpenTemplate?: (template: WorkoutTemplate | null) => void;
   onHoverTemplate?: (template: WorkoutTemplate | null) => void;
   assignCount?: number;
@@ -55,7 +53,7 @@ type BoardLibraryPanelProps = {
 
 export function BoardLibraryPanel({
   layout, onLayoutChange, targets, templates, folders, favorites, recent, onToggleFavorite, isDragging, onBeginDrag,
-  onBrush, brushId, onOpenTemplate, onHoverTemplate, assignCount, onAssign, onEdit, onDuplicate, onRenameFolder,
+  onOpenTemplate, onHoverTemplate, assignCount, onAssign, onEdit, onDuplicate, onRenameFolder,
   suggestions = null, families = null, tab = 'library', onTabChange,
 }: BoardLibraryPanelProps) {
   const tabs: SidePanelTab[] = ['library', ...(families ? ['families' as const] : []), ...(suggestions ? ['suggestions' as const] : [])];
@@ -215,8 +213,6 @@ export function BoardLibraryPanel({
         onBeginDrag={onBeginDrag}
         listClassName="lg:max-h-[calc(100dvh-16rem)]"
         focus={targets}
-        onBrush={onBrush}
-        brushId={brushId}
         onOpenTemplate={onOpenTemplate}
         onHoverTemplate={onHoverTemplate}
         assignCount={assignCount}

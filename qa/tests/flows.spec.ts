@@ -155,6 +155,7 @@ test.describe('coach library flows', () => {
   test.use({ storageState: authFile('coach') });
 
   // 2026-10-31 owner bug: leaving the Library mid-edit (to the assign flow, another tab, back) lost the workout.
+  // A Library workout opens the assign flow at עריכה (2026-10-31); leaving the flow mid-edit keeps its change too.
   // Nothing is saved here: the change stays a draft in this tab, and only "שיבוץ" would save it.
   test('a workout left mid-edit opens again with its change', async ({ page }, info) => {
     const audit = new PageAudit(page, info, 'flow-library-draft');
@@ -162,10 +163,12 @@ test.describe('coach library flows', () => {
     await audit.settle();
     await page.getByTestId('lr-type-intervals').click();
     await page.getByTestId('lr-row').first().click();
-    const code = page.getByTestId('bb-code').last();
+    await expect(page.getByTestId('assign-flow-step-2')).toHaveAttribute('aria-current', 'step', { timeout: 20_000 });
+    const code = page.getByTestId('assign-flow-code');
     await code.waitFor();
     const before = await code.innerText();
-    await page.getByTestId('bb-reps').last().locator('button').last().click();
+    await page.getByTestId('assign-flow-edit-step').getByTestId('bb-reps').filter({ visible: true }).first().locator('button').last().click();
+    await expect(code).not.toHaveText(before, { timeout: 5_000 }).catch(() => undefined);
     const changed = await code.innerText();
     if (changed === before) audit.add('fail', 'library', `the reps "+" did not change the workout (${before})`);
 
@@ -173,7 +176,7 @@ test.describe('coach library flows', () => {
     await audit.settle();
     await page.goBack();
     await audit.settle();
-    const after = await page.getByTestId('bb-code').last().innerText({ timeout: 10_000 }).catch(() => '');
+    const after = await page.getByTestId('assign-flow-code').innerText({ timeout: 10_000 }).catch(() => '');
     if (after !== changed) audit.add('fail', 'library', `left mid-edit, the workout came back as "${after || 'nothing'}" instead of "${changed}"`);
     await audit.run();
     const failures = await audit.finish();

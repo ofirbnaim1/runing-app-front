@@ -29,7 +29,6 @@ export const assignFlowHe: Dictionary = {
   'rest after set {n}: {value}': 'מנוחה אחרי סט {n}: {value}',
   'Rest between sets': 'מנוחה בין סטים',
   'Add a set': 'הוספת סט',
-  'Remove set': 'הסרת סט',
   '+ set {n}: {change}': '+ סט {n}: {change}',
   'warm-up {value}': 'חימום {value}',
   'cool-down {value}': 'שחרור {value}',
@@ -79,7 +78,6 @@ export const assignFlowHe: Dictionary = {
     other: 'כבר {count} אימוני איכות השבוע',
   },
   'quality': 'איכות',
-  'Change workout': 'החלפת אימון',
   'Quick pick': 'בחירה מהירה',
   'The whole club': 'כל המועדון',
   'Back to the Library': 'חזרה לספרייה',
@@ -108,7 +106,6 @@ export const assignFlowHe: Dictionary = {
   'Back to paces': 'חזרה לקצבים',
   'Day check': 'בדיקה',
   'Assign to {count} athletes': { one: 'שיבוץ לספורטאי אחד', other: 'שיבוץ ל־{count} ספורטאים' },
-  'min:sec': `דק':שנ'`,
   'Schedule and continue to the next workout': 'שיבוץ והמשך לאימון הבא',
   '{count} athletes without a day': { one: 'ספורטאי אחד בלי תאריך', other: '{count} ספורטאים בלי תאריך' },
 

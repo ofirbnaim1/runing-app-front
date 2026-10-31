@@ -44,7 +44,7 @@ export function AssignFlowEdit({ scope, code, workoutType, steps, blocks, onBloc
       <section className="g-af-edit-head" aria-label={t('Workout structure')}>
         <div className="g-af-edit-top">
           <span className="g-af-scope" data-testid="assign-flow-scope">{scope}</span>
-          <h2 className="g-af-edit-code"><bdi dir="ltr">{code}</bdi></h2>
+          <h2 className="g-af-edit-code" data-testid="assign-flow-code"><bdi dir="ltr">{code}</bdi></h2>
           {meta ? <span className="g-af-edit-meta">{meta}</span> : null}
         </div>
         <StructureStrip steps={steps} pace={pace} />
