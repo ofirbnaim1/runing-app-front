@@ -3,7 +3,7 @@
 // Planned Workouts keep the same parameter and still preselect the athlete there.
 
 export const LIBRARY_PATH = '/planning/templates';
-/** The coach's שיבוץ tab: the assign flow (Library → paces and athletes → day); `?week=` opens a week. */
+/** The assign flow, reached from the Library's "Assign" (paces and athletes → day); `?week=` opens a week. */
 export const ASSIGN_PATH = '/planning/assign';
 export const PLANNED_WORKOUTS_PATH = '/planning/planned-workouts';
 export const ASSIGN_ATHLETE_PARAM = 'athleteId';
@@ -11,15 +11,28 @@ export const ASSIGN_DATE_PARAM = 'date';
 
 /**
  * "/planning/templates?athleteId=a1", or the plain Library path without an athlete.
- * With a day (YYYY-MM-DD) the schedule dialog also starts on that day ("+" on an empty day).
+ * With a day (YYYY-MM-DD) the schedule dialog also starts on that day ("+" on an empty day); `week` is the board's
+ * week, kept for the assign flow the Library leads to.
  */
-export function buildAssignWorkoutPath(athleteId: string | null | undefined, date?: string | null): string {
+export function buildAssignWorkoutPath(athleteId: string | null | undefined, date?: string | null, week?: string | null): string {
+  const params = new URLSearchParams();
   const id = athleteId?.trim() || '';
-  if (!id) return LIBRARY_PATH;
-  const params = new URLSearchParams({ [ASSIGN_ATHLETE_PARAM]: id });
+  if (id) params.set(ASSIGN_ATHLETE_PARAM, id);
   const day = date?.trim() || '';
-  if (/^\d{4}-\d{2}-\d{2}$/.test(day)) params.set(ASSIGN_DATE_PARAM, day);
-  return `${LIBRARY_PATH}?${params.toString()}`;
+  if (id && /^\d{4}-\d{2}-\d{2}$/.test(day)) params.set(ASSIGN_DATE_PARAM, day);
+  if (week && /^\d{4}-\d{2}-\d{2}$/.test(week)) params.set(ASSIGN_WEEK_PARAM, week);
+  const query = params.toString();
+  return query ? `${LIBRARY_PATH}?${query}` : LIBRARY_PATH;
+}
+
+export const ASSIGN_WEEK_PARAM = 'week';
+
+/** "Assign" in the Library: the assign flow with that workout, for the athlete, day and week the Library was opened for. */
+export function assignPathFromLibrary(search: string | URLSearchParams, workout: { templateId?: string; cellKey?: string }): string {
+  const params = typeof search === 'string' ? new URLSearchParams(search) : search;
+  const athleteId = readAssignAthleteId(params);
+  const week = params.get(ASSIGN_WEEK_PARAM)?.trim() || '';
+  return buildAssignFlowPath({ ...workout, week: /^\d{4}-\d{2}-\d{2}$/.test(week) ? week : undefined, athleteId, date: athleteId ? readAssignDate(params) : '' });
 }
 
 /** The requested day (YYYY-MM-DD) from a query string; '' when absent or malformed. */

@@ -41,7 +41,7 @@ async function cancelE2eWorkouts() {
     const response = await fetch(`${API_URL}/api/coach/assignments/${item.assignedWorkoutId}/cancel`, { method: 'POST', headers, body: JSON.stringify(owner) });
     if (!response.ok) throw new Error(`cancel ${response.status}`);
   }
-  // The desktop builder saves its workout to the Library: left there, it takes the phone's cell in the easy family.
+  // Older runs built "QA e2e …" workouts in the Library: left there, they take the 40m cell in the easy family.
   const templates = await fetch(`${API_URL}/api/coach/workout-templates?clubId=${encodeURIComponent(owner.clubId)}`, { headers });
   if (!templates.ok) throw new Error(`templates ${templates.status}`);
   const library = await templates.json() as { items: { templateId: string; name?: string }[] };
@@ -62,16 +62,15 @@ async function finishAudit(audit: PageAudit) {
 }
 
 test.describe.serial('assign workout end to end', () => {
-  const stamp = Date.now();
-  // Desktop builds a uniquely named workout. The phone sheet has no name field, so it assigns the 40m easy run and
-  // matches it by code; the two projects use different workouts and days so they never share a cell.
-  const nameFor = (project: string) => (project === 'phone' ? 'EASY·40m·~7.3KM' : `QA e2e ${project} ${stamp}`);
+  // Both start in the Library (no שיבוץ tab since 2026-10-31) with the 40m easy run, matched by its code; the two
+  // projects use different days so they never share a cell.
+  const nameFor = (_project: string) => 'EASY·40m·~7.3KM';
   const dayOffsetFor = (project: string) => (project === 'phone' ? 2 : 3);
   const maya = athlete('maya');
 
   // Idempotent across reruns: every e2e workout of next week is cancelled again at the end, through the QA API.
   // The screen cleanup cancelled one row only, and the leftovers read as a 54 km week for the new athlete (round 2b).
-  // One project at a time (the shared QA lock): the desktop's Library workout fills the phone's 40m cell while it exists.
+  // One project at a time (the shared QA lock): both assign the same 40m Library workout.
   test.beforeAll(async () => {
     await acquireChatLock();
     await cancelE2eWorkouts().catch(() => 0);
@@ -91,22 +90,14 @@ test.describe.serial('assign workout end to end', () => {
     test.use({ storageState: authFile('coach') });
     test('coach schedules a workout for Maya', async ({ page }, info) => {
       const audit = new PageAudit(page, info, 'e2e-assign-coach');
-      const name = nameFor(info.project.name);
-      const phone = info.project.name === 'phone';
-      await page.goto('/planning/assign');
+      await page.goto('/planning/templates');
       await audit.settle();
 
-      // Step 1: a catalog card opens the library builder; a unique name makes the result findable later.
-      await page.getByText('קל', { exact: true }).first().click();
-      await page.getByText('ריצה קלה לפי זמן').first().click();
-      if (phone) {
-        await page.getByTestId('family-cell').nth(2).click();
-        await page.getByRole('button', { name: 'המשך', exact: true }).click();
-      } else {
-        const builder = page.getByRole('dialog');
-        await builder.locator('input').first().fill(name);
-        await builder.getByRole('button', { name: 'שמירה והמשך' }).click();
-      }
+      // Step 1 is the Library: the easy type, the 40m row, "שיבוץ" (the phone opens the row in a sheet first).
+      await page.getByTestId('lr-type-easy').click();
+      await page.getByTestId('lr-row').filter({ hasText: '40m' }).first().click();
+      await page.getByTestId('lr-assign').last().click();
+      await page.waitForURL(/\/planning\/assign\?/);
 
       // Step 2: only Maya. Every other seeded athlete is unchecked: the new athlete was left in once, and the
       // leftover runs read as a 54 km "proposal" for him (round 2b).

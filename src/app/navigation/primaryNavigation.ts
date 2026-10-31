@@ -19,7 +19,6 @@ export type PrimaryNavKey =
   | 'today'
   | 'athletes'
   | 'schedule'
-  | 'assign'
   | 'library'
   | 'you';
 
@@ -63,7 +62,6 @@ const coachItems = (): PrimaryNavItem[] => [
   { key: 'today', label: GLOSSARY.today, title: t('Today: who needs you'), path: '/planning' },
   { key: 'athletes', label: GLOSSARY.athletes, title: t('Athletes and groups'), path: '/planning/athletes' },
   { key: 'schedule', label: GLOSSARY.calendar, title: GLOSSARY.calendar, path: '/planning/assignments' },
-  { key: 'assign', label: t('Assign'), title: t('Schedule a workout'), path: '/planning/assign' },
   { key: 'library', label: GLOSSARY.library, title: t('Library: your reusable workouts'), path: '/planning/templates' },
   // Payments live in the Athletes screen ("Payments" tab, coach only); no nav item and no athlete link.
 ];
@@ -121,7 +119,8 @@ export function isPrimaryNavItemActive(path: string, pathname: string, showWorko
     case '/planning/assignments':
       return pathname === path;
     case '/planning/templates':
-      return pathname === path;
+      // The assign flow starts from the Library.
+      return pathname === path || pathname === '/planning/assign';
     default:
       return pathname === path;
   }

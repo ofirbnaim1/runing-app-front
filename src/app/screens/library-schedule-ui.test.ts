@@ -13,9 +13,9 @@ test('saving a Library workout stays on the Library and offers "Schedule now"', 
   assert.equal(library.includes('scheduleTemplateId'), false);
   assert.equal(library.includes('createPlannedWorkout'), false);
   assert.match(library, /await loadTemplates\(\);\s*setSavedTemplate\(saved\);/);
-  // Besides "Assign to athletes" from a family (the שיבוץ tab), the only navigations clear one-shot router state
+  // Besides "Assign" (on to the assign flow), the only navigations clear one-shot router state
   // ("New workout", a board card's Edit / Duplicate).
-  assert.equal(library.split('navigate(').length - library.split('navigate(buildAssignFlowPath(').length, 2);
+  assert.equal(library.split('navigate(').length - library.split('navigate(assignPathFromLibrary(').length, 2);
   assert.equal(library.split('{ replace: true, state: null }').length - 1, 2);
   assert.match(library, /navigate\(`\$\{location\.pathname\}\$\{location\.search\}`, \{ replace: true, state: null \}\)/);
 

@@ -33,13 +33,13 @@ test('search keeps the athletes whose name contains the text', () => {
   assert.equal(filterRowsByName(rows, '').length, 3);
 });
 
-test('the phone board is day-first: week strip, "+" opens the picker and a pick places at once', () => {
+test('the phone board is day-first: week strip, "+" opens the Library for that athlete and day, a pick places at once', () => {
   const view = readFileSync(new URL('./DayFirstView.tsx', import.meta.url), 'utf8');
   const board = readFileSync(new URL('./CoachBoard.tsx', import.meta.url), 'utf8');
   assert.match(view, /role="radiogroup"/);
   assert.match(view, /data-testid="day-row-add"/);
   assert.match(view, /sticky bottom-/);
-  assert.match(board, /onAdd=\{\(athleteId, date\) => setPicker\(\{ kind: 'place', athleteId, date \}\)\}/);
+  assert.match(board, /onAdd=\{\(athleteId, date\) => navigate\(buildAssignWorkoutPath\(athleteId, date, weekStart\)\)\}/);
   // A pick places the workout through placeTemplate (toast with Undo); no confirm step.
   assert.match(board, /void placeTemplate\(\{ templateId: template\.templateId, name: template\.name, athleteId: target\.athleteId, date: target\.date \}\)/);
 });

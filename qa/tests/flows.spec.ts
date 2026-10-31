@@ -150,3 +150,45 @@ test.describe.serial('run chat both ways', () => {
     });
   });
 });
+
+test.describe('coach library flows', () => {
+  test.use({ storageState: authFile('coach') });
+
+  // 2026-10-31 owner bug: leaving the Library mid-edit (to the assign flow, another tab, back) lost the workout.
+  // Nothing is saved here: the change stays a draft in this tab, and only "שיבוץ" would save it.
+  test('a workout left mid-edit opens again with its change', async ({ page }, info) => {
+    const audit = new PageAudit(page, info, 'flow-library-draft');
+    await page.goto('/planning/templates');
+    await audit.settle();
+    await page.getByTestId('lr-type-intervals').click();
+    await page.getByTestId('lr-row').first().click();
+    const code = page.getByTestId('bb-code').last();
+    await code.waitFor();
+    const before = await code.innerText();
+    await page.getByTestId('bb-reps').last().locator('button').last().click();
+    const changed = await code.innerText();
+    if (changed === before) audit.add('fail', 'library', `the reps "+" did not change the workout (${before})`);
+
+    await page.goto('/planning/assignments');
+    await audit.settle();
+    await page.goBack();
+    await audit.settle();
+    const after = await page.getByTestId('bb-code').last().innerText({ timeout: 10_000 }).catch(() => '');
+    if (after !== changed) audit.add('fail', 'library', `left mid-edit, the workout came back as "${after || 'nothing'}" instead of "${changed}"`);
+    await audit.run();
+    const failures = await audit.finish();
+    expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
+  });
+
+  // 2026-10-31: the שיבוץ tab is gone; an old link without a workout lands in the Library, keeping the athlete and day.
+  test('an old assign link opens the Library', async ({ page }, info) => {
+    const audit = new PageAudit(page, info, 'flow-assign-old-link');
+    await page.goto('/planning/assign?week=2026-11-01');
+    await page.waitForURL(/\/planning\/templates/);
+    await audit.settle();
+    if (await page.getByRole('link', { name: 'שיבוץ', exact: true }).count()) audit.add('fail', 'nav', 'the "שיבוץ" nav item is still there');
+    await audit.run();
+    const failures = await audit.finish();
+    expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
+  });
+});

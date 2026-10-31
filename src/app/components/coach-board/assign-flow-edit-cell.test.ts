@@ -8,16 +8,14 @@ const flow = read('src/app/components/coach-board/AssignFlow.tsx');
 const board = read('src/app/components/coach-board/CoachBoard.tsx');
 const dialog = read('src/app/components/planning/CellBuilderDialog.tsx');
 
-test('"Edit" on an unsaved cell opens the block builder (to add a set) in assign step 1 and in the board families tab', () => {
-  for (const source of [flow, board]) {
-    assert.match(source, /onEditCell=\{\(choice\) => setBuilderCell\(choice\.family\.form \? (\{ choice \}|choice) : null\)\}/);
-    assert.match(source, /<CellBuilderDialog/);
-    assert.match(source, /saveLabel=\{(phone \? t\('Save and continue · athletes'\) : )?t\('Save and continue'\)\}/);
-  }
-  // Both go on to the paces with the saved workout.
-  const saved = flow.slice(flow.indexOf('const builderSaved'), flow.indexOf("// The stage editor's"));
-  assert.match(saved, /pick\(saved\);[\s\S]*setStep\(2\)/);
+test('"Edit" on an unsaved cell opens the block builder (to add a set) in the board families tab; the assign flow has no browser', () => {
+  assert.match(board, /onEditCell=\{\(choice\) => setBuilderCell\(choice\.family\.form \? (\{ choice \}|choice) : null\)\}/);
+  assert.match(board, /<CellBuilderDialog/);
+  assert.match(board, /saveLabel=\{t\('Save and continue'\)\}/);
+  // It goes on to the paces with the saved workout.
   assert.match(board, /navigate\(buildAssignFlowPath\(\{ week: weekStart, templateId: saved\.templateId \}\)\)/);
+  // The flow picks its workout in the Library (step 1 and "Replace workout" go back there).
+  assert.doesNotMatch(flow, /<CellBuilderDialog|<FamilyBrowser/);
 });
 
 test('the cell builder starts from the cell, validates, and files the workout in its type folder', () => {
