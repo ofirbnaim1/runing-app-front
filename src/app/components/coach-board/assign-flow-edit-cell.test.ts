@@ -70,3 +70,10 @@ test('the one editor turns fixed paces into VDOT paces measured on the athlete i
   assert.equal(read('src/app/components/coach-board/BoardWorkoutCard.tsx').match(/paceName=\{athleteName\}/g)?.length, 2);
   assert.match(flow, /paceName=\{fixed \? presetName : undefined\}/);
 });
+
+test('the one editor names an unchanged workout as its card does, and by its blocks once they change', () => {
+  const layer = read('src/app/components/coach-board/AssignEditLayer.tsx');
+  assert.match(layer, /code=\{!changed && code \? code : blocksCode\(workoutType, draft\)\}/);
+  assert.equal(read('src/app/components/coach-board/BoardWorkoutCard.tsx').match(/code=\{code\}/g)?.length, 2);
+  assert.match(read('src/app/components/coach-board/AssignFlowReview.tsx'), /code=\{adjustments\.has\(layer\.athleteId\) \? undefined : liveWorkoutCode\(template\)\}/);
+});

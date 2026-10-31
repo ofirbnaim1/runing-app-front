@@ -162,3 +162,18 @@ test('שכפול from the card: ספורטאים with המקור marked, a copy 
   expect(copy[0].code ?? copy[0].name).toBe(original!.code ?? original!.name);
   expect((await libraryCards()).length, 'an unchanged copy was saved in the Library').toBe(2);
 });
+
+// 2026-10-31: the card's עריכה named an unchanged workout by a code of its own ("TMPO·3×(2K@T+2m)·~12.5KM").
+test('עריכה from the card names the workout as the card does, until it changes', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  if (!originalId) await placeOriginal(info.project.name);
+  const code = (await mayaWeek()).find((item) => item.assignedWorkoutId === originalId)?.code ?? '';
+  expect(code, 'the workout of Maya has no code').toBeTruthy();
+  const card = await openCard(page);
+  await expect(card).toContainText(code);
+  await card.getByTestId('board-workout-card-edit').click();
+  const layer = page.getByTestId('assign-edit-layer');
+  await expect(layer.getByTestId('assign-flow-code')).toHaveText(code, { timeout: 10_000 });
+  await layer.getByTestId('assign-edit-layer-cancel').click();
+  await expect(layer).toBeHidden();
+});

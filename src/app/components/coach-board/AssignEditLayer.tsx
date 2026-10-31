@@ -16,6 +16,8 @@ export type AssignEditLayerProps = {
   /** "האימון כבר בשעון…", "זו הצעה…". */
   note?: string;
   workoutType: string;
+  /** The workout's own code, as its card names it; the editor shows it until the blocks change. */
+  code?: string;
   blocks: WorkoutBlock[];
   pace: AthletePaceContext;
   /** Whose paces they are (the fixed-pace convert bar names them). */
@@ -28,7 +30,7 @@ export type AssignEditLayerProps = {
   onSave: (blocks: WorkoutBlock[]) => void;
 };
 
-export function AssignEditLayer({ open, scope, note, workoutType, blocks, pace, paceName, saving = false, error, onCancel, onSave }: AssignEditLayerProps) {
+export function AssignEditLayer({ open, scope, note, workoutType, code, blocks, pace, paceName, saving = false, error, onCancel, onSave }: AssignEditLayerProps) {
   const [draft, setDraft] = useState(blocks);
   const [confirm, setConfirm] = useState(false);
   // Each opening starts from the blocks given; closing keeps the draft so the sheet leaves as it was.
@@ -67,7 +69,7 @@ export function AssignEditLayer({ open, scope, note, workoutType, blocks, pace, 
         {note ? <p className="g-edit-layer-note" data-testid="assign-edit-layer-note">{note}</p> : null}
         <AssignFlowEdit
           scope={scope}
-          code={blocksCode(workoutType, draft)}
+          code={!changed && code ? code : blocksCode(workoutType, draft)}
           workoutType={workoutType}
           steps={blocksToSteps(draft)}
           blocks={draft}

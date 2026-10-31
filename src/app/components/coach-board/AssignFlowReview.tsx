@@ -6,6 +6,7 @@ import { cn } from '../ui/utils';
 import { compactExtent } from '../planning/structure-motif';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { blocksToSteps, type WorkoutBlock } from '../planning/workout-blocks';
+import { liveWorkoutCode } from '../planning/workout-code';
 import { estimateLeaf, estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate';
 import {
   assignParts,
@@ -538,6 +539,7 @@ export function AssignFlowReview({
           open={layer.open}
           scope={t('Only for {name} · the other athletes do not change', { name: layerAthlete?.name ?? '' })}
           workoutType={workoutType}
+          code={adjustments.has(layer.athleteId) ? undefined : liveWorkoutCode(template)}
           blocks={adjustments.get(layer.athleteId) ?? blocks}
           pace={layerAthlete?.pace ?? { anchors: null }}
           paceName={layerAthlete?.name}

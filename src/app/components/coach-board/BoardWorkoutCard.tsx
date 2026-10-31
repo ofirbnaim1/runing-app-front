@@ -184,6 +184,7 @@ export function BoardWorkoutCard({
           scope={t('The workout of {name} · {day}', { name: athleteName, day })}
           note={onWatch ? t('The workout is already on the watch. Saving updates it there.') : undefined}
           workoutType={assignment.workoutType ?? ''}
+          code={code}
           blocks={blocks}
           pace={pace ?? { anchors: null }}
           paceName={athleteName}
@@ -349,6 +350,7 @@ export function BoardProposalCard({
           scope={t('The workout of {name} · {day}', { name: athleteName, day })}
           note={t('This is a suggestion. The change is saved in it and sent only after approval.')}
           workoutType={run.workoutType ?? ''}
+          code={code}
           blocks={blocks}
           pace={pace ?? { anchors: null }}
           paceName={athleteName}
