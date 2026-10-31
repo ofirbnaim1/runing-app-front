@@ -248,8 +248,8 @@ export function measureMainPart(steps: ReadonlyArray<ResolvedWorkoutStep>, round
 export function estimateMainPart(steps: ReadonlyArray<ResolvedWorkoutStep>, rounds: number): string {
   const measure = measureMainPart(steps, rounds);
   if (!measure) return '';
-  // Run by feel: the distance only, the pace behind the effort word is not a target.
-  if (steps.some((step) => !isRepeat(step) && !isRestStep(step) && isFeelTarget(step))) return `${(measure.meters / 1000).toFixed(1)} ${t('km')}`;
+  // Run by feel: an estimated distance only (≈), the pace behind the effort word is not a target.
+  if (steps.some((step) => !isRepeat(step) && !isRestStep(step) && isFeelTarget(step))) return `≈ ${(measure.meters / 1000).toFixed(1)} ${t('km')}`;
   return t('{distance} km, {pace}/km', { distance: (measure.meters / 1000).toFixed(1), pace: formatPaceClock(measure.seconds / (measure.meters / 1000)) });
 }
 

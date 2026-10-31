@@ -140,6 +140,18 @@ function isRecovery(step: WorkoutStep): boolean {
   return ['recover', 'recovery', 'rest'].includes((step.stepType || '').toLowerCase());
 }
 
+/**
+ * Part of the workout is run by feel (an easy jog recovery and a walk aside): its pace only guesses the
+ * length, so the totals are marked ≈.
+ */
+export function runsByFeel(steps: ReadonlyArray<WorkoutStep> | null | undefined): boolean {
+  return (steps ?? []).some((step) => {
+    if (isRepeat(step)) return runsByFeel(step.children);
+    const feel = feelWordOf(step.plannedNotes);
+    return feel !== null && feel !== 'walk' && !(feel === 'easy' && isRecovery(step));
+  });
+}
+
 function isOpenStep(step: WorkoutStep): boolean {
   return step.advancementType === 'lap_button_press' || step.durationKind === 'heart_rate';
 }

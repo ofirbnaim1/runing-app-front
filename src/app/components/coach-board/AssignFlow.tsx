@@ -26,7 +26,8 @@ import { describeReplaced, duplicateSource, templateContentPayload } from './boa
 import { AssignFlowEdit } from './AssignFlowEdit';
 import { AssignFlowReview, type ReviewAthlete } from './AssignFlowReview';
 import { AssignFlowDatePhone, AssignPendingSheet, type AssignTile } from './AssignFlowDatePhone';
-import { estimateLeaf, estimateWorkoutForAthlete, FEEL_LABELS, feelWordOf, type AthletePaceContext } from './athlete-estimate';
+import { estimateLeaf, estimateWorkoutForAthlete, FEEL_LABELS, feelWordOf, runsByFeel, type AthletePaceContext } from './athlete-estimate';
+import { formatApproxTotal } from '../planning/builder-structure';
 import { weekKmText } from './mobile-board';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { chipTag, mainSets, weekQuality, type PendingEntry } from './assign-flow';
@@ -306,7 +307,7 @@ export function AssignFlow({
       const value = feel ? null : (work ? estimateLeaf(work, context).pace : null) ?? estimate.avgPace;
       tiles.set(athlete.athleteId, {
         code: chipTag({ code: own ? blocksCode(workoutType, own) : liveWorkoutCode(template), name: template.name }),
-        km: estimate.meters ? formatPlannedDistance(estimate.meters / 1000) : '',
+        km: estimate.meters ? formatApproxTotal(formatPlannedDistance(estimate.meters / 1000), runsByFeel(steps)) : '',
         pace: feel ? t(FEEL_LABELS[feel]) : value ? formatPace(value) : '',
       });
     });

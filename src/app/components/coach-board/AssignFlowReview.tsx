@@ -7,12 +7,14 @@ import { compactExtent } from '../planning/structure-motif';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { blocksToSteps, type WorkoutBlock } from '../planning/workout-blocks';
 import { liveWorkoutCode } from '../planning/workout-code';
+import { formatApproxTotal } from '../planning/builder-structure';
 import {
   estimateLeaf,
   estimateWorkoutForAthlete,
   FEEL_LABELS,
   feelWordOf,
   resolveTargetPace,
+  runsByFeel,
   splitWorkoutParts,
   type AthletePaceContext,
 } from './athlete-estimate';
@@ -107,7 +109,8 @@ function reviewRow(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext |
   const estimate = estimateWorkoutForAthlete(steps, context);
   const parts = assignParts(steps);
   const split = splitWorkoutParts(steps);
-  const leaf = (step: WorkoutStep | null | undefined): Cell | null => {
+  const approx = runsByFeel(steps);
+  const leaf =(step: WorkoutStep | null | undefined): Cell | null => {
     if (!step) return null;
     const value = estimateLeaf(step, context);
     const feel = feelWordOf(step.plannedNotes);
@@ -128,9 +131,10 @@ function reviewRow(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext |
       after: restCell(set.after, context),
     })),
     cooldown: paced(estimate.parts.cooldown, split.cooldown),
+    // Run by feel: the totals are an estimate (≈).
     total: {
-      top: estimate.meters ? formatPlannedDistance(estimate.meters / 1000) : '—',
-      bottom: estimate.status === 'unavailable' ? '—' : mmss(estimate.seconds),
+      top: estimate.meters ? formatApproxTotal(formatPlannedDistance(estimate.meters / 1000), approx) : '—',
+      bottom: estimate.status === 'unavailable' ? '—' : formatApproxTotal(mmss(estimate.seconds), approx && Boolean(estimate.seconds)),
     },
     meters: estimate.status === 'unavailable' ? null : estimate.meters,
   };

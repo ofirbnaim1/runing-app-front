@@ -22,7 +22,12 @@ test('paces table: 25×45s fast with 30s medium recovery reads by feel, no paces
       assert.match(html, /Medium/, `cards=${cards}: the recovery shows its own target`);
       assert.doesNotMatch(html, /easy jog/i, `cards=${cards}: a medium recovery is not an easy jog`);
       assert.doesNotMatch(html, /3:50/, `cards=${cards}: no threshold pace for "fast"`);
+      assert.match(html, /≈ [\d.]+/, `cards=${cards}: the totals of a workout by feel are marked ≈`);
     }
+    // A workout by paces keeps exact totals.
+    const paced = blocksToSteps([{ kind: 'work', reps: 5, length: { kind: 'distance', meters: 1000 }, target: { kind: 'anchor', anchor: 'T', offsetSeconds: 0, percent: 100 }, rest: { kind: 'jog', length: { kind: 'time', seconds: 60 } }, sets: 1, setRest: { kind: 'none' } }]);
+    const exact = renderToStaticMarkup(createElement(AssignPartsTable, { steps: paced, sections: [{ key: 's', name: '', members: [{ athleteId: 'a1', name: 'Dana', steps: paced, pace }] }] }));
+    assert.doesNotMatch(exact, /≈/);
   } finally {
     await server.close();
   }

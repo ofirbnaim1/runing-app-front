@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ResolvedWorkoutStep } from '../../api/planning-contracts.ts';
-import { buildScheduledStepRows, buildStepChapters, findMainPartPace, formatStepExtent, resolveWatchState } from './scheduled-step-rows.ts';
+import { buildScheduledStepRows, buildStepChapters, estimateMainPart, findMainPartPace, formatStepExtent, resolveWatchState } from './scheduled-step-rows.ts';
 import { buildStructureSegments, summarizeIntensityShares } from './builder-structure.ts';
 import { describeSegment } from './segment-details.ts';
 
@@ -41,6 +41,7 @@ test('a step by feel shows its word, never the pace it was estimated at', () => 
   items.forEach((item) => assert.equal(item.pace, ''));
   assert.deepEqual(items.map((item) => item.effort).filter(Boolean).sort(), ['Fast', 'Medium']);
   assert.equal(findMainPartPace(feel), null);
+  assert.match(estimateMainPart(feel[0].children ?? [], 25), /^≈ \d+\.\d km$/);
 });
 
 test('step extents read as distance or time', () => {
