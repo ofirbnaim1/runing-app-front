@@ -102,3 +102,13 @@ test('a workout with a step by feel has estimated totals; an easy jog recovery o
   assert.equal(runsByFeel([leaf('run', 'vdot_threshold'), leaf('recover', 'medium')]), true);
   assert.equal(runsByFeel([leaf('run', 'vdot_threshold'), leaf('recover', 'easy'), leaf('recover', 'walk')]), false);
 });
+
+test('a jog recovery with no target counts at the easy pace, as on the server', () => {
+  const jog = step({ stepType: 'recovery', durationKind: 'time', durationValue: 3, durationUnit: 'minutes' });
+  const seq = step({ stepType: 'repeat', durationKind: 'open', repeatCount: 3, children: [step({ durationValue: 2, plannedNotes: 'vdot_threshold' }), jog] });
+  const estimate = estimateWorkoutForAthlete([seq], context);
+  // 3 × (2 km + 180 s at 5:25 ≈ 554 m)
+  assert.equal(estimate.meters, 3 * (2000 + 554));
+  const hr = estimateWorkoutForAthlete([step({ durationKind: 'time', durationValue: 600, durationUnit: 'seconds', plannedNotes: '70% hr' })], context);
+  assert.equal(hr.meters, 0);
+});

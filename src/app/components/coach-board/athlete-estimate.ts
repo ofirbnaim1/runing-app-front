@@ -60,6 +60,8 @@ export function anchorPace(anchors: AthletePaceAnchors, target: VdotTarget): num
   }
 }
 
+const HEART_RATE_TARGET = /\bhr\b|bpm/i;
+
 const positive = (value: number | null | undefined): number | null => (value != null && Number.isFinite(value) && value > 0 ? value : null);
 
 /** The pace (s/km) a step target resolves to for this athlete; null for heart-rate, notes or unknown paces. */
@@ -176,6 +178,9 @@ export function estimateLeaf(step: WorkoutStep, context: AthletePaceContext): St
   let seconds = !open && value > 0 && step.durationKind === 'time' ? Math.round(toSeconds(value, step.durationUnit)) : null;
   let meters = !open && value > 0 && step.durationKind === 'distance' ? Math.round(toMeters(value, step.durationUnit)) : null;
   let pace = resolveTargetPace(step.plannedNotes, context);
+  // A timed step with no target at all (a "20m" warm-up, a jog recovery) is run easy, as on the server
+  // (PlannedEstimateService): the total counts the jog ("of 25.6", not "of 23.4").
+  if (pace == null && seconds != null && meters == null && !HEART_RATE_TARGET.test(step.plannedNotes ?? '')) pace = resolveTargetPace('easy', context);
   if (meters != null && seconds != null && pace == null && meters > 0) pace = Math.round((seconds / meters) * 1000);
   if (seconds != null && meters == null && pace != null) meters = Math.round((seconds / pace) * 1000);
   if (meters != null && seconds == null && pace != null) seconds = Math.round((meters / 1000) * pace);
