@@ -6,6 +6,7 @@ import { fetchAuthMe, fetchGarminConnectionStatus, fetchMyProfile, fetchSessionB
 import { setHealthDeclarationRequiredHandler, setSessionEndedHandler, toApiError } from './api/client';
 import { isHealthDeclarationRequired, withHealthDeclarationRequired } from './utils/healthDeclaration.ts';
 import { finishGarminStatus, startGarminStatus } from './utils/bootGarminStatus.ts';
+import { splitBootParts } from './utils/authBoot.ts';
 import { buildApiUrl } from './api/client';
 import { clearAccessToken, clearCoachEmail, clearFrontendSession, getAccessToken, setAccessToken, syncFrontendAthleteEmail } from './session';
 import { clearPlanningSession, setPlanningSession } from './planning-session';
@@ -217,7 +218,8 @@ function mergeAuthWithProfile(auth: AuthMeDto, profile: MyProfileDto): AuthMeDto
   };
 }
 
-async function enrichAuthContext(auth: AuthMeDto) {
+// included: the profile auth/me already carried; without it the profile is read here.
+async function enrichAuthContext(auth: AuthMeDto, included: MyProfileDto | null) {
   // Neutral wording until the athlete's own profile (and its gender) is read below.
   applyViewerSession(auth.isAuthenticated ? auth.role : null);
   // While a password change or a health declaration is required the server rejects every other call.
@@ -226,7 +228,7 @@ async function enrichAuthContext(auth: AuthMeDto) {
   }
 
   try {
-    const profile = await fetchMyProfile();
+    const profile = included ?? (await fetchMyProfile());
     applyViewerSession(auth.role, profile.gender);
     return normalizeAuthProfileImageUrl(mergeAuthWithProfile(auth, profile));
   } catch {
@@ -289,10 +291,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      const auth = await fetchAuthMe();
-      // The profile and the Garmin status both need only auth/me, so they load together.
-      const earlyGarmin = startGarminStatus(auth, resolveAuthenticatedEmail(auth), fetchGarminConnectionStatus);
-      const enrichedAuth = await enrichAuthContext(auth);
+      const { auth, profile: bootProfile, garmin: bootGarmin } = splitBootParts(await fetchAuthMe({ boot: true }));
+      // The profile and the Garmin status come with auth/me; one that is missing is read here, alongside the other.
+      const earlyGarmin = startGarminStatus(auth, resolveAuthenticatedEmail(auth), fetchGarminConnectionStatus, bootGarmin);
+      const enrichedAuth = await enrichAuthContext(auth, bootProfile);
       setAuthContext(enrichedAuth);
       setAuthenticated(Boolean(enrichedAuth.isAuthenticated));
       const resolvedEmail = resolveAuthenticatedEmail(enrichedAuth);
@@ -357,9 +359,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       throw new Error('Login succeeded but accessToken is missing.');
     }
     setAccessToken(accessToken);
-    const auth = await fetchAuthMe();
-    const earlyGarmin = startGarminStatus(auth, resolveAuthenticatedEmail(auth), fetchGarminConnectionStatus);
-    const enrichedAuth = await enrichAuthContext(auth);
+    const { auth, profile: bootProfile, garmin: bootGarmin } = splitBootParts(await fetchAuthMe({ boot: true }));
+    const earlyGarmin = startGarminStatus(auth, resolveAuthenticatedEmail(auth), fetchGarminConnectionStatus, bootGarmin);
+    const enrichedAuth = await enrichAuthContext(auth, bootProfile);
     setAuthContext(enrichedAuth);
     setAuthenticated(Boolean(enrichedAuth.isAuthenticated));
     const resolvedEmail = resolveAuthenticatedEmail(enrichedAuth);
