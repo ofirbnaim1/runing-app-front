@@ -217,10 +217,13 @@ function RestField({ label, rest, onChange, allowNone = true }: { label: string;
   );
 }
 
+/** Sets of a block: the watch takes one repeat step whatever the count, so 20 adds no Garmin steps. */
+const MAX_SETS = 20;
+
 function SetsFields({ sets, setRest, onChange }: { sets: number; setRest: BlockRest; onChange: (sets: number, setRest: BlockRest) => void }) {
   return (
     <>
-      <Stepper label={t('Sets')} value={sets} min={1} max={10} onChange={(value) => onChange(value, value > 1 && setRest.kind === 'none' ? { kind: 'jog', length: { kind: 'time', seconds: 180 } } : setRest)} testId="bb-sets" />
+      <Stepper label={t('Sets')} value={sets} min={1} max={MAX_SETS} onChange={(value) => onChange(value, value > 1 && setRest.kind === 'none' ? { kind: 'jog', length: { kind: 'time', seconds: 180 } } : setRest)} testId="bb-sets" />
       {sets > 1 ? <RestField label={t('Rest between sets')} rest={setRest} onChange={(rest) => onChange(sets, rest)} /> : null}
     </>
   );

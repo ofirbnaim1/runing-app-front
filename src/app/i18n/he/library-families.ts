@@ -8,7 +8,7 @@ export const libraryFamiliesHe: Dictionary = {
   "Has saved workouts": "יש אימונים שמורים",
   // Block builder
   "Work block": "בלוק עבודה",
-  "Ladder": "סולם",
+  "Sequence": "רצף",
   "Rest between blocks": "מנוחה בין בלוקים",
   "Open · lap": "פתוח · הקפה",
   "By feel": "לפי תחושה",
