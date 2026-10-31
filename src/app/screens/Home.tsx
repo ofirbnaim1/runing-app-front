@@ -394,7 +394,7 @@ export function Home() {
 
       <PlanReadyHomeCard
         weekStart={weeklyTotals.startDate}
-        weekSummary={weekRing.max > 0 ? t('{km} km planned this week', { km: ltr(String(Math.round(sumWeekPlannedKm(athleteWorkouts, weeklyTotals.startDate, weeklyTotals.endDate)))) }) : undefined}
+        targetKm={weeklyTarget?.hasTarget ? weeklyTarget.targetKm : null}
         onOpenWeek={() => navigate('/workouts')}
       />
 

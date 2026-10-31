@@ -619,7 +619,8 @@ export interface PlanReadyStatus {
 
 /** GET /api/athlete/plan-ready: the Home card; null when the coach did not send one to this athlete. */
 export interface AthletePlanReadyResponse {
-  card: { weekStart: string; message: string; sentAt: string } | null;
+  /** qualityCount: the week's quality workouts now (absent from older servers). */
+  card: { weekStart: string; message: string; sentAt: string; qualityCount?: number } | null;
 }
 
 /** B5: PUT /api/coach/assignments/{assignedWorkoutId}/key-session; returns the updated AssignedWorkout. */

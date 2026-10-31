@@ -139,7 +139,7 @@ export const assignFlowHe: Dictionary = {
   'Send to {count} athletes': { one: 'שליחה לספורטאי אחד', other: 'שליחה ל־{count} ספורטאים' },
 
   // Athlete Home
-  '{km} km planned this week': '{km} ק"מ מתוכננים השבוע',
+  'Weekly volume target: {km} km': 'יעד הנפח השבועי: {km} ק"מ',
   // Assign step 1: Edit on an unsaved cell opens the builder
   'Save and continue': 'שמירה והמשך',
   // Assign step 1 on the phone: recents, type tiles, "Other"

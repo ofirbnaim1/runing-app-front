@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { cn } from '../ui/utils';
 import { describeBoardDay, formatWeekRange } from '../planning/assignment-board';
 import { defaultPlanMessage, rosterLines, type RosterLine } from './assign-flow';
+import { planReadySummary } from '../home/plan-ready-card.ts';
 
 // "The plan is ready": once the week is scheduled, one message to the chosen athletes — a push and/or a card on
 // their Home. Athletes without workouts this week start unchecked; a second send in the same week asks first.
@@ -19,6 +20,8 @@ export type PlanReadyComposerProps = {
   athletes: ReadonlyArray<{ athleteId: string; name: string }>;
   assignments: ReadonlyArray<AssignedWorkout>;
   notify: (message: string, tone: 'success' | 'error') => void;
+  /** The athlete's weekly km target (null = none), for the Home card preview. */
+  targetKmOf?: (athleteId: string) => number | null | undefined;
 };
 
 /** "Thu 20:14" in the coach's own time. */
@@ -36,7 +39,7 @@ const STATUS_COPY: Record<RosterLine['status'], string> = {
   empty: 'No workouts this week',
 };
 
-export function PlanReadyComposer({ open, onOpenChange, weekStart, athletes, assignments, notify }: PlanReadyComposerProps) {
+export function PlanReadyComposer({ open, onOpenChange, weekStart, athletes, assignments, notify, targetKmOf }: PlanReadyComposerProps) {
   const range = formatWeekRange(weekStart);
   const lines = useMemo(() => rosterLines(athletes, assignments, weekStart), [assignments, athletes, weekStart]);
   const [status, setStatus] = useState<PlanReadyStatus | null>(null);
@@ -151,7 +154,7 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, athletes, ass
                 <b>{t('The plan for the week is ready')}</b>
                 {sample ? (
                   <span className="g-small">
-                    {tn(sample.runs, '{count} run', '{count} runs')} · {ltr(String(sample.km))} {t('km')} · {tn(sample.quality.planned, '{count} quality workout', '{count} quality workouts')}
+                    {planReadySummary(targetKmOf?.(sample.athleteId), sample.quality.planned)}
                   </span>
                 ) : null}
                 <span className="g-pr-link">{t('To the week plan')} ›</span>
