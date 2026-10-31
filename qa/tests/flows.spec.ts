@@ -89,6 +89,38 @@ test.describe('athlete flows', () => {
     const failures = await audit.finish();
     expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
   });
+
+  // 2026-10-31 owner bug: the bottom nav moved while scrolling (home-screen app and Safari). The browser toolbar
+  // makes the visual viewport a little taller than the fixed layout mid-scroll; the dock must not chase that gap.
+  test('bottom nav stays put while the page scrolls', async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', 'the dock exists on phones only');
+    await page.addInitScript(() => {
+      const real = window.visualViewport;
+      if (!real) return;
+      const toolbar = 60;
+      const fake = new Proxy(real, {
+        get(target, key) {
+          if (key === 'height') return target.height + toolbar;
+          const value = Reflect.get(target, key, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+      Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => fake });
+    });
+    await page.goto('/workouts');
+    const nav = page.locator('nav[data-glass="nav-dock"]');
+    await expect(nav).toBeVisible();
+    const read = () => nav.evaluate((el) => ({ bottom: Math.round(el.getBoundingClientRect().bottom), transform: (el as HTMLElement).style.transform }));
+    const start = await read();
+    await page.mouse.move(195, 400);
+    for (let step = 0; step < 6; step += 1) {
+      await page.mouse.wheel(0, step < 3 ? 500 : -400);
+      await page.waitForTimeout(250);
+      const now = await read();
+      expect(now.transform, `dock moved at scroll step ${step}`).toBe('');
+      expect(Math.abs(now.bottom - start.bottom), `dock bottom drifted at scroll step ${step}`).toBeLessThanOrEqual(1);
+    }
+  });
 });
 
 // 2026-10-30 owner bug: the coach found the athlete's message late and saw a red "only the coach or athlete" error.

@@ -91,12 +91,21 @@ test('the bottom nav is pinned to the visible bottom even when iOS leaves the la
   // Back from the background iOS reports a short viewport (520px) for a moment: the dock never lifts to it.
   assert.equal(dockShift(844, 0, 520), 0);
   assert.equal(dockShift(844, 324, 196), 0);
+  // Browser toolbar / home-indicator changes while scrolling (smaller than a keyboard): left to the browser.
+  assert.equal(dockShift(844, 0, 904), 0);
+  assert.equal(dockShift(810, 0, 844), 0);
+  assert.equal(dockShift(694, 0, 844), 0);
 
   const nav = readFileSync(resolve(process.cwd(), 'src/app/components/BottomNav.tsx'), 'utf8');
   assert.match(nav, /useDockPinned\(navRef\)/);
   assert.match(nav, /viewport\.offsetTop \+ viewport\.height/);
   assert.match(nav, /viewport\.addEventListener\('resize', schedule\)/);
   assert.match(nav, /document\.addEventListener\('focusout', settle\)/);
+  // A scroll never moves the dock by itself, and never resets the page scroll (that stopped momentum scrolling).
+  assert.match(nav, /window\.addEventListener\('scroll', onScroll/);
+  assert.match(nav, /const onScroll = \(\) => \{ if \(shift\) schedule\(\); \}/);
+  assert.doesNotMatch(nav, /addEventListener\('scroll', schedule/);
+  assert.match(nav, /afterFocusOut && viewport\.offsetTop > 0/);
 });
 
 test('screen card captures leave the bottom tab bar out', () => {
