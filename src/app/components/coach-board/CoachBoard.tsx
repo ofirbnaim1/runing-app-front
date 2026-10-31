@@ -192,6 +192,10 @@ export type CoachBoardProps = {
 
 let toastCounter = 0;
 
+// The seven days share the width the athletes column leaves (fixed table layout, so a long workout name truncates
+// instead of widening its day). The board scrolls sideways only when a day would drop below this.
+const BOARD_DAY_MIN = 64;
+
 export function CoachBoard({
   clubId,
   coachEmail,
@@ -1375,7 +1379,7 @@ export function CoachBoard({
           {visibleRows.length === 0 ? (
             <p className="g-small g-muted m-0 p-4">{t('No athletes match these filters.')}</p>
           ) : (
-            <table className="w-full min-w-[46rem] border-separate border-spacing-0 text-start">
+            <table className="w-full table-fixed border-separate border-spacing-0 text-start" style={{ minWidth: nameColumn.width + board.days.length * BOARD_DAY_MIN }}>
               <caption className="sr-only">{t('Scheduled workouts by athlete and day, {range}', { range: formatWeekRange(weekStart) })}</caption>
               <thead>
                 <tr>
@@ -1387,7 +1391,7 @@ export function CoachBoard({
                     const info = describeBoardDay(date);
                     const picked = isDayInSelection(rangeSelection, date);
                     return (
-                      <th key={date} scope="col" className={`min-w-[5.5rem] px-1.5 py-2 text-start align-top ${picked ? 'bg-g-accent/15' : ''}`}>
+                      <th key={date} scope="col" className={`px-1.5 py-2 text-start align-top ${picked ? 'bg-g-accent/15' : ''}`}>
                         {!onToggleRangeDay || selecting ? (
                           /* Targets first: a day header picks the whole day (Ctrl/⌘ adds it) and shows it in the lens. */
                           <button
@@ -1482,7 +1486,7 @@ export function CoachBoard({
                             setCellDropKey(null);
                             void dropCatalogCell(cellKey, event.dataTransfer.getData(TEMPLATE_DRAG_TYPE), cell.athleteId, cell.date);
                           }}
-                          className={`min-w-[5.5rem] border-t ${brush && cell.date >= today ? 'cursor-copy' : ''} border-s border-g-hair-soft p-1 align-top transition-colors ${cell.date === today ? 'bg-white/[0.03]' : ''} ${away ? 'bg-white/[0.05]' : ''} ${isDayInSelection(rangeSelection, cell.date) ? 'bg-g-accent/10' : ''} ${cellTone}`}
+                          className={`border-t ${brush && cell.date >= today ? 'cursor-copy' : ''} border-s border-g-hair-soft p-1 align-top transition-colors ${cell.date === today ? 'bg-white/[0.03]' : ''} ${away ? 'bg-white/[0.05]' : ''} ${isDayInSelection(rangeSelection, cell.date) ? 'bg-g-accent/10' : ''} ${cellTone}`}
                         >
                           <div className="flex min-h-24 min-w-0 flex-col gap-1">
                             {cellEvents.map((event) => (
