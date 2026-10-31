@@ -76,22 +76,26 @@ export function MeIdentityCard({
 
 // ---- The runner section: personal bests (input), threshold pace and training paces (result) ----
 
+/** The coach's athlete profile renders this same card (no Edit, no athlete hints) so both sides see the same data. */
 export function MeRunnerCard({
   profile,
   training,
   trainingLoading,
   onEdit,
+  title: titleOverride,
 }: {
-  profile: MyProfileDto;
+  profile: Pick<MyProfileDto, 'personalRecords' | 'personalBests' | 'base10kPaceSeconds' | 'gender'>;
   training: AthleteTrainingProfileDto | null;
   trainingLoading: boolean;
-  onEdit: () => void;
+  onEdit?: () => void;
+  title?: string;
 }) {
   const tiles = buildPersonalBestTiles(profile.personalRecords, profile.personalBests);
   const paces = deriveTrainingPaces(profile.base10kPaceSeconds, training);
   const allPaces = mapPaceTableForDisplay(training);
   const anyBest = tiles.some((tile) => tile.time);
-  const title = runnerSectionTitle(profile.gender);
+  const title = titleOverride ?? runnerSectionTitle(profile.gender);
+  const athleteView = Boolean(onEdit);
 
   return (
     <GlassCard as="section" padding="md" aria-labelledby="me-runner-title" className="flex min-w-0 flex-col gap-4" data-testid="me-runner">
@@ -119,7 +123,7 @@ export function MeRunnerCard({
           </dl>
         ) : trainingLoading ? (
           <p className="g-small g-muted m-0">{t('Loading training zones...')}</p>
-        ) : anyBest ? (
+        ) : anyBest && athleteView ? (
           <p className="g-small g-muted m-0">{t('Your training paces appear once you add a personal best or a threshold pace.')}</p>
         ) : null}
         {allPaces.length > 0 ? (
@@ -158,10 +162,10 @@ export function MeRunnerCard({
             </li>
           ))}
         </ul>
-        {!anyBest ? <p className="g-small g-muted m-0 mt-1">{t('Add a personal best with its date to get your training paces.')}</p> : null}
+        {!anyBest && athleteView ? <p className="g-small g-muted m-0 mt-1">{t('Add a personal best with its date to get your training paces.')}</p> : null}
       </div>
 
-      <CardFooter className={ME_FOOTER}><CardHeaderAction onClick={onEdit} data-testid="me-edit-runner">{t('Edit')}</CardHeaderAction></CardFooter>
+      {onEdit ? <CardFooter className={ME_FOOTER}><CardHeaderAction onClick={onEdit} data-testid="me-edit-runner">{t('Edit')}</CardHeaderAction></CardFooter> : null}
     </GlassCard>
   );
 }

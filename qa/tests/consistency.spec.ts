@@ -58,6 +58,32 @@ test.describe('athlete screens', () => {
   });
 });
 
+// Every pace and best (m:ss, h:mm:ss, ranges) on the paces-and-bests card, without its title or Edit.
+async function runnerCardNumbers(page: Page) {
+  const card = page.getByTestId('me-runner');
+  await expect(card).toBeVisible();
+  return ((await card.innerText()).match(/\d+:\d{2}(?::\d{2})?/g) ?? []).join(' ');
+}
+
+test.describe('paces and bests', () => {
+  // The coach's athlete profile renders the athlete's own card: every number on it must match.
+  test('coach athlete profile shows the same paces and bests as the athlete', async ({ browser }, info) => {
+    const athletePage = await (await browser.newContext({ storageState: authFile('noa') })).newPage();
+    const athleteAudit = new PageAudit(athletePage, info, 'consistency-paces-athlete');
+    await open(athletePage, athleteAudit, '/me');
+    const mine = await runnerCardNumbers(athletePage);
+
+    const coachPage = await (await browser.newContext({ storageState: authFile('coach') })).newPage();
+    const coachAudit = new PageAudit(coachPage, info, 'consistency-paces-coach');
+    await open(coachPage, coachAudit, `/planning/athlete-view?athleteId=${encodeURIComponent(athlete('noa').athleteId)}&tab=profile`);
+    const coach = await runnerCardNumbers(coachPage);
+
+    expect(mine).not.toBe('');
+    expect(coach).toBe(mine);
+    expect([...(await athleteAudit.finish()), ...(await coachAudit.finish())]).toEqual([]);
+  });
+});
+
 test.describe('coach screens', () => {
   test.use({ storageState: authFile('coach') });
   test('week km: coach athletes screen matches the API', async ({ page }, info) => {

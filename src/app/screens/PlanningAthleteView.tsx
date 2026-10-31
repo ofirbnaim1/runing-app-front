@@ -82,7 +82,7 @@ import { AthleteViewTabs, athletePanelId, athleteTabId } from '../components/coa
 import { AthletePainCard } from '../components/coach/athlete-view/AthletePainCard';
 import { PlannedVsDoneCard } from '../components/coach/athlete-view/PlannedVsDoneCard';
 import { recentPainReports } from '../utils/painReports';
-import { PersonalRecordsCard } from '../components/planning/PersonalRecordsCard';
+import { MeRunnerCard } from '../components/me/MeSections';
 import { AthleteGoalSummary } from '../components/planning/AthleteGoalSummary';
 import { buildAssignWorkoutPath } from '../components/planning/assign-athlete-link';
 import { FitnessCard, type FitnessLoad } from '../components/fitness/FitnessCard';
@@ -1279,7 +1279,13 @@ export function PlanningAthleteView() {
     <div className="g-page-stack flex min-w-0 flex-col">
       <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4">
         <AthleteGoalSummary athlete={selectedAthlete} />
-        <PersonalRecordsCard athlete={selectedAthlete} />
+        {/* The athlete's own "Me and running" card: threshold, Easy/Medium/Fast, every training pace and the bests. */}
+        <MeRunnerCard
+          profile={selectedAthlete}
+          training={trainingProfile.status === 'ready' ? trainingProfile.data : null}
+          trainingLoading={trainingProfile.status === 'loading' || trainingProfile.status === 'idle'}
+          title={t('Paces and personal bests')}
+        />
       </div>
 
       <GoalsTimelineCard

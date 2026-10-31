@@ -31,3 +31,5 @@ Add a row here with the test that would have caught it.
 | 2026-10-30 | Full chain: coach assigns → athlete sees → run → "בוצע" + plan vs actual → coach "לבדיקה" → "נבדק" → athlete sees "נבדק" | `fullchain.spec.ts` |
 | 2026-10-31 | Board: tapping a proposed key session showed only km/pace, no structure, paces table or builder | `coach-board-ui.test.ts` proposed key session + `week-proposal.test.ts` builder version |
 | 2026-10-31 | Desktop coach board needed sideways scroll to see all seven days | `board-no-hscroll.test.ts` |
+| 2026-10-31 | Coach's athlete profile showed only part of the paces the athlete sees (threshold, Easy/Medium/Fast, all paces) | `consistency.spec.ts` paces and bests |
+| 2026-10-31 | Approved 10K race did not update the athlete's 10K record (Yuval) | backend `RaceMetricProposalTests` ApprovingAFasterRace |

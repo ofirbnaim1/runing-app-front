@@ -130,7 +130,9 @@ test('the screen is split into the four tabs and remembers the tab in the URL', 
   assert.match(view, /pt-safe/);
   // Profile tab: goals, records, paces, Garmin metrics, health and the coach-only subscription.
   const profile = view.slice(view.indexOf('const profilePanel'), view.indexOf('const panels'));
-  for (const card of ['AthleteGoalSummary', 'PersonalRecordsCard', 'GoalsTimelineCard', 'AthleteBasicsCard', 'VdotPacesCard', 'AthleteMetricsCard', 'HealthDeclarationCard', 'PaymentPlanCard']) assert.match(profile, new RegExp(`<${card}`));
+  for (const card of ['AthleteGoalSummary', 'MeRunnerCard', 'GoalsTimelineCard', 'AthleteBasicsCard', 'VdotPacesCard', 'AthleteMetricsCard', 'HealthDeclarationCard', 'PaymentPlanCard']) assert.match(profile, new RegExp(`<${card}`));
+  // The coach sees the athlete's own paces-and-bests card (threshold, Easy/Medium/Fast, every pace), without Edit.
+  assert.doesNotMatch(profile, /<MeRunnerCard[^>]*onEdit/);
   // Nothing in the athlete's own screens shows the subscription.
   assert.doesNotMatch(read('src/app/screens/Me.tsx'), /PaymentPlanCard/);
 });
