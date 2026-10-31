@@ -18,14 +18,14 @@ import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '.
 import { AthleteActionsMenu, PaymentDotMark, ReasonChipBadge, type AthleteMenuAction } from '../components/coach/AthleteRosterParts';
 import { NewAthleteSheet, type CreatedAthleteSummary, type NewAthleteStep } from '../components/coach/NewAthleteSheet';
 import { GenderField } from '../components/me/GenderField';
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import { AthleteForecastSheet } from '../components/coach/race-forecast/AthleteForecastSheet';
 import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
 import { formatDuration } from '../components/coach-board/race-plan.ts';
 import { WeekProposalRow } from '../components/coach-board/WeekProposalCard';
 import { AthletePeek, AthleteStatusNotes, AthleteStatusSheet, AthleteTilesSkeleton, AthleteTilesView, type AthletesMobileView, type TileItem } from '../components/coach/AthletesMobile';
 import { sendGarminReminder } from '../components/coach/garminReminder';
-import { TILE_SORT_OPTIONS, buildRing, groupTiles, sortTiles, type RingState, type TileSortKey } from '../utils/athleteTiles.ts';
+import { buildRing, groupTiles, type RingState } from '../utils/athleteTiles.ts';
 import { PlanningGroupsPanel } from './PlanningGroups';
 import { PlanningPaymentsPanel } from './PlanningPayments';
 import { GLOSSARY } from '../copy/glossary';
@@ -99,6 +99,7 @@ import {
   formatLastRun,
   getWeekStart,
   isEndpointUnavailable,
+  ROSTER_SORT_OPTIONS,
   sortRosterRows,
   toLocalIsoDay,
   type RosterRow,
@@ -394,8 +395,8 @@ function readStoredMobileView(): AthletesMobileView {
   }
 }
 
-function tileSortLabel(key: TileSortKey): string {
-  return TILE_SORT_OPTIONS.find((option) => option.value === key)?.label ?? key;
+function sortLabel(key: RosterSortKey): string {
+  return ROSTER_SORT_OPTIONS.find((option) => option.value === key)?.label ?? key;
 }
 
 function readStoredColumns(): RosterColumnId[] {
@@ -474,10 +475,9 @@ export function PlanningAthletes() {
   const [groupTargetId, setGroupTargetId] = useState('');
   const [groupSaving, setGroupSaving] = useState(false);
   const [groupError, setGroupError] = useState('');
-  // Phone: tiles (default) or list, remembered on this device; the phone sort; the peek and status sheets.
+  // Phone: tiles (default) or list, remembered on this device; the peek and status sheets. The sort above is shared by both sides.
   const isDesktop = useIsDesktopShell();
   const [mobileView, setMobileView] = useState<AthletesMobileView>(readStoredMobileView);
-  const [tileSort, setTileSort] = useState<TileSortKey>('attention');
   const [peekIndex, setPeekIndex] = useState<number | null>(null);
   const [forecastFor, setForecastFor] = useState<{ athleteId: string; name: string } | null>(null);
   const [raceFromForecast, setRaceFromForecast] = useState<{ athleteId: string; distanceKm: number; goalTime: string } | null>(null);
@@ -619,7 +619,7 @@ export function PlanningAthletes() {
     () => new Map<string, RingState>(visibleRows.map((row) => [row.athleteId, buildRing(row, { weekStart, asOfDate, todayIso })])),
     [asOfDate, todayIso, visibleRows, weekStart],
   );
-  // Attention sort: sections (need attention / on track / on a break / no data); any other sort is one run.
+  // Attention sort: sections (need attention / on track / on a break / no data); any other sort is one run in the roster order.
   const tileGroups = useMemo(() => {
     const toItem = (row: RosterRow): TileItem => ({
       row,
@@ -627,11 +627,11 @@ export function PlanningAthletes() {
       imageUrl: athleteById.get(row.athleteId)?.profileImageUrl,
       days: buildWeekStrip(row.weekDays, todayIso),
     });
-    if (tileSort === 'attention') {
+    if (sortKey === 'attention') {
       return groupTiles(visibleRows).map((group) => ({ section: group.section, items: group.rows.map(toItem) }));
     }
-    return [{ section: null, items: sortTiles(visibleRows, tileSort, rings).map(toItem) }];
-  }, [athleteById, rings, tileSort, todayIso, visibleRows]);
+    return [{ section: null, items: visibleRows.map(toItem) }];
+  }, [athleteById, rings, sortKey, todayIso, visibleRows]);
   const tileItems = useMemo(() => tileGroups.flatMap((group) => group.items), [tileGroups]);
   const peekItem = peekIndex !== null ? tileItems[peekIndex] ?? null : null;
   const statusRow = statusAthleteId ? rosterRows.find((row) => row.athleteId === statusAthleteId) ?? null : null;
@@ -1170,6 +1170,31 @@ export function PlanningAthletes() {
   const selectionMode = selectedIds.size > 0;
   const show = (id: RosterColumnId) => columns.includes(id);
 
+  // One sort for both sides: the phone tiles and list, and the computer table (its column headers sort too).
+  const sortMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="g-chip g-chip-sm g-glass" aria-label={t('Sort: {sort}', { sort: t(sortLabel(sortKey)) })} data-testid="athletes-sort">
+          <ArrowDownUp className="h-3.5 w-3.5" aria-hidden="true" />
+          {t(sortLabel(sortKey))}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" sideOffset={6} className="z-[60] min-w-48">
+        <DropdownMenuLabel>{t('Sort')}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={sortKey} onValueChange={(value) => changeSort(value as RosterSortKey)}>
+          {ROSTER_SORT_OPTIONS.map((option) => (
+            <DropdownMenuRadioItem key={option.value} value={option.value}>{t(option.label)}</DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => setSortDirection((current) => (current === 'asc' ? 'desc' : 'asc'))} data-testid="athletes-sort-reverse">
+          {sortDirection === 'asc' ? <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" /> : <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />}
+          {t('Reverse order')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   const columnLabels: Record<RosterColumnId, string> = {
     group: t('Group'),
     days: t('7 days'),
@@ -1410,22 +1435,7 @@ export function PlanningAthletes() {
                   <span className="g-num" dir="ltr">{garminCount}</span>
                 </button>
               ) : null}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button type="button" className="g-chip g-chip-sm g-glass" aria-label={t('Sort: {sort}', { sort: t(tileSortLabel(tileSort)) })} data-testid="athletes-sort">
-                    <ArrowDownUp className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t(tileSortLabel(tileSort))}
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" sideOffset={6} className="z-[60] min-w-48">
-                  <DropdownMenuLabel>{t('Sort')}</DropdownMenuLabel>
-                  <DropdownMenuRadioGroup value={tileSort} onValueChange={(value) => setTileSort(value as TileSortKey)}>
-                    {TILE_SORT_OPTIONS.map((option) => (
-                      <DropdownMenuRadioItem key={option.value} value={option.value}>{t(option.label)}</DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {sortMenu}
               <button
                 type="button"
                 className="g-chip g-chip-sm g-glass g-view-toggle"
@@ -1457,6 +1467,7 @@ export function PlanningAthletes() {
                   ) : null}
                 </>
               ) : null}
+              {sortMenu}
             </div>
 
             <div className="flex w-full min-w-0 items-center justify-between gap-2 lg:contents">
