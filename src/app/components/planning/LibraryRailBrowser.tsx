@@ -4,12 +4,12 @@ import type { WorkoutStep, WorkoutTemplate, WorkoutTemplateFolder } from '../../
 import { t } from '../../i18n/i18n';
 import { BlockBuilder } from './BlockBuilder';
 import { CoachTipsPanel } from './CoachTips';
-import { buildRail, narrowRail, repChoices, searchRail, type BaseRow, type RailGroup, type RailRow, type RailType, type SavedRow } from './library-rail-model';
+import { buildRail, narrowRail, orderGroupRows, repChoices, searchRail, type BaseRow, type RailGroup, type RailRow, type RailType, type SavedRow } from './library-rail-model';
 import { StepsStructureBar } from './WorkoutStructureBar';
 import { blocksCode, blocksToSteps, defaultBlocks, stepsToBlocks, type WorkoutBlock } from './workout-blocks';
 import type { OfferedWorkoutType } from './workout-code';
 import { describeWorkout } from './workout-description';
-import type { AthletePaceContext } from '../coach-board/athlete-estimate';
+import { estimateWorkoutForAthlete, type AthletePaceContext } from '../coach-board/athlete-estimate';
 import { levelLabel, workoutLevel, type ProposalLevel } from '../coach-board/week-proposal';
 import { readLibraryDraft, writeLibraryDraft } from './library-draft';
 
@@ -82,6 +82,9 @@ function FoldArrow({ className, open, label, onClick }: { className: string; ope
 
 const LEVELS: ProposalLevel[] = ['beginner', 'intermediate', 'advanced'];
 
+/** SKETCH ONLY (2026-10-31): the order the coach compares in the sketch; fixed to the chosen one before merge. */
+export const LIBRARY_ORDER = { legacy: false, restLongFirst: true, levelHeads: true };
+
 const rowSteps = (row: RailRow<WorkoutTemplate>) => (row.kind === 'saved' ? row.template.steps as WorkoutStep[] : row.cell.steps);
 
 const sourceOfRow = (row: RailRow<WorkoutTemplate>): Source => (row.kind === 'saved'
@@ -141,6 +144,17 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
       .map((group) => ({ ...group, saved: group.saved.filter(keep), bases: group.bases.filter(keep) }))
       .filter((group) => group.saved.length + group.bases.length > 0);
   }, [railType, query, pick, activeLevel, levels]);
+  // Each row's whole workout in km, for the order (the club's reference pace sizes the timed parts).
+  const kms = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const group of railType?.groups ?? []) {
+      for (const row of [...group.saved, ...group.bases]) map.set(row.key, estimateWorkoutForAthlete(rowSteps(row), pace).meters ?? 0);
+    }
+    return map;
+  }, [railType, pace]);
+  const ordered = (group: RailGroup<WorkoutTemplate>): RailRow<WorkoutTemplate>[] => (LIBRARY_ORDER.legacy
+    ? [...group.saved, ...group.bases]
+    : orderGroupRows<RailRow<WorkoutTemplate>>([...group.saved, ...group.bases], (row) => levels.get(row.key), (row) => kms.get(row.key) ?? 0, LIBRARY_ORDER));
   const codes = useMemo(() => new Map(templates.map((one) => [one.code ?? '', one])), [templates]);
 
   const open = (next: Source) => {
@@ -267,7 +281,7 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
   const rowButton = (row: RailRow<WorkoutTemplate>) => {
     const active = source?.key === row.key;
     const fresh = row.kind === 'saved' && [...autoIds.current.values()].includes(row.template.templateId);
-    const rowLevel = levels.get(row.key);
+    const rowLevel = LIBRARY_ORDER.levelHeads && !LIBRARY_ORDER.legacy ? null : levels.get(row.key);
     return (
       <li key={row.key}>
         <button type="button" className="g-rl-row" aria-current={active || undefined} onClick={() => open(sourceOfRow(row))} data-testid="lr-row">
@@ -284,6 +298,15 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
     );
   };
 
+  // The ordered rows cut where the level changes: one heading per level.
+  const levelRuns = (rows: RailRow<WorkoutTemplate>[]) => rows.reduce<Array<{ level: ProposalLevel | null; rows: RailRow<WorkoutTemplate>[] }>>((runs, row) => {
+    const rowLevel = levels.get(row.key) ?? null;
+    const last = runs[runs.length - 1];
+    if (last && last.level === rowLevel) last.rows.push(row);
+    else runs.push({ level: rowLevel, rows: [row] });
+    return runs;
+  }, []);
+
   const groupList = (list: RailGroup<WorkoutTemplate>[]) => (
     <div className="g-rl-groups">
       {list.map((group) => (
@@ -292,10 +315,16 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
             <span>{group.label}</span>
             {group.saved.length ? <span className="g-rl-type-count g-num">{t('{count} saved', { count: group.saved.length })}</span> : null}
           </header>
-          <ul className="g-rl-rows">
-            {group.saved.map(rowButton)}
-            {group.bases.map(rowButton)}
-          </ul>
+          {LIBRARY_ORDER.levelHeads && !LIBRARY_ORDER.legacy ? levelRuns(ordered(group)).map((run) => (
+            <div key={run.level ?? 'none'} className="g-rl-level-run">
+              {run.level ? (
+                <div className="g-rl-level-head" data-level={run.level} data-testid="lr-level-head">
+                  <span>{levelLabel(run.level)}</span><span className="g-num">{run.rows.length}</span>
+                </div>
+              ) : null}
+              <ul className="g-rl-rows">{run.rows.map(rowButton)}</ul>
+            </div>
+          )) : <ul className="g-rl-rows">{ordered(group).map(rowButton)}</ul>}
         </section>
       ))}
       {railType?.old.length && !query.trim() && !pick.rep && !pick.group ? (
