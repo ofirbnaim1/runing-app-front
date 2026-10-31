@@ -77,3 +77,14 @@ test('the one editor names an unchanged workout as its card does, and by its blo
   assert.equal(read('src/app/components/coach-board/BoardWorkoutCard.tsx').match(/code=\{code\}/g)?.length, 2);
   assert.match(read('src/app/components/coach-board/AssignFlowReview.tsx'), /code=\{adjustments\.has\(layer\.athleteId\) \? undefined : liveWorkoutCode\(template\)\}/);
 });
+
+test('notes start empty: the Library notes are a draft suggestion with a small approve button, every assign sends its notes', () => {
+  const edit = read('src/app/components/coach-board/AssignFlowEdit.tsx');
+  assert.match(flow, /const baseNotes = ownNotes \? libraryNotes : '';/);
+  assert.match(flow, /const suggestedNotes = ownNotes \? '' : libraryNotes;/);
+  assert.match(flow, /const notesOverride = \{ notes: notesText\.trim\(\) \};/);
+  // The Library keeps its own notes; the coach's notes for this assign stay on the assignment.
+  assert.match(flow, /code, notes: libraryNotes, steps/);
+  assert.match(edit, /suggestedNotes && !\(notes \?\? ''\)\.trim\(\)/);
+  assert.match(edit, /onClick=\{\(\) => onNotesChange\(suggestedNotes\)\} data-testid="assign-flow-notes-approve"/);
+});

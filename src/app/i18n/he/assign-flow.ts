@@ -209,6 +209,8 @@ export const assignFlowHe: Dictionary = {
   'The workout is already on the watch. Editing updates it there.': 'האימון כבר בשעון. עריכה תעדכן אותו שם.',
   'The workout is already on the watch. Saving updates it there.': 'האימון כבר בשעון. השמירה תעדכן אותו שם.',
   'Add notes': 'הוספת הערות',
+  'Suggested note': 'הצעה',
+  'Approve the suggestion': 'אישור ההצעה',
   'No notes. The athlete sees only the workout.': 'אין הערות. הספורטאי/ת רואה רק את האימון.',
   'What should the athlete know about this workout?': 'מה חשוב לדעת על האימון?',
   '{name} is back on {day}. Send it to Garmin again.': '{name} חזר ל{day}. צריך לשלוח אותו שוב ל־Garmin.',
