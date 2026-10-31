@@ -11,6 +11,9 @@ test('a code reads back as a short Hebrew line', () => {
   assert.equal(describeWorkoutCode('TMPO·3×(10m+2m)@T'), '3 × 10m בסף');
   assert.equal(describeWorkoutCode('TMPO·25m@T'), '25m בסף');
   assert.equal(describeWorkoutCode('REPS·8×(200+200)@3K·3.2KM'), '8 × 200 מ׳ בקצב 3K');
+  assert.equal(describeWorkoutCode('HILL·10×(60s+90s↓)'), '10 × 60s בעלייה');
+  assert.equal(describeWorkoutCode('HILL·6×(90s+60s↓)@10K·~8.4KM'), '6 × 90s בעלייה בקצב 10K');
+  // Older names keep the bare arrow.
   assert.equal(describeWorkoutCode('HILL·10×(60s+↓)'), '10 × 60s בעלייה');
   assert.equal(describeWorkoutCode('HILL·8×(10s+2mW)'), '8 × 10s בעלייה');
   assert.equal(describeWorkoutCode('HILL·6×(90s+↓)@10K'), '6 × 90s בעלייה בקצב 10K');

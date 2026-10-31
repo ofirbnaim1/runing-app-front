@@ -365,17 +365,17 @@ function formatRepetition(measured: ReadonlyArray<WorkoutStep>, style: RecoveryS
     // A walk or a standing rest is a real rest, written as usual in every style.
     const running = isRecovery(step) && !isWalk(step) && (step.stepType || '').toLowerCase() !== 'rest';
     const joiner = index === 0 ? '' : '+';
-    if (running && style === 'downhill') text += `${joiner}↓`;
+    if (running && style === 'downhill') text += `${joiner}${formatWork(step)}↓`;
     else if (running && style === 'float' && index > 0) text += `/${formatWork(step)}`;
     else text += `${joiner}${formatWork(step)}${paced && paceLabelOf(step.plannedNotes) ? `@${paceLabelOf(step.plannedNotes)}` : ''}`;
   });
   return measured.length === 1 ? text : `(${text})`;
 }
 
-/** A recovery as it follows its work: `+90s`, `+2mW`, a fartlek float `/1m`, a hill jog-down `+↓`. */
+/** A recovery as it follows its work: `+90s`, `+2mW`, a fartlek float `/1m`, a hill jog-down `+90s↓` (2026-10-31: the time stays, the arrow says it is the way down). */
 function recoveryText(step: WorkoutStep, style: RecoveryStyle): string {
   const running = !isWalk(step) && (step.stepType || '').toLowerCase() !== 'rest';
-  if (running && style === 'downhill') return '+↓';
+  if (running && style === 'downhill') return `+${formatWork(step)}↓`;
   if (running && style === 'float') return `/${formatWork(step)}`;
   return `+${formatWork(step)}`;
 }
@@ -418,7 +418,9 @@ function sequenceBlock(steps: ReadonlyArray<WorkoutStep>, style: RecoveryStyle):
 
   const leaves = units.map((unit) => unit.leaf);
   const rests = units.slice(0, -1).map((unit) => unit.rest);
-  if (leaves.every(Boolean) && units.length >= 3 && units.every((unit) => unit.anchor && unit.anchor === units[0].anchor) && rests.every((rest) => rest === rests[0])) {
+  // A hill ladder whose jog-downs differ (30-60-90s up, each followed by its own way down) keeps the bare ↓.
+  const ladderRest = rests.every((rest) => rest === rests[0]) ? rests[0] : style === 'downhill' && rests.every((rest) => rest.endsWith('↓')) ? '+↓' : null;
+  if (leaves.every(Boolean) && units.length >= 3 && units.every((unit) => unit.anchor && unit.anchor === units[0].anchor) && ladderRest !== null) {
     const list = leaves as WorkoutStep[];
     const lengths = (() => {
       if (list.every((step) => stepMeters(step) > 0)) return list.map((step) => formatCodeDistance(stepMeters(step))).join('-');
@@ -429,7 +431,7 @@ function sequenceBlock(steps: ReadonlyArray<WorkoutStep>, style: RecoveryStyle):
       return null;
     })();
     const same = new Set(list.map((step) => `${stepMeters(step)}|${stepSeconds(step)}`)).size === 1;
-    if (lengths && !same && list.every((step) => !stepSuffix(step))) return `(${lengths}@${units[0].anchor}${rests[0]})`;
+    if (lengths && !same && list.every((step) => !stepSuffix(step))) return `(${lengths}@${units[0].anchor}${ladderRest})`;
   }
 
   // Consecutive identical sets are counted: 1K@M+1m›1K@M+1m reads 2×(1K@M+1m). The last set joins its group like the
@@ -715,6 +717,8 @@ export function liveWorkoutCode(workout: {
     normalizeCodeText(code)
       .replace(/^(thrs|mpce|half)\b/, 'tmpo')
       .replace(/@[a-z0-9:]+(?:[+-]\d+s|\d+%)?/g, '')
+      // Hill codes from before the jog-down time (2026-10-31): 8×(60s+↓) counts as 8×(60s+90s↓).
+      .replace(/\+[\d.]+[a-z]*↓/g, '+↓')
       // Progressions from before "@ before every pace": 6K E›3K T›2K@10K.
       .replace(/(\d[km]?) [a-z0-9]+(?=›)/g, '$1')
       .split(' ')

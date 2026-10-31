@@ -141,10 +141,13 @@ function readRepeat(text: string, workPhrase: string): string | null {
     return `${count} × ${withPhrase(work, workPhrase)} / ${easy} ${t('float')}`;
   }
   const items = inner.split('+');
-  if (items.length === 2 && (items[1] === '↓' || readSize(items[1]))) {
+  // A hill jog-down is `90s↓` (older codes: a bare `↓`): the arrow marks the way down, the line says "uphill".
+  const downhill = items.length === 2 && items[1].endsWith('↓');
+  const rest = downhill ? items[1].slice(0, -1) : items[1];
+  if (items.length === 2 && (downhill ? rest === '' || readSize(rest) : readSize(rest))) {
     const work = readSize(items[0]);
     if (!work) return null;
-    const phrase = items[1] === '↓' && !workPhrase.startsWith(t('uphill')) ? withPhrase(t('uphill'), workPhrase) : workPhrase;
+    const phrase = downhill && !workPhrase.startsWith(t('uphill')) ? withPhrase(t('uphill'), workPhrase) : workPhrase;
     return `${count} × ${withPhrase(work, phrase)}`;
   }
   const sizes = items.map(readSize);
