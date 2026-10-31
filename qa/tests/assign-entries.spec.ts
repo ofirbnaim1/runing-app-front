@@ -67,3 +67,22 @@ test('the Library: a card\'s "שיבוץ" opens the flow at עריכה with that
   await expect(page).toHaveURL(/\/planning\/assign\?.*template=/);
   await expect(page.getByTestId('assign-flow-step-2')).toHaveAttribute('aria-current', 'step', { timeout: 20_000 });
 });
+
+// 2026-10-31: on the phone, a workout picked low in the list opened עריכה scrolled to the middle of the editor.
+// The desktop list scrolls inside its own pane, so only the phone starts scrolled; both must open עריכה at its top.
+test('a workout picked low in the list opens עריכה at its top', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  await page.goto('/planning/assignments?view=list');
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: 'שיבוץ אימון', exact: true }).filter({ visible: true }).first().click();
+  await expectAtPick(page);
+  const rows = page.getByTestId('lr-row').filter({ visible: true });
+  await rows.first().waitFor({ timeout: 20_000 });
+  const low = rows.nth(Math.max(0, (await rows.count()) - 1));
+  await low.scrollIntoViewIfNeeded();
+  const scrolled = () => page.evaluate(() => window.scrollY + (document.querySelector('.g-af-body')?.scrollTop ?? 0));
+  if (info.project.name === 'phone') expect(await scrolled()).toBeGreaterThan(100);
+  await low.click();
+  await expect(page.getByTestId('assign-flow-step-2')).toHaveAttribute('aria-current', 'step', { timeout: 20_000 });
+  await expect.poll(scrolled, { timeout: 5_000 }).toBeLessThan(40);
+});

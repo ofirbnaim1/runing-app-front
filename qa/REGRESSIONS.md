@@ -60,3 +60,4 @@ Add a row here with the test that would have caught it.
 | 2026-10-31 | System management: "רק את/ה רואה את זה" hidden on the phone (P25) | manual: the owner screen has no QA seed |
 | 2026-10-31 | Phone Groups tab had "קבוצה חדשה" only after the list loaded (desktop: top bar) | `parity.spec.ts` coach-athletes tabs |
 | 2026-10-31 | Assign flow structure strip + step-3 card line read "4:33 דק'/ק"מ/ק"מ" (per-km unit twice) | `structure-strip-render.test.ts` + `flows.spec.ts` library draft |
+| 2026-10-31 | Assign flow on the phone: a workout picked low in the list opened עריכה scrolled to the middle of the editor | `assign-entries.spec.ts` picked low opens at top |

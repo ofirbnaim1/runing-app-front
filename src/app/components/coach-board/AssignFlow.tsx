@@ -334,6 +334,15 @@ export function AssignFlow({
     setStep(n);
     setReached((current) => (n > current ? n : current));
   };
+  // Each step opens at its top: the phone scrolls the page, the desktop the flow's body.
+  const bodyRef = useRef<HTMLElement>(null);
+  const shownStep = useRef(step);
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    window.scrollTo({ top: 0 });
+    bodyRef.current?.scrollTo({ top: 0 });
+  }, [step]);
   const leave = () => (dirty ? setConfirmExit(true) : onClose());
   const back = () => {
     if (hist.length === 0) {
@@ -697,7 +706,7 @@ export function AssignFlow({
         </ol>
       </header>
 
-      <main className="g-af-body">
+      <main className="g-af-body" ref={bodyRef}>
         {step === 1 ? (
           <>
             {fixed && presetName ? <p className="g-af-pick-for g-small g-muted">{t('Choose a workout for {name} · {day}', { name: presetName, day: presetDay })}</p> : null}
