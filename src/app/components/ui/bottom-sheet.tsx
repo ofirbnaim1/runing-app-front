@@ -61,6 +61,8 @@ export type BottomSheetProps = {
   size?: BottomSheetSize;
   /** Block closing by drag / outside click / Esc (e.g. while saving). */
   dismissible?: boolean;
+  /** Desktop: focus the dialog itself on opening, not its first control (whose tip would cover the content). */
+  focusDialog?: boolean;
   className?: string;
   "data-testid"?: string;
 };
@@ -73,6 +75,7 @@ export function BottomSheet({
   children,
   footer,
   size = "md",
+  focusDialog = false,
   dismissible = true,
   className,
   "data-testid": testId,
@@ -119,6 +122,7 @@ export function BottomSheet({
             data-testid={testId}
             onInteractOutside={(event) => { if (!dismissible || isKeptLayer(event.target)) event.preventDefault(); }}
             onEscapeKeyDown={dismissible ? undefined : (event) => event.preventDefault()}
+            onOpenAutoFocus={focusDialog ? (event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); } : undefined}
             className={cn(
               "g-sheet data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed left-1/2 top-1/2 z-[80] flex max-h-[min(85dvh,52rem)] w-[calc(100vw-2rem)] min-w-0 -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--g-r-lg)] p-6 outline-none",
               DESKTOP_WIDTH[size],

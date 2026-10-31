@@ -54,6 +54,7 @@ export function AssignEditLayer({ open, scope, note, workoutType, code, blocks, 
         open={open}
         onOpenChange={(next) => { if (!next) cancel(); }}
         dismissible={false}
+        focusDialog
         size="xl"
         title={t('Edit workout')}
         className="g-edit-layer"

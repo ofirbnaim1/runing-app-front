@@ -164,7 +164,7 @@ test('שכפול from the card: ספורטאים with המקור marked, a copy 
 });
 
 // 2026-10-31: the card's עריכה named an unchanged workout by a code of its own ("TMPO·3×(2K@T+2m)·~12.5KM").
-test('עריכה from the card names the workout as the card does, until it changes', async ({ page }, info) => {
+test('עריכה from the card names the workout as the card does, with no tip over it on opening', async ({ page }, info) => {
   test.setTimeout(120_000);
   if (!originalId) await placeOriginal(info.project.name);
   const code = (await mayaWeek()).find((item) => item.assignedWorkoutId === originalId)?.code ?? '';
@@ -174,6 +174,10 @@ test('עריכה from the card names the workout as the card does, until it chan
   await card.getByTestId('board-workout-card-edit').click();
   const layer = page.getByTestId('assign-edit-layer');
   await expect(layer.getByTestId('assign-flow-code')).toHaveText(code, { timeout: 10_000 });
+  // The desktop dialog focuses the strip's first chapter on opening; that focus opens no tip over the scope line.
+  await page.mouse.move(4, 4);
+  const tips = await layer.locator('.g-ss [data-tip]').evaluateAll((items) => items.map((item) => getComputedStyle(item, '::after').content).filter((content) => content !== 'none'));
+  expect(tips, 'a structure tip is open on opening the editor').toEqual([]);
   await layer.getByTestId('assign-edit-layer-cancel').click();
   await expect(layer).toBeHidden();
 });
