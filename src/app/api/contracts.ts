@@ -141,6 +141,15 @@ export interface AuthMeDto {
   activeClub?: AuthActiveClubDto;
   activeClubId?: string;
   activeRole?: string;
+  /** Only on auth/me?include=boot: the profile and the Garmin status the first screen needs. Absent or null: not read. */
+  profile?: MyProfileDto | null;
+  garmin?: AuthBootGarminDto | null;
+}
+
+export interface AuthBootGarminDto {
+  /** The email the status was read for, as the client derives it from the same answer. */
+  email: string;
+  status: GarminConnectionStatusDto;
 }
 
 export interface AuthLoginDto {
