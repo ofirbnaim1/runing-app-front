@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { PlanningNotice } from './WorkoutStructureBar';
+import { DayPicker } from './DayPicker';
+import { todayIsoDate } from './assignment-board';
+import { formatDayLabel } from './schedule-weeks';
 import { WorkoutBuilderDialog, type LibraryCopyState } from './WorkoutBuilderDialog';
 import {
   buildContentPayload,
@@ -14,7 +17,7 @@ import {
   validateBuilderValue,
   type WorkoutBuilderValue,
 } from './workout-builder-state';
-import { createWorkoutTemplate, getWorkoutTemplateFolders, updateAssignmentContent } from '../../api/coach';
+import { createWorkoutTemplate, getWorkoutTemplateFolders, rescheduleAssignment, updateAssignmentContent } from '../../api/coach';
 import { toApiError } from '../../api/client';
 import type { AssignedWorkout, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { createAsyncActionGate } from '../../utils/asyncActionGate';
@@ -53,8 +56,8 @@ type AssignmentContentEditorProps = {
 };
 
 /**
- * "Edit for this workout": the library builder prefilled with one athlete's copy. Saving writes only that
- * assignment (PUT assignments/{id}/content). Optionally also creates a new library workout, with a
+ * "Edit for this workout": the library builder prefilled with one athlete's copy, plus the workout's day.
+ * Saving writes only that assignment (PUT assignments/{id}/content, then PUT .../schedule when the day changed). Optionally also creates a new library workout, with a
  * clientRequestId so a double click or a retry cannot make two.
  */
 export function AssignmentContentEditor({ assignment, athleteName, pace, clubId, coachEmail, onClose, onSaved }: AssignmentContentEditorProps) {
@@ -63,6 +66,7 @@ export function AssignmentContentEditor({ assignment, athleteName, pace, clubId,
   const [folders, setFolders] = useState<WorkoutTemplateFolder[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [date, setDate] = useState('');
   const gateRef = useRef(createAsyncActionGate());
   const libraryRequestIdRef = useRef(createClientId());
   const assignmentId = assignment?.assignedWorkoutId ?? '';
@@ -75,6 +79,7 @@ export function AssignmentContentEditor({ assignment, athleteName, pace, clubId,
     }
     const next = builderValueFromAssignment(assignment);
     setValue(next);
+    setDate((assignment.scheduledDate ?? '').slice(0, 10));
     setLibraryCopy({ enabled: false, name: suggestLibraryCopyName(next.name), folderId: '' });
     setError('');
     libraryRequestIdRef.current = createClientId();
@@ -89,6 +94,7 @@ export function AssignmentContentEditor({ assignment, athleteName, pace, clubId,
   if (!assignment || !value) return null;
 
   const onWatch = isOnAthleteWatch(assignment);
+  const originalDate = (assignment.scheduledDate ?? '').slice(0, 10);
 
   const handleChange = (next: WorkoutBuilderValue) => {
     // The suggested library name follows the name until the coach edits it.
@@ -112,9 +118,12 @@ export function AssignmentContentEditor({ assignment, athleteName, pace, clubId,
       const libraryTemplate = libraryCopy.enabled
         ? await createWorkoutTemplate(buildLibraryCopyPayload(value, libraryCopy, owner, libraryRequestIdRef.current))
         : null;
-      const updated = await updateAssignmentContent(assignment.assignedWorkoutId, buildContentPayload(value, owner));
+      let updated = await updateAssignmentContent(assignment.assignedWorkoutId, buildContentPayload(value, owner));
+      const moved = Boolean(date) && date !== originalDate;
+      if (moved) updated = await rescheduleAssignment(assignment.assignedWorkoutId, { ...owner, scheduledDate: date });
       const outcome = describeContentSave(updated, onWatch, athleteName, libraryTemplate?.name ?? null);
-      onSaved({ assignment: updated, libraryTemplate, message: outcome.message, garminWarning: outcome.garminWarning });
+      const message = moved ? `${outcome.message} ${t('Moved to {day}.', { day: formatDayLabel(date) })}` : outcome.message;
+      onSaved({ assignment: updated, libraryTemplate, message, garminWarning: outcome.garminWarning });
       onClose();
     } catch (err) {
       setError(toApiError(err).message);
@@ -129,7 +138,22 @@ export function AssignmentContentEditor({ assignment, athleteName, pace, clubId,
       onOpenChange={(open) => { if (!open) onClose(); }}
       title={t('Edit this workout')}
       subtitle={`${assignment.name} · ${formatAppDate(assignment.scheduledDate) || ''}`}
-      banner={<CustomizeBanner athleteName={athleteName} />}
+      banner={(
+        <>
+          <CustomizeBanner athleteName={athleteName} />
+          {originalDate ? (
+            <DayPicker
+              key={`${assignmentId}-${originalDate}`}
+              label={t('Workout day')}
+              value={date}
+              onChange={setDate}
+              today={todayIsoDate()}
+              initialWeekStart={originalDate}
+              hint={date !== originalDate ? t('Now on {day}', { day: formatDayLabel(originalDate) }) : undefined}
+            />
+          ) : null}
+        </>
+      )}
       value={value}
       onChange={handleChange}
       customFolders={folders}
