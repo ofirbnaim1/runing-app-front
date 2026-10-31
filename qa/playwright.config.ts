@@ -2,7 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 // RunCompare QA agent. Runs the app from this checkout against the local QA backend
 // (running-app-lambda-aws: scripts/qa/run_qa_backend.py on :5080, QA_ DynamoDB tables only).
-const PORT = 5175;
+// QA_PORT lets a second checkout run beside one already serving 5175.
+const PORT = Number(process.env.QA_PORT ?? 5175);
 
 export default defineConfig({
   testDir: './tests',

@@ -188,6 +188,8 @@
   .g-rl-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline: -2px; padding: 2px; }
   .g-rl-chips::-webkit-scrollbar { display: none; }
   .g-rl-chips > * { flex: none; }
+  /* The computer's list column has no swipe: the chips wrap instead of scrolling sideways. */
+  .g-rl-desk .g-rl-chips { flex-wrap: wrap; overflow: visible; }
 
   .g-rl-sheet {
     position: fixed;

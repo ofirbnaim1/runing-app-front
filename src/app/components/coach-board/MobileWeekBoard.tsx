@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from 'react';
 import { Check, ChevronLeft, ChevronRight, Flag, Plus, Star } from 'lucide-react';
 import type { AssignedWorkout, WorkoutStep } from '../../api/planning-contracts';
 import { t, tk } from '../../i18n/i18n.ts';
@@ -15,8 +15,8 @@ import type { AthletePaceContext } from './athlete-estimate';
 import { availableBoardActions, type BoardMenuAction } from './board-actions';
 import { cellSummary } from './board-cell';
 import { boardCellKey, type BoardChip, type BoardRow } from './board-grid';
-import type { WeekShadow } from './board-batch';
-import { GarminChipMark, LastWeekShadows, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
+import type { WeekEcho, WeekShadow } from './board-batch';
+import { GarminChipMark, LastWeekEchoChip, LastWeekShadows, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
 import { BoardChipPreview } from './BoardChipPreview';
 import type { DayFirstViewProps } from './DayFirstView';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
@@ -25,7 +25,7 @@ import { dayFill, gridColumns, stepDay, swipeStep, typeColor, weekKmText } from 
 import { RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
 import { dayIndex } from './week-autofill.ts';
-import { PlanTable, type LensPlanTable } from './BoardFitLens';
+import { ActualTable, PlanTable, type LensTable } from './BoardFitLens';
 import { FitOneLine } from '../brand/FitOneLine';
 
 // Board spec option B, the phone: the whole week as a grid. The focused day is one wide column of full cells
@@ -41,11 +41,20 @@ export type MobileWeekBoardProps = Omit<DayFirstViewProps, 'openChipId' | 'onOpe
   onStepWeek: (step: -1 | 1, date: string) => void;
   onMove: (assignment: AssignedWorkout, date: string) => void;
   /** The board lens's table for one workout: its parts at this athlete's paces, and "Edit in the builder". */
-  planTableFor: (chip: BoardChip<AssignedWorkout>) => LensPlanTable;
+  planTableFor: (chip: BoardChip<AssignedWorkout>) => LensTable;
+  /** The workout the sheet shows, so a run already done can load its laps. */
+  onSheetAssignment?: (assignment: AssignedWorkout | null) => void;
   /** The phone band's week cell: range text, ±1 week, and a way back when off this week. */
   weekBand: { label: string; onStep: (step: -1 | 1) => void; onThisWeek?: () => void };
   /** Last week's key/Library sessions by cell key, shown dashed in the focused day for comparison. */
   lastWeek?: ReadonlyMap<string, WeekShadow[]>;
+  /** Last week's Library workout in a free cell (same as the computer's board): a tap schedules it. */
+  echoes?: ReadonlyMap<string, WeekEcho>;
+  onPlaceEcho?: (item: WeekEcho) => void;
+  /** The athlete search field (the same one the computer's header has). */
+  search?: ReactNode;
+  /** The days with picked cells: the selection stays while the coach moves between days, like the computer's. */
+  pickedDates?: ReadonlySet<string>;
 };
 
 type SheetState = { kind: 'workout'; id: string } | { kind: 'athlete'; athleteId: string } | null;
@@ -107,11 +116,16 @@ export function MobileWeekBoard({
   onTogglePick,
   onPickAll,
   pickBar,
+  pickedDates,
   paceOf,
   onStepWeek,
   onMove,
   planTableFor,
+  onSheetAssignment,
   lastWeek,
+  echoes,
+  onPlaceEcho,
+  search,
 }: MobileWeekBoardProps) {
   const days = useMemo(() => weekDays(weekStart), [weekStart]);
   const focusIndex = Math.max(0, days.indexOf(selectedDate));
@@ -134,6 +148,8 @@ export function MobileWeekBoard({
 
   const allChips = useMemo(() => rows.flatMap((row) => row.cells.flatMap((cell) => cell.chips)), [rows]);
   const sheetChip = sheet?.kind === 'workout' ? allChips.find((chip) => chip.id === sheet.id) ?? null : null;
+  const sheetAssignment = sheetChip?.assignment ?? null;
+  useEffect(() => { onSheetAssignment?.(sheetAssignment); }, [onSheetAssignment, sheetAssignment]);
   const sheetRow = sheet?.kind === 'athlete' ? rows.find((row) => row.athleteId === sheet.athleteId) ?? null : null;
   const focusInfo = describeBoardDay(selectedDate);
 
@@ -170,6 +186,7 @@ export function MobileWeekBoard({
         </div>
         {moreMenu ? <div className="g-seg-cell g-seg-more">{moreMenu}</div> : null}
       </div>
+      {search}
       {athleteChip ? <div className="flex min-w-0">{athleteChip}</div> : null}
 
       {rows.length === 0 ? (
@@ -199,11 +216,12 @@ export function MobileWeekBoard({
                 const info = describeBoardDay(date);
                 const focused = index === focusIndex;
                 const fill = dayFill(scheduledOn(date), rows.length);
+                const hasPicks = pickedDates?.has(date) ?? false;
                 return (
                   <div role="columnheader" key={date} aria-selected={focused} className="min-w-0">
                     <button
                       type="button"
-                      className={cn('g-mboard-day flex h-full w-full min-w-0 flex-col items-center justify-end gap-0.5 px-0.5 pb-1.5 pt-2', focused && 'is-focused')}
+                      className={cn('g-mboard-day relative flex h-full w-full min-w-0 flex-col items-center justify-end gap-0.5 px-0.5 pb-1.5 pt-2', focused && 'is-focused')}
                       aria-label={focused
                         ? t('{day}: pick every free athlete', { day: formatDayLabel(date) })
                         : t('Show {day}', { day: formatDayLabel(date) })}
@@ -216,6 +234,7 @@ export function MobileWeekBoard({
                       </span>
                       <span className={cn('g-num leading-none', focused ? 'text-base font-bold text-g-text' : 't-small text-g-text-2', date === today && 'text-g-accent')}>{info?.day}</span>
                       <span className="g-mboard-fill" aria-hidden="true"><span style={{ inlineSize: `${Math.round(fill * 100)}%` }} /></span>
+                      {hasPicks ? <span className="absolute end-1 top-1 h-1.5 w-1.5 rounded-full bg-g-accent" data-testid="mboard-day-picked" aria-hidden="true" /> : null}
                     </button>
                   </div>
                 );
@@ -268,6 +287,8 @@ export function MobileWeekBoard({
                       onCancelRest={() => onToggleRestDay(row.athleteId, date, false)}
                       pace={paceOf(row.athleteId)}
                       shadows={lastWeek?.get(boardCellKey(row.athleteId, date))}
+                      echo={echoes?.get(boardCellKey(row.athleteId, date))}
+                      onPlaceEcho={onPlaceEcho}
                     />
                   ) : (
                     <SlimCell
@@ -297,7 +318,7 @@ export function MobileWeekBoard({
 
       {/* Sticky above the bottom navigation: the one accent button of the screen. */}
       {/* Suggestions and Garmin send are plain buttons under the board; only the pick bar floats, while athletes are picked. */}
-      {picked.size > 0 ? (
+      {picked.size > 0 || (pickedDates?.size ?? 0) > 0 ? (
         <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 flex justify-center" data-testid="day-first-pickbar">{pickBar}</div>
       ) : (
         <div className="flex justify-center" data-testid="day-first-footer">{footer}</div>
@@ -330,7 +351,7 @@ export function MobileWeekBoard({
 }
 
 function FocusCell({
-  row, date, today, chips, events, onEventClick, autofill, picked, onTogglePick, onOpen, onEditGhost, onEditRace, onRaceEvent, onCancelRest, pace, shadows,
+  row, date, today, chips, events, onEventClick, autofill, picked, onTogglePick, onOpen, onEditGhost, onEditRace, onRaceEvent, onCancelRest, pace, shadows, echo, onPlaceEcho,
 }: {
   row: BoardRow<AssignedWorkout>;
   date: string;
@@ -348,6 +369,8 @@ function FocusCell({
   onCancelRest: () => void;
   pace?: AthletePaceContext;
   shadows?: WeekShadow[];
+  echo?: WeekEcho;
+  onPlaceEcho?: (item: WeekEcho) => void;
 }) {
   const ghosts = autofill.ghosts.get(boardCellKey(row.athleteId, date)) ?? [];
   const racePlan = autofill.raceGhosts.get(boardCellKey(row.athleteId, date));
@@ -364,7 +387,8 @@ function FocusCell({
       ) : null}
       {ghosts.map((item) => <GhostChip key={item.id} item={item} athleteName={row.name} onClick={onEditGhost} />)}
       {isRest ? <RestBlock label={t('Cancel rest day on {day}', { day: formatDayLabel(date) })} onCancel={onCancelRest} /> : null}
-      <LastWeekShadows items={shadows} />
+      {/* Last week on this weekday: in a free cell a tap schedules it again, as on the computer. */}
+      {echo && chips.length === 0 && onPlaceEcho ? <LastWeekEchoChip item={echo} athleteName={row.name} onPlace={() => onPlaceEcho(echo)} /> : <LastWeekShadows items={shadows} />}
       {empty ? (
         <button
           type="button"
@@ -493,7 +517,7 @@ function WorkoutSheet({
   onShowInList: (assignment: AssignedWorkout) => void;
   onMove: (assignment: AssignedWorkout, date: string) => void;
   onAddAnother: (chip: BoardChip<AssignedWorkout>) => void;
-  planTable: LensPlanTable | null;
+  planTable: LensTable | null;
 }) {
   const [moving, setMoving] = useState(false);
   const assignment = chip?.assignment;
@@ -522,7 +546,7 @@ function WorkoutSheet({
             {summary.mainPace != null ? <span className="g-num t-small text-g-muted">{formatPace(summary.mainPace)}</span> : null}
           </div>
           <BoardChipPreview assignment={assignment} titled />
-          {planTable && !chip.pending ? <PlanTable table={planTable} /> : null}
+          {planTable && !chip.pending ? (planTable.kind === 'actual' ? <ActualTable table={planTable} /> : <PlanTable table={planTable} />) : null}
 
           {moving ? (
             <div className="flex min-w-0 flex-col gap-2" data-testid="mboard-move">

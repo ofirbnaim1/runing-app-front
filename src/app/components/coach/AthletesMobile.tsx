@@ -19,14 +19,15 @@ import {
 import { t } from '../../i18n/i18n.ts';
 import { cn } from '../ui/utils';
 import { BottomSheet } from '../ui/bottom-sheet';
-import { GlassAvatar, ToneBadge } from '../glass';
+import { GlassAvatar } from '../glass';
 import { WeekStrip } from './WeekStrip';
 import { ReasonChipBadge, useLongPress } from './AthleteRosterParts';
-import { getAttentionReasonInfo, getConversationLink } from '../../utils/needsAttention';
+import { getAttentionLink, getAttentionReasonInfo, getConversationLink, getMostUrgentReason } from '../../utils/needsAttention';
 import { pickReasonChip, reasonChipText } from '../../utils/athletesScreen.ts';
 import type { WeekStripDay } from '../../utils/weekStrip.ts';
-import { sendGarminHistoryReminder, setRosterSettings } from '../../api/coach';
+import { setRosterSettings } from '../../api/coach';
 import { toApiError } from '../../api/client';
+import { sendGarminReminder } from './garminReminder';
 import {
   COACH_SETTABLE_STATUSES,
   addDaysIso,
@@ -161,6 +162,21 @@ function TileStatusLine({ item, todayIso }: { item: TileItem; todayIso: string }
   }
   const race = raceLabel(row.tile.nextRace, todayIso);
   return race ? <span className="g-tile-line text-g-accent-soft"><Flag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{race}</span> : null;
+}
+
+/** Break (and who reported it), taper and the next race: the same lines in the peek and the computer's "Reason" column. */
+export function AthleteStatusNotes({ row, ring, todayIso, compact = false }: { row: TileRow; ring: RingState; todayIso: string; compact?: boolean }) {
+  const paused = pausedLabel(row.tile);
+  const race = raceLabel(row.tile.nextRace, todayIso);
+  if (!paused && !race && ring.tone !== 'taper') return null;
+  const icon = compact ? 'h-3.5 w-3.5 shrink-0' : 'h-4 w-4 shrink-0';
+  return (
+    <div className={cn('flex min-w-0 flex-col gap-1', compact && 'g-small')} data-testid="athlete-status-notes">
+      {paused ? <span className="g-tile-line text-g-text-2"><CirclePause className={icon} aria-hidden="true" />{paused}{row.tile.coachStatusSource === 'athlete' ? ` · ${t('reported by the athlete')}` : ''}</span> : null}
+      {ring.tone === 'taper' ? <span className="g-tile-line text-g-text-2"><Flag className={icon} aria-hidden="true" />{t('Tapering before a race')}</span> : null}
+      {race ? <span className="g-tile-line text-g-accent-soft"><Flag className={icon} aria-hidden="true" />{race}</span> : null}
+    </div>
+  );
 }
 
 function statusText(item: TileItem, todayIso: string): string {
@@ -369,7 +385,8 @@ type PeekProps = {
   onIndexChange: (index: number | null) => void;
   todayIso: string;
   weekStart: string;
-  paymentStatus?: string;
+  /** VDOT, nearest goal, payment, health declaration and what was handled: the computer's table columns. */
+  facts?: ReactNode;
   openPath: string;
   linkState?: unknown;
   onSchedule: () => void;
@@ -385,7 +402,7 @@ type PeekProps = {
  * The peek: one athlete's week at a glance (big ring, done / pace in range, trend against last week at the
  * same weekday + 4 weeks), the few actions a coach takes from the roster, and a way through to the athlete.
  */
-export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, paymentStatus, openPath, linkState, onSchedule, onStatus, onForecast, onEdit, onSelect, onDelete }: PeekProps) {
+export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, facts, openPath, linkState, onSchedule, onStatus, onForecast, onEdit, onSelect, onDelete }: PeekProps) {
   const item = index !== null ? items[index] : undefined;
   const [reminder, setReminder] = useState<{ state: 'idle' | 'sending' | 'sent' | 'failed'; message: string }>({ state: 'idle', message: '' });
   useEffect(() => { setReminder({ state: 'idle', message: '' }); }, [item?.row.athleteId]);
@@ -398,20 +415,16 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
   const maxBar = Math.max(1, ...trend.bars.map((bar) => bar.value));
   const lastRun = lastRunLabel(row.lastRunDate, todayIso);
   const paused = pausedLabel(row.tile);
-  const race = raceLabel(row.tile.nextRace, todayIso);
   const hideValue = notConnected(row) && ring.done === 0;
   const unit = ring.unit === 'minutes' ? t('min') : t('km');
+  const urgent = getMostUrgentReason(row.flags);
+  const attentionLink = urgent ? getAttentionLink(urgent, row.athleteId) : null;
+  const attention = attentionLink && attentionLink.label !== t('Open') ? attentionLink : null;
 
   const sendReminder = async () => {
     setReminder({ state: 'sending', message: '' });
-    try {
-      const result = await sendGarminHistoryReminder(row.athleteId);
-      setReminder(result.delivered
-        ? { state: 'sent', message: t('Reminder sent') }
-        : { state: 'failed', message: t('The athlete has no active notifications.') });
-    } catch (err) {
-      setReminder({ state: 'failed', message: toApiError(err).message || t('Could not send the reminder') });
-    }
+    const result = await sendGarminReminder(row.athleteId);
+    setReminder({ state: result.ok ? 'sent' : 'failed', message: result.message });
   };
 
   const title = (
@@ -419,10 +432,7 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
       <AvatarWithBadge row={row} imageUrl={item.imageUrl} size="md" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="break-words">{row.name}</span>
-        <span className="g-small g-sub flex flex-wrap items-center gap-x-2 font-normal">
-          {row.groupName || t('No group')}
-          {paymentStatus === 'unpaid' ? <ToneBadge tone="missed">{t('Unpaid')}</ToneBadge> : null}
-        </span>
+        <span className="g-small g-sub flex flex-wrap items-center gap-x-2 font-normal">{row.groupName || t('No group')}</span>
       </span>
       {total > 1 ? (
         <span className="g-peek-nav" role="group" aria-label={t('Browse athletes')}>
@@ -473,13 +483,8 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
           </dl>
         </div>
 
-        {paused || race || ring.tone === 'taper' ? (
-          <div className="flex min-w-0 flex-col gap-1">
-            {paused ? <span className="g-tile-line text-g-text-2"><CirclePause className="h-4 w-4 shrink-0" aria-hidden="true" />{paused}{row.tile.coachStatusSource === 'athlete' ? ` · ${t('reported by the athlete')}` : ''}</span> : null}
-            {ring.tone === 'taper' ? <span className="g-tile-line text-g-text-2"><Flag className="h-4 w-4 shrink-0" aria-hidden="true" />{t('Tapering before a race')}</span> : null}
-            {race ? <span className="g-tile-line text-g-accent-soft"><Flag className="h-4 w-4 shrink-0" aria-hidden="true" />{race}</span> : null}
-          </div>
-        ) : null}
+        <AthleteStatusNotes row={row} ring={ring} todayIso={todayIso} />
+        {facts}
 
         {notConnected(row) ? (
           <div className="g-peek-note">
@@ -492,9 +497,15 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
         ) : null}
 
         {row.flags.length > 0 && !paused ? (
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <ReasonChipBadge flags={row.flags} />
-            <Link to="/planning" className="g-small text-g-accent-soft no-underline">{t('Handle on the home screen ›')}</Link>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+              <ReasonChipBadge flags={row.flags} />
+              {/* The same direct action as the computer's row menu ("Send to the watch", "Open the conversation"). */}
+              {attention ? (
+                <Link to={attention.to} state={linkState} className="g-btn g-btn-sm" data-testid="peek-attention-action">{attention.label}</Link>
+              ) : null}
+            </div>
+            <Link to="/planning" className="g-small text-g-accent-soft self-start no-underline">{t('Handle on the home screen ›')}</Link>
           </div>
         ) : null}
 

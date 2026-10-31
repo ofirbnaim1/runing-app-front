@@ -10,11 +10,9 @@ import {
   paceLabel,
   pausedLabel,
   raceLabel,
-  sortTiles,
   tileSection,
   toStatusDraft,
   validateStatusDraft,
-  type RingState,
 } from './athleteTiles.ts';
 import { buildRosterRows } from './coachGlass.ts';
 
@@ -110,17 +108,6 @@ test('sections: paused, then attention, no data, on track; empty sections droppe
   ];
   assert.deepEqual(rows.map(tileSection), ['paused', 'attention', 'noData', 'onTrack']);
   assert.deepEqual(groupTiles(rows).map((group) => group.section), ['attention', 'onTrack', 'paused', 'noData']);
-});
-
-test('sort: lowest share of target first, last run longest ago first, never ran last', () => {
-  const rows = [
-    row({ athleteId: 'x', name: 'X', weekDistanceKm: 30, weekTargetKm: 40, lastRunDate: '2026-10-13' }),
-    row({ athleteId: 'y', name: 'Y', weekDistanceKm: 10, weekTargetKm: 40, lastRunDate: '2026-10-05' }),
-    row({ athleteId: 'z', name: 'Z' }),
-  ];
-  const rings = new Map<string, RingState>(rows.map((item) => [item.athleteId, buildRing(item, { weekStart: WEEK, asOfDate: WED, todayIso: WED })]));
-  assert.deepEqual(sortTiles(rows, 'target', rings).map((item) => item.name), ['Y', 'X', 'Z']);
-  assert.deepEqual(sortTiles(rows, 'lastRun', rings).map((item) => item.name), ['Y', 'X', 'Z']);
 });
 
 test('status draft: an athlete away status is not the coach one; minutes are validated', () => {

@@ -96,6 +96,8 @@ function StreamContent({ stream, plan, progression, hideSplits, segments }: { st
                           {row.label}
                           {row.fastest ? <><span aria-hidden="true" className="g-dot" style={{ background: "var(--g-good-soft)" }} title={t("fastest")} /><span className="sr-only">{t('fastest')}</span></> : null}
                         </span>
+                        {/* The phone has no time column: the km's time sits under its number. */}
+                        {row.time ? <span className="mt-0.5 block t-caption font-normal text-g-muted sm:hidden" data-testid="split-phone-time"><bdi dir="ltr">{row.time}</bdi></span> : null}
                       </th>
                       <td className={`${td} hidden sm:table-cell`}><bdi dir="ltr">{row.time}</bdi></td>
                       <td className={`${td} font-semibold !text-g-text`}><bdi dir="ltr">{row.pace}</bdi></td>

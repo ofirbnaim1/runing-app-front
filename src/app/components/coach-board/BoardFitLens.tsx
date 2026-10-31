@@ -289,7 +289,7 @@ export function PlanTable({ table }: { table: LensPlanTable }) {
   );
 }
 
-function ActualTable({ table }: { table: LensActualTable }) {
+export function ActualTable({ table }: { table: LensActualTable }) {
   return (
     <div className="min-w-0 overflow-x-auto">
       <table className="g-lens-table" data-testid="fit-lens-actual">

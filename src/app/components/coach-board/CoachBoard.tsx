@@ -91,7 +91,8 @@ import { cn } from '../ui/utils';
 import { WorkoutPickerSheet } from './WorkoutPickerSheet';
 import { DuplicateWorkoutDialog, RemoveWorkoutDialog } from './BoardActionDialogs';
 import { BoardChipPreview } from './BoardChipPreview';
-import { ChipMenuItems, GarminChipMark, LastWeekShadows, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
+import { dayFill } from './mobile-board';
+import { ChipMenuItems, GarminChipMark, LastWeekEchoChip, LastWeekShadows, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
 import { MobileWeekBoard } from './MobileWeekBoard';
 import { useLibraryPrefs } from './useLibraryPrefs';
 import { useIsDesktopShell } from '../shell/ShellSlots';
@@ -253,6 +254,8 @@ export function CoachBoard({
   // ✎ in the lens: the picked workout's own editor, the same one as in the assign flow.
   // "Edit in the builder" from the lens or the phone sheet: the scheduled workout open in the block builder.
   const [builderTarget, setBuilderTarget] = useState<AssignedWorkout | null>(null);
+  // The workout open in the phone sheet: a run already done loads its laps the same way the lens does.
+  const [sheetAssignment, setSheetAssignment] = useState<AssignedWorkout | null>(null);
   const [actuals, setActuals] = useState<ReadonlyMap<string, 'loading' | 'none' | { columns: string[]; cells: ActualLensCell[] }>>(new Map());
   const lensSize = useLensSize();
   // The athletes column keeps the width the coach dragged it to; the lines under a name wrap inside it.
@@ -815,6 +818,9 @@ export function CoachBoard({
     return shown;
   }, [autofill.ghosts, autofill.restDaysFor, echo.echoes, events, groups]);
   const acceptAllEchoes = () => void scheduleBatch(groupEchoes(shownEchoes.values()));
+  const placeEcho = useCallback((item: WeekEcho) => {
+    void placeTemplate({ templateId: item.templateId, name: item.name, athleteId: item.athleteId, date: item.date });
+  }, [placeTemplate]);
 
   // Targets first: a click picks a cell, Ctrl/⌘-click adds one, Shift-click the block from the last picked cell;
   // past days are left out.
@@ -1032,7 +1038,24 @@ export function CoachBoard({
     });
   }, [actuals, athleteById, athleteName, builderFor, groups, lensAssignments, lensPick, lensTemplate, planLensTable, planRows, selectedCells, visibleIds]);
   // The phone sheet of one workout: the lens's very table for its athlete, so phone and desktop read the same.
-  const planTableFor = useCallback((chip: BoardChip<AssignedWorkout>): LensPlanTable => {
+  // A run already done shows its laps against the target, as the computer's lens does.
+  const planTableFor = useCallback((chip: BoardChip<AssignedWorkout>): LensTable => {
+    if (chip.assignment.garminActivityId) {
+      const value = actuals.get(chip.id);
+      return {
+        kind: 'actual',
+        key: chip.id,
+        title: chip.name,
+        subtitle: '',
+        columns: typeof value === 'object' ? value.columns : [],
+        rows: [{
+          athleteId: chip.athleteId,
+          name: athleteName(chip.athleteId),
+          state: value === undefined || value === 'loading' ? 'loading' : value === 'none' ? 'none' : 'ready',
+          cells: typeof value === 'object' ? value.cells : [],
+        }],
+      };
+    }
     const steps = (chip.assignment.resolvedSteps ?? []) as WorkoutStep[];
     const rows = planRows(steps, chip.assignment.workoutType, [{ athleteId: chip.athleteId, date: chip.date, excludeId: chip.id }], true);
     const columns = lensColumns(steps);
@@ -1048,7 +1071,7 @@ export function CoachBoard({
       steps,
       paces: new Map([[chip.athleteId, athleteById.get(chip.athleteId)?.pace]]),
     };
-  }, [athleteById, builderFor, planRows]);
+  }, [actuals, athleteById, athleteName, builderFor, planRows]);
   // Board studio 6, the phone: pick a day, then the athletes (chips), then one workout for them all.
   const dayPicked = useMemo(
     () => new Set(cellsFromKeys(selectedCells).filter((cell) => cell.date === selectedDate).map((cell) => cell.athleteId)),
@@ -1058,14 +1081,20 @@ export function CoachBoard({
     const key = boardCellKey(athleteId, selectedDate);
     setSelectedCells((current) => (current.includes(key) ? current.filter((item) => item !== key) : [...current, key]));
   }, [selectedDate]);
+  // The whole day toggles on its own; cells picked on other days stay picked.
   const pickWholeDay = useCallback(() => {
     const free = visibleIds.map((athleteId) => boardCellKey(athleteId, selectedDate)).filter((key) => !takenKeys.has(key));
-    setSelectedCells((current) => (free.length > 0 && free.every((key) => current.includes(key)) ? [] : free));
+    setSelectedCells((current) => {
+      const others = current.filter((key) => !free.includes(key));
+      return free.length > 0 && free.every((key) => current.includes(key)) ? others : [...others, ...free];
+    });
   }, [selectedDate, takenKeys, visibleIds]);
+  const pickedDates = useMemo(() => new Set(cellsFromKeys(selectedCells).map((cell) => cell.date)), [selectedCells]);
   const freeTargets = cellsFromKeys(selectedCells.filter((key) => !takenKeys.has(key)));
   // The laps of the runs the lens shows, fetched once each.
   useEffect(() => {
-    const missing = lensAssignments.filter((item) => item.garminActivityId && !actuals.has(item.assignedWorkoutId));
+    const shown = sheetAssignment ? [...lensAssignments, sheetAssignment] : lensAssignments;
+    const missing = shown.filter((item) => item.garminActivityId && !actuals.has(item.assignedWorkoutId));
     if (missing.length === 0) return;
     setActuals((current) => new Map([...current, ...missing.map((item) => [item.assignedWorkoutId, 'loading'] as const)]));
     missing.forEach((item) => {
@@ -1074,7 +1103,7 @@ export function CoachBoard({
         .catch(() => null)
         .then((value) => setActuals((current) => new Map(current).set(item.assignedWorkoutId, value ?? 'none')));
     });
-  }, [actuals, lensAssignments]);
+  }, [actuals, lensAssignments, sheetAssignment]);
   const lensTargets = useMemo(() => {
     const ids = [...new Set(cellsFromKeys(selectedCells).map((cell) => cell.athleteId))];
     return ids.map((athleteId) => athleteById.get(athleteId)).filter((athlete): athlete is NonNullable<typeof athlete> => Boolean(athlete))
@@ -1118,8 +1147,17 @@ export function CoachBoard({
     ...(shownEchoes.size > 0
       ? [{ key: 'echo-accept', label: t('Like last week ({count})', { count: shownEchoes.size }), icon: <History aria-hidden="true" />, onSelect: acceptAllEchoes }]
       : []),
+    // The computer has it as a header button; the phone header has no room for it.
+    ...(isDesktop ? [] : [{ key: 'plan-ready', label: t('The plan is ready'), icon: <Megaphone aria-hidden="true" />, onSelect: () => setPlanReadyOpen(true) }]),
   ];
   const allMenuActions = [...menuActions, ...autofillMenuActions];
+  const searchField = (className: string) => (
+    <label className={cn('g-search min-w-0', className)}>
+      <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span className="sr-only">{t('Search athletes')}</span>
+      <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('Search athletes')} data-testid="board-search" />
+    </label>
+  );
   const moreMenu = allMenuActions.length > 0 ? (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -1270,11 +1308,7 @@ export function CoachBoard({
           {loading ? <span className="g-small g-muted">{t('Loading…')}</span> : null}
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             {groupSelect}
-            <label className="g-search h-11 min-w-0 max-w-64 flex-1">
-              <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="sr-only">{t('Search athletes')}</span>
-              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('Search athletes')} data-testid="board-search" />
-            </label>
+            {searchField('h-11 max-w-64 flex-1')}
             {athleteChip}
           </div>
           {shownEchoes.size > 0 ? (
@@ -1328,6 +1362,7 @@ export function CoachBoard({
             onThisWeek: weekStart !== thisWeek ? () => onWeekChange(thisWeek) : undefined,
           }}
           moreMenu={moreMenu}
+          search={searchField('w-full')}
           groupSelect={groupSelect}
           athleteChip={athleteChip}
           loading={loading}
@@ -1340,7 +1375,10 @@ export function CoachBoard({
             { athleteId: assignment.athleteId, date },
           )}
           planTableFor={planTableFor}
+          onSheetAssignment={setSheetAssignment}
           lastWeek={echo.shadows}
+          echoes={shownEchoes}
+          onPlaceEcho={placeEcho}
           onAction={runMenuAction}
           onShowInList={onShowInList}
           onToggleKey={onToggleKey}
@@ -1352,6 +1390,7 @@ export function CoachBoard({
           picked={dayPicked}
           onTogglePick={toggleDayPick}
           onPickAll={pickWholeDay}
+          pickedDates={pickedDates}
           pickBar={(
             <GlassCard padding="sm" className="flex w-full min-w-0 items-center gap-2" data-testid="day-pick-bar" role="region" aria-label={t('Assign to {count}', { count: freeTargets.length })}>
               <button type="button" className="g-btn" onClick={clearSelection} data-testid="day-pick-clear">{t('Clear selection')}</button>
@@ -1393,6 +1432,8 @@ export function CoachBoard({
                   {board.days.map((date) => {
                     const info = describeBoardDay(date);
                     const picked = isDayInSelection(rangeSelection, date);
+                    // How full the day is, as on the phone's day strip: athletes shown with a workout that day.
+                    const scheduled = visibleRows.filter((row) => (row.cells.find((cell) => cell.date === date)?.chips.length ?? 0) > 0).length;
                     return (
                       <th key={date} scope="col" className={`px-1.5 py-2 text-start align-top ${picked ? 'bg-g-accent/15' : ''}`}>
                         {!onToggleRangeDay || selecting ? (
@@ -1417,6 +1458,14 @@ export function CoachBoard({
                             {info?.weekday} {info?.day}
                           </button>
                         ) : null}
+                        <span
+                          className="flex min-w-0 items-center gap-1.5 px-1 t-caption g-muted"
+                          title={t('{count} of {total} scheduled', { count: scheduled, total: visibleRows.length })}
+                          data-testid="board-day-count"
+                        >
+                          <bdi dir="ltr" className="g-num shrink-0"><b className="text-g-text-2">{scheduled}</b>/{visibleRows.length}</bdi>
+                          <span className="g-mboard-fill !mt-0" aria-hidden="true"><span style={{ inlineSize: `${Math.round(dayFill(scheduled, visibleRows.length) * 100)}%` }} /></span>
+                        </span>
                       </th>
                     );
                   })}
@@ -1619,22 +1668,7 @@ export function CoachBoard({
                             {isRest ? <RestBlock label={t('Cancel rest day on {day}', { day: formatDayLabel(cell.date) })} onCancel={() => void toggleRestDay(cell.athleteId, cell.date, false)} /> : null}
                             {/* Last week on this weekday, dashed, for comparison; the echo chip already shows it in a free cell. */}
                             {echoItem && !away ? null : <LastWeekShadows items={echo.shadows.get(key)} />}
-                            {echoItem && !away ? (
-                              <button
-                                type="button"
-                                className="flex min-h-11 w-full min-w-0 flex-col items-start gap-0.5 rounded-g-sm border border-dashed border-g-hair-strong px-2 py-1.5 text-start opacity-75 transition-opacity hover:border-g-accent hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent"
-                                aria-label={t('Like last week: {name}. Schedule for {athlete} on {day}', { name: echoItem.name, athlete: row.name, day: formatDayLabel(cell.date) })}
-                                title={t('Like last week. Click to schedule')}
-                                data-testid="board-echo-chip"
-                                onClick={() => void placeTemplate({ templateId: echoItem.templateId, name: echoItem.name, athleteId: cell.athleteId, date: cell.date })}
-                              >
-                                <span className="line-clamp-2 min-w-0 break-words t-small font-semibold leading-tight text-g-muted">{echoItem.name}</span>
-                                <span className="inline-flex min-w-0 items-center gap-1 t-caption g-muted">
-                                  <History className="h-3 w-3 shrink-0" aria-hidden="true" />
-                                  <span className="truncate">{t('Like last week')}</span>
-                                </span>
-                              </button>
-                            ) : null}
+                            {echoItem && !away ? <LastWeekEchoChip item={echoItem} athleteName={row.name} onPlace={() => placeEcho(echoItem)} /> : null}
                             <button
                               type="button"
                               data-cell-add=""
@@ -1826,7 +1860,7 @@ export function CoachBoard({
         title={picker?.kind === 'replace' ? t('Replace {name}', { name: picker.assignment.name }) : t('Add a workout')}
         description={picker?.kind === 'replace'
           ? `${athleteName(picker.assignment.athleteId)} · ${formatDayLabel(picker.assignment.scheduledDate.slice(0, 10))}`
-          : picker?.kind === 'targets' ? `${tn(freeTargets.length, '{count} target', '{count} targets')} · ${formatDayLabel(selectedDate)}`
+          : picker?.kind === 'targets' ? paletteTargets
           : picker ? `${athleteName(picker.athleteId)} · ${formatDayLabel(picker.date)}` : ''}
         templates={activeTemplates}
         folders={folders}

@@ -99,6 +99,7 @@ export const athletesScreenHe: Dictionary = {
   "The end date has already passed.": "תאריך הסיום כבר עבר.",
   "Marked": "מסומנים",
   "Sort: {sort}": "מיון: {sort}",
+  "Reverse order": "סדר הפוך",
   "Show as a list": "תצוגת רשימה",
   "Show as tiles": "תצוגת כרטיסיות",
   "Could not load the athletes.": "לא הצלחנו לטעון את הספורטאים.",

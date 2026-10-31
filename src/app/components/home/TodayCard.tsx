@@ -413,6 +413,10 @@ export function TodayCard({
       ) : null}
       <div className="g-stretch-body flex min-w-0 flex-col gap-2.5">
         <Header chip={chip} />
+        {/* Why the workout did not reach the watch: written out, since a phone has no hover for the title. */}
+        {kind === 'planned' && delivery?.state === 'failed' && delivery.hint ? (
+          <p className="t-small g-tone-bad m-0 min-w-0" data-testid="today-delivery-hint">{delivery.hint}</p>
+        ) : null}
 
         {kind === 'planned' ? (
           <div className="flex min-w-0 flex-col gap-2.5" data-testid="today-plans">
