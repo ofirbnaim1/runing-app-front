@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { t, tk, tn } from '../i18n/i18n.ts';
 import { FixedLayer } from '../components/shell/FixedLayer';
-import { ArrowDown, ArrowDownUp, ArrowUp, CalendarPlus, Check, HeartPulse, LayoutGrid, List, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, UserRound, Users, Wallet, X } from 'lucide-react';
+import { ArrowDown, ArrowDownUp, ArrowUp, CalendarPlus, Check, HeartPulse, LayoutGrid, List, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, SquareCheck, UserRound, Users, Wallet, X } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -1313,6 +1313,12 @@ export function PlanningAthletes() {
                   <HeartPulse className="h-4 w-4" aria-hidden="true" />
                   {t('Health declarations')}
                 </DropdownMenuItem>
+                {tab === 'roster' && visibleIds.length > 0 ? (
+                  <DropdownMenuItem onSelect={() => setSelectedIds((current) => setVisibleSelected(current, visibleIds, true))} data-testid="athletes-select-all">
+                    <SquareCheck className="h-4 w-4" aria-hidden="true" />
+                    {t('Select all athletes shown')}
+                  </DropdownMenuItem>
+                ) : null}
               </DropdownMenuContent>
             </DropdownMenu>
             {tab === 'roster' ? (
@@ -1368,7 +1374,7 @@ export function PlanningAthletes() {
               </button>
               {roster.status === 'ready' ? (
                 <button type="button" className="g-chip g-chip-sm g-glass" aria-pressed={rosterView === 'attention'} onClick={() => setRosterView('attention')}>
-                  {t('Marked')}
+                  {t('To handle')}
                   <span className="g-num" dir="ltr">{attentionCount}</span>
                 </button>
               ) : null}
@@ -1417,10 +1423,12 @@ export function PlanningAthletes() {
                     {t('To handle')}
                     <span className="g-num" dir="ltr">{attentionCount}</span>
                   </button>
-                  <button type="button" className="g-chip g-chip-sm g-glass" aria-pressed={rosterView === 'reconnect'} onClick={() => setRosterView('reconnect')}>
-                    {t('Garmin')}
-                    <span className="g-num" dir="ltr">{garminCount}</span>
-                  </button>
+                  {garminCount > 0 ? (
+                    <button type="button" className="g-chip g-chip-sm g-glass" aria-pressed={rosterView === 'reconnect'} onClick={() => setRosterView('reconnect')}>
+                      {t('Garmin')}
+                      <span className="g-num" dir="ltr">{garminCount}</span>
+                    </button>
+                  ) : null}
                 </>
               ) : null}
             </div>

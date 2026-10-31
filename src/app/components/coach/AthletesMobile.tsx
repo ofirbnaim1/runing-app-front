@@ -22,7 +22,7 @@ import { BottomSheet } from '../ui/bottom-sheet';
 import { GlassAvatar, ToneBadge } from '../glass';
 import { WeekStrip } from './WeekStrip';
 import { ReasonChipBadge, useLongPress } from './AthleteRosterParts';
-import { getAttentionReasonInfo, getConversationLink } from '../../utils/needsAttention';
+import { getAttentionLink, getAttentionReasonInfo, getConversationLink, getMostUrgentReason } from '../../utils/needsAttention';
 import { pickReasonChip, reasonChipText } from '../../utils/athletesScreen.ts';
 import type { WeekStripDay } from '../../utils/weekStrip.ts';
 import { setRosterSettings } from '../../api/coach';
@@ -402,6 +402,9 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
   const race = raceLabel(row.tile.nextRace, todayIso);
   const hideValue = notConnected(row) && ring.done === 0;
   const unit = ring.unit === 'minutes' ? t('min') : t('km');
+  const urgent = getMostUrgentReason(row.flags);
+  const attentionLink = urgent ? getAttentionLink(urgent, row.athleteId) : null;
+  const attention = attentionLink && attentionLink.label !== t('Open') ? attentionLink : null;
 
   const sendReminder = async () => {
     setReminder({ state: 'sending', message: '' });
@@ -487,9 +490,15 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
         ) : null}
 
         {row.flags.length > 0 && !paused ? (
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <ReasonChipBadge flags={row.flags} />
-            <Link to="/planning" className="g-small text-g-accent-soft no-underline">{t('Handle on the home screen ›')}</Link>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+              <ReasonChipBadge flags={row.flags} />
+              {/* The same direct action as the computer's row menu ("Send to the watch", "Open the conversation"). */}
+              {attention ? (
+                <Link to={attention.to} state={linkState} className="g-btn g-btn-sm" data-testid="peek-attention-action">{attention.label}</Link>
+              ) : null}
+            </div>
+            <Link to="/planning" className="g-small text-g-accent-soft self-start no-underline">{t('Handle on the home screen ›')}</Link>
           </div>
         ) : null}
 

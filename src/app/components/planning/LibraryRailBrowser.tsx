@@ -382,6 +382,13 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
     <p className="g-small g-muted m-0 p-6">{t('Pick a workout from the list.')}</p>
   );
 
+  // Rep length (intervals) or group (the other types): the same chips on the phone and in the computer's list.
+  const chipRow = chips.length > 1 ? (
+    <div className="g-rl-chips" role="group" aria-label={railType?.type === 'intervals' ? t('Distance or time') : t('Group')} data-testid="lr-chips">
+      {chips.map((chip) => <button key={chip.id} type="button" className="g-lf-chip" aria-pressed={chip.on} onClick={chip.set}>{chip.label}</button>)}
+    </div>
+  ) : null;
+
   if (phone) {
     return (
       <div className="g-rl g-rl-phone" data-folded={railFolded || undefined}>
@@ -391,11 +398,7 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
         </div>
         <div className="g-rl-phone-main">
           {actions}
-          {chips.length > 1 ? (
-            <div className="g-rl-chips" role="group" aria-label={railType?.type === 'intervals' ? t('Distance or time') : t('Group')}>
-              {chips.map((chip) => <button key={chip.id} type="button" className="g-lf-chip" aria-pressed={chip.on} onClick={chip.set}>{chip.label}</button>)}
-            </div>
-          ) : null}
+          {chipRow}
           {levelChips}
           {groupList(groups)}
         </div>
@@ -416,6 +419,7 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onSave, on
       <aside className="g-rl-col g-rl-col-rail">{railNav}</aside>
       <section className="g-rl-col g-rl-col-list" aria-label={railType?.label} data-folded={listFolded || undefined} {...(listFolded ? { inert: '' } : {})}>
         {searchBox}
+        {chipRow}
         {levelChips}
         {groupList(groups)}
       </section>
