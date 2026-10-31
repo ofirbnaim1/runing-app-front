@@ -39,5 +39,7 @@ test('inside a sheet the wheels stay tappable, settle on the middle value, and t
   assert.match(field, /panelRef\.current\?\.scrollIntoView\(\{ block: 'nearest'/);
   // A dir="ltr" input flips its logical paddings away from the timer and Clear overlays.
   assert.doesNotMatch(field, /id=\{inputId\}\s+dir="ltr"/);
-  assert.match(dialog, /patch\(\{ distanceKm: choice \}\);[\s\S]{0,160}setOpenRow\(null\);/);
+  // 2026-10-31: no row folds itself after a pick (date, distance); the next row used to land under the finger.
+  assert.doesNotMatch(dialog, /patch\(\{ distanceKm: choice \}\);[\s\S]{0,200}setOpenRow\(null\);/);
+  assert.doesNotMatch(dialog, /patch\(\{ date,[^}]*\}\); setOpenRow\(null\);/);
 });
