@@ -1118,6 +1118,8 @@ export function CoachBoard({
     ...(shownEchoes.size > 0
       ? [{ key: 'echo-accept', label: t('Like last week ({count})', { count: shownEchoes.size }), icon: <History aria-hidden="true" />, onSelect: acceptAllEchoes }]
       : []),
+    // The computer has it as a header button; the phone header has no room for it.
+    ...(isDesktop ? [] : [{ key: 'plan-ready', label: t('The plan is ready'), icon: <Megaphone aria-hidden="true" />, onSelect: () => setPlanReadyOpen(true) }]),
   ];
   const allMenuActions = [...menuActions, ...autofillMenuActions];
   const moreMenu = allMenuActions.length > 0 ? (

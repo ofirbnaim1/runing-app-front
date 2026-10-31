@@ -24,6 +24,7 @@ import { CalendarEventDialog } from '../components/calendar-events/CalendarEvent
 import { formatDuration } from '../components/coach-board/race-plan.ts';
 import { WeekProposalRow } from '../components/coach-board/WeekProposalCard';
 import { AthletePeek, AthleteStatusSheet, AthleteTilesSkeleton, AthleteTilesView, type AthletesMobileView, type TileItem } from '../components/coach/AthletesMobile';
+import { sendGarminReminder } from '../components/coach/garminReminder';
 import { TILE_SORT_OPTIONS, buildRing, groupTiles, sortTiles, type RingState, type TileSortKey } from '../utils/athleteTiles.ts';
 import { PlanningGroupsPanel } from './PlanningGroups';
 import { PlanningPaymentsPanel } from './PlanningPayments';
@@ -798,6 +799,17 @@ export function PlanningAthletes() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editParam, athletes]);
 
+  // The athlete view's "Status" lands here (?status=<athleteId>) and opens the same sheet once the week loaded.
+  const statusParam = searchParams.get('status');
+  useEffect(() => {
+    if (!statusParam || roster.status === 'loading' || !rosterRows.some((row) => row.athleteId === statusParam)) return;
+    setStatusAthleteId(statusParam);
+    const params = new URLSearchParams(searchParams);
+    params.delete('status');
+    setSearchParams(params, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusParam, roster.status, rosterRows]);
+
   const setField = (key: keyof AthleteFormState, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
   };
@@ -1122,6 +1134,14 @@ export function PlanningAthletes() {
     if (key === 'pbMarathon') setPbFieldErrors((current) => ({ ...current, marathon: undefined }));
   };
 
+  const remindToConnect = async (row: RosterRow) => {
+    setError('');
+    setSuccess('');
+    const result = await sendGarminReminder(row.athleteId);
+    if (result.ok) setSuccess(`${result.message} · ${row.name}`);
+    else setError(result.message);
+  };
+
   // The actions that used to be buttons on every row (edit, delete) now live in the row's ⋯ menu.
   const rowMenuActions = (row: RosterRow): AthleteMenuAction[] => {
     const athlete = athleteById.get(row.athleteId);
@@ -1133,6 +1153,10 @@ export function PlanningAthletes() {
     ];
     // A workout that never reached Garmin gets a direct way to resend it; no plan gets "Schedule".
     if (reason && attention.label !== t('Open')) actions.push({ key: 'attention', label: attention.label, to: attention.to, state: backState });
+    // The same actions as the phone's athlete card (schedule, status, the Garmin reminder).
+    actions.push({ key: 'schedule', label: t('Schedule'), onSelect: () => openScheduleFor(row.athleteId) });
+    actions.push({ key: 'status', label: t('Status'), onSelect: () => setStatusAthleteId(row.athleteId) });
+    if (row.garminStatus === 'not_connected') actions.push({ key: 'reminder', label: t('Send reminder'), onSelect: () => void remindToConnect(row) });
     actions.push({ key: 'select', label: t('Select'), onSelect: () => setSelectedIds((current) => toggleSelected(current, row.athleteId, true)) });
     actions.push({ key: 'forecast', label: t('Forecast'), onSelect: () => setForecastFor({ athleteId: row.athleteId, name: row.name }) });
     if (athlete) {

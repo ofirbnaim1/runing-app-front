@@ -25,8 +25,9 @@ import { ReasonChipBadge, useLongPress } from './AthleteRosterParts';
 import { getAttentionReasonInfo, getConversationLink } from '../../utils/needsAttention';
 import { pickReasonChip, reasonChipText } from '../../utils/athletesScreen.ts';
 import type { WeekStripDay } from '../../utils/weekStrip.ts';
-import { sendGarminHistoryReminder, setRosterSettings } from '../../api/coach';
+import { setRosterSettings } from '../../api/coach';
 import { toApiError } from '../../api/client';
+import { sendGarminReminder } from './garminReminder';
 import {
   COACH_SETTABLE_STATUSES,
   addDaysIso,
@@ -404,14 +405,8 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
 
   const sendReminder = async () => {
     setReminder({ state: 'sending', message: '' });
-    try {
-      const result = await sendGarminHistoryReminder(row.athleteId);
-      setReminder(result.delivered
-        ? { state: 'sent', message: t('Reminder sent') }
-        : { state: 'failed', message: t('The athlete has no active notifications.') });
-    } catch (err) {
-      setReminder({ state: 'failed', message: toApiError(err).message || t('Could not send the reminder') });
-    }
+    const result = await sendGarminReminder(row.athleteId);
+    setReminder({ state: result.ok ? 'sent' : 'failed', message: result.message });
   };
 
   const title = (
