@@ -23,9 +23,9 @@
       // hashed asset after a deploy), clear the service worker and caches and reload once.
       (function () {
         var KEY = "rc-boot-heal";
-        function heal() {
-          if (window.__rcBooted) return;
-          try { if (sessionStorage.getItem(KEY)) return; sessionStorage.setItem(KEY, "1"); } catch (e) { return; }
+        // Once per session per key; true when the reload is on its way.
+        function reset(key) {
+          try { if (sessionStorage.getItem(key)) return false; sessionStorage.setItem(key, "1"); } catch (e) { return false; }
           var jobs = [];
           if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
             jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
@@ -34,7 +34,15 @@
             jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
           }
           Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+          return true;
         }
+        function heal() {
+          if (window.__rcBooted) return;
+          reset(KEY);
+        }
+        // A screen's code that fails to load after the app started (a deploy replaced its chunk) heals the
+        // same way, once per session (navigation/lazyScreen.ts).
+        window.__rcHealChunk = function () { return reset("rc-chunk-heal"); };
         window.addEventListener("error", function (event) {
           var el = event.target;
           if (el && el.tagName === "SCRIPT" && (el.src || "").indexOf("/assets/") !== -1) heal();
