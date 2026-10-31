@@ -43,3 +43,4 @@ Add a row here with the test that would have caught it.
 | 2026-10-31 | Board card: החלפת אימון / שכפול opened other screens (old picker, copy dialog) instead of the one assign flow; a replace could add a second workout on the day, and closing lost the card | `card-actions.spec.ts` replace + duplicate |
 | 2026-10-31 | Board: several picked cells ("שיבוץ ל־N") and the cell menu opened a picker sheet, a command palette or a brush instead of the one assign flow | `board-select.spec.ts` picked cells + cell menu |
 | 2026-10-31 | Assign flow: leaving it mid-edit (another tab, then back) opened the Library workout without the coach's change | `flows.spec.ts` left mid-edit |
+| 2026-10-31 | Board: the side panel dragged a Library workout onto a day (or Enter assigned it), and the families tab's "שיבוץ" dropped the picked athletes; now both open the one assign flow at עריכה with the picked athletes and day | `board-select.spec.ts` side panel |

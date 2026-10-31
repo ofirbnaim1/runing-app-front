@@ -4,7 +4,8 @@ import { athlete, authFile } from './qa-env';
 
 // The board's picked cells and its cell menu (2026-10-31): "שיבוץ ל־N" opens the one assign flow with the picked
 // athletes (and their day when it is one), and the right-click menu offers only "שיבוץ אימון" and a rest day; no
-// brush, no command palette, no picker sheet. Only opens screens: nothing is saved. Run with --workers=1.
+// brush, no command palette, no picker sheet; a side-panel workout's "שיבוץ" opens the flow at עריכה. Only opens screens:
+// nothing is saved. Run with --workers=1.
 test.use({ storageState: authFile('coach') });
 test.describe.configure({ mode: 'serial' });
 
@@ -88,6 +89,35 @@ test('"שיבוץ ל־N": the picked cells open the assign flow with those athle
   expect(url.searchParams.get('athletes')?.split(',').sort()).toEqual(free.map((item) => item.athleteId).sort());
   expect(url.searchParams.get('date')).toBe(DAY);
   await expectMarked(page, free);
+});
+
+// The QA coach's Library is empty, so the families tab (its built-in workouts) stands in for a Library card: both
+// call the same "שיבוץ" with the picked athletes.
+test('the side panel: a workout\'s "שיבוץ" opens the flow at עריכה with that workout and the picked athletes', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'the side panel is desktop only; the phone picks a workout inside the flow');
+  test.setTimeout(120_000);
+  const free = await freeOnDay();
+  await openBoard(page);
+  for (const item of free) {
+    await page.locator(`[data-board-cell="${item.athleteId}|${DAY}"]`).click({ modifiers: ['ControlOrMeta'], position: { x: 6, y: 6 } });
+  }
+  const rail = page.getByTestId('coach-board-library-rail');
+  if (await rail.isVisible()) await rail.click();
+  const panel = page.getByTestId('coach-board-library');
+  // No drag onto the board any more: nothing in the panel is draggable.
+  await expect(panel.locator('[draggable="true"], .cursor-grab')).toHaveCount(0);
+  await panel.getByRole('tab', { name: 'משפחות' }).click();
+  // A type shows its catalog shapes even with nothing saved.
+  await panel.getByRole('navigation', { name: 'עץ הספרייה' }).getByRole('button', { name: 'קל', exact: true }).click();
+  await panel.locator('.g-lf-card').first().click();
+  await panel.getByTestId('family-cell').first().click();
+  await panel.getByTestId('family-assign').click();
+  await expect(page).toHaveURL(/\/planning\/assign\?/);
+  const url = new URL(page.url());
+  expect(url.searchParams.get('template') ?? url.searchParams.get('cell')).toBeTruthy();
+  expect(url.searchParams.get('athletes')?.split(',').sort()).toEqual(free.map((item) => item.athleteId).sort());
+  expect(url.searchParams.get('date')).toBe(DAY);
+  await expect(page.getByTestId('assign-flow-step-2')).toHaveAttribute('aria-current', 'step', { timeout: 20_000 });
 });
 
 test('the cell menu: "שיבוץ אימון" opens the flow for that athlete and day, and a rest day is offered', async ({ page }, info) => {

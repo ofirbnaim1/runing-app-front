@@ -116,10 +116,7 @@ test('a chip moves to another day of the same athlete only', () => {
   assert.equal(resolveBoardDrop(chipPayload, { athleteId: 'a', date: '2026-10-14' }, cancelled).kind, 'move');
 });
 
-test('a Library workout dropped on any cell schedules it there', () => {
-  const result = resolveBoardDrop({ kind: 'template', templateId: 't1', name: 'Tempo' }, { athleteId: 'b', date: '2026-10-15' });
-  assert.deepEqual(result, { kind: 'schedule', templateId: 't1', athleteId: 'b', date: '2026-10-15' });
-  assert.deepEqual(describeDropPreview(result), { valid: true, label: 'Schedule on Thu, Oct 15' });
+test('the drop preview: a move names the day, a refused drop says why', () => {
   assert.deepEqual(describeDropPreview({ kind: 'move', assignmentId: '1', fromDate: WEEK, toDate: '2026-10-12' }), { valid: true, label: 'Move to Mon, Oct 12' });
   assert.deepEqual(describeDropPreview({ kind: 'invalid', reason: 'No' }), { valid: false, label: 'No' });
 });

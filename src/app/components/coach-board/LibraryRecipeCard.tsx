@@ -72,7 +72,7 @@ export function RecipeTable({ steps }: { steps: ReadonlyArray<WorkoutStep> }) {
 }
 
 export type CardActionHandlers = {
-  /** The targets selected on the board; 0 disables "Assign". */
+  /** The athletes picked on the board ("Assign to N"); with none, "Assign" opens the flow to pick them there. */
   assignCount: number;
   onAssign?: () => void;
   onEdit?: () => void;
@@ -87,8 +87,6 @@ export function CardActions({ assignCount, onAssign, onEdit, onDuplicate }: Card
         <button
           type="button"
           className="g-card-action-primary"
-          disabled={assignCount === 0}
-          title={assignCount === 0 ? t('Select days or athletes on the board first') : undefined}
           onClick={onAssign}
           data-testid="library-card-assign"
         >

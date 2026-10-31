@@ -27,13 +27,20 @@ test('the board drags with pointer events, no drag-and-drop library', () => {
   assert.match(drag, /document\.elementFromPoint/);
   assert.match(drag, /addEventListener\('touchmove', onTouchMove, \{ passive: false \}\)/);
   assert.match(board, /data-board-cell=\{key\}/);
-  // Move: the reschedule endpoint; schedule: the Library template endpoint; Undo cancels or moves back.
+  // A drag only moves a workout to another day (the reschedule endpoint); Undo cancels or moves back.
   assert.match(board, /rescheduleAssignment\(result\.assignmentId, \{ \.\.\.owner, scheduledDate: result\.toDate \}\)/);
-  // A drop on an athlete in Library focus schedules the whole focus in one request.
-  assert.match(board, /assignWorkoutTemplate\(input\.templateId, \{\s+\.\.\.owner,\s+scheduledDate: input\.date,\s+\.\.\.\(targets\.length > 1 \? \{ athleteIds: targets \} : \{ athleteId: input\.athleteId \}\)/);
   assert.match(board, /rollbackMove\(current, result\.assignmentId, result\.fromDate\)/);
-  assert.match(board, /resolvePending\(list, pending\.assignedWorkoutId, index === 0 \? created : \[\]\)/);
   assert.match(board, /await cancelAssignment\(id, owner\)/);
+  // 2026-10-31: a Library workout reaches the board only through the assign flow; no template drag, no matrix drop,
+  // no Enter shortcut. The open card's "שיבוץ" opens the flow at עריכה with the picked athletes.
+  assert.doesNotMatch(read('src/app/components/coach-board/board-drop.ts'), /kind: 'template'|kind: 'schedule'; templateId/);
+  assert.doesNotMatch(board, /kind: 'template'|placeTemplate|scheduleBatch|dataTransfer|onBeginDrag|event\.key !== 'Enter'/);
+  assert.doesNotMatch(read('src/app/components/coach-board/LibraryBrowser.tsx'), /onBeginDrag|useTouchDragGuard|cursor-grab/);
+  assert.doesNotMatch(read('src/app/components/planning/FamilyMatrixPane.tsx'), /draggable|onDragStart/);
+  assert.match(board, /navigate\(buildAssignFlowPath\(\{ week: weekStart, templateId: template\.templateId, \.\.\.selectionTargets \}\)\)/);
+  assert.match(board, /assignCount=\{selectionTargets\.athleteIds\.length\}\s+onAssign=\{assignTemplate\}/);
+  // The families tab's "שיבוץ" keeps the picked athletes too.
+  assert.match(board, /navigate\(buildAssignFlowPath\(\{ week: weekStart, \.\.\.workout, \.\.\.selectionTargets \}\)\);/);
 });
 
 test('the board is keyboard reachable, scrolls inside itself and keeps the athlete column in view', () => {
