@@ -126,3 +126,14 @@ test('one sheet: the dialog and the bottom sheet share the g-sheet skin; phones 
   assert.match(sheet, /85dvh/);
   assert.match(sheet, /safe-area-inset-bottom/);
 });
+
+// 2026-10-31 owner bug (Add-goal sheet): a flick at the top of the body threw the person out, and vaul's pointer
+// capture on every tap made buttons feel dead. Only the handle drags a sheet closed; a tap on it does nothing.
+test('a phone sheet closes by its handle, never by a drag on the form', () => {
+  const sheet = readFileSync('src/app/components/ui/bottom-sheet.tsx', 'utf8');
+  const css = readFileSync('src/styles/glass.css', 'utf8');
+  assert.match(sheet, /<Drawer\.Root[^>]*\bhandleOnly\b/);
+  assert.match(sheet, /<Drawer\.Handle[^>]*\bpreventCycle\b[^>]*className="g-sheet-handle"/);
+  assert.doesNotMatch(sheet, /<div aria-hidden="true" className="g-sheet-handle" \/>/);
+  assert.match(css, /\.g-sheet-handle\[data-vaul-handle\] \{[\s\S]*?opacity: 1;/);
+});

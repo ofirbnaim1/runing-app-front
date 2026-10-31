@@ -263,7 +263,7 @@ export function CalendarEventDialog({
             open={openRow === 'date'}
             onToggle={() => toggle('date')}
           >
-            <DateInputField bare label={isRace ? 'Race day' : 'First day'} value={form.date} onChange={(date) => { patch({ date, endDate: form.endDate && form.endDate < date ? '' : form.endDate }); setOpenRow(null); }} clearable={false} />
+            <DateInputField bare label={isRace ? 'Race day' : 'First day'} value={form.date} onChange={(date) => patch({ date, endDate: form.endDate && form.endDate < date ? '' : form.endDate })} clearable={false} />
           </GroupedRow>
           {!isRace ? (
             <GroupedRow
@@ -273,9 +273,9 @@ export function CalendarEventDialog({
               open={openRow === 'endDate'}
               onToggle={() => toggle('endDate')}
             >
-              <DateInputField bare label="Last day (optional)" value={form.endDate} min={form.date} onChange={(endDate) => { patch({ endDate }); setOpenRow(null); }} />
+              <DateInputField bare label="Last day (optional)" value={form.endDate} min={form.date} onChange={(endDate) => patch({ endDate })} />
               {form.endDate ? (
-                <button type="button" className="g-link g-small self-start" onClick={() => { patch({ endDate: '' }); setOpenRow(null); }}>{t('Clear')}</button>
+                <button type="button" className="g-link g-small self-start" onClick={() => patch({ endDate: '' })}>{t('Clear')}</button>
               ) : null}
             </GroupedRow>
           ) : null}
@@ -302,8 +302,8 @@ export function CalendarEventDialog({
                   }
                   setOtherDistance(false);
                   patch({ distanceKm: choice });
-                  // A preset is the whole answer: fold the row so the rows below stop moving under the finger.
-                  setOpenRow(null);
+                  // No auto-fold: a row closes only when the person taps its header or opens another row,
+                  // so nothing jumps under the finger right after a pick (the next row used to land there).
                 }}
                 options={[...DISTANCE_PRESETS.map((value) => ({ value, label: value })), { value: OTHER_DISTANCE, label: t('Other') }]}
               />

@@ -92,6 +92,68 @@ test.describe('athlete flows', () => {
 
   // 2026-10-31 owner bug: the bottom nav moved while scrolling (home-screen app and Safari). The browser toolbar
   // makes the visual viewport a little taller than the fixed layout mid-scroll; the dock must not chase that gap.
+  // 2026-10-31 owner bug (Add-goal sheet): some buttons felt dead, a pick jumped to the next row, and now and then
+  // the sheet threw the person out. The sheet drags closed only by its handle; a row folds only by its header.
+  test('add-goal sheet: taps land, rows stay open, only the handle closes it', async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', 'the bottom sheet exists on phones only');
+    const audit = new PageAudit(page, info, 'flow-add-goal-sheet');
+    await page.goto('/me');
+    await audit.settle();
+    await page.getByTestId('me-edit-goals').click();
+    await expect(page.getByTestId('goals-manage-sheet')).toBeVisible();
+    await page.getByTestId('goals-manage-add').click();
+    const sheet = page.getByTestId('calendar-event-dialog');
+    await expect(sheet).toBeVisible();
+    await page.waitForTimeout(600); // vaul ignores drags during its 500 ms opening animation
+
+    // Name: typing stays in the field.
+    const name = sheet.getByTestId('calendar-event-name').getByRole('textbox');
+    await name.fill('מרוץ בדיקה');
+    await expect(name).toHaveValue('מרוץ בדיקה');
+
+    // Race day: picking a day keeps the calendar open (nothing moves under the finger).
+    await sheet.getByRole('button', { name: /יום המרוץ/ }).click();
+    const grid = sheet.getByRole('grid');
+    await expect(grid).toBeVisible();
+    await grid.locator('button.g-cal-day:not([disabled])').last().click();
+    await page.waitForTimeout(250);
+    if (!(await grid.isVisible())) audit.add('fail', 'sheet', 'the calendar folded by itself after picking a day');
+
+    // Distance: opening it folds the calendar (one row at a time); a preset keeps the chips open and opens nothing else.
+    const distance = sheet.getByTestId('calendar-event-distance');
+    await distance.getByRole('button', { expanded: false }).click();
+    const chips = sheet.getByRole('radiogroup', { name: /מרחק/ });
+    await expect(chips).toBeVisible();
+    await expect(grid).toBeHidden();
+    await chips.getByRole('radio', { name: '10', exact: true }).click();
+    await page.waitForTimeout(250);
+    if (!(await chips.isVisible())) audit.add('fail', 'sheet', 'the distance row folded by itself after a preset');
+    if (await sheet.getByTestId('duration-picker').count()) audit.add('fail', 'sheet', 'picking a distance opened the goal-time picker');
+    await expect(distance.getByRole('button', { expanded: true })).toContainText('10');
+
+    // A quick flick down on the form (the sheet body is at its top) must not close the sheet...
+    const flick = async (x: number, y: number) => {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + 120, { steps: 3 });
+      await page.mouse.move(x, y + 260, { steps: 3 });
+      await page.mouse.up();
+    };
+    const header = (await distance.boundingBox())!;
+    await flick(header.x + header.width / 2, header.y + 12);
+    await page.waitForTimeout(700);
+    if (!(await sheet.isVisible())) audit.add('fail', 'sheet', 'a flick on the form closed the Add-goal sheet');
+    else {
+      // ...while the same flick on the handle closes it and returns to the goals list.
+      const handle = (await sheet.locator('[data-vaul-handle]').boundingBox())!;
+      await flick(handle.x + handle.width / 2, handle.y + handle.height / 2);
+      await expect(sheet).toBeHidden();
+      await expect(page.getByTestId('goals-manage-sheet')).toBeVisible();
+    }
+    const failures = await audit.finish();
+    expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
+  });
+
   test('bottom nav stays put while the page scrolls', async ({ page }, info) => {
     test.skip(info.project.name !== 'phone', 'the dock exists on phones only');
     await page.addInitScript(() => {

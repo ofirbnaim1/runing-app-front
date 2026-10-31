@@ -142,7 +142,7 @@ export function BottomSheet({
   }
 
   return (
-    <Drawer.Root open={open} onOpenChange={onOpenChange} dismissible={dismissible}>
+    <Drawer.Root open={open} onOpenChange={onOpenChange} dismissible={dismissible} handleOnly>
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-[80] bg-black/60" />
         <Drawer.Content

@@ -1805,13 +1805,19 @@ input[type='date'] {
     color: var(--g-text);
   }
 
-  .g-sheet-handle {
+  /* vaul's Drawer.Handle injects its own [data-vaul-handle] skin at runtime (after this file): same specificity
+     plus the attribute keeps ours. Its hit area stays 44px around the bar, the only place a drag closes a sheet. */
+  .g-sheet-handle,
+  .g-sheet-handle[data-vaul-handle] {
+    position: relative;
     width: 40px;
     height: 6px;
     margin: 0 auto 12px;
     flex: none;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.25);
+    opacity: 1;
+    cursor: grab;
   }
 
   .g-sheet-body {
