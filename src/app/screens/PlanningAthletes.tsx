@@ -1,5 +1,5 @@
 import { AppSelect } from '../components/glass';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import axios from 'axios';
 import { t, tk, tn } from '../i18n/i18n.ts';
 import { FixedLayer } from '../components/shell/FixedLayer';
@@ -23,7 +23,7 @@ import { AthleteForecastSheet } from '../components/coach/race-forecast/AthleteF
 import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
 import { formatDuration } from '../components/coach-board/race-plan.ts';
 import { WeekProposalRow } from '../components/coach-board/WeekProposalCard';
-import { AthletePeek, AthleteStatusSheet, AthleteTilesSkeleton, AthleteTilesView, type AthletesMobileView, type TileItem } from '../components/coach/AthletesMobile';
+import { AthletePeek, AthleteStatusNotes, AthleteStatusSheet, AthleteTilesSkeleton, AthleteTilesView, type AthletesMobileView, type TileItem } from '../components/coach/AthletesMobile';
 import { sendGarminReminder } from '../components/coach/garminReminder';
 import { TILE_SORT_OPTIONS, buildRing, groupTiles, sortTiles, type RingState, type TileSortKey } from '../utils/athleteTiles.ts';
 import { PlanningGroupsPanel } from './PlanningGroups';
@@ -1197,14 +1197,19 @@ export function PlanningAthletes() {
       case 'goal': return <td key={id} className="g-sub g-num whitespace-nowrap">{formatNearestGoal(athlete?.goalName, athlete?.goalDate, todayIso) || '—'}</td>;
       case 'garmin': return <td key={id}><RosterGarmin row={row} /></td>;
       case 'payment': return <td key={id}><PaymentDotMark status={paymentStatus.get(row.athleteId)} withLabel /></td>;
-      case 'reason': return (
-        <td key={id}>
-          <div className="flex min-w-0 flex-col items-start gap-1">
-            <ReasonChipBadge flags={row.flags} className="lg:whitespace-nowrap" />
-            <RosterHandled row={row} />
-          </div>
-        </td>
-      );
+      case 'reason': {
+        // The phone tile's status line too: a break (and who reported it), taper, the next race.
+        const ring = rings.get(row.athleteId);
+        return (
+          <td key={id}>
+            <div className="flex min-w-0 flex-col items-start gap-1">
+              <ReasonChipBadge flags={row.flags} className="lg:whitespace-nowrap" />
+              {ring ? <AthleteStatusNotes row={row} ring={ring} todayIso={todayIso} compact /> : null}
+              <RosterHandled row={row} />
+            </div>
+          </td>
+        );
+      }
       case 'vdot': return <td key={id} className="g-num">{row.vdot !== null ? row.vdot.toFixed(1) : '—'}</td>;
       case 'adherence': return <td key={id}><RosterAdherence row={row} /></td>;
       case 'compliance': return <td key={id}><RosterExecution row={row} /></td>;
@@ -1216,6 +1221,27 @@ export function PlanningAthletes() {
       );
       default: return null;
     }
+  };
+
+  // The peek on the phone: the table's other columns (VDOT, nearest goal, payment, health declaration, handled).
+  const peekFacts = (row: RosterRow) => {
+    const athlete = athleteById.get(row.athleteId);
+    const goal = formatNearestGoal(athlete?.goalName, athlete?.goalDate, todayIso);
+    const fact = (label: string, value: ReactNode) => (
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <dt className="t-caption g-muted">{label}</dt>
+        <dd className="m-0 min-w-0 g-small text-g-text">{value}</dd>
+      </div>
+    );
+    return (
+      <dl className="g-peek-facts m-0 grid min-w-0 grid-cols-2 gap-x-3 gap-y-2.5" data-testid="peek-facts">
+        {fact(t('VDOT'), <span className="g-num">{row.vdot !== null ? row.vdot.toFixed(1) : '—'}</span>)}
+        {fact(t('Nearest goal'), <span className="break-words">{goal || '—'}</span>)}
+        {fact(t('Payment'), <PaymentDotMark status={paymentStatus.get(row.athleteId)} withLabel />)}
+        {fact(t('Health declaration'), declarationStatus.has(row.athleteId) ? <HealthDeclarationChip status={declarationStatus.get(row.athleteId)} /> : '—')}
+        {row.handledReasons.length > 0 ? <div className="col-span-2 min-w-0"><dt className="sr-only">{t('Reason')}</dt><dd className="m-0"><RosterHandled row={row} /></dd></div> : null}
+      </dl>
+    );
   };
 
   const groupSelectOptions = [
@@ -1669,7 +1695,7 @@ export function PlanningAthletes() {
         onIndexChange={setPeekIndex}
         todayIso={todayIso}
         weekStart={weekStart}
-        paymentStatus={peekItem ? paymentStatus.get(peekItem.row.athleteId) : undefined}
+        facts={peekItem ? peekFacts(peekItem.row) : undefined}
         openPath={peekItem ? athleteViewPath(peekItem.row.athleteId) : ''}
         linkState={withBackNavigation({}, rosterBack())}
         onSchedule={() => { if (peekItem) openScheduleFor(peekItem.row.athleteId); }}

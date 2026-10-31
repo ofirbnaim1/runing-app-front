@@ -99,7 +99,8 @@ test('the roster shows a week strip per athlete, handled reasons muted, and a we
   // In the table's "7 days" column; the mobile row draws the same strip from buildWeekStrip.
   assert.equal(roster.match(/<RosterWeekStrip row=\{row\} todayIso=\{todayIso\} \/>/g)?.length, 1);
   assert.match(roster, /days=\{buildWeekStrip\(row\.weekDays, todayIso\)\}/);
-  assert.equal(roster.match(/<RosterHandled row=\{row\} \/>/g)?.length, 1);
+  // The table's "Reason" column and the phone peek's facts.
+  assert.equal(roster.match(/<RosterHandled row=\{row\} \/>/g)?.length, 2);
   assert.match(roster, /t\('Handled: \{reasons\}', \{ reasons: row\.handledReasons\.map\(describeAttentionReason\)\.join\(' · '\) \}\)/);
   assert.match(roster, /<WeekNavigator label=\{t\('Roster week'\)\} weekStart=\{weekStart\} currentWeekStart=\{currentWeekStart\} onChange=\{setWeekStart\} compact \/>/);
   assert.match(roster, /\}, \[currentWeekStart, weekStart\]\);/);
