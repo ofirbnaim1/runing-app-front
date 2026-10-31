@@ -19,3 +19,10 @@ test('repeats with rest are sets, not stages', () => {
   const rep = (count: number) => ({ stepType: 'repeat', repeatCount: count, children: [run(180, 'vdot_interval'), { ...run(120, ''), stepType: 'recover' }] } as WorkoutStep);
   assert.equal(isStageSequence(mainSets([warm, rep(4), rep(3), cool])), false);
 });
+
+test('a sequence repeat shows every run of it, and its rest closes the last one', () => {
+  const km2 = (notes: string) => ({ stepType: 'run', durationKind: 'distance', durationValue: 2, durationUnit: 'km', plannedNotes: notes } as WorkoutStep);
+  const seq = { stepType: 'repeat', repeatCount: 3, children: [km2('vdot_marathon'), km2('vdot_half'), km2('vdot_threshold'), { ...run(180, ''), stepType: 'recovery' }] } as WorkoutStep;
+  const sets = mainSets([warm, seq, cool]);
+  assert.deepEqual(sets.map((set) => [set.reps, set.anchor, Boolean(set.rest)]), [[3, 'M', false], [3, 'HM', false], [3, 'T', true]]);
+});
