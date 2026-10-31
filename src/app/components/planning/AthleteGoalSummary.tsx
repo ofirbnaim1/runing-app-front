@@ -4,7 +4,12 @@ import { t } from '../../i18n/i18n.ts';
 import { buildAthleteGoalSummary, localTodayDateOnly } from './athlete-goal';
 
 export function AthleteGoalSummary({ athlete }: { athlete: Athlete }) {
-  const summary = buildAthleteGoalSummary(athlete, localTodayDateOnly());
+  // The nearest goal from the goals timeline (calendar races + the profile goal), as on the athletes table.
+  const goal = athlete.nearestGoal;
+  const summary = buildAthleteGoalSummary(
+    { goalName: goal?.name, goalDate: goal?.date, goalTargetTime: goal?.targetTime },
+    localTodayDateOnly(),
+  );
 
   return (
     <section className="g-glass g-card g-pad-md flex h-full min-w-0 flex-col gap-3" aria-label={t('Athlete goal')}>

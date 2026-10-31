@@ -1192,7 +1192,7 @@ export function PlanningAthletes() {
       case 'group': return <td key={id} className="g-sub whitespace-nowrap">{row.groupName || '—'}</td>;
       case 'days': return <td key={id}><RosterWeekStrip row={row} todayIso={todayIso} /></td>;
       case 'week': return <td key={id} className="min-w-[8.5rem]"><RosterWeek row={row} /></td>;
-      case 'goal': return <td key={id} className="g-sub g-num whitespace-nowrap">{formatNearestGoal(athlete?.goalName, athlete?.goalDate, todayIso) || '—'}</td>;
+      case 'goal': return <td key={id} className="g-sub g-num whitespace-nowrap" data-testid="nearest-goal">{formatNearestGoal(athlete?.nearestGoal, todayIso) || '—'}</td>;
       case 'garmin': return <td key={id}><RosterGarmin row={row} /></td>;
       case 'payment': return <td key={id}><PaymentDotMark status={paymentStatus.get(row.athleteId)} withLabel /></td>;
       case 'reason': {
@@ -1224,7 +1224,7 @@ export function PlanningAthletes() {
   // The peek on the phone: the table's other columns (VDOT, nearest goal, payment, health declaration, handled).
   const peekFacts = (row: RosterRow) => {
     const athlete = athleteById.get(row.athleteId);
-    const goal = formatNearestGoal(athlete?.goalName, athlete?.goalDate, todayIso);
+    const goal = formatNearestGoal(athlete?.nearestGoal, todayIso);
     const fact = (label: string, value: ReactNode) => (
       <div className="flex min-w-0 flex-col gap-0.5">
         <dt className="t-caption g-muted">{label}</dt>

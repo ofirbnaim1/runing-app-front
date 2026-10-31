@@ -65,3 +65,4 @@ Add a row here with the test that would have caught it.
 | 2026-10-31 | Board card "עריכה" named an unchanged workout by another code than the card ("TMPO·3×(2K@T+2m)·~12.5KM" vs "THR · 3×(2K@T/2m)") | `card-actions.spec.ts` card edit code + `assign-flow-edit-cell.test.ts` |
 | 2026-10-31 | Phone assign stepper: "ספורטאים" did not fit its step (cut under the "4 תאריך" pill at 360px) | `assign-entries.spec.ts` stepper fits at 320–390px |
 | 2026-10-31 | Desktop "עריכת אימון" opened with the warm-up tip ("חימום 20m · 5:57/ק"מ") over the scope line: the dialog focused the strip's first chapter | `card-actions.spec.ts` card edit, no tip on opening |
+| 2026-10-31 | Coach athletes "יעד קרוב" showed only the old profile goal ("—" for athletes whose goals are calendar races, while the reason column named the race) | `consistency.spec.ts` nearest goal vs goals timeline |

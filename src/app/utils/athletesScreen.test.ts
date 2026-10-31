@@ -52,11 +52,12 @@ test('week kilometres show done/target, or only done without a target', () => {
 });
 
 test('the nearest goal needs a name and a date that is not past', () => {
-  assert.equal(formatNearestGoal('10K', '2026-12-12', '2026-10-18'), '10K · 12.12');
-  assert.equal(formatNearestGoal('10K', '2026-10-18', '2026-10-18'), '10K · 18.10');
-  assert.equal(formatNearestGoal('10K', '2026-10-01', '2026-10-18'), '');
-  assert.equal(formatNearestGoal('', '2026-12-12', '2026-10-18'), '');
-  assert.equal(formatNearestGoal('10K', '', '2026-10-18'), '');
+  assert.equal(formatNearestGoal({ name: '10K', date: '2026-12-12' }, '2026-10-18'), '10K · 12.12');
+  assert.equal(formatNearestGoal({ name: '10K', date: '2026-10-18' }, '2026-10-18'), '10K · 18.10');
+  assert.equal(formatNearestGoal({ name: '10K', date: '2026-10-01' }, '2026-10-18'), '');
+  assert.equal(formatNearestGoal({ name: '', date: '2026-12-12' }, '2026-10-18'), '');
+  assert.equal(formatNearestGoal({ name: '10K', date: '' }, '2026-10-18'), '');
+  assert.equal(formatNearestGoal(null, '2026-10-18'), '');
 });
 
 test('one reason chip: the most urgent, the rest counted', () => {
