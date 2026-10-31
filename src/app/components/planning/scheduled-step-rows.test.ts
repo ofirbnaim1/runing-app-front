@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ResolvedWorkoutStep } from '../../api/planning-contracts.ts';
-import { buildScheduledStepRows, formatStepExtent, resolveWatchState } from './scheduled-step-rows.ts';
+import { buildScheduledStepRows, buildStepChapters, findMainPartPace, formatStepExtent, resolveWatchState } from './scheduled-step-rows.ts';
 import { buildStructureSegments, summarizeIntensityShares } from './builder-structure.ts';
 import { describeSegment } from './segment-details.ts';
 
@@ -28,6 +28,19 @@ test('a repeat is one row with its count, one round, and the pace of the work st
   assert.match(rows[1].repeatParts, /1\.5/);
   assert.match(rows[1].repeatParts, /90/);
   assert.equal(rows[0].pace, '5:30');
+});
+
+test('a step by feel shows its word, never the pace it was estimated at', () => {
+  const feel = [step({ stepKey: 'r', stepType: 'repeat', repeatCount: 25, children: [
+    step({ stepKey: 'a', stepType: 'run', durationKind: 'time', durationValue: 45, durationUnit: 'seconds', plannedNotes: 'fast', targetKind: 'effort_label', effortLabel: 'Fast', resolvedPaceSecondsPerKm: 230 }),
+    step({ stepKey: 'b', stepType: 'recover', durationKind: 'time', durationValue: 30, durationUnit: 'seconds', plannedNotes: 'medium', targetKind: 'effort_label', effortLabel: 'Medium', resolvedPaceSecondsPerKm: 270 }),
+  ] })];
+  const chapters = buildStepChapters(feel);
+  const items = chapters.flatMap((chapter) => chapter.items);
+  assert.ok(items.length > 0);
+  items.forEach((item) => assert.equal(item.pace, ''));
+  assert.deepEqual(items.map((item) => item.effort).filter(Boolean).sort(), ['Fast', 'Medium']);
+  assert.equal(findMainPartPace(feel), null);
 });
 
 test('step extents read as distance or time', () => {

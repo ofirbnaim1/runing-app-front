@@ -26,7 +26,7 @@ import { describeReplaced, duplicateSource, templateContentPayload } from './boa
 import { AssignFlowEdit } from './AssignFlowEdit';
 import { AssignFlowReview, type ReviewAthlete } from './AssignFlowReview';
 import { AssignFlowDatePhone, AssignPendingSheet, type AssignTile } from './AssignFlowDatePhone';
-import { estimateLeaf, estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate';
+import { estimateLeaf, estimateWorkoutForAthlete, FEEL_LABELS, feelWordOf, type AthletePaceContext } from './athlete-estimate';
 import { weekKmText } from './mobile-board';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { chipTag, mainSets, weekQuality, type PendingEntry } from './assign-flow';
@@ -301,11 +301,13 @@ export function AssignFlow({
       const context = athlete.pace ?? { anchors: null };
       const estimate = estimateWorkoutForAthlete(steps, context);
       const work = mainSets(steps)[0]?.work;
-      const value = (work ? estimateLeaf(work, context).pace : null) ?? estimate.avgPace;
+      // A main set run by feel shows its word ("מהיר"), never the pace estimated behind it.
+      const feel = work ? feelWordOf(work.plannedNotes) : null;
+      const value = feel ? null : (work ? estimateLeaf(work, context).pace : null) ?? estimate.avgPace;
       tiles.set(athlete.athleteId, {
         code: chipTag({ code: own ? blocksCode(workoutType, own) : liveWorkoutCode(template), name: template.name }),
         km: estimate.meters ? formatPlannedDistance(estimate.meters / 1000) : '',
-        pace: value ? formatPace(value) : '',
+        pace: feel ? t(FEEL_LABELS[feel]) : value ? formatPace(value) : '',
       });
     });
     return tiles;
