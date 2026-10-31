@@ -64,7 +64,7 @@ import { AppSelect, BottomSheet, GlassAvatar, GlassCard } from '../glass';
 import { BoardLibraryPanel, useLibraryLayout, type SidePanelTab } from './BoardLibraryPanel';
 import { SuggestionsPanel, useSuggestionCards } from './SuggestionsPanel';
 import { panelCount } from './suggestions-panel.ts';
-import { LIBRARY_PATH, buildAssignFlowPath, buildAssignWorkoutPath, libraryActionState, readAssignFlowPreset } from '../planning/assign-athlete-link';
+import { LIBRARY_PATH, buildAssignFlowPath, buildAssignWorkoutPath, buildCardActionPath, libraryActionState, readAssignFlowPreset } from '../planning/assign-athlete-link';
 import { EMPTY_SELECTION, FamilyBrowser, type BrowserSelection } from '../planning/FamilyBrowser';
 import { CELL_DRAG_TYPE, TEMPLATE_DRAG_TYPE, type CellChoice } from '../planning/FamilyMatrixPane';
 import { CellBuilderDialog } from '../planning/CellBuilderDialog';
@@ -200,6 +200,8 @@ let toastCounter = 0;
 const BOARD_DAY_MIN = 64;
 
 const OPEN_CARD_PARAM = 'card';
+/** The open workout card (its assignment id): a reload, back, or the end of החלפת אימון / שכפול opens it again. */
+const OPEN_WORKOUT_PARAM = 'workout';
 
 /** A click on a link leaves the board: the open card stays in the address, so back returns to it. */
 function keepCardOnLeave(event: { target: EventTarget | null; preventDefault: () => void }) {
@@ -250,6 +252,8 @@ export function CoachBoard({
   const [folders, setFolders] = useState<WorkoutTemplateFolder[]>([]);
   // The שיבוץ tab opened from the Library (a workout) or from a board day (an athlete and a day).
   const [assignPreset] = useState(() => (assignPage ? readAssignFlowPreset(window.location.search) : null));
+  // The week the flow opened on: החלפת אימון / שכפול close back onto the card there.
+  const [openedWeek] = useState(weekStart);
   const prefs = useLibraryPrefs();
   // S7-07 / S7-06: the picker sheet serves "+" in a cell (place) and the menu's "Replace".
   // Several selected cells take their workout from the command palette (board studio 4).
@@ -274,7 +278,8 @@ export function CoachBoard({
   const [duplicateError, setDuplicateError] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
   // The one workout card: a click, a right-click or a tap on a workout opens it (phone and desktop alike).
-  const [cardId, setCardId] = useState<string | null>(null);
+  const [cardId, setCardId] = useState<string | null>(() => (assignPage ? null : readAddressParam(OPEN_WORKOUT_PARAM)));
+  useEffect(() => { if (!assignPage) replaceAddressParam(OPEN_WORKOUT_PARAM, cardId); }, [assignPage, cardId]);
   const [toast, setToast] = useState<BoardToastState | null>(null);
   // "The plan is ready" composer (the assign flow is its own page, reached from the Library).
   const [planReadyOpen, setPlanReadyOpen] = useState(false);
@@ -821,9 +826,9 @@ export function CoachBoard({
 
   const runMenuAction = (action: BoardMenuAction, assignment: AssignedWorkout) => {
     if (action === 'open') openAssignment(assignment);
-    else if (action === 'replace') setPicker({ kind: 'replace', assignment });
+    else if (action === 'replace') navigate(buildCardActionPath('replace', assignment, weekStart));
     else if (action === 'move') onMoveTo(assignment);
-    else if (action === 'duplicate') { setDuplicateError(''); setDuplicateTarget(assignment); }
+    else if (action === 'duplicate') navigate(buildCardActionPath('duplicate', assignment, weekStart));
     else if (action === 'draft') void returnToDraft(assignment);
     else void removeWorkout(assignment);
   };
@@ -1317,7 +1322,11 @@ export function CoachBoard({
       onUsed={prefs.markUsed}
       weekPlan={weekPlanOf}
       notify={notifyFlow}
-      onClose={() => navigate(assignPreset?.from === 'library' ? LIBRARY_PATH : `/planning/assignments?week=${weekStart}`)}
+      onClose={() => {
+        const card = assignPreset?.from === 'card' ? assignPreset.replace || assignPreset.duplicate : '';
+        if (card) navigate(`/planning/assignments?week=${openedWeek}&${OPEN_WORKOUT_PARAM}=${encodeURIComponent(card)}`);
+        else navigate(assignPreset?.from === 'library' ? LIBRARY_PATH : `/planning/assignments?week=${weekStart}`);
+      }}
     />
   );
   if (assignPage) {

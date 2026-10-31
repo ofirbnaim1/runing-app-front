@@ -40,3 +40,4 @@ Add a row here with the test that would have caught it.
 | 2026-10-31 | Board: the suggestions panel ("הצעות", desktop and phone) did not open the key session paces card | `board-pick.spec.ts` suggestions panel |
 | 2026-10-31 | Board: back from another page landed on today's week, with the card closed and the coach's builder version lost; saving in the builder closed the card | `board-pick.spec.ts` reload + back + עריכה |
 | 2026-10-31 | Board: a proposed session code (e.g. `INTV·16×(400@5K+90s)~17.3KM`) ran over the next days | `board-pick.spec.ts` code inside chip |
+| 2026-10-31 | Board card: החלפת אימון / שכפול opened other screens (old picker, copy dialog) instead of the one assign flow; a replace could add a second workout on the day, and closing lost the card | `card-actions.spec.ts` replace + duplicate |

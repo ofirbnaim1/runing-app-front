@@ -693,7 +693,8 @@ export function chipTag(item: Pick<AssignedWorkout, 'code' | 'name'>): string {
 
 // ---- Pending across weeks -----------------------------------------------------------------------------------
 
-export type PendingEntry = { assignedWorkoutId: string; athleteId: string; athleteEmail: string; date: string; name: string; weekStart: string };
+/** `replaced`: החלפת אימון changed a workout already on the board, so it is sent but never cancelled from here. */
+export type PendingEntry = { assignedWorkoutId: string; athleteId: string; athleteEmail: string; date: string; name: string; weekStart: string; replaced?: boolean };
 
 export function pendingSummary(entries: ReadonlyArray<PendingEntry>): { count: number; weeks: number; fromDate: string; toDate: string; emails: string[] } {
   const dates = entries.map((entry) => entry.date).sort();

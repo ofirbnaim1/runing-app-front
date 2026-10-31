@@ -180,11 +180,11 @@ test.describe('coach library flows', () => {
     expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
   });
 
-  // 2026-10-31: the שיבוץ tab is gone; an old link without a workout lands in the Library, keeping the athlete and day.
-  test('an old assign link opens the Library', async ({ page }, info) => {
+  // 2026-10-31: the שיבוץ tab is gone; an old link without a workout opens the one assign flow at בחירה.
+  test('an old assign link opens the assign flow at בחירה', async ({ page }, info) => {
     const audit = new PageAudit(page, info, 'flow-assign-old-link');
     await page.goto('/planning/assign?week=2026-11-01');
-    await page.waitForURL(/\/planning\/templates/);
+    await expect(page.getByTestId('assign-flow-step-1')).toHaveAttribute('aria-current', 'step');
     await audit.settle();
     if (await page.getByRole('link', { name: 'שיבוץ', exact: true }).count()) audit.add('fail', 'nav', 'the "שיבוץ" nav item is still there');
     await audit.run();

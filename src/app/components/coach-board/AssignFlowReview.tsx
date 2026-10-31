@@ -55,6 +55,12 @@ export type AssignFlowReviewProps = {
   /** "חזרה": the step before, or out of the flow. */
   onBack?: () => void;
   busy?: boolean;
+  /** The line above the athletes (שכפול says who gets the copy). */
+  hint?: string;
+  /** שכפול: the athlete whose workout is copied, marked "המקור". */
+  sourceId?: string;
+  /** The group / whole-club pills; off in החלפת אימון, which changes one athlete's workout. */
+  quickPick?: boolean;
 };
 
 const kindOf = (step: WorkoutStep) => (step.stepType || '').toLowerCase();
@@ -401,6 +407,7 @@ export function AssignPartsTable({
 
 export function AssignFlowReview({
   template, workoutType, blocks, athletes, groups, checked, onCheckedChange, adjustments, onAdjust, onContinue, continueLabel, onBack, busy = false,
+  hint, sourceId, quickPick = true,
 }: AssignFlowReviewProps) {
   const [peek, setPeek] = useState('');
   // The layer keeps its athlete while it closes, so it leaves as it was.
@@ -445,6 +452,7 @@ export function AssignFlowReview({
       off: !isChecked,
       chips: (
         <>
+          {athlete.athleteId === sourceId ? <span className="g-af-source">{t('The original')}</span> : null}
           {own ? <span className="g-af-edited">{t('Edited')}</span> : null}
           {heavy ? (
             <span className="g-af-warn-chip"><AlertTriangle size={12} />{tn(quality.planned, 'Already {count} quality workout this week', 'Already {count} quality workouts this week')}</span>
@@ -483,22 +491,24 @@ export function AssignFlowReview({
 
   return (
     <div className="g-af-review" data-testid="assign-flow-review">
-      <p className="g-af-review-hint">{t('Each athlete gets their own paces. Tap an athlete to see them.')}</p>
-      <div className="g-af-quick">
-        <span className="g-af-quick-label">{t('Quick pick')}</span>
-        {groups.filter((group) => (group.memberAthleteIds ?? []).some((id) => allIds.includes(id))).map((group) => {
-          const ids = (group.memberAthleteIds ?? []).filter((id) => allIds.includes(id));
-          const on = ids.length > 0 && ids.every((id) => checked.has(id)) && checked.size === ids.length;
-          return (
-            <button key={group.groupId} type="button" className={cn('g-af-pill', on && 'is-on')} onClick={() => onCheckedChange(new Set(ids))}>
-              {group.name} <span className="g-muted">{ids.length}</span>
-            </button>
-          );
-        })}
-        <button type="button" className={cn('g-af-pill', allOn && 'is-on')} onClick={() => onCheckedChange(new Set(allIds))}>
-          {t('The whole club')} <span className="g-muted">{allIds.length}</span>
-        </button>
-      </div>
+      <p className="g-af-review-hint">{hint ?? t('Each athlete gets their own paces. Tap an athlete to see them.')}</p>
+      {quickPick ? (
+        <div className="g-af-quick">
+          <span className="g-af-quick-label">{t('Quick pick')}</span>
+          {groups.filter((group) => (group.memberAthleteIds ?? []).some((id) => allIds.includes(id))).map((group) => {
+            const ids = (group.memberAthleteIds ?? []).filter((id) => allIds.includes(id));
+            const on = ids.length > 0 && ids.every((id) => checked.has(id)) && checked.size === ids.length;
+            return (
+              <button key={group.groupId} type="button" className={cn('g-af-pill', on && 'is-on')} onClick={() => onCheckedChange(new Set(ids))}>
+                {group.name} <span className="g-muted">{ids.length}</span>
+              </button>
+            );
+          })}
+          <button type="button" className={cn('g-af-pill', allOn && 'is-on')} onClick={() => onCheckedChange(new Set(allIds))}>
+            {t('The whole club')} <span className="g-muted">{allIds.length}</span>
+          </button>
+        </div>
+      ) : null}
 
       <AssignPartsTable
         steps={template.steps}

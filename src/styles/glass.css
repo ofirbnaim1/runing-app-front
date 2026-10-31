@@ -3192,6 +3192,7 @@ input[type='date'] {
   .g-af-preview { color: var(--g-accent); }
   .g-af-nopace { color: var(--g-warning); }
   .g-af-edited { display: inline-flex; align-items: center; min-height: 20px; padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(247, 209, 132, 0.4); color: #f7d184; font-size: 12px; font-weight: 600; }
+.g-af-source { display: inline-flex; align-items: center; min-height: 20px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--g-hair-strong); color: var(--g-text-2); font-size: 12px; font-weight: 600; }
   .g-af-warn-chip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 999px; background: rgba(255, 170, 90, 0.14); color: #ffb36b; font-size: 12px; font-weight: 700; }
   .g-af-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .g-af-num .g-af-top { display: block; color: var(--g-text); font-weight: 600; }

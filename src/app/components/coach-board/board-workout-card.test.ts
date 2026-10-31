@@ -106,6 +106,57 @@ test('אישור ההצעה approves one day: the other quality sessions stay as
   assert.equal(hook.match(/await assignPicks\(/g)?.length, 2);
 });
 
+test('החלפת אימון and שכפול from the card are the assign flow; closing it opens the same card again', () => {
+  assert.match(board, /else if \(action === 'replace'\) navigate\(buildCardActionPath\('replace', assignment, weekStart\)\);/);
+  assert.match(board, /else if \(action === 'duplicate'\) navigate\(buildCardActionPath\('duplicate', assignment, weekStart\)\);/);
+  // The open card lives in the address (?workout=…): a reload, back, or the end of the flow opens it again.
+  assert.match(board, /const OPEN_WORKOUT_PARAM = 'workout';/);
+  assert.match(board, /useState<string \| null>\(\(\) => \(assignPage \? null : readAddressParam\(OPEN_WORKOUT_PARAM\)\)\)/);
+  assert.match(board, /replaceAddressParam\(OPEN_WORKOUT_PARAM, cardId\)/);
+  assert.match(board, /const card = assignPreset\?\.from === 'card' \? assignPreset\.replace \|\| assignPreset\.duplicate : '';/);
+  assert.match(board, /navigate\(`\/planning\/assignments\?week=\$\{openedWeek\}&\$\{OPEN_WORKOUT_PARAM\}=\$\{encodeURIComponent\(card\)\}`\)/);
+});
+
+test('החלפת אימון: opens at בחירה for that athlete and day; שיבוץ puts the new content in the same workout', () => {
+  const flow = read('src/app/components/coach-board/AssignFlow.tsx');
+  assert.match(flow, /useState<FlowMode>\(preset\?\.replace \? 'replace' : preset\?\.duplicate \? 'duplicate' : 'assign'\)/);
+  assert.match(flow, /const fixed = !copyFlow && Boolean\(presetAthlete && preset\?\.date\);/);
+  // The day is the old workout's; only its athlete is on the athletes step, and they cannot be unchecked.
+  assert.match(flow, /const can = \(n: Step\) => \(mode !== 'replace' \|\| n < 4\) &&/);
+  assert.match(flow, /athletes=\{mode === 'replace' \? reviewAthletes\.filter\(\(athlete\) => athlete\.athleteId === presetAthlete\) : reviewAthletes\}/);
+  assert.match(flow, /quickPick=\{mode !== 'replace'\}/);
+  assert.match(flow, /if \(mode === 'replace'\) \{\r?\n\s+await replaceTarget\(\);/);
+  const replace = flow.slice(flow.indexOf('const replaceTarget'), flow.indexOf('const assign = async'));
+  assert.match(replace, /const saved = await fileWorkout\(\);/);
+  assert.match(replace, /await updateAssignmentContent\(target\.assignedWorkoutId, \{/);
+  assert.match(replace, /replaced: true,/);
+  assert.doesNotMatch(replace, /assignWorkoutTemplate|cancelAssignment/);
+  // A replaced workout waiting for Garmin can be sent, not cancelled (that would remove the athlete's workout).
+  const sheet = read('src/app/components/coach-board/AssignFlowDatePhone.tsx');
+  assert.match(sheet, /\{entry\.replaced \? null : <button type="button" className="g-af-pending-cancel"/);
+  assert.match(flow, /title=\{mode === 'replace' && summary === 'saved' \? t\('The workout was replaced'\) : undefined\}/);
+});
+
+test('שכפול: opens at ספורטאים with the original marked; an unchanged copy comes from where the original came from', () => {
+  const flow = read('src/app/components/coach-board/AssignFlow.tsx');
+  const review = read('src/app/components/coach-board/AssignFlowReview.tsx');
+  assert.match(flow, /const firstStep: Step = preset\?\.duplicate \? 3 :/);
+  // The original is kept once found: another week on the date step does not lose it.
+  assert.match(flow, /const source = mode === 'duplicate' \? copied : null;/);
+  assert.match(flow, /copyDone\.current = true;\r?\n\s+setCopied\(found\);/);
+  assert.match(flow, /const \[dayForAll, setDayForAll\] = useState\(copyFlow \? '' : preset\?\.date \?\? ''\);/);
+  assert.match(flow, /sourceId=\{source\?\.athleteId\}/);
+  assert.match(review, /\{athlete\.athleteId === sourceId \? <span className="g-af-source">\{t\('The original'\)\}<\/span> : null\}/);
+  const assign = flow.slice(flow.indexOf('const assign = async'), flow.indexOf('const another = '));
+  assert.match(assign, /const copy = mode === 'duplicate' && source && !changed \? duplicateSource\(source\) : null;/);
+  assert.match(assign, /saved = copy \? workout\.template : await fileWorkout\(\);/);
+  assert.match(assign, /copy\?\.kind === 'planned'\r?\n\s+\? assignPlannedWorkout\(copy\.id, body\)/);
+  // The coach's own version of the original is copied as that version.
+  assert.match(assign, /copy && source\?\.isCustomized/);
+  // Another workout instead of the copy is an ordinary assign.
+  assert.match(flow, /const nextMode = mode === 'duplicate' \? 'assign' : mode;/);
+});
+
 test('the card speaks the approved words', () => {
   assert.equal(he['Approve suggestion'], 'אישור ההצעה');
   assert.equal(he['Reject suggestion'], 'דחיית ההצעה');
@@ -116,5 +167,8 @@ test('the card speaks the approved words', () => {
   assert.equal(he['Edit'], 'עריכה');
   assert.equal(he['The workout is already on the watch. Saving updates it there.'], 'האימון כבר בשעון. השמירה תעדכן אותו שם.');
   assert.equal(he['Edit in the builder'], undefined);
+  assert.equal(he['Duplicate workout'], 'שכפול אימון');
+  assert.equal(he['The original'], 'המקור');
+  assert.equal(he['The workout was replaced'], 'האימון הוחלף');
   assert.doesNotMatch(card, /תזמון|Schedule now/);
 });

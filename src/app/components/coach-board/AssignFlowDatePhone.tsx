@@ -305,10 +305,12 @@ export type AssignPendingSheetProps = {
   onSendGarmin: () => void;
   onAnother: () => void;
   onBackToBoard: () => void;
+  /** The sheet's title instead of the count (החלפת אימון: "האימון הוחלף"). */
+  title?: string;
 };
 
 /** After a save on the phone: what waits for Garmin, by day, each one cancellable, and where to go next. */
-export function AssignPendingSheet({ open, onOpenChange, pending, names, onCancelPending, sending, onSendGarmin, onAnother, onBackToBoard }: AssignPendingSheetProps) {
+export function AssignPendingSheet({ open, onOpenChange, pending, names, onCancelPending, sending, onSendGarmin, onAnother, onBackToBoard, title }: AssignPendingSheetProps) {
   const byDay = useMemo(() => {
     const map = new Map<string, PendingEntry[]>();
     [...pending].sort((a, b) => a.date.localeCompare(b.date)).forEach((entry) => map.set(entry.date, [...(map.get(entry.date) ?? []), entry]));
@@ -318,7 +320,7 @@ export function AssignPendingSheet({ open, onOpenChange, pending, names, onCance
     <BottomSheet
       open={open}
       onOpenChange={onOpenChange}
-      title={pending.length > 0 ? t('Waiting to be sent: {count}', { count: pending.length }) : t('Nothing waiting to be sent')}
+      title={title ?? (pending.length > 0 ? t('Waiting to be sent: {count}', { count: pending.length }) : t('Nothing waiting to be sent'))}
       description={t('Sending puts the workouts on each athlete\'s watch and notifies them. You can also send later from the board.')}
       data-testid="assign-flow-summary"
       footer={(
@@ -345,7 +347,7 @@ export function AssignPendingSheet({ open, onOpenChange, pending, names, onCance
                     <b className="t-small block truncate">{names.get(entry.athleteId) ?? entry.athleteEmail}</b>
                     <span className="t-caption g-muted block truncate">{ltr(entry.name)}</span>
                   </span>
-                  <button type="button" className="g-af-pending-cancel" onClick={() => onCancelPending(entry)} aria-label={t('Cancel')}><X size={13} />{t('Cancel')}</button>
+                  {entry.replaced ? null : <button type="button" className="g-af-pending-cancel" onClick={() => onCancelPending(entry)} aria-label={t('Cancel')}><X size={13} />{t('Cancel')}</button>}
                 </li>
               ))}
             </ul>

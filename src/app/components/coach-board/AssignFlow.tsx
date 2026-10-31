@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronLeft, Loader2, X } from 'lucide-react';
 import { t, tn } from '../../i18n/i18n.ts';
-import { applyWeekAutofill, assignWorkoutTemplate, cancelAssignment, sendGarminPending } from '../../api/coach';
+import { applyWeekAutofill, assignPlannedWorkout, assignWorkoutTemplate, cancelAssignment, sendGarminPending, updateAssignmentContent } from '../../api/coach';
 import { toApiError } from '../../api/client';
-import type { AssignedWorkout, AssignmentAthleteAdjustment, WorkoutStep, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
+import type { AssignedWorkout, AssignmentAthleteAdjustment, CreateWorkoutAssignmentRequest, WorkoutStep, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import type { CalendarEvent } from '../../api/range-events-contracts';
 import type { AutofillSuggestion } from './week-autofill';
 import { cn } from '../ui/utils';
@@ -20,6 +20,8 @@ import type { CoachBoardAthlete } from './board-grid';
 import { createPendingAssignment, removeAssignments, resolvePending } from './board-drop';
 import { applySendResults, mergeSendResponse, shouldContinueSending, type SendRunState } from './garmin-bulk';
 import { buildAssignFlowPath, type AssignFlowPreset } from '../planning/assign-athlete-link';
+import { isOnAthleteWatch, replaceAssignment as mergeAssignment } from '../planning/assignment-edit';
+import { describeReplaced, duplicateSource, templateContentPayload } from './board-actions';
 import { AssignFlowEdit } from './AssignFlowEdit';
 import { AssignFlowReview, type ReviewAthlete } from './AssignFlowReview';
 import { AssignFlowDatePhone, AssignPendingSheet, type AssignTile } from './AssignFlowDatePhone';
@@ -35,7 +37,8 @@ import { boardRunsByAthlete, catalogEntry, cellTemplate } from './assign-familie
 // changed. Every step reached can be tapped, and "חזרה" goes back one step without losing anything, or out to where
 // the flow was opened from. A changed or new workout reaches the Library only on "שיבוץ". Saved workouts wait as
 // pending; they go to Garmin together from the summary or the board. Easy and recovery runs are board runs: they go
-// on the board, not in the Library.
+// on the board, not in the Library. The workout card's "החלפת אימון" opens it at "בחירה" for that athlete and day (the
+// new workout takes the old one's place), and "שכפול" at "ספורטאים" with the original marked (any day, any athletes).
 
 type AssignmentsUpdater = (updater: (current: AssignedWorkout[]) => AssignedWorkout[]) => void;
 type WeekPlan = { targetKm: number | null; plannedQualityKm: number; plannedAutofillKm: number; unplannedKm: number };
@@ -71,6 +74,8 @@ export type AssignFlowProps = {
 };
 
 type Step = 1 | 2 | 3 | 4;
+/** `replace`: the new workout takes a board workout's place; `duplicate`: copies of a board workout. */
+type FlowMode = 'assign' | 'replace' | 'duplicate';
 
 /** The workout being assigned: a Library workout, a catalog shape or a new one (only a Library workout is filed). */
 type FlowWorkout = {
@@ -120,8 +125,16 @@ export function AssignFlow({
   const presetAthlete = preset?.athleteId && athletes.some((athlete) => athlete.athleteId === preset.athleteId) ? preset.athleteId : '';
   const allAthletes = () => new Set(presetAthlete ? [presetAthlete] : athletes.map((athlete) => athlete.athleteId));
   const phone = !useIsDesktopShell();
-  // A board day's "+": the athlete and the day are chosen, so "שיבוץ" comes from the editor or the athletes step.
-  const fixed = Boolean(presetAthlete && preset?.date);
+  // The card's החלפת אימון / שכפול: the board workout replaced or copied (a copy that becomes another workout is an assign).
+  const [mode, setMode] = useState<FlowMode>(preset?.replace ? 'replace' : preset?.duplicate ? 'duplicate' : 'assign');
+  const copyFlow = Boolean(preset?.duplicate);
+  const target = mode === 'replace' ? assignments.find((item) => item.assignedWorkoutId === preset?.replace) ?? null : null;
+  // Kept once found: the date step can move to another week, whose workouts no longer include the original.
+  const [copied, setCopied] = useState<AssignedWorkout | null>(() => (preset?.duplicate ? assignments.find((item) => item.assignedWorkoutId === preset.duplicate) ?? null : null));
+  const source = mode === 'duplicate' ? copied : null;
+  // A board day's "+" (and a replace): the athlete and the day are chosen, so "שיבוץ" comes from the editor or the
+  // athletes step. A copy goes on any day.
+  const fixed = !copyFlow && Boolean(presetAthlete && preset?.date);
   const presetName = athletes.find((athlete) => athlete.athleteId === presetAthlete)?.name ?? '';
   const presetDay = preset?.date ? formatDayLabel(preset.date) : '';
 
@@ -138,9 +151,28 @@ export function AssignFlow({
   };
   const fromTemplate = (found: WorkoutTemplate): FlowWorkout =>
     ({ key: `t:${found.templateId}`, template: found, boardOnly: false, saved: true, blank: false, link: { templateId: found.templateId } });
+  // שכפול: the board workout as it is (its own version and notes); it reaches the Library only if it is changed.
+  const fromAssignment = (found: AssignedWorkout): FlowWorkout => {
+    const library = templates.find((item) => item.templateId === found.sourceTemplateId);
+    const workoutType = found.workoutType || library?.workoutType || 'other';
+    const base = library ?? cellTemplate({ type: workoutType }, { key: '', code: found.code ?? '', steps: [] }, owner);
+    const kind = normalizeWorkoutType(workoutType);
+    return {
+      key: `a:${found.assignedWorkoutId}`,
+      template: { ...base, name: found.name, code: found.code ?? '', workoutType, notes: found.notes ?? '', steps: found.resolvedSteps ?? [] },
+      boardOnly: !found.sourceTemplateId && (kind === 'easy' || kind === 'recovery'),
+      saved: Boolean(library),
+      blank: false,
+      link: {},
+    };
+  };
   // The workout the way in names: a catalog shape or a new one right away, a Library workout once the Library loads.
   const [initial] = useState<FlowWorkout | null>(() => {
     if (!preset) return null;
+    if (preset.duplicate) {
+      const found = assignments.find((item) => item.assignedWorkoutId === preset.duplicate);
+      return found ? fromAssignment(found) : null;
+    }
     if (preset.templateId) {
       const found = templates.find((item) => item.templateId === preset.templateId && item.status !== 'archived');
       return found ? fromTemplate(found) : null;
@@ -153,10 +185,10 @@ export function AssignFlow({
     }
     return preset.newType ? fromSource(blankRailSource(templates, folders, preset.newType)) : null;
   });
-  const firstStep: Step = initial || preset?.templateId ? 2 : 1;
+  const firstStep: Step = preset?.duplicate ? 3 : initial || preset?.templateId ? 2 : 1;
   const [workout, setWorkout] = useState<FlowWorkout | null>(initial);
   const [edit, setEdit] = useState(() => editStart(initial));
-  const [startKey, setStartKey] = useState(initial?.key ?? (preset?.templateId ? `t:${preset.templateId}` : ''));
+  const [startKey, setStartKey] = useState(initial?.key ?? (preset?.templateId ? `t:${preset.templateId}` : preset?.duplicate ? `a:${preset.duplicate}` : ''));
   const [step, setStep] = useState<Step>(firstStep);
   const [hist, setHist] = useState<Step[]>([]);
   const [reached, setReached] = useState<Step>(firstStep);
@@ -165,7 +197,7 @@ export function AssignFlow({
   const [adjustments, setAdjustments] = useState<Map<string, WorkoutBlock[]>>(new Map());
   // The editor's notes for this assign; null = the workout's own notes, unchanged.
   const [notes, setNotes] = useState<string | null>(null);
-  const [dayForAll, setDayForAll] = useState(preset?.date ?? '');
+  const [dayForAll, setDayForAll] = useState(copyFlow ? '' : preset?.date ?? '');
   const [overrides, setOverrides] = useState<Map<string, string>>(new Map());
   // The coach chose another workout, other athletes or other days (the editor's changes are told from the blocks).
   const [touched, setTouched] = useState(false);
@@ -199,6 +231,25 @@ export function AssignFlow({
       setReached(1);
     }
   }, [preset, templates, workout]);
+  // The board workout to copy, once the week's workouts load; one that is gone leaves the coach at "בחירה".
+  const copyDone = useRef(false);
+  useEffect(() => {
+    if (copyDone.current || !preset?.duplicate || workout) return;
+    const found = assignments.find((item) => item.assignedWorkoutId === preset.duplicate);
+    if (found) {
+      copyDone.current = true;
+      setCopied(found);
+      const next = fromAssignment(found);
+      setWorkout(next);
+      setEdit(editStart(next));
+    } else if (assignments.length > 0) {
+      copyDone.current = true;
+      setMode('assign');
+      setStep(1);
+      setReached(1);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preset, assignments, workout]);
 
   // Another week: the days of the old one no longer apply (the board day it was opened from belongs to its own week).
   const [firstWeek] = useState(weekStart);
@@ -263,11 +314,13 @@ export function AssignFlow({
   const phoneWeekKm = useMemo(() => new Map(athletes.map((athlete) => [athlete.athleteId, weekKmText(weekPlan(athlete.athleteId))])), [athletes, weekPlan]);
   const dateOf = (athleteId: string) => overrides.get(athleteId) ?? dayForAll;
 
-  // The link follows the workout chosen, so a reload opens the same one.
-  const replaceUrl = (next: FlowWorkout | null) => {
+  // The link follows the workout chosen, so a reload opens the same one (and the workout it replaces or copies).
+  const replaceUrl = (next: FlowWorkout | null, as: FlowMode = mode) => {
     try {
       window.history.replaceState(window.history.state, '', buildAssignFlowPath({
-        week: weekStart, ...(next?.link ?? {}), athleteId: preset?.athleteId, date: preset?.date, from: preset?.from,
+        week: weekStart, ...(next?.link ?? {}),
+        ...(as === 'replace' ? { replace: preset?.replace } : as === 'duplicate' ? { duplicate: preset?.duplicate } : {}),
+        athleteId: preset?.athleteId, date: copyFlow ? undefined : preset?.date, from: preset?.from,
       }));
     } catch {
       /* The flow keeps its own state; only a reload would open the first workout again. */
@@ -295,12 +348,15 @@ export function AssignFlow({
   const choose = (source: RailSource) => {
     const next = fromSource(source);
     if (next.key !== workout?.key) {
+      // Another workout instead of the copy: an assign for the athletes checked.
+      const nextMode = mode === 'duplicate' ? 'assign' : mode;
+      setMode(nextMode);
       setWorkout(next);
       setEdit(editStart(next));
       setAdjustments(new Map());
       setNotes(null);
       if (next.key !== startKey) setTouched(true);
-      replaceUrl(next);
+      replaceUrl(next, nextMode);
     }
     goStep(2);
   };
@@ -347,30 +403,81 @@ export function AssignFlow({
     setSummary('saved');
   };
 
-  // "שיבוץ": a changed, new or catalog workout is filed in the Library first (a Library workout with the same code is
-  // used as it is), then assigned by day.
+  // A changed, new or catalog workout is filed in the Library on "שיבוץ" (a Library workout with the same code is used
+  // as it is); an easy or recovery run stays a board run.
+  const fileWorkout = async (): Promise<WorkoutTemplate> => {
+    if (!workout || !template) throw new Error(t('Choose a workout from the list'));
+    if (workout.boardOnly || (workout.saved && !changed)) return template;
+    const filed = await saveWorkoutToLibrary({ owner, templates, folders, workoutType: template.workoutType, code, notes: notesText.trim(), steps: template.steps as WorkoutStep[] });
+    onLibrarySaved?.(filed.template, filed.folder);
+    return filed.template;
+  };
+
+  // החלפת אימון: the board workout takes the new content (this athlete's own version, if any), on the same day; on the
+  // watch it is updated there, otherwise it waits for Garmin like a new one.
+  const replaceTarget = async () => {
+    if (!workout || !template) return;
+    if (!target) {
+      notify(t('Could not schedule: {message}', { message: t('The workout is no longer on the board') }), 'error');
+      return;
+    }
+    setSaving(true);
+    try {
+      const saved = await fileWorkout();
+      const own = adjustments.get(target.athleteId);
+      const ownCode = own ? blocksCode(workoutType, own) : '';
+      const steps = own ? toPlanSteps(blocksToSteps(own)) : changed && edit.blocks ? toPlanSteps(blocksToSteps(edit.blocks)) : saved.steps;
+      const updated = await updateAssignmentContent(target.assignedWorkoutId, {
+        ...templateContentPayload({ ...saved, notes: notesText.trim() }, owner),
+        ...(own ? { name: ownCode, code: ownCode } : {}),
+        steps,
+      });
+      onAssignmentsChange((current) => (updated?.assignedWorkoutId ? mergeAssignment(current, updated) : current));
+      if (!workout.boardOnly) onUsed(saved.templateId);
+      if (updated?.assignedWorkoutId && !isOnAthleteWatch(updated)) {
+        setPending((current) => [...current.filter((item) => item.assignedWorkoutId !== updated.assignedWorkoutId), {
+          assignedWorkoutId: updated.assignedWorkoutId,
+          athleteId: updated.athleteId,
+          athleteEmail: updated.athleteEmail,
+          date: updated.scheduledDate.slice(0, 10),
+          name: updated.name,
+          weekStart,
+          replaced: true,
+        }]);
+      }
+      notify(describeReplaced(target.name, updated?.name ?? saved.name), 'success');
+    } catch (err) {
+      notify(t('Could not replace {name}: {message}', { name: target.name, message: toApiError(err).message }), 'error');
+      return;
+    } finally {
+      setSaving(false);
+    }
+    setSummary('saved');
+  };
+
+  // "שיבוץ": filed in the Library when needed, then assigned by day. A copy of an unchanged board workout comes from
+  // where the original came from (its Library workout or its planned snapshot), with its own version and notes.
   const assign = async () => {
     if (!workout || !template || saving) return;
     if (chosen.length === 0) {
       notify(t('Check at least one athlete'), 'error');
       return;
     }
+    if (mode === 'replace') {
+      await replaceTarget();
+      return;
+    }
     const targets = chosen.filter((athlete) => dateOf(athlete.athleteId) >= today);
     if (targets.length === 0) return;
-    if (workout.boardOnly) {
+    const copy = mode === 'duplicate' && source && !changed ? duplicateSource(source) : null;
+    if (workout.boardOnly && !copy) {
       await saveBoardRuns(targets);
       return;
     }
     setSaving(true);
     let saved: WorkoutTemplate;
     try {
-      if (workout.saved && !changed) {
-        saved = workout.template;
-      } else {
-        const filed = await saveWorkoutToLibrary({ owner, templates, folders, workoutType: template.workoutType, code, notes: notesText.trim(), steps: template.steps as WorkoutStep[] });
-        onLibrarySaved?.(filed.template, filed.folder);
-        saved = filed.template;
-      }
+      saved = copy ? workout.template : await fileWorkout();
     } catch (err) {
       setSaving(false);
       notify(t('Could not schedule: {message}', { message: toApiError(err).message }), 'error');
@@ -386,17 +493,25 @@ export function AssignFlow({
       ids,
       adjustments: ids.flatMap((id): AssignmentAthleteAdjustment[] => {
         const own = adjustments.get(id);
-        if (!own) return [];
-        const ownCode = blocksCode(workoutType, own);
-        return [{ athleteId: id, name: ownCode, code: ownCode, steps: toPlanSteps(blocksToSteps(own)) }];
+        if (own) {
+          const ownCode = blocksCode(workoutType, own);
+          return [{ athleteId: id, name: ownCode, code: ownCode, steps: toPlanSteps(blocksToSteps(own)) }];
+        }
+        // A copy of the coach's own version for the original athlete keeps that version.
+        return copy && source?.isCustomized
+          ? [{ athleteId: id, name: source.name, code: source.code ?? '', steps: toPlanSteps(source.resolvedSteps ?? []) }]
+          : [];
       }),
     }));
-    onUsed(saved.templateId);
-    const notesOverride = notesText.trim() !== (saved.notes ?? '').trim() ? { notes: notesText.trim() } : {};
+    if (!copy || copy.kind === 'template') onUsed(copy?.id ?? saved.templateId);
+    const notesOverride = copy || notesText.trim() !== (saved.notes ?? '').trim() ? { notes: notesText.trim() } : {};
+    const post = (body: CreateWorkoutAssignmentRequest) => (copy?.kind === 'planned'
+      ? assignPlannedWorkout(copy.id, body)
+      : assignWorkoutTemplate(copy?.id ?? saved.templateId, body));
     const pendingSets = requests.map((request) => request.ids
       .map((athleteId) => createPendingAssignment({ templateId: saved.templateId, name: saved.name, athleteId, date: request.date })));
     onAssignmentsChange((current) => [...current, ...(pendingSets.flat() as unknown as AssignedWorkout[])]);
-    const results = await Promise.allSettled(requests.map((request) => assignWorkoutTemplate(saved.templateId, {
+    const results = await Promise.allSettled(requests.map((request) => post({
       ...owner,
       scheduledDate: request.date,
       ...(request.ids.length > 1 ? { athleteIds: request.ids } : { athleteId: request.ids[0] }),
@@ -458,18 +573,19 @@ export function AssignFlow({
   // After "שיבוץ": "אימון נוסף לאותם ספורטאים" starts again at "בחירה", the athletes kept.
   const another = () => {
     setSummary(null);
+    setMode('assign');
     setWorkout(null);
     setEdit(editStart(null));
     setStartKey('');
     setNotes(null);
     setAdjustments(new Map());
-    setDayForAll(preset?.date ?? '');
+    setDayForAll(copyFlow ? '' : preset?.date ?? '');
     setOverrides(new Map());
     setTouched(false);
     setHist([]);
     setStep(1);
     setReached(1);
-    replaceUrl(null);
+    replaceUrl(null, 'assign');
   };
 
   const cancelPending = async (entry: PendingEntry) => {
@@ -515,19 +631,24 @@ export function AssignFlow({
 
   const single = chosen.length === 1 ? chosen[0] : null;
   const singleDay = single ? dateOf(single.athleteId) : '';
-  const finalLabel = single
+  const finalLabel = mode === 'replace'
+    ? t('Replace the workout of {name}', { name: presetName })
+    : single
     ? (singleDay ? t('Assign to {name} · {day}', { name: single.name, day: formatDayLabel(singleDay) }) : t('Assign to {name}', { name: single.name }))
     : tn(chosen.length, 'Assign to {count} athlete', 'Assign to {count} athletes');
   const days = new Set(chosen.map((athlete) => dateOf(athlete.athleteId)));
   const dayValue = chosen.length === 0 || [...days].every((day) => !day) ? '—' : days.size === 1 ? formatDayLabel([...days][0]) : t('Per athlete');
   const type = normalizeWorkoutType(workoutType);
   const steps: Array<{ key: Step; label: string; value: string }> = [
-    { key: 1, label: t('Choice'), value: workout ? (type ? t(WORKOUT_TYPE_LABELS[type]) : code) : '—' },
+    { key: 1, label: t('Choice'), value: workout ? (mode === 'duplicate' ? t('Duplicate') : type ? t(WORKOUT_TYPE_LABELS[type]) : code) : '—' },
     { key: 2, label: t('Edit'), value: workout ? (edited ? t('Edited') : t('Unchanged')) : '—' },
     { key: 3, label: t('Athletes'), value: single ? single.name : chosen.length ? tn(chosen.length, '{count} athlete', '{count} athletes') : '—' },
     { key: 4, label: t('Date'), value: dayValue },
   ];
-  const can = (n: Step) => n === 1 || Boolean(workout && (n <= reached || (fixed && n >= 3)));
+  // A replace keeps the day of the workout it replaces.
+  const can = (n: Step) => (mode !== 'replace' || n < 4) && (n === 1 || Boolean(workout && (n <= reached || (fixed && n >= 3))));
+  const title = mode === 'replace' ? t('Replace workout') : mode === 'duplicate' ? t('Duplicate workout') : t('Schedule a workout');
+  const sourceName = source ? athletes.find((athlete) => athlete.athleteId === source.athleteId)?.name ?? '' : '';
   const footer = (primary: ReactNode) => (
     <div className="g-af-footer g-af-flow-footer">
       <button type="button" className="g-btn" onClick={back} data-testid="assign-flow-back">{t('Back')}</button>
@@ -539,14 +660,18 @@ export function AssignFlow({
     <div
       className={cn('g-af-shell', layout === 'page' && 'is-page', phone ? 'is-phone' : 'is-desk')}
       {...(layout === 'page' ? { role: 'region' } : { role: 'dialog', 'aria-modal': true })}
-      aria-label={t('Schedule a workout')}
+      aria-label={title}
       data-testid="assign-flow"
+      data-mode={mode}
     >
       <header className="g-af-header">
         <div className="g-af-title">
-          <h1>{t('Schedule a workout')}</h1>
-          {/* The week sits in the date step, next to the days it changes; a board day's "+" names its day here. */}
+          <h1>{title}</h1>
+          {/* The week sits in the date step, next to the days it changes; a board day's "+" names its day here, a copy its original. */}
           {fixed && presetName ? <span className="g-af-for" data-testid="assign-flow-for">{t('For {name} · {day}', { name: presetName, day: presetDay })}</span> : null}
+          {source ? (
+            <span className="g-af-for" data-testid="assign-flow-for">{t('From the workout of {name} · {day}', { name: sourceName, day: formatDayLabel(source.scheduledDate.slice(0, 10)) })}</span>
+          ) : null}
           {/* Out of the flow once a step was left behind ("חזרה" does it from the first step). */}
           {hist.length > 0 ? (
             <button type="button" className="g-btn g-btn-sm g-af-head-close" onClick={leave} aria-label={t('Close')} title={t('Close')} data-testid="assign-flow-close"><X size={15} /></button>
@@ -608,13 +733,20 @@ export function AssignFlow({
             template={template}
             workoutType={workoutType}
             blocks={edit.blocks}
-            athletes={reviewAthletes}
+            athletes={mode === 'replace' ? reviewAthletes.filter((athlete) => athlete.athleteId === presetAthlete) : reviewAthletes}
             groups={groups}
             checked={checked}
             onCheckedChange={(nextChecked) => {
+              if (mode === 'replace' && !nextChecked.has(presetAthlete)) {
+                notify(t('In a replace only the workout of {name} changes', { name: presetName }), 'error');
+                return;
+              }
               setTouched(true);
               setChecked(nextChecked);
             }}
+            quickPick={mode !== 'replace'}
+            hint={mode === 'duplicate' ? t('Who gets the copy? You can check other athletes too. Tap an athlete to see their paces.') : undefined}
+            sourceId={source?.athleteId}
             adjustments={adjustments}
             onAdjust={(athleteId, blocks) => {
               setAdjustments((current) => {
@@ -676,6 +808,7 @@ export function AssignFlow({
       <AssignPendingSheet
         open={summary !== null}
         onOpenChange={(open) => { if (!open) (summary === 'saved' ? another() : setSummary(null)); }}
+        title={mode === 'replace' && summary === 'saved' ? t('The workout was replaced') : undefined}
         pending={pending}
         names={new Map(athletes.map((athlete) => [athlete.athleteId, athlete.name]))}
         onCancelPending={(entry) => void cancelPending(entry)}

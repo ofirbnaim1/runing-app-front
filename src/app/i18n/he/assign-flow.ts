@@ -219,4 +219,13 @@ export const assignFlowHe: Dictionary = {
   'This is a suggestion. The change is saved in it and sent only after approval.': 'זו הצעה. השינוי נשמר בהצעה ויישלח רק אחרי אישור.',
   'The suggestion was approved · waiting to be sent': 'ההצעה אושרה · ממתין לשליחה',
   'The suggestion is back.': 'ההצעה חזרה.',
+  // החלפת אימון / שכפול from the card: the same flow, opened at בחירה / ספורטאים.
+  'Duplicate workout': 'שכפול אימון',
+  'From the workout of {name} · {day}': 'מהאימון של {name} · {day}',
+  'Replace the workout of {name}': 'החלפת האימון של {name}',
+  'In a replace only the workout of {name} changes': 'בהחלפה משתנה רק האימון של {name}',
+  'Who gets the copy? You can check other athletes too. Tap an athlete to see their paces.': 'למי לשכפל? אפשר לסמן גם ספורטאים אחרים. לחיצה על ספורטאי/ת מראה את הקצבים שלו/ה.',
+  'The original': 'המקור',
+  'The workout was replaced': 'האימון הוחלף',
+  'The workout is no longer on the board': 'האימון כבר לא בלוח',
 };

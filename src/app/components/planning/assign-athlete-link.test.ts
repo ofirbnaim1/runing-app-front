@@ -6,10 +6,12 @@ import {
   NEW_LIBRARY_WORKOUT_STATE,
   PLANNED_WORKOUTS_PATH,
   buildAssignWorkoutPath,
+  buildCardActionPath,
   findPreselectedAthlete,
   libraryActionState,
   readLibraryAction,
   readAssignAthleteId,
+  readAssignFlowPreset,
   wantsNewLibraryWorkout,
 } from './assign-athlete-link.ts';
 
@@ -49,6 +51,23 @@ test('"New workout" links open the Library builder through router state', () => 
   assert.equal(wantsNewLibraryWorkout(null), false);
   assert.equal(wantsNewLibraryWorkout(undefined), false);
   assert.equal(wantsNewLibraryWorkout('createWorkout'), false);
+});
+
+test('the card\'s החלפת אימון / שכפול open the assign flow with the workout, its athlete and day, from the card', () => {
+  const assignment = { assignedWorkoutId: 'w 1', athleteId: 'a1', scheduledDate: '2026-11-03T00:00:00Z' };
+  const replace = buildCardActionPath('replace', assignment, '2026-11-02');
+  assert.equal(replace, '/planning/assign?week=2026-11-02&replace=w+1&athleteId=a1&date=2026-11-03&from=card');
+  const preset = readAssignFlowPreset(replace.slice(replace.indexOf('?')));
+  assert.equal(preset?.replace, 'w 1');
+  assert.equal(preset?.duplicate, '');
+  assert.equal(preset?.athleteId, 'a1');
+  assert.equal(preset?.date, '2026-11-03');
+  assert.equal(preset?.from, 'card');
+  const copy = readAssignFlowPreset(buildCardActionPath('duplicate', assignment, '2026-11-02').split('?')[1]);
+  assert.equal(copy?.duplicate, 'w 1');
+  assert.equal(copy?.replace, '');
+  // Only the workout is enough to open the flow.
+  assert.equal(readAssignFlowPreset('?duplicate=w9')?.duplicate, 'w9');
 });
 
 test('library card actions travel as router state and read back safely', () => {
