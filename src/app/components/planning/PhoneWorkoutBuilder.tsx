@@ -10,7 +10,7 @@ import { formatDuration } from './workout-step-utils';
 import { formatPlannedDistance } from '../../utils/formatters';
 import { BuilderPaceTools, folderSelectOptions } from './WorkoutBuilderDialog';
 import type { BuilderPaceAthlete } from './builder-pace-preview';
-import { BLOCK_LABELS, blockSummary, insertBlock, moveBlock, newBlock, type BlockKind } from './block-builder-model.ts';
+import { BLOCK_LABELS, blockSummary, duplicateBlock, insertBlock, moveBlock, newBlock, type BlockKind } from './block-builder-model.ts';
 import { GARMIN_STEP_LIMIT, anchorTarget, blockWarnings, blocksToSteps, garminStepCount, meters, NO_REST, type WorkoutBlock } from './workout-blocks';
 import { useBuilderSync } from './use-builder-sync';
 import { WORKOUT_TYPE_LABELS } from './library-folders';
@@ -135,10 +135,9 @@ export function PhoneWorkoutBuilder({ title, value, onChange, folders, defaultFo
     setOpen(`b${index - 1}`);
   };
   const duplicate = (index: number) => {
-    const next = [...list];
-    next.splice(index + 1, 0, structuredClone(list[index]));
-    setBlocks(next);
-    setOpen(`b${index + 1}`);
+    const next = duplicateBlock(list, index);
+    setBlocks(next.blocks);
+    setOpen(`b${next.index}`);
   };
   const remove = (index: number) => {
     setBlocks(list.filter((_, at) => at !== index));

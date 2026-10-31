@@ -283,6 +283,15 @@ export function insertBlock(blocks: ReadonlyArray<WorkoutBlock>, block: WorkoutB
   return { blocks: list, index };
 }
 
+/** A copy of the block right after it (a set, a sequence, a rest); the warm-up and cool-down have no copy. */
+export function duplicateBlock(blocks: ReadonlyArray<WorkoutBlock>, index: number): { blocks: WorkoutBlock[]; index: number } {
+  const list = [...blocks];
+  const block = list[index];
+  if (!block || block.kind === 'warmup' || block.kind === 'cooldown') return { blocks: list, index };
+  list.splice(index + 1, 0, structuredClone(block));
+  return { blocks: list, index: index + 1 };
+}
+
 /** Moves a block up or down; the warm-up stays first and the cool-down last. */
 export function moveBlock(blocks: ReadonlyArray<WorkoutBlock>, index: number, by: -1 | 1): WorkoutBlock[] {
   const to = index + by;
