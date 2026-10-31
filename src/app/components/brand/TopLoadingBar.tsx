@@ -17,6 +17,18 @@ export function useTopLoadingBar(enabled = true) {
   }, [enabled]);
 }
 
+// Holds the bar from outside React (a screen's code still downloading); call the result once done. The bar
+// only shows past its 250ms delay. The count changes after the current render, never during it.
+export function holdTopLoadingBar() {
+  let held = true;
+  queueMicrotask(() => { active += 1; notify(); });
+  return () => {
+    if (!held) return;
+    held = false;
+    queueMicrotask(() => { active -= 1; notify(); });
+  };
+}
+
 export function TopLoadingBar() {
   const show = useSyncExternalStore(subscribe, snapshot, () => false);
   return show ? <div className="rc-topbar rc-delayed" aria-hidden="true" data-testid="top-loading-bar" /> : null;
