@@ -2,7 +2,7 @@ import { ltr, t } from '../../i18n/i18n.ts';
 import type { WorkoutStep } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
 import { compactExtent } from '../planning/structure-motif';
-import { formatPace } from '../../utils/formatters';
+import { formatPaceClock } from '../../utils/formatters';
 import { estimateLeaf, estimateStep, type AthletePaceContext } from './athlete-estimate';
 import { anchorOf, assignParts, isEasyRun, mainSets, paceTone } from './assign-flow';
 
@@ -18,7 +18,7 @@ const kindOf = (step: WorkoutStep) => (step.stepType || '').trim().toLowerCase()
 const isRest = (step: WorkoutStep) => ['rest', 'recover', 'recovery'].includes(kindOf(step));
 const repeatsOf = (step: WorkoutStep) => Math.max(1, Math.round(Number(step.repeatCount) || 1));
 const extentOf = (list: ReadonlyArray<WorkoutStep>) => list.map((step) => compactExtent(step as never)).filter(Boolean).join(' + ');
-const perKm = (pace: number | null | undefined) => (pace ? t('pace {pace}/km', { pace: formatPace(pace) }) : '');
+const perKm = (pace: number | null | undefined) => (pace ? t('pace {pace}/km', { pace: formatPaceClock(pace) }) : '');
 const clock = (seconds: number | null | undefined) => {
   if (!seconds) return '';
   const whole = Math.round(seconds);
@@ -78,7 +78,7 @@ export function mainCaption(steps: ReadonlyArray<WorkoutStep>, pace: AthletePace
   const rest = set.rest ? compactExtent(set.rest as never) : '';
   return {
     label: labels[0],
-    pace: value ? formatPace(value) : '',
+    pace: value ? formatPaceClock(value) : '',
     rest: rest ? (kindOf(set.rest!) === 'rest' ? t('Rest {extent}', { extent: rest }) : t('Jog {extent}', { extent: rest })) : '',
   };
 }

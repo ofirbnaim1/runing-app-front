@@ -198,6 +198,9 @@ test.describe('coach library flows', () => {
     await expect(page.getByTestId('assign-flow-step-2')).toHaveAttribute('aria-current', 'step', { timeout: 20_000 });
     const code = page.getByTestId('assign-flow-code');
     await code.waitFor();
+    // 2026-10-31: the structure strip read "4:33 דק'/ק"מ/ק"מ", the per-km unit twice.
+    const strip = `${await page.getByTestId('structure-strip').first().getAttribute('aria-label')} ${await page.getByTestId('assign-flow').innerText()}`;
+    if (/ק["״]מ\/ק["״]מ/.test(strip)) audit.add('fail', 'library', 'the structure strip repeats the per-km unit after the pace');
     const before = await code.innerText();
     await page.getByTestId('assign-flow-edit-step').getByTestId('bb-reps').filter({ visible: true }).first().locator('button').last().click();
     await expect(code).not.toHaveText(before, { timeout: 5_000 }).catch(() => undefined);
