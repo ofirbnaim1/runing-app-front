@@ -1,4 +1,4 @@
-import type { AuthMeDto, GarminConnectionStatusDto } from '../api/contracts';
+import type { AuthBootGarminDto, AuthMeDto, GarminConnectionStatusDto } from '../api/contracts';
 import { isHealthDeclarationRequired } from './healthDeclaration.ts';
 
 type FetchGarminStatus = (email: string) => Promise<GarminConnectionStatusDto>;
@@ -13,8 +13,15 @@ export function canReadGarminStatus(auth: GuardedAuth, email: string) {
 }
 
 // The Garmin status needs only auth/me, so the boot starts it alongside the profile read instead of after it.
-export function startGarminStatus(auth: GuardedAuth, email: string, fetchStatus: FetchGarminStatus): EarlyGarminStatus {
+// When auth/me already carried it for this email, nothing is read.
+export function startGarminStatus(
+  auth: GuardedAuth,
+  email: string,
+  fetchStatus: FetchGarminStatus,
+  included?: AuthBootGarminDto | null,
+): EarlyGarminStatus {
   if (!canReadGarminStatus(auth, email)) return null;
+  if (included?.status && included.email === email) return { email, status: Promise.resolve(included.status) };
   const status = fetchStatus(email);
   // Awaited in finishGarminStatus; until then a failure must not surface as an unhandled rejection.
   status.catch(() => undefined);

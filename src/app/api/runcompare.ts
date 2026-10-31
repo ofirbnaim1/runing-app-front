@@ -160,8 +160,9 @@ export async function logoutSession() {
   await apiClient.post('/api/session/logout');
 }
 
-export async function fetchAuthMe() {
-  const response = await apiClient.get<AuthMeDto>('/api/auth/me');
+// boot: the app's opening call, which also carries the profile and the Garmin status (one round trip instead of three).
+export async function fetchAuthMe(options?: { boot?: boolean }) {
+  const response = await apiClient.get<AuthMeDto>('/api/auth/me', options?.boot ? { params: { include: 'boot' } } : undefined);
   return response.data;
 }
 
