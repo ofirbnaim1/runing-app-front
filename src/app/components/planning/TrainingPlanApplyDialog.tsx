@@ -18,7 +18,7 @@ import { DayPicker } from './DayPicker';
 import { PlanningNotice } from './WorkoutStructureBar';
 import { todayIsoDate } from './assignment-board';
 import { formatDayLabel } from './schedule-weeks';
-import { scheduleAthleteName } from './schedule-dialog-state';
+import { scheduleAthleteName } from './athlete-name';
 import {
   buildPlanApplyRequest,
   createPlanApplyForm,

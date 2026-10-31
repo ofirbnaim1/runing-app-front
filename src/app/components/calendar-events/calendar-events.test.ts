@@ -9,11 +9,9 @@ import {
   describeEvent,
   describeNextRace,
   describeRaceDetails,
-  describeUnavailableWarning,
   eventChipText,
   eventToForm,
   eventsOnDate,
-  findUnavailableConflicts,
   groupEventsByDay,
   eventsForAthlete,
   isEventForAthlete,
@@ -99,22 +97,6 @@ test('an event is on an athlete calendar when it is theirs, club-wide, or for th
   const all = [event({ eventId: 'own', athleteId: 'a1' }), event({ eventId: 'other', athleteId: 'a2' }), event({ eventId: 'group', groupId: 'g1' }), event({ eventId: 'club' })];
   assert.deepEqual(eventsForAthlete(all, 'a1', groups).map((item) => item.eventId), ['own', 'group', 'club']);
   assert.deepEqual(eventsForAthlete(all, 'a2', groups).map((item) => item.eventId), ['other', 'club']);
-});
-
-test('scheduling on an away day warns, naming who and why, without blocking', () => {
-  const away = event({ type: 'unavailable', title: 'Trip to Eilat', date: '2026-10-20', endDate: '2026-10-22', athleteId: 'a1' });
-  const note = event({ eventId: 'n', type: 'note', date: '2026-10-21', athleteId: 'a1' });
-  const people = [{ athleteId: 'a1', name: 'Dana' }, { athleteId: 'a2', name: 'Noa' }];
-
-  const hits = findUnavailableConflicts([away, note], '2026-10-21', people, []);
-  assert.deepEqual(hits.map((hit) => hit.athleteName), ['Dana']);
-  assert.equal(describeUnavailableWarning(hits), 'Dana is marked unavailable on this day (Trip to Eilat). You can still schedule it.');
-  assert.deepEqual(findUnavailableConflicts([away], '2026-10-23', people, []), []);
-  assert.equal(describeUnavailableWarning([]), '');
-
-  const clubWide = event({ type: 'unavailable', title: '', date: '2026-10-21' });
-  const both = findUnavailableConflicts([clubWide], '2026-10-21', people, []);
-  assert.equal(describeUnavailableWarning(both), 'Dana and Noa are marked unavailable on this day. You can still schedule it.');
 });
 
 test('the form: required fields, spans, race details', () => {

@@ -7,7 +7,7 @@ export const workoutsHe: Dictionary = {
   Unplanned: 'לא מתוכנן',
   Completed: 'בוצע',
   Cancelled: 'בוטל',
-  Scheduled: 'מתוזמן',
+  Scheduled: 'משובץ',
   'Run pace': 'קצב ריצה',
   'Avg pace': 'קצב ממוצע',
   'Avg HR': 'דופק ממוצע',

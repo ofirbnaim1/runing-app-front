@@ -49,6 +49,10 @@ test('orphan legacy components stay deleted', () => {
     'src/app/components/ui/chart.tsx',
     'src/app/components/ui/sidebar.tsx',
     'src/app/components/ui/password-input.tsx',
+    // The one assign flow replaced the schedule dialog (2026-10-31).
+    'src/app/components/planning/ScheduleWorkoutDialog.tsx',
+    'src/app/components/planning/schedule-dialog-state.ts',
+    'src/app/components/planning/AthleteEstimateBreakdown.tsx',
   ]) {
     assert.equal(existsSync(resolve(root, file)), false, `${file} has no importer and should not come back`);
   }
@@ -63,7 +67,6 @@ test('converted screens and components use Glass tokens, not the legacy zinc / s
     'src/app/components/MetricCard.tsx',
     'src/app/components/PageBackNavigation.tsx',
     'src/app/components/planning/AssignedWorkoutPresentation.tsx',
-    'src/app/components/planning/AthleteEstimateBreakdown.tsx',
     'src/app/components/planning/RunAveragePace.tsx',
     'src/app/components/table/sorting.tsx',
     'src/app/components/TemporaryPasswordDialog.tsx',

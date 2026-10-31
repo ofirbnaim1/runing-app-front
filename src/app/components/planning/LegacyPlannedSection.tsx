@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { CalendarPlus, ChevronDown, ChevronUp } from 'lucide-react';
 import { GlassCard } from '../glass';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { PlanningNotice, StepsStructureBar, formatWorkoutMeta } from './WorkoutStructureBar';
-import { ScheduleWorkoutDialog } from './ScheduleWorkoutDialog';
-import { scheduleSourceFromPlanned } from './schedule-dialog-state';
+import { buildAssignFlowPath } from './assign-athlete-link';
 import { toPlanSteps } from './workout-builder-state';
 import { isBlockWorkout } from './workout-blocks';
 import { createWorkoutTemplate, deletePlannedWorkout, getPlannedWorkouts } from '../../api/coach';
-import type { Athlete, AthleteGroup, PlannedWorkout } from '../../api/planning-contracts';
+import type { PlannedWorkout } from '../../api/planning-contracts';
 import { toApiError } from '../../api/client';
 import { createClientId } from '../../utils/clientId';
 import { createAsyncActionGate } from '../../utils/asyncActionGate';
@@ -17,22 +17,22 @@ import { t, tn } from '../../i18n/i18n.ts';
 type LegacyPlannedSectionProps = {
   clubId: string;
   coachEmail: string;
-  athletes: ReadonlyArray<Athlete>;
-  groups: ReadonlyArray<AthleteGroup>;
   /** Called after a planned workout was copied into the Library, so the list reloads. */
   onSavedToLibrary: (name: string) => void;
 };
 
 /**
  * Older planned workouts (made before the Library could schedule directly). They used to have a screen of their own;
- * now they live at the bottom of the Library, only when some exist: schedule one, copy it into the Library
+ * now they live at the bottom of the Library, only when some exist: assign one, copy it into the Library
  * (then edit it there), or delete it. The section stays quiet when there are none or the list cannot load.
+ * "שיבוץ" copies it into the Library and opens the one assign flow at עריכה with the copy (the flow takes Library
+ * workouts); like the copy, only block workouts.
  */
-export function LegacyPlannedSection({ clubId, coachEmail, athletes, groups, onSavedToLibrary }: LegacyPlannedSectionProps) {
+export function LegacyPlannedSection({ clubId, coachEmail, onSavedToLibrary }: LegacyPlannedSectionProps) {
+  const navigate = useNavigate();
   const [items, setItems] = useState<PlannedWorkout[]>([]);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
-  const [scheduleId, setScheduleId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PlannedWorkout | null>(null);
   const [busyId, setBusyId] = useState('');
   const gateRef = useRef(createAsyncActionGate());
@@ -50,11 +50,11 @@ export function LegacyPlannedSection({ clubId, coachEmail, athletes, groups, onS
     void load();
   }, [load]);
 
-  const saveToLibrary = (planned: PlannedWorkout) => gateRef.current.run(async () => {
+  const saveToLibrary = (planned: PlannedWorkout, assign = false) => gateRef.current.run(async () => {
     try {
       setBusyId(planned.plannedWorkoutId);
       setError('');
-      await createWorkoutTemplate({
+      const saved = await createWorkoutTemplate({
         clientRequestId: `legacy-${planned.plannedWorkoutId}-${createClientId()}`,
         clubId,
         coachEmail,
@@ -63,6 +63,7 @@ export function LegacyPlannedSection({ clubId, coachEmail, athletes, groups, onS
         steps: toPlanSteps(planned.steps),
       });
       onSavedToLibrary(planned.name);
+      if (assign) navigate(buildAssignFlowPath({ templateId: saved.templateId, from: 'library' }));
     } catch (err) {
       setError(toApiError(err).message);
     } finally {
@@ -87,7 +88,6 @@ export function LegacyPlannedSection({ clubId, coachEmail, athletes, groups, onS
   });
 
   if (items.length === 0) return null;
-  const scheduleTarget = items.find((item) => item.plannedWorkoutId === scheduleId) ?? null;
 
   return (
     <GlassCard as="section" padding="md" className="flex min-w-0 flex-col gap-3" data-testid="library-legacy-planned">
@@ -112,19 +112,22 @@ export function LegacyPlannedSection({ clubId, coachEmail, athletes, groups, onS
               <StepsStructureBar steps={planned.steps} height={28} />
               <p className="g-small g-sub g-num m-0">{formatWorkoutMeta(planned.steps, { withSteps: false })}</p>
               <div className="flex min-w-0 flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="g-btn g-btn-sm g-btn-accent"
-                  disabled={busyId === planned.plannedWorkoutId}
-                  onClick={() => setScheduleId(planned.plannedWorkoutId)}
-                >
-                  <CalendarPlus aria-hidden="true" />
-                  {t('Schedule')}
-                </button>
                 {isBlockWorkout(planned.steps) ? (
-                  <button type="button" className="g-btn g-btn-sm" disabled={busyId === planned.plannedWorkoutId} onClick={() => void saveToLibrary(planned)}>
-                    {t('Copy to Library')}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="g-btn g-btn-sm g-btn-accent"
+                      disabled={busyId === planned.plannedWorkoutId}
+                      onClick={() => void saveToLibrary(planned, true)}
+                      data-testid="legacy-planned-assign"
+                    >
+                      <CalendarPlus aria-hidden="true" />
+                      {t('Schedule')}
+                    </button>
+                    <button type="button" className="g-btn g-btn-sm" disabled={busyId === planned.plannedWorkoutId} onClick={() => void saveToLibrary(planned)}>
+                      {t('Copy to Library')}
+                    </button>
+                  </>
                 ) : null}
                 <button type="button" className="g-btn g-btn-sm border-missed/45 text-missed" disabled={busyId === planned.plannedWorkoutId} onClick={() => setDeleteTarget(planned)}>
                   {t('Delete')}
@@ -134,14 +137,6 @@ export function LegacyPlannedSection({ clubId, coachEmail, athletes, groups, onS
           ))}
         </ul>
       ) : null}
-
-      <ScheduleWorkoutDialog
-        open={Boolean(scheduleTarget)}
-        onOpenChange={(next) => (!next ? setScheduleId(null) : null)}
-        source={scheduleTarget ? scheduleSourceFromPlanned(scheduleTarget) : null}
-        athletes={[...athletes]}
-        groups={[...groups]}
-      />
 
       <Dialog open={Boolean(deleteTarget)} onOpenChange={(next) => (!next ? setDeleteTarget(null) : null)}>
         <DialogContent className="sm:max-w-md">

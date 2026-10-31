@@ -1026,6 +1026,7 @@ export function CoachBoard({
       onClose={() => {
         const card = assignPreset?.from === 'card' ? assignPreset.replace || assignPreset.duplicate : '';
         if (card) navigate(`/planning/assignments?week=${openedWeek}&${OPEN_WORKOUT_PARAM}=${encodeURIComponent(card)}`);
+        else if (assignPreset?.from === 'athletes') navigate('/planning/athletes');
         else navigate(assignPreset?.from === 'library' ? LIBRARY_PATH : `/planning/assignments?week=${weekStart}`);
       }}
     />

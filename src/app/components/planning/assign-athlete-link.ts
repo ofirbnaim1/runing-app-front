@@ -83,7 +83,8 @@ export const ASSIGN_TEMPLATE_PARAM = 'template';
 export const ASSIGN_CELL_PARAM = 'cell';
 /** "New workout" of a type (`new=intervals`): the flow's editor starts from that type's blank workout. */
 export const ASSIGN_NEW_PARAM = 'new';
-/** Where the flow was opened from, for its close (`from=library`: back to the Library; otherwise the board). */
+/** Where the flow was opened from, for its close (`from=library`: back to the Library; `from=athletes`: back to the
+ * athletes list; otherwise the board). */
 export const ASSIGN_FROM_PARAM = 'from';
 /** החלפת אימון / שכפול on the board's workout card: the workout the flow replaces (at בחירה) or copies (at ספורטאים). */
 export const ASSIGN_REPLACE_PARAM = 'replace';

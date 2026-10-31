@@ -18,7 +18,7 @@ import { DateInputField } from '../DateRangeFields';
 import { DurationField } from '../DurationField';
 import { BottomSheet, ChoiceChips, GroupedInputRow, GroupedRow, GroupedSection, SegmentedControl, SheetFooterStatus } from '../glass';
 import { PlanningNotice } from '../planning/WorkoutStructureBar';
-import { scheduleAthleteName } from '../planning/schedule-dialog-state';
+import { scheduleAthleteName } from '../planning/athlete-name';
 import { createAsyncActionGate } from '../../utils/asyncActionGate';
 import { toLocalIsoDay } from '../../utils/coachGlass';
 import { goalDateHint, goalPaceHint } from '../../utils/editSheets.ts';
