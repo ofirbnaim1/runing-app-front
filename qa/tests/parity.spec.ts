@@ -26,10 +26,9 @@ const GESTURE_HINT = /החלק|גרור|גרירה|רחפו|ריחוף|הקיש�
 // Same capability, other words or another gesture, either way round. Each entry names where the other side has it.
 const SAME_CAPABILITY: { screen: RegExp; action: RegExp; where: string }[] = [
   { screen: /^athlete-run-planned$/, action: /^(תגובה .+|תשובה|העתקה|אפשרויות הודעה)$/, where: 'long-press on a chat bubble' },
-  { screen: /^athlete-run-/, action: /^אזורים$/, where: 'the phone section bar names the "זמן באזורי דופק" card' },
   { screen: /^coach-athletes$/, action: /^(פתיחה|פתיחת הספורטאי\/ת)$/, where: 'row menu "פתיחה" = peek "פתיחת הספורטאי/ת"' },
   // The computer's board has the Library beside it; the phone reaches it from a day ("אימון נוסף ביום הזה") and its own tab.
-  { screen: /^coach-assignments$/, action: /^(משפחות|כל האימונים|אחרונים|ריצה-הליכה|קל|התאוששות|טמפו|אינטרוולים|Repetitions|פארטלק|פרוגרשיין|עליות|Strides|מבחן|תחרות|סינון|נפח|א׳–ת׳|שיבוץ אימון|אימון נוסף ביום הזה)$/, where: 'the Library pane = the phone Library tab' },
+  { screen: /^coach-assignments$/, action: /^(משפחות|כל האימונים|אחרונים|ריצה-הליכה|קל|התאוששות|טמפו|אינטרוולים|Repetitions|פארטלק|פרוגרשיין|עליות|Strides|מבחן|תחרות|סינון|נפח|א׳–ת׳|שלי|שימוש|ריצה ארוכה|שיבוץ אימון|אימון נוסף ביום הזה)$/, where: 'the Library pane = the phone Library tab' },
 ];
 
 // The second layer of a screen, opened the way each platform opens it. A step that finds nothing is skipped
@@ -42,6 +41,11 @@ const DRILLS: Record<string, { phone?: Step[]; desktop?: Step[] }[]> = {
   'coach-athletes': [
     // The phone's peek holds what the computer's row and row menu hold.
     { phone: [(page) => page.locator('.g-athlete-tile', { hasText: athlete('noa').name }).first().click({ timeout: 3000 })] },
+    // An athlete without Garmin has her own actions (a reminder to connect): her peek against her row menu.
+    {
+      phone: [(page) => page.locator('.g-athlete-tile', { hasText: athlete('maya').name }).first().click({ timeout: 3000 })],
+      desktop: [(page) => page.locator('tr', { hasText: athlete('maya').name }).first().locator('[aria-haspopup="menu"]').first().click({ timeout: 3000 })],
+    },
     { phone: [tap('[data-testid="athletes-more"]')] },
     // Payments is a tab on the computer and sits in the phone's ⋯ menu.
     { phone: [tap('[data-testid="athletes-more"]'), (page) => page.getByRole('menuitem', { name: 'תשלומים' }).click({ timeout: 3000 })] },
@@ -59,12 +63,14 @@ const DRILLS: Record<string, { phone?: Step[]; desktop?: Step[] }[]> = {
 
 type Capabilities = {
   routes: Set<string>; allRoutes: Set<string>; actions: Set<string>; corpus: string;
+  // Links and text fields: not an action of their own (a link is a route), but clickable, not plain text.
+  controls: Set<string>;
   // Text a responsive class hides on this platform.
   hidden: { text: string; header: boolean }[];
   // Text only a hover shows here (title tooltips, chart <title>s).
   hoverOnly: string[];
 };
-type Read = { routes: string[]; allRoutes: string[]; actions: string[]; corpus: string; hidden: { text: string; header: boolean }[]; hoverOnly: string[]; base: string };
+type Read = { routes: string[]; allRoutes: string[]; actions: string[]; controls: string[]; corpus: string; hidden: { text: string; header: boolean }[]; hoverOnly: string[]; base: string };
 
 const norm = (label: string) => label.replace(/[⁦-⁩]/g, '').replace(/\s+/g, ' ').trim();
 // Per-row labels ("בחירת נועה בדיקה", "INT · 5×1K@I, בוצע") are the seeded data, not a capability.
@@ -81,8 +87,11 @@ const readPage = (page: Page): Promise<Read> => page.evaluate(() => {
   const visible = (e: Element) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   const label = (e: Element) => (e.getAttribute('aria-label') || (e as HTMLElement).innerText || e.getAttribute('title') || '').trim();
   const anchors = [...document.querySelectorAll('a[href]')] as HTMLAnchorElement[];
+  // The run page's section bar only scrolls to the cards the computer shows one under the other.
   const actions = [...document.querySelectorAll('button, [role=button], [role=tab], [role=menuitem], [role=menuitemradio], [role=option], [role=radio], select, input[type=checkbox], input[type=radio]')]
-    .filter(visible).map(label).filter(Boolean);
+    .filter((e) => visible(e) && !e.closest('[data-testid="activity-anchor-bar"]')).map(label).filter(Boolean);
+  const controls = [...anchors, ...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]), textarea')].filter(visible)
+    .map((e) => (e.getAttribute('aria-label') || e.getAttribute('placeholder') || (e as HTMLElement).innerText || '').trim()).filter(Boolean);
   // What the screen shows right now: its visible text and the names of its visible controls. A closed sheet or
   // a collapsed row counts once a tab, menu or drill opens it.
   const names = [...document.querySelectorAll('[aria-label],[title],[placeholder]')].filter(visible)
@@ -106,13 +115,14 @@ const readPage = (page: Page): Promise<Read> => page.evaluate(() => {
       .map((e) => e.textContent ?? ''),
   ].map((s) => s.replace(/\s+/g, ' ').trim()).filter((s) => s.length >= 3 && /\p{L}{2}/u.test(s));
 
-  return { routes: anchors.filter(visible).map((a) => a.href), allRoutes: anchors.map((a) => a.href), actions, corpus, hidden, hoverOnly, base: location.href };
+  return { routes: anchors.filter(visible).map((a) => a.href), allRoutes: anchors.map((a) => a.href), actions, controls, corpus, hidden, hoverOnly, base: location.href };
 });
 
 const merge = (into: Read, more: Read) => {
   into.routes.push(...more.routes);
   into.allRoutes.push(...more.allRoutes);
   into.actions.push(...more.actions);
+  into.controls.push(...more.controls);
   into.corpus += ' ' + more.corpus;
   into.hidden.push(...more.hidden);
   into.hoverOnly.push(...more.hoverOnly);
@@ -175,6 +185,7 @@ async function capabilitiesOf(page: Page, path: string, settle: () => Promise<un
     routes: routes(found.routes),
     allRoutes: routes(found.allRoutes),
     actions: new Set(found.actions.map(norm).filter((l) => !isData(l) && !PLATFORM_ONLY.some((p) => p.test(l)))),
+    controls: new Set(found.controls.map(norm)),
     corpus,
     // A hidden column header always counts (the column's values go with it); other text only when this side
     // shows it nowhere else.
@@ -194,6 +205,11 @@ async function phonePage(browser: Browser, who: string, baseURL: string | undefi
 
 const missingRoutes = (from: Capabilities, other: Capabilities) => [...from.routes].filter((r) => !other.allRoutes.has(r));
 const missingActions = (from: Capabilities, other: Capabilities) => [...from.actions].filter((a) => !other.corpus.includes(a));
+// A button on one side whose words the other side shows only as text (a column header "סטטוס" is not the
+// phone's "סטטוס" button). An action, link or field there that contains the words, or is contained in them,
+// counts as present.
+const textOnlyActions = (from: Capabilities, other: Capabilities) => [...from.actions].filter((a) =>
+  other.corpus.includes(a) && ![...other.actions, ...other.controls].some((o) => o.includes(a) || (o.length >= 3 && a.includes(o))));
 
 for (const screen of PARITY_SCREENS) {
   test.describe(screen.who, () => {
@@ -228,6 +244,8 @@ for (const screen of PARITY_SCREENS) {
       const onlyPhone = missingActions(mobile, desktop).filter((a) => !known(a));
       for (const action of onlyComputer) audit.add('warn', 'parity-action', `"${action}" only on the computer`);
       for (const action of onlyPhone) audit.add('warn', 'parity-action', `"${action}" only on the phone`);
+      for (const action of textOnlyActions(desktop, mobile).filter((a) => !known(a))) audit.add('warn', 'parity-action-text', `"${action}" is a button on the computer, only text on the phone`);
+      for (const action of textOnlyActions(mobile, desktop).filter((a) => !known(a))) audit.add('warn', 'parity-action-text', `"${action}" is a button on the phone, only text on the computer`);
       // A column or badge the width hides, when the other side really shows it (and not already reported above).
       const reported = new Set([...onlyComputer, ...onlyPhone]);
       for (const h of mobile.hidden.filter((h) => desktop.corpus.includes(h.text) && !reported.has(h.text))) audit.add('warn', 'parity-hidden', `"${h.text}" is hidden on the phone, shown on the computer`);
