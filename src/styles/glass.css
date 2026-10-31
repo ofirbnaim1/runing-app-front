@@ -3184,7 +3184,6 @@ input[type='date'] {
   .g-af-table td { padding: 10px 12px; border-bottom: 1px solid var(--g-hair); vertical-align: middle; color: var(--g-text-2); }
   .g-af-table tbody tr:hover td { background: rgba(255, 255, 255, 0.02); }
   .g-af-table tr.is-off td { opacity: 0.5; }
-  .g-af-table tr.is-editing td { background: rgba(227, 160, 255, 0.05); }
   .g-af-table .g-af-check { width: 40px; text-align: center; }
   .g-af-table input[type="checkbox"], .g-pr-roster input[type="checkbox"], .g-gb-athlete input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--g-accent-strong); cursor: pointer; }
   .g-af-table .g-af-athlete { min-width: 220px; color: var(--g-text); }
@@ -3192,7 +3191,7 @@ input[type='date'] {
   .g-af-athlete-meta { display: flex; gap: 10px; margin-top: 3px; font-size: 12px; color: var(--g-muted); font-variant-numeric: tabular-nums; }
   .g-af-preview { color: var(--g-accent); }
   .g-af-nopace { color: var(--g-warning); }
-  .g-af-adjusted { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: rgba(227, 160, 255, 0.14); color: var(--g-accent); font-size: 12px; font-weight: 700; }
+  .g-af-edited { display: inline-flex; align-items: center; min-height: 20px; padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(247, 209, 132, 0.4); color: #f7d184; font-size: 12px; font-weight: 600; }
   .g-af-warn-chip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 999px; background: rgba(255, 170, 90, 0.14); color: #ffb36b; font-size: 12px; font-weight: 700; }
   .g-af-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .g-af-num .g-af-top { display: block; color: var(--g-text); font-weight: 600; }
@@ -3201,10 +3200,6 @@ input[type='date'] {
   .g-af-num.is-main .g-af-top { color: #f7d184; }
   .g-af-table .g-af-group-row td { background: rgba(255, 255, 255, 0.025); color: var(--g-text); font-weight: 700; font-size: 12px; padding-top: 8px; padding-bottom: 8px; }
   .g-af-edit-cell { width: 44px; text-align: center; }
-  .g-af-edit-btn { width: 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: var(--g-muted); border: 1px solid transparent; }
-  .g-af-edit-btn:hover { color: var(--g-text); border-color: var(--g-hair); }
-  .g-af-edit-btn.is-on { color: var(--g-accent); background: rgba(227, 160, 255, 0.12); border-color: rgba(227, 160, 255, 0.35); }
-  .g-af-table .g-af-editor-row > td { padding: 0 12px 12px; background: rgba(227, 160, 255, 0.05); }
   /* step 2 on the phone: one milky card per athlete */
   .g-af-cards { display: flex; flex-direction: column; gap: 14px; }
   .g-af-card-group { display: flex; flex-direction: column; gap: 10px; }
@@ -3216,13 +3211,25 @@ input[type='date'] {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); transition: opacity 0.15s;
   }
   .g-af-card.is-off { opacity: 0.55; }
-  .g-af-card.is-editing { border-color: rgba(227, 160, 255, 0.35); }
+  /* Step 3: the checkbox only checks; the rest of the card opens the athlete's paces, "עריכה רק ל…" inside. */
+  .g-af-review-hint { margin: 0; font-size: 13px; line-height: 1.5; color: var(--g-text-2); }
+  .g-af-card-hit { all: unset; box-sizing: border-box; flex: 1; min-width: 0; display: grid; gap: 4px; cursor: pointer; border-radius: 10px; text-align: start; }
+  .g-af-card-hit:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 4px; }
+  .g-af-card-top { display: flex; align-items: flex-start; gap: 8px; }
+  .g-af-card-name-row { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .g-af-card-name-row .g-af-warn-chip { height: auto; min-height: 22px; padding: 2px 8px; white-space: normal; }
+  .g-af-card-chev { flex: none; margin-top: 3px; color: var(--g-muted); transition: transform 0.2s; }
+  .g-af-card-hit[aria-expanded="true"] .g-af-card-chev { transform: rotate(180deg); color: var(--g-accent); }
+  .g-af-card-line { font-size: 13px; color: var(--g-text-2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .g-af-card.is-peek { border-color: rgba(227, 160, 255, 0.32); }
+  .g-af-peek { display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid var(--g-hair); }
+  .g-af-peek-title { font-size: 13px; font-weight: 700; color: var(--g-text); }
   .g-af-card-head { display: flex; align-items: flex-start; gap: 10px; }
   .g-af-card-head .g-af-card-check { margin-top: 2px; }
   .g-af-card-who { min-width: 0; flex: 1; }
   .g-af-card-name { display: block; font-size: 16px; font-weight: 700; color: var(--g-text); line-height: 1.3; overflow-wrap: anywhere; }
   .g-af-card-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .g-af-card-chips .g-af-warn-chip, .g-af-card-chips .g-af-adjusted { height: auto; min-height: 22px; padding: 2px 8px; white-space: normal; }
+  .g-af-card-chips .g-af-warn-chip { height: auto; min-height: 22px; padding: 2px 8px; white-space: normal; }
   .g-af-card-parts { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
   .g-af-card-parts thead th { font-size: 12px; font-weight: 700; color: var(--g-muted); text-align: start; padding: 0 8px 4px; }
   .g-af-card-parts th[scope="row"] { text-align: start; font-weight: 600; color: var(--g-text-2); padding: 7px 8px; width: 46%; }
@@ -3235,21 +3242,15 @@ input[type='date'] {
   .g-af-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .g-af-card-total { font-size: 13px; color: var(--g-text-2); font-variant-numeric: tabular-nums; }
   .g-af-card-total b { color: var(--g-text); }
-  .g-af-card-edit {
-    display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px;
-    border: 1px solid var(--g-hair); background: var(--g-tile-bg); color: var(--g-text-2); font-size: 13px; font-weight: 600;
-  }
-  .g-af-card-edit.is-on { color: var(--g-accent); background: rgba(227, 160, 255, 0.12); border-color: rgba(227, 160, 255, 0.35); }
-  .g-af-card-editor .g-af-editor { padding: 12px; }
   .g-af-shell.is-phone .g-af-review-head { padding: 12px; }
   .g-af-shell.is-phone .g-af-quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
   .g-af-shell.is-phone .g-af-quick .g-af-pill { flex: none; }
   .g-af-shell.is-phone .g-af-review .g-af-footer > span { display: none; }
   .g-af-shell.is-phone .g-af-review .g-af-footer .g-btn-accent { flex: 1; justify-content: center; }
-  /* Desktop takes the phone layout: athlete cards three to a row (an open "התאמה" spans the row), the continue bar
+  /* Desktop takes the phone layout: athlete cards three to a row (an open card grows alone), the continue bar
      sticks to the bottom of the scrolling body, and the date step is the phone's day board with the whole week open, centred. */
   .g-af-shell.is-desk .g-af-card-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
-  .g-af-shell.is-desk .g-af-card-group-head, .g-af-shell.is-desk .g-af-card.is-editing { grid-column: 1 / -1; }
+  .g-af-shell.is-desk .g-af-card-group-head { grid-column: 1 / -1; }
   .g-af-shell.is-desk .g-af-footer { position: sticky; bottom: 0; z-index: 20; margin-top: auto; }
   .g-af-shell.is-desk .g-af-pdate { width: 100%; max-width: 1120px; margin-inline: auto; flex: 1; }
   .g-af-shell.is-desk .g-af-pdate .g-af-footer { margin: 4px 0 12px; border: 1px solid var(--g-hair); border-radius: var(--g-r-md); }
@@ -3616,6 +3617,11 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
   .g-af-edit-notes { display: flex; flex-direction: column; gap: 6px; }
   .g-af-edit-notes > span { font-size: 12px; font-weight: 700; color: var(--g-muted); }
   .g-af-edit .g-bb-note { margin: 0; }
+  /* The one editor as a layer: full screen on the phone, nothing in the header (the footer's ביטול / שמירה). */
+  .g-sheet.g-edit-layer[data-sheet="sheet"] { height: 100dvh; max-height: none !important; border-radius: 0 !important; padding-top: calc(env(safe-area-inset-top, 0px) + 16px) !important; }
+  .g-sheet.g-edit-layer[data-sheet="sheet"] .g-sheet-handle { display: none; }
+  .g-edit-layer .g-af-edit { padding-bottom: 4px; }
+  .g-edit-layer-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(247, 209, 132, 0.3); background: rgba(247, 209, 132, 0.08); color: var(--g-text); font-size: 13px; line-height: 1.5; }
   /* The head card shows the code: the builder's own code line would say it twice. */
   .g-af-edit .g-bb-status { display: none; }
 

@@ -66,7 +66,7 @@ function mainBars(main: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext): B
 }
 
 /** The main part's caption: "5×1.5km@I · 3:52/ק״מ · ג׳וג 90s" for one set, the sets joined for more. */
-function mainCaption(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext) {
+export function mainCaption(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext) {
   const sets = mainSets(steps);
   const labels = sets.map((set) => {
     const anchor = set.anchor || (isEasyRun(set.work) ? 'E' : '');

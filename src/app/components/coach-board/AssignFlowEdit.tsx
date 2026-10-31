@@ -27,8 +27,9 @@ export type AssignFlowEditProps = {
   /** A Library workout with the same code as the change. */
   duplicateName?: string | null;
   pace: AthletePaceContext;
-  notes: string;
-  onNotesChange: (notes: string) => void;
+  /** The coach's notes; left out in a layer that edits one athlete's version. */
+  notes?: string;
+  onNotesChange?: (notes: string) => void;
   /** The Library workout's professional tips, under the notes. */
   tips?: ReadonlyArray<WorkoutTemplateCoachTip>;
 };
@@ -56,17 +57,19 @@ export function AssignFlowEdit({ scope, code, workoutType, steps, blocks, onBloc
           <span>{t('Kept as it is. It keeps working; to change the steps, rebuild it in blocks.')}</span>
         </div>
       )}
-      <label className="g-af-edit-notes">
-        <span>{t('Coach notes')}</span>
-        <textarea
-          className="g-input g-af-notes-input"
-          rows={3}
-          value={notes}
-          onChange={(event) => onNotesChange(event.target.value)}
-          placeholder={t('For example: the last rep faster if it feels good')}
-          data-testid="assign-flow-notes-input"
-        />
-      </label>
+      {onNotesChange ? (
+        <label className="g-af-edit-notes">
+          <span>{t('Coach notes')}</span>
+          <textarea
+            className="g-input g-af-notes-input"
+            rows={3}
+            value={notes ?? ''}
+            onChange={(event) => onNotesChange(event.target.value)}
+            placeholder={t('For example: the last rep faster if it feels good')}
+            data-testid="assign-flow-notes-input"
+          />
+        </label>
+      ) : null}
       <CoachTipsPreview tips={tips} />
     </div>
   );

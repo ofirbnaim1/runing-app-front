@@ -67,22 +67,11 @@ export const assignFlowHe: Dictionary = {
   'Main part · set {n}': 'חלק מרכזי · סט {n}',
   'Main part · stage {n}': 'חלק מרכזי · שלב {n}',
   'Workout parts': 'חלקי האימון',
-  'Set {n}': 'סט {n}',
-  'Stage {n}': 'שלב {n}',
   'set {n}: {change}': 'סט {n}: {change}',
-  'As in the Library': 'כמו בספרייה',
-  'Less': 'פחות',
   'More': 'יותר',
-  'Type +5, -10 or a pace like 3:33': 'אפשר להקליד +5, ‎-10 או קצב כמו 3:33',
-  'Type a number': 'יש להקליד מספר',
   '1 to 50 repeats': 'בין 1 ל־50 חזרות',
   'A positive value': 'ערך חיובי',
   'Up to {seconds}s from the pace': 'עד {seconds}s מהקצב',
-  'Editing for {name} only': 'עריכה ל{name} בלבד',
-  'The Library workout does not change': 'האימון בספרייה לא משתנה',
-  'Repeat length': 'אורך חזרה',
-  'Same as the Library workout': 'כמו האימון בספרייה',
-  'total {before} → {after}': 'סך הכול {before} ← {after}',
   'Reset': 'איפוס',
   'Adjusted': 'מותאם',
   'Already {count} quality workouts this week': {
@@ -90,7 +79,6 @@ export const assignFlowHe: Dictionary = {
     other: 'כבר {count} אימוני איכות השבוע',
   },
   'quality': 'איכות',
-  'Edit for {name}': 'עריכה ל{name}',
   'Change workout': 'החלפת אימון',
   'Quick pick': 'בחירה מהירה',
   'The whole club': 'כל המועדון',
@@ -98,7 +86,6 @@ export const assignFlowHe: Dictionary = {
   '{name} not checked ({done}/{planned} quality)': '{name} לא מסומן ({done}/{planned} איכות)',
   'Continue to the day': 'המשך לתאריך',
   '{count} checked': { one: 'אחד מסומן', other: '{count} מסומנים' },
-  '{count} adjusted': { one: 'אחד מותאם', other: '{count} מותאמים' },
   '{count} not checked': { one: 'אחד לא מסומן', other: '{count} לא מסומנים' },
 
   // Step 3: day and schedule
@@ -162,8 +149,6 @@ export const assignFlowHe: Dictionary = {
   'Catalog': 'מהקטלוג',
   'Build from scratch': 'בנייה מאפס',
   'All types': 'כל הסוגים',
-  // Assign step 2 on the phone: one card per athlete
-  'Adjust': 'התאמה',
   // Assign step 3 on the phone: the board's day column, move one athlete, the summary after saving
   'A day for everyone above; a tap on a workout moves only that athlete': 'יום לכולם למעלה · טאפ על אימון מעביר רק את הספורטאי הזה',
   '{day} for everyone': '{day} לכולם',
@@ -207,4 +192,15 @@ export const assignFlowHe: Dictionary = {
   'Jog {extent}': 'ג׳וג {extent}',
   'Warm-up {extent}': 'חימום {extent}',
   'Cool-down {extent}': 'שחרור {extent}',
+  // Step 3: each athlete's paces and "עריכה רק ל…" (approved 2026-10-31)
+  'Each athlete gets their own paces. Tap an athlete to see them.': 'כל ספורטאי/ת מקבל/ת את הקצבים שלו/ה. לחיצה על ספורטאי/ת מראה אותם.',
+  'Paces of {name}': 'הקצבים של {name}',
+  'after the edit': 'אחרי העריכה',
+  'Edit only for {name}': 'עריכה רק ל־{name}',
+  'Edit workout': 'עריכת אימון',
+  'Only for {name} · the other athletes do not change': 'רק ל־{name} · שאר הספורטאים לא משתנים',
+  'Saved only for {name}': 'נשמר רק ל־{name}',
+  '{count} edited': { one: 'אחד נערך', other: '{count} נערכו' },
+  'What you changed in the editor will not be saved': 'מה ששינית בעורך לא יישמר',
+  'Continue editing': 'המשך עריכה',
 };

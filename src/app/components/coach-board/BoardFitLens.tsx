@@ -278,7 +278,7 @@ export function PlanTable({ table }: { table: LensPlanTable }) {
   }));
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <AssignPartsTable steps={table.steps} sections={sections} compact testIds={{ table: 'fit-lens-plan', edit: 'fit-lens-edit' }} />
+      <AssignPartsTable steps={table.steps} sections={sections} compact testIds={{ table: 'fit-lens-plan' }} />
       {builder ? (
         <button type="button" className="g-btn g-btn-sm gap-2 self-start" onClick={builder} data-testid="board-edit-builder">
           <Pencil className="h-4 w-4" aria-hidden="true" />

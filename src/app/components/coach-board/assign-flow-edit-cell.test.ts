@@ -25,13 +25,28 @@ test('the cell builder starts from the cell, validates, and files the workout in
   assert.match(dialog, /<WorkoutBuilderDialog/);
 });
 
-test('✎ (assign step 2) has "Add a set"; only an added set can be removed', () => {
+test('step 3: a tap on an athlete opens their paces, and "Edit only for" opens the one editor as a layer', () => {
   const review = read('src/app/components/coach-board/AssignFlowReview.tsx');
-  const editor = review.slice(review.indexOf('export function AdjustEditor'), review.indexOf('// ---- the parts table'));
-  assert.match(editor, /editableShape\(withSets\(template\.steps, count\)\)/);
-  assert.match(editor, /const canAdd = !stages && shape\.sets\.length > 0 && count < MAX_SETS/);
-  assert.match(editor, /data-testid="assign-flow-editor-add-set"/);
-  assert.match(editor, /index === count - 1 && index >= shape\.sets\.length/);
+  const layer = read('src/app/components/coach-board/AssignEditLayer.tsx');
+  // The old inline steppers are gone; the checkbox only checks and the card is one button.
+  assert.doesNotMatch(review, /AdjustEditor|Stepper|applyAdjustment/);
+  assert.match(review, /className="g-af-card-hit" onClick=\{peek\.onToggle\} aria-expanded=\{peek\.open\}/);
+  assert.match(review, /setPeek\(\(current\) => \(current === athlete\.athleteId \? '' : athlete\.athleteId\)\)/);
+  assert.match(review, /t\('Edit only for \{name\}', \{ name: athlete\.name \}\)/);
+  assert.match(review, /`\$\{t\('Paces of \{name\}', \{ name: athlete\.name \}\)\} · \$\{t\('after the edit'\)\}`/);
+  // Saving the general workout back clears the athlete's own version.
+  assert.match(review, /onAdjust\(layer\.athleteId, JSON\.stringify\(next\) === JSON\.stringify\(blocks\) \? null : next\)/);
+  assert.match(review, /scope=\{t\('Only for \{name\} · the other athletes do not change'/);
+  // The layer: the same editor, no notes, nothing in the header, cancel with changes asks first.
+  assert.match(layer, /<AssignFlowEdit/);
+  assert.doesNotMatch(layer, /onNotesChange/);
+  assert.match(layer, /dismissible=\{false\}/);
+  assert.match(layer, /const cancel = \(\) => \(changed \? setConfirm\(true\) : onCancel\(\)\)/);
+  assert.match(layer, /title=\{t\('Discard your changes\?'\)\}/);
+  // The flow: an athlete's version is blocks, checked and told on save.
+  assert.match(flow, /useState<Map<string, WorkoutBlock\[\]>>/);
+  assert.match(flow, /notify\(t\('Saved only for \{name\}'/);
+  assert.match(flow, /steps: toPlanSteps\(blocksToSteps\(own\)\)/);
 });
 
 test('the board lens and the phone sheet open a scheduled workout in the builder, through one table', () => {

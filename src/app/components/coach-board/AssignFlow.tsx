@@ -26,17 +26,7 @@ import { AssignFlowDatePhone, AssignPendingSheet, type AssignTile } from './Assi
 import { estimateLeaf, estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate';
 import { weekKmText } from './mobile-board';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
-import {
-  adjustedCode,
-  adjustedName,
-  applyAdjustment,
-  chipTag,
-  editableShape,
-  mainSets,
-  weekQuality,
-  type AdjustmentFields,
-  type PendingEntry,
-} from './assign-flow';
+import { chipTag, mainSets, weekQuality, type PendingEntry } from './assign-flow';
 import { boardRunsByAthlete, catalogEntry, cellTemplate } from './assign-families';
 
 // The assign flow (approved sketch, 2026-10-31), one flow for every way in, the same on desktop and phone:
@@ -171,7 +161,8 @@ export function AssignFlow({
   const [hist, setHist] = useState<Step[]>([]);
   const [reached, setReached] = useState<Step>(firstStep);
   const [checked, setChecked] = useState<Set<string>>(allAthletes);
-  const [adjustments, setAdjustments] = useState<Map<string, AdjustmentFields>>(new Map());
+  // Each athlete's own version (step 3 "עריכה רק ל…"), in blocks.
+  const [adjustments, setAdjustments] = useState<Map<string, WorkoutBlock[]>>(new Map());
   // The editor's notes for this assign; null = the workout's own notes, unchanged.
   const [notes, setNotes] = useState<string | null>(null);
   const [dayForAll, setDayForAll] = useState(preset?.date ?? '');
@@ -234,15 +225,6 @@ export function AssignFlow({
   const edited = Boolean(workout && ((edit.blocks && liveCode !== edit.firstCode) || notesChanged));
   const dirty = touched || edited || adjustments.size > 0;
 
-  // A new shape of the workout: the athletes' own versions were made for the old one.
-  const shapeKey = useMemo(() => (template ? JSON.stringify(editableShape(template.steps)) : ''), [template]);
-  const lastShape = useRef(shapeKey);
-  useEffect(() => {
-    if (lastShape.current === shapeKey) return;
-    lastShape.current = shapeKey;
-    setAdjustments(new Map());
-  }, [shapeKey]);
-
   const reviewAthletes = useMemo<ReviewAthlete[]>(() => athletes.map((athlete) => {
     const week = weekPlan(athlete.athleteId);
     return {
@@ -264,20 +246,20 @@ export function AssignFlow({
     const tiles = new Map<string, AssignTile>();
     if (!template) return tiles;
     chosen.forEach((athlete) => {
-      const fields = adjustments.get(athlete.athleteId);
-      const steps = fields ? applyAdjustment(template.steps, fields) : template.steps;
+      const own = adjustments.get(athlete.athleteId);
+      const steps = own ? blocksToSteps(own) : template.steps;
       const context = athlete.pace ?? { anchors: null };
       const estimate = estimateWorkoutForAthlete(steps, context);
       const work = mainSets(steps)[0]?.work;
       const value = (work ? estimateLeaf(work, context).pace : null) ?? estimate.avgPace;
       tiles.set(athlete.athleteId, {
-        code: chipTag({ code: fields ? adjustedCode(template, steps) : liveWorkoutCode(template), name: template.name }),
+        code: chipTag({ code: own ? blocksCode(workoutType, own) : liveWorkoutCode(template), name: template.name }),
         km: estimate.meters ? formatPlannedDistance(estimate.meters / 1000) : '',
         pace: value ? formatPace(value) : '',
       });
     });
     return tiles;
-  }, [adjustments, chosen, template]);
+  }, [adjustments, chosen, template, workoutType]);
   const phoneWeekKm = useMemo(() => new Map(athletes.map((athlete) => [athlete.athleteId, weekKmText(weekPlan(athlete.athleteId))])), [athletes, weekPlan]);
   const dateOf = (athleteId: string) => overrides.get(athleteId) ?? dayForAll;
 
@@ -326,16 +308,15 @@ export function AssignFlow({
   // Easy and recovery runs: one board run per athlete and day, through the week plan (they wait for Garmin like the rest).
   const saveBoardRuns = async (targets: ReadonlyArray<CoachBoardAthlete>) => {
     if (!template) return;
-    const shape = editableShape(template.steps);
     const runs = boardRunsByAthlete(template, targets.map((athlete) => {
-      const fields = adjustments.get(athlete.athleteId);
-      const steps = fields ? applyAdjustment(template.steps, fields) : undefined;
+      const own = adjustments.get(athlete.athleteId);
+      const ownCode = own ? blocksCode(workoutType, own) : undefined;
       return {
         athleteId: athlete.athleteId,
         date: dateOf(athlete.athleteId),
-        steps,
-        name: fields ? adjustedName(template.name, shape, fields) : undefined,
-        code: steps ? adjustedCode(template, steps) : undefined,
+        steps: own ? blocksToSteps(own) : undefined,
+        name: ownCode,
+        code: ownCode,
       };
     }));
     setSaving(true);
@@ -400,15 +381,14 @@ export function AssignFlow({
       const date = dateOf(athlete.athleteId);
       byDate.set(date, [...(byDate.get(date) ?? []), athlete.athleteId]);
     });
-    const shape = editableShape(template.steps);
     const requests = [...byDate.entries()].map(([date, ids]) => ({
       date,
       ids,
       adjustments: ids.flatMap((id): AssignmentAthleteAdjustment[] => {
-        const fields = adjustments.get(id);
-        if (!fields) return [];
-        const steps = applyAdjustment(template.steps, fields);
-        return [{ athleteId: id, name: adjustedName(saved.name, shape, fields), code: adjustedCode(saved, steps), steps: toPlanSteps(steps) }];
+        const own = adjustments.get(id);
+        if (!own) return [];
+        const ownCode = blocksCode(workoutType, own);
+        return [{ athleteId: id, name: ownCode, code: ownCode, steps: toPlanSteps(blocksToSteps(own)) }];
       }),
     }));
     onUsed(saved.templateId);
@@ -626,6 +606,8 @@ export function AssignFlow({
         {step === 3 && template ? (
           <AssignFlowReview
             template={template}
+            workoutType={workoutType}
+            blocks={edit.blocks}
             athletes={reviewAthletes}
             groups={groups}
             checked={checked}
@@ -634,11 +616,19 @@ export function AssignFlow({
               setChecked(nextChecked);
             }}
             adjustments={adjustments}
-            onAdjust={(athleteId, fields) => setAdjustments((current) => {
-              const nextMap = new Map(current);
-              if (fields) nextMap.set(athleteId, fields); else nextMap.delete(athleteId);
-              return nextMap;
-            })}
+            onAdjust={(athleteId, blocks) => {
+              setAdjustments((current) => {
+                const nextMap = new Map(current);
+                if (blocks) nextMap.set(athleteId, blocks); else nextMap.delete(athleteId);
+                return nextMap;
+              });
+              // Saving for one athlete means they get it: checked, and told so.
+              if (!checked.has(athleteId)) {
+                setTouched(true);
+                setChecked(new Set([...checked, athleteId]));
+              }
+              notify(t('Saved only for {name}', { name: athletes.find((athlete) => athlete.athleteId === athleteId)?.name ?? '' }), 'success');
+            }}
             onContinue={next}
             continueLabel={fixed ? finalLabel : undefined}
             onBack={back}
