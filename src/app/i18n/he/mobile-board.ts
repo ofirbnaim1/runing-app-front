@@ -4,6 +4,8 @@ import type { Dictionary } from '../i18n.ts';
 export const mobileBoardHe: Dictionary = {
   '{planned}/{target} km': '{planned}/{target} ק״מ',
   '{planned} km': '{planned} ק״מ',
+  'scheduled {km}': 'משובץ {km}',
+  'Scheduled now this week: {km} km': 'משובץ כרגע השבוע: {km} ק״מ',
   '{day}: pick every free athlete': '{day}: בחירת כל הספורטאים הפנויים',
   'Show {day}': 'הצגת {day}',
   '{name}: the week': '{name}: השבוע',

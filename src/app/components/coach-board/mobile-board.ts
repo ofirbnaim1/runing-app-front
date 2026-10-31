@@ -37,10 +37,15 @@ export function gridColumns(focusIndex: number): string {
   return [NAME_COLUMN, ...days].join(' ');
 }
 
+/** Km on the board this week right now (quality + approved easy runs + unplanned runs), to one decimal. */
+export function scheduledKm(result: Pick<AutofillResult, 'plannedQualityKm' | 'plannedAutofillKm' | 'unplannedKm'>): number {
+  return Math.round((result.plannedQualityKm + result.plannedAutofillKm + result.unplannedKm) * 10) / 10;
+}
+
 /** The week's planned km against the target: "15/45 km", or "15 km" with no target, or '' with no week. */
 export function weekKmText(result: Pick<AutofillResult, 'targetKm' | 'plannedQualityKm' | 'plannedAutofillKm' | 'unplannedKm'> | null | undefined): string {
   if (!result) return '';
-  const planned = Math.round((result.plannedQualityKm + result.plannedAutofillKm + result.unplannedKm) * 10) / 10;
+  const planned = scheduledKm(result);
   return result.targetKm != null && result.targetKm > 0
     ? t('{planned}/{target} km', { planned, target: Math.round(result.targetKm) })
     : t('{planned} km', { planned });
