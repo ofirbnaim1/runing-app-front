@@ -45,7 +45,7 @@ test('the board is keyboard reachable, scrolls inside itself and keeps the athle
   assert.match(board, /aria-label=\{t\('Schedule a workout for \{name\} on \{day\}', \{ name: row\.name, day: formatDayLabel\(cell\.date\) \}\)\}/);
   assert.match(board, /overflow-x-auto/);
   assert.match(board, /scope="row" className=(?:"|\{cn\(')sticky start-0/);
-  assert.match(board, /min-w-\[5\.5rem\]/);
+  assert.match(board, /table-fixed/);
   assert.match(board, /min-h-11/);
   // Status is a colour dot plus the word.
   assert.match(board, /TONE_DOT\[chip\.tone\]/);
