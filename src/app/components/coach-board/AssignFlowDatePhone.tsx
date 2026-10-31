@@ -12,7 +12,7 @@ import { formatDayLabel, shiftWeeks } from '../planning/schedule-weeks';
 import { boardCellKey } from './board-grid';
 import { ghostLabel } from './week-autofill-view.ts';
 import { isLiveAssignment, type AutofillSuggestion } from './week-autofill';
-import { chipTag, dayCheck, pendingSummary, type PendingEntry } from './assign-flow';
+import { chipTag, dayCheck, type PendingEntry } from './assign-flow';
 import { libraryItemType } from './library-search';
 import { NAME_COLUMN, dayFill, gridColumns, stepDay, swipeStep, typeColor } from './mobile-board';
 import { useIsDesktopShell } from '../shell/ShellSlots';
@@ -48,19 +48,17 @@ export type AssignFlowDatePhoneProps = {
   saveLabel?: string;
   /** "חזרה": the step before. */
   onBack?: () => void;
-  pending: ReadonlyArray<PendingEntry>;
   onWeekChange: (weekStart: string) => void;
   tiles: ReadonlyMap<string, AssignTile>;
   /** "15/45 km" per athlete, as on the board. */
   weekKm: ReadonlyMap<string, string>;
-  onOpenPending: () => void;
 };
 
 const typeOf = (item: AssignedWorkout) => libraryItemType({ name: item.name, workoutType: item.workoutType, steps: (item.resolvedSteps ?? []) as WorkoutStep[] });
 
 export function AssignFlowDatePhone({
   weekStart, today, athletes, assignments, events, ghosts, groups, workoutType, chipLabel, dayForAll, onDayForAll, overrides, onOverride,
-  saving, onSave, saveLabel, onBack, pending, onWeekChange, tiles, weekKm, onOpenPending,
+  saving, onSave, saveLabel, onBack, onWeekChange, tiles, weekKm,
 }: AssignFlowDatePhoneProps) {
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDaysIso(weekStart, index)), [weekStart]);
   const [moving, setMoving] = useState<string | null>(null);
@@ -70,7 +68,6 @@ export function AssignFlowDatePhone({
   const dateOf = (athleteId: string) => overrides.get(athleteId) ?? dayForAll;
   const chipsOn = (athleteId: string, date: string) => live.filter((item) => item.athleteId === athleteId && item.scheduledDate.slice(0, 10) === date);
   const placed = athletes.filter((athlete) => dateOf(athlete.athleteId) >= today && dateOf(athlete.athleteId));
-  const summary = pendingSummary(pending);
   const newType = workoutType ?? null;
 
   // A day is always chosen on the phone: the first one still ahead in the week.
@@ -230,11 +227,6 @@ export function AssignFlowDatePhone({
       </div>
 
       <div className="g-af-footer g-af-pfooter">
-        {summary.count > 0 ? (
-          <button type="button" className="g-af-ppending" onClick={onOpenPending} data-testid="assign-flow-pending">
-            <Send size={14} />{t('Waiting to be sent: {count}', { count: summary.count })}
-          </button>
-        ) : null}
         <div className="g-af-pfooter-actions">
           {onBack ? <button type="button" className="g-btn" onClick={onBack} data-testid="assign-flow-back">{t('Back')}</button> : null}
           <button type="button" className="g-btn g-btn-accent" disabled={saving} onClick={onSave} data-testid="assign-flow-save">
@@ -309,7 +301,7 @@ export type AssignPendingSheetProps = {
   title?: string;
 };
 
-/** After a save on the phone: what waits for Garmin, by day, each one cancellable, and where to go next. */
+/** After a save: what this "שיבוץ" placed, by day, each one cancellable, and where to go next. */
 export function AssignPendingSheet({ open, onOpenChange, pending, names, onCancelPending, sending, onSendGarmin, onAnother, onBackToBoard, title }: AssignPendingSheetProps) {
   const byDay = useMemo(() => {
     const map = new Map<string, PendingEntry[]>();

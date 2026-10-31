@@ -35,8 +35,9 @@ import { boardRunsByAthlete, catalogEntry, cellTemplate } from './assign-familie
 // בחירה · עריכה · ספורטאים · תאריך. Each entry opens at the first step it does not already know (a Library row at
 // "עריכה", a board day's "+" at "בחירה" with the athlete and the day chosen); a skipped step still shows and can be
 // changed. Every step reached can be tapped, and "חזרה" goes back one step without losing anything, or out to where
-// the flow was opened from. A changed or new workout reaches the Library only on "שיבוץ". Saved workouts wait as
-// pending; they go to Garmin together from the summary or the board. Easy and recovery runs are board runs: they go
+// the flow was opened from. A changed or new workout reaches the Library only on "שיבוץ". Saved workouts wait on the
+// board as "ממתין לשליחה"; the summary lists only what this "שיבוץ" placed and can send it, and the board's
+// "שליחה ל־Garmin" sends the rest (one list: the board's). Easy and recovery runs are board runs: they go
 // on the board, not in the Library. The workout card's "החלפת אימון" opens it at "בחירה" for that athlete and day (the
 // new workout takes the old one's place), and "שכפול" at "ספורטאים" with the original marked (any day, any athletes).
 
@@ -86,26 +87,6 @@ type FlowWorkout = {
   blank: boolean;
   link: { templateId?: string; cellKey?: string; newType?: string };
 };
-
-// What waits for Garmin outlives the trip to the Library for the next workout (per coach, this browser tab).
-const pendingKey = (coachEmail: string) => `rc.assign.pending.${coachEmail.trim().toLowerCase()}`;
-export function readStoredPending(coachEmail: string): PendingEntry[] {
-  try {
-    const raw = window.sessionStorage.getItem(pendingKey(coachEmail));
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed as PendingEntry[] : [];
-  } catch {
-    return [];
-  }
-}
-function storePending(coachEmail: string, pending: ReadonlyArray<PendingEntry>) {
-  try {
-    if (pending.length) window.sessionStorage.setItem(pendingKey(coachEmail), JSON.stringify(pending));
-    else window.sessionStorage.removeItem(pendingKey(coachEmail));
-  } catch {
-    /* Blocked storage: the summary still lists this visit's workouts, and the board shows the rest. */
-  }
-}
 
 const NO_EVENTS: ReadonlyArray<CalendarEvent> = [];
 const NO_GHOSTS: ReadonlyMap<string, ReadonlyArray<AutofillSuggestion>> = new Map();
@@ -209,10 +190,10 @@ export function AssignFlow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roster, presetAthlete]);
   const [saving, setSaving] = useState(false);
-  const [pending, setPending] = useState<PendingEntry[]>(() => readStoredPending(owner.coachEmail));
-  useEffect(() => storePending(owner.coachEmail, pending), [owner.coachEmail, pending]);
+  // What the last "שיבוץ" placed: the summary lists it and sends it. Everything else waiting is on the board.
+  const [pending, setPending] = useState<PendingEntry[]>([]);
   const [sending, setSending] = useState(false);
-  const [summary, setSummary] = useState<'peek' | 'saved' | null>(null);
+  const [summary, setSummary] = useState<'saved' | null>(null);
 
   // A Library workout named by the link, once the Library loads; one that is no longer there (archived, deleted)
   // leaves the coach at "בחירה".
@@ -383,14 +364,14 @@ export function AssignFlow({
         const known = new Set(current.map((item) => item.assignedWorkoutId));
         return [...current, ...items.filter((item) => !known.has(item.assignedWorkoutId))];
       });
-      setPending((current) => [...current, ...items.map((item) => ({
+      setPending(items.map((item) => ({
         assignedWorkoutId: item.assignedWorkoutId,
         athleteId: item.athleteId,
         athleteEmail: item.athleteEmail,
         date: item.scheduledDate.slice(0, 10),
         name: item.name,
         weekStart,
-      }))]);
+      })));
       notify(targets.some((athlete) => athlete.garminConnected !== false)
         ? tn(items.length, '{name} placed on the board for {count} athlete · waiting to be sent to Garmin', '{name} placed on the board for {count} athletes · waiting to be sent to Garmin', { name: template.name })
         : tn(items.length, '{name} placed on the board for {count} athlete', '{name} placed on the board for {count} athletes', { name: template.name }), 'success');
@@ -435,7 +416,7 @@ export function AssignFlow({
       onAssignmentsChange((current) => (updated?.assignedWorkoutId ? mergeAssignment(current, updated) : current));
       if (!workout.boardOnly) onUsed(saved.templateId);
       if (updated?.assignedWorkoutId && !isOnAthleteWatch(updated)) {
-        setPending((current) => [...current.filter((item) => item.assignedWorkoutId !== updated.assignedWorkoutId), {
+        setPending([{
           assignedWorkoutId: updated.assignedWorkoutId,
           athleteId: updated.athleteId,
           athleteEmail: updated.athleteEmail,
@@ -524,14 +505,14 @@ export function AssignFlow({
       current,
     ));
     const created = createdSets.flat();
-    setPending((current) => [...current, ...created.map((item) => ({
+    setPending(created.map((item) => ({
       assignedWorkoutId: item.assignedWorkoutId,
       athleteId: item.athleteId,
       athleteEmail: item.athleteEmail,
       date: item.scheduledDate.slice(0, 10),
       name: item.name,
       weekStart,
-    }))]);
+    })));
     setSaving(false);
     const failure = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
     if (failure && created.length === 0) {
@@ -573,6 +554,7 @@ export function AssignFlow({
   // After "שיבוץ": "אימון נוסף לאותם ספורטאים" starts again at "בחירה", the athletes kept.
   const another = () => {
     setSummary(null);
+    setPending([]);
     setMode('assign');
     setWorkout(null);
     setEdit(editStart(null));
@@ -796,18 +778,16 @@ export function AssignFlow({
             onSave={next}
             saveLabel={finalLabel}
             onBack={back}
-            pending={pending}
             onWeekChange={onWeekChange}
             tiles={phoneTiles}
             weekKm={phoneWeekKm}
-            onOpenPending={() => setSummary('peek')}
           />
         ) : null}
       </main>
       {/* A bottom sheet on the phone, a centered dialog on desktop; closing it after a save is "another workout". */}
       <AssignPendingSheet
         open={summary !== null}
-        onOpenChange={(open) => { if (!open) (summary === 'saved' ? another() : setSummary(null)); }}
+        onOpenChange={(open) => { if (!open) another(); }}
         title={mode === 'replace' && summary === 'saved' ? t('The workout was replaced') : undefined}
         pending={pending}
         names={new Map(athletes.map((athlete) => [athlete.athleteId, athlete.name]))}

@@ -691,21 +691,10 @@ export function chipTag(item: Pick<AssignedWorkout, 'code' | 'name'>): string {
   return item.name;
 }
 
-// ---- Pending across weeks -----------------------------------------------------------------------------------
+// ---- What a "שיבוץ" placed ---------------------------------------------------------------------------------
 
 /** `replaced`: החלפת אימון changed a workout already on the board, so it is sent but never cancelled from here. */
 export type PendingEntry = { assignedWorkoutId: string; athleteId: string; athleteEmail: string; date: string; name: string; weekStart: string; replaced?: boolean };
-
-export function pendingSummary(entries: ReadonlyArray<PendingEntry>): { count: number; weeks: number; fromDate: string; toDate: string; emails: string[] } {
-  const dates = entries.map((entry) => entry.date).sort();
-  return {
-    count: entries.length,
-    weeks: new Set(entries.map((entry) => entry.weekStart)).size,
-    fromDate: dates[0] ?? '',
-    toDate: dates[dates.length - 1] ?? '',
-    emails: [...new Set(entries.map((entry) => entry.athleteEmail).filter(Boolean))],
-  };
-}
 
 // ---- The plan-ready broadcast --------------------------------------------------------------------------------
 

@@ -3032,7 +3032,6 @@ input[type='date'] {
   .g-af-pfooter { flex-direction: column; align-items: stretch; }
   .g-af-pfooter-actions { display: flex; gap: 10px; }
   .g-af-pfooter-actions .g-btn { flex: 1; justify-content: center; }
-  .g-af-ppending { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; border-radius: 999px; background: rgba(227, 160, 255, 0.12); color: var(--g-accent, #e3a0ff); font-size: 13px; font-weight: 600; }
   .g-af-pmove { display: flex; flex-direction: column; gap: 14px; padding-bottom: 8px; }
   .g-af-pmove-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
   .g-af-pmove-day {
