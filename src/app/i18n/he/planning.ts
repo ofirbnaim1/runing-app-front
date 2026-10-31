@@ -112,6 +112,8 @@ export const planningHe: Dictionary = {
   'Pick the day it moves to, for everyone it was scheduled for together.': 'לבחור את היום להעברה, עבור כל מי שתוזמן יחד.',
   'Pick the day it moves to.': 'לבחור את היום להעברה.',
   'Move to': 'העברה ל',
+  'Workout day': 'יום האימון',
+  'Edit on the board': 'עריכה בלוח',
   'Now on {day}': 'כרגע ב{day}',
   'Moving...': 'מעביר…',
   'Move to {day}': 'העברה ל{day}',

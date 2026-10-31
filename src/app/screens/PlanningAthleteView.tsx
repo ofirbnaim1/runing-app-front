@@ -1,7 +1,7 @@
 ﻿import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { t, tn } from '../i18n/i18n.ts';
-import { ChevronDown, ChevronUp, Search } from 'lucide-react';
+import { ChevronDown, ChevronUp, Pencil, Search } from 'lucide-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import type { AthleteFeedbackDto, AthleteTrainingProfileDto, TrainingLoadResponseDto, WeeklyRunningTargetDto, WorkoutSummaryListItemDto, WorkoutThreadUnreadItemDto } from '../api/contracts';
 import {
@@ -1438,6 +1438,17 @@ export function PlanningAthleteView() {
                 )}
               </div>
             </div>
+          ) : null}
+          {groupPreviewRow?.date ? (
+            /* Group rows merge several athletes, so each athlete's copy is edited on the board for that day. */
+            <Link
+              to={`/planning/assignments?week=${getWeekStart(groupPreviewRow.date.slice(0, 10))}&date=${groupPreviewRow.date.slice(0, 10)}`}
+              className="g-btn g-btn-sm self-start"
+              data-testid="group-preview-edit"
+            >
+              <Pencil aria-hidden="true" className="h-4 w-4" />
+              {t('Edit on the board')}
+            </Link>
           ) : null}
         </DialogContent>
       </Dialog>
