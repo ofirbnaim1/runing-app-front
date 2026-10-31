@@ -123,6 +123,26 @@ export function ladderBlocks(blocks: ReadonlyArray<StepBlock>): StepBlock[] {
   return work.length > 0 ? work : kept.filter((block) => block.kind !== 'recovery');
 }
 
+/**
+ * The strides of the run, one row per group of consecutive strides (one repeat), listed under the ladder beside the
+ * warm-up and cool-down (owner's rule 2026-10-31: strides are never segments, whatever the workout type).
+ */
+export type StridesRow = { key: string; stepIndex: number; blocks: StepBlock[]; done: number };
+
+export function stridesRows(blocks: ReadonlyArray<StepBlock>): StridesRow[] {
+  const rows: StridesRow[] = [];
+  const ordered = [...blocks].filter(isStride).sort((left, right) => left.stepIndex - right.stepIndex);
+  for (const block of ordered) {
+    const parent = block.repeat?.parentStepIndex ?? null;
+    const last = rows[rows.length - 1];
+    const lastParent = last ? (last.blocks[0].repeat?.parentStepIndex ?? null) : undefined;
+    if (last && lastParent === parent && (parent != null || last.blocks[last.blocks.length - 1].stepIndex === block.stepIndex - 1)) last.blocks.push(block);
+    else rows.push({ key: `strides-${block.stepIndex}`, stepIndex: block.stepIndex, blocks: [block], done: 0 });
+  }
+  for (const row of rows) row.done = row.blocks.filter((block) => block.status !== 'not_run' && block.status !== 'none').length;
+  return rows;
+}
+
 /** Warm-up and cool-down, listed under the ladder; empty when they are already on it. */
 export function endBlocks(blocks: ReadonlyArray<StepBlock>): StepBlock[] {
   return blocks.some((block) => block.kind === 'work') ? blocks.filter((block) => block.kind === 'warmup' || block.kind === 'cooldown') : [];

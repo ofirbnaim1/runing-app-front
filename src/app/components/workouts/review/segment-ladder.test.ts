@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { BAND_END, BAND_START, dotPosition, segmentMark, endBlocks, extraAfterWorkout, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, segmentLengthLabel, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone } from './segment-ladder.ts';
+import { BAND_END, BAND_START, dotPosition, segmentMark, endBlocks, extraAfterWorkout, ladderBlocks, ladderItems, ladderSummary, stridesRows, lapLabel, plannedLengthLabel, restAfter, segmentLengthLabel, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone } from './segment-ladder.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 
 const pace = { targetUnit: 'pace' as const, targetFast: 335, targetSlow: 345, oneSided: false };
@@ -244,4 +244,10 @@ test('strides never appear in the segments ladder (owner rule 2026-10-31)', () =
   // Intervals with strides in the warm-up: the reps stay, the strides go.
   const reps = [1, 2, 3].map((iteration) => block({ stepIndex: 10 + iteration, key: `r${iteration}`, kind: 'work', plannedDistanceKm: 1, repeat: { parentStepIndex: 10, iteration, count: 3 } }));
   assert.deepEqual(ladderBlocks([stride(3, 1), stride(5, 2), ...reps]).map((b) => b.stepIndex), [11, 12, 13]);
+  // They move under the ladder, beside the warm-up and cool-down: one row per strides group, with how many were run.
+  const rows = stridesRows([easy, stride(3, 1), stride(5, 2), stride(7, 3), { ...stride(9, 4), status: 'not_run' }]);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].blocks.length, 4);
+  assert.equal(rows[0].done, 3);
+  assert.equal(rows[0].stepIndex, 3);
 });
