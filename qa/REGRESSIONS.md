@@ -37,3 +37,15 @@ Add a row here with the test that would have caught it.
 | 2026-10-31 | Approved 10K race did not update the athlete's 10K record (Yuval) | backend `RaceMetricProposalTests` ApprovingAFasterRace |
 | 2026-10-31 | Pace chosen by word (מהיר/בינוני/קל) had no @ in the workout code: FRTK·7×(3m/90s) instead of 7×(3m@fast/90s) | `workout-code.test.ts` pace chosen by word |
 | 2026-10-31 | Rule: every capability on the phone exists on the computer and the other way round | `parity.spec.ts` (warn per gap, every screen: tabs, menus, peek/board/Library drills incl. an athlete without Garmin, width-hidden columns, hover-only text, a button the other side shows only as text: "סטטוס" was a payments column header on the computer) |
+| 2026-10-31 | Phone board ⋯ had no "התכנית מוכנה"; desktop row menu had no סטטוס / תזמון / שליחת תזכורת (P1, P2, P3, P15) | `parity.spec.ts` parity fixes stay P1/P2/P3/P15 |
+| 2026-10-31 | Phone athletes: no "בחירת כל הספורטאים המוצגים", its own four sorts; desktop sorted only by column headers (P16, P17) | `parity.spec.ts` parity fixes stay P16/P17 + `coachGlass.test.ts` |
+| 2026-10-31 | Health declarations had no Refresh on the phone (P23) | `parity.spec.ts` parity fixes stay P23 |
+| 2026-10-31 | Board: phone had no athlete search, done-run laps table or last-week echo; desktop had no per-day N of M; phone pick dropped other days (P4, P5, P6, P19, P21) | `parity.spec.ts` coach-board / coach-assignments + `coach-board-ui.test.ts` |
+| 2026-10-31 | Phone builder had no athlete VDOT paces or convert-to-VDOT bar (P7) | `parity.spec.ts` coach-assignments drill |
+| 2026-10-31 | Athletes: status notes, VDOT/goal/done/payment facts and the reason's direct action on one side only (P8, P9, P10) | `parity.spec.ts` coach-athletes peek and row-menu drills |
+| 2026-10-31 | Phone athlete view had no week numbers / last chat / next goal cards (P11) | `parity.spec.ts` coach-athlete-view-noa |
+| 2026-10-31 | Desktop Library had no rep-length / group chips; roster filter and RPE label worded differently per side (P12, P18, P27) | `parity.spec.ts` coach-library / coach-athletes + `coach-inbox-ui.test.ts` |
+| 2026-10-31 | Run page lap columns and a failed send to the watch shown on one side only (P13, P14) | `parity.spec.ts` athlete-run-planned / athlete-home |
+| 2026-10-31 | Compare rep paces and goal A/B/C meaning only on hover (P26) | `parity.spec.ts` hover-only check + `workout-comparison-source.test.ts` |
+| 2026-10-31 | System management: "רק את/ה רואה את זה" hidden on the phone (P25) | manual: the owner screen has no QA seed |
+| 2026-10-31 | Phone Groups tab had "קבוצה חדשה" only after the list loaded (desktop: top bar) | `parity.spec.ts` coach-athletes tabs |

@@ -1,4 +1,4 @@
-import { test, expect, devices, type Browser, type Page } from '@playwright/test';
+import { test, expect, devices, type Browser, type Locator, type Page } from '@playwright/test';
 import { PageAudit } from './checks';
 import { athlete, authFile, seed, PARITY_SCREENS } from './qa-env';
 
@@ -17,6 +17,10 @@ const PLATFORM_ONLY: RegExp[] = [
   /^(הצג|הסתר) (תפריט|סרגל)/,
   // Panes the computer shows side by side and the phone stacks; tiles or a list on the phone, one table on the computer.
   /^(כיווץ|הרחבה|קיפול הרשימה|פתיחת הרשימה|פתיחה בחלון|תצוגת (רשימה|כרטיסים|אריחים))$/,
+  // The computer's table picks its columns; the phone's tile peek shows every one of them.
+  /^עמודות$/,
+  // A loading state one read caught and the other did not: the same button ("רענון").
+  /^(מרענן|טוען|שומר|שולח|מעדכן)(\.\.\.|…)$/,
   // A peek steps between athletes; on the computer every row is on the screen.
   /^הספורטאי\/ת (הקודם\/ת|הבא\/ה)$/,
 ];
@@ -210,6 +214,58 @@ const missingActions = (from: Capabilities, other: Capabilities) => [...from.act
 // counts as present.
 const textOnlyActions = (from: Capabilities, other: Capabilities) => [...from.actions].filter((a) =>
   other.corpus.includes(a) && ![...other.actions, ...other.controls].some((o) => o.includes(a) || (o.length >= 3 && a.includes(o))));
+
+// The gaps fixed on 2026-10-31 (report PBpvVX4o…), each checked where the user reaches it on the side the fix added
+// it to (or both): one that comes back fails here, not only as a parity warning above.
+type Reach = { steps?: Step[]; sees: (page: Page) => Locator };
+const rowMenu = (who: string): Step => (page) =>
+  page.locator('tr', { hasText: athlete(who).name }).first().locator('[aria-haspopup="menu"]').first().click({ timeout: 3000 });
+const FIXED: { gap: string; who: string; path: string; phone?: Reach; desktop?: Reach }[] = [
+  {
+    gap: 'P1 the plan is ready', who: 'coach', path: '/planning/assignments',
+    phone: { steps: [tap('[data-testid="board-more-menu"]')], sees: (p) => p.getByRole('menuitem', { name: 'התכנית מוכנה' }) },
+    desktop: { sees: (p) => p.getByRole('button', { name: 'התכנית מוכנה' }) },
+  },
+  { gap: 'P2 status in the row menu', who: 'coach', path: '/planning/athletes', desktop: { steps: [rowMenu('noa')], sees: (p) => p.getByRole('menuitem', { name: /סטטוס/ }) } },
+  { gap: 'P15 schedule in the row menu', who: 'coach', path: '/planning/athletes', desktop: { steps: [rowMenu('noa')], sees: (p) => p.getByRole('menuitem', { name: 'תזמון' }) } },
+  { gap: 'P3 Garmin reminder in the row menu', who: 'coach', path: '/planning/athletes', desktop: { steps: [rowMenu('maya')], sees: (p) => p.getByRole('menuitem', { name: 'שליחת תזכורת' }) } },
+  {
+    gap: 'P16 one sort list', who: 'coach', path: '/planning/athletes',
+    phone: { sees: (p) => p.locator('[data-testid="athletes-sort"]:visible') }, desktop: { sees: (p) => p.locator('[data-testid="athletes-sort"]:visible') },
+  },
+  {
+    gap: 'P17 select all athletes shown', who: 'coach', path: '/planning/athletes',
+    phone: { steps: [tap('[data-testid="athletes-more"]')], sees: (p) => p.getByRole('menuitem', { name: 'בחירת כל הספורטאים המוצגים' }) },
+  },
+  {
+    gap: 'P23 health declarations refresh', who: 'coach', path: '/planning/health-declarations',
+    phone: { sees: (p) => p.getByRole('button', { name: 'רענון' }) }, desktop: { sees: (p) => p.getByRole('button', { name: 'רענון' }) },
+  },
+];
+
+test.describe('parity fixes stay', () => {
+  for (const fix of FIXED) {
+    test(fix.gap, async ({ browser }, info) => {
+      test.skip(info.project.name !== 'desktop', 'it opens the phone itself');
+      const sides: [string, Reach | undefined, () => Promise<Page>][] = [
+        ['phone', fix.phone, () => phonePage(browser, fix.who, info.project.use.baseURL)],
+        ['computer', fix.desktop, async () => (await browser.newContext({
+          ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 },
+          baseURL: info.project.use.baseURL, storageState: authFile(fix.who), locale: 'he-IL', timezoneId: 'Asia/Jerusalem',
+        })).newPage()],
+      ];
+      for (const [side, reach, open] of sides) {
+        if (!reach) continue;
+        const page = await open();
+        await page.goto(fix.path);
+        await page.waitForLoadState('networkidle').catch(() => undefined);
+        for (const step of reach.steps ?? []) await step(page);
+        await expect(reach.sees(page).first(), `${fix.gap}: missing on the ${side}`).toBeVisible();
+        await page.context().close();
+      }
+    });
+  }
+});
 
 for (const screen of PARITY_SCREENS) {
   test.describe(screen.who, () => {
