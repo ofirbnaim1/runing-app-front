@@ -19,7 +19,7 @@ function useKeyboardOpen(): boolean {
     let tallest = viewport?.height ?? 0;
     let width = viewport?.width ?? 0;
     let wasOpen = false;
-    const sync = () => {
+    const sync = (afterFocusOut = false) => {
       if (viewport) {
         // A rotation or resize starts a new baseline; otherwise remember the tallest (keyboard closed) height.
         if (Math.abs(viewport.width - width) > 1) { width = viewport.width; tallest = viewport.height; }
@@ -29,20 +29,23 @@ function useKeyboardOpen(): boolean {
       const fieldFocused = isKeyboardField(active) && Boolean(active?.isConnected);
       const next = isKeyboardOpen(fieldFocused, viewport ? viewport.height : null, tallest);
       // iOS can leave the page shifted after the keyboard closes: fixed bars sit mid-screen and taps land on
-      // the wrong element. Re-setting the scroll position puts the layout back under the finger.
-      if (viewport && !next && (wasOpen || viewport.offsetTop > 0)) window.scrollTo(window.scrollX, window.scrollY);
+      // the wrong element. Re-setting the scroll position puts the layout back under the finger. Only right after
+      // the keyboard closes: the viewport also resizes while the page scrolls (browser toolbar), and a scrollTo
+      // then stops the momentum and jerks the page.
+      if (viewport && !next && (wasOpen || (afterFocusOut && viewport.offsetTop > 0))) window.scrollTo(window.scrollX, window.scrollY);
       wasOpen = next;
       setOpen(next);
     };
-    const onFocusOut = () => window.setTimeout(sync, 0);
+    const onChange = () => sync();
+    const onFocusOut = () => window.setTimeout(() => sync(true), 0);
     sync();
-    document.addEventListener('focusin', sync);
+    document.addEventListener('focusin', onChange);
     document.addEventListener('focusout', onFocusOut);
-    viewport?.addEventListener('resize', sync);
+    viewport?.addEventListener('resize', onChange);
     return () => {
-      document.removeEventListener('focusin', sync);
+      document.removeEventListener('focusin', onChange);
       document.removeEventListener('focusout', onFocusOut);
-      viewport?.removeEventListener('resize', sync);
+      viewport?.removeEventListener('resize', onChange);
     };
   }, [pathname]);
   return open;
@@ -51,7 +54,7 @@ function useKeyboardOpen(): boolean {
 /**
  * Keeps the dock on the bottom of what the user sees. After the keyboard closes iOS can keep the layout viewport
  * at its keyboard-open height, so a plain `bottom: 0` floats mid-screen; the dock is measured against the visual
- * viewport and moved by the difference whenever the viewport, scroll, focus or page visibility changes.
+ * viewport and moved by a keyboard-sized difference whenever the viewport, focus or page visibility changes.
  */
 function useDockPinned(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
@@ -69,13 +72,16 @@ function useDockPinned(ref: RefObject<HTMLElement | null>) {
       nav.style.transform = shift ? `translate3d(0, ${shift}px, 0)` : '';
     };
     const schedule = () => { if (!frame) frame = window.requestAnimationFrame(pin); };
+    // While the page scrolls the dock is left to the browser; a scroll only re-measures to drop a shift once iOS
+    // has put the layout viewport back.
+    const onScroll = () => { if (shift) schedule(); };
     // The keyboard animates away over ~300ms, and a resumed app settles its viewport late; measure again after both.
     const settle = () => { schedule(); for (const ms of [350, 800, 1600]) window.setTimeout(schedule, ms); };
     const onVisible = () => { if (document.visibilityState === 'visible') settle(); };
     schedule();
     viewport.addEventListener('resize', schedule);
-    viewport.addEventListener('scroll', schedule);
-    window.addEventListener('scroll', schedule, { passive: true });
+    viewport.addEventListener('scroll', onScroll);
+    window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', schedule);
     window.addEventListener('orientationchange', settle);
     window.addEventListener('pageshow', settle);
@@ -87,8 +93,8 @@ function useDockPinned(ref: RefObject<HTMLElement | null>) {
     return () => {
       if (frame) window.cancelAnimationFrame(frame);
       viewport.removeEventListener('resize', schedule);
-      viewport.removeEventListener('scroll', schedule);
-      window.removeEventListener('scroll', schedule);
+      viewport.removeEventListener('scroll', onScroll);
+      window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', schedule);
       window.removeEventListener('orientationchange', settle);
       window.removeEventListener('pageshow', settle);
