@@ -18,7 +18,7 @@ import { availableBoardActions, canSendToGarmin, type BoardMenuAction } from './
 import { cellSummary } from './board-cell';
 import type { BoardChip } from './board-grid';
 import { GarminChipMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
-import { PlanTable, type LensPlanTable } from './BoardFitLens';
+import { ActualTable, PlanTable, type LensPlanTable, type LensTable } from './BoardFitLens';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import { libraryItemType } from './library-search';
 import { typeColor } from './mobile-board';
@@ -35,8 +35,8 @@ export type BoardWorkoutCardProps = {
   athleteName: string;
   pace?: AthletePaceContext;
   today: string;
-  /** The board lens's table for this workout: its parts at the athlete's paces. */
-  planTable: LensPlanTable | null;
+  /** The board lens's table for this workout: its parts at the athlete's paces, or a done run's laps. */
+  planTable: LensTable | null;
   onClose: () => void;
   /** Details, replace, duplicate, back to draft, remove. */
   onAction: (action: Exclude<BoardMenuAction, 'move'>, assignment: AssignedWorkout) => void;
@@ -130,7 +130,8 @@ export function BoardWorkoutCard({
             {summary.mainPace != null ? <span className="g-num t-small text-g-muted">{formatPace(summary.mainPace)}</span> : null}
           </div>
 
-          {planTable && !chip.pending ? (
+          {/* A run already done shows its laps against the target, as the computer's lens does. */}
+          {planTable?.kind === 'actual' ? <ActualTable table={planTable} /> : planTable && !chip.pending ? (
             <section className="flex min-w-0 flex-col gap-2" aria-label={t('Paces of {name}', { name: athleteName })}>
               <span className="t-small font-semibold text-g-text">{t('Paces of {name}', { name: athleteName })}</span>
               <PlanTable table={planTable} cards />
@@ -185,6 +186,7 @@ export function BoardWorkoutCard({
           workoutType={assignment.workoutType ?? ''}
           blocks={blocks}
           pace={pace ?? { anchors: null }}
+          paceName={athleteName}
           saving={saving}
           error={saveError}
           onCancel={() => setEditing(false)}
@@ -349,6 +351,7 @@ export function BoardProposalCard({
           workoutType={run.workoutType ?? ''}
           blocks={blocks}
           pace={pace ?? { anchors: null }}
+          paceName={athleteName}
           onCancel={() => setEditing(false)}
           onSave={save}
         />

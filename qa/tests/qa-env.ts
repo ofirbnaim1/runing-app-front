@@ -18,6 +18,37 @@ export const RUN_UNPLANNED = '990000005'; // Noa, Wednesday evening, no_steps.fi
 // The chat flow writes here, not on a screen with an approved picture (a growing thread would read as a diff).
 export const RUN_FOR_CHAT = '990000003'; // Noa, Tuesday, no_steps.fit vs "EASY · 8K"
 
+// Every screen a user reaches without typing anything (smoke.spec audits each, parity.spec compares phone and desktop).
+export const SCREENS: { who: string; name: string; path: string }[] = [
+  { who: 'noa', name: 'athlete-home', path: '/dashboard' },
+  { who: 'noa', name: 'athlete-workouts', path: '/workouts' },
+  { who: 'noa', name: 'athlete-run-planned', path: `/workout/${RUN_WITH_PLAN}` },
+  { who: 'noa', name: 'athlete-run-unplanned', path: `/workout/${RUN_UNPLANNED}` },
+  { who: 'noa', name: 'athlete-progress', path: '/progress' },
+  { who: 'noa', name: 'athlete-compare', path: '/compare' },
+  { who: 'noa', name: 'athlete-messages', path: '/messages' },
+  { who: 'maya', name: 'athlete-no-garmin-home', path: '/dashboard' },
+  { who: 'maya', name: 'athlete-no-garmin-workouts', path: '/workouts' },
+  { who: 'coach', name: 'coach-board', path: '/planning' },
+  { who: 'coach', name: 'coach-assignments', path: '/planning/assignments' },
+  { who: 'coach', name: 'coach-athlete-view', path: '/planning/athlete-view' },
+  { who: 'coach', name: 'coach-athletes', path: '/planning/athletes' },
+  { who: 'coach', name: 'coach-conversations', path: '/planning/conversations' },
+  { who: 'coach', name: 'coach-proposal', path: '/planning/proposal' },
+  { who: 'coach', name: 'coach-race-calculator', path: '/planning/race-calculator' },
+  { who: 'coach', name: 'coach-race-forecasts', path: '/planning/race-forecasts' },
+  { who: 'coach', name: 'coach-library', path: '/planning/templates' },
+];
+
+// parity.spec also compares screens reached from another one (an athlete picked, the own profile).
+export const PARITY_SCREENS = [
+  ...SCREENS,
+  { who: 'noa', name: 'athlete-me', path: '/me' },
+  { who: 'coach', name: 'coach-me', path: '/me' },
+  { who: 'coach', name: 'coach-athlete-view-noa', path: `/planning/athlete-view?athleteId=${athlete('noa').athleteId}` },
+  { who: 'coach', name: 'coach-health-declarations', path: '/planning/health-declarations' },
+];
+
 // Every test that writes on RUN_FOR_CHAT takes this lock: run side by side, one test's message becomes the
 // thread's last line (the list preview) and an athlete opening the run marks the other test's reply as read.
 const CHAT_LOCK = path.resolve(import.meta.dirname, '../results/.chat.lock');

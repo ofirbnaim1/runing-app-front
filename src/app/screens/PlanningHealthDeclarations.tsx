@@ -345,10 +345,16 @@ export function PlanningHealthDeclarations() {
         title={t('Health declarations')}
         subtitle={subtitle || undefined}
         actions={(
-          <button type="button" className="g-btn g-btn-sm hidden lg:inline-flex" onClick={() => void load()} disabled={state.kind === 'loading'}>
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('Refresh')}
-          </button>
+          <>
+            {/* The phone gets the round button the Athletes screen uses; the computer keeps the labelled one. */}
+            <button type="button" className="g-icon-btn shrink-0 lg:hidden" onClick={() => void load()} disabled={state.kind === 'loading'} aria-label={t('Refresh')} title={t('Refresh')}>
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button type="button" className="g-btn g-btn-sm hidden lg:inline-flex" onClick={() => void load()} disabled={state.kind === 'loading'}>
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('Refresh')}
+            </button>
+          </>
         )}
       />
 

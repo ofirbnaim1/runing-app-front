@@ -94,7 +94,9 @@ test('the side column shows the conversation, the next goal and the week in numb
     assert.match(html, /Tempo 6 km/);
     assert.match(html, /Half marathon/);
     assert.match(html, /32\.0 km/);
-    assert.match(html, /hidden[^"]*lg:flex/);
+    // On every screen: under the content on the phone, a side column on the computer.
+    assert.doesNotMatch(html, /class="hidden/);
+    assert.match(html, /lg:flex/);
   });
 });
 

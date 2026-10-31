@@ -59,3 +59,14 @@ test('a scheduled workout opens the one workout card (lens table + the one edito
   assert.match(card, /<PlanTable table=\{planTable\} cards \/>/);
   assert.match(card, /<AssignEditLayer/);
 });
+
+test('the one editor turns fixed paces into VDOT paces measured on the athlete it edits for', () => {
+  const edit = read('src/app/components/coach-board/AssignFlowEdit.tsx');
+  assert.match(edit, /const canConvert = Boolean\(blocks && pace\.anchors && paceName\) && hasFixedPace\(steps\);/);
+  assert.match(edit, /const next = stepsToBlocks\(result\.steps\);/);
+  assert.match(edit, /data-testid="builder-convert-relative"/);
+  // Every per-athlete layer names the athlete; the flow only when it opened for one athlete.
+  assert.match(read('src/app/components/coach-board/AssignFlowReview.tsx'), /paceName=\{layerAthlete\?\.name\}/);
+  assert.equal(read('src/app/components/coach-board/BoardWorkoutCard.tsx').match(/paceName=\{athleteName\}/g)?.length, 2);
+  assert.match(flow, /paceName=\{fixed \? presetName : undefined\}/);
+});

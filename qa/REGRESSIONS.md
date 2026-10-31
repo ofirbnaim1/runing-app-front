@@ -28,6 +28,7 @@ Add a row here with the test that would have caught it.
 | 2026-10-30 | Garmin payload: name cut, Strides, pace as text, step limits | backend `Golden/GarminPayloadGoldenTests.cs` |
 | 2026-10-23 | Lap pace rounded to 10 m, step ended by the lap button, running after the plan | backend `Golden/GoldenRunsTests.cs` |
 | 2026-10-30 | Athlete's scheduled workout showed "Not Found" in English (HTTP reason phrase as the error) | `client-error-code.test.ts` + `checks.ts` raw HTTP error leak + `fullchain.spec.ts` |
+| 2026-10-31 | Bottom nav moved while scrolling (home-screen app and Safari) | `flows.spec.ts` bottom nav stays put + `fixed-chrome-ui.test.ts` dockShift |
 | 2026-10-30 | Full chain: coach assigns → athlete sees → run → "בוצע" + plan vs actual → coach "לבדיקה" → "נבדק" → athlete sees "נבדק" | `fullchain.spec.ts` |
 | 2026-10-31 | Leaving the Library mid-edit (assign flow, another tab, back) lost the workout | `flows.spec.ts` library draft + `library-draft.test.ts` |
 | 2026-10-31 | Desktop had a separate שיבוץ tab; assigning now starts in the Library (old links redirect) | `flows.spec.ts` old assign link + `e2e.spec.ts` assign from the Library + `assign-flow-render.test.ts` |
@@ -45,3 +46,16 @@ Add a row here with the test that would have caught it.
 | 2026-10-31 | Assign flow: leaving it mid-edit (another tab, then back) opened the Library workout without the coach's change | `flows.spec.ts` left mid-edit |
 | 2026-10-31 | Board: the side panel dragged a Library workout onto a day (or Enter assigned it), and the families tab's "שיבוץ" dropped the picked athletes; now both open the one assign flow at עריכה with the picked athletes and day | `board-select.spec.ts` side panel |
 | 2026-10-31 | "שיבוץ אימון" on the athletes list, the workouts list and the Library opened a separate schedule dialog (other steps, other words, "תזמון"); now each opens the one assign flow and its "חזרה" returns to where it was opened | `assign-entries.spec.ts` athletes + workouts list + Library |
+| 2026-10-31 | Rule: every capability on the phone exists on the computer and the other way round | `parity.spec.ts` (warn per gap, every screen: tabs, menus, peek/board/Library drills incl. an athlete without Garmin, width-hidden columns, hover-only text, a button the other side shows only as text: "סטטוס" was a payments column header on the computer) |
+| 2026-10-31 | Phone board ⋯ had no "התכנית מוכנה"; desktop row menu had no סטטוס / תזמון / שליחת תזכורת (P1, P2, P3, P15) | `parity.spec.ts` parity fixes stay P1/P2/P3/P15 |
+| 2026-10-31 | Phone athletes: no "בחירת כל הספורטאים המוצגים", its own four sorts; desktop sorted only by column headers (P16, P17) | `parity.spec.ts` parity fixes stay P16/P17 + `coachGlass.test.ts` |
+| 2026-10-31 | Health declarations had no Refresh on the phone (P23) | `parity.spec.ts` parity fixes stay P23 |
+| 2026-10-31 | Board: phone had no athlete search, done-run laps table or last-week echo; desktop had no per-day N of M; phone pick dropped other days (P4, P5, P6, P19, P21) | `parity.spec.ts` coach-board / coach-assignments + `coach-board-ui.test.ts` |
+| 2026-10-31 | Phone builder had no athlete VDOT paces or convert-to-VDOT bar (P7) | `parity.spec.ts` coach-assignments drill |
+| 2026-10-31 | Athletes: status notes, VDOT/goal/done/payment facts and the reason's direct action on one side only (P8, P9, P10) | `parity.spec.ts` coach-athletes peek and row-menu drills |
+| 2026-10-31 | Phone athlete view had no week numbers / last chat / next goal cards (P11) | `parity.spec.ts` coach-athlete-view-noa |
+| 2026-10-31 | Desktop Library had no rep-length / group chips; roster filter and RPE label worded differently per side (P12, P18, P27) | `parity.spec.ts` coach-library / coach-athletes + `coach-inbox-ui.test.ts` |
+| 2026-10-31 | Run page lap columns and a failed send to the watch shown on one side only (P13, P14) | `parity.spec.ts` athlete-run-planned / athlete-home |
+| 2026-10-31 | Compare rep paces and goal A/B/C meaning only on hover (P26) | `parity.spec.ts` hover-only check + `workout-comparison-source.test.ts` |
+| 2026-10-31 | System management: "רק את/ה רואה את זה" hidden on the phone (P25) | manual: the owner screen has no QA seed |
+| 2026-10-31 | Phone Groups tab had "קבוצה חדשה" only after the list loaded (desktop: top bar) | `parity.spec.ts` coach-athletes tabs |

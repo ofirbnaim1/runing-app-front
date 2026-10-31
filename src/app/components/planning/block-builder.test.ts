@@ -16,7 +16,7 @@ import {
   withOffset,
   withRestKind,
 } from './block-builder-model.ts';
-import { anchorTarget, blocksToSteps, defaultBlocks, meters, minutes, parseTarget, stepsToBlocks, targetNotes } from './workout-blocks.ts';
+import { anchorTarget, blocksToSteps, defaultBlocks, EASY, garminStepCount, meters, minutes, parseTarget, stepsToBlocks, targetNotes } from './workout-blocks.ts';
 
 test('targets: an anchor keeps its adjustment between anchors; heart rate and efforts round-trip through notes', () => {
   const t5 = withOffset(anchorTarget('T'), 'o-5');
@@ -61,6 +61,20 @@ test('every new block survives saving: steps read back to the same blocks', () =
   }
   const walk = { kind: 'work' as const, reps: 4, length: { kind: 'open' as const }, target: tokenTarget('hr', { kind: 'none' }), rest: withRestKind({ kind: 'none' }, 'walk'), sets: 2, setRest: { kind: 'stand' as const, length: minutes(3) } };
   assert.deepEqual(stepsToBlocks(blocksToSteps([walk])), [walk]);
+});
+
+test('a sequence: X steps of their own repeated in Y sets, saved as one repeat the watch takes', () => {
+  const fresh = newBlock('ladder');
+  assert.equal(fresh.kind === 'ladder' && fresh.rungs.length, 2);
+  assert.ok(fresh.kind === 'ladder' && fresh.rungs.every((rung) => rung.rest.kind === 'none'));
+  const none = { kind: 'none' as const };
+  const rung = (seconds: number, target: typeof EASY) => ({ length: { kind: 'time' as const, seconds }, target, rest: none });
+  for (const sets of [10, 20]) {
+    const sequence = { kind: 'ladder' as const, rungs: [rung(120, anchorTarget('I')), rung(60, EASY), rung(60, anchorTarget('I')), rung(60, anchorTarget('M'))], sets, setRest: none };
+    const steps = blocksToSteps([sequence]);
+    assert.deepEqual(stepsToBlocks(steps), [sequence], `${sets} sets`);
+    assert.equal(garminStepCount(steps), 5, `${sets} sets`);
+  }
 });
 
 test('the summary line reads the block', () => {

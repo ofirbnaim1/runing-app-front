@@ -278,7 +278,7 @@ export function PlanTable({ table, cards = false }: { table: LensPlanTable; card
   return <AssignPartsTable steps={table.steps} sections={sections} compact cards={cards} testIds={{ table: 'fit-lens-plan' }} />;
 }
 
-function ActualTable({ table }: { table: LensActualTable }) {
+export function ActualTable({ table }: { table: LensActualTable }) {
   return (
     <div className="min-w-0 overflow-x-auto">
       <table className="g-lens-table" data-testid="fit-lens-actual">

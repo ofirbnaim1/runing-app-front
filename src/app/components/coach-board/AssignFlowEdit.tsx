@@ -1,10 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ltr, t } from '../../i18n/i18n.ts';
 import type { WorkoutStep, WorkoutTemplateCoachTip } from '../../api/planning-contracts';
 import { BlockBuilder } from '../planning/BlockBuilder';
 import { CoachTipsPreview } from '../planning/CoachTips';
+import { convertFixedPaces, hasFixedPace } from '../planning/convert-relative';
 import { WORKOUT_TYPE_LABELS } from '../planning/library-folders';
-import type { WorkoutBlock } from '../planning/workout-blocks';
+import { stepsToBlocks, type WorkoutBlock } from '../planning/workout-blocks';
 import { normalizeWorkoutType } from '../planning/workout-code';
 import { formatDurationUnits } from '../../utils/formatters';
 import { estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate';
@@ -27,6 +28,8 @@ export type AssignFlowEditProps = {
   /** A Library workout with the same code as the change. */
   duplicateName?: string | null;
   pace: AthletePaceContext;
+  /** Whose paces `pace` is: with a fixed-pace step the editor offers to turn it into VDOT paces measured on them. */
+  paceName?: string;
   /** The coach's notes; left out in a layer that edits one athlete's version. */
   notes?: string;
   onNotesChange?: (notes: string) => void;
@@ -34,11 +37,24 @@ export type AssignFlowEditProps = {
   tips?: ReadonlyArray<WorkoutTemplateCoachTip>;
 };
 
-export function AssignFlowEdit({ scope, code, workoutType, steps, blocks, onBlocksChange, duplicateName, pace, notes, onNotesChange, tips }: AssignFlowEditProps) {
+export function AssignFlowEdit({ scope, code, workoutType, steps, blocks, onBlocksChange, duplicateName, pace, paceName, notes, onNotesChange, tips }: AssignFlowEditProps) {
   const type = normalizeWorkoutType(workoutType);
   const seconds = useMemo(() => estimateWorkoutForAthlete(steps, pace).seconds, [steps, pace]);
   const meta = [type ? t(WORKOUT_TYPE_LABELS[type]) : '', seconds ? t('About {time}', { time: ltr(formatDurationUnits(Math.round(seconds / 60) * 60)) }) : '']
     .filter(Boolean).join(' · ');
+  const [convertNote, setConvertNote] = useState('');
+  const canConvert = Boolean(blocks && pace.anchors && paceName) && hasFixedPace(steps);
+  // Fixed paces become Daniels targets measured on this athlete, so the workout adapts to everyone.
+  const convertToRelative = () => {
+    if (!pace.anchors || !paceName) return;
+    const result = convertFixedPaces(steps, pace.anchors);
+    const next = stepsToBlocks(result.steps);
+    if (!next) return;
+    onBlocksChange(next);
+    setConvertNote(result.left > 0
+      ? t('{converted} converted, {left} too far from any training pace stayed fixed.', { converted: result.converted, left: result.left })
+      : t('{converted} converted. Check the paces for {name}.', { converted: result.converted, name: paceName }));
+  };
   return (
     <div className="g-af-edit" data-testid="assign-flow-edit-step">
       <section className="g-af-edit-head" aria-label={t('Workout structure')}>
@@ -49,6 +65,16 @@ export function AssignFlowEdit({ scope, code, workoutType, steps, blocks, onBloc
         </div>
         <StructureStrip steps={steps} pace={pace} />
       </section>
+      {canConvert ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-g-md border border-partial/40 bg-partial/10 px-3 py-2" data-testid="builder-convert-relative">
+          <span className="g-badge g-badge-partial">{t('Fixed')}</span>
+          <span className="g-small min-w-0 flex-1 text-g-text">{t('Some steps have a fixed pace. A VDOT pace adapts to each athlete.')}</span>
+          <button type="button" className="g-btn g-btn-sm" onClick={convertToRelative}>
+            {t('Convert to VDOT paces (by {name})', { name: paceName ?? '' })}
+          </button>
+        </div>
+      ) : null}
+      {convertNote ? <p className="g-small g-muted m-0" role="status">{convertNote}</p> : null}
       {blocks ? (
         <BlockBuilder blocks={blocks} onChange={onBlocksChange} code={code} duplicateName={duplicateName} />
       ) : (

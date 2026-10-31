@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildRail, filedPlace, narrowRail, repChoices, searchRail } from './library-rail-model.ts';
+import { buildRail, filedPlace, narrowRail, orderGroupRows, repChoices, searchRail } from './library-rail-model.ts';
 import { catalogCell } from './workout-catalog.ts';
 import { formsOfType } from './workout-catalog-forms.ts';
 
@@ -27,4 +27,19 @@ test('search, exact reps and narrowing', () => {
   const only = narrowRail(intervals.groups, { rep: 'd1000' });
   assert.ok(only.every((group) => [...group.saved, ...group.bases].every((row) => row.cls.rep === 'd1000')));
   assert.equal(searchRail(intervals, 'zzzz').length, 0);
+});
+
+test('a group is ordered easiest first: level, then fewer reps, the shorter rep and the shorter workout', () => {
+  const row = (key: string, level: 'beginner' | 'intermediate' | 'advanced' | null, reps: number, rep: string, km: number) => ({ key, level, km, cls: { reps, rep } });
+  const rows = [
+    row('adv', 'advanced', 3, 'd400', 6),
+    row('none', null, 1, 'd400', 4),
+    row('int-6x400', 'intermediate', 6, 'd400', 8),
+    row('int-5x800', 'intermediate', 5, 'd800', 9),
+    row('int-5x400-long', 'intermediate', 5, 'd400', 9),
+    row('int-5x400-short', 'intermediate', 5, 'd400', 7),
+    row('beg', 'beginner', 8, 'd400', 10),
+  ];
+  const order = orderGroupRows(rows, (one) => one.level, (one) => one.km).map((one) => one.key);
+  assert.deepEqual(order, ['beg', 'int-5x400-short', 'int-5x400-long', 'int-5x800', 'int-6x400', 'adv', 'none']);
 });

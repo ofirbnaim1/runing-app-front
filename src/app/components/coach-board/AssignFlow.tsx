@@ -716,6 +716,7 @@ export function AssignFlow({
               onBlocksChange={(blocks: WorkoutBlock[]) => setEdit((current) => ({ ...current, blocks }))}
               duplicateName={duplicateName}
               pace={editPace}
+              paceName={fixed ? presetName : undefined}
               notes={notesText}
               onNotesChange={setNotes}
               tips={workout.template.coachTips}

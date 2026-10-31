@@ -166,7 +166,8 @@ test('/welcome is the signed-out landing page, linked from the Login logo; "/" s
   const routes = read('src/app/routes.tsx');
 
   assert.match(routes, /path: "\/welcome",\s*element: <PublicEntryRoute><Welcome \/><\/PublicEntryRoute>,/);
-  assert.match(routes, /import \{ Welcome \} from "\.\/screens\/Welcome";/);
+  assert.match(routes, /const Welcome = lazyScreen\(screenChunks\.welcome, "Welcome"\);/);
+  assert.match(read('src/app/navigation/routeChunks.ts'), /welcome: \(\) => import\('\.\.\/screens\/Welcome'\),/);
   assert.equal(existsSync(resolve(process.cwd(), 'src/app/screens/Welcome.tsx')), true);
   assert.match(read('src/app/screens/Login.tsx'), /<AuthBrand to="\/welcome"/);
   assert.match(routes, /path: "\/",\s*element: <ProtectedRoute><Home \/><\/ProtectedRoute>,/);

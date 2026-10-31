@@ -63,6 +63,7 @@ test('Board: last week dashed for comparison, several selected cells open the on
   assert.match(board, /useLastWeekShadows\(\{ clubId, weekStart, athleteIds: visibleIds \}\)/);
   assert.match(board, /<LastWeekShadows items=\{weekShadows\.get\(key\)\} \/>/);
   assert.doesNotMatch(board, /board-echo-chip|groupEchoes|useLastWeekEchoes/);
+  assert.doesNotMatch(read('src/app/components/coach-board/MobileWeekBoard.tsx'), /LastWeekEchoChip|board-echo-chip/);
   // E1: Ctrl/⌘ or Shift-click selects, the day header takes the whole day; "שיבוץ ל־N" opens the assign flow with them.
   assert.match(board, /onClick=\{\(event\) => selectCell\(event, key\)\}/);
   assert.match(board, /onClick=\{\(event\) => toggleColumn\(date, event\.ctrlKey \|\| event\.metaKey\)\}/);

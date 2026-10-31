@@ -22,10 +22,13 @@ function SideCard({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** Desktop only: the sticky side column with the conversation, the next goal and the week in numbers. */
+/**
+ * The conversation, the next goal and the week in numbers: a sticky side column on the computer, and on the phone
+ * the same three cards under the tab's content (side by side from sm).
+ */
 export function AthleteSideColumn({ unreadTitle, unreadCount, onOpenConversations, goalText, weekDistanceText, weekTargetText }: SideColumnProps) {
   return (
-    <aside className="hidden min-w-0 flex-col gap-3 lg:sticky lg:top-24 lg:flex lg:self-start" aria-label={t('Athlete summary')} data-testid="athlete-side-column">
+    <aside className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3 lg:sticky lg:top-24 lg:flex lg:flex-col lg:self-start" aria-label={t('Athlete summary')} data-testid="athlete-side-column">
       <SideCard title={t('Latest conversation')}>
         {unreadCount > 0 ? (
           <>

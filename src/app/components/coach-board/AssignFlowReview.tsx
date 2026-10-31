@@ -540,6 +540,7 @@ export function AssignFlowReview({
           workoutType={workoutType}
           blocks={adjustments.get(layer.athleteId) ?? blocks}
           pace={layerAthlete?.pace ?? { anchors: null }}
+          paceName={layerAthlete?.name}
           onCancel={() => setLayer((current) => ({ ...current, open: false }))}
           onSave={(next) => {
             onAdjust(layer.athleteId, JSON.stringify(next) === JSON.stringify(blocks) ? null : next);

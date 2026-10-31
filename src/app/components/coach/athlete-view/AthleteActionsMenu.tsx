@@ -18,6 +18,11 @@ export function buildEditAthletePath(athleteId: string): string {
   return `/planning/athletes?${new URLSearchParams({ edit: athleteId }).toString()}`;
 }
 
+/** Where the athletes list opens the status sheet (break, injury, weekly target unit) for one athlete. */
+export function buildAthleteStatusPath(athleteId: string): string {
+  return `/planning/athletes?${new URLSearchParams({ status: athleteId }).toString()}`;
+}
+
 type Props = {
   athlete: Athlete;
   clubId: string;
@@ -107,6 +112,9 @@ export function AthleteActionsMenu({ athlete, clubId, coachEmail, hasGarmin, onD
         <DropdownMenuContent align="start" dir="rtl" sideOffset={6} className="z-[60] min-w-48" data-testid="athlete-actions-menu">
           <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => navigate(buildEditAthletePath(athlete.athleteId))}>
             {t('Edit')}
+          </DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => navigate(buildAthleteStatusPath(athlete.athleteId))} data-testid="athlete-status-link">
+            {t('Status')}
           </DropdownMenuItem>
           {canReset ? (
             <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => void requestReset()}>

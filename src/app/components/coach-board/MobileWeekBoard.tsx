@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties, type TouchEvent } from 'react';
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from 'react';
 import { Check, ChevronLeft, ChevronRight, Flag, Plus, Star } from 'lucide-react';
 import type { AssignedWorkout, WorkoutStep } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
@@ -41,6 +41,10 @@ export type MobileWeekBoardProps = Omit<DayFirstViewProps, 'openChipId' | 'onOpe
   weekBand: { label: string; onStep: (step: -1 | 1) => void; onThisWeek?: () => void };
   /** Last week's key/Library sessions by cell key, shown dashed in the focused day for comparison. */
   lastWeek?: ReadonlyMap<string, WeekShadow[]>;
+  /** The athlete search field (the same one the computer's header has). */
+  search?: ReactNode;
+  /** The days with picked cells: the selection stays while the coach moves between days, like the computer's. */
+  pickedDates?: ReadonlySet<string>;
 };
 
 type SheetState = { kind: 'athlete'; athleteId: string } | null;
@@ -99,10 +103,12 @@ export function MobileWeekBoard({
   onTogglePick,
   onPickAll,
   pickBar,
+  pickedDates,
   paceOf,
   onStepWeek,
   onOpenWorkout,
   lastWeek,
+  search,
 }: MobileWeekBoardProps) {
   const days = useMemo(() => weekDays(weekStart), [weekStart]);
   const focusIndex = Math.max(0, days.indexOf(selectedDate));
@@ -159,6 +165,7 @@ export function MobileWeekBoard({
         </div>
         {moreMenu ? <div className="g-seg-cell g-seg-more">{moreMenu}</div> : null}
       </div>
+      {search}
       {athleteChip ? <div className="flex min-w-0">{athleteChip}</div> : null}
 
       {rows.length === 0 ? (
@@ -188,11 +195,12 @@ export function MobileWeekBoard({
                 const info = describeBoardDay(date);
                 const focused = index === focusIndex;
                 const fill = dayFill(scheduledOn(date), rows.length);
+                const hasPicks = pickedDates?.has(date) ?? false;
                 return (
                   <div role="columnheader" key={date} aria-selected={focused} className="min-w-0">
                     <button
                       type="button"
-                      className={cn('g-mboard-day flex h-full w-full min-w-0 flex-col items-center justify-end gap-0.5 px-0.5 pb-1.5 pt-2', focused && 'is-focused')}
+                      className={cn('g-mboard-day relative flex h-full w-full min-w-0 flex-col items-center justify-end gap-0.5 px-0.5 pb-1.5 pt-2', focused && 'is-focused')}
                       aria-label={focused
                         ? t('{day}: pick every free athlete', { day: formatDayLabel(date) })
                         : t('Show {day}', { day: formatDayLabel(date) })}
@@ -205,6 +213,7 @@ export function MobileWeekBoard({
                       </span>
                       <span className={cn('g-num leading-none', focused ? 'text-base font-bold text-g-text' : 't-small text-g-text-2', date === today && 'text-g-accent')}>{info?.day}</span>
                       <span className="g-mboard-fill" aria-hidden="true"><span style={{ inlineSize: `${Math.round(fill * 100)}%` }} /></span>
+                      {hasPicks ? <span className="absolute end-1 top-1 h-1.5 w-1.5 rounded-full bg-g-accent" data-testid="mboard-day-picked" aria-hidden="true" /> : null}
                     </button>
                   </div>
                 );
@@ -286,7 +295,7 @@ export function MobileWeekBoard({
 
       {/* Sticky above the bottom navigation: the one accent button of the screen. */}
       {/* Suggestions and Garmin send are plain buttons under the board; only the pick bar floats, while athletes are picked. */}
-      {picked.size > 0 ? (
+      {picked.size > 0 || (pickedDates?.size ?? 0) > 0 ? (
         <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 flex justify-center" data-testid="day-first-pickbar">{pickBar}</div>
       ) : (
         <div className="flex justify-center" data-testid="day-first-footer">{footer}</div>

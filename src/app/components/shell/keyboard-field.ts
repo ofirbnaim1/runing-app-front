@@ -31,9 +31,11 @@ export function isKeyboardOpen(fieldFocused: boolean, viewportHeight: number | n
  * 0 while pinch-zoomed (the dock then stays where the browser puts it) or when it is already in place.
  * The dock only ever moves down: on returning to the app iOS briefly reports a short visual viewport (keyboard or
  * app-switcher height) without a later resize, and lifting the dock to it left the tab bar stuck mid-screen.
+ * Only a keyboard-sized gap is corrected: smaller ones are the browser's own toolbar and home-indicator changes while
+ * the page scrolls, which `bottom: 0` already follows; nudging the dock for them made it jump on every scroll.
  */
 export function dockShift(navBottom: number, currentShift: number, viewportBottom: number, scale = 1): number {
   if (scale > 1.01) return 0;
   const shift = Math.round(viewportBottom - (navBottom - currentShift));
-  return shift <= 1 ? 0 : shift;
+  return shift > KEYBOARD_MIN_PX ? shift : 0;
 }

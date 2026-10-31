@@ -51,6 +51,25 @@ export function compareByReps(a: Pick<WorkoutClass, 'reps' | 'rep' | 'mainKm'>, 
   return a.reps - b.reps || repOrder(a.rep) - repOrder(b.rep) || a.mainKm - b.mainKm;
 }
 
+/** A recovery in seconds for ordering: a jog distance (`d200`) at about 6:00/km, a time (`t90`, `w60`, `s60`) as it is. */
+const LEVEL_RANK = { beginner: 0, intermediate: 1, advanced: 2 } as const;
+
+export type RowLevel = keyof typeof LEVEL_RANK | null | undefined;
+
+/**
+ * A group's saved workouts and catalog shapes as one list, easiest on top: level (beginner first, none last), then
+ * fewer repetitions, the shorter rep and the shorter workout (total estimated distance).
+ */
+export function orderGroupRows<R extends { cls: Pick<WorkoutClass, 'reps' | 'rep'> }>(
+  rows: ReadonlyArray<R>,
+  levelOf: (row: R) => RowLevel,
+  kmOf: (row: R) => number,
+): R[] {
+  const rank = (row: R) => { const level = levelOf(row); return level ? LEVEL_RANK[level] : 3; };
+  return [...rows].sort((a, b) => rank(a) - rank(b) || a.cls.reps - b.cls.reps || repOrder(a.cls.rep) - repOrder(b.cls.rep)
+    || kmOf(a) - kmOf(b));
+}
+
 /** Every type with its groups; a type with nothing saved and no catalog shape is left out. */
 export function buildRail<T extends RailTemplate>(
   templates: ReadonlyArray<T>,

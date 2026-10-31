@@ -18,6 +18,8 @@ export type AssignEditLayerProps = {
   workoutType: string;
   blocks: WorkoutBlock[];
   pace: AthletePaceContext;
+  /** Whose paces they are (the fixed-pace convert bar names them). */
+  paceName?: string;
   /** The save is on its way (a workout on the board): שמירה waits. */
   saving?: boolean;
   /** Why the last save failed, shown above the buttons. */
@@ -26,7 +28,7 @@ export type AssignEditLayerProps = {
   onSave: (blocks: WorkoutBlock[]) => void;
 };
 
-export function AssignEditLayer({ open, scope, note, workoutType, blocks, pace, saving = false, error, onCancel, onSave }: AssignEditLayerProps) {
+export function AssignEditLayer({ open, scope, note, workoutType, blocks, pace, paceName, saving = false, error, onCancel, onSave }: AssignEditLayerProps) {
   const [draft, setDraft] = useState(blocks);
   const [confirm, setConfirm] = useState(false);
   // Each opening starts from the blocks given; closing keeps the draft so the sheet leaves as it was.
@@ -71,6 +73,7 @@ export function AssignEditLayer({ open, scope, note, workoutType, blocks, pace, 
           blocks={draft}
           onBlocksChange={setDraft}
           pace={pace}
+          paceName={paceName}
         />
       </BottomSheet>
       <BottomSheet

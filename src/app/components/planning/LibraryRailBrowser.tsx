@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject, type React
 import { ChevronRight, Plus, Search } from 'lucide-react';
 import type { WorkoutStep, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n';
-import { buildRail, narrowRail, repChoices, searchRail, type BaseRow, type RailGroup, type RailRow, type RailType } from './library-rail-model';
+import { buildRail, narrowRail, orderGroupRows, repChoices, searchRail, type BaseRow, type RailGroup, type RailRow, type RailType } from './library-rail-model';
 import { blocksToSteps, defaultBlocks, stepsToBlocks } from './workout-blocks';
 import type { OfferedWorkoutType } from './workout-code';
-import type { AthletePaceContext } from '../coach-board/athlete-estimate';
+import { estimateWorkoutForAthlete, type AthletePaceContext } from '../coach-board/athlete-estimate';
 import { levelLabel, workoutLevel, type ProposalLevel } from '../coach-board/week-proposal';
 
 // The library as a type rail (approved sketch, 2026-10-27), the one way to choose a workout: the Library screen and
@@ -135,6 +135,16 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
       .map((group) => ({ ...group, saved: group.saved.filter(keep), bases: group.bases.filter(keep) }))
       .filter((group) => group.saved.length + group.bases.length > 0);
   }, [railType, query, pick, activeLevel, levels]);
+  // Each row's whole workout in km, for the order (the club's reference pace sizes the timed parts).
+  const kms = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const group of railType?.groups ?? []) {
+      for (const row of [...group.saved, ...group.bases]) map.set(row.key, estimateWorkoutForAthlete(rowSteps(row), pace).meters ?? 0);
+    }
+    return map;
+  }, [railType, pace]);
+  const ordered = (group: RailGroup<WorkoutTemplate>) => orderGroupRows<RailRow<WorkoutTemplate>>(
+    [...group.saved, ...group.bases], (row) => levels.get(row.key), (row) => kms.get(row.key) ?? 0);
   const startNew = () => onPick(blankSource(railType));
   if (newRef) newRef.current = startNew;
 
@@ -166,14 +176,12 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
 
   const rowButton = (row: RailRow<WorkoutTemplate>) => {
     const active = pickedKey === row.key;
-    const rowLevel = levels.get(row.key);
     return (
       <li key={row.key}>
         <button type="button" className="g-rl-row" aria-current={active || undefined} onClick={() => onPick(sourceOfRow(row))} data-testid="lr-row">
           <span className="g-rl-row-code" dir="ltr">{row.kind === 'saved' ? row.code : row.cell.code}</span>
-          {rowLevel || row.kind === 'base' ? (
+          {row.kind === 'base' ? (
             <span className="g-rl-row-sub">
-              {rowLevel ? <span className="g-rl-level" data-level={rowLevel} data-testid="lr-level">{levelLabel(rowLevel)}</span> : null}
               {row.kind === 'base' ? <span>{t('Build from {title}', { title: row.title })}</span> : null}
             </span>
           ) : null}
@@ -181,6 +189,15 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
       </li>
     );
   };
+
+  // The ordered rows cut where the level changes: one heading per level.
+  const levelRuns = (rows: RailRow<WorkoutTemplate>[]) => rows.reduce<Array<{ level: ProposalLevel | null; rows: RailRow<WorkoutTemplate>[] }>>((runs, row) => {
+    const rowLevel = levels.get(row.key) ?? null;
+    const last = runs[runs.length - 1];
+    if (last && last.level === rowLevel) last.rows.push(row);
+    else runs.push({ level: rowLevel, rows: [row] });
+    return runs;
+  }, []);
 
   const groupList = (list: RailGroup<WorkoutTemplate>[]) => (
     <div className="g-rl-groups">
@@ -190,10 +207,16 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
             <span>{group.label}</span>
             {group.saved.length ? <span className="g-rl-type-count g-num">{t('{count} saved', { count: group.saved.length })}</span> : null}
           </header>
-          <ul className="g-rl-rows">
-            {group.saved.map(rowButton)}
-            {group.bases.map(rowButton)}
-          </ul>
+          {levelRuns(ordered(group)).map((run) => (
+            <div key={run.level ?? 'none'} className="g-rl-level-run">
+              {run.level ? (
+                <div className="g-rl-level-head" data-level={run.level} data-testid="lr-level-head">
+                  <span>{levelLabel(run.level)}</span><span className="g-num">{run.rows.length}</span>
+                </div>
+              ) : null}
+              <ul className="g-rl-rows">{run.rows.map(rowButton)}</ul>
+            </div>
+          ))}
         </section>
       ))}
       {railType?.old.length && !query.trim() && !pick.rep && !pick.group ? (
@@ -245,6 +268,13 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
     </div>
   ) : null;
 
+  // Rep length (intervals) or group (the other types): the same chips on the phone and in the computer's list.
+  const chipRow = chips.length > 1 ? (
+    <div className="g-rl-chips" role="group" aria-label={railType?.type === 'intervals' ? t('Distance or time') : t('Group')} data-testid="lr-chips">
+      {chips.map((chip) => <button key={chip.id} type="button" className="g-lf-chip" aria-pressed={chip.on} onClick={chip.set}>{chip.label}</button>)}
+    </div>
+  ) : null;
+
   if (phone) {
     return (
       <div className="g-rl g-rl-phone" data-folded={railFolded || undefined}>
@@ -255,11 +285,7 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
         <div className="g-rl-phone-main">
           {actions}
           {outerQuery === undefined ? searchBox : null}
-          {chips.length > 1 ? (
-            <div className="g-rl-chips" role="group" aria-label={railType?.type === 'intervals' ? t('Distance or time') : t('Group')}>
-              {chips.map((chip) => <button key={chip.id} type="button" className="g-lf-chip" aria-pressed={chip.on} onClick={chip.set}>{chip.label}</button>)}
-            </div>
-          ) : null}
+          {chipRow}
           {levelChips}
           {groupList(groups)}
         </div>
@@ -273,6 +299,7 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
       <section className="g-rl-col g-rl-col-list" aria-label={railType?.label}>
         {actions}
         {searchBox}
+        {chipRow}
         {levelChips}
         {groupList(groups)}
       </section>

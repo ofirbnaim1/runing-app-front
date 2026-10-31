@@ -98,7 +98,7 @@ export function GoalsManageSheet({ open, onOpenChange, reloadKey = 0, onEdit, on
 
 function GoalManageRow({ item, busy, onOpen }: { item: GoalItemDto; busy: boolean; onOpen: () => void }) {
   const priority = normalizeGoalPriority(item.priority);
-  const facts = describeGoalFacts(item).join(' · ');
+  const facts = [goalPriorityHint(priority), ...describeGoalFacts(item)].join(' · ');
   const content = (
     <>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
