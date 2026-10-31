@@ -142,6 +142,9 @@ export function BottomSheet({
   }
 
   return (
+    // handleOnly: only the handle drags the sheet closed. Without it vaul captured the pointer on every tap
+    // inside the sheet and a quick downward flick at the top of the body (chips, calendar, a row header)
+    // threw the person out mid-form (2026-10-31 owner bug on the Add-goal sheet).
     <Drawer.Root open={open} onOpenChange={onOpenChange} dismissible={dismissible} handleOnly>
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-[80] bg-black/60" />
@@ -156,7 +159,8 @@ export function BottomSheet({
             className,
           )}
         >
-          <div aria-hidden="true" className="g-sheet-handle" />
+          {/* preventCycle: a tap on the handle does nothing (vaul would close a non-dismissible sheet). */}
+          <Drawer.Handle aria-hidden="true" preventCycle className="g-sheet-handle" />
           {body}
         </Drawer.Content>
       </Drawer.Portal>
