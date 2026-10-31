@@ -64,9 +64,7 @@ import { LibraryOrganizeSheet } from '../components/planning/LibraryOrganizeShee
 import { planLibraryOrganize, type OrganizeRow } from '../components/planning/library-organize';
 import { assignPathFromLibrary, findPreselectedAthlete, readAssignAthleteId, readAssignDate, readLibraryAction, wantsNewLibraryWorkout } from '../components/planning/assign-athlete-link';
 import { EMPTY_SELECTION, FamilyBrowser, type BrowserSelection } from '../components/planning/FamilyBrowser';
-import { LibraryRailBrowser, type RailDraft } from '../components/planning/LibraryRailBrowser';
-import { describeWorkout } from '../components/planning/workout-description';
-import { stepsToBlocks } from '../components/planning/workout-blocks';
+import { LibraryRailBrowser } from '../components/planning/LibraryRailBrowser';
 import { useIsDesktopShell } from '../components/shell/ShellSlots';
 import { formatDayLabel } from '../components/planning/schedule-weeks';
 import { readLibraryDraft, writeLibraryDraft } from '../components/planning/library-draft';
@@ -301,23 +299,6 @@ export function PlanningTemplates() {
     setFormOpen(true);
   };
 
-  // "Edit" on a changed rail workout: the builder opens with it, saved only when the coach saves it.
-  const openEditDraft = (draft: RailDraft) => {
-    setEditing(null);
-    createRequestIdRef.current = createClientId();
-    setForm({
-      ...emptyBuilderValue(),
-      name: draft.code,
-      code: draft.code,
-      workoutType: draft.workoutType,
-      notes: draft.notes,
-      description: describeWorkout(draft.workoutType, stepsToBlocks(draft.steps)),
-      steps: toPlanSteps(draft.steps),
-    });
-    setFormError('');
-    setFormOpen(true);
-  };
-
   const openEdit = (template: WorkoutTemplate) => {
     setEditing(template);
     setForm(builderValueFromTemplate(template));
@@ -435,32 +416,6 @@ export function PlanningTemplates() {
       return (await createWorkoutTemplateFolder({ clubId, coachEmail, name })).folderId;
     } catch {
       return '';
-    }
-  };
-
-  // The rail's own saves: a changed library workout (or a new one on "Assign") saved under its code, in its type's folder.
-  const saveRailDraft = async (draft: RailDraft, templateId: string | null): Promise<WorkoutTemplate | null> => {
-    setError('');
-    try {
-      const payload = {
-        clubId,
-        coachEmail,
-        name: draft.code,
-        code: draft.code,
-        notes: draft.notes,
-        description: describeWorkout(draft.workoutType, stepsToBlocks(draft.steps)),
-        workoutType: draft.workoutType,
-        folderId: await typeFolderIdFor(draft.workoutType),
-        steps: toPlanSteps(draft.steps),
-      };
-      const saved = templateId
-        ? await updateWorkoutTemplate(templateId, payload)
-        : await createWorkoutTemplate({ ...payload, clientRequestId: createClientId() });
-      await Promise.all([loadTemplates(), loadFolders()]);
-      return saved;
-    } catch (err) {
-      setError(t('Could not create the workout: {message}', { message: toApiError(err).message }));
-      return null;
     }
   };
 
@@ -848,12 +803,10 @@ export function PlanningTemplates() {
             pace={familyReference}
             query={phone ? railQuery : undefined}
             newRef={railNewRef}
-            onSave={saveRailDraft}
-            onAssign={(template) => navigate(assignPathFromLibrary(location.search, { templateId: template.templateId }))}
-            onAssignCell={(cellKey) => navigate(assignPathFromLibrary(location.search, { cellKey }))}
-            draftOwner={coachEmail}
+            onPick={(source) => navigate(assignPathFromLibrary(location.search, source.template
+              ? { templateId: source.template.templateId }
+              : source.base ? { cellKey: source.base.cell.key } : { newType: source.type }))}
             onEdit={openEdit}
-            onEditDraft={openEditDraft}
           />
         )
       ) : view === 'families' ? (

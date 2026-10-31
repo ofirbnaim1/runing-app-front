@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { readLibraryDraft, writeLibraryDraft } from './library-draft.ts';
-import { ASSIGN_PATH, LIBRARY_PATH, assignPathFromLibrary, buildAssignWorkoutPath } from './assign-athlete-link.ts';
+import { ASSIGN_PATH, assignPathFromLibrary, buildAssignWorkoutPath } from './assign-athlete-link.ts';
 
 const g = globalThis as unknown as { window?: unknown };
 
@@ -46,9 +46,9 @@ test('a Library draft without storage or a coach is a no-op', () => {
   });
 });
 
-test('the board "+" opens the Library for that athlete and day; "Assign" carries them on to the flow', () => {
-  assert.equal(buildAssignWorkoutPath('a2', '2026-10-27', '2026-10-25'), `${LIBRARY_PATH}?athleteId=a2&date=2026-10-27&week=2026-10-25`);
-  assert.equal(buildAssignWorkoutPath(null, null, '2026-10-25'), `${LIBRARY_PATH}?week=2026-10-25`);
+test('the board "+" opens the assign flow at "בחירה" for that athlete and day; a Library row carries them on too', () => {
+  assert.equal(buildAssignWorkoutPath('a2', '2026-10-27', '2026-10-25'), `${ASSIGN_PATH}?athleteId=a2&date=2026-10-27&week=2026-10-25`);
+  assert.equal(buildAssignWorkoutPath(null, null, '2026-10-25'), `${ASSIGN_PATH}?week=2026-10-25`);
   const flow = assignPathFromLibrary('?athleteId=a2&date=2026-10-27&week=2026-10-25', { templateId: 't1' });
   assert.ok(flow.startsWith(`${ASSIGN_PATH}?`));
   const params = new URLSearchParams(flow.split('?')[1]);
@@ -56,19 +56,16 @@ test('the board "+" opens the Library for that athlete and day; "Assign" carries
   assert.equal(params.get('athleteId'), 'a2');
   assert.equal(params.get('date'), '2026-10-27');
   assert.equal(params.get('week'), '2026-10-25');
+  assert.equal(params.get('from'), 'library');
   // A day without an athlete is not a board cell.
   assert.equal(new URLSearchParams(assignPathFromLibrary('?date=2026-10-27', { cellKey: 'k' }).split('?')[1]).get('date'), null);
 });
 
-test('leaving a workout mid-edit keeps it: the rail and the full editor reopen it with the changes', () => {
+test('the full editor keeps a workout left mid-edit; the rail only picks and the flow "עריכה" step edits', () => {
   const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
   const rail = read('src/app/components/planning/LibraryRailBrowser.tsx');
-  assert.match(rail, /const restore = useRef\(readLibraryDraft\(draftOwner\)\.rail \?\? null\)/);
-  assert.match(rail, /if \(draft\.blocks\) setBlocks\(draft\.blocks\)/);
-  assert.match(rail, /blocks: changed \? blocks : null/);
-  // "Assign" saves first (only Assign saves a changed rail workout), then keeps the saved one open.
-  assert.match(rail, /const saved = await save\(\);\s*if \(!saved\) return;\s*writeLibraryDraft\(draftOwner, \{ rail: \{ key: `t:\$\{saved\.templateId\}`/);
+  assert.doesNotMatch(rail, /readLibraryDraft|writeLibraryDraft/);
   const library = read('src/app/screens/PlanningTemplates.tsx');
-  assert.match(library, /draftOwner=\{coachEmail\}/);
   assert.match(library, /editor: formOpen \? \{ templateId: editing\?\.templateId \?\? null, form \} : null/);
+  assert.match(library, /assignPathFromLibrary\(/);
 });

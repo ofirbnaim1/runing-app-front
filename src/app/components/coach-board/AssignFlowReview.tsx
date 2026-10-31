@@ -1,18 +1,11 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import { AlertTriangle, ChevronDown, ChevronLeft, Loader2, Minus, Pencil, Plus, Replace, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, Loader2, Minus, Pencil, Plus, RotateCcw, X } from 'lucide-react';
 import { ltr, t, tn } from '../../i18n/i18n.ts';
 import type { WorkoutStep, WorkoutTemplate } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
-import { CoachTipsPreview } from '../planning/CoachTips';
-import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
-import { liveWorkoutCode } from '../planning/workout-code';
-import { stepsToBlocks } from '../planning/workout-blocks';
-import { describeWorkout } from '../planning/workout-description';
 import { compactExtent } from '../planning/structure-motif';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { estimateLeaf, estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate';
-import { libraryItemType } from './library-search';
-import { WorkoutTypeTag } from './LibraryRecipeCard';
 import {
   applyAdjustment,
   assignParts,
@@ -41,8 +34,9 @@ import {
   withSets,
 } from './assign-flow';
 
-// Assign flow, step 2: one row per athlete with the athlete's own paces for each part. Everyone starts
-// checked; ✎ opens the athlete's own version in place (the Library workout does not change).
+// Assign flow, step 3 "ספורטאים": one row per athlete with the athlete's own paces for each part. Everyone starts
+// checked; ✎ opens the athlete's own version in place (the Library workout does not change). The workout itself, its
+// notes and tips sit in step 2 "עריכה".
 
 export type ReviewAthlete = {
   athleteId: string;
@@ -64,13 +58,11 @@ export type AssignFlowReviewProps = {
   onCheckedChange: (next: Set<string>) => void;
   adjustments: ReadonlyMap<string, AdjustmentFields>;
   onAdjust: (athleteId: string, fields: AdjustmentFields | null) => void;
-  onReplaceWorkout: () => void;
-  /** The coach's notes for this assign; they start from the Library workout's notes. */
-  notes: string;
-  onNotesChange: (notes: string) => void;
   onContinue: () => void;
-  /** A board day's "+": the button saves for that athlete and day instead of going on to the date step. */
+  /** The flow's next step ("המשך לתאריך · N"), or "שיבוץ ל…" when a board day's "+" already chose the day. */
   continueLabel?: string;
+  /** "חזרה": the step before, or out of the flow. */
+  onBack?: () => void;
   busy?: boolean;
 };
 
@@ -660,22 +652,11 @@ export function AssignPartsTable({
 // ---- the table ----
 
 export function AssignFlowReview({
-  template, athletes, groups, checked, onCheckedChange, adjustments, onAdjust, onReplaceWorkout, notes, onNotesChange, onContinue, continueLabel, busy = false,
+  template, athletes, groups, checked, onCheckedChange, adjustments, onAdjust, onContinue, continueLabel, onBack, busy = false,
 }: AssignFlowReviewProps) {
   const [editing, setEditing] = useState('');
-  const [tipsOpen, setTipsOpen] = useState(true);
-  const tips = (template.coachTips ?? []).filter((tip) => tip.title.trim() || tip.body.trim());
   const shape = useMemo(() => editableShape(template.steps), [template.steps]);
   const recipe = useMemo(() => recipeCard(template.steps), [template.steps]);
-  const stages = useMemo(() => isStageSequence(mainSets(template.steps)), [template.steps]);
-  const code = liveWorkoutCode({ code: template.code, workoutType: template.workoutType, steps: template.steps, name: template.name });
-  // The coach sees what the athlete will read and writes their notes before assigning; an empty description falls back to the builder's suggestion.
-  const description = useMemo(() => {
-    const own = (template.description ?? '').trim();
-    if (own) return own;
-    const blocks = stepsToBlocks(template.steps);
-    return blocks ? describeWorkout(template.workoutType, blocks) : '';
-  }, [template.description, template.steps, template.workoutType]);
   const sections = useMemo(() => {
     const seen = new Set<string>();
     const byId = new Map(athletes.map((athlete) => [athlete.athleteId, athlete]));
@@ -759,70 +740,6 @@ export function AssignFlowReview({
 
   return (
     <div className="g-af-review" data-testid="assign-flow-review">
-      {/* One compact band: the workout as a strip of its parts, so the athletes table keeps the screen; description, notes and tips show by default. */}
-      <section className="g-af-review-head">
-        <div className="g-af-head-top">
-          <h2 className="g-af-workout-name">{template.name}</h2>
-          <WorkoutTypeTag workoutType={libraryItemType(template)} />
-          <WorkoutCodeChip code={code} />
-          <div className="g-af-head-actions">
-            {tips.length ? (
-              <button type="button" className={cn('g-btn g-btn-sm', tipsOpen && 'is-on')} aria-expanded={tipsOpen} onClick={() => setTipsOpen((open) => !open)} data-testid="assign-flow-tips-toggle">
-                {tips.some((tip) => tip.warn) ? <span className="g-af-tip-dot is-warn" aria-hidden="true" /> : null}
-                {t('Professional tips')} <span className="g-muted">{tips.length}</span>
-                <ChevronDown size={14} className={cn('transition-transform', tipsOpen && 'rotate-180')} />
-              </button>
-            ) : null}
-            <button type="button" className="g-btn g-btn-sm" onClick={onReplaceWorkout}><Replace size={14} />{t('Change workout')}</button>
-          </div>
-        </div>
-        <ol className="g-af-strip" aria-label={t('Workout parts')}>
-          {recipe.warmup ? <li className="g-af-seg"><span>{t('Warm-up')}</span><b>{recipe.warmup}</b></li> : null}
-          {recipe.strides.length ? <li className="g-af-seg"><span>{t('Strides')}</span><b>{stridesLine(recipe.strides)}</b></li> : null}
-          {recipe.mains.map((block, index) => (
-            <Fragment key={index}>
-              <li className="g-af-seg is-main">
-                <span>{recipe.mains.length > 1 ? t(stages ? 'Main part · stage {n}' : 'Main part · set {n}', { n: index + 1 }) : t('Main part')}</span>
-                <b>
-                  {block.repeats ? `${block.repeats} × ` : ''}{block.extent}
-                  {block.anchor ? <> {t('pace {anchor}', { anchor: block.anchor })}</> : null}
-                  {block.rest ? <span className="g-af-rest"> · {t('rest {value}', { value: block.rest })}</span> : null}
-                </b>
-              </li>
-              {block.after ? <li className="g-af-seg"><span>{t('Rest between sets')}</span><b>{block.after}</b></li> : null}
-            </Fragment>
-          ))}
-          {recipe.cooldown ? <li className="g-af-seg"><span>{t('Cool-down')}</span><b>{recipe.cooldown}</b></li> : null}
-        </ol>
-        <dl className="g-af-notes" data-testid="assign-flow-notes">
-          {description ? <div><dt>{t('About this workout')}</dt><dd>{description}</dd></div> : null}
-          <div>
-            <dt><label htmlFor="assign-flow-notes-input">{t('Coach notes')}</label></dt>
-            <dd>
-              <textarea
-                id="assign-flow-notes-input"
-                className="g-input g-af-notes-input"
-                rows={2}
-                value={notes}
-                onChange={(event) => onNotesChange(event.target.value)}
-                placeholder={t('Instructions for running it.')}
-                data-testid="assign-flow-notes-input"
-              />
-            </dd>
-          </div>
-        </dl>
-        {tipsOpen ? (
-          <ul className="g-af-tips" data-testid="assign-flow-tips">
-            {tips.map((tip, index) => (
-              <li key={index}>
-                <span className={cn('g-af-tip-dot', tip.warn && 'is-warn')} aria-hidden="true" />
-                <span>{tip.title ? <b>{tip.title}</b> : null}{tip.title && tip.body ? ' · ' : null}{tip.body ? <span className="g-muted">{tip.body}</span> : null}</span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </section>
-
       <div className="g-af-quick">
         <span className="g-af-quick-label">{t('Quick pick')}</span>
         {groups.filter((group) => (group.memberAthleteIds ?? []).some((id) => allIds.includes(id))).map((group) => {
@@ -848,6 +765,7 @@ export function AssignFlowReview({
       />
 
       <div className="g-af-footer">
+        {onBack ? <button type="button" className="g-btn" onClick={onBack} data-testid="assign-flow-back">{t('Back')}</button> : null}
         <span className="g-small g-muted" data-testid="assign-flow-review-status">
           {tn(checked.size, '{count} checked', '{count} checked')}
           {adjustedCount ? ` · ${tn(adjustedCount, '{count} adjusted', '{count} adjusted')}` : ''}
@@ -855,7 +773,7 @@ export function AssignFlowReview({
             ? ` · ${unchecked.map((athlete) => t('{name} not checked ({done}/{planned} quality)', { name: athlete.name, done: athlete.quality.done, planned: athlete.quality.planned })).join(' · ')}`
             : unchecked.length > 2 ? ` · ${tn(unchecked.length, '{count} not checked', '{count} not checked')}` : ''}
         </span>
-        <button type="button" className="g-btn g-btn-accent" disabled={checked.size === 0 || busy} onClick={onContinue} data-testid="assign-flow-continue-date">
+        <button type="button" className="g-btn g-btn-accent" disabled={busy} onClick={onContinue} data-testid="assign-flow-continue-date">
           {busy ? <Loader2 size={14} className="animate-spin" /> : null}
           {continueLabel ?? `${t('Continue to the day')} · ${checked.size}`} {continueLabel ? null : <ChevronLeft size={16} />}
         </button>

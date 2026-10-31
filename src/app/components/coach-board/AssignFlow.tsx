@@ -1,23 +1,29 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronLeft, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Check, ChevronLeft, Loader2, X } from 'lucide-react';
 import { t, tn } from '../../i18n/i18n.ts';
 import { applyWeekAutofill, assignWorkoutTemplate, cancelAssignment, sendGarminPending } from '../../api/coach';
 import { toApiError } from '../../api/client';
-import type { AssignedWorkout, AssignmentAthleteAdjustment, WorkoutTemplate } from '../../api/planning-contracts';
+import type { AssignedWorkout, AssignmentAthleteAdjustment, WorkoutStep, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import type { CalendarEvent } from '../../api/range-events-contracts';
 import type { AutofillSuggestion } from './week-autofill';
 import { cn } from '../ui/utils';
+import { BottomSheet } from '../ui/bottom-sheet';
 import { useIsDesktopShell } from '../shell/ShellSlots';
 import { formatDayLabel } from '../planning/schedule-weeks';
 import { toPlanSteps } from '../planning/workout-builder-state';
-import { liveWorkoutCode } from '../planning/workout-code';
+import { liveWorkoutCode, normalizeWorkoutType } from '../planning/workout-code';
+import { WORKOUT_TYPE_LABELS } from '../planning/library-folders';
+import { blocksCode, blocksToSteps, stepsToBlocks, type WorkoutBlock } from '../planning/workout-blocks';
+import { LibraryRailBrowser, blankRailSource, type RailSource } from '../planning/LibraryRailBrowser';
+import { sameCodeTemplate, saveWorkoutToLibrary } from '../planning/library-save';
 import type { CoachBoardAthlete } from './board-grid';
 import { createPendingAssignment, removeAssignments, resolvePending } from './board-drop';
 import { applySendResults, mergeSendResponse, shouldContinueSending, type SendRunState } from './garmin-bulk';
-import type { AssignFlowPreset } from '../planning/assign-athlete-link';
+import { buildAssignFlowPath, type AssignFlowPreset } from '../planning/assign-athlete-link';
+import { AssignFlowEdit } from './AssignFlowEdit';
 import { AssignFlowReview, type ReviewAthlete } from './AssignFlowReview';
 import { AssignFlowDatePhone, AssignPendingSheet, type AssignTile } from './AssignFlowDatePhone';
-import { estimateLeaf, estimateWorkoutForAthlete } from './athlete-estimate';
+import { estimateLeaf, estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate';
 import { weekKmText } from './mobile-board';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
 import {
@@ -31,13 +37,15 @@ import {
   type AdjustmentFields,
   type PendingEntry,
 } from './assign-flow';
-import { boardCellTemplate, boardRunsByAthlete, isCellTemplate } from './assign-families';
+import { boardRunsByAthlete, catalogEntry, cellTemplate } from './assign-families';
 
-// The assign flow, the same on desktop and phone: the workout comes from the Library ("Assign" there), then check the
-// athletes and their paces (✎ gives one athlete their own version), then pick the day — unless a board day's "+" already
-// chose the athlete and the day, which saves straight from the athletes step. Saved workouts wait as pending (kept
-// while the coach picks the next workout in the Library); they go to Garmin together from the summary or the board.
-// Easy and recovery cells are board runs: they go on the board, not in the Library.
+// The assign flow (approved sketch, 2026-10-31), one flow for every way in, the same on desktop and phone:
+// בחירה · עריכה · ספורטאים · תאריך. Each entry opens at the first step it does not already know (a Library row at
+// "עריכה", a board day's "+" at "בחירה" with the athlete and the day chosen); a skipped step still shows and can be
+// changed. Every step reached can be tapped, and "חזרה" goes back one step without losing anything, or out to where
+// the flow was opened from. A changed or new workout reaches the Library only on "שיבוץ". Saved workouts wait as
+// pending; they go to Garmin together from the summary or the board. Easy and recovery runs are board runs: they go
+// on the board, not in the Library.
 
 type AssignmentsUpdater = (updater: (current: AssignedWorkout[]) => AssignedWorkout[]) => void;
 type WeekPlan = { targetKm: number | null; plannedQualityKm: number; plannedAutofillKm: number; unplannedKm: number };
@@ -50,24 +58,39 @@ export type AssignFlowProps = {
   athletes: ReadonlyArray<CoachBoardAthlete>;
   groups: ReadonlyArray<{ groupId: string; name: string; memberAthleteIds?: ReadonlyArray<string> }>;
   assignments: AssignedWorkout[];
-  /** The board's races, notes and away days and its suggestions (by board cell), so step 3 shows the same week. */
+  /** The board's races, notes and away days and its suggestions (by board cell), so the date step shows the same week. */
   events?: ReadonlyArray<CalendarEvent>;
   ghosts?: ReadonlyMap<string, ReadonlyArray<AutofillSuggestion>>;
   onAssignmentsChange: AssignmentsUpdater;
+  /** The Library, for step 1 (with the workouts the board filed this visit). */
   templates: ReadonlyArray<WorkoutTemplate>;
+  folders: ReadonlyArray<WorkoutTemplateFolder>;
+  /** A changed or new workout was filed in the Library on "שיבוץ" (its type's folder, when one was created). */
+  onLibrarySaved?: (template: WorkoutTemplate, folder: WorkoutTemplateFolder | null) => void;
+  /** The club's reference paces: the rail's level tags and the editor's times. */
+  pace: AthletePaceContext;
   onUsed: (templateId: string) => void;
   weekPlan: (athleteId: string) => WeekPlan | null | undefined;
   notify: (message: string, tone: 'success' | 'error') => void;
+  /** Out of the flow, to where it was opened from. */
   onClose: () => void;
-  /** The Library, for this flow's athlete, day and week: "Workout", "Change workout" and the next workout. */
-  onPickWorkout: () => void;
-  /** `page`: inside the app frame (no close). */
+  /** `page`: inside the app frame. */
   layout?: 'overlay' | 'page';
-  /** Opened from the Library (a workout: straight to step 2) or from a board day (one athlete on that day). */
+  /** What the way in already knows: the workout, the athlete and the day, where it came from. */
   preset?: AssignFlowPreset | null;
 };
 
-type Step = 1 | 2 | 3;
+type Step = 1 | 2 | 3 | 4;
+
+/** The workout being assigned: a Library workout, a catalog shape or a new one (only a Library workout is filed). */
+type FlowWorkout = {
+  key: string;
+  template: WorkoutTemplate;
+  boardOnly: boolean;
+  saved: boolean;
+  blank: boolean;
+  link: { templateId?: string; cellKey?: string; newType?: string };
+};
 
 // What waits for Garmin outlives the trip to the Library for the next workout (per coach, this browser tab).
 const pendingKey = (coachEmail: string) => `rc.assign.pending.${coachEmail.trim().toLowerCase()}`;
@@ -92,43 +115,99 @@ function storePending(coachEmail: string, pending: ReadonlyArray<PendingEntry>) 
 const NO_EVENTS: ReadonlyArray<CalendarEvent> = [];
 const NO_GHOSTS: ReadonlyMap<string, ReadonlyArray<AutofillSuggestion>> = new Map();
 
+/** The editor's blocks for a workout and the codes it starts from: `startCode` tells a change (a new workout is always
+ * one), `firstCode` tells whether the coach touched the blocks. */
+function editStart(workout: FlowWorkout | null) {
+  const blocks = workout ? stepsToBlocks(workout.template.steps as WorkoutStep[]) : null;
+  const firstCode = workout && blocks ? blocksCode(workout.template.workoutType, blocks) : '';
+  return { blocks, firstCode, startCode: workout?.blank ? '' : firstCode };
+}
+
 export function AssignFlow({
   owner, weekStart, today, onWeekChange, athletes, groups, assignments, events = NO_EVENTS, ghosts = NO_GHOSTS, onAssignmentsChange, templates,
-  onUsed, weekPlan, notify, onClose, onPickWorkout, layout = 'overlay', preset = null,
+  folders, onLibrarySaved, pace, onUsed, weekPlan, notify, onClose, layout = 'overlay', preset = null,
 }: AssignFlowProps) {
   const presetAthlete = preset?.athleteId && athletes.some((athlete) => athlete.athleteId === preset.athleteId) ? preset.athleteId : '';
   const allAthletes = () => new Set(presetAthlete ? [presetAthlete] : athletes.map((athlete) => athlete.athleteId));
-  const [presetCell] = useState(() => (preset?.cellKey && !preset.templateId ? boardCellTemplate(preset.cellKey, owner) : null));
-  const [step, setStep] = useState<Step>(2);
-  const [selectedId] = useState(preset?.templateId || presetCell?.templateId || '');
-  const [cellWorkout] = useState<WorkoutTemplate | null>(presetCell);
   const phone = !useIsDesktopShell();
-  // A board day's "+": the athlete and the day are chosen, so the athletes step saves (no date step).
-  const direct = Boolean(presetAthlete && preset?.date);
+  // A board day's "+": the athlete and the day are chosen, so "שיבוץ" comes from the editor or the athletes step.
+  const fixed = Boolean(presetAthlete && preset?.date);
+  const presetName = athletes.find((athlete) => athlete.athleteId === presetAthlete)?.name ?? '';
+  const presetDay = preset?.date ? formatDayLabel(preset.date) : '';
+
+  const fromSource = (source: RailSource): FlowWorkout => {
+    if (source.template) {
+      return { key: source.key, template: source.template, boardOnly: false, saved: true, blank: false, link: { templateId: source.template.templateId } };
+    }
+    if (source.base) {
+      const { form, cell } = source.base;
+      return { key: source.key, template: cellTemplate(form, cell, owner), boardOnly: Boolean(form.boardOnly), saved: false, blank: false, link: { cellKey: cell.key } };
+    }
+    const blank = { ...cellTemplate({ type: source.type }, { key: '', code: '', steps: source.steps }, owner), templateId: source.key, name: t('New workout') };
+    return { key: source.key, template: blank, boardOnly: false, saved: false, blank: true, link: { newType: source.type } };
+  };
+  const fromTemplate = (found: WorkoutTemplate): FlowWorkout =>
+    ({ key: `t:${found.templateId}`, template: found, boardOnly: false, saved: true, blank: false, link: { templateId: found.templateId } });
+  // The workout the way in names: a catalog shape or a new one right away, a Library workout once the Library loads.
+  const [initial] = useState<FlowWorkout | null>(() => {
+    if (!preset) return null;
+    if (preset.templateId) {
+      const found = templates.find((item) => item.templateId === preset.templateId && item.status !== 'archived');
+      return found ? fromTemplate(found) : null;
+    }
+    if (preset.cellKey) {
+      const entry = catalogEntry(preset.cellKey);
+      return entry
+        ? { key: `f:${entry.form.id}`, template: cellTemplate(entry.form, entry.cell, owner), boardOnly: Boolean(entry.form.boardOnly), saved: false, blank: false, link: { cellKey: preset.cellKey } }
+        : null;
+    }
+    return preset.newType ? fromSource(blankRailSource(templates, folders, preset.newType)) : null;
+  });
+  const firstStep: Step = initial || preset?.templateId ? 2 : 1;
+  const [workout, setWorkout] = useState<FlowWorkout | null>(initial);
+  const [edit, setEdit] = useState(() => editStart(initial));
+  const [startKey, setStartKey] = useState(initial?.key ?? (preset?.templateId ? `t:${preset.templateId}` : ''));
+  const [step, setStep] = useState<Step>(firstStep);
+  const [hist, setHist] = useState<Step[]>([]);
+  const [reached, setReached] = useState<Step>(firstStep);
   const [checked, setChecked] = useState<Set<string>>(allAthletes);
   const [adjustments, setAdjustments] = useState<Map<string, AdjustmentFields>>(new Map());
-  // Step 2's notes for this assign; null = the workout's own notes, unchanged.
+  // The editor's notes for this assign; null = the workout's own notes, unchanged.
   const [notes, setNotes] = useState<string | null>(null);
   const [dayForAll, setDayForAll] = useState(preset?.date ?? '');
+  const [overrides, setOverrides] = useState<Map<string, string>>(new Map());
+  // The coach chose another workout, other athletes or other days (the editor's changes are told from the blocks).
+  const [touched, setTouched] = useState(false);
+  const [confirmExit, setConfirmExit] = useState(false);
   // The roster may arrive after the flow opens: start with everyone (or the board day's athlete) once it does.
   const roster = athletes.length;
   useEffect(() => {
     if (roster > 0) setChecked((current) => (current.size === 0 ? allAthletes() : current));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roster, presetAthlete]);
-  const [overrides, setOverrides] = useState<Map<string, string>>(new Map());
   const [saving, setSaving] = useState(false);
   const [pending, setPending] = useState<PendingEntry[]>(() => readStoredPending(owner.coachEmail));
   useEffect(() => storePending(owner.coachEmail, pending), [owner.coachEmail, pending]);
   const [sending, setSending] = useState(false);
+  const [summary, setSummary] = useState<'peek' | 'saved' | null>(null);
 
-  const template = (cellWorkout && cellWorkout.templateId === selectedId
-    ? cellWorkout
-    : templates.find((item) => item.templateId === selectedId && item.status !== 'archived')) ?? null;
-  // No workout, or a Library workout that is no longer there (archived, deleted): back to the Library to choose one.
+  // A Library workout named by the link, once the Library loads; one that is no longer there (archived, deleted)
+  // leaves the coach at "בחירה".
+  const presetDone = useRef(false);
   useEffect(() => {
-    if (!template && (!selectedId || templates.length > 0)) onPickWorkout();
-  }, [onPickWorkout, selectedId, template, templates.length]);
+    if (presetDone.current || !preset?.templateId || workout) return;
+    const found = templates.find((item) => item.templateId === preset.templateId && item.status !== 'archived');
+    if (found) {
+      presetDone.current = true;
+      const next = fromTemplate(found);
+      setWorkout(next);
+      setEdit(editStart(next));
+    } else if (templates.length > 0) {
+      presetDone.current = true;
+      setStep(1);
+      setReached(1);
+    }
+  }, [preset, templates, workout]);
 
   // Another week: the days of the old one no longer apply (the board day it was opened from belongs to its own week).
   const [firstWeek] = useState(weekStart);
@@ -137,6 +216,32 @@ export function AssignFlow({
     setDayForAll('');
     setOverrides(new Map());
   }, [firstWeek, weekStart]);
+
+  // The workout as the editor leaves it: a change takes the blocks' steps, and their code as its name.
+  const workoutType = workout?.template.workoutType ?? '';
+  const liveCode = workout ? (edit.blocks ? blocksCode(workoutType, edit.blocks) : liveWorkoutCode(workout.template)) : '';
+  const changed = Boolean(workout && edit.blocks && liveCode !== edit.startCode);
+  const code = workout ? (!changed && !workout.blank ? liveWorkoutCode(workout.template) : liveCode) : '';
+  const template = useMemo<WorkoutTemplate | null>(() => {
+    if (!workout) return null;
+    if (!changed || !edit.blocks) return workout.template;
+    return { ...workout.template, steps: blocksToSteps(edit.blocks), code, name: code };
+  }, [changed, code, edit.blocks, workout]);
+  const duplicateName = changed ? sameCodeTemplate(templates, liveCode)?.name ?? null : null;
+  const baseNotes = workout?.template.notes ?? '';
+  const notesText = notes ?? baseNotes;
+  const notesChanged = notes !== null && notes.trim() !== baseNotes.trim();
+  const edited = Boolean(workout && ((edit.blocks && liveCode !== edit.firstCode) || notesChanged));
+  const dirty = touched || edited || adjustments.size > 0;
+
+  // A new shape of the workout: the athletes' own versions were made for the old one.
+  const shapeKey = useMemo(() => (template ? JSON.stringify(editableShape(template.steps)) : ''), [template]);
+  const lastShape = useRef(shapeKey);
+  useEffect(() => {
+    if (lastShape.current === shapeKey) return;
+    lastShape.current = shapeKey;
+    setAdjustments(new Map());
+  }, [shapeKey]);
 
   const reviewAthletes = useMemo<ReviewAthlete[]>(() => athletes.map((athlete) => {
     const week = weekPlan(athlete.athleteId);
@@ -151,6 +256,8 @@ export function AssignFlow({
   }), [assignments, athletes, weekPlan, weekStart]);
 
   const chosen = athletes.filter((athlete) => checked.has(athlete.athleteId));
+  // The board day's athlete's own paces in the editor and the rail; the club's otherwise.
+  const editPace = (fixed && athletes.find((athlete) => athlete.athleteId === presetAthlete)?.pace) || pace;
 
   // The date step: each chosen athlete's own version of the workout (code, km, main pace) and week km.
   const phoneTiles = useMemo(() => {
@@ -162,11 +269,11 @@ export function AssignFlow({
       const context = athlete.pace ?? { anchors: null };
       const estimate = estimateWorkoutForAthlete(steps, context);
       const work = mainSets(steps)[0]?.work;
-      const pace = (work ? estimateLeaf(work, context).pace : null) ?? estimate.avgPace;
+      const value = (work ? estimateLeaf(work, context).pace : null) ?? estimate.avgPace;
       tiles.set(athlete.athleteId, {
         code: chipTag({ code: fields ? adjustedCode(template, steps) : liveWorkoutCode(template), name: template.name }),
         km: estimate.meters ? formatPlannedDistance(estimate.meters / 1000) : '',
-        pace: pace ? formatPace(pace) : '',
+        pace: value ? formatPace(value) : '',
       });
     });
     return tiles;
@@ -174,8 +281,50 @@ export function AssignFlow({
   const phoneWeekKm = useMemo(() => new Map(athletes.map((athlete) => [athlete.athleteId, weekKmText(weekPlan(athlete.athleteId))])), [athletes, weekPlan]);
   const dateOf = (athleteId: string) => overrides.get(athleteId) ?? dayForAll;
 
+  // The link follows the workout chosen, so a reload opens the same one.
+  const replaceUrl = (next: FlowWorkout | null) => {
+    try {
+      window.history.replaceState(window.history.state, '', buildAssignFlowPath({
+        week: weekStart, ...(next?.link ?? {}), athleteId: preset?.athleteId, date: preset?.date, from: preset?.from,
+      }));
+    } catch {
+      /* The flow keeps its own state; only a reload would open the first workout again. */
+    }
+  };
+
+  // Steps: every one reached can be opened again; "חזרה" retraces them, and from the first one it leaves the flow.
+  const goStep = (n: Step) => {
+    if (n === step) return;
+    const at = hist.indexOf(n);
+    setHist(at >= 0 ? hist.slice(0, at) : [...hist, step]);
+    setStep(n);
+    setReached((current) => (n > current ? n : current));
+  };
+  const leave = () => (dirty ? setConfirmExit(true) : onClose());
+  const back = () => {
+    if (hist.length === 0) {
+      leave();
+      return;
+    }
+    setStep(hist[hist.length - 1]);
+    setHist(hist.slice(0, -1));
+  };
+
+  const choose = (source: RailSource) => {
+    const next = fromSource(source);
+    if (next.key !== workout?.key) {
+      setWorkout(next);
+      setEdit(editStart(next));
+      setAdjustments(new Map());
+      setNotes(null);
+      if (next.key !== startKey) setTouched(true);
+      replaceUrl(next);
+    }
+    goStep(2);
+  };
+
   // Easy and recovery runs: one board run per athlete and day, through the week plan (they wait for Garmin like the rest).
-  const saveBoardRuns = async (targets: ReadonlyArray<CoachBoardAthlete>, andNext: boolean) => {
+  const saveBoardRuns = async (targets: ReadonlyArray<CoachBoardAthlete>) => {
     if (!template) return;
     const shape = editableShape(template.steps);
     const runs = boardRunsByAthlete(template, targets.map((athlete) => {
@@ -214,15 +363,36 @@ export function AssignFlow({
     } finally {
       setSaving(false);
     }
-    afterSave(andNext);
+    setSummary('saved');
   };
 
-  const save = async (andNext: boolean) => {
-    if (!template) return;
+  // "שיבוץ": a changed, new or catalog workout is filed in the Library first (a Library workout with the same code is
+  // used as it is), then assigned by day.
+  const assign = async () => {
+    if (!workout || !template || saving) return;
+    if (chosen.length === 0) {
+      notify(t('Check at least one athlete'), 'error');
+      return;
+    }
     const targets = chosen.filter((athlete) => dateOf(athlete.athleteId) >= today);
     if (targets.length === 0) return;
-    if (isCellTemplate(template)) {
-      await saveBoardRuns(targets, andNext);
+    if (workout.boardOnly) {
+      await saveBoardRuns(targets);
+      return;
+    }
+    setSaving(true);
+    let saved: WorkoutTemplate;
+    try {
+      if (workout.saved && !changed) {
+        saved = workout.template;
+      } else {
+        const filed = await saveWorkoutToLibrary({ owner, templates, folders, workoutType: template.workoutType, code, notes: notesText.trim(), steps: template.steps as WorkoutStep[] });
+        onLibrarySaved?.(filed.template, filed.folder);
+        saved = filed.template;
+      }
+    } catch (err) {
+      setSaving(false);
+      notify(t('Could not schedule: {message}', { message: toApiError(err).message }), 'error');
       return;
     }
     const byDate = new Map<string, string[]>();
@@ -238,20 +408,20 @@ export function AssignFlow({
         const fields = adjustments.get(id);
         if (!fields) return [];
         const steps = applyAdjustment(template.steps, fields);
-        return [{ athleteId: id, name: adjustedName(template.name, shape, fields), code: adjustedCode(template, steps), steps: toPlanSteps(steps) }];
+        return [{ athleteId: id, name: adjustedName(saved.name, shape, fields), code: adjustedCode(saved, steps), steps: toPlanSteps(steps) }];
       }),
     }));
-    setSaving(true);
-    onUsed(template.templateId);
+    onUsed(saved.templateId);
+    const notesOverride = notesText.trim() !== (saved.notes ?? '').trim() ? { notes: notesText.trim() } : {};
     const pendingSets = requests.map((request) => request.ids
-      .map((athleteId) => createPendingAssignment({ templateId: template.templateId, name: template.name, athleteId, date: request.date })));
+      .map((athleteId) => createPendingAssignment({ templateId: saved.templateId, name: saved.name, athleteId, date: request.date })));
     onAssignmentsChange((current) => [...current, ...(pendingSets.flat() as unknown as AssignedWorkout[])]);
-    const results = await Promise.allSettled(requests.map((request) => assignWorkoutTemplate(template.templateId, {
+    const results = await Promise.allSettled(requests.map((request) => assignWorkoutTemplate(saved.templateId, {
       ...owner,
       scheduledDate: request.date,
       ...(request.ids.length > 1 ? { athleteIds: request.ids } : { athleteId: request.ids[0] }),
       ...(request.adjustments.length ? { adjustments: request.adjustments } : {}),
-      ...(notes !== null && notes.trim() !== (template.notes ?? '').trim() ? { notes: notes.trim() } : {}),
+      ...notesOverride,
     })));
     const createdSets = results.map((result) => (result.status === 'fulfilled' ? result.value.items ?? [] : []));
     onAssignmentsChange((current) => pendingSets.reduce(
@@ -278,18 +448,48 @@ export function AssignFlow({
     } else {
       // An athlete without Garmin sees the workout in the app right away: nothing waits for a Garmin send.
       notify(targets.some((athlete) => athlete.garminConnected !== false)
-        ? tn(created.length, '{name} scheduled for {count} athlete · waiting to be sent to Garmin', '{name} scheduled for {count} athletes · waiting to be sent to Garmin', { name: template.name })
-        : tn(created.length, '{name} is scheduled for {count} athlete', '{name} is scheduled for {count} athletes', { name: template.name }), 'success');
+        ? tn(created.length, '{name} scheduled for {count} athlete · waiting to be sent to Garmin', '{name} scheduled for {count} athletes · waiting to be sent to Garmin', { name: saved.name })
+        : tn(created.length, '{name} is scheduled for {count} athlete', '{name} is scheduled for {count} athletes', { name: saved.name }), 'success');
     }
-    afterSave(andNext);
+    setSummary('saved');
   };
 
-  // After "Assign": what waits for Garmin (send now, another workout, or back to the board); "and continue" goes
-  // straight to the Library for the next one. The pending list travels with the coach either way.
-  const [summary, setSummary] = useState<'peek' | 'saved' | null>(null);
-  const afterSave = (andNext: boolean) => {
-    if (andNext) onPickWorkout();
-    else setSummary('saved');
+  // The step's main button: on to the next step, or "שיבוץ" once nothing is left to choose.
+  const next = () => {
+    if (!workout || !template) {
+      notify(t('Choose a workout from the list'), 'error');
+      return;
+    }
+    if (step === 1) {
+      goStep(2);
+    } else if (step === 2) {
+      if (fixed) void assign(); else goStep(3);
+    } else if (step === 3) {
+      if (checked.size === 0) notify(t('Check at least one athlete'), 'error');
+      else if (fixed) void assign();
+      else goStep(4);
+    } else {
+      const missing = chosen.filter((athlete) => !dateOf(athlete.athleteId));
+      if (missing.length) notify(t('A day is still missing for {names}', { names: missing.map((athlete) => athlete.name).join(', ') }), 'error');
+      else void assign();
+    }
+  };
+
+  // After "שיבוץ": "אימון נוסף לאותם ספורטאים" starts again at "בחירה", the athletes kept.
+  const another = () => {
+    setSummary(null);
+    setWorkout(null);
+    setEdit(editStart(null));
+    setStartKey('');
+    setNotes(null);
+    setAdjustments(new Map());
+    setDayForAll(preset?.date ?? '');
+    setOverrides(new Map());
+    setTouched(false);
+    setHist([]);
+    setStep(1);
+    setReached(1);
+    replaceUrl(null);
   };
 
   const cancelPending = async (entry: PendingEntry) => {
@@ -333,15 +533,27 @@ export function AssignFlow({
     }
   };
 
-  const steps: Array<{ key: Step; label: string; done: string }> = [
-    { key: 1, label: t('Workout'), done: template?.name ?? '' },
-    { key: 2, label: t('Athletes'), done: tn(checked.size, '{count} athlete', '{count} athletes') },
-    ...(direct ? [] : [{ key: 3 as Step, label: t('Date'), done: '' }]),
+  const single = chosen.length === 1 ? chosen[0] : null;
+  const singleDay = single ? dateOf(single.athleteId) : '';
+  const finalLabel = single
+    ? (singleDay ? t('Assign to {name} · {day}', { name: single.name, day: formatDayLabel(singleDay) }) : t('Assign to {name}', { name: single.name }))
+    : tn(chosen.length, 'Assign to {count} athlete', 'Assign to {count} athletes');
+  const days = new Set(chosen.map((athlete) => dateOf(athlete.athleteId)));
+  const dayValue = chosen.length === 0 || [...days].every((day) => !day) ? '—' : days.size === 1 ? formatDayLabel([...days][0]) : t('Per athlete');
+  const type = normalizeWorkoutType(workoutType);
+  const steps: Array<{ key: Step; label: string; value: string }> = [
+    { key: 1, label: t('Choice'), value: workout ? (type ? t(WORKOUT_TYPE_LABELS[type]) : code) : '—' },
+    { key: 2, label: t('Edit'), value: workout ? (edited ? t('Edited') : t('Unchanged')) : '—' },
+    { key: 3, label: t('Athletes'), value: single ? single.name : chosen.length ? tn(chosen.length, '{count} athlete', '{count} athletes') : '—' },
+    { key: 4, label: t('Date'), value: dayValue },
   ];
-  const canOpen = (key: Step) => key === 1 || (key === 2 && Boolean(template)) || (key === 3 && Boolean(template) && checked.size > 0);
-  const openStep = (key: Step) => (key === 1 ? onPickWorkout() : setStep(key));
-  const presetName = athletes.find((athlete) => athlete.athleteId === presetAthlete)?.name ?? '';
-  const presetDay = preset?.date ? formatDayLabel(preset.date) : '';
+  const can = (n: Step) => n === 1 || Boolean(workout && (n <= reached || (fixed && n >= 3)));
+  const footer = (primary: ReactNode) => (
+    <div className="g-af-footer g-af-flow-footer">
+      <button type="button" className="g-btn" onClick={back} data-testid="assign-flow-back">{t('Back')}</button>
+      {primary}
+    </div>
+  );
 
   return (
     <div
@@ -354,51 +566,86 @@ export function AssignFlow({
         <div className="g-af-title">
           <h1>{t('Schedule a workout')}</h1>
           {/* The week sits in the date step, next to the days it changes; a board day's "+" names its day here. */}
-          {direct && presetName ? <span className="g-af-for" data-testid="assign-flow-for">{t('For {name} · {day}', { name: presetName, day: presetDay })}</span> : null}
+          {fixed && presetName ? <span className="g-af-for" data-testid="assign-flow-for">{t('For {name} · {day}', { name: presetName, day: presetDay })}</span> : null}
+          {/* Out of the flow once a step was left behind ("חזרה" does it from the first step). */}
+          {hist.length > 0 ? (
+            <button type="button" className="g-btn g-btn-sm g-af-head-close" onClick={leave} aria-label={t('Close')} title={t('Close')} data-testid="assign-flow-close"><X size={15} /></button>
+          ) : null}
         </div>
         <ol className="g-af-stepper-bar">
           {steps.map((item, index) => {
-            const state = item.key === step ? 'current' : item.key < step ? 'done' : 'next';
+            const open = can(item.key);
+            const state = item.key === step ? 'current' : item.key < step || (open && item.value !== '—') ? 'done' : 'next';
             return (
               <li key={item.key} className={cn('g-af-step', `is-${state}`)}>
                 {index > 0 ? <ChevronLeft size={14} className="g-af-step-sep" aria-hidden="true" /> : null}
-                <button type="button" disabled={!canOpen(item.key)} onClick={() => openStep(item.key)} aria-current={state === 'current' ? 'step' : undefined}>
+                <button type="button" disabled={!open} onClick={() => goStep(item.key)} aria-current={state === 'current' ? 'step' : undefined} data-testid={`assign-flow-step-${item.key}`}>
                   <span className="g-af-step-dot">{state === 'done' ? <Check size={13} /> : item.key}</span>
                   <span className="g-af-step-text">
                     <b>{item.label}</b>
-                    {state === 'done' && item.done && !phone ? <small>{item.done}</small> : null}
+                    {!phone && open && item.value !== '—' ? <small>{item.value}</small> : null}
                   </span>
                 </button>
               </li>
             );
           })}
         </ol>
-        {layout === 'overlay' ? <button type="button" className="g-btn g-btn-sm" onClick={onClose} data-testid="assign-flow-close"><X size={15} />{t('Close')}</button> : null}
       </header>
 
       <main className="g-af-body">
-        {step === 2 && template ? (
+        {step === 1 ? (
+          <>
+            {fixed && presetName ? <p className="g-af-pick-for g-small g-muted">{t('Choose a workout for {name} · {day}', { name: presetName, day: presetDay })}</p> : null}
+            <LibraryRailBrowser templates={templates} folders={folders} phone={phone} pace={editPace} onPick={choose} pickedKey={workout?.key} />
+            {footer(null)}
+          </>
+        ) : null}
+        {step === 2 && workout && template ? (
+          <>
+            <AssignFlowEdit
+              scope={fixed ? t('For {name} · {day}', { name: presetName, day: presetDay }) : t('For everyone you check in the next step')}
+              code={code}
+              workoutType={workoutType}
+              steps={template.steps as WorkoutStep[]}
+              blocks={edit.blocks}
+              onBlocksChange={(blocks: WorkoutBlock[]) => setEdit((current) => ({ ...current, blocks }))}
+              duplicateName={duplicateName}
+              pace={editPace}
+              notes={notesText}
+              onNotesChange={setNotes}
+              tips={workout.template.coachTips}
+            />
+            {footer(
+              <button type="button" className="g-btn g-btn-accent" disabled={saving} onClick={next} data-testid="assign-flow-next">
+                {saving ? <Loader2 size={14} className="animate-spin" /> : null}
+                {fixed ? finalLabel : t('Continue to the athletes')}
+              </button>,
+            )}
+          </>
+        ) : null}
+        {step === 3 && template ? (
           <AssignFlowReview
             template={template}
             athletes={reviewAthletes}
             groups={groups}
             checked={checked}
-            onCheckedChange={setChecked}
+            onCheckedChange={(nextChecked) => {
+              setTouched(true);
+              setChecked(nextChecked);
+            }}
             adjustments={adjustments}
             onAdjust={(athleteId, fields) => setAdjustments((current) => {
-              const next = new Map(current);
-              if (fields) next.set(athleteId, fields); else next.delete(athleteId);
-              return next;
+              const nextMap = new Map(current);
+              if (fields) nextMap.set(athleteId, fields); else nextMap.delete(athleteId);
+              return nextMap;
             })}
-            onReplaceWorkout={onPickWorkout}
-            notes={notes ?? template.notes ?? ''}
-            onNotesChange={setNotes}
-            onContinue={() => (direct ? void save(false) : setStep(3))}
-            continueLabel={direct ? t('Assign to {name} · {day}', { name: presetName, day: presetDay }) : undefined}
+            onContinue={next}
+            continueLabel={fixed ? finalLabel : undefined}
+            onBack={back}
             busy={saving}
           />
         ) : null}
-        {step === 3 && template ? (
+        {step === 4 && template ? (
           <AssignFlowDatePhone
             weekStart={weekStart}
             today={today}
@@ -410,15 +657,23 @@ export function AssignFlow({
             workoutType={template.workoutType}
             chipLabel={chipTag({ code: liveWorkoutCode(template), name: template.name })}
             dayForAll={dayForAll}
-            onDayForAll={setDayForAll}
+            onDayForAll={(date) => {
+              setTouched(true);
+              setDayForAll(date);
+            }}
             overrides={overrides}
-            onOverride={(athleteId, date) => setOverrides((current) => {
-              const next = new Map(current);
-              if (date) next.set(athleteId, date); else next.delete(athleteId);
-              return next;
-            })}
+            onOverride={(athleteId, date) => {
+              setTouched(true);
+              setOverrides((current) => {
+                const nextMap = new Map(current);
+                if (date) nextMap.set(athleteId, date); else nextMap.delete(athleteId);
+                return nextMap;
+              });
+            }}
             saving={saving}
-            onSave={(andNext) => void save(andNext)}
+            onSave={next}
+            saveLabel={finalLabel}
+            onBack={back}
             pending={pending}
             onWeekChange={onWeekChange}
             tiles={phoneTiles}
@@ -430,15 +685,30 @@ export function AssignFlow({
       {/* A bottom sheet on the phone, a centered dialog on desktop; closing it after a save is "another workout". */}
       <AssignPendingSheet
         open={summary !== null}
-        onOpenChange={(open) => { if (!open) (summary === 'saved' ? onPickWorkout() : setSummary(null)); }}
+        onOpenChange={(open) => { if (!open) (summary === 'saved' ? another() : setSummary(null)); }}
         pending={pending}
         names={new Map(athletes.map((athlete) => [athlete.athleteId, athlete.name]))}
         onCancelPending={(entry) => void cancelPending(entry)}
         sending={sending}
         onSendGarmin={() => void sendToGarmin()}
-        onAnother={onPickWorkout}
+        onAnother={another}
         onBackToBoard={() => { setSummary(null); onClose(); }}
+      />
+      <BottomSheet
+        open={confirmExit}
+        onOpenChange={setConfirmExit}
+        size="sm"
+        title={t('Leave the assign?')}
+        description={t('The workout is not assigned yet, and your edit will be lost')}
+        data-testid="assign-flow-exit-confirm"
+        footer={(
+          <>
+            <button type="button" className="g-btn" onClick={() => setConfirmExit(false)}>{t('Keep assigning')}</button>
+            <button type="button" className="g-btn g-btn-danger" onClick={() => { setConfirmExit(false); onClose(); }} data-testid="assign-flow-exit-leave">{t('Leave without assigning')}</button>
+          </>
+        )}
       />
     </div>
   );
 }
+

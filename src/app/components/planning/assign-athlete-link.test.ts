@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  ASSIGN_PATH,
   LIBRARY_PATH,
   NEW_LIBRARY_WORKOUT_STATE,
   PLANNED_WORKOUTS_PATH,
@@ -12,13 +13,14 @@ import {
   wantsNewLibraryWorkout,
 } from './assign-athlete-link.ts';
 
-test('Schedule workout links go to the Library and carry the athlete as ?athleteId=', () => {
+test('Schedule workout links open the assign flow and carry the athlete as ?athleteId=', () => {
   assert.equal(LIBRARY_PATH, '/planning/templates');
-  assert.equal(buildAssignWorkoutPath('a1'), '/planning/templates?athleteId=a1');
-  assert.equal(buildAssignWorkoutPath(' a 1&x '), '/planning/templates?athleteId=a+1%26x');
-  assert.equal(buildAssignWorkoutPath(''), LIBRARY_PATH);
-  assert.equal(buildAssignWorkoutPath(null), LIBRARY_PATH);
-  assert.equal(buildAssignWorkoutPath(undefined), LIBRARY_PATH);
+  assert.equal(ASSIGN_PATH, '/planning/assign');
+  assert.equal(buildAssignWorkoutPath('a1'), '/planning/assign?athleteId=a1');
+  assert.equal(buildAssignWorkoutPath(' a 1&x '), '/planning/assign?athleteId=a+1%26x');
+  assert.equal(buildAssignWorkoutPath(''), ASSIGN_PATH);
+  assert.equal(buildAssignWorkoutPath(null), ASSIGN_PATH);
+  assert.equal(buildAssignWorkoutPath(undefined), ASSIGN_PATH);
   // Old links keep working on the Planned Workouts route.
   assert.equal(PLANNED_WORKOUTS_PATH, '/planning/planned-workouts');
   assert.equal(readAssignAthleteId(new URL(`https://app.local${PLANNED_WORKOUTS_PATH}?athleteId=a9`).search), 'a9');

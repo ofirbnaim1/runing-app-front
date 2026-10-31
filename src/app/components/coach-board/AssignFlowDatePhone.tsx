@@ -43,7 +43,11 @@ export type AssignFlowDatePhoneProps = {
   overrides: ReadonlyMap<string, string>;
   onOverride: (athleteId: string, date: string | null) => void;
   saving: boolean;
-  onSave: (andNext: boolean) => void;
+  onSave: () => void;
+  /** The button's words: "שיבוץ ל{name} · {day}", "שיבוץ ל־N ספורטאים". */
+  saveLabel?: string;
+  /** "חזרה": the step before. */
+  onBack?: () => void;
   pending: ReadonlyArray<PendingEntry>;
   onWeekChange: (weekStart: string) => void;
   tiles: ReadonlyMap<string, AssignTile>;
@@ -56,7 +60,7 @@ const typeOf = (item: AssignedWorkout) => libraryItemType({ name: item.name, wor
 
 export function AssignFlowDatePhone({
   weekStart, today, athletes, assignments, events, ghosts, groups, workoutType, chipLabel, dayForAll, onDayForAll, overrides, onOverride,
-  saving, onSave, pending, onWeekChange, tiles, weekKm, onOpenPending,
+  saving, onSave, saveLabel, onBack, pending, onWeekChange, tiles, weekKm, onOpenPending,
 }: AssignFlowDatePhoneProps) {
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDaysIso(weekStart, index)), [weekStart]);
   const [moving, setMoving] = useState<string | null>(null);
@@ -232,12 +236,10 @@ export function AssignFlowDatePhone({
           </button>
         ) : null}
         <div className="g-af-pfooter-actions">
-          <button type="button" className="g-btn" disabled={saving || placed.length === 0} onClick={() => onSave(true)} data-testid="assign-flow-save-next">
-            {t('Schedule and continue')}
-          </button>
-          <button type="button" className="g-btn g-btn-accent" disabled={saving || placed.length === 0} onClick={() => onSave(false)} data-testid="assign-flow-save">
+          {onBack ? <button type="button" className="g-btn" onClick={onBack} data-testid="assign-flow-back">{t('Back')}</button> : null}
+          <button type="button" className="g-btn g-btn-accent" disabled={saving} onClick={onSave} data-testid="assign-flow-save">
             {saving ? <Loader2 size={14} className="animate-spin" /> : null}
-            {tn(placed.length, 'Assign to {count} athlete', 'Assign to {count} athletes')}
+            {saveLabel ?? tn(placed.length, 'Assign to {count} athlete', 'Assign to {count} athletes')}
           </button>
         </div>
       </div>
@@ -328,7 +330,7 @@ export function AssignPendingSheet({ open, onOpenChange, pending, names, onCance
             </button>
           ) : null}
           <button type="button" className="g-btn w-full" onClick={onAnother} data-testid="assign-flow-another">{t('Another workout for the same athletes')}</button>
-          <button type="button" className="g-btn w-full" onClick={onBackToBoard} data-testid="assign-flow-back-board">{t('Back to the board')}</button>
+          <button type="button" className="g-btn w-full" onClick={onBackToBoard} data-testid="assign-flow-back-board">{t('Close')}</button>
         </div>
       )}
     >

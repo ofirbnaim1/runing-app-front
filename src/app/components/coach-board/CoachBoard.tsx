@@ -611,26 +611,15 @@ export function CoachBoard({
     if (created) await placeTemplate({ templateId: created.templateId, name: created.name, athleteId, date });
   }, [createCellWorkout, placeCellRun, placeTemplate]);
 
-  // The assign flow's "Workout" step and "Replace workout": back to the Library, keeping the athlete and day of a cell's "+".
-  const pickAssignWorkout = useCallback(() => {
-    navigate(buildAssignWorkoutPath(assignPreset?.athleteId, assignPreset?.date, weekStart));
-  }, [assignPreset, navigate, weekStart]);
-
-  // "Assign to athletes" from the families tab: the שיבוץ tab opens on step 2 with this workout (this week).
-  const assignFromFamily = useCallback(async (choice: CellChoice) => {
+  // "Assign to athletes" from the families tab: the flow opens at "עריכה" with this workout (this week); a catalog
+  // shape reaches the Library only on "שיבוץ".
+  const assignFromFamily = useCallback((choice: CellChoice) => {
     if (choice.template) {
       navigate(buildAssignFlowPath({ week: weekStart, templateId: choice.template.templateId }));
       return;
     }
-    const form = choice.family.form;
-    if (!form) return;
-    if (form.boardOnly) {
-      navigate(buildAssignFlowPath({ week: weekStart, cellKey: choice.cell.key }));
-      return;
-    }
-    const created = await createCellWorkout(form, choice.cell);
-    if (created) navigate(buildAssignFlowPath({ week: weekStart, templateId: created.templateId }));
-  }, [createCellWorkout, navigate, weekStart]);
+    if (choice.family.form) navigate(buildAssignFlowPath({ week: weekStart, cellKey: choice.cell.key }));
+  }, [navigate, weekStart]);
 
   useEffect(() => {
     const clear = () => setCellDropKey(null);
@@ -1244,12 +1233,17 @@ export function CoachBoard({
       events={events}
       ghosts={autofill.ghosts}
       onAssignmentsChange={onAssignmentsChange}
-      templates={templates}
+      templates={familyTemplates}
+      folders={folders}
+      onLibrarySaved={(template, folder) => {
+        addCreatedTemplates([template]);
+        if (folder) setFolders((current) => [...current, folder]);
+      }}
+      pace={familyReference}
       onUsed={prefs.markUsed}
       weekPlan={weekPlanOf}
-      onPickWorkout={pickAssignWorkout}
       notify={notifyFlow}
-      onClose={() => navigate(`/planning/assignments?week=${weekStart}`)}
+      onClose={() => navigate(assignPreset?.from === 'library' ? LIBRARY_PATH : `/planning/assignments?week=${weekStart}`)}
     />
   );
   if (assignPage) {
@@ -1695,7 +1689,7 @@ export function CoachBoard({
                 selection={familySelection}
                 onSelectionChange={setFamilySelection}
                 assignLabel={t('Assign to athletes')}
-                onAssign={(choice) => void assignFromFamily(choice)}
+                onAssign={assignFromFamily}
                 onCreate={(choice) => {
                   if (!choice.family.form) return;
                   void createCellWorkout(choice.family.form, choice.cell).then((saved) => {

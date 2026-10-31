@@ -3589,3 +3589,66 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-ring-bg { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 2.6; }
 .g-ring-fg { fill: none; stroke: var(--g-accent); stroke-width: 2.6; stroke-linecap: round; }
 .g-mband-ring b { color: var(--g-text); font-weight: 700; }
+
+/* The one assign flow (approved sketch, 2026-10-31): step 1 is the Library rail, step 2 the editor with the one-row
+   structure strip, step 3 the athletes, step 4 the day. One footer: "חזרה" and the step's main button. */
+@layer components {
+  .g-af-body > .g-rl-desk { flex: 1; height: auto; min-height: 420px; }
+  .g-af-pick-for { margin: 0 0 12px; }
+  .g-af-shell .g-af-flow-footer > .g-btn-accent { margin-inline-start: auto; }
+  .g-af-shell.is-desk .g-af-flow-footer { position: sticky; bottom: 0; z-index: 20; margin-top: auto; }
+  .g-af-shell.is-phone .g-af-flow-footer { flex-wrap: nowrap; }
+  .g-af-shell.is-phone .g-af-flow-footer > .g-btn-accent { flex: 1; justify-content: center; }
+  .g-af-head-close { margin-inline-start: auto; }
+  .g-af-shell.is-phone .g-af-title { justify-content: space-between; }
+  .g-af-step-text small.is-on { color: var(--g-text-2); }
+
+  /* Step 2: the editor */
+  .g-af-edit { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 1040px; margin-inline: auto; padding-bottom: 16px; }
+  .g-af-edit-head { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--g-r-md); border: 1px solid var(--g-hair); background: var(--g-card-bg); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+  .g-af-edit-top { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; min-width: 0; }
+  .g-af-scope {
+    display: inline-flex; align-items: center; min-height: 26px; padding: 2px 10px; border-radius: 999px;
+    border: 1px solid rgba(227, 160, 255, 0.35); background: rgba(227, 160, 255, 0.12); color: var(--g-accent); font-size: 12.5px; font-weight: 600;
+  }
+  .g-af-edit-code { margin: 0; font-size: 17px; font-weight: 700; color: var(--g-text); overflow-wrap: anywhere; min-width: 0; }
+  .g-af-edit-meta { font-size: 13px; color: var(--g-muted); }
+  .g-af-edit-notes { display: flex; flex-direction: column; gap: 6px; }
+  .g-af-edit-notes > span { font-size: 12px; font-weight: 700; color: var(--g-muted); }
+  .g-af-edit .g-bb-note { margin: 0; }
+  /* The head card shows the code: the builder's own code line would say it twice. */
+  .g-af-edit .g-bb-status { display: none; }
+
+  /* The structure on one row: grey side chapters, the main set takes the width (bar length = time, height = effort). */
+  .g-ss { display: flex; gap: 4px; min-width: 0; width: 100%; }
+  .g-ss-ch { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .g-ss-ch.is-side { flex: 0 0 max(20%, 62px); }
+  .g-ss.is-both .g-ss-ch.is-side { flex-basis: max(17%, 62px); }
+  .g-ss-ch.is-main { flex: 1; }
+  .g-ss-bars { display: flex; align-items: flex-end; gap: 2px; height: 22px; border-bottom: 1px solid var(--g-hair); }
+  .g-ss-bars > i, .g-ss-strides { position: relative; display: block; min-width: 2px; border-radius: 3px 3px 1px 1px; outline: none; cursor: default; }
+  .g-ss-easy { flex: 1; height: 9px; background: rgba(203, 196, 216, 0.30); }
+  .g-ss-rep { flex-basis: 0; background: #f5a3b1; opacity: 0.82; }
+  .g-ss-rep[data-tone="e"] { background: #9fe0bb; }
+  .g-ss-rep[data-tone="m"] { background: #a9cdf7; }
+  .g-ss-rep[data-tone="t"] { background: #f7d184; }
+  .g-ss-rep[data-tone="k"] { background: #f7bc94; }
+  .g-ss-rep[data-tone="i"] { background: #f5a3b1; }
+  .g-ss-rep[data-tone="r"] { background: #e7b8ff; }
+  .g-ss-rep[data-tone="x"] { background: #cbc4d8; }
+  .g-ss-rest { flex-basis: 0; height: 5px; background: rgba(255, 255, 255, 0.16); }
+  .g-ss-strides { flex: none; display: flex; align-items: flex-end; gap: 2px; height: 15px; padding-inline: 2px; background: none; }
+  .g-ss-strides > i { display: block; width: 3px; height: 15px; border-radius: 2px; background: #e7b8ff; opacity: 0.82; }
+  .g-ss-bars > i:hover, .g-ss-bars > i:focus-visible, .g-ss-strides:hover, .g-ss-strides:focus-visible { opacity: 1; filter: brightness(1.12); }
+  .g-ss-cap { font-size: var(--t-caption); line-height: 1.3; color: var(--g-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+  .g-ss-ch.is-main .g-ss-cap { color: var(--g-text-2); }
+  .g-ss-ch.is-main .g-ss-cap b { color: var(--g-text); font-weight: 600; }
+  .g-ss [data-tip]:hover::after, .g-ss [data-tip]:focus::after {
+    content: attr(data-tip); position: absolute; z-index: 30; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+    padding: 4px 9px; border-radius: 8px; border: 1px solid var(--g-hair-strong); background: #2a2633; color: var(--g-text);
+    font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: none; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  }
+  /* RTL: the first chapter is on the right, the last on the left; their tips open inward. */
+  .g-ss-ch.is-first [data-tip]:hover::after, .g-ss-ch.is-first [data-tip]:focus::after { left: auto; right: 0; transform: none; }
+  .g-ss-ch.is-last [data-tip]:hover::after, .g-ss-ch.is-last [data-tip]:focus::after { left: 0; transform: none; }
+}
