@@ -60,6 +60,14 @@ export type StructureChapter = {
 };
 
 /** A rest between the work of a set (recover / rest step, or a step at recovery intensity). */
+const FLOAT_FEEL_LABELS: Readonly<Record<string, string>> = { medium: 'Medium', med: 'Medium', fast: 'Fast' };
+
+/** "Medium" / "Fast" for a recovery run at a feel above easy (a float, 1m@medium): it is running, never "rest". */
+export function floatFeelOf(step: { stepType?: string | null; plannedNotes?: string | null }): string | null {
+  if (!REST_STEP_TYPES.has((step.stepType || '').trim().toLowerCase())) return null;
+  return FLOAT_FEEL_LABELS[(step.plannedNotes ?? '').trim().toLowerCase()] ?? null;
+}
+
 export function isRestSegment(segment: Pick<StructureSegment, 'stepType' | 'intensity'>) {
   return segment.intensity === 'recovery' || REST_STEP_TYPES.has((segment.stepType || '').trim().toLowerCase());
 }
@@ -198,6 +206,12 @@ export function describeSet(repetition: StructureSegment[], repeats: number): st
 export function describeRests(repetition: StructureSegment[]): string {
   const rests = repetition.filter((segment) => isRestSegment(segment));
   if (rests.length === 0 || rests.length === repetition.length) return '';
+  // A float reads with its feel ("1m Medium"); only real rests are called rests.
+  const floats = rests.map((segment) => floatFeelOf(segment));
+  if (floats.every(Boolean)) {
+    const extents = rests.map((segment, index) => (compactExtent(segment) ? `${compactExtent(segment)} ${t(floats[index]!)}` : '')).filter(Boolean);
+    return [...new Set(extents)].join(' · ');
+  }
   const parts = rests.map((segment) => compactExtent(segment)).filter(Boolean);
   return parts.length > 0 ? t('Rests {list}', { list: parts.join(' · ') }) : '';
 }
