@@ -21,7 +21,7 @@ import { formatAppDate, formatDistanceValue, formatDuration } from '../../../uti
 import { GlassCard, ToneBadge } from '../../glass';
 import { cn } from '../../ui/utils';
 import { blockName, describePartial } from './ExecutionProfile';
-import { dotPosition, endBlocks, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, segmentLengthLabel, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, stridesCount, stridesRows, targetTip, valueTone, type ExtraRun, type LadderItem } from './segment-ladder';
+import { dotPosition, endBlocks, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, segmentLengthLabel, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, stridesRows, targetTip, valueTone, type ExtraRun, type LadderItem } from './segment-ladder';
 import { CommentImage } from '../WorkoutThread';
 import { t } from '../../../i18n/i18n.ts';
 
@@ -412,12 +412,12 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
             <ul className="m-0 flex list-none flex-col p-0" data-testid="review-segments-ends">
               {endRows.map((entry) => entry.kind === 'strides' ? (() => {
                 const { row } = entry;
-                // Only "Strides 4×100 מ'": they are judged on completion, so no distance, pace or heart rate.
+                // Only the word "strides": they are judged on completion, so no count, distance, pace or heart rate.
                 return (
                   <li key={row.key} className="g-ladder-row g-ladder-end" data-testid={`review-strides-${row.stepIndex}`}>
                     <span className="g-ladder-chev" aria-hidden="true" />
                     <span className="g-ladder-num" aria-hidden="true"><i className="g-ladder-end-dot" /></span>
-                    <span className="min-w-0 flex-1 truncate text-base font-semibold text-g-text"><bdi>{t('Strides')}</bdi> <bdi dir="ltr">{stridesCount(row)}</bdi></span>
+                    <span className="min-w-0 flex-1 truncate text-base font-semibold text-g-text"><bdi>{t('strides')}</bdi></span>
                   </li>
                 );
               })() : (() => { const { block } = entry; return (

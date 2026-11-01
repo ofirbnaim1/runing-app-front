@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { BAND_END, BAND_START, dotPosition, segmentMark, endBlocks, extraAfterWorkout, ladderBlocks, ladderItems, ladderSummary, stridesCount, stridesRows, lapLabel, plannedLengthLabel, restAfter, segmentLengthLabel, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone } from './segment-ladder.ts';
+import { BAND_END, BAND_START, dotPosition, segmentMark, endBlocks, extraAfterWorkout, ladderBlocks, ladderItems, ladderSummary, stridesRows, lapLabel, plannedLengthLabel, restAfter, segmentLengthLabel, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone } from './segment-ladder.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 
 const pace = { targetUnit: 'pace' as const, targetFast: 335, targetSlow: 345, oneSided: false };
@@ -250,10 +250,9 @@ test('strides never appear in the segments ladder (owner rule 2026-10-31)', () =
   assert.equal(rows[0].blocks.length, 4);
   assert.equal(rows[0].done, 3);
   assert.equal(rows[0].stepIndex, 3);
-  // The row reads only "Strides 4×100 m": no distance, pace or heart rate beside it (owner 2026-11-01).
-  assert.equal(stridesCount(rows[0]), '3/4×100 m');
-  assert.equal(stridesCount({ ...rows[0], done: 4 }), '4×100 m');
+  // The row reads only "strides": no count, distance, pace or heart rate beside it (owner 2026-11-01).
   const source = readFileSync(new URL('./ReviewCards.tsx', import.meta.url), 'utf8');
   const stridesLi = source.slice(source.indexOf('data-testid={`review-strides-'), source.indexOf('</li>', source.indexOf('data-testid={`review-strides-')));
-  assert.doesNotMatch(stridesLi, /g-ladder-pace|g-ladder-hr|g-ladder-end-dist/);
+  assert.doesNotMatch(stridesLi, /g-ladder-pace|g-ladder-hr|g-ladder-end-dist|×/);
+  assert.match(stridesLi, /<bdi>\{t\('strides'\)\}<\/bdi><\/span>/);
 });
