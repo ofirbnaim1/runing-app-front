@@ -7,6 +7,7 @@ import type {
   AssignmentGarminSendResponse,
   GarminSendPendingPreview,
   GarminSendPendingRequest,
+  PlanReadyPreview,
   PlanReadyStatus,
   SendPlanReadyRequest,
   GarminSendPendingResponse,
@@ -407,6 +408,11 @@ export async function getPlanReadyStatus(weekStart: string) {
 }
 
 /** Assign flow: push and/or Home card "the plan for the week is ready"; a second send replaces the first. */
+export async function getPlanReadyPreview(weekStart: string, note = '') {
+  const response = await apiClient.get<PlanReadyPreview>('/api/coach/plan-ready/preview', { params: { weekStart, note: note || undefined } });
+  return response.data;
+}
+
 export async function sendPlanReady(payload: SendPlanReadyRequest) {
   const response = await apiClient.post<PlanReadyStatus>('/api/coach/plan-ready', payload);
   return response.data;
