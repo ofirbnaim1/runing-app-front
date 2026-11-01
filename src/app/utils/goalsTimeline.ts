@@ -41,6 +41,9 @@ export function describeGoalFacts(item: GoalItemDto): string[] {
   const distance = formatGoalDistance(item.distanceKm);
   if (distance) facts.push(distance);
   if (item.targetTime) facts.push(t('Target {time}', { time: item.targetTime }));
+  // The pace that target time means, right after it, in the app's pace format: "Target 45:00 · 4:30 /km".
+  const pace = item.targetTime ? goalTargetPace(item) : null;
+  if (pace) facts.push(pace);
   return facts.filter(Boolean);
 }
 
