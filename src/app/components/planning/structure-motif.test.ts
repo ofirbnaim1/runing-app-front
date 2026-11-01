@@ -219,6 +219,14 @@ test('an easy run longer than its strides keeps its length; a set without rests 
   assert.equal(describeRests([a]), '');
 });
 
+test('a float recovery (1m@medium) reads with its feel, never as a rest', () => {
+  const work = step({ durationValue: 60, plannedNotes: 'fast', targetKind: 'effort_label', effortLabel: 'Fast' });
+  const segments = buildStructureSegments([work, step({ stepType: 'recover', durationValue: 60, plannedNotes: 'medium', targetKind: 'effort_label', effortLabel: 'Medium' })]);
+  assert.equal(describeRests(segments), '1m Medium');
+  const rest = buildStructureSegments([work, step({ stepType: 'recover', durationValue: 60 })]);
+  assert.match(describeRests(rest), /Rest/);
+});
+
 test('a progression without a set is one main chapter, its paces coloured and its steps never slivers', async () => {
   const paces = ['5:30', '5:15', '5:00', '4:45', '4:30', '4:15'];
   const workout: WorkoutStep[] = [

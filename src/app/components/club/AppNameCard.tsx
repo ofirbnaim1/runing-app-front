@@ -9,7 +9,8 @@ import { BrandNameReveal } from '../brand/BrandNameReveal';
 import { t } from '../../i18n/i18n.ts';
 
 /** Club owner setting: the app's name, revealed under the stopwatch on the opening screen and shown in the title. */
-export function AppNameCard() {
+/** `plain`: only the body, for the club branding sheet on "You". */
+export function AppNameCard({ plain = false }: { plain?: boolean } = {}) {
   const current = useAppName();
   const [saved, setSaved] = useState(current);
   const [draft, setDraft] = useState(current);
@@ -48,8 +49,8 @@ export function AppNameCard() {
     }
   };
 
-  return (
-    <CollapsibleCard cardId="settings-app-name" storageId="settings.appName" title={t('App name')} forceOpen={message?.kind === 'error'}>
+  const body = (
+    <>
       <p className="g-small g-sub m-0 leading-relaxed">{t('Everyone in the club sees this name: it appears under the stopwatch on the opening screen, and it is the title of the app.')}</p>
       <div className="flex min-h-24 items-center justify-center rounded-g-md border border-g-hair px-3 py-4" data-testid="app-name-preview">
         <BrandNameReveal name={preview} loop className="w-full max-w-[16rem]" />
@@ -81,6 +82,20 @@ export function AppNameCard() {
         ) : null}
       </div>
       <p role="status" aria-live="polite" className={`m-0 min-h-5 text-sm ${message?.kind === 'error' ? 'text-[var(--g-negative)]' : 'text-g-muted'}`}>{message?.text ?? ''}</p>
+    </>
+  );
+
+  if (plain) {
+    return (
+      <section aria-label={t('App name')} className="flex min-w-0 flex-col gap-3" data-testid="settings-app-name">
+        <h3 className="g-label m-0">{t('App name')}</h3>
+        {body}
+      </section>
+    );
+  }
+  return (
+    <CollapsibleCard cardId="settings-app-name" storageId="settings.appName" title={t('App name')} forceOpen={message?.kind === 'error'}>
+      {body}
     </CollapsibleCard>
   );
 }

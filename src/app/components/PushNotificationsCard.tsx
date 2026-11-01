@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BellRing, Loader2, Smartphone } from 'lucide-react';
+import { Bell, BellRing, ChevronRight, Loader2, Smartphone } from 'lucide-react';
 import { toApiError } from '../api/client';
 import {
   deletePushSubscription,
@@ -9,14 +9,17 @@ import {
   updateNotificationPreferences,
 } from '../api/notifications';
 import { t } from '../i18n/i18n.ts';
-import { CollapsibleCard } from './glass';
+import { BottomSheet, CollapsibleCard, GlassCard, ToneBadge } from './glass';
+import { useIsDesktopShell } from './shell/ShellSlots';
 import {
   DEFAULT_PUSH_PREFERENCES,
   normalizePushPreferences,
+  pushAlwaysSentItems,
   pushIntroText,
   pushToggleItems,
   type PushAudience,
   type PushPreferenceKey,
+  type PushToggleItem,
 } from '../utils/pushPreferences';
 import type { NotificationPreferencesDto } from '../api/contracts';
 import { resolvePushSupportState, type PushSupportState } from '../utils/pushSupport';
@@ -41,6 +44,11 @@ export interface PushNotificationsCardViewProps {
   /** Settings: fold the card away (closed unless `defaultOpen`; the choice is remembered). Default off. */
   collapsible?: boolean;
   defaultOpen?: boolean;
+  /**
+   * Coach "You": a row with the device status chip. The phone opens the settings in a sheet; the desktop
+   * shows them open in the card, with the same chip by the title.
+   */
+  layout?: 'card' | 'row';
 }
 
 function statusText(state: PushSupportState, audience: PushAudience) {
@@ -62,6 +70,24 @@ function statusText(state: PushSupportState, audience: PushAudience) {
   }
 }
 
+/** On this device or not: the one status a coach looks for before opening the settings. */
+function PushStatusChip({ state }: { state: PushSupportState }) {
+  if (state === 'checking') return null;
+  return state === 'enabled'
+    ? <span className="shrink-0" data-push-chip="on"><ToneBadge tone="actual">{t('On on this device')}</ToneBadge></span>
+    : <span className="shrink-0" data-push-chip="off"><ToneBadge tone="missed">{t('Off')}</ToneBadge></span>;
+}
+
+/** Coach toggles under "Instant" and "Summary"; athletes get one plain list. */
+function toggleGroups(audience: PushAudience): Array<{ key: string; title: string; items: PushToggleItem[] }> {
+  const items = pushToggleItems(audience);
+  if (!items.some((item) => item.group)) return [{ key: 'all', title: '', items }];
+  return [
+    { key: 'instant', title: t('Instant'), items: items.filter((item) => item.group === 'instant') },
+    { key: 'summary', title: t('Summary'), items: items.filter((item) => item.group === 'summary') },
+  ].filter((group) => group.items.length > 0);
+}
+
 export function PushNotificationsCardView({
   state,
   audience,
@@ -75,9 +101,13 @@ export function PushNotificationsCardView({
   onTogglePreference,
   collapsible = false,
   defaultOpen = false,
+  layout = 'card',
 }: PushNotificationsCardViewProps) {
+  const isDesktop = useIsDesktopShell();
+  const [sheetOpen, setSheetOpen] = useState(false);
   // With every type switched off nothing would ever be sent, so the test is off too.
   const anyOn = pushToggleItems(audience).some((item) => preferences[item.key]);
+  const alwaysSent = pushAlwaysSentItems(audience);
   const body = (
     <>
       <div className="flex min-w-0 items-start gap-3">
@@ -102,25 +132,38 @@ export function PushNotificationsCardView({
 
       {state === 'enabled' ? (
         <>
-          <fieldset className="m-0 flex min-w-0 flex-col border-0 p-0" data-push-audience={audience}>
+          <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" data-push-audience={audience}>
             <legend className="sr-only">{t('Choose what to hear about')}</legend>
-            {pushToggleItems(audience).map((item) => (
-              <label key={item.key} className="flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 py-1.5 text-[14.5px] text-g-text">
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="break-words">{item.label}</span>
-                  <span className="g-small g-sub break-words leading-snug">{item.hint}</span>
-                </span>
-                <input
-                  type="checkbox"
-                  role="switch"
-                  name={item.key}
-                  className="h-6 w-6 shrink-0 cursor-pointer accent-[var(--g-accent)]"
-                  checked={preferences[item.key]}
-                  disabled={busy}
-                  onChange={(event) => onTogglePreference(item.key, event.target.checked)}
-                />
-              </label>
+            {toggleGroups(audience).map((group) => (
+              <div key={group.key} className="flex min-w-0 flex-col" data-push-group={group.key}>
+                {group.title ? <p className="g-label m-0 pb-1">{group.title}</p> : null}
+                {group.items.map((item) => (
+                  <label key={item.key} className="flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 py-1.5 text-[14.5px] text-g-text">
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="break-words">{item.label}</span>
+                      <span className="g-small g-sub break-words leading-snug">{item.hint}</span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      name={item.key}
+                      className="h-6 w-6 shrink-0 cursor-pointer accent-[var(--g-accent)]"
+                      checked={preferences[item.key]}
+                      disabled={busy}
+                      onChange={(event) => onTogglePreference(item.key, event.target.checked)}
+                    />
+                  </label>
+                ))}
+              </div>
             ))}
+            {alwaysSent.length > 0 ? (
+              <div className="flex min-w-0 flex-col gap-1" data-push-group="always">
+                <p className="g-label m-0 pb-1">{t('Always sent')}</p>
+                <ul className="m-0 flex list-disc flex-col gap-1 ps-5 text-[14.5px] text-g-text">
+                  {alwaysSent.map((line) => <li key={line} className="break-words">{line}</li>)}
+                </ul>
+              </div>
+            ) : null}
           </fieldset>
           <div className="flex flex-col gap-2 sm:flex-row">
             <button type="button" className="g-btn min-h-11 sm:flex-1" disabled={busy || !anyOn} aria-describedby={anyOn ? undefined : 'push-test-off-hint'} onClick={onTest}>
@@ -140,6 +183,36 @@ export function PushNotificationsCardView({
     </>
   );
 
+  if (layout === 'row') {
+    const chip = <PushStatusChip state={state} />;
+    if (isDesktop) {
+      return (
+        <section id="settings-notifications" aria-labelledby="settings-notifications-title" className="g-glass g-card g-pad-md flex min-w-0 scroll-mt-24 flex-col gap-3" data-testid="me-push-card">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <h2 id="settings-notifications-title" className="g-h3 m-0">{t('Phone notifications')}</h2>
+            {chip}
+          </div>
+          {body}
+        </section>
+      );
+    }
+    return (
+      <>
+        <GlassCard padding="sm" id="settings-notifications">
+          <button type="button" onClick={() => setSheetOpen(true)} className="flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-start text-[14.5px] text-g-text hover:text-g-accent" data-testid="me-push-row">
+            <Bell className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+            <span className="min-w-0 flex-1">{t('Phone notifications')}</span>
+            {chip}
+            <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
+          </button>
+        </GlassCard>
+        <BottomSheet open={sheetOpen} onOpenChange={setSheetOpen} title={t('Phone notifications')} data-testid="me-push-sheet">
+          <div className="flex min-w-0 flex-col gap-3">{body}</div>
+        </BottomSheet>
+      </>
+    );
+  }
+
   if (collapsible) {
     return (
       <CollapsibleCard cardId="settings-notifications" storageId="settings.notifications" title={t('Phone notifications')} defaultOpen={defaultOpen} forceOpen={Boolean(error)}>
@@ -155,7 +228,7 @@ export function PushNotificationsCardView({
   );
 }
 
-export function PushNotificationsCard({ audience, collapsible = false, defaultOpen = false }: { audience: PushAudience; collapsible?: boolean; defaultOpen?: boolean }) {
+export function PushNotificationsCard({ audience, collapsible = false, defaultOpen = false, layout = 'card' }: { audience: PushAudience; collapsible?: boolean; defaultOpen?: boolean; layout?: 'card' | 'row' }) {
   const [serverEnabled, setServerEnabled] = useState<boolean | null>(null);
   const [publicKey, setPublicKey] = useState('');
   const [subscribed, setSubscribed] = useState(false);
@@ -278,6 +351,7 @@ export function PushNotificationsCard({ audience, collapsible = false, defaultOp
       onTogglePreference={handleToggle}
       collapsible={collapsible}
       defaultOpen={defaultOpen}
+      layout={layout}
     />
   );
 }

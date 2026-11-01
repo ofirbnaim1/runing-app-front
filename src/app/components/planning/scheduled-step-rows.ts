@@ -8,7 +8,7 @@ import { normalizeExecutionStatus } from '../../api/execution-status.ts';
 import { formatStepTypeTitle } from './step-labels.ts';
 import { getStructureSegmentKind, type StructureSegmentKind } from './workout-structure.ts';
 import { buildStructureSegments, classifyStepIntensity, structureLinkKey, type StepIntensity } from './builder-structure.ts';
-import { buildStructureChapters, isStrideRepetition, nameRun } from './structure-motif.ts';
+import { buildStructureChapters, floatFeelOf, isStrideRepetition, nameRun } from './structure-motif.ts';
 import { formatDuration } from './workout-step-utils.ts';
 
 export type ScheduledStepRow = {
@@ -55,7 +55,8 @@ function isRepeat(step: ResolvedWorkoutStep) {
 function groupPart(step: ResolvedWorkoutStep): string {
   if (isRepeat(step)) return repeatTitle(step);
   const extent = formatStepExtent(step) || formatStepTypeTitle(step.stepType);
-  return getStructureSegmentKind(step.stepType) === 'recovery' ? `${extent} ${t('Rest')}` : extent;
+  // A float (1m@medium) is running: its feel stands beside it, it is not a rest.
+  return getStructureSegmentKind(step.stepType) === 'recovery' && !floatFeelOf(step) ? `${extent} ${t('Rest')}` : extent;
 }
 
 function repeatParts(step: ResolvedWorkoutStep): string {

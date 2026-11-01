@@ -34,10 +34,15 @@ test('every group action stays reachable from the card menu and the edit dialog'
 
 test('club members live in You as a section for coach workspaces, reached by /me?section=club', () => {
   const me = read('src/app/screens/Me.tsx');
-  assert.match(me, /!isAthlete && authContext\?\.club\?\.clubId \? <MeClubSection \/> : null/);
+  assert.match(me, /!isAthlete && hasClub \? <MeClubSection canEditAppName=\{role === 'owner' \|\| role === 'admin'\} \/> : null/);
   const section = read('src/app/components/me/MeClubSection.tsx');
   assert.match(section, /searchParams\.get\('section'\) === 'club'/);
-  assert.match(section, /<ClubMembersPanel state=\{state\} \/>/);
+  // Phone: the link opens the staff sheet; computer: it scrolls to the card that lists the staff.
+  assert.match(section, /if \(isDesktop\) ref\.current\?\.scrollIntoView\(\{ block: 'start' \}\);\s*else setStaffOpen\(true\);/);
+  assert.match(section, /<ClubStaffPanel state=\{state\} \/>/);
+  // Athletes are a count row that opens their own screen, not a list in You.
+  assert.match(section, /<Link to="\/planning\/athletes"[^>]*data-testid="me-club-athletes-row"/);
+  assert.doesNotMatch(read('src/app/screens/ClubMembers.tsx'), /data\?\.athletes \|\| \[\]/);
 });
 
 test('roster metrics are optional and never faked', () => {
@@ -51,7 +56,9 @@ test('club members keep the owner/admin-only Add coach action', () => {
   const members = read('src/app/screens/ClubMembers.tsx');
   assert.match(members, /return role === 'owner' \|\| role === 'admin';/);
   assert.match(members, /const addCoachButton = canManageCoaches \?/);
-  assert.match(members, /See all athletes/);
+  // Staff names are never cut.
+  assert.doesNotMatch(members, /truncate/);
+  assert.doesNotMatch(members, /single-club membership flow/);
   assert.doesNotMatch(members, /Athletes Management/);
 });
 
