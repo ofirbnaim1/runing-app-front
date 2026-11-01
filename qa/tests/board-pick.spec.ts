@@ -54,7 +54,9 @@ async function openWeek(page: Page, phone: boolean) {
   if (phone) {
     await expect(page.getByTestId('card-quality-pick').first()).toBeAttached({ timeout: 15_000 });
     await page.keyboard.press('Escape');
-    await page.getByText('10', { exact: true }).first().click();
+    // The focused day reads "10/11" (2026-11-01), so the day is found by its date, not its number.
+    const tenth = page.locator('[role="columnheader"]:not([aria-selected="true"]) [data-testid="mboard-day"][data-date$="-10"]');
+    if (await tenth.count()) await tenth.first().click();
   }
   await expect(page.locator('[data-ghost-chip*="quality"]').first()).toBeAttached({ timeout: 15_000 });
 }

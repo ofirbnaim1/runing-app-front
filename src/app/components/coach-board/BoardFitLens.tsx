@@ -247,8 +247,10 @@ export function WeekBar({ row }: { row: LensRow }) {
 
 /** The same table as the assign flow's athletes step: warm-up, strides, each main set and its rest, cool-down, total.
  * The board's lens and the workout card both show it (the card has עריכה). */
-/** `cards`: one card per athlete instead of the wide table, for a narrow popover or sheet that does not scroll sideways. */
-export function PlanTable({ table, cards = false }: { table: LensPlanTable; cards?: boolean }) {
+/** `cards`: one card per athlete instead of the wide table, for a narrow popover or sheet that does not scroll sideways.
+ * `single`: one athlete's workout already on the board (the workout card), whose heading names the athlete: no name
+ * and no week line (before and after are the same number there), only the warnings and the parts. */
+export function PlanTable({ table, cards = false, single = false }: { table: LensPlanTable; cards?: boolean; single?: boolean }) {
   const { groups } = table;
   const multiGroup = groups.length > 1 || Boolean(groups[0]?.label);
   const sections: PartsTableSection[] = groups.map((group: LensGroup) => ({
@@ -257,7 +259,7 @@ export function PlanTable({ table, cards = false }: { table: LensPlanTable; card
     members: group.rows.map((row: LensRow) => ({
       key: `${row.athleteId}|${row.name}`,
       athleteId: row.athleteId,
-      name: row.name,
+      name: single ? '' : row.name,
       steps: table.steps,
       pace: table.paces.get(row.athleteId),
       off: row.status === 'skipped',
@@ -269,7 +271,7 @@ export function PlanTable({ table, cards = false }: { table: LensPlanTable; card
           ))}
         </>
       ),
-      meta: row.week ? (
+      meta: row.week && !single ? (
         <span>
           {ltr(`${row.week.beforeKm} → ${row.week.afterKm}${row.week.targetKm != null ? `/${row.week.targetKm}` : ''}`)} {t('km')}
         </span>

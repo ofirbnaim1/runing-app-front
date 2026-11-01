@@ -138,7 +138,7 @@ test('board groups the week by day and batch, ignoring other weeks', () => {
 });
 
 test('day and week labels are locale-independent', () => {
-  assert.deepEqual(describeBoardDay('2026-10-15'), { weekday: 'Thu', day: 15, month: 'Oct' });
+  assert.deepEqual(describeBoardDay('2026-10-15'), { weekday: 'Thu', day: 15, month: 'Oct', dayMonth: '15/10' });
   assert.equal(describeBoardDay('nope'), null);
   assert.equal(formatWeekRange('2026-10-12'), 'Oct 12 – 18');
   assert.equal(formatWeekRange('2026-09-28'), 'Sep 28 – Oct 4');
