@@ -270,7 +270,7 @@ export function DurationField({
         ) : null}
       </div>
 
-      {outOfRange ? <p id={errorId} className="g-small text-g-bad">{t('Minutes and seconds go up to 59')}</p> : null}
+      {outOfRange && !open ? <p id={errorId} className="g-small text-g-bad">{t('Minutes and seconds go up to 59')}</p> : null}
 
       {open ? (
         <div
@@ -284,6 +284,10 @@ export function DurationField({
           data-testid="duration-picker"
         >
           <KeypadDisplay digits={digits} />
+          {/* Its own reserved line: a message above the keypad moved every key a row down mid-typing (⌫ hit 9 on iPhone). */}
+          <p id={errorId} className="g-small h-5 text-center text-g-bad" aria-live="polite" data-testid="duration-picker-error">
+            {outOfRange ? t('Minutes and seconds go up to 59') : ''}
+          </p>
           <div className="grid grid-cols-3 gap-2" dir="ltr">
             {KEYPAD_KEYS.map((key) => (
               <button
@@ -291,7 +295,7 @@ export function DurationField({
                 type="button"
                 onClick={() => press(key)}
                 aria-label={key === 'back' ? t('Delete digit') : key}
-                className={`g-tile g-num flex h-12 items-center justify-center rounded-g-sm text-xl transition-colors active:bg-white/[0.14] md:h-10 md:text-lg ${key === 'back' || key === '00' ? 'text-g-muted' : 'text-g-text'}`}
+                className={`g-tile g-num flex h-12 touch-manipulation select-none items-center justify-center rounded-g-sm text-xl transition-colors active:bg-white/[0.14] md:h-10 md:text-lg ${key === 'back' || key === '00' ? 'text-g-muted' : 'text-g-text'}`}
               >
                 {key === 'back' ? <Delete aria-hidden="true" className="h-5 w-5" /> : key}
               </button>
