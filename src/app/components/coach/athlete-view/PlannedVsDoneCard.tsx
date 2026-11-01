@@ -1,101 +1,139 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getCoachAthleteWeeklySummary } from '../../../api/coach';
-import type { AthleteWeeklySummaryResponse } from '../../../api/planning-contracts';
+import { getCoachAthletePlanVsActual } from '../../../api/coach';
+import type { PlanVsActualWeekResponse } from '../../../api/planning-contracts';
 import { t } from '../../../i18n/i18n.ts';
 import { formatMonthDay } from '../../../utils/coachGlass';
 import {
+  PLANNED_VS_DONE_WEEKS,
   buildPlannedVsDoneWeeks,
-  listWeekStarts,
+  describePlannedVsDoneWeek,
   summarizePlannedVsDone,
+  type PlannedVsDoneWeek,
 } from '../../../utils/plannedVsDoneWeeks';
 import { GlassCard } from '../../glass';
 
 type Props = {
   athleteId: string;
-  todayIso: string;
   /** Changes when the data behind the chart changes (a saved target, a linked run). */
   reloadKey?: number;
 };
 
-/** Twelve weeks of planned against done kilometres. Time flows right to left, like every sequence in the app. */
-export function PlannedVsDoneCard({ athleteId, todayIso, reloadKey = 0 }: Props) {
-  const weekStarts = useMemo(() => listWeekStarts(todayIso), [todayIso]);
-  const [summaries, setSummaries] = useState<Record<string, AthleteWeeklySummaryResponse | null>>({});
-  const [loading, setLoading] = useState(true);
+type Load = { status: 'loading' } | { status: 'ready'; weeks: PlanVsActualWeekResponse[] } | { status: 'error' };
 
+// One call for the whole range (it was 12 weekly summaries).
+function usePlannedVsDone(athleteId: string, reloadKey: number) {
+  const [load, setLoad] = useState<Load>({ status: 'loading' });
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    Promise.allSettled(weekStarts.map((weekStart) => getCoachAthleteWeeklySummary(athleteId, weekStart))).then((results) => {
-      if (cancelled) return;
-      const next: Record<string, AthleteWeeklySummaryResponse | null> = {};
-      results.forEach((result, index) => {
-        next[weekStarts[index]] = result.status === 'fulfilled' ? result.value : null;
-      });
-      setSummaries(next);
-      setLoading(false);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [athleteId, weekStarts, reloadKey]);
+    setLoad({ status: 'loading' });
+    getCoachAthletePlanVsActual(athleteId, PLANNED_VS_DONE_WEEKS)
+      .then((data) => { if (!cancelled) setLoad({ status: 'ready', weeks: data.weeks ?? [] }); })
+      .catch(() => { if (!cancelled) setLoad({ status: 'error' }); });
+    return () => { cancelled = true; };
+  }, [athleteId, reloadKey]);
+  return load;
+}
 
-  const weeks = useMemo(() => buildPlannedVsDoneWeeks(weekStarts, summaries, todayIso), [weekStarts, summaries, todayIso]);
+// Selection of one week; a new range lets go of it.
+function useWeeks(load: Load) {
+  const weeks = useMemo(() => buildPlannedVsDoneWeeks(load.status === 'ready' ? load.weeks : null), [load]);
+  const [selected, setSelected] = useState<number | null>(null);
+  useEffect(() => { setSelected(null); }, [weeks]);
+  return { weeks, selected, setSelected, picked: selected !== null ? weeks[selected] : undefined };
+}
+
+const PLANNED_FILL = 'color-mix(in srgb, var(--g-planned) 38%, transparent)';
+const PLANNED_EDGE = 'inset 0 0 0 1px color-mix(in srgb, var(--g-planned) 70%, transparent)';
+const DONE_FILL = 'color-mix(in srgb, var(--g-actual) 78%, transparent)';
+
+/** The bar pairs. Hover (mouse) or tap a week to read it; tapping it again lets go. Time flows right to left. */
+function WeekBars({ weeks, selected, onSelect, className }: { weeks: PlannedVsDoneWeek[]; selected: number | null; onSelect: (index: number | null) => void; className: string }) {
+  return (
+    <div className={`flex min-w-0 items-end ${className}`} onPointerLeave={(event) => { if (event.pointerType === 'mouse') onSelect(null); }}>
+      {weeks.map((week, index) => (
+        <button
+          key={week.weekStart}
+          type="button"
+          className={`g-pvd-week flex h-full min-w-0 flex-1 items-end justify-center gap-[3px]${selected === index ? ' is-selected' : ''}`}
+          aria-label={describePlannedVsDoneWeek(week)}
+          aria-pressed={selected === index}
+          data-current={week.isCurrentWeek ? 'true' : undefined}
+          data-testid="planned-vs-done-week"
+          onPointerEnter={(event) => { if (event.pointerType === 'mouse') onSelect(index); }}
+          onClick={() => onSelect(selected === index ? null : index)}
+        >
+          <span className="w-full max-w-[14px] rounded-t-[6px]" style={{ height: `${week.plannedHeight}%`, background: PLANNED_FILL, boxShadow: PLANNED_EDGE }} />
+          <span className="w-full max-w-[14px] rounded-t-[6px]" style={{ height: `${week.doneHeight}%`, background: DONE_FILL, opacity: week.isCurrentWeek ? 0.75 : 1 }} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Thirteen weeks of planned against done kilometres (athlete page, computer and phone). */
+export function PlannedVsDoneCard({ athleteId, reloadKey = 0 }: Props) {
+  const load = usePlannedVsDone(athleteId, reloadKey);
+  const { weeks, selected, setSelected, picked } = useWeeks(load);
   const totals = useMemo(() => summarizePlannedVsDone(weeks), [weeks]);
-  const loadedAny = weeks.some((week) => week.plannedKm !== null);
   const hasData = weeks.some((week) => !week.empty);
-  const description = weeks
-    .filter((week) => !week.empty)
-    .map((week) => t('Week of {label}: planned {planned}, done {done}', {
-      label: formatMonthDay(week.weekStart),
-      planned: Math.round(week.plannedKm ?? 0),
-      done: Math.round(week.doneKm ?? 0),
-    }))
-    .join('; ');
 
   return (
-    <GlassCard as="section" aria-labelledby="athlete-planned-vs-done" className="flex min-w-0 flex-col gap-3">
+    <GlassCard as="section" aria-labelledby="athlete-planned-vs-done" className="flex min-w-0 flex-col gap-3" data-testid="planned-vs-done">
       <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 className="g-label m-0" id="athlete-planned-vs-done">{t('Planned vs done · 12 weeks')}</h2>
+        <h2 className="g-label m-0" id="athlete-planned-vs-done">{t('Planned vs done · 13 weeks')}</h2>
         {totals.percent !== null ? (
           <span className="g-small g-sub g-num">{t('{done} of {planned} km ({percent}%)', { done: Math.round(totals.doneKm), planned: Math.round(totals.plannedKm), percent: totals.percent })}</span>
         ) : null}
       </div>
 
-      {loading ? (
+      {load.status === 'loading' ? (
         <p className="g-small g-muted m-0" role="status">{t('Loading...')}</p>
-      ) : !loadedAny ? (
+      ) : load.status === 'error' ? (
         <p className="g-small g-muted m-0">{t('The weekly history is not available yet.')}</p>
       ) : !hasData ? (
-        <p className="g-small g-muted m-0">{t('No planned or completed kilometres in the last 12 weeks.')}</p>
+        <p className="g-small g-muted m-0">{t('No planned or completed kilometres in the last 13 weeks.')}</p>
       ) : (
         <>
-          <div className="flex h-36 min-w-0 items-end gap-1.5 md:h-44 md:gap-2" role="img" aria-label={t('Planned and done kilometres per week: {description}', { description })}>
-            {weeks.map((week) => (
-              <div
-                key={week.weekStart}
-                className="flex h-full min-w-0 flex-1 items-end justify-center gap-[3px]"
-                title={t('Week of {label}: planned {planned}, done {done}', { label: formatMonthDay(week.weekStart), planned: Math.round(week.plannedKm ?? 0), done: Math.round(week.doneKm ?? 0) })}
-                data-current={week.isCurrentWeek ? 'true' : undefined}
-              >
-                <div className="w-full max-w-[14px] rounded-t-[6px]" style={{ height: `${week.plannedHeight}%`, background: 'color-mix(in srgb, var(--g-planned) 38%, transparent)', boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--g-planned) 70%, transparent)' }} />
-                <div className="w-full max-w-[14px] rounded-t-[6px]" style={{ height: `${week.doneHeight}%`, background: 'color-mix(in srgb, var(--g-actual) 78%, transparent)', opacity: week.isCurrentWeek ? 0.75 : 1 }} />
-              </div>
-            ))}
-          </div>
+          <p className={`g-small g-num m-0 ${picked ? 'text-g-text' : 'g-muted'}`} aria-live="polite" data-testid="planned-vs-done-line">
+            {picked ? describePlannedVsDoneWeek(picked) : t('Tap a week to see its kilometres.')}
+          </p>
+          <WeekBars weeks={weeks} selected={selected} onSelect={setSelected} className="h-36 gap-1.5 md:h-44 md:gap-2" />
           <div className="flex min-w-0 gap-1.5 md:gap-2" aria-hidden="true">
             {weeks.map((week, index) => (
               <span key={week.weekStart} className="t-caption g-muted min-w-0 flex-1 text-center">
-                {index % 3 === 0 || week.isCurrentWeek ? formatMonthDay(week.weekStart).replace(/\s/g, '\u00a0') : ''}
+                {index % 3 === 0 || week.isCurrentWeek ? formatMonthDay(week.weekStart).replace(/\s/g, ' ') : ''}
               </span>
             ))}
           </div>
           <div className="g-small g-sub flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[3px]" style={{ background: 'color-mix(in srgb, var(--g-planned) 38%, transparent)', boxShadow: 'inset 0 0 0 1px var(--g-planned)' }} aria-hidden="true" />{t('Planned')}</span>
-            <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[3px]" style={{ background: 'color-mix(in srgb, var(--g-actual) 78%, transparent)' }} aria-hidden="true" />{t('Done')}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[3px]" style={{ background: PLANNED_FILL, boxShadow: 'inset 0 0 0 1px var(--g-planned)' }} aria-hidden="true" />{t('Planned')}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[3px]" style={{ background: DONE_FILL }} aria-hidden="true" />{t('Done')}</span>
           </div>
         </>
       )}
     </GlassCard>
+  );
+}
+
+/**
+ * The phone peek: the same 13 bar pairs at the trend's height, so the sheet still opens without scrolling.
+ * The line above reads `idleText` (the trend sentence) until a week is tapped.
+ */
+export function PlannedVsDonePeek({ athleteId, idleText }: { athleteId: string; idleText: string }) {
+  const load = usePlannedVsDone(athleteId, 0);
+  const { weeks, selected, setSelected, picked } = useWeeks(load);
+  return (
+    <section className="g-peek-trend" aria-label={t('Planned vs done · 13 weeks')} data-testid="peek-planned-vs-done">
+      <p className="g-small g-num m-0 text-g-text" aria-live="polite" data-testid="planned-vs-done-line">{picked ? describePlannedVsDoneWeek(picked) : idleText}</p>
+      {weeks.length > 0 ? (
+        <WeekBars weeks={weeks} selected={selected} onSelect={setSelected} className="g-peek-bars !gap-1" />
+      ) : (
+        <div className="g-peek-bars" aria-hidden="true" />
+      )}
+      <div className="g-peek-trend-axis flex justify-between g-small g-muted" aria-hidden="true">
+        <span>{t('13 weeks ago')}</span>
+        <span>{t('This week')}</span>
+      </div>
+    </section>
   );
 }

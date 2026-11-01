@@ -745,6 +745,24 @@ export interface WeeklySummaryDay {
   distanceKm?: number | null;
 }
 
+/** GET /api/coach/athletes/{athleteId}/plan-vs-actual?weeks=13: one row per week, oldest first. */
+export interface PlanVsActualWeekResponse {
+  weekStart: string;
+  isCurrentWeek: boolean;
+  plannedKm: number;
+  doneKm: number;
+  plannedMinutes: number;
+  doneMinutes: number;
+  plannedCount: number;
+  doneCount: number;
+  targetKm?: number | null;
+}
+
+export interface AthletePlanVsActualResponse {
+  athleteId: string;
+  weeks: PlanVsActualWeekResponse[];
+}
+
 /** D3: GET /api/coach/athletes/{athleteId}/weekly-summary (same shape as the athlete endpoint). */
 export interface AthleteWeeklySummaryResponse {
   athleteId?: string;

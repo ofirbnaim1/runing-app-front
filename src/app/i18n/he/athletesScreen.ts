@@ -58,6 +58,7 @@ export const athletesScreenHe: Dictionary = {
   "Handle on the home screen ›": "לטפל במסך הבית ›",
   "Trend": "מגמה",
   "4 weeks ago": "לפני 4 שבועות",
+  "13 weeks ago": "לפני 13 שבועות",
   "Could not save": "השמירה לא הצליחה",
   "Status for {name}": "סטטוס עבור {name}",
   "While a status is on, missed-workout alerts are muted and the athlete moves to \"On a break\".": "כל עוד הסטטוס פעיל, התראות על אימונים שלא בוצעו מושתקות והספורטאי/ת עובר/ת ל\"בהפסקה\".",
