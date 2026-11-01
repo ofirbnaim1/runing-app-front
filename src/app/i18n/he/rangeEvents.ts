@@ -120,6 +120,8 @@ export const rangeEventsHe: Dictionary = {
   "In one day": "בעוד יום",
   "{count} days ahead": { one: "בעוד יום", two: "בעוד יומיים", other: "בעוד {count} ימים" },
   "In one week": "בעוד שבוע",
+  "Average pace {pace}": "קצב ממוצע {pace}",
+  "Average pace {pace} · {km} km": "קצב ממוצע {pace} · לפי {km} ק\"מ",
   "{count} weeks ahead": { one: "בעוד שבוע", two: "בעוד שבועיים", other: "בעוד {count} שבועות" },
   // The athlete's "I won't be available" sheet on the Workouts screen.
   "I won't be available": gendered('לא אהיה זמין', 'לא אהיה זמינה', 'לא אהיה זמין/ה'),

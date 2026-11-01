@@ -83,24 +83,24 @@ export function goalTargetPace(item: GoalItemDto): string | null {
 }
 
 export type GoalHorizonTick = {
-  /** Share of the line from the start (the day the goal was set) to the flag. */
+  /** Share of the line from its start to the flag. */
   at: number;
   passed: boolean;
-  /** A day of the last week (small gold tick) rather than a week. */
-  day: boolean;
 };
 
 export type GoalHorizon = {
   /** "11 weeks to the race", "12 days to the race", "Race day. Good luck!" */
   text: string;
-  /** Where today's dot sits on the line, 0 (the day the goal was set) to 1 (the flag). */
+  /** Where today's dot sits on the line, 0 (its start) to 1 (the flag). */
   progress: number;
   ticks: GoalHorizonTick[];
+  /** The last ten days: the line starts over with a tick per day. */
+  days: boolean;
   today: boolean;
 };
 
-/** The last week keeps a fixed fifth of the line by the flag, split into its seven days. */
-const HORIZON_FINAL_WEEK = 0.2;
+/** From ten days out the line starts over: ten days, a tick per day, the flag is the tenth. */
+export const HORIZON_FINAL_DAYS = 10;
 /** Over half a year of weeks, a tick every two weeks keeps the line calm. */
 const HORIZON_MAX_WEEK_TICKS = 26;
 
@@ -113,30 +113,25 @@ export function goalSpanDays(goal: Pick<GoalItemDto, 'date' | 'daysUntil' | 'sta
 }
 
 /**
- * The Home goal card's horizon line. The ticks are fixed from the day the goal was set, and today's dot
- * moves along them toward the flag. Weeks count back from the race, so a tick is passed exactly when the
- * week count drops. The last week is its own zone by the flag with a tick per day, there from day one.
- * A goal set under two weeks ahead is days only. The text is the countdown: days up to three weeks, then
- * whole weeks.
+ * The Home goal card's horizon line (owner, 2026-11-01). Over ten days out it runs from the day the goal was
+ * set to the flag with a tick per week, counted back from the race, so a tick is passed exactly when the week
+ * count drops; today's dot moves along the fixed ticks. From ten days out the line starts over: ten days, a
+ * tick per day, the dot back at the start and one tick on each day until the flag. The text is the countdown:
+ * days up to three weeks, then whole weeks.
  */
 export function goalHorizon(daysUntil: number, totalDays: number): GoalHorizon {
-  const total = Math.max(totalDays, daysUntil, 1);
-  const elapsed = Math.max(0, total - daysUntil);
-  const ticks: Omit<GoalHorizonTick, 'passed'>[] = [];
-  let at: (day: number) => number;
-  if (total < 14) {
-    at = (day) => day / total;
-    for (let day = 1; day < total; day += 1) ticks.push({ at: at(day), day: true });
+  const days = daysUntil <= HORIZON_FINAL_DAYS;
+  const total = days ? HORIZON_FINAL_DAYS : Math.max(totalDays, daysUntil, 1);
+  const elapsed = Math.max(0, total - Math.max(daysUntil, 0));
+  const ticks: number[] = [];
+  if (days) {
+    for (let day = 1; day < total; day += 1) ticks.push(day / total);
   } else {
-    const lead = total - 7;
-    at = (day) => (day <= lead ? (day / lead) * (1 - HORIZON_FINAL_WEEK) : 1 - HORIZON_FINAL_WEEK + ((day - lead) / 7) * HORIZON_FINAL_WEEK);
-    const step = Math.ceil(lead / 7) > HORIZON_MAX_WEEK_TICKS ? 14 : 7;
-    for (let day = lead - step; day >= 3; day -= step) ticks.unshift({ at: at(day), day: false });
-    ticks.push({ at: at(lead), day: false });
-    for (let day = lead + 1; day < total; day += 1) ticks.push({ at: at(day), day: true });
+    const step = Math.ceil(total / 7) > HORIZON_MAX_WEEK_TICKS ? 14 : 7;
+    for (let day = total - step; day >= 3; day -= step) ticks.unshift(day / total);
   }
-  const passedAt = at(elapsed);
-  const horizon = { progress: Math.min(1, passedAt), ticks: ticks.map((tick) => ({ ...tick, passed: tick.at <= passedAt })) };
+  const progress = Math.min(1, elapsed / total);
+  const horizon = { progress, days, ticks: ticks.map((at) => ({ at, passed: at <= progress + 1e-9 })) };
   if (daysUntil <= 0) return { text: t('Race day. Good luck!'), ...horizon, progress: 1, today: true };
   if (daysUntil <= 21) return { text: tn(daysUntil, 'One day to the race', '{count} days to the race'), ...horizon, today: false };
   const weeks = Math.floor(daysUntil / 7);

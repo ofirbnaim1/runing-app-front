@@ -73,41 +73,43 @@ test('the horizon text counts weeks, then days in the last three weeks, and race
   assert.equal(goalHorizon(0, 84).today, true);
 });
 
-test('the horizon ticks stay put while the today dot moves from the day the goal was set to the flag', () => {
+// 2026-11-01 owner: a tick per week while over ten days out; from ten days the line starts over with ten days.
+test('the horizon: weeks counted back from the race, fixed while the dot moves to the flag', () => {
   const at = (daysUntil: number) => goalHorizon(daysUntil, 84).ticks.map((tick) => tick.at);
   assert.deepEqual(at(60), at(84));
-  // The old line switched from weeks to days between 22 and 21 days out.
   assert.deepEqual(at(21), at(22));
-  assert.deepEqual(at(3), at(84));
-  const progress = [84, 60, 22, 21, 7, 3, 0].map((daysUntil) => goalHorizon(daysUntil, 84).progress);
+  assert.deepEqual(at(84), [7, 14, 21, 28, 35, 42, 49, 56, 63, 70, 77].map((day) => day / 84));
+  const progress = [84, 60, 22, 21, 11].map((daysUntil) => goalHorizon(daysUntil, 84).progress);
   assert.equal(progress[0], 0);
-  assert.equal(progress.at(-1), 1);
   progress.slice(1).forEach((value, index) => assert.ok(value > progress[index], `the dot moves on (${index})`));
+  assert.ok(goalHorizon(84, 84).ticks.every((tick) => !tick.passed && goalHorizon(84, 84).days === false));
 });
 
-test('the horizon: weekly ticks, then the last week as a fifth of the line by the flag with a tick per day', () => {
-  const line = goalHorizon(19, 84);
-  const weeks = line.ticks.filter((tick) => !tick.day);
-  const days = line.ticks.filter((tick) => tick.day);
-  assert.equal(weeks.length, 11, 'weeks 1..10 and the start of the last week');
-  assert.equal(days.length, 6, 'six day ticks split the last week into seven');
-  assert.ok(Math.abs(weeks.at(-1)!.at - 0.8) < 1e-9);
-  assert.equal(weeks.filter((tick) => tick.passed).length, 9, '65 days in: nine weeks passed');
-  assert.equal(days.filter((tick) => tick.passed).length, 0);
-  const raceWeek = goalHorizon(3, 84);
-  assert.equal(raceWeek.ticks.filter((tick) => tick.day && tick.passed).length, 4);
-  assert.ok(raceWeek.progress > 0.8 && raceWeek.progress < 1);
-  assert.ok(goalHorizon(0, 84).ticks.every((tick) => tick.passed));
+test('the horizon: Haifa set today, 19 days out, is two week ticks with the dot at the start', () => {
+  const line = goalHorizon(19, 19);
+  assert.deepEqual(line.ticks.map((tick) => +tick.at.toFixed(3)), [0.263, 0.632]);
+  assert.equal(line.progress, 0);
+  assert.equal(goalHorizon(12, 19).ticks.filter((tick) => tick.passed).length, 1, 'a week passed, one tick');
 });
 
-test('the horizon: a far race ticks every two weeks, a goal set under two weeks ahead is days only', () => {
-  const far = goalHorizon(120, 280).ticks.filter((tick) => !tick.day);
-  assert.ok(far.length <= 21, `far race ticks: ${far.length}`);
-  const short = goalHorizon(5, 10);
-  assert.equal(short.ticks.length, 9);
-  assert.ok(short.ticks.every((tick) => tick.day));
-  assert.equal(short.progress, 0.5);
-  assert.equal(goalHorizon(30, 0).progress, 0, 'a missing set day starts today');
+test('the horizon: from ten days out the line starts over with a tick per day', () => {
+  const ten = goalHorizon(10, 84);
+  assert.equal(ten.days, true);
+  assert.equal(ten.progress, 0, 'the dot is back at the start');
+  assert.deepEqual(ten.ticks.map((tick) => +tick.at.toFixed(3)), [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]);
+  assert.equal(goalHorizon(11, 84).days, false);
+  const four = goalHorizon(4, 84);
+  assert.equal(four.progress, 0.6);
+  assert.equal(four.ticks.filter((tick) => tick.passed).length, 6);
+  assert.deepEqual(goalHorizon(4, 5).ticks, four.ticks, 'a goal set a few days ahead counts the same ten days');
+  const race = goalHorizon(0, 84);
+  assert.equal(race.progress, 1);
+  assert.ok(race.ticks.every((tick) => tick.passed));
+});
+
+test('the horizon: a far race ticks every two weeks, a missing set day starts today', () => {
+  assert.ok(goalHorizon(120, 280).ticks.length <= 21);
+  assert.equal(goalHorizon(30, 0).progress, 0);
 });
 
 test('the horizon span runs from the day the goal was set; an old goal without it starts today', () => {

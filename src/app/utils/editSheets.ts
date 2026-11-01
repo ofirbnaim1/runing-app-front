@@ -35,12 +35,26 @@ export function goalDateHint(date: string, today: string): string {
 }
 
 /** The pace a goal time asks for over the distance ("4:37 /km"); empty without both. */
-export function goalPaceHint(distanceKm: string, goalTime: string): string {
-  const km = Number(distanceKm.trim());
+export function goalPaceHint(distanceKm: string, goalTime: string, raceName = ''): string {
+  const entered = Number(distanceKm.trim());
+  const named = entered > 0 ? null : raceDistanceFromName(raceName);
+  const km = entered > 0 ? entered : named ?? 0;
   const parts = parseDurationText(goalTime);
   if (!(km > 0) || !parts) return '';
   const seconds = parts.hours * 3600 + parts.minutes * 60 + parts.seconds;
-  return seconds > 0 ? formatPace(seconds / km) : '';
+  if (!(seconds > 0)) return '';
+  const pace = formatPace(seconds / km);
+  return named ? t('Average pace {pace} · {km} km', { pace, km: String(named) }) : t('Average pace {pace}', { pace });
+}
+
+/** The distance a race name implies ("חצי מרתון טבריה", "Berlin Marathon", "10K Tel Aviv", "15 ק"מ"), in km; null when it names none. */
+export function raceDistanceFromName(name: string): number | null {
+  const text = name.trim();
+  if (/חצי\s*מרתון|half[\s-]*marathon/i.test(text)) return 21.1;
+  if (/מרתון|marathon/i.test(text)) return 42.2;
+  const match = text.match(/(\d+(?:\.\d+)?)\s*(?:k(?![a-z])|km|ק["״']?מ)/i);
+  const km = match ? Number(match[1]) : NaN;
+  return km > 0 && km <= 1000 ? km : null;
 }
 
 export type HeartRateMark = { key: 'restingHr' | 'lthr' | 'maxHr'; bpm: number; percent: number };

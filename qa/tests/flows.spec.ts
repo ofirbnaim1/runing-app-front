@@ -197,6 +197,42 @@ test.describe('athlete flows', () => {
     await expect(page.getByTestId('goals-manage-sheet')).toBeVisible();
   });
 
+  // 2026-11-01 owner: the Home goal line keeps a tick per week while over ten days out; from ten days it starts
+  // over with ten day ticks and the dot back at the start.
+  test('home goal line: weeks, then ten days that start over', async ({ page }, info) => {
+    const audit = new PageAudit(page, info, 'flow-goal-line');
+    const iso = (offset: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() + offset);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    let daysUntil = 19;
+    await page.route(/\/api\/athlete\/goals(\?|$)/, (route) => route.fulfill({
+      json: { items: [{ goalId: 'qa-goal', source: 'profile_goal', name: 'חצי מרתון חיפה', date: iso(daysUntil), distanceKm: 21.1,
+        targetTime: null, targetTimeSeconds: null, priority: 'C', status: 'active', daysUntil, startDate: iso(0), isPast: false, canEdit: true }] },
+    }));
+    const line = page.getByTestId('home-nearest-goal-line');
+    const read = () => line.evaluate((el) => ({
+      p: Number((el as HTMLElement).style.getPropertyValue('--p')),
+      days: el.getAttribute('data-days'),
+      ticks: el.querySelectorAll('.g-horizon-tick').length,
+      passed: el.querySelectorAll('.g-horizon-tick[data-passed="true"]').length,
+    }));
+
+    await page.goto('/dashboard');
+    await expect(line).toBeVisible();
+    const weeks = await read();
+    if (weeks.ticks !== 2 || weeks.p !== 0 || weeks.days) audit.add('fail', 'goal line', `19 days set today: ${JSON.stringify(weeks)}`);
+
+    daysUntil = 4;
+    await page.reload();
+    await expect(line).toBeVisible();
+    const four = await read();
+    if (four.ticks !== 9 || four.passed !== 6 || Math.abs(four.p - 0.6) > 1e-3 || four.days !== 'true') audit.add('fail', 'goal line', `4 days out: ${JSON.stringify(four)}`);
+    const failures = await audit.finish();
+    expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
+  });
+
   test('bottom nav stays put while the page scrolls', async ({ page }, info) => {
     test.skip(info.project.name !== 'phone', 'the dock exists on phones only');
     await page.addInitScript(() => {
