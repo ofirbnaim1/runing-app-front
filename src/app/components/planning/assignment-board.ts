@@ -242,10 +242,11 @@ function monthName(date: Date): string {
 }
 
 /** { weekday: 'Mon', day: 12, month: 'Oct' } for a yyyy-MM-dd date; null when unparseable. */
-export function describeBoardDay(value: string): { weekday: string; day: number; month: string } | null {
+/** `dayMonth` is "2/11" (day/month), the board's focused day. */
+export function describeBoardDay(value: string): { weekday: string; day: number; month: string; dayMonth: string } | null {
   const date = parseIsoDate(value);
   if (!date) return null;
-  return { weekday: t(WEEKDAYS[date.getUTCDay()]), day: date.getUTCDate(), month: monthName(date) };
+  return { weekday: t(WEEKDAYS[date.getUTCDay()]), day: date.getUTCDate(), month: monthName(date), dayMonth: `${date.getUTCDate()}/${date.getUTCMonth() + 1}` };
 }
 
 /** "Oct 12 – 18", or "Sep 28 – Oct 4" when the week spans two months. */

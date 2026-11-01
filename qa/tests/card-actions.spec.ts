@@ -181,3 +181,34 @@ test('עריכה from the card names the workout as the card does, with no tip o
   await layer.getByTestId('assign-edit-layer-cancel').click();
   await expect(layer).toBeHidden();
 });
+
+// 2026-11-01: the card had two lists in no order, with "הצגה ברשימה" in it and a chevron on the toggles; the phone
+// day header read only "2" for the focused day. Now one list (פרטי האימון · הזזה · החלפה · שכפול · הוספה · אימון
+// מפתח · חזרה לטיוטה), הסרה alone at the end, and the focused day reads "2/11".
+test('the card is one list in a logical order with הסרה last and no הצגה ברשימה; the phone focused day reads d/m', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  if (!originalId) await placeOriginal(info.project.name);
+  const card = await openCard(page);
+  await expect(card).not.toContainText('הצגה ברשימה');
+  // The paces table does not repeat the athlete's name or a "12.1 → 12.1" week line under its heading.
+  await expect(card.getByTestId('fit-lens-plan')).not.toContainText(maya.name);
+  await expect(card.getByTestId('fit-lens-plan')).not.toContainText('→');
+  await expect(card.getByTestId('board-workout-card-more')).toHaveCount(0);
+  const ids = await card.getByTestId('board-workout-card-actions').locator('[data-testid^="board-workout-card-"]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-testid')));
+  const want = ['board-workout-card-details', 'board-workout-card-move', 'board-workout-card-replace', 'board-workout-card-duplicate', 'board-workout-card-add', 'board-workout-card-key'];
+  expect(ids.filter((id) => want.includes(id!)), 'the card rows are out of order').toEqual(want.filter((id) => ids.includes(id)));
+  expect(ids).toContain('board-workout-card-details');
+  expect(ids).not.toContain('board-workout-card-remove');
+  await expect(card.getByTestId('board-workout-card-danger').getByTestId('board-workout-card-remove')).toBeVisible();
+  // A toggle acts in place: no chevron.
+  await expect(card.getByTestId('board-workout-card-key').locator('svg')).toHaveCount(1);
+  if (info.project.name !== 'phone') return;
+  await page.keyboard.press('Escape');
+  const date = daysFor('phone').original;
+  const focused = page.locator(`[data-testid="mboard-day"][data-date="${date}"]`);
+  const [, m, d] = date.split('-').map(Number);
+  await expect(card).toBeHidden();
+  if ((await focused.getAttribute('aria-label'))?.startsWith('הצגת') ?? true) await focused.click();
+  await expect(page.locator('[role="columnheader"][aria-selected="true"] [data-testid="mboard-day"]')).toHaveAttribute('data-date', date);
+  await expect(focused).toContainText(`${d}/${m}`, { timeout: 10_000 });
+});

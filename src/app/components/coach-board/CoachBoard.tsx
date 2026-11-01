@@ -1574,7 +1574,6 @@ export function CoachBoard({
         onSaveNotes={saveBoardNotes}
         onSend={sendOne}
         onToggleKey={onToggleKey}
-        onShowInList={(assignment) => { setCardId(null); onShowInList(assignment); }}
         onAddAnother={(chip) => { setCardId(null); navigate(buildAssignWorkoutPath(chip.athleteId, chip.date, weekStart)); }}
       />
       <BoardProposalCard
