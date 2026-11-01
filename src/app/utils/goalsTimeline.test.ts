@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { GoalItemDto } from '../api/goals';
-import { describeGoalCountdown, describeGoalFacts, goalCountdownParts, goalHorizon, goalPriorityTone, goalTargetPace, normalizeGoalPriority, pickNearestGoal, sortGoalsForTimeline } from './goalsTimeline.ts';
+import { describeGoalCountdown, describeGoalFacts, goalCountdownParts, goalHorizon, goalPriorityTone, goalSpanDays, goalTargetPace, normalizeGoalPriority, pickNearestGoal, sortGoalsForTimeline } from './goalsTimeline.ts';
 
 const goal = (id: string, date: string, priority: 'A' | 'B' | 'C', over: Partial<GoalItemDto> = {}): GoalItemDto => ({
   goalId: id, source: 'calendar_race', name: id, date, distanceKm: 10, targetTime: '45:00', targetTimeSeconds: 2700,
@@ -65,12 +65,55 @@ test('the target pace comes from the target time over the distance', () => {
   assert.equal(goalTargetPace(goal('a', '2027-01-01', 'A', { targetTimeSeconds: null as unknown as number })), null);
 });
 
-test('the horizon line counts weeks, then days in the last three weeks, and stops at the flag on race day', () => {
-  assert.deepEqual(goalHorizon(80), { text: '11 weeks to the race', ticks: 11, today: false });
-  assert.deepEqual(goalHorizon(12), { text: '12 days to the race', ticks: 12, today: false });
-  assert.equal(goalHorizon(1).text, 'One day to the race');
-  assert.equal(goalHorizon(7 * 40).ticks, 26, 'a far race keeps the line calm');
-  assert.deepEqual(goalHorizon(0), { text: 'Race day. Good luck!', ticks: 0, today: true });
+test('the horizon text counts weeks, then days in the last three weeks, and race day', () => {
+  assert.equal(goalHorizon(80, 84).text, '11 weeks to the race');
+  assert.equal(goalHorizon(12, 84).text, '12 days to the race');
+  assert.equal(goalHorizon(1, 84).text, 'One day to the race');
+  assert.equal(goalHorizon(0, 84).text, 'Race day. Good luck!');
+  assert.equal(goalHorizon(0, 84).today, true);
+});
+
+test('the horizon ticks stay put while the today dot moves from the day the goal was set to the flag', () => {
+  const at = (daysUntil: number) => goalHorizon(daysUntil, 84).ticks.map((tick) => tick.at);
+  assert.deepEqual(at(60), at(84));
+  // The old line switched from weeks to days between 22 and 21 days out.
+  assert.deepEqual(at(21), at(22));
+  assert.deepEqual(at(3), at(84));
+  const progress = [84, 60, 22, 21, 7, 3, 0].map((daysUntil) => goalHorizon(daysUntil, 84).progress);
+  assert.equal(progress[0], 0);
+  assert.equal(progress.at(-1), 1);
+  progress.slice(1).forEach((value, index) => assert.ok(value > progress[index], `the dot moves on (${index})`));
+});
+
+test('the horizon: weekly ticks, then the last week as a fifth of the line by the flag with a tick per day', () => {
+  const line = goalHorizon(19, 84);
+  const weeks = line.ticks.filter((tick) => !tick.day);
+  const days = line.ticks.filter((tick) => tick.day);
+  assert.equal(weeks.length, 11, 'weeks 1..10 and the start of the last week');
+  assert.equal(days.length, 6, 'six day ticks split the last week into seven');
+  assert.ok(Math.abs(weeks.at(-1)!.at - 0.8) < 1e-9);
+  assert.equal(weeks.filter((tick) => tick.passed).length, 9, '65 days in: nine weeks passed');
+  assert.equal(days.filter((tick) => tick.passed).length, 0);
+  const raceWeek = goalHorizon(3, 84);
+  assert.equal(raceWeek.ticks.filter((tick) => tick.day && tick.passed).length, 4);
+  assert.ok(raceWeek.progress > 0.8 && raceWeek.progress < 1);
+  assert.ok(goalHorizon(0, 84).ticks.every((tick) => tick.passed));
+});
+
+test('the horizon: a far race ticks every two weeks, a goal set under two weeks ahead is days only', () => {
+  const far = goalHorizon(120, 280).ticks.filter((tick) => !tick.day);
+  assert.ok(far.length <= 21, `far race ticks: ${far.length}`);
+  const short = goalHorizon(5, 10);
+  assert.equal(short.ticks.length, 9);
+  assert.ok(short.ticks.every((tick) => tick.day));
+  assert.equal(short.progress, 0.5);
+  assert.equal(goalHorizon(30, 0).progress, 0, 'a missing set day starts today');
+});
+
+test('the horizon span runs from the day the goal was set; an old goal without it starts today', () => {
+  assert.equal(goalSpanDays({ date: '2026-12-20', daysUntil: 49, startDate: '2026-10-04' }), 77);
+  assert.equal(goalSpanDays({ date: '2026-12-20', daysUntil: 49 }), 49);
+  assert.equal(goalSpanDays({ date: '2026-12-20', daysUntil: 49, startDate: '2026-12-01' }), 49, 'never shorter than what is left');
 });
 
 test('the goal facts read date · distance · target', () => {
