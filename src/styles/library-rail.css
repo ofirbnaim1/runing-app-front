@@ -1,7 +1,7 @@
 /*
- * The library as a type rail (approved sketch 2026-10-27).
- * Desktop: rail 200px (60px folded, icons only) · list 330px (folds away) · builder pane, round arrows on the column
- * edges. Phone: a 74px side rail (40px folded) beside the list; a row opens the builder full screen.
+ * The library as a type rail (approved sketch 2026-10-27), the picker of the Library and of the assign flow's step 1.
+ * Desktop: rail 200px (60px folded, icons only) · the groups in columns, a round arrow on the rail's edge.
+ * Phone: a 74px side rail (40px folded) beside the list. A row opens in the flow's "עריכה" step.
  */
 
 @layer components {
@@ -10,9 +10,8 @@
   /* ── Desktop ─────────────────────────────────────────────────────────────── */
   .g-rl-desk {
     --lr-rail: 200px;
-    --lr-list: 330px;
     display: grid;
-    grid-template-columns: var(--lr-rail) var(--lr-list) minmax(0, 1fr);
+    grid-template-columns: var(--lr-rail) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     height: max(560px, calc(100dvh - 210px));
     border: 1px solid var(--g-card-border);
@@ -24,12 +23,12 @@
     transition: grid-template-columns 0.22s ease;
   }
   .g-rl-desk[data-rail-folded] { --lr-rail: 60px; }
-  .g-rl-desk[data-list-folded] { --lr-list: 0px; }
   .g-rl-col { min-width: 0; min-height: 0; overflow-y: auto; }
   .g-rl-col-rail { padding: 12px 8px; border-inline-end: 1px solid var(--g-hair); }
-  .g-rl-col-list { padding: 12px; border-inline-end: 1px solid var(--g-hair); display: flex; flex-direction: column; gap: 10px; }
-  .g-rl-col-list[data-folded] { visibility: hidden; padding: 0; border: 0; }
-  .g-rl-col-pane { padding: 18px 22px 24px; }
+  .g-rl-col-list { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+  /* The groups fill the width in columns; a long group never stretches the ones beside it. */
+  .g-rl-desk .g-rl-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); align-items: start; }
+  .g-rl-desk .g-rl-groups > p { grid-column: 1 / -1; }
 
   .g-rl-fold {
     position: absolute;
@@ -50,12 +49,9 @@
   }
   .g-rl-fold:hover, .g-rl-fold:focus-visible { color: var(--g-text); border-color: var(--g-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--g-accent) 25%, transparent); outline: none; }
   .g-rl-fold svg { width: 12px; height: 12px; transition: transform 0.22s ease; }
-  /* Rail arrow: › while open, ‹ folded. List arrow: ‹ while open, › folded. */
+  /* Rail arrow: › while open, ‹ folded. */
   .g-rl-fold-rail:not([data-open]) svg { transform: scaleX(-1); }
-  .g-rl-fold-list[data-open] svg { transform: scaleX(-1); }
   .g-rl-desk .g-rl-fold-rail { inset-inline-start: calc(var(--lr-rail) - 11px); }
-  .g-rl-desk .g-rl-fold-list { inset-inline-start: calc(var(--lr-rail) + var(--lr-list) - 11px); }
-  .g-rl-desk[data-list-folded] .g-rl-fold-list { top: calc(50% + 34px); }
 
   /* ── Rail ────────────────────────────────────────────────────────────────── */
   .g-rl-rail { display: flex; flex-direction: column; gap: 4px; }
@@ -133,23 +129,17 @@
   .g-rl-level-dot { --lv: var(--g-good); display: inline-block; width: 7px; height: 7px; margin-inline-end: 5px; border-radius: 999px; background: var(--lv); }
   .g-rl-level[data-level='intermediate'], .g-rl-level-dot[data-level='intermediate'] { --lv: #f2c46d; }
   .g-rl-level[data-level='advanced'], .g-rl-level-dot[data-level='advanced'] { --lv: var(--g-accent); }
+  /* Level heading inside a group: the level's tint, its count, a hairline to the edge. */
+  .g-rl-level-head { --lv: var(--g-good); display: flex; align-items: center; gap: 8px; padding: 8px 14px 2px; font-size: 12px; font-weight: 600;
+    color: color-mix(in srgb, var(--lv) 70%, var(--g-text)); }
+  .g-rl-level-head .g-num { color: var(--g-muted); font-weight: 500; }
+  .g-rl-level-head::after { content: ''; flex: 1; height: 1px; background: color-mix(in srgb, var(--lv) 30%, transparent); }
+  .g-rl-level-head[data-level='intermediate'] { --lv: #f2c46d; }
+  .g-rl-level-head[data-level='advanced'] { --lv: var(--g-accent); }
   .g-rl-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--g-hair-soft); color: var(--g-muted); font-size: 11.5px; }
   .g-rl-badge.is-fresh { background: color-mix(in srgb, var(--g-good) 18%, transparent); color: var(--g-good-soft); }
   .g-rl-old { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; }
   .g-rl-group.is-old { opacity: 0.85; }
-
-  /* ── Pane ────────────────────────────────────────────────────────────────── */
-  .g-rl-pane { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-  .g-rl-pane-head { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
-  .g-rl-code { margin: 0; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-  .g-rl-place { margin: 0; font-size: 13px; color: var(--g-muted); }
-  /* The code is the pane's title; the builder does not repeat it. */
-  .g-rl-pane .g-bb-code { display: none; }
-  .g-rl-about { margin: 0; padding: 10px 12px; border-radius: var(--g-r-md); background: var(--g-hair-soft); display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; line-height: 1.5; }
-  .g-rl-about dt { font-size: 12px; font-weight: 700; color: var(--g-muted); }
-  .g-rl-about dd { margin: 2px 0 0; color: var(--g-text); white-space: pre-line; overflow-wrap: anywhere; }
-  .g-rl-actions { display: flex; gap: 10px; }
-  .g-rl-actions .g-btn { flex: 1; justify-content: center; }
 
   /* ── Phone ───────────────────────────────────────────────────────────────── */
   .g-rl-phone {
@@ -188,40 +178,8 @@
   .g-rl-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline: -2px; padding: 2px; }
   .g-rl-chips::-webkit-scrollbar { display: none; }
   .g-rl-chips > * { flex: none; }
-
-  .g-rl-sheet {
-    position: fixed;
-    inset: 0;
-    z-index: 80;
-    display: flex;
-    flex-direction: column;
-    background: var(--g-bg);
-    padding-top: env(safe-area-inset-top, 0px);
-  }
-  .g-rl-sheet-top { display: flex; justify-content: flex-start; padding: 10px 12px 0; }
-  .g-rl-sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
-  /* The code and the actions stay pinned under the builder, on the phone sheet and in the desktop pane. */
-  .g-rl-foot {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-top: auto;
-    padding: 10px 12px 12px;
-    border: 1px solid var(--g-hair-strong);
-    border-radius: var(--g-r-lg);
-    background: color-mix(in srgb, var(--g-bg) 88%, transparent);
-    backdrop-filter: blur(14px);
-    box-shadow: 0 -8px 24px rgb(0 0 0 / 0.25);
-  }
-  .g-rl-col-pane > .g-rl-pane { min-height: 100%; }
-  .g-rl-col-pane { padding-bottom: 12px; }
-  /* Phone: the footer runs edge to edge on the sheet floor, nothing shows under it. */
-  .g-rl-sheet-body { padding-bottom: 0; }
-  .g-rl-sheet .g-rl-foot { margin-inline: -16px; padding-inline: 16px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); border-width: 1px 0 0; border-radius: var(--g-r-lg) var(--g-r-lg) 0 0; background: var(--g-bg); }
-  .g-rl-sheet-body > .g-rl-pane { min-height: 100%; }
+  /* The computer's list column has no swipe: the chips wrap instead of scrolling sideways. */
+  .g-rl-desk .g-rl-chips { flex-wrap: wrap; overflow: visible; }
 
   /* A picked filter chip is lit. */
   .g-rl-chips .g-lf-chip[aria-pressed='true'] { color: var(--g-text); background: color-mix(in srgb, var(--g-accent) 24%, transparent); border-color: color-mix(in srgb, var(--g-accent) 65%, transparent); font-weight: 600; }

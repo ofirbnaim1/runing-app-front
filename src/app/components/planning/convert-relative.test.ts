@@ -28,3 +28,17 @@ test('every fixed-pace step converts, repeat children too, other targets stay', 
   assert.equal((result.steps[1] as { children: { plannedNotes: string }[] }).children[0].plannedNotes, 'vdot_10k-10s');
   assert.equal((result.steps[2] as { plannedNotes: string }).plannedNotes, '9:59');
 });
+
+test('blocks with a fixed pace convert and still build in blocks (the one editor\'s convert bar)', async () => {
+  const { blocksToSteps, stepsToBlocks, meters, EASY, NO_REST, minutes } = await import('./workout-blocks.ts');
+  const blocks = [
+    { kind: 'warmup', length: minutes(20), target: EASY, strides: false },
+    { kind: 'work', reps: 5, length: meters(1000), target: { kind: 'pace', seconds: 222 }, rest: { kind: 'jog', length: { kind: 'time', seconds: 90 } }, sets: 1, setRest: NO_REST },
+    { kind: 'cooldown', length: minutes(10), target: EASY },
+  ] as never[];
+  const steps = blocksToSteps(blocks);
+  assert.equal(hasFixedPace(steps), true);
+  const back = stepsToBlocks(convertFixedPaces(steps, anchors).steps);
+  assert.ok(back);
+  assert.deepEqual((back[1] as { target: unknown }).target, { kind: 'anchor', anchor: 'T', offsetSeconds: 5, percent: 100 });
+});

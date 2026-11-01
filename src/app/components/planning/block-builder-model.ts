@@ -35,7 +35,7 @@ export type BlockKind = WorkoutBlock['kind'];
 export const BLOCK_LABELS: Readonly<Record<BlockKind, string>> = {
   warmup: tk('Warm-up'),
   work: tk('Work block'),
-  ladder: tk('Ladder'),
+  ladder: tk('Sequence'),
   rest: tk('Rest between blocks'),
   cooldown: tk('Cool-down'),
 };
@@ -260,7 +260,8 @@ export function newBlock(kind: BlockKind): WorkoutBlock {
     case 'ladder':
       return {
         kind,
-        rungs: [400, 800, 1200, 800, 400].map((value) => ({ length: meters(value), target: { kind: 'anchor', anchor: 'I', offsetSeconds: 0, percent: 100 }, rest: { kind: 'jog', length: minutes(2) } })),
+        // A sequence of steps of their own (a ladder, a pyramid, 2′ fast + 1′ easy…) repeated in sets: two plain steps to start.
+        rungs: [anchorTarget('I'), EASY].map((target) => ({ length: minutes(1), target, rest: NO_REST })),
         sets: 1,
         setRest: NO_REST,
       };
@@ -280,6 +281,15 @@ export function insertBlock(blocks: ReadonlyArray<WorkoutBlock>, block: WorkoutB
   const index = block.kind === 'cooldown' || cooldown < 0 ? list.length : cooldown;
   list.splice(index, 0, block);
   return { blocks: list, index };
+}
+
+/** A copy of the block right after it (a set, a sequence, a rest); the warm-up and cool-down have no copy. */
+export function duplicateBlock(blocks: ReadonlyArray<WorkoutBlock>, index: number): { blocks: WorkoutBlock[]; index: number } {
+  const list = [...blocks];
+  const block = list[index];
+  if (!block || block.kind === 'warmup' || block.kind === 'cooldown') return { blocks: list, index };
+  list.splice(index + 1, 0, structuredClone(block));
+  return { blocks: list, index: index + 1 };
 }
 
 /** Moves a block up or down; the warm-up stays first and the cool-down last. */

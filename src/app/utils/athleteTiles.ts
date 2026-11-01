@@ -228,40 +228,6 @@ export function tileSection(row: TileRow): TileSection {
   return 'onTrack';
 }
 
-export type TileSortKey = 'attention' | 'name' | 'target' | 'lastRun';
-export const TILE_SORT_OPTIONS: ReadonlyArray<{ value: TileSortKey; label: string }> = [
-  { value: 'attention', label: tk('Attention first') },
-  { value: 'name', label: tk('Name') },
-  { value: 'target', label: tk('% of target') },
-  { value: 'lastRun', label: tk('Last run') },
-];
-
-/**
- * `target`: lowest share of the weekly target first (who is behind); `lastRun`: longest ago first, never ran
- * last; `name` A-Z. `attention` keeps the incoming order (the roster's attention sort).
- */
-export function sortTiles(rows: ReadonlyArray<TileRow>, key: TileSortKey, rings: ReadonlyMap<string, RingState>): TileRow[] {
-  const byName = (a: TileRow, b: TileRow) => a.name.localeCompare(b.name);
-  if (key === 'attention') return [...rows];
-  if (key === 'name') return [...rows].sort(byName);
-  if (key === 'target') {
-    const share = (row: TileRow) => {
-      const ring = rings.get(row.athleteId);
-      return ring && ring.target !== null ? ring.done / ring.target : null;
-    };
-    return [...rows].sort((a, b) => {
-      const left = share(a);
-      const right = share(b);
-      if (left === null || right === null) return left === right ? byName(a, b) : left === null ? 1 : -1;
-      return left - right || byName(a, b);
-    });
-  }
-  return [...rows].sort((a, b) => {
-    if (!a.lastRunDate || !b.lastRunDate) return a.lastRunDate === b.lastRunDate ? byName(a, b) : !a.lastRunDate ? 1 : -1;
-    return a.lastRunDate.localeCompare(b.lastRunDate) || byName(a, b);
-  });
-}
-
 /** Rows grouped in TILE_SECTIONS order (empty sections dropped), the order inside kept. */
 export function groupTiles(rows: ReadonlyArray<TileRow>): Array<{ section: TileSection; rows: TileRow[] }> {
   return TILE_SECTIONS

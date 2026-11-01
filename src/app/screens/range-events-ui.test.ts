@@ -5,7 +5,6 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { createScheduleForm } from '../components/planning/schedule-dialog-state.ts';
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 
@@ -58,31 +57,11 @@ test('the coach board and the athlete calendar show events', () => {
   assert.match(read('src/app/screens/PlanningAthleteView.tsx'), /describeNextRace\(upcomingRace\)/);
 });
 
-test('the schedule panel warns, without blocking, when an athlete is away that day', async () => {
-  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
-  try {
-    const { ScheduleWorkoutPanel } = await server.ssrLoadModule('/src/app/components/planning/ScheduleWorkoutDialog.tsx');
-    const render = (unavailableWarning?: string) => renderToStaticMarkup(createElement(ScheduleWorkoutPanel, {
-      form: createScheduleForm({ workoutId: 't1', scheduledDate: '2026-10-16', athleteId: 'a1' }),
-      onFormChange: () => {},
-      source: null,
-      athletes: [{ athleteId: 'a1', displayName: 'Dana Levi', email: 'dana@example.com', base10kPaceSeconds: 300 }],
-      groups: [],
-      recipientSummary: 'Dana Levi',
-      estimateRows: [],
-      expandedAthleteIds: new Set(),
-      onToggleEstimate: () => {},
-      today: '2026-10-15',
-      unavailableWarning,
-    }));
-    assert.doesNotMatch(render(), /schedule-unavailable-warning/);
-    const warned = render('Dana is marked unavailable on this day. You can still schedule it.');
-    assert.match(warned, /data-testid="schedule-unavailable-warning"/);
-    assert.match(warned, /role="status"/);
-    assert.match(warned, /You can still schedule it\./);
-  } finally {
-    await server.close();
-  }
+test('the assign flow\'s date step shows each athlete\'s away days and races, and warns without blocking the day', () => {
+  assert.match(read('src/app/components/coach-board/assign-flow.ts'), /event\.type === 'unavailable'\)\) return \{ tone: 'warn', label: t\('Not available on this day'\) \};/);
+  const date = read('src/app/components/coach-board/AssignFlowDatePhone.tsx');
+  assert.match(date, /const ownEvents = eventsForAthlete\(events, athlete\.athleteId, groups\);/);
+  assert.match(date, /\{eventsOnDate\(ownEvents, day\)\.map\(\(event\) => \(\s*<CalendarEventChip key=\{event\.eventId\} event=\{event\} today=\{today\}/);
 });
 
 test('event chips carry an icon, the priority and a text label', async () => {

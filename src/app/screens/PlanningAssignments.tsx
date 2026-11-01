@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router';
-import { buildAssignWorkoutPath, readAssignFlowPreset } from '../components/planning/assign-athlete-link';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, CopyPlus, Flag, List as ListIcon, MoreHorizontal, Plus, RefreshCw, Undo2, X } from 'lucide-react';
 import { DateRangeFields } from '../components/DateRangeFields';
 import { DayPicker } from '../components/planning/DayPicker';
@@ -17,8 +16,7 @@ import {
 } from '../components/glass';
 import { ShellTopbarActions, useIsDesktopShell } from '../components/shell/ShellSlots';
 import { PlanningNotice } from '../components/planning/WorkoutStructureBar';
-import { ScheduleWorkoutDialog } from '../components/planning/ScheduleWorkoutDialog';
-import { scheduleSourceFromTemplate } from '../components/planning/schedule-dialog-state';
+import { buildAssignFlowPath } from '../components/planning/assign-athlete-link';
 import {
   addDaysIso,
   assignmentBoardKey,
@@ -88,6 +86,7 @@ import {
   formatDuration,
   formatPace,
 } from '../components/planning/workout-step-utils';
+import { replaceAddressParam, readAddressParam } from '../utils/addressParam';
 import { formatAppDate } from '../utils/formatters';
 import { describeCoachDeliveryFailure, formatCoachDeliveryFailure, resolveCoachDeliveryBadge } from '../utils/garminDelivery';
 import {
@@ -191,10 +190,10 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
   const [success, setSuccess] = useState('');
   // `?athleteId=…&view=list` (Needs attention "Resend") opens one athlete's workouts as a list.
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [filters, setFilters] = useState<FilterState>(() => ({ ...emptyFilters(), athleteId: searchParams.get('athleteId')?.trim() || '' }));
 
   // "Schedule workout": the one schedule dialog, picking from the Library.
-  const [createOpen, setCreateOpen] = useState(false);
 
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [rescheduleTarget, setRescheduleTarget] = useState<AssignedWorkout | null>(null);
@@ -217,8 +216,6 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
   const [storedView, setView] = useState<AssignmentView>(() => resolveInitialView(searchParams.get('view'), isDesktop));
   // The board (athletes by day: a table on desktop, day-first on a phone) and the list (C5); an old `?view=board` link opens the board.
   const view = mode === 'assign' ? ('athletes' as AssignmentView) : effectiveView(storedView, isDesktop);
-  // The cell "+" on the board opens the schedule dialog on that athlete and day.
-  const [cellPreset, setCellPreset] = useState<{ athleteId: string; date: string } | null>(null);
   const assignmentsRequest = useRef(0);
   const [focusKey, setFocusKey] = useState<string | null>(null);
   // Sunday-first weeks, like the coach hub and the copy-week endpoint.
@@ -229,6 +226,12 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
     return startOfWeek(/^\d{4}-\d{2}-\d{2}$/.test(week) ? week : dateParam ?? todayIsoDate());
   });
   const [selectedDate, setSelectedDate] = useState(() => dateParam ?? todayIsoDate());
+  // The shown week in the address: back from a workout page lands on this week, not on today's.
+  useEffect(() => {
+    replaceAddressParam('week', weekStart);
+    const date = readAddressParam('date');
+    if (date && startOfWeek(date) !== weekStart) replaceAddressParam('date', null);
+  }, [weekStart]);
   // `?focus=race` (the coach inbox's "Race-day plan"): the board opens that athlete's race-day plan on `?date=`.
   const [openRacePlan] = useState(() => {
     const athleteId = searchParams.get('athleteId')?.trim() ?? '';
@@ -360,13 +363,6 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
     [groups],
   );
 
-  const libraryOptions = useMemo(
-    () => templates
-      .filter((template) => template.status !== 'archived')
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map(scheduleSourceFromTemplate),
-    [templates],
-  );
   const plannedWorkoutMap = useMemo(() => {
     const map = new Map<string, PlannedWorkout>();
     plannedWorkouts.forEach((plannedWorkout) => map.set(plannedWorkout.plannedWorkoutId, plannedWorkout));
@@ -383,18 +379,10 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
     await loadAssignments(next);
   };
 
+  // "שיבוץ אימון": the one assign flow, at בחירה, for the filtered athlete and (on the week view) the picked day.
   const openCreateDialog = () => {
-    setError('');
-    setSuccess('');
-    setCellPreset(null);
-    setCreateOpen(true);
-  };
-
-  const openCellSchedule = (athleteId: string, date: string) => {
-    setError('');
-    setSuccess('');
-    setCellPreset({ athleteId, date });
-    setCreateOpen(true);
+    const athleteId = filters.athleteId && athleteMap.has(filters.athleteId) ? filters.athleteId : undefined;
+    navigate(buildAssignFlowPath({ week: weekStart, athleteId, date: activeView === 'athletes' ? selectedDate : undefined }));
   };
 
   // Copy week: the scope follows the board's filter (one athlete or a group) unless the coach picks the whole club.
@@ -841,7 +829,6 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
       onMoveTo={openRescheduleDialog}
       onShowInList={showAssignmentInList}
       onToggleKey={(assignment) => void handleToggleKeySession(assignment)}
-      onScheduleCell={openCellSchedule}
       onReload={() => void loadAssignments(filters)}
       events={calendarEvents}
       onEventClick={(event) => openEventDialog(event, event.date)}
@@ -861,11 +848,7 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
   );
 
   if (mode === 'assign') {
-    // The flow starts from the Library: an old "Assign" link without a workout lands there (athlete, day and week kept).
-    const preset = readAssignFlowPreset(searchParams);
-    if (!preset?.templateId && !preset?.cellKey) {
-      return <Navigate to={buildAssignWorkoutPath(preset?.athleteId, preset?.date, searchParams.get('week'))} replace />;
-    }
+    // A link without a workout opens the flow at "בחירה" (the athlete, day and week it names kept).
     return (
       <div className="flex min-w-0 flex-col gap-4 text-g-text">
         {error ? <PlanningNotice tone="error">{error}</PlanningNotice> : null}
@@ -1202,22 +1185,6 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
         coachEmail={coachEmail}
         onClose={() => setEditTarget(null)}
         onSaved={handleContentSaved}
-      />
-
-      <ScheduleWorkoutDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        source={null}
-        workoutOptions={libraryOptions}
-        athletes={athletes}
-        groups={groups}
-        initialAthleteId={cellPreset?.athleteId ?? (filters.athleteId && athleteMap.has(filters.athleteId) ? filters.athleteId : undefined)}
-        initialDate={cellPreset?.date ?? (activeView === 'athletes' ? selectedDate : undefined)}
-        onScheduled={() => {
-          setSuccess(t('Workout scheduled.'));
-          void loadAssignments(filters);
-        }}
-        onDelivered={() => void loadAssignments(filters)}
       />
 
       <RangeOpsDialog

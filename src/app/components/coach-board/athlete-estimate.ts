@@ -1,4 +1,5 @@
 import type { AthletePaceAnchors, WorkoutStep } from '../../api/planning-contracts.ts';
+import { tk } from '../../i18n/i18n.ts';
 import { applyVdotAdjustment, parseVdotTarget, type VdotTarget } from '../planning/vdot-targets.ts';
 
 // The coach board's per-athlete preview of a library workout: the same estimate the server stores when the
@@ -59,6 +60,8 @@ export function anchorPace(anchors: AthletePaceAnchors, target: VdotTarget): num
   }
 }
 
+const HEART_RATE_TARGET = /\bhr\b|bpm/i;
+
 const positive = (value: number | null | undefined): number | null => (value != null && Number.isFinite(value) && value > 0 ? value : null);
 
 /** The pace (s/km) a step target resolves to for this athlete; null for heart-rate, notes or unknown paces. */
@@ -106,12 +109,49 @@ export function resolveTargetPace(plannedNotes: string | null | undefined, conte
   }
 }
 
+export type FeelWord = 'easy' | 'medium' | 'fast' | 'walk' | 'feel';
+
+export const FEEL_LABELS: Readonly<Record<FeelWord, string>> = {
+  easy: tk('Easy'),
+  medium: tk('Medium'),
+  fast: tk('Fast'),
+  walk: tk('Walk'),
+  feel: tk('by feel'),
+};
+
+/** How the builder stores "לפי תחושה" (ANCHOR_NOTES.feel). */
+const FEEL_NOTES = 'לפי תחושה';
+
+/**
+ * The effort word of a target run by feel (קל / בינוני / מהיר / הליכה / לפי תחושה); null for a pace, a Daniels
+ * anchor or heart rate. The pace behind the word only estimates time and distance and is never shown as a target.
+ */
+export function feelWordOf(plannedNotes: string | null | undefined): FeelWord | null {
+  const value = (plannedNotes ?? '').trim();
+  if (value === FEEL_NOTES) return 'feel';
+  const effort = value.toLowerCase();
+  if (effort === 'med') return 'medium';
+  return effort === 'easy' || effort === 'medium' || effort === 'fast' || effort === 'walk' ? effort : null;
+}
+
 function isRepeat(step: WorkoutStep): boolean {
   return (step.stepType || '').toLowerCase() === 'repeat';
 }
 
 function isRecovery(step: WorkoutStep): boolean {
   return ['recover', 'recovery', 'rest'].includes((step.stepType || '').toLowerCase());
+}
+
+/**
+ * Part of the workout is run by feel (an easy jog recovery and a walk aside): its pace only guesses the
+ * length, so the totals are marked ≈.
+ */
+export function runsByFeel(steps: ReadonlyArray<WorkoutStep> | null | undefined): boolean {
+  return (steps ?? []).some((step) => {
+    if (isRepeat(step)) return runsByFeel(step.children);
+    const feel = feelWordOf(step.plannedNotes);
+    return feel !== null && feel !== 'walk' && !(feel === 'easy' && isRecovery(step));
+  });
 }
 
 function isOpenStep(step: WorkoutStep): boolean {
@@ -138,6 +178,9 @@ export function estimateLeaf(step: WorkoutStep, context: AthletePaceContext): St
   let seconds = !open && value > 0 && step.durationKind === 'time' ? Math.round(toSeconds(value, step.durationUnit)) : null;
   let meters = !open && value > 0 && step.durationKind === 'distance' ? Math.round(toMeters(value, step.durationUnit)) : null;
   let pace = resolveTargetPace(step.plannedNotes, context);
+  // A timed step with no target at all (a "20m" warm-up, a jog recovery) is run easy, as on the server
+  // (PlannedEstimateService): the total counts the jog ("of 25.6", not "of 23.4").
+  if (pace == null && seconds != null && meters == null && !HEART_RATE_TARGET.test(step.plannedNotes ?? '')) pace = resolveTargetPace('easy', context);
   if (meters != null && seconds != null && pace == null && meters > 0) pace = Math.round((seconds / meters) * 1000);
   if (seconds != null && meters == null && pace != null) meters = Math.round((seconds / pace) * 1000);
   if (meters != null && seconds == null && pace != null) seconds = Math.round((meters / 1000) * pace);

@@ -107,7 +107,7 @@ function GoalRow({ item, isGoalA, action }: { item: GoalItemDto; isGoalA: boolea
           <ToneBadge tone={goalPriorityTone(priority)} title={goalPriorityHint(priority)}>{priority}</ToneBadge>
           <span className="min-w-0 break-words text-sm font-semibold text-g-text">{item.name}</span>
         </div>
-        <span className="g-small g-muted break-words">{facts.join(' · ')}</span>
+        <span className="g-small g-muted break-words">{[goalPriorityHint(priority), ...facts].join(' · ')}</span>
         <InlineAction action={action}>
           <span className="g-small g-sub">{describeGoalCountdown(item.daysUntil)}</span>
           {item.status === 'suggested' ? <span className="g-small g-muted block">{t('waiting for the coach to confirm')}</span> : null}

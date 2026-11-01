@@ -98,6 +98,57 @@ function FolderSelect({
 }
 
 /**
+ * The athlete whose VDOT paces the builder measures by (a picker when there are several), and the bar that turns
+ * fixed paces into Daniels targets measured on that athlete. Shared by the dialog and the phone builder.
+ */
+export function BuilderPaceTools({ paceAthletes, value, onChange }: {
+  paceAthletes: ReadonlyArray<BuilderPaceAthlete>;
+  value: WorkoutBuilderValue;
+  onChange: (value: WorkoutBuilderValue) => void;
+}) {
+  const [paceAthleteId, setPaceAthleteId] = useState('');
+  const paceAthlete = paceAthletes.find((athlete) => athlete.id === paceAthleteId) ?? paceAthletes[0] ?? null;
+  const [convertNote, setConvertNote] = useState('');
+  const anchors = paceAthlete?.context.anchors ?? null;
+  const canConvert = Boolean(anchors) && hasFixedPace(value.steps);
+
+  // Fixed paces become Daniels targets measured on the chosen athlete, so the workout adapts to everyone.
+  const convertToRelative = () => {
+    if (!anchors || !paceAthlete) return;
+    const result = convertFixedPaces(value.steps, anchors);
+    onChange({ ...value, steps: result.steps });
+    setConvertNote(result.left > 0
+      ? t('{converted} converted, {left} too far from any training pace stayed fixed.', { converted: result.converted, left: result.left })
+      : t('{converted} converted. Check the paces for {name}.', { converted: result.converted, name: paceAthlete.name }));
+  };
+
+  return (
+    <>
+      {paceAthletes.length > 1 ? (
+        <label className="g-field" data-testid="builder-pace-athlete">
+          <span className="g-field-label">{t('Show VDOT paces for')}</span>
+          <AppSelect value={paceAthlete?.id ?? ''} onChange={setPaceAthleteId}>
+            {paceAthletes.map((athlete) => (
+              <option key={athlete.id} value={athlete.id}>{athlete.name}</option>
+            ))}
+          </AppSelect>
+        </label>
+      ) : null}
+      {canConvert ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-g-md border border-partial/40 bg-partial/10 px-3 py-2" data-testid="builder-convert-relative">
+          <span className="g-badge g-badge-partial">{t('Fixed')}</span>
+          <span className="g-small min-w-0 flex-1 text-g-text">{t('Some steps have a fixed pace. A VDOT pace adapts to each athlete.')}</span>
+          <button type="button" className="g-btn g-btn-sm" onClick={convertToRelative}>
+            {t('Convert to VDOT paces (by {name})', { name: paceAthlete?.name ?? '' })}
+          </button>
+        </div>
+      ) : null}
+      {convertNote ? <p className="g-small g-muted m-0" role="status">{convertNote}</p> : null}
+    </>
+  );
+}
+
+/**
  * The workout builder dialog, shared by the Library (create / edit a library workout) and the per-athlete
  * edit. The parent owns the form value and the save call; this renders the fields.
  */
@@ -121,21 +172,6 @@ export function WorkoutBuilderDialog({
   coachTips,
   findDuplicate,
 }: WorkoutBuilderDialogProps) {
-  const [paceAthleteId, setPaceAthleteId] = useState('');
-  const paceAthlete = paceAthletes.find((athlete) => athlete.id === paceAthleteId) ?? paceAthletes[0] ?? null;
-  const [convertNote, setConvertNote] = useState('');
-  const anchors = paceAthlete?.context.anchors ?? null;
-  const canConvert = Boolean(anchors) && hasFixedPace(value.steps);
-
-  // Fixed paces become Daniels targets measured on the chosen athlete, so the workout adapts to everyone.
-  const convertToRelative = () => {
-    if (!anchors || !paceAthlete) return;
-    const result = convertFixedPaces(value.steps, anchors);
-    onChange({ ...value, steps: result.steps });
-    setConvertNote(result.left > 0
-      ? t('{converted} converted, {left} too far from any training pace stayed fixed.', { converted: result.converted, left: result.left })
-      : t('{converted} converted. Check the paces for {name}.', { converted: result.converted, name: paceAthlete.name }));
-  };
   // The coach's own prefixes and hidden types (Library > Type prefixes) apply here too.
   const typeSettings = applyStoredTypeSettings();
   const suggestedCode = generateWorkoutCode(value.workoutType, value.steps, value.name);
@@ -253,26 +289,7 @@ export function WorkoutBuilderDialog({
               </span>
             </div>}
 
-            {paceAthletes.length > 1 ? (
-              <label className="g-field" data-testid="builder-pace-athlete">
-                <span className="g-field-label">{t('Show VDOT paces for')}</span>
-                <AppSelect value={paceAthlete?.id ?? ''} onChange={setPaceAthleteId}>
-                  {paceAthletes.map((athlete) => (
-                    <option key={athlete.id} value={athlete.id}>{athlete.name}</option>
-                  ))}
-                </AppSelect>
-              </label>
-            ) : null}
-            {canConvert ? (
-              <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-g-md border border-partial/40 bg-partial/10 px-3 py-2" data-testid="builder-convert-relative">
-                <span className="g-badge g-badge-partial">{t('Fixed')}</span>
-                <span className="g-small min-w-0 flex-1 text-g-text">{t('Some steps have a fixed pace. A VDOT pace adapts to each athlete.')}</span>
-                <button type="button" className="g-btn g-btn-sm" onClick={convertToRelative}>
-                  {t('Convert to VDOT paces (by {name})', { name: paceAthlete?.name ?? '' })}
-                </button>
-              </div>
-            ) : null}
-            {convertNote ? <p className="g-small g-muted m-0" role="status">{convertNote}</p> : null}
+            <BuilderPaceTools paceAthletes={paceAthletes} value={value} onChange={onChange} />
             {blocks ? (
               <BlockBuilder blocks={blocks} onChange={setBlocks} code={lockedCode} duplicateName={findDuplicate?.(lockedCode) ?? null} />
             ) : (

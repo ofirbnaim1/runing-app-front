@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Grid3x3, Library, Sparkles, X } from 'lucide-react';
 import type { WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
@@ -11,7 +11,7 @@ import { LibraryBrowser } from './LibraryBrowser';
 // The board's Library column (desktop): collapsed to a rail or open, resized by dragging its edge. The targets
 // picked on the board are the athletes every workout is computed for (board studio: targets first).
 // A "Suggestions" tab sits beside the Library (and on the rail): easy runs to fill the shown week's targets.
-// A "Families" tab holds the Library's families and matrix: a cell drags onto an athlete's day.
+// A "Families" tab holds the Library's families and matrix: a cell opens the assign flow.
 
 export type SidePanelTab = 'library' | 'families' | 'suggestions';
 
@@ -34,10 +34,6 @@ type BoardLibraryPanelProps = {
   favorites: ReadonlyArray<string>;
   recent: ReadonlyArray<string>;
   onToggleFavorite: (templateId: string) => void;
-  isDragging: () => boolean;
-  onBeginDrag: (template: WorkoutTemplate, event: ReactPointerEvent<HTMLElement>) => void;
-  onBrush?: (template: WorkoutTemplate) => void;
-  brushId?: string | null;
   onOpenTemplate?: (template: WorkoutTemplate | null) => void;
   onHoverTemplate?: (template: WorkoutTemplate | null) => void;
   assignCount?: number;
@@ -47,15 +43,15 @@ type BoardLibraryPanelProps = {
   onRenameFolder?: (folderId: string, name: string) => Promise<boolean>;
   /** The suggestions tab (easy runs to fill the week's targets), with the count of athletes to review. */
   suggestions?: { count: number; content: ReactNode } | null;
-  /** The families tab (the matrix whose cells drag onto the board). */
+  /** The families tab (the matrix whose cells open the assign flow). */
   families?: ReactNode;
   tab?: SidePanelTab;
   onTabChange?: (tab: SidePanelTab) => void;
 };
 
 export function BoardLibraryPanel({
-  layout, onLayoutChange, targets, templates, folders, favorites, recent, onToggleFavorite, isDragging, onBeginDrag,
-  onBrush, brushId, onOpenTemplate, onHoverTemplate, assignCount, onAssign, onEdit, onDuplicate, onRenameFolder,
+  layout, onLayoutChange, targets, templates, folders, favorites, recent, onToggleFavorite,
+  onOpenTemplate, onHoverTemplate, assignCount, onAssign, onEdit, onDuplicate, onRenameFolder,
   suggestions = null, families = null, tab = 'library', onTabChange,
 }: BoardLibraryPanelProps) {
   const tabs: SidePanelTab[] = ['library', ...(families ? ['families' as const] : []), ...(suggestions ? ['suggestions' as const] : [])];
@@ -202,21 +198,17 @@ export function BoardLibraryPanel({
 
       {activeTab === 'suggestions' && suggestions ? suggestions.content : activeTab === 'families' && families ? families : (
       <>
-      <p className="g-small g-muted m-0">{t('Open a workout to see how it is built; drag it onto a day, or press Enter to assign it to the picked days.')}</p>
+      <p className="g-small g-muted m-0">{t('Open a workout to see how it is built; “Assign” opens the assign flow with the picked athletes.')}</p>
 
       <LibraryBrowser
-        mode="drag"
+        mode="open"
         templates={templates}
         folders={folders}
         favorites={favorites}
         recent={recent}
         onToggleFavorite={onToggleFavorite}
-        isDragging={isDragging}
-        onBeginDrag={onBeginDrag}
         listClassName="lg:max-h-[calc(100dvh-16rem)]"
         focus={targets}
-        onBrush={onBrush}
-        brushId={brushId}
         onOpenTemplate={onOpenTemplate}
         onHoverTemplate={onHoverTemplate}
         assignCount={assignCount}

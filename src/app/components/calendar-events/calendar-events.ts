@@ -144,44 +144,6 @@ export function describeRaceDetails(event: Pick<CalendarEvent, 'distanceKm' | 'g
   return parts.join(' · ');
 }
 
-// ---- The warning when scheduling on an unavailable day --------------------------------------------
-
-type PersonLike = { athleteId: string; name: string };
-
-/** Unavailable events that touch `date` for any of the athletes the workout goes to. */
-export function findUnavailableConflicts(
-  events: readonly CalendarEvent[],
-  date: string,
-  athletes: readonly PersonLike[],
-  groups: readonly GroupLike[],
-): Array<{ athleteName: string; event: CalendarEvent }> {
-  const hits: Array<{ athleteName: string; event: CalendarEvent }> = [];
-  for (const athlete of athletes) {
-    for (const event of events) {
-      if (event.type !== 'unavailable' || !eventCoversDate(event, date)) continue;
-      if (!isEventForAthlete(event, athlete.athleteId, groups)) continue;
-      hits.push({ athleteName: athlete.name, event });
-    }
-  }
-  return hits;
-}
-
-/** "Dana is unavailable on this day (Trip to Eilat). You can still schedule it." '' when nobody is. */
-export function describeUnavailableWarning(hits: ReadonlyArray<{ athleteName: string; event: Pick<CalendarEvent, 'title'> }>): string {
-  if (hits.length === 0) return '';
-  const names = [...new Set(hits.map((hit) => hit.athleteName))];
-  const reasons = [...new Set(hits.map((hit) => hit.event.title.trim()).filter(Boolean))];
-  const who = names.length === 1
-    ? names[0]
-    : names.length === 2 ? t('{first} and {second}', { first: names[0], second: names[1] }) : tn(names.length, '{count} athlete', '{count} athletes');
-  const base = names.length === 1
-    ? t('{name} is marked unavailable on this day', { name: who })
-    : t('{names} are marked unavailable on this day', { names: who });
-  return reasons.length > 0
-    ? t('{base} ({reason}). You can still schedule it.', { base, reason: reasons.join(', ') })
-    : t('{base}. You can still schedule it.', { base });
-}
-
 // ---- Add / edit form --------------------------------------------------------------------------------
 
 export type EventForm = {

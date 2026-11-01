@@ -44,8 +44,8 @@ test('coach Athlete Workouts Overview opts into authoritative actual Run pace', 
   assert.doesNotMatch(source, /actualRunAvgPaceSecondsPerKm: workout\.avgPace/);
 });
 
-test('athlete overview defaults source to Coach Workouts and exposes all options', () => {
-  assert.match(source, /useState<WorkoutSourceFilter>\('coach'\)/);
+test('athlete overview defaults source to every run and exposes all options', () => {
+  assert.match(source, /useState<WorkoutSourceFilter>\('all'\)/);
   assert.match(source, /<option value=\"coach\">\{t\('Coach Workouts'\)\}<\/option>/);
   assert.match(source, /<option value=\"all\">\{t\('All'\)\}<\/option>/);
   assert.match(source, /<option value=\"garmin\">\{t\('Garmin Runs'\)\}<\/option>/);

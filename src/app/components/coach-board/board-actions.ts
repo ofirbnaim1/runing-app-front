@@ -5,7 +5,6 @@ import type {
   WorkoutTemplate,
 } from '../../api/planning-contracts.ts';
 import { t } from '../../i18n/i18n.ts';
-import { formatDayLabel } from '../planning/schedule-weeks.ts';
 
 // S7-06: what the menu of a workout on the board does, as plain data. The screen sends these through
 // the existing endpoints: content PUT (replace), schedule POST (duplicate), cancel (remove).
@@ -73,10 +72,14 @@ export function describeReplaced(oldName: string, newName: string): string {
   return t('Replaced {old} with {name}.', { old: oldName, name: newName });
 }
 
-export function describeDuplicated(name: string, date: string): string {
-  return t('Copied {name} to {day}.', { name, day: formatDayLabel(date) });
-}
-
 export function describeRemoved(name: string): string {
   return t('{name} was removed.', { name });
+}
+
+/** The workout card's שליחה ל-Garmin: assigned, ahead, and not on the watch yet (or the last send failed). */
+export function canSendToGarmin(assignment: Pick<AssignedWorkout, 'status' | 'scheduledDate' | 'deliveryStatus'>, today: string): boolean {
+  const delivery = (assignment.deliveryStatus ?? '').toLowerCase();
+  return (assignment.status ?? 'assigned') === 'assigned'
+    && assignment.scheduledDate.slice(0, 10) >= today
+    && (delivery === 'not_sent' || delivery === 'failed' || delivery === '');
 }

@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { GlassAvatar, GlassCard, GlassEmptyState, GlassLoadingState, ToneBadge } from '../components/glass';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import { athleteViewSearch } from '../navigation/athleteViewUrl';
-import { ShellTopbarActions } from '../components/shell/ShellSlots';
+import { ShellTopbarActions, useIsDesktopShell } from '../components/shell/ShellSlots';
 import {
   createPlanningGroup,
   deletePlanningGroup,
@@ -71,6 +71,7 @@ function groupScores(group: GroupsRosterGroup | undefined): PlanScores {
 
 /** Planning groups tab of the Groups & Club screen: list, selected group, create / edit / delete, membership. */
 export function PlanningGroupsPanel() {
+  const isDesktop = useIsDesktopShell();
   const { clubId, coachEmail } = getPlanningSession();
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
   const [athletes, setAthletes] = useState<Athlete[]>([]);
@@ -254,10 +255,19 @@ export function PlanningGroupsPanel() {
 
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <p className="g-small g-sub m-0">{pluralize(sortedGroups.length, 'group')}</p>
-        <button type="button" className="g-btn g-btn-sm" onClick={() => void loadData()} disabled={loading}>
-          <RefreshCw className="h-4 w-4" aria-hidden="true" />
-          {loading ? t('Refreshing...') : t('Refresh')}
-        </button>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {/* The computer has it in the top bar; the phone has none, so it sits here, ready while the list loads. */}
+          {isDesktop ? null : (
+            <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={openCreate} data-testid="groups-new-phone">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {t('New group')}
+            </button>
+          )}
+          <button type="button" className="g-btn g-btn-sm" onClick={() => void loadData()} disabled={loading}>
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            {loading ? t('Refreshing...') : t('Refresh')}
+          </button>
+        </div>
       </div>
 
       {success ? <p className="g-tile m-0 px-4 py-3 text-sm text-actual" role="status">{success}</p> : null}

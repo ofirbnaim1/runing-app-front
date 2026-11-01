@@ -64,7 +64,7 @@ test('intervals: a distance repeat shows the whole repetition and an exact total
 
 test('timed steps count at their nominal pace, so a fully timed workout has an estimated total', () => {
   assert.equal(generateWorkoutCode('tempo', [minutes(15, 'warmup'), repeat(3, [minutes(10), minutes(2, 'recover')])]), 'TMPO·3×(10m+2m)·~9.3KM');
-  assert.equal(generateWorkoutCode('hills', [minutes(10, 'warmup'), repeat(8, [seconds(60), seconds(90, 'recover')])]), 'HILL·8×(60s+↓)·~5.5KM');
+  assert.equal(generateWorkoutCode('hills', [minutes(10, 'warmup'), repeat(8, [seconds(60), seconds(90, 'recover')])]), 'HILL·8×(60s+90s↓)·~5.5KM');
 });
 
 test('reps over a kilometre are written in K and a timed recovery joins the repetition', () => {
@@ -207,6 +207,9 @@ test('liveWorkoutCode refreshes a generated code and keeps a hand-written one', 
   assert.equal(liveWorkoutCode({ code: stale, workoutType: 'intervals', steps, name }), generated);
   assert.equal(liveWorkoutCode({ code: 'MY · TRACK', workoutType: 'intervals', steps, name }), 'MY · TRACK');
   assert.equal(liveWorkoutCode({ code: 'KEEP', steps: [] }), 'KEEP');
+  // A hill saved before the jog-down time was in the code shows the new form from its steps.
+  const hill = [minutes(10, 'warmup'), repeat(8, [seconds(60), seconds(90, 'recover')])];
+  assert.equal(liveWorkoutCode({ code: 'HILL·8×(60s+↓)·~5.5KM', workoutType: 'hills', steps: hill }), 'HILL·8×(60s+90s↓)·~5.5KM');
 });
 
 const paced = (base: WorkoutStep, target: string) => ({ ...base, plannedNotes: target });
@@ -237,10 +240,12 @@ test('the anchor is the race pace the work steps share', () => {
   assert.equal(generateWorkoutCode('tempo', [paced(minutes(25), '4:10')]), 'TMPO·25m@4:10·~6.0KM');
 });
 
-test('fartlek floats with /, hills jog down with ↓; walks and rests stay as they are', () => {
+test('fartlek floats with /, hills jog down with the time and ↓; walks and rests stay as they are', () => {
   assert.equal(generateWorkoutCode('fartlek', [repeat(10, [minutes(1), minutes(1, 'recover')])]), 'FRTK·10×(1m/1m)·~3.6KM');
   assert.equal(generateWorkoutCode('fartlek', [repeat(8, [paced(minutes(2), 'vdot_10k'), minutes(1, 'recover')])]), 'FRTK·8×(2m@10K/1m)·~5.3KM');
-  assert.equal(generateWorkoutCode('hills', [repeat(10, [seconds(60), seconds(90, 'recover')])]), 'HILL·10×(60s+↓)·~4.5KM');
+  // 2026-10-31 owner: the athlete must see the jog-down time in the name too, not only in the steps.
+  assert.equal(generateWorkoutCode('hills', [repeat(10, [seconds(60), seconds(90, 'recover')])]), 'HILL·10×(60s+90s↓)·~4.5KM');
+  assert.equal(generateWorkoutCode('hills', [repeat(4, [paced(seconds(30), 'fast'), seconds(90, 'recover')])]).split('·')[1], '4×(30s@fast+90s↓)');
   const walk = step({ stepType: 'recover', durationKind: 'time', durationValue: 2, durationUnit: 'minutes', plannedNotes: 'walk' });
   assert.equal(generateWorkoutCode('hills', [repeat(8, [seconds(10), walk])]), 'HILL·8×(10s+2mW)·~1.8KM');
 });
@@ -289,6 +294,9 @@ test('a main part of several sets writes every set, pace and recovery (one rule 
   // A ladder repeated, with a rest between the repetitions: 2×(30-60-90-60-30s@5K+↓)+3m.
   const hill = [30, 60, 90, 60, 30].flatMap((value) => [paced(seconds(value), 'vdot_5k'), seconds(value, 'recover')]);
   assert.match(generateWorkoutCode('hills', [repeat(2, [...hill, minutes(3, 'recover')])]), /^HILL·2×\(30-60-90-60-30s@5K\+↓\)\+3m·/);
+  // The same ladder with one jog-down time keeps it: (30-60-90-60-30s@5K+60s↓).
+  const hillSameDown = [30, 60, 90, 60, 30].flatMap((value) => [paced(seconds(value), 'vdot_5k'), seconds(60, 'recover')]);
+  assert.match(generateWorkoutCode('hills', [repeat(2, [...hillSameDown, minutes(3, 'recover')])]), /^HILL·2×\(30-60-90-60-30s@5K\+60s↓\)\+3m·/);
   // Two sets with a rest between them: both sets and the 3′ show.
   const twoSets = [repeat(3, [paced(km(2), 'vdot_threshold'), seconds(90, 'recover')]), minutes(3, 'recover'), repeat(4, [paced(meters(400), 'vdot_5k'), minutes(1, 'recover')])];
   assert.match(generateWorkoutCode('tempo', twoSets), /^TMPO·3×\(2K@T\+90s\)\+3m›4×\(400@5K\+1m\)·/);

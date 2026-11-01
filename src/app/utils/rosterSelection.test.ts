@@ -62,14 +62,3 @@ test('nothing to save when everyone is already in the group; an unknown group gi
   assert.equal(describeAddToGroupResult(simple!, 'Easy'), 'Added 1 athlete to Easy.');
   assert.equal(describeAddToGroupPreview(simple!), '');
 });
-
-test('the schedule dialog opens on the selected athletes: one request for several', async () => {
-  const { createScheduleForm, buildScheduleRequest } = await import('../components/planning/schedule-dialog-state.ts');
-  const several = createScheduleForm({ scheduledDate: '2026-10-15', athleteIds: ['a', 'b', 'a'] });
-  assert.equal(several.mode, 'multiple');
-  assert.deepEqual(several.athleteIds, ['a', 'b']);
-  assert.deepEqual(buildScheduleRequest(several, { clubId: 'c', coachEmail: 'e' }).athleteIds, ['a', 'b']);
-  const one = createScheduleForm({ athleteIds: ['a'] });
-  assert.equal(one.mode, 'single');
-  assert.equal(one.athleteId, 'a');
-});

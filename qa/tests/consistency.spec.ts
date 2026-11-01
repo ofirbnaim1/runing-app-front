@@ -100,3 +100,34 @@ test.describe('coach screens', () => {
     expect(failures).toEqual([]);
   });
 });
+
+// 2026-10-31: "יעד קרוב" read only the old profile goal, so athletes whose goals are races on the calendar showed "—"
+// while the reason column named the race. Every row must show the first goal still ahead on that athlete's goals timeline.
+test.describe('nearest goal', () => {
+  test.use({ storageState: authFile('coach'), viewport: { width: 1440, height: 900 } });
+  test('coach athletes table: each nearest goal matches the goals timeline', async ({ page }, info) => {
+    const audit = new PageAudit(page, info, 'consistency-nearest-goal');
+    await open(page, audit, '/planning/athletes');
+    const rows = page.locator('tr[data-athlete-row]');
+    const count = await rows.count();
+    test.skip(count === 0, 'athletes table not shown');
+
+    for (let i = 0; i < count; i += 1) {
+      const row = rows.nth(i);
+      const id = await row.getAttribute('data-athlete-row');
+      const response = await fetch(`${API_URL}/api/coach/athletes/${encodeURIComponent(id!)}/goals`, { headers: { Authorization: `Bearer ${tokenOf('coach')}` } });
+      if (!response.ok) continue;
+      const body = (await response.json()) as { items?: { name: string; isPast: boolean; daysUntil: number }[] };
+      const nearest = (body.items ?? []).find((goal) => !goal.isPast && goal.daysUntil >= 0);
+      const shown = (await row.getByTestId('nearest-goal').innerText()).trim();
+      if (nearest && !shown.startsWith(nearest.name.trim())) {
+        audit.add('fail', 'nearest-goal-mismatch', `athlete ${id}: table shows "${shown}", nearest goal is "${nearest.name}"`);
+      } else if (!nearest && shown !== '—') {
+        audit.add('fail', 'nearest-goal-mismatch', `athlete ${id}: table shows "${shown}", no goal ahead`);
+      }
+    }
+
+    const failures = await audit.finish();
+    expect(failures).toEqual([]);
+  });
+});

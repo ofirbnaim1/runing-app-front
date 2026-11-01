@@ -89,6 +89,100 @@ test.describe('athlete flows', () => {
     const failures = await audit.finish();
     expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
   });
+
+  // 2026-10-31 owner bug: the bottom nav moved while scrolling (home-screen app and Safari). The browser toolbar
+  // makes the visual viewport a little taller than the fixed layout mid-scroll; the dock must not chase that gap.
+  // 2026-10-31 owner bug (Add-goal sheet): some buttons felt dead, a pick jumped to the next row, and now and then
+  // the sheet threw the person out. The sheet drags closed only by its handle; a row folds only by its header.
+  test('add-goal sheet: taps land, rows stay open, only the handle closes it', async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', 'the bottom sheet exists on phones only');
+    const audit = new PageAudit(page, info, 'flow-add-goal-sheet');
+    await page.goto('/me');
+    await audit.settle();
+    await page.getByTestId('me-edit-goals').click();
+    await expect(page.getByTestId('goals-manage-sheet')).toBeVisible();
+    await page.getByTestId('goals-manage-add').click();
+    const sheet = page.getByTestId('calendar-event-dialog');
+    await expect(sheet).toBeVisible();
+    await page.waitForTimeout(600); // vaul ignores drags during its 500 ms opening animation
+
+    // Name: typing stays in the field.
+    const name = sheet.getByTestId('calendar-event-name').getByRole('textbox');
+    await name.fill('מרוץ בדיקה');
+    await expect(name).toHaveValue('מרוץ בדיקה');
+
+    // Race day: picking a day keeps the calendar open (nothing moves under the finger).
+    await sheet.getByRole('button', { name: /יום המרוץ/ }).click();
+    const grid = sheet.getByRole('grid');
+    await expect(grid).toBeVisible();
+    await grid.locator('button.g-cal-day:not([disabled])').last().click();
+    await page.waitForTimeout(250);
+    if (!(await grid.isVisible())) audit.add('fail', 'sheet', 'the calendar folded by itself after picking a day');
+
+    // Distance: opening it folds the calendar (one row at a time); a preset keeps the chips open and opens nothing else.
+    const distance = sheet.getByTestId('calendar-event-distance');
+    await distance.getByRole('button', { expanded: false }).click();
+    const chips = sheet.getByRole('radiogroup', { name: /מרחק/ });
+    await expect(chips).toBeVisible();
+    await expect(grid).toBeHidden();
+    await chips.getByRole('radio', { name: '10', exact: true }).click();
+    await page.waitForTimeout(250);
+    if (!(await chips.isVisible())) audit.add('fail', 'sheet', 'the distance row folded by itself after a preset');
+    if (await sheet.getByTestId('duration-picker').count()) audit.add('fail', 'sheet', 'picking a distance opened the goal-time picker');
+    await expect(distance.getByRole('button', { expanded: true })).toContainText('10');
+
+    // A quick flick down on the form (the sheet body is at its top) must not close the sheet...
+    const flick = async (x: number, y: number) => {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + 120, { steps: 3 });
+      await page.mouse.move(x, y + 260, { steps: 3 });
+      await page.mouse.up();
+    };
+    const header = (await distance.boundingBox())!;
+    await flick(header.x + header.width / 2, header.y + 12);
+    await page.waitForTimeout(700);
+    if (!(await sheet.isVisible())) audit.add('fail', 'sheet', 'a flick on the form closed the Add-goal sheet');
+    else {
+      // ...while the same flick on the handle closes it and returns to the goals list.
+      const handle = (await sheet.locator('[data-vaul-handle]').boundingBox())!;
+      await flick(handle.x + handle.width / 2, handle.y + handle.height / 2);
+      await expect(sheet).toBeHidden();
+      await expect(page.getByTestId('goals-manage-sheet')).toBeVisible();
+    }
+    const failures = await audit.finish();
+    expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
+  });
+
+  test('bottom nav stays put while the page scrolls', async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', 'the dock exists on phones only');
+    await page.addInitScript(() => {
+      const real = window.visualViewport;
+      if (!real) return;
+      const toolbar = 60;
+      const fake = new Proxy(real, {
+        get(target, key) {
+          if (key === 'height') return target.height + toolbar;
+          const value = Reflect.get(target, key, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+      Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => fake });
+    });
+    await page.goto('/workouts');
+    const nav = page.locator('nav[data-glass="nav-dock"]');
+    await expect(nav).toBeVisible();
+    const read = () => nav.evaluate((el) => ({ bottom: Math.round(el.getBoundingClientRect().bottom), transform: (el as HTMLElement).style.transform }));
+    const start = await read();
+    await page.mouse.move(195, 400);
+    for (let step = 0; step < 6; step += 1) {
+      await page.mouse.wheel(0, step < 3 ? 500 : -400);
+      await page.waitForTimeout(250);
+      const now = await read();
+      expect(now.transform, `dock moved at scroll step ${step}`).toBe('');
+      expect(Math.abs(now.bottom - start.bottom), `dock bottom drifted at scroll step ${step}`).toBeLessThanOrEqual(1);
+    }
+  });
 });
 
 // 2026-10-30 owner bug: the coach found the athlete's message late and saw a red "only the coach or athlete" error.
@@ -155,6 +249,7 @@ test.describe('coach library flows', () => {
   test.use({ storageState: authFile('coach') });
 
   // 2026-10-31 owner bug: leaving the Library mid-edit (to the assign flow, another tab, back) lost the workout.
+  // A Library workout opens the assign flow at עריכה (2026-10-31); leaving the flow mid-edit keeps its change too.
   // Nothing is saved here: the change stays a draft in this tab, and only "שיבוץ" would save it.
   test('a workout left mid-edit opens again with its change', async ({ page }, info) => {
     const audit = new PageAudit(page, info, 'flow-library-draft');
@@ -162,10 +257,15 @@ test.describe('coach library flows', () => {
     await audit.settle();
     await page.getByTestId('lr-type-intervals').click();
     await page.getByTestId('lr-row').first().click();
-    const code = page.getByTestId('bb-code').last();
+    await expect(page.getByTestId('assign-flow-step-2')).toHaveAttribute('aria-current', 'step', { timeout: 20_000 });
+    const code = page.getByTestId('assign-flow-code');
     await code.waitFor();
+    // 2026-10-31: the structure strip read "4:33 דק'/ק"מ/ק"מ", the per-km unit twice.
+    const strip = `${await page.getByTestId('structure-strip').first().getAttribute('aria-label')} ${await page.getByTestId('assign-flow').innerText()}`;
+    if (/ק["״]מ\/ק["״]מ/.test(strip)) audit.add('fail', 'library', 'the structure strip repeats the per-km unit after the pace');
     const before = await code.innerText();
-    await page.getByTestId('bb-reps').last().locator('button').last().click();
+    await page.getByTestId('assign-flow-edit-step').getByTestId('bb-reps').filter({ visible: true }).first().locator('button').last().click();
+    await expect(code).not.toHaveText(before, { timeout: 5_000 }).catch(() => undefined);
     const changed = await code.innerText();
     if (changed === before) audit.add('fail', 'library', `the reps "+" did not change the workout (${before})`);
 
@@ -173,18 +273,18 @@ test.describe('coach library flows', () => {
     await audit.settle();
     await page.goBack();
     await audit.settle();
-    const after = await page.getByTestId('bb-code').last().innerText({ timeout: 10_000 }).catch(() => '');
+    const after = await page.getByTestId('assign-flow-code').innerText({ timeout: 10_000 }).catch(() => '');
     if (after !== changed) audit.add('fail', 'library', `left mid-edit, the workout came back as "${after || 'nothing'}" instead of "${changed}"`);
     await audit.run();
     const failures = await audit.finish();
     expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
   });
 
-  // 2026-10-31: the שיבוץ tab is gone; an old link without a workout lands in the Library, keeping the athlete and day.
-  test('an old assign link opens the Library', async ({ page }, info) => {
+  // 2026-10-31: the שיבוץ tab is gone; an old link without a workout opens the one assign flow at בחירה.
+  test('an old assign link opens the assign flow at בחירה', async ({ page }, info) => {
     const audit = new PageAudit(page, info, 'flow-assign-old-link');
     await page.goto('/planning/assign?week=2026-11-01');
-    await page.waitForURL(/\/planning\/templates/);
+    await expect(page.getByTestId('assign-flow-step-1')).toHaveAttribute('aria-current', 'step');
     await audit.settle();
     if (await page.getByRole('link', { name: 'שיבוץ', exact: true }).count()) audit.add('fail', 'nav', 'the "שיבוץ" nav item is still there');
     await audit.run();

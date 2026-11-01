@@ -226,6 +226,15 @@ function setsOf(list: ReadonlyArray<WorkoutStep>): MainSet[] {
   list.forEach((step) => {
     if (kindOf(step) === 'repeat') {
       const children = step.children ?? [];
+      const hard = children.filter((child) => kindOf(child) === 'run' && classifyStepIntensity(child) === 'hard');
+      if (hard.length > 1) {
+        // A sequence (3 × (2 km M + 2 km HM + 2 km T + 3′)): one set per run, sharing the reps; the rest closes the last.
+        const rest = children.find(isRest) ?? null;
+        hard.forEach((work, index) => sets.push({
+          step, work, rest: index === hard.length - 1 ? rest : null, after: null, reps: repeatsOf(step), anchor: anchorOf(work),
+        }));
+        return;
+      }
       const work = children.find((child) => kindOf(child) === 'run' && classifyStepIntensity(child) === 'hard')
         ?? children.find((child) => !isRest(child)) ?? null;
       sets.push({ step, work, rest: children.find(isRest) ?? null, after: null, reps: repeatsOf(step), anchor: work ? anchorOf(work) : '' });
@@ -702,20 +711,10 @@ export function chipTag(item: Pick<AssignedWorkout, 'code' | 'name'>): string {
   return item.name;
 }
 
-// ---- Pending across weeks -----------------------------------------------------------------------------------
+// ---- What a "שיבוץ" placed ---------------------------------------------------------------------------------
 
-export type PendingEntry = { assignedWorkoutId: string; athleteId: string; athleteEmail: string; date: string; name: string; weekStart: string };
-
-export function pendingSummary(entries: ReadonlyArray<PendingEntry>): { count: number; weeks: number; fromDate: string; toDate: string; emails: string[] } {
-  const dates = entries.map((entry) => entry.date).sort();
-  return {
-    count: entries.length,
-    weeks: new Set(entries.map((entry) => entry.weekStart)).size,
-    fromDate: dates[0] ?? '',
-    toDate: dates[dates.length - 1] ?? '',
-    emails: [...new Set(entries.map((entry) => entry.athleteEmail).filter(Boolean))],
-  };
-}
+/** `replaced`: החלפת אימון changed a workout already on the board, so it is sent but never cancelled from here. */
+export type PendingEntry = { assignedWorkoutId: string; athleteId: string; athleteEmail: string; date: string; name: string; weekStart: string; replaced?: boolean };
 
 // ---- The plan-ready broadcast --------------------------------------------------------------------------------
 

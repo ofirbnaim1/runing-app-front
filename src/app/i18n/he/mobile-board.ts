@@ -4,6 +4,8 @@ import type { Dictionary } from '../i18n.ts';
 export const mobileBoardHe: Dictionary = {
   '{planned}/{target} km': '{planned}/{target} ק״מ',
   '{planned} km': '{planned} ק״מ',
+  'scheduled {km}': 'משובץ {km}',
+  'Scheduled now this week: {km} km': 'משובץ כרגע השבוע: {km} ק״מ',
   '{day}: pick every free athlete': '{day}: בחירת כל הספורטאים הפנויים',
   'Show {day}': 'הצגת {day}',
   '{name}: the week': '{name}: השבוע',
@@ -11,5 +13,4 @@ export const mobileBoardHe: Dictionary = {
   'Tap an empty cell to pick it, a stripe to open that day, swipe for the next day': 'הקשה על תא ריק בוחרת אותו, על פס פותחת את היום, החלקה עוברת ליום הבא',
   'Pick {name} on {day}': 'בחירת {name} ב{day}',
   'Add another workout on this day': 'אימון נוסף ביום הזה',
-  'To which day?': 'לאיזה יום?',
 };

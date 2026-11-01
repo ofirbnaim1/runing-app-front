@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dayFill, gridColumns, NAME_COLUMN, stepDay, swipeStep, typeColor, TYPE_COLORS, weekKmText } from './mobile-board.ts';
+import { dayFill, gridColumns, NAME_COLUMN, scheduledKm, stepDay, swipeStep, typeColor, TYPE_COLORS, weekKmText } from './mobile-board.ts';
 
 test('only the focused day is wide in the grid', () => {
   const columns = gridColumns(2).split(' ');
@@ -15,6 +15,11 @@ test('week km: planned against the target, planned alone without one, nothing wi
   assert.match(weekKmText(week), /15\/45/);
   assert.match(weekKmText({ ...week, targetKm: null }), /^15 /);
   assert.equal(weekKmText(undefined), '');
+});
+
+test('scheduled km: quality + approved easy runs + unplanned runs, to one decimal', () => {
+  assert.equal(scheduledKm({ plannedQualityKm: 11.5, plannedAutofillKm: 14.2, unplannedKm: 6.04 }), 31.7);
+  assert.equal(scheduledKm({ plannedQualityKm: 0, plannedAutofillKm: 0, unplannedKm: 0 }), 0);
 });
 
 test('the day fill stays between 0 and 1', () => {

@@ -8,6 +8,7 @@ import {
   blockSummary,
   hrText,
   hrValue,
+  duplicateBlock,
   insertBlock,
   moveBlock,
   newBlock,
@@ -16,7 +17,7 @@ import {
   withOffset,
   withRestKind,
 } from './block-builder-model.ts';
-import { anchorTarget, blocksToSteps, defaultBlocks, meters, minutes, parseTarget, stepsToBlocks, targetNotes } from './workout-blocks.ts';
+import { anchorTarget, blocksToSteps, defaultBlocks, EASY, garminStepCount, meters, minutes, parseTarget, stepsToBlocks, targetNotes } from './workout-blocks.ts';
 
 test('targets: an anchor keeps its adjustment between anchors; heart rate and efforts round-trip through notes', () => {
   const t5 = withOffset(anchorTarget('T'), 'o-5');
@@ -63,6 +64,20 @@ test('every new block survives saving: steps read back to the same blocks', () =
   assert.deepEqual(stepsToBlocks(blocksToSteps([walk])), [walk]);
 });
 
+test('a sequence: X steps of their own repeated in Y sets, saved as one repeat the watch takes', () => {
+  const fresh = newBlock('ladder');
+  assert.equal(fresh.kind === 'ladder' && fresh.rungs.length, 2);
+  assert.ok(fresh.kind === 'ladder' && fresh.rungs.every((rung) => rung.rest.kind === 'none'));
+  const none = { kind: 'none' as const };
+  const rung = (seconds: number, target: typeof EASY) => ({ length: { kind: 'time' as const, seconds }, target, rest: none });
+  for (const sets of [10, 20]) {
+    const sequence = { kind: 'ladder' as const, rungs: [rung(120, anchorTarget('I')), rung(60, EASY), rung(60, anchorTarget('I')), rung(60, anchorTarget('M'))], sets, setRest: none };
+    const steps = blocksToSteps([sequence]);
+    assert.deepEqual(stepsToBlocks(steps), [sequence], `${sets} sets`);
+    assert.equal(garminStepCount(steps), 5, `${sets} sets`);
+  }
+});
+
 test('the summary line reads the block', () => {
   setLang('en');
   const work = { kind: 'work' as const, reps: 5, length: meters(1000), target: anchorTarget('I', -5), rest: { kind: 'jog' as const, length: minutes(3) }, sets: 2, setRest: { kind: 'jog' as const, length: minutes(4) } };
@@ -92,4 +107,17 @@ test('the builder renders the blocks, the locked code (no Garmin counter tag) an
   } finally {
     await server.close();
   }
+});
+
+test('duplicate: a sequence is copied right after itself, steps and sets included; warm-up and cool-down are not', () => {
+  const sequence = newBlock('ladder');
+  const base = [newBlock('warmup'), sequence, newBlock('cooldown')];
+  const copied = duplicateBlock(base, 1);
+  assert.equal(copied.index, 2);
+  assert.deepEqual(copied.blocks.map((block) => block.kind), ['warmup', 'ladder', 'ladder', 'cooldown']);
+  assert.deepEqual(copied.blocks[2], sequence);
+  assert.notEqual(copied.blocks[2], sequence);
+  assert.ok(blocksToSteps(copied.blocks).length > blocksToSteps(base).length);
+  assert.deepEqual(duplicateBlock(base, 0).blocks, base);
+  assert.deepEqual(duplicateBlock(base, 2).blocks, base);
 });

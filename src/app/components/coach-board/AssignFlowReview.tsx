@@ -1,48 +1,39 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import { AlertTriangle, ChevronDown, ChevronLeft, Loader2, Minus, Pencil, Plus, Replace, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronLeft, Loader2, Pencil } from 'lucide-react';
 import { ltr, t, tn } from '../../i18n/i18n.ts';
 import type { WorkoutStep, WorkoutTemplate } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
-import { CoachTipsPreview } from '../planning/CoachTips';
-import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
-import { liveWorkoutCode } from '../planning/workout-code';
-import { stepsToBlocks } from '../planning/workout-blocks';
-import { describeWorkout } from '../planning/workout-description';
 import { compactExtent } from '../planning/structure-motif';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
-import { estimateLeaf, estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate';
-import { libraryItemType } from './library-search';
-import { WorkoutTypeTag } from './LibraryRecipeCard';
+import { blocksToSteps, type WorkoutBlock } from '../planning/workout-blocks';
+import { liveWorkoutCode } from '../planning/workout-code';
+import { formatApproxTotal } from '../planning/builder-structure';
 import {
-  applyAdjustment,
+  estimateLeaf,
+  estimateWorkoutForAthlete,
+  FEEL_LABELS,
+  feelWordOf,
+  resolveTargetPace,
+  runsByFeel,
+  splitWorkoutParts,
+  type AthletePaceContext,
+} from './athlete-estimate';
+import {
   assignParts,
-  athleteAnchor,
-  baseFields,
-  describeAdjustment,
-  editableShape,
-  fieldErrors,
-  formatPaceField,
-  isSameFields,
   mainSets,
   isEasyRun,
   isStageSequence,
-  paceTone,
-  parsePaceInput,
   QUALITY_WARN_COUNT,
   thresholdOverLimit,
-  recipeCard,
-  stepSize,
-  stridesLine,
-  type AdjustmentFields,
-  type EditableShape,
-  type FieldKey,
-  type SetFields,
   type QualityCount,
-  withSets,
 } from './assign-flow';
+import { AssignEditLayer } from './AssignEditLayer';
+import { mainCaption } from './StructureStrip';
 
-// Assign flow, step 2: one row per athlete with the athlete's own paces for each part. Everyone starts
-// checked; ✎ opens the athlete's own version in place (the Library workout does not change).
+// Assign flow, step 3 "ספורטאים" (approved sketch, 2026-10-31): one card per athlete. Everyone starts checked; the
+// checkbox only checks, and a tap on the card opens the athlete's own paces for this workout (one card at a time),
+// with "עריכה רק ל{name}" inside: the one editor as a layer, for this athlete only (the Library workout does not
+// change). The workout itself, its notes and tips sit in step 2 "עריכה".
 
 export type ReviewAthlete = {
   athleteId: string;
@@ -58,20 +49,29 @@ export type ReviewGroup = { groupId: string; name: string; memberAthleteIds?: Re
 
 export type AssignFlowReviewProps = {
   template: WorkoutTemplate;
+  workoutType: string;
+  /** The workout's blocks as step 2 leaves them; null: an old structure, which has no edit per athlete. */
+  blocks: WorkoutBlock[] | null;
   athletes: ReadonlyArray<ReviewAthlete>;
   groups: ReadonlyArray<ReviewGroup>;
   checked: ReadonlySet<string>;
   onCheckedChange: (next: Set<string>) => void;
-  adjustments: ReadonlyMap<string, AdjustmentFields>;
-  onAdjust: (athleteId: string, fields: AdjustmentFields | null) => void;
-  onReplaceWorkout: () => void;
-  /** The coach's notes for this assign; they start from the Library workout's notes. */
-  notes: string;
-  onNotesChange: (notes: string) => void;
+  /** Each athlete's own version, in blocks. */
+  adjustments: ReadonlyMap<string, WorkoutBlock[]>;
+  /** null: the athlete is back on the workout as it is for everyone. */
+  onAdjust: (athleteId: string, blocks: WorkoutBlock[] | null) => void;
   onContinue: () => void;
-  /** A board day's "+": the button saves for that athlete and day instead of going on to the date step. */
+  /** The flow's next step ("המשך לתאריך · N"), or "שיבוץ ל…" when a board day's "+" already chose the day. */
   continueLabel?: string;
+  /** "חזרה": the step before, or out of the flow. */
+  onBack?: () => void;
   busy?: boolean;
+  /** The line above the athletes (שכפול says who gets the copy). */
+  hint?: string;
+  /** שכפול: the athlete whose workout is copied, marked "המקור". */
+  sourceId?: string;
+  /** The group / whole-club pills; off in החלפת אימון, which changes one athlete's workout. */
+  quickPick?: boolean;
 };
 
 const kindOf = (step: WorkoutStep) => (step.stepType || '').toLowerCase();
@@ -90,35 +90,51 @@ type Row = { warmup: Cell | null; strides: Cell | null; sets: SetCells[]; cooldo
 
 const isRestKind = (step: WorkoutStep) => ['rest', 'recover', 'recovery'].includes(kindOf(step));
 
-const restCell = (step: WorkoutStep | null): Cell | null => (step
-  ? { top: compactExtent(step as never) || '—', bottom: kindOf(step) === 'rest' ? t('standing') : t('easy jog') }
-  : null);
+/** The rest's length over how it is run: standing, a jog, a walk, an effort word or the pace it is run at. */
+const restCell = (step: WorkoutStep | null, context: AthletePaceContext): Cell | null => {
+  if (!step) return null;
+  const top = compactExtent(step as never) || '—';
+  if (kindOf(step) === 'rest') return { top, bottom: t('standing') };
+  const notes = (step.plannedNotes ?? '').trim();
+  const feel = feelWordOf(notes);
+  if (!notes || feel === 'easy') return { top, bottom: t('easy jog') };
+  if (feel) return { top, bottom: t(FEEL_LABELS[feel]) };
+  const value = resolveTargetPace(notes, context);
+  return { top, bottom: value ? formatPace(value) : t('easy jog') };
+};
 
-/** The athlete's numbers for each part: pace over time, the rest's length over its kind, the total. */
+/** The athlete's numbers for each part: pace over time (the word for a target run by feel), the rest's length over its kind, the total. */
 function reviewRow(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext | undefined): Row {
   const context = pace ?? { anchors: null };
   const estimate = estimateWorkoutForAthlete(steps, context);
   const parts = assignParts(steps);
-  const leaf = (step: WorkoutStep | null | undefined): Cell | null => {
+  const split = splitWorkoutParts(steps);
+  const approx = runsByFeel(steps);
+  const leaf =(step: WorkoutStep | null | undefined): Cell | null => {
     if (!step) return null;
     const value = estimateLeaf(step, context);
-    return { top: value.pace ? formatPace(value.pace) : '—', bottom: mmss(value.seconds) };
+    const feel = feelWordOf(step.plannedNotes);
+    return { top: feel ? t(FEEL_LABELS[feel]) : value.pace ? formatPace(value.pace) : '—', bottom: mmss(value.seconds) };
   };
-  const paced = (value: { avgPace: number | null; seconds: number } | null): Cell | null => (value
-    ? { top: value.avgPace ? formatPace(value.avgPace) : '—', bottom: mmss(value.seconds) }
-    : null);
+  const paced = (value: { avgPace: number | null; seconds: number } | null, list: ReadonlyArray<WorkoutStep>): Cell | null => {
+    if (!value) return null;
+    const words = new Set(list.map((step) => feelWordOf(step.plannedNotes)));
+    const [feel] = [...words];
+    return { top: words.size === 1 && feel ? t(FEEL_LABELS[feel]) : value.avgPace ? formatPace(value.avgPace) : '—', bottom: mmss(value.seconds) };
+  };
   return {
-    warmup: paced(estimate.parts.warmup),
+    warmup: paced(estimate.parts.warmup, split.warmup),
     strides: leaf(parts.strides[0]?.children?.find((child) => !isRestKind(child))),
     sets: mainSets(steps).map((set) => ({
       work: leaf(set.work),
-      rest: restCell(set.rest),
-      after: restCell(set.after),
+      rest: restCell(set.rest, context),
+      after: restCell(set.after, context),
     })),
-    cooldown: paced(estimate.parts.cooldown),
+    cooldown: paced(estimate.parts.cooldown, split.cooldown),
+    // Run by feel: the totals are an estimate (≈).
     total: {
-      top: estimate.meters ? formatPlannedDistance(estimate.meters / 1000) : '—',
-      bottom: estimate.status === 'unavailable' ? '—' : mmss(estimate.seconds),
+      top: estimate.meters ? formatApproxTotal(formatPlannedDistance(estimate.meters / 1000), approx) : '—',
+      bottom: estimate.status === 'unavailable' ? '—' : formatApproxTotal(mmss(estimate.seconds), approx && Boolean(estimate.seconds)),
     },
     meters: estimate.status === 'unavailable' ? null : estimate.meters,
   };
@@ -150,258 +166,6 @@ function columnHeads(steps: ReadonlyArray<WorkoutStep>) {
   };
 }
 
-// ---- ✎ the athlete's own version ----
-
-function parseValue(text: string, unit: string): number | null {
-  const value = text.trim().replace(',', '.');
-  if (!value) return null;
-  if (unit === 'seconds') {
-    const clock = value.match(/^(\d{1,2}):([0-5]\d)$/);
-    if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
-  }
-  if (unit === 'minutes') {
-    const clock = value.match(/^(\d{1,3}):([0-5]\d)$/);
-    if (clock) return Number(clock[1]) + Number(clock[2]) / 60;
-  }
-  const number = Number(value.replace(/[^\d.]/g, ''));
-  return Number.isFinite(number) && /\d/.test(value) ? number : NaN;
-}
-
-function shownValue(value: number | null, unit: string): string {
-  if (value == null) return '';
-  if (unit === 'seconds') return mmss(value).replace(/[⁦-⁩]/g, '');
-  return String(Math.round(value * 100) / 100);
-}
-
-const UNIT_LABELS: Record<string, string> = { meters: 'm', km: 'km', seconds: 'min:sec', minutes: 'min' };
-
-function Stepper({
-  label, text, error, onText, onCommit, onStep, unit, wide, bare,
-}: {
-  label: string; text: string; error?: string; onText: (text: string) => void; onCommit: () => void; onStep: (direction: 1 | -1) => void; unit?: string; wide?: boolean;
-  /** The row already names the field (warm-up, cool-down), so the label is for screen readers only. */
-  bare?: boolean;
-}) {
-  return (
-    <div className={cn('g-af-field', error && 'is-invalid')}>
-      {bare ? null : <span className="g-af-field-label">{label}</span>}
-      <div className="g-af-stepper">
-        <button type="button" onClick={() => onStep(-1)} aria-label={t('Less')}><Minus size={14} /></button>
-        <input
-          value={text}
-          className={wide ? 'is-wide' : undefined}
-          onChange={(event) => onText(event.target.value)}
-          onBlur={onCommit}
-          onKeyDown={(event) => { if (event.key === 'Enter') onCommit(); }}
-          aria-label={label}
-          aria-invalid={Boolean(error)}
-          dir="ltr"
-        />
-        <button type="button" onClick={() => onStep(1)} aria-label={t('More')}><Plus size={14} /></button>
-      </div>
-      {unit ? <span className="g-af-field-unit">{unit}</span> : null}
-      {error ? <span className="g-af-field-error">{error}</span> : null}
-    </div>
-  );
-}
-
-/** ✎ adds sets up to this many. */
-const MAX_SETS = 8;
-
-export function AdjustEditor({
-  athlete, template, shape, strides, initial, onSave, onReset, onClose, sameLabel,
-}: {
-  athlete: ReviewAthlete; template: WorkoutTemplate; shape: EditableShape; strides: string; initial: AdjustmentFields;
-  onSave: (fields: AdjustmentFields) => void; onReset: () => void; onClose: () => void;
-  /** The foot when nothing changed; the board edits a scheduled workout, not the Library one. */
-  sameLabel?: string;
-}) {
-  const stages = useMemo(() => isStageSequence(mainSets(template.steps)), [template.steps]);
-  const [fields, setFields] = useState<AdjustmentFields>(initial);
-  // With sets the coach added (4×800 then 4×300), the rows follow the grown workout.
-  const count = fields.sets.length;
-  const view = useMemo(() => (count > shape.sets.length ? editableShape(withSets(template.steps, count)) : shape), [count, shape, template.steps]);
-  const anchors = view.sets.map((set) => athleteAnchor(set, athlete.pace));
-  const [texts, setTexts] = useState<Partial<Record<FieldKey, string>>>({});
-  const [typingErrors, setTypingErrors] = useState<Partial<Record<FieldKey, string>>>({});
-  const split = (key: FieldKey) => {
-    const [at, name] = key.split('.') as [string, keyof SetFields | undefined];
-    return { index: Number(at), name };
-  };
-  const unitOf = (key: FieldKey): string => {
-    if (key === 'warmup' || key === 'cooldown') return view[key]?.unit ?? '';
-    const { index, name } = split(key);
-    return name === 'rep' || name === 'rest' || name === 'after' ? view.sets[index]?.[name]?.unit ?? '' : '';
-  };
-  const valueAt = (key: FieldKey): number | null => {
-    if (key === 'warmup' || key === 'cooldown') return fields[key];
-    const { index, name } = split(key);
-    return fields.sets[index]?.[name as keyof SetFields] ?? null;
-  };
-  const textOf = (key: FieldKey) => {
-    if (texts[key] != null) return texts[key] as string;
-    const { index, name } = split(key);
-    if (name === 'repeats') return String(valueAt(key) ?? '');
-    if (name === 'paceOffset') return formatPaceField(valueAt(key) ?? 0, anchors[index]).replace(/[⁦-⁩]/g, '');
-    return shownValue(valueAt(key), unitOf(key));
-  };
-  const set = (key: FieldKey, value: number) => {
-    setFields((current) => {
-      if (key === 'warmup' || key === 'cooldown') return { ...current, [key]: value };
-      const { index, name } = split(key);
-      return { ...current, sets: current.sets.map((item, at) => (at === index ? { ...item, [name as keyof SetFields]: value } : item)) };
-    });
-    setTexts((current) => ({ ...current, [key]: undefined }));
-    setTypingErrors((current) => ({ ...current, [key]: undefined }));
-  };
-  const commit = (key: FieldKey) => {
-    const text = texts[key];
-    if (text == null) return;
-    const { index, name } = split(key);
-    const value = name === 'paceOffset' ? parsePaceInput(text, anchors[index]) : name === 'repeats' ? Number(text.trim()) : parseValue(text, unitOf(key));
-    if (value == null || !Number.isFinite(value)) {
-      setTypingErrors((current) => ({ ...current, [key]: name === 'paceOffset' ? t('Type +5, -10 or a pace like 3:33') : t('Type a number') }));
-      return;
-    }
-    set(key, value);
-  };
-  const stepBy = (key: FieldKey, direction: 1 | -1) => {
-    const { name } = split(key);
-    const current = valueAt(key);
-    if (name === 'repeats') return set(key, Math.max(1, (current ?? 1) + direction));
-    if (name === 'paceOffset') return set(key, (current ?? 0) + direction);
-    if (current == null) return;
-    const size = stepSize(unitOf(key));
-    set(key, Math.max(size, Math.round((current + direction * size) * 100) / 100));
-  };
-  // "Add a set": a copy of the last set after a rest; only a set the coach added can be removed again.
-  const canAdd = !stages && shape.sets.length > 0 && count < MAX_SETS;
-  const addSet = () => {
-    const grown = baseFields(editableShape(withSets(template.steps, count + 1)));
-    setFields((current) => ({
-      ...current,
-      sets: [
-        ...current.sets.map((item, at) => (at === count - 1 ? { ...item, after: item.after ?? grown.sets[at]?.after ?? null } : item)),
-        { ...current.sets[count - 1], after: null },
-      ],
-    }));
-  };
-  const removeSet = () => {
-    setFields((current) => ({
-      ...current,
-      sets: current.sets.slice(0, -1).map((item, at) => (at === count - 2 && at === shape.sets.length - 1 ? { ...item, after: null } : item)),
-    }));
-    setTexts({});
-    setTypingErrors({});
-  };
-  const errors = { ...fieldErrors(fields), ...Object.fromEntries(Object.entries(typingErrors).filter(([, value]) => value)) } as Partial<Record<FieldKey, string>>;
-  const invalid = Object.values(errors).some(Boolean);
-  const base = baseFields(shape);
-  const before = estimateWorkoutForAthlete(template.steps, athlete.pace ?? { anchors: null }).meters;
-  const after = invalid ? null : estimateWorkoutForAthlete(applyAdjustment(template.steps, fields), athlete.pace ?? { anchors: null }).meters;
-  const change = invalid ? '' : describeAdjustment(shape, fields);
-  const field = (key: FieldKey, label: string, wide?: boolean, bare?: boolean) => (
-    <Stepper
-      key={key}
-      label={label}
-      text={textOf(key)}
-      error={errors[key]}
-      unit={unitOf(key) ? t(UNIT_LABELS[unitOf(key)] ?? '') : undefined}
-      wide={wide}
-      bare={bare}
-      onText={(text) => setTexts((current) => ({ ...current, [key]: text }))}
-      onCommit={() => commit(key)}
-      onStep={(direction) => stepBy(key, direction)}
-    />
-  );
-  // A set's own fields: repeats, length, pace and rest; a single run (10′ @T) has only its length and pace.
-  const setInputs = (index: number, paceLabel: string) => {
-    const item = view.sets[index];
-    const lengthLabel = item.repeats != null ? t('Repeat length') : item.rep && ['seconds', 'minutes'].includes(item.rep.unit) ? t('Duration') : t('Distance');
-    return [
-      item.repeats != null ? field(`${index}.repeats`, t('Repeats')) : null,
-      item.rep ? field(`${index}.rep`, lengthLabel) : null,
-      item.pace ? field(`${index}.paceOffset`, paceLabel, true) : null,
-      item.rest ? field(`${index}.rest`, t('Rest')) : null,
-    ];
-  };
-  const several = view.sets.length > 1;
-  const addButton = canAdd ? (
-    <button type="button" className="g-af-editor-add" onClick={addSet} data-testid="assign-flow-editor-add-set">
-      <Plus size={13} />{t('Add a set')}
-    </button>
-  ) : null;
-  return (
-    <div className="g-af-editor" data-testid="assign-flow-editor">
-      <div className="g-af-editor-head">
-        <b>{t('Editing for {name} only', { name: athlete.name })}</b>
-        <span className="g-muted"> · {t('The Library workout does not change')}</span>
-      </div>
-      {several ? (
-        <div className="g-af-editor-lines">
-          {shape.warmup ? (
-            <div className="g-af-editor-line"><span className="g-af-editor-part">{t('Warm-up')}</span><div className="g-af-editor-fields">{field('warmup', t('Warm-up'), false, true)}</div></div>
-          ) : null}
-          {strides ? (
-            <div className="g-af-editor-line is-fixed">
-              <span className="g-af-editor-part">{t('Strides')}</span>
-              <span className="g-af-editor-fixed">{strides} · {t('As in the Library')}</span>
-            </div>
-          ) : null}
-          {view.sets.map((item, index) => (
-            <Fragment key={index}>
-              <div className="g-af-editor-line is-main" data-testid="assign-flow-editor-set">
-                <span className="g-af-editor-part">
-                  {t(stages ? 'Stage {n}' : 'Set {n}', { n: index + 1 })}
-                  {item.anchor ? <span className={cn('g-af-pace', `is-${paceTone(item.anchor)}`)}>{item.anchor}</span> : null}
-                  {index === count - 1 && index >= shape.sets.length ? (
-                    <button type="button" className="g-af-editor-remove" onClick={removeSet} aria-label={t('Remove set')} data-testid="assign-flow-editor-remove-set"><X size={12} /></button>
-                  ) : null}
-                </span>
-                <div className="g-af-editor-fields">{setInputs(index, t('Pace'))}</div>
-              </div>
-              {item.after ? (
-                <div className="g-af-editor-line is-gap" data-testid="assign-flow-editor-gap">
-                  <span className="g-af-editor-part">{t('Rest between sets')}</span>
-                  <div className="g-af-editor-fields">{field(`${index}.after`, t('Rest between sets'), false, true)}</div>
-                </div>
-              ) : null}
-            </Fragment>
-          ))}
-          {addButton}
-          {shape.cooldown ? (
-            <div className="g-af-editor-line"><span className="g-af-editor-part">{t('Cool-down')}</span><div className="g-af-editor-fields">{field('cooldown', t('Cool-down'), false, true)}</div></div>
-          ) : null}
-        </div>
-      ) : (
-        <div className="g-af-editor-fields">
-          {shape.sets.length ? setInputs(0, t('Main-part pace')) : null}
-          {shape.warmup ? field('warmup', t('Warm-up')) : null}
-          {shape.cooldown ? field('cooldown', t('Cool-down')) : null}
-          {addButton}
-        </div>
-      )}
-      <div className="g-af-editor-foot">
-        <span className="g-small">
-          {change ? <b>{change}</b> : <span className="g-muted">{sameLabel ?? t('Same as the Library workout')}</span>}
-          {before && after && Math.round(before / 100) !== Math.round(after / 100)
-            ? <span className="g-muted"> · {t('total {before} → {after}', { before: formatPlannedDistance(before / 1000), after: formatPlannedDistance(after / 1000) })}</span>
-            : null}
-        </span>
-        <div className="flex gap-2">
-          <button type="button" className="g-btn g-btn-sm" onClick={() => { setFields(base); setTexts({}); setTypingErrors({}); onReset(); }}>
-            <RotateCcw size={13} />{t('Reset')}
-          </button>
-          <button type="button" className="g-btn g-btn-sm" onClick={onClose}>{t('Cancel')}</button>
-          <button type="button" className="g-btn g-btn-sm g-btn-accent" disabled={invalid} onClick={() => onSave(fields)} data-testid="assign-flow-editor-save">
-            {t('Save')}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ---- the parts table (the assign flow and the board's fit lens) ----
 
 export type PartsTableMember = {
@@ -409,21 +173,22 @@ export type PartsTableMember = {
   key?: string;
   athleteId: string;
   name: string;
-  /** This athlete's own version of the workout (✎ adjustments applied). */
+  /** This athlete's own version of the workout (their own edit applied). */
   steps: ReadonlyArray<WorkoutStep>;
   pace?: AthletePaceContext;
   /** Dimmed: not checked, or the day is skipped. */
   off?: boolean;
-  /** Chips after the name: "Adjusted", warnings. */
+  /** Chips after the name: "Edited", warnings. */
   chips?: ReactNode;
   /** The line under the name: week km, quality count. */
   meta?: ReactNode;
-  edit?: { open: boolean; on: boolean; onToggle: () => void; content: ReactNode };
+  /** Cards only: the card is one button that opens the athlete's paces (one card open at a time), the action inside. */
+  peek?: { open: boolean; onToggle: () => void; summary: ReactNode; title: string; action?: ReactNode };
 };
 
 export type PartsTableSection = { key: string; name: string; members: PartsTableMember[] };
 
-/** Athlete · Warm-up · Strides · Main part (and its rest) per set · Cool-down · Total · ✎; the columns come from `steps`. */
+/** Athlete · Warm-up · Strides · Main part (and its rest) per set · Cool-down · Total; the columns come from `steps`. */
 export function AssignPartsTable({
   steps, sections, selection, compact, cards, testIds,
 }: {
@@ -433,19 +198,15 @@ export function AssignPartsTable({
   selection?: { checked: ReadonlySet<string>; toggle: (ids: string[], on: boolean) => void };
   /** Inside the fit lens: no minimum height, the lens scrolls. */
   compact?: boolean;
-  /** The phone: one card per athlete (full name, km, warnings, parts × pace/time, ✎ Adjust) instead of the wide table. */
+  /** One card per athlete (full name, km, warnings, parts × pace/time) instead of the wide table. */
   cards?: boolean;
-  testIds?: { table?: string; row?: string; edit?: string };
+  testIds?: { table?: string; row?: string; peek?: string };
 }) {
-  // The columns follow the widest version: an athlete whose own version adds a set gets its column (2026-10-31 QA).
-  const heads = useMemo(() => columnHeads(sections.reduce<ReadonlyArray<WorkoutStep>>(
-    (widest, section) => section.members.reduce((acc, member) => (mainSets(member.steps).length > mainSets(acc).length ? member.steps : acc), widest),
-    steps,
-  )), [steps, sections]);
+  const heads = useMemo(() => columnHeads(steps), [steps]);
   const allIds = sections.flatMap((section) => section.members.map((member) => member.athleteId));
   const allOn = Boolean(selection) && allIds.length > 0 && allIds.every((id) => selection?.checked.has(id));
   const setColumns = heads.sets.reduce((sum, set) => sum + 1 + (set.rest ? 1 : 0) + (set.after ? 1 : 0), 0);
-  const columns = (selection ? 1 : 0) + 1 + (heads.warmup ? 1 : 0) + (heads.strides ? 1 : 0) + (setColumns || (heads.strides ? 0 : 1)) + (heads.cooldown ? 1 : 0) + 1 + 1;
+  const columns = (selection ? 1 : 0) + 1 + (heads.warmup ? 1 : 0) + (heads.strides ? 1 : 0) + (setColumns || (heads.strides ? 0 : 1)) + (heads.cooldown ? 1 : 0) + 1;
 
   const cell = (value: Cell | null, main = false) => (
     <td className={cn('g-af-num', main && 'is-main')}>
@@ -455,10 +216,9 @@ export function AssignPartsTable({
 
   const memberRow = (member: PartsTableMember) => {
     const row = reviewRow(member.steps, member.pace);
-    const edit = member.edit;
     return (
       <Fragment key={member.key ?? member.athleteId}>
-        <tr className={cn(member.off && 'is-off', edit?.open && 'is-editing')} data-athlete-id={member.athleteId} data-testid={testIds?.row}>
+        <tr className={cn(member.off && 'is-off')} data-athlete-id={member.athleteId} data-testid={testIds?.row}>
           {selection ? (
             <td className="g-af-check">
               <input type="checkbox" checked={selection.checked.has(member.athleteId)} onChange={(event) => selection.toggle([member.athleteId], event.target.checked)} aria-label={member.name} />
@@ -485,35 +245,14 @@ export function AssignPartsTable({
           )) : heads.strides ? null : cell(null, true)}
           {heads.cooldown ? cell(row.cooldown) : null}
           {cell(row.total)}
-          <td className="g-af-edit-cell">
-            {edit ? (
-              <button
-                type="button"
-                className={cn('g-af-edit-btn', (edit.on || edit.open) && 'is-on')}
-                onClick={edit.onToggle}
-                aria-label={t('Edit for {name}', { name: member.name })}
-                aria-expanded={edit.open}
-                data-testid={testIds?.edit}
-              >
-                <Pencil size={14} />
-              </button>
-            ) : null}
-          </td>
         </tr>
-        {edit?.open ? (
-          <tr className="g-af-editor-row">
-            <td colSpan={columns}>{edit.content}</td>
-          </tr>
-        ) : null}
       </Fragment>
     );
   };
 
   const memberCard = (member: PartsTableMember) => {
     const row = reviewRow(member.steps, member.pace);
-    // A card shows this athlete's own sets, also when their version adds or removes one.
-    const own = columnHeads(member.steps);
-    const edit = member.edit;
+    const peek = member.peek;
     const line = (key: string, label: ReactNode, value: Cell | null, main = false) => (value ? (
       <tr key={key} className={cn(main && 'is-main')}>
         <th scope="row">{label}</th>
@@ -521,72 +260,101 @@ export function AssignPartsTable({
         <td>{value.bottom}</td>
       </tr>
     ) : null);
+    const check = selection ? (
+      <input type="checkbox" className="g-af-card-check" checked={selection.checked.has(member.athleteId)} onChange={(event) => selection.toggle([member.athleteId], event.target.checked)} aria-label={member.name} />
+    ) : null;
+    const meta = (
+      <span className="g-af-athlete-meta">
+        {member.meta}
+        {!member.pace?.anchors ? <span className="g-af-nopace">{t('No paces yet')}</span> : null}
+      </span>
+    );
+    const parts = (
+      <table className="g-af-card-parts">
+        <thead><tr><th aria-label={t('Workout parts')} /><th>{t('Pace')}</th><th>{t('Time')}</th></tr></thead>
+        <tbody>
+          {line('w', t('Warm-up'), row.warmup)}
+          {line('s', t('Strides'), row.strides)}
+          {heads.sets.map((set, index) => (
+            <Fragment key={index}>
+              {line(`m${index}`, (
+                <>
+                  {heads.sets.length > 1 ? t(heads.stages ? 'Main part · stage {n}' : 'Main part · set {n}', { n: index + 1 }) : t('Main part')}
+                  <small>{set.work}</small>
+                </>
+              ), row.sets[index]?.work ?? null, true)}
+              {row.sets[index]?.rest ? (
+                <tr className="is-rest">
+                  <th scope="row">{t('Rest')}</th>
+                  <td colSpan={2}>{row.sets[index]?.rest?.top} · {row.sets[index]?.rest?.bottom}</td>
+                </tr>
+              ) : null}
+              {row.sets[index]?.after ? (
+                <tr className="is-rest">
+                  <th scope="row">{t('Rest between sets')}</th>
+                  <td colSpan={2}>{row.sets[index]?.after?.top} · {row.sets[index]?.after?.bottom}</td>
+                </tr>
+              ) : null}
+            </Fragment>
+          ))}
+          {line('c', t('Cool-down'), row.cooldown)}
+        </tbody>
+      </table>
+    );
+    const total = <span className="g-af-card-total"><b>{row.total.top}</b> · {row.total.bottom}</span>;
+    if (peek) {
+      // The checkbox only checks; the rest of the card opens and closes the athlete's paces.
+      return (
+        <article
+          key={member.key ?? member.athleteId}
+          className={cn('g-af-card is-peekable', member.off && 'is-off', peek.open && 'is-peek')}
+          data-athlete-id={member.athleteId}
+          data-testid={testIds?.row}
+        >
+          <div className="g-af-card-head">
+            {check}
+            <button type="button" className="g-af-card-hit" onClick={peek.onToggle} aria-expanded={peek.open} data-testid={testIds?.peek}>
+              <span className="g-af-card-top">
+                <span className="g-af-card-name-row">
+                  <b className="g-af-card-name">{member.name}</b>
+                  {member.chips}
+                </span>
+                <ChevronDown size={16} className="g-af-card-chev" aria-hidden="true" />
+              </span>
+              {meta}
+              <span className="g-af-card-line">{peek.summary}</span>
+            </button>
+          </div>
+          {peek.open ? (
+            <div className="g-af-peek" data-testid="assign-flow-peek">
+              <b className="g-af-peek-title">{peek.title}</b>
+              {parts}
+              <div className="g-af-card-foot">
+                {total}
+                {peek.action}
+              </div>
+            </div>
+          ) : null}
+        </article>
+      );
+    }
     return (
       <article
         key={member.key ?? member.athleteId}
-        className={cn('g-af-card', member.off && 'is-off', edit?.open && 'is-editing')}
+        className={cn('g-af-card', member.off && 'is-off')}
         data-athlete-id={member.athleteId}
         data-testid={testIds?.row}
       >
         <header className="g-af-card-head">
-          {selection ? (
-            <input type="checkbox" className="g-af-card-check" checked={selection.checked.has(member.athleteId)} onChange={(event) => selection.toggle([member.athleteId], event.target.checked)} aria-label={member.name} />
-          ) : null}
+          {check}
           <div className="g-af-card-who">
             <b className="g-af-card-name">{member.name}</b>
-            <div className="g-af-athlete-meta">
-              {member.meta}
-              {!member.pace?.anchors ? <span className="g-af-nopace">{t('No paces yet')}</span> : null}
-            </div>
+            {meta}
           </div>
         </header>
         {member.chips ? <div className="g-af-card-chips">{member.chips}</div> : null}
-        <table className="g-af-card-parts">
-          <thead><tr><th aria-label={t('Workout parts')} /><th>{t('Pace')}</th><th>{t('Time')}</th></tr></thead>
-          <tbody>
-            {line('w', t('Warm-up'), row.warmup)}
-            {line('s', t('Strides'), row.strides)}
-            {own.sets.map((set, index) => (
-              <Fragment key={index}>
-                {line(`m${index}`, (
-                  <>
-                    {own.sets.length > 1 ? t(own.stages ? 'Main part · stage {n}' : 'Main part · set {n}', { n: index + 1 }) : t('Main part')}
-                    <small>{set.work}</small>
-                  </>
-                ), row.sets[index]?.work ?? null, true)}
-                {row.sets[index]?.rest ? (
-                  <tr className="is-rest">
-                    <th scope="row">{t('Rest')}</th>
-                    <td colSpan={2}>{row.sets[index]?.rest?.top} · {row.sets[index]?.rest?.bottom}</td>
-                  </tr>
-                ) : null}
-                {row.sets[index]?.after ? (
-                  <tr className="is-rest">
-                    <th scope="row">{t('Rest between sets')}</th>
-                    <td colSpan={2}>{row.sets[index]?.after?.top} · {row.sets[index]?.after?.bottom}</td>
-                  </tr>
-                ) : null}
-              </Fragment>
-            ))}
-            {line('c', t('Cool-down'), row.cooldown)}
-          </tbody>
-        </table>
-        <footer className="g-af-card-foot">
-          <span className="g-af-card-total"><b>{row.total.top}</b> · {row.total.bottom}</span>
-          {edit ? (
-            <button
-              type="button"
-              className={cn('g-af-card-edit', (edit.on || edit.open) && 'is-on')}
-              onClick={edit.onToggle}
-              aria-label={t('Edit for {name}', { name: member.name })}
-              aria-expanded={edit.open}
-              data-testid={testIds?.edit}
-            >
-              <Pencil size={14} /> {t('Adjust')}
-            </button>
-          ) : null}
-        </footer>
-        {edit?.open ? <div className="g-af-card-editor">{edit.content}</div> : null}
+        {parts}
+        <footer className="g-af-card-foot">{total}</footer>
       </article>
     );
   };
@@ -636,7 +404,6 @@ export function AssignPartsTable({
             )) : heads.strides ? null : <th className="is-main">{t('Main part')}</th>}
             {heads.cooldown ? <th>{t('Cool-down')}<small>{heads.cooldown}</small></th> : null}
             <th>{t('Total')}</th>
-            <th aria-label={t('Edit')} />
           </tr>
         </thead>
         <tbody>
@@ -663,25 +430,15 @@ export function AssignPartsTable({
   );
 }
 
-// ---- the table ----
+// ---- the athletes ----
 
 export function AssignFlowReview({
-  template, athletes, groups, checked, onCheckedChange, adjustments, onAdjust, onReplaceWorkout, notes, onNotesChange, onContinue, continueLabel, busy = false,
+  template, workoutType, blocks, athletes, groups, checked, onCheckedChange, adjustments, onAdjust, onContinue, continueLabel, onBack, busy = false,
+  hint, sourceId, quickPick = true,
 }: AssignFlowReviewProps) {
-  const [editing, setEditing] = useState('');
-  const [tipsOpen, setTipsOpen] = useState(true);
-  const tips = (template.coachTips ?? []).filter((tip) => tip.title.trim() || tip.body.trim());
-  const shape = useMemo(() => editableShape(template.steps), [template.steps]);
-  const recipe = useMemo(() => recipeCard(template.steps), [template.steps]);
-  const stages = useMemo(() => isStageSequence(mainSets(template.steps)), [template.steps]);
-  const code = liveWorkoutCode({ code: template.code, workoutType: template.workoutType, steps: template.steps, name: template.name });
-  // The coach sees what the athlete will read and writes their notes before assigning; an empty description falls back to the builder's suggestion.
-  const description = useMemo(() => {
-    const own = (template.description ?? '').trim();
-    if (own) return own;
-    const blocks = stepsToBlocks(template.steps);
-    return blocks ? describeWorkout(template.workoutType, blocks) : '';
-  }, [template.description, template.steps, template.workoutType]);
+  const [peek, setPeek] = useState('');
+  // The layer keeps its athlete while it closes, so it leaves as it was.
+  const [layer, setLayer] = useState<{ athleteId: string; open: boolean }>({ athleteId: '', open: false });
   const sections = useMemo(() => {
     const seen = new Set<string>();
     const byId = new Map(athletes.map((athlete) => [athlete.athleteId, athlete]));
@@ -707,13 +464,13 @@ export function AssignFlowReview({
   const unchecked = athletes.filter((athlete) => !checked.has(athlete.athleteId));
   const adjustedCount = [...adjustments.keys()].filter((id) => checked.has(id)).length;
   const members = (list: ReadonlyArray<ReviewAthlete>): PartsTableMember[] => list.map((athlete) => {
-    const fields = adjustments.get(athlete.athleteId);
+    const own = adjustments.get(athlete.athleteId);
     const isChecked = checked.has(athlete.athleteId);
     const quality = athlete.quality;
     const heavy = quality.planned >= QUALITY_WARN_COUNT;
-    const badge = fields ? describeAdjustment(shape, fields) : '';
-    const steps = fields ? applyAdjustment(template.steps, fields) : template.steps;
+    const steps = own ? blocksToSteps(own) : template.steps;
     const threshold = thresholdOverLimit(steps, athlete.targetKm);
+    const caption = mainCaption(steps, athlete.pace ?? { anchors: null });
     return {
       athleteId: athlete.athleteId,
       name: athlete.name,
@@ -722,7 +479,8 @@ export function AssignFlowReview({
       off: !isChecked,
       chips: (
         <>
-          {badge ? <span className="g-af-adjusted">{t('Adjusted')} · {badge}</span> : null}
+          {athlete.athleteId === sourceId ? <span className="g-af-source">{t('The original')}</span> : null}
+          {own ? <span className="g-af-edited">{t('Edited')}</span> : null}
           {heavy ? (
             <span className="g-af-warn-chip"><AlertTriangle size={12} />{tn(quality.planned, 'Already {count} quality workout this week', 'Already {count} quality workouts this week')}</span>
           ) : null}
@@ -743,129 +501,82 @@ export function AssignFlowReview({
           </span>
         </>
       ),
-      edit: {
-        open: editing === athlete.athleteId,
-        on: Boolean(fields),
-        onToggle: () => setEditing((current) => (current === athlete.athleteId ? '' : athlete.athleteId)),
-        content: (
-          <AdjustEditor
-            athlete={athlete}
-            template={template}
-            shape={shape}
-            strides={recipe.strides.length ? stridesLine(recipe.strides) : ''}
-            initial={fields ?? baseFields(shape)}
-            onSave={(next) => { onAdjust(athlete.athleteId, isSameFields(next, baseFields(shape)) ? null : next); setEditing(''); }}
-            onReset={() => onAdjust(athlete.athleteId, null)}
-            onClose={() => setEditing('')}
-          />
-        ),
+      peek: {
+        open: peek === athlete.athleteId,
+        onToggle: () => setPeek((current) => (current === athlete.athleteId ? '' : athlete.athleteId)),
+        summary: [caption.label, caption.pace ? t('pace {pace}/km', { pace: caption.pace }) : ''].filter(Boolean).join(' · '),
+        title: own ? `${t('Paces of {name}', { name: athlete.name })} · ${t('after the edit')}` : t('Paces of {name}', { name: athlete.name }),
+        action: blocks ? (
+          <button type="button" className="g-btn g-btn-sm" onClick={() => setLayer({ athleteId: athlete.athleteId, open: true })} data-testid="assign-flow-athlete-edit">
+            <Pencil size={14} /> {t('Edit only for {name}', { name: athlete.name })}
+          </button>
+        ) : null,
       },
     };
   });
+  const layerAthlete = athletes.find((athlete) => athlete.athleteId === layer.athleteId);
 
   return (
     <div className="g-af-review" data-testid="assign-flow-review">
-      {/* One compact band: the workout as a strip of its parts, so the athletes table keeps the screen; description, notes and tips show by default. */}
-      <section className="g-af-review-head">
-        <div className="g-af-head-top">
-          <h2 className="g-af-workout-name">{template.name}</h2>
-          <WorkoutTypeTag workoutType={libraryItemType(template)} />
-          <WorkoutCodeChip code={code} />
-          <div className="g-af-head-actions">
-            {tips.length ? (
-              <button type="button" className={cn('g-btn g-btn-sm', tipsOpen && 'is-on')} aria-expanded={tipsOpen} onClick={() => setTipsOpen((open) => !open)} data-testid="assign-flow-tips-toggle">
-                {tips.some((tip) => tip.warn) ? <span className="g-af-tip-dot is-warn" aria-hidden="true" /> : null}
-                {t('Professional tips')} <span className="g-muted">{tips.length}</span>
-                <ChevronDown size={14} className={cn('transition-transform', tipsOpen && 'rotate-180')} />
+      <p className="g-af-review-hint">{hint ?? t('Each athlete gets their own paces. Tap an athlete to see them.')}</p>
+      {quickPick ? (
+        <div className="g-af-quick">
+          <span className="g-af-quick-label">{t('Quick pick')}</span>
+          {groups.filter((group) => (group.memberAthleteIds ?? []).some((id) => allIds.includes(id))).map((group) => {
+            const ids = (group.memberAthleteIds ?? []).filter((id) => allIds.includes(id));
+            const on = ids.length > 0 && ids.every((id) => checked.has(id)) && checked.size === ids.length;
+            return (
+              <button key={group.groupId} type="button" className={cn('g-af-pill', on && 'is-on')} onClick={() => onCheckedChange(new Set(ids))}>
+                {group.name} <span className="g-muted">{ids.length}</span>
               </button>
-            ) : null}
-            <button type="button" className="g-btn g-btn-sm" onClick={onReplaceWorkout}><Replace size={14} />{t('Change workout')}</button>
-          </div>
+            );
+          })}
+          <button type="button" className={cn('g-af-pill', allOn && 'is-on')} onClick={() => onCheckedChange(new Set(allIds))}>
+            {t('The whole club')} <span className="g-muted">{allIds.length}</span>
+          </button>
         </div>
-        <ol className="g-af-strip" aria-label={t('Workout parts')}>
-          {recipe.warmup ? <li className="g-af-seg"><span>{t('Warm-up')}</span><b>{recipe.warmup}</b></li> : null}
-          {recipe.strides.length ? <li className="g-af-seg"><span>{t('Strides')}</span><b>{stridesLine(recipe.strides)}</b></li> : null}
-          {recipe.mains.map((block, index) => (
-            <Fragment key={index}>
-              <li className="g-af-seg is-main">
-                <span>{recipe.mains.length > 1 ? t(stages ? 'Main part · stage {n}' : 'Main part · set {n}', { n: index + 1 }) : t('Main part')}</span>
-                <b>
-                  {block.repeats ? `${block.repeats} × ` : ''}{block.extent}
-                  {block.anchor ? <> {t('pace {anchor}', { anchor: block.anchor })}</> : null}
-                  {block.rest ? <span className="g-af-rest"> · {t('rest {value}', { value: block.rest })}</span> : null}
-                </b>
-              </li>
-              {block.after ? <li className="g-af-seg"><span>{t('Rest between sets')}</span><b>{block.after}</b></li> : null}
-            </Fragment>
-          ))}
-          {recipe.cooldown ? <li className="g-af-seg"><span>{t('Cool-down')}</span><b>{recipe.cooldown}</b></li> : null}
-        </ol>
-        <dl className="g-af-notes" data-testid="assign-flow-notes">
-          {description ? <div><dt>{t('About this workout')}</dt><dd>{description}</dd></div> : null}
-          <div>
-            <dt><label htmlFor="assign-flow-notes-input">{t('Coach notes')}</label></dt>
-            <dd>
-              <textarea
-                id="assign-flow-notes-input"
-                className="g-input g-af-notes-input"
-                rows={2}
-                value={notes}
-                onChange={(event) => onNotesChange(event.target.value)}
-                placeholder={t('Instructions for running it.')}
-                data-testid="assign-flow-notes-input"
-              />
-            </dd>
-          </div>
-        </dl>
-        {tipsOpen ? (
-          <ul className="g-af-tips" data-testid="assign-flow-tips">
-            {tips.map((tip, index) => (
-              <li key={index}>
-                <span className={cn('g-af-tip-dot', tip.warn && 'is-warn')} aria-hidden="true" />
-                <span>{tip.title ? <b>{tip.title}</b> : null}{tip.title && tip.body ? ' · ' : null}{tip.body ? <span className="g-muted">{tip.body}</span> : null}</span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </section>
-
-      <div className="g-af-quick">
-        <span className="g-af-quick-label">{t('Quick pick')}</span>
-        {groups.filter((group) => (group.memberAthleteIds ?? []).some((id) => allIds.includes(id))).map((group) => {
-          const ids = (group.memberAthleteIds ?? []).filter((id) => allIds.includes(id));
-          const on = ids.length > 0 && ids.every((id) => checked.has(id)) && checked.size === ids.length;
-          return (
-            <button key={group.groupId} type="button" className={cn('g-af-pill', on && 'is-on')} onClick={() => onCheckedChange(new Set(ids))}>
-              {group.name} <span className="g-muted">{ids.length}</span>
-            </button>
-          );
-        })}
-        <button type="button" className={cn('g-af-pill', allOn && 'is-on')} onClick={() => onCheckedChange(new Set(allIds))}>
-          {t('The whole club')} <span className="g-muted">{allIds.length}</span>
-        </button>
-      </div>
+      ) : null}
 
       <AssignPartsTable
         steps={template.steps}
         sections={sections.map((section) => ({ key: section.key, name: section.name, members: members(section.members) }))}
         selection={{ checked, toggle }}
         cards
-        testIds={{ row: 'assign-flow-review-row', edit: 'assign-flow-edit' }}
+        testIds={{ row: 'assign-flow-review-row', peek: 'assign-flow-athlete-peek' }}
       />
 
       <div className="g-af-footer">
+        {onBack ? <button type="button" className="g-btn" onClick={onBack} data-testid="assign-flow-back">{t('Back')}</button> : null}
         <span className="g-small g-muted" data-testid="assign-flow-review-status">
           {tn(checked.size, '{count} checked', '{count} checked')}
-          {adjustedCount ? ` · ${tn(adjustedCount, '{count} adjusted', '{count} adjusted')}` : ''}
+          {adjustedCount ? ` · ${tn(adjustedCount, '{count} edited', '{count} edited')}` : ''}
           {unchecked.length > 0 && unchecked.length <= 2
             ? ` · ${unchecked.map((athlete) => t('{name} not checked ({done}/{planned} quality)', { name: athlete.name, done: athlete.quality.done, planned: athlete.quality.planned })).join(' · ')}`
             : unchecked.length > 2 ? ` · ${tn(unchecked.length, '{count} not checked', '{count} not checked')}` : ''}
         </span>
-        <button type="button" className="g-btn g-btn-accent" disabled={checked.size === 0 || busy} onClick={onContinue} data-testid="assign-flow-continue-date">
+        <button type="button" className="g-btn g-btn-accent" disabled={busy} onClick={onContinue} data-testid="assign-flow-continue-date">
           {busy ? <Loader2 size={14} className="animate-spin" /> : null}
           {continueLabel ?? `${t('Continue to the day')} · ${checked.size}`} {continueLabel ? null : <ChevronLeft size={16} />}
         </button>
       </div>
+
+      {blocks ? (
+        <AssignEditLayer
+          open={layer.open}
+          scope={t('Only for {name} · the other athletes do not change', { name: layerAthlete?.name ?? '' })}
+          workoutType={workoutType}
+          code={adjustments.has(layer.athleteId) ? undefined : liveWorkoutCode(template)}
+          blocks={adjustments.get(layer.athleteId) ?? blocks}
+          pace={layerAthlete?.pace ?? { anchors: null }}
+          paceName={layerAthlete?.name}
+          onCancel={() => setLayer((current) => ({ ...current, open: false }))}
+          onSave={(next) => {
+            onAdjust(layer.athleteId, JSON.stringify(next) === JSON.stringify(blocks) ? null : next);
+            setPeek(layer.athleteId);
+            setLayer((current) => ({ ...current, open: false }));
+          }}
+        />
+      ) : null}
     </div>
   );
 }

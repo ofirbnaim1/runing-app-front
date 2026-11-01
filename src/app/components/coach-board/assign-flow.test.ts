@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { AssignedWorkout, WorkoutStep, WorkoutTemplateFolder } from '../../api/planning-contracts.ts';
 import {
   adjustedName, applyAdjustment, assignParts, baseFields, chipTag, dayCheck, describeAdjustment, editableShape, explorerFolderOf, explorerFolders,
-  fieldErrors, folderPath, formatPaceField, isFixedFolder, isStageSequence, lastUseByTemplate, mainSets, mergeLastUse, paceTone, parsePaceInput, pendingSummary, recipeCard, rosterLines,
+  fieldErrors, folderPath, formatPaceField, isFixedFolder, isStageSequence, lastUseByTemplate, mainSets, mergeLastUse, paceTone, parsePaceInput, recipeCard, rosterLines,
   sortTemplates, thresholdOverLimit, weekQuality, withSets,
 } from './assign-flow.ts';
 
@@ -313,14 +313,7 @@ test('day check: the board\'s races, away days and workouts on the same day warn
   assert.deepEqual(dayCheck('2026-10-26', 'intervals', [], label, events), { tone: 'ok', label: 'No quality next to it' });
 });
 
-test('pending and roster: counts across weeks, athlete lines by status', () => {
-  const summary = pendingSummary([
-    { assignedWorkoutId: '1', athleteId: 'a', athleteEmail: 'a@x', date: '2026-10-28', name: 'n', weekStart: '2026-10-25' },
-    { assignedWorkoutId: '2', athleteId: 'b', athleteEmail: 'b@x', date: '2026-11-03', name: 'n', weekStart: '2026-11-01' },
-    { assignedWorkoutId: '3', athleteId: 'a', athleteEmail: 'a@x', date: '2026-10-26', name: 'n', weekStart: '2026-10-25' },
-  ]);
-  assert.deepEqual(summary, { count: 3, weeks: 2, fromDate: '2026-10-26', toDate: '2026-11-03', emails: ['a@x', 'b@x'] });
-
+test('roster: athlete lines by status', () => {
   const base = { status: 'assigned', executionStatus: 'pending', code: '' };
   const items = [
     { ...base, assignedWorkoutId: '1', athleteId: 'a', scheduledDate: '2026-10-27', origin: 'library', workoutType: 'intervals', estimatedDistanceMeters: 10400 },

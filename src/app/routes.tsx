@@ -1,38 +1,9 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { createBrowserRouter, Link, Navigate, Outlet, ScrollRestoration, useLocation, type ScrollRestorationProps } from "react-router";
-import { Home } from "./screens/Home";
-import { Workouts } from "./screens/Workouts";
-import { WorkoutComparison } from "./screens/WorkoutComparison";
-import { WorkoutDetails } from "./screens/WorkoutDetails";
-import { ScheduledWorkoutDetails } from "./screens/ScheduledWorkoutDetails";
-import { Coach } from "./screens/Coach";
-import { PlanningDashboard } from "./screens/PlanningDashboard";
-import { PlanningAthletes } from "./screens/PlanningAthletes";
-import { PlanningTemplates } from "./screens/PlanningTemplates";
-import { PlanningAssignments } from "./screens/PlanningAssignments";
-import { PlanningAthleteView } from "./screens/PlanningAthleteView";
-import { PlanningRaceCalculator } from "./screens/PlanningRaceCalculator";
-import { RaceForecastAccuracy } from "./screens/RaceForecastAccuracy";
-import { WeekProposal } from "./screens/WeekProposal";
-import { PlanningHealthDeclarations } from "./screens/PlanningHealthDeclarations";
-import { Progress } from "./screens/Progress";
-import { Messages } from "./screens/Messages";
-import { Login } from "./screens/Login";
-import { Welcome } from "./screens/Welcome";
-import { ConnectGarmin } from "./screens/ConnectGarmin";
-import { GarminLoading } from "./screens/GarminLoading";
-import { GarminSuccess } from "./screens/GarminSuccess";
-import { GarminError } from "./screens/GarminError";
-import { Me } from "./screens/Me";
 import { NotificationsPrompt } from "./components/me/NotificationsPrompt";
-import { ChangePassword } from "./screens/ChangePassword";
-import { HealthDeclaration } from "./screens/HealthDeclaration";
-import { Onboarding } from "./screens/Onboarding";
+import { lazyScreen } from "./navigation/lazyScreen";
+import { prefetchScreens, preloadScreen, screenChunks, screenForPath, screensForRole } from "./navigation/routeChunks.ts";
 import { ONBOARDING_PATH } from "./utils/onboarding.ts";
-import { Terms } from "./screens/legal/Terms";
-import { Privacy } from "./screens/legal/Privacy";
-import { OwnerDashboard } from "./screens/OwnerDashboard";
-import { TrainingCalendar } from "./screens/TrainingCalendar";
 import { WorkoutComparisonTablePoc } from "./screens/WorkoutComparisonTablePoc";
 import { LoadingState } from "./components/LoadingState";
 import { GlassEmptyState } from "./components/glass";
@@ -41,7 +12,6 @@ import { BottomNav } from "./components/BottomNav";
 import { UserRoleHeader } from "./components/UserRoleHeader";
 import { useAthleteUnreadMessages } from "./components/shell/useAthleteUnreadMessages";
 import { useCoachUnreadConversations } from "./components/shell/useCoachUnreadConversations";
-import { PlanningConversations } from "./screens/PlanningConversations";
 import { SideRail } from "./components/shell/SideRail";
 import { ShellTopbarSlotProvider } from "./components/shell/ShellSlots";
 import { normalizeNavRole } from "./navigation/primaryNavigation.ts";
@@ -52,6 +22,46 @@ import { ME_PATH, wiredLegacyRoutes } from "./navigation/legacyRoutes.ts";
 import { isGlobalOwner, resolveAuthenticatedRoute, resolveCoachOwnerRoleLabel, shouldUseOwnerDashboardAsDefault, useSession } from "./session-provider";
 import { usePlanningAuth } from "./planning-auth-provider";
 import { COACH_HEALTH_DECLARATIONS_PATH, HEALTH_DECLARATION_PATH, isOnForcedScreen, resolveGateRedirect } from "./utils/healthDeclaration.ts";
+
+// Screens load on demand (navigation/routeChunks.ts); the guards and the shell below stay in the app chunk.
+const Home = lazyScreen(screenChunks.home, "Home");
+const TrainingCalendar = lazyScreen(screenChunks.trainingCalendar, "TrainingCalendar");
+const Workouts = lazyScreen(screenChunks.workouts, "Workouts");
+const WorkoutComparison = lazyScreen(screenChunks.workoutComparison, "WorkoutComparison");
+const WorkoutDetails = lazyScreen(screenChunks.workoutDetails, "WorkoutDetails");
+const ScheduledWorkoutDetails = lazyScreen(screenChunks.scheduledWorkoutDetails, "ScheduledWorkoutDetails");
+const Progress = lazyScreen(screenChunks.progress, "Progress");
+const Messages = lazyScreen(screenChunks.messages, "Messages");
+const Me = lazyScreen(screenChunks.me, "Me");
+const ChangePassword = lazyScreen(screenChunks.changePassword, "ChangePassword");
+const HealthDeclaration = lazyScreen(screenChunks.healthDeclaration, "HealthDeclaration");
+const Onboarding = lazyScreen(screenChunks.onboarding, "Onboarding");
+const Coach = lazyScreen(screenChunks.coach, "Coach");
+const PlanningDashboard = lazyScreen(screenChunks.planningDashboard, "PlanningDashboard");
+const PlanningConversations = lazyScreen(screenChunks.planningConversations, "PlanningConversations");
+const PlanningAthletes = lazyScreen(screenChunks.planningAthletes, "PlanningAthletes");
+const PlanningTemplates = lazyScreen(screenChunks.planningTemplates, "PlanningTemplates");
+const PlanningAssignments = lazyScreen(screenChunks.planningAssignments, "PlanningAssignments");
+const PlanningAthleteView = lazyScreen(screenChunks.planningAthleteView, "PlanningAthleteView");
+const PlanningRaceCalculator = lazyScreen(screenChunks.planningRaceCalculator, "PlanningRaceCalculator");
+const RaceForecastAccuracy = lazyScreen(screenChunks.raceForecastAccuracy, "RaceForecastAccuracy");
+const WeekProposal = lazyScreen(screenChunks.weekProposal, "WeekProposal");
+const PlanningHealthDeclarations = lazyScreen(screenChunks.planningHealthDeclarations, "PlanningHealthDeclarations");
+const OwnerDashboard = lazyScreen(screenChunks.ownerDashboard, "OwnerDashboard");
+const Welcome = lazyScreen(screenChunks.welcome, "Welcome");
+const Login = lazyScreen(screenChunks.login, "Login");
+const Terms = lazyScreen(screenChunks.terms, "Terms");
+const Privacy = lazyScreen(screenChunks.privacy, "Privacy");
+const ConnectGarmin = lazyScreen(screenChunks.connectGarmin, "ConnectGarmin");
+const GarminLoading = lazyScreen(screenChunks.garminLoading, "GarminLoading");
+const GarminSuccess = lazyScreen(screenChunks.garminSuccess, "GarminSuccess");
+const GarminError = lazyScreen(screenChunks.garminError, "GarminError");
+
+// The opening screen downloads alongside the session check instead of after it.
+if (typeof window !== "undefined") {
+  const opening = screenForPath(window.location.pathname);
+  if (opening) preloadScreen(opening);
+}
 
 // Dev-only screen. The dynamic import sits behind import.meta.env.DEV, so production builds
 // drop it entirely (no DevTools chunk is emitted) and /dev redirects home.
@@ -247,14 +257,27 @@ function OwnerRoute({ children }: { children: React.ReactNode }) {
 // Scroll positions are kept per history entry, so Back returns to where the list was.
 const scrollKeyByEntry: NonNullable<ScrollRestorationProps["getKey"]> = (location) => location.key;
 
+// Once the session is known, the screens of that role download at idle, so the first tap on each opens at once.
+function PrefetchRoleScreens() {
+  const { authenticated, authContext } = useSession();
+  const role = normalizeNavRole(authContext?.role);
+  const globalOwner = isGlobalOwner(authContext);
+  useEffect(() => (authenticated ? prefetchScreens(screensForRole(role, globalOwner)) : undefined), [authenticated, role, globalOwner]);
+  return null;
+}
+
 // Root layout route: every screen renders in the Outlet. NavigationMemory comes after
-// ScrollRestoration on purpose (see navigation/NavigationMemory.tsx).
+// ScrollRestoration on purpose (see navigation/NavigationMemory.tsx). The Suspense fallback shows only
+// on a cold start: navigations are transitions, so the current screen stays while the next one downloads.
 function RootLayout() {
   return (
     <>
-      <Outlet />
+      <Suspense fallback={<LoadingState />}>
+        <Outlet />
+      </Suspense>
       <ScrollRestoration getKey={scrollKeyByEntry} />
       <NavigationMemory />
+      <PrefetchRoleScreens />
     </>
   );
 }

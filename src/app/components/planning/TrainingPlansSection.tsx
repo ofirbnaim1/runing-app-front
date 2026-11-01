@@ -42,7 +42,7 @@ import { TrainingPlanBuilder } from './TrainingPlanBuilder';
 import { TrainingPlanApplyDialog } from './TrainingPlanApplyDialog';
 import { addDaysIso, todayIsoDate } from './assignment-board';
 import { startOfWeek } from './schedule-weeks';
-import { scheduleAthleteName } from './schedule-dialog-state';
+import { scheduleAthleteName } from './athlete-name';
 import { AppSelect } from '../ui/app-select';
 import {
   describePlanApplyDone,

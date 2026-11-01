@@ -82,7 +82,7 @@ test('the suggestions tab: always beside the Library, on the rail with a count, 
   // Always there, for any week the board shows (no weekly push).
   assert.match(board, /suggestions=\{\{\s*count: suggestionCount/);
   assert.match(board, /data-testid="suggestions-sheet"/);
-  assert.match(board, /<SuggestionsPanel autofill=\{autofill\} rows=\{visibleRows\} compact onRaceEvent=\{openRaceEvent\} \/>/);
+  assert.match(board, /<SuggestionsPanel autofill=\{autofill\} rows=\{visibleRows\} compact onRaceEvent=\{openRaceEvent\} onOpenPick=/);
 });
 
 test('rejections: the week, one day (also from the ghost chip), restore, and the board highlights', () => {
@@ -120,9 +120,9 @@ test('the toggle is remembered in localStorage inside try/catch and lives in the
   assert.match(board, /key: 'autofill-toggle', label: t\('Show suggestions'\), pressed: autofill\.active/);
 });
 
-test('rest days: a per-week rest from the cell picker, a hatched cell and a cancel', () => {
-  assert.match(board, /onRestDay=\{picker\?\.kind === 'place'/);
-  assert.match(read('src/app/components/coach-board/WorkoutPickerSheet.tsx'), /t\('Rest day this week'\)/);
+test('rest days: a per-week rest from the cell menu, a hatched cell and a cancel', () => {
+  assert.match(board, /onSelect=\{\(\) => void toggleRestDay\(cellMenu\.athleteId, cellMenu\.date, true\)\} data-testid="board-cell-rest-day"/);
+  assert.match(board, /t\('Rest day this week'\)/);
   assert.match(hook, /restDaysThisWeek: next/);
   assert.match(parts, /g-rest-block/);
   assert.match(parts, /t\('Cancel rest day'\)/);

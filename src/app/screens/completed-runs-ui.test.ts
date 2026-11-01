@@ -35,3 +35,19 @@ test('comparison normalizes optional series before building rep rows', () => {
   assert.match(source, /comparison\.splitSeries \?\? \[\]/);
   assert.match(source, /comparison\.lapSeries \?\? \[\]/);
 });
+
+// Chen 31.10.2026: her unplanned run was missing from the coach's athlete screen because the history list opened
+// on "coach workouts" only; and the recorded-laps card hid each lap's duration on the phone, so "2×15 minutes"
+// could not be read off it.
+test('coach athlete screen lists every run by default, unplanned runs included', () => {
+  const source = read('src/app/screens/PlanningAthleteView.tsx');
+  assert.match(source, /useState<WorkoutSourceFilter>\('all'\)/);
+  assert.doesNotMatch(source, /useState<WorkoutSourceFilter>\('coach'\)/);
+});
+
+test('recorded laps show their duration on the phone too', () => {
+  const card = read('src/app/components/workouts/ActivitySegmentsCard.tsx');
+  assert.match(card, /<th className=\{th\}>\{t\('Duration'\)\}<\/th>/);
+  assert.doesNotMatch(card, /hidden sm:table-cell'\)\}><bdi dir="ltr">\{formatWorkoutLapDuration\(lap\)\}/);
+  assert.doesNotMatch(card, /hidden sm:table-cell'\)\}><bdi dir="ltr">\{formatDuration\(km\.timeSeconds\)\}/);
+});

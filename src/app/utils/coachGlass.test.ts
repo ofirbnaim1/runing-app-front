@@ -135,7 +135,7 @@ test('roster defaults to needs attention first: most urgent reason, then most re
   );
   assert.equal(DEFAULT_ROSTER_SORT, 'attention');
   assert.equal(defaultSortDirection('attention'), 'asc');
-  assert.equal(ROSTER_SORT_OPTIONS[0].label, 'Needs attention first');
+  assert.equal(ROSTER_SORT_OPTIONS[0].label, 'Attention first');
   // Ben (failed delivery) > Yoni (low_compliance + reconnect) > Carl (reconnect + no run); no flags last by name.
   assert.deepEqual(sortRosterRows(rows, 'attention', 'asc').map((row) => row.name), ['Ben', 'Yoni Levi', 'Carl', 'Avi', 'Dana Runner']);
   // Reversed, athletes without a reason still stay last.

@@ -201,7 +201,7 @@ export const DEFAULT_ROSTER_SORT: RosterSortKey = 'attention';
 
 /** `label` is an English key: render it with t(label). */
 export const ROSTER_SORT_OPTIONS: ReadonlyArray<{ value: RosterSortKey; label: string }> = [
-  { value: 'attention', label: tk('Needs attention first') },
+  { value: 'attention', label: tk('Attention first') },
   { value: 'name', label: tk('Name') },
   { value: 'group', label: tk('Group') },
   { value: 'vdot', label: tk('VDOT') },

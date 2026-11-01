@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { Check, ChevronDown, GripVertical, Pencil, Search, Star } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Check, ChevronDown, Pencil, Search, Star } from 'lucide-react';
 import type { WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { t, tn } from '../../i18n/i18n.ts';
 import { WORKOUT_TYPE_LABELS } from '../planning/library-folders';
@@ -12,12 +12,11 @@ import { summarizeForFocus, type FocusAthlete } from './library-focus';
 import { formatDistanceRange } from './LibraryFocusParts';
 import { buildLibrarySections, isSectionOpen, resolveTemplates, type LibrarySection } from './library-panel';
 import { libraryItemType, libraryTypeCounts, searchLibrary } from './library-search';
-import { useTouchDragGuard } from './useBoardDrag';
 import { CardActions, RecipeTable, WorkoutTypeTag, type CardActionHandlers } from './LibraryRecipeCard';
 import { recipeLine } from './workout-recipe';
 
-// S7-05 / S7-07: the Library list used by the desktop side panel (drag to the board) and the bottom
-// sheet (tap to place): smart search (structure, type, distance, typos) ranked best first, type chips,
+// S7-05 / S7-07: the Library list used by the desktop side panel (open a card, "שיבוץ" opens the assign flow) and
+// the bottom sheet (tap to pick): smart search (structure, type, distance, typos) ranked best first, type chips,
 // favorites and recent first, collapsible folders. With athletes in focus every row shows their distance
 // and main-part pace, computed from each athlete's own paces.
 
@@ -34,23 +33,18 @@ export type LibraryBrowserProps = {
   favorites: ReadonlyArray<string>;
   recent: ReadonlyArray<string>;
   onToggleFavorite: (templateId: string) => void;
-  /** "pick": a tap chooses the workout. "drag": a press starts a drag onto the board. */
-  mode: 'pick' | 'drag';
+  /** "pick": a tap chooses the workout. "open": a tap opens its card (how it is built and its actions). */
+  mode: 'pick' | 'open';
   onPick?: (template: WorkoutTemplate) => void;
-  onBeginDrag?: (template: WorkoutTemplate, event: ReactPointerEvent<HTMLElement>) => void;
-  isDragging?: () => boolean;
   className?: string;
   /** Height limit of the scrolling list. */
   listClassName?: string;
   /** The athletes the workouts are computed for (the targets picked on the board); empty shows the plain workout. */
   focus?: ReadonlyArray<FocusAthlete>;
-  /** Brush mode: pick a workout, then each click on a day schedules it. */
-  onBrush?: (template: WorkoutTemplate) => void;
-  brushId?: string | null;
-  /** The open card is the workout in the fit lens (and the one Enter assigns); pointing at a row shows it as ghosts. */
+  /** The open card is the workout in the fit lens; pointing at a row shows it as ghosts. */
   onOpenTemplate?: (template: WorkoutTemplate | null) => void;
   onHoverTemplate?: (template: WorkoutTemplate | null) => void;
-  /** The card's action row (drag mode): targets selected on the board, assign, edit, duplicate. */
+  /** The card's action row (open mode): "שיבוץ" (with the targets picked on the board), edit, duplicate. */
   assignCount?: number;
   onAssign?: (template: WorkoutTemplate) => void;
   onEdit?: (template: WorkoutTemplate) => void;
@@ -69,13 +63,9 @@ export function LibraryBrowser({
   onToggleFavorite,
   mode,
   onPick,
-  onBeginDrag,
-  isDragging = () => false,
   className,
   listClassName,
   focus = [],
-  onBrush,
-  brushId = null,
   onOpenTemplate,
   onHoverTemplate,
   assignCount = 0,
@@ -131,18 +121,14 @@ export function LibraryBrowser({
         favorite={favoriteSet.has(template.templateId)}
         onToggleFavorite={onToggleFavorite}
         onPick={onPick}
-        onBeginDrag={onBeginDrag}
-        isDragging={isDragging}
         focus={focus}
         onHover={onHoverTemplate}
-        open={(mode === 'drag' || Boolean(renderOpen)) && openId === template.templateId}
+        open={(mode === 'open' || Boolean(renderOpen)) && openId === template.templateId}
         renderOpen={renderOpen}
         onToggleOpen={(id) => setOpenId((current) => (current === id ? null : id))}
-        actions={mode === 'drag' ? {
+        actions={mode === 'open' ? {
           assignCount,
           onAssign: onAssign ? () => onAssign(template) : undefined,
-          onBrush: onBrush ? () => onBrush(template) : undefined,
-          brushing: brushId === template.templateId,
           onEdit: onEdit ? () => onEdit(template) : undefined,
           onDuplicate: onDuplicate && isBlockWorkout(template.steps) ? () => onDuplicate(template) : undefined,
         } : null}
@@ -261,8 +247,6 @@ function LibraryRow({
   favorite,
   onToggleFavorite,
   onPick,
-  onBeginDrag,
-  isDragging,
   focus,
   onHover,
   open,
@@ -271,12 +255,10 @@ function LibraryRow({
   renderOpen,
 }: {
   template: WorkoutTemplate;
-  mode: 'pick' | 'drag';
+  mode: 'pick' | 'open';
   favorite: boolean;
   onToggleFavorite: (templateId: string) => void;
   onPick?: (template: WorkoutTemplate) => void;
-  onBeginDrag?: (template: WorkoutTemplate, event: ReactPointerEvent<HTMLElement>) => void;
-  isDragging: () => boolean;
   focus: ReadonlyArray<FocusAthlete>;
   onHover?: (template: WorkoutTemplate | null) => void;
   open: boolean;
@@ -284,15 +266,13 @@ function LibraryRow({
   actions: CardActionHandlers | null;
   renderOpen?: (template: WorkoutTemplate) => ReactNode;
 }) {
-  const ref = useTouchDragGuard<HTMLDivElement>(isDragging);
-  const drag = mode === 'drag';
+  const opens = mode === 'open';
   const summary = useMemo(() => (focus.length > 0 ? summarizeForFocus(template.steps, focus) : null), [focus, template.steps]);
   const recipe = useMemo(() => recipeLine(template.steps), [template.steps]);
   const code = liveWorkoutCode(template);
   // Stage 1: the structure (M glyph), the type, the title, the recipe in one line and the km range of the athletes it is for.
   const body = (
     <>
-      {drag ? <GripVertical className="mt-0.5 h-4 w-4 shrink-0 self-start text-g-muted" aria-hidden="true" /> : null}
       <span className="flex min-w-0 flex-1 flex-col items-stretch gap-1.5">
         <span className="flex min-w-0 items-center gap-2">
           <WorkoutTypeTag workoutType={template.workoutType} />
@@ -309,7 +289,6 @@ function LibraryRow({
   const toggleOpen = () => onToggleOpen(template.templateId);
   return (
     <div
-      ref={ref}
       className={cn(
         'flex min-w-0 flex-col rounded-g-md border bg-white/[0.04] px-2.5 pb-2 pt-1',
         open ? 'border-g-hair-strong bg-white/[0.06]' : 'border-g-hair hover:border-g-hair-strong',
@@ -319,19 +298,15 @@ function LibraryRow({
       onPointerEnter={onHover ? () => onHover(template) : undefined}
       onPointerLeave={onHover ? () => onHover(null) : undefined}
     >
-      <div
-        className={cn('flex min-w-0 items-start gap-1', drag ? 'cursor-grab select-none active:cursor-grabbing [-webkit-touch-callout:none]' : '')}
-        onPointerDown={drag ? (event) => onBeginDrag?.(template, event) : undefined}
-        onContextMenu={drag ? (event) => event.preventDefault() : undefined}
-      >
-        {drag ? (
+      <div className="flex min-w-0 items-start gap-1">
+        {opens ? (
           <div
             role="button"
             tabIndex={0}
             aria-expanded={open}
             aria-label={t('{name}: show how it is built', { name: template.name })}
             className="flex min-w-0 flex-1 items-start gap-2 rounded-g-sm py-1.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent"
-            onClick={() => { if (!isDragging()) toggleOpen(); }}
+            onClick={toggleOpen}
             onKeyDown={(event) => {
               if (event.key !== 'Enter' && event.key !== ' ') return;
               event.preventDefault();
@@ -357,7 +332,6 @@ function LibraryRow({
           className="g-icon-btn shrink-0"
           aria-pressed={favorite}
           aria-label={favorite ? t('Remove {name} from favorites', { name: template.name }) : t('Add {name} to favorites', { name: template.name })}
-          onPointerDown={(event) => event.stopPropagation()}
           onClick={() => onToggleFavorite(template.templateId)}
         >
           <Star className={cn('h-4 w-4', favorite ? 'fill-current text-partial' : 'text-g-muted')} aria-hidden="true" />

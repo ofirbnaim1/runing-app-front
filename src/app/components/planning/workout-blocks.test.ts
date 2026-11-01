@@ -82,6 +82,11 @@ test('an easy recovery (older workouts) reads as a jog', () => {
   assert.deepEqual((blocks?.[0] as { rest: unknown }).rest, { kind: 'jog', length: { kind: 'time', seconds: 120 } });
 });
 
+test('a recovery by feel (30s medium) reopens in the builder', () => {
+  const blocks: WorkoutBlock[] = [{ kind: 'work', reps: 25, length: { kind: 'time', seconds: 45 }, target: { kind: 'effort', effort: 'fast' }, rest: { kind: 'pace', length: { kind: 'time', seconds: 30 }, target: { kind: 'effort', effort: 'medium' } }, sets: 1, setRest: NO_REST }];
+  assert.deepEqual(stepsToBlocks(blocksToSteps(blocks)), blocks);
+});
+
 test('a float at a pace is a pace recovery, written with every pace in the code', () => {
   const step = (stepType: string, durationValue: number | null, durationUnit: string, plannedNotes: string, children: never[] = [], repeatCount: number | null = null) => ({ stepKey: stepType, stepType, advancementType: 'automatic', durationKind: 'distance', durationValue, durationUnit, plannedNotes, repeatCount, children });
   const steps = [step('warmup', 2, 'km', 'vdot_easy'), step('repeat', null, 'repeat', '', [step('run', 2, 'km', 'vdot_half'), step('recover', 1, 'km', 'pace +40s')] as never[], 8), step('cooldown', 2, 'km', 'vdot_easy')];

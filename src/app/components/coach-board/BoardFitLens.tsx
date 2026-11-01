@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
-import { AlertTriangle, ChevronDown, ChevronUp, ExternalLink, GripHorizontal, Pencil, X } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronUp, ExternalLink, GripHorizontal, X } from 'lucide-react';
 import { ltr, t, tn } from '../../i18n/i18n.ts';
 import type { WorkoutStep } from '../../api/planning-contracts';
 import { EMPTY_METRIC, formatDuration, formatPace, formatPlannedDistance } from '../../utils/formatters';
@@ -8,7 +8,7 @@ import {
   clampLensHeight, LENS_HEIGHT_KEY, LENS_SIZE_KEY, LENS_WARNING_LABELS, readLensSize,
   type LensCell, type LensColumn, type LensFooter, type LensGroup, type LensRow, type LensSize,
 } from './fit-lens';
-import type { AthletePaceContext } from './athlete-estimate';
+import { FEEL_LABELS, type AthletePaceContext } from './athlete-estimate';
 import { AssignPartsTable, type PartsTableSection } from './AssignFlowReview';
 import { FitOneLine } from '../brand/FitOneLine';
 
@@ -20,8 +20,6 @@ export type LensPlanTable = {
   kind: 'plan';
   key: string;
   title: string;
-  /** One workout on the board that can still change: opens it in the block builder. */
-  builder?: () => void;
   /** "Tue 21.10 · 6 athletes"; the day, or "no day picked yet". */
   subtitle: string;
   columns: LensColumn[];
@@ -217,6 +215,7 @@ export function BoardFitLens({ tables, hint, status, lens }: BoardFitLensProps) 
 }
 
 export function paceLine(cell: LensCell, paced: boolean): string {
+  if (cell.feel) return t(FEEL_LABELS[cell.feel]);
   return paced ? formatPace(cell.pace) : EMPTY_METRIC;
 }
 
@@ -247,9 +246,10 @@ export function WeekBar({ row }: { row: LensRow }) {
 }
 
 /** The same table as the assign flow's athletes step: warm-up, strides, each main set and its rest, cool-down, total.
- * The board's lens and the phone's workout sheet both show it, with the same "Edit in the builder" under it. */
-export function PlanTable({ table }: { table: LensPlanTable }) {
-  const { groups, builder } = table;
+ * The board's lens and the workout card both show it (the card has עריכה). */
+/** `cards`: one card per athlete instead of the wide table, for a narrow popover or sheet that does not scroll sideways. */
+export function PlanTable({ table, cards = false }: { table: LensPlanTable; cards?: boolean }) {
+  const { groups } = table;
   const multiGroup = groups.length > 1 || Boolean(groups[0]?.label);
   const sections: PartsTableSection[] = groups.map((group: LensGroup) => ({
     key: group.id || 'rest',
@@ -276,20 +276,10 @@ export function PlanTable({ table }: { table: LensPlanTable }) {
       ) : null,
     })),
   }));
-  return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <AssignPartsTable steps={table.steps} sections={sections} compact testIds={{ table: 'fit-lens-plan', edit: 'fit-lens-edit' }} />
-      {builder ? (
-        <button type="button" className="g-btn g-btn-sm gap-2 self-start" onClick={builder} data-testid="board-edit-builder">
-          <Pencil className="h-4 w-4" aria-hidden="true" />
-          {t('Edit in the builder')}
-        </button>
-      ) : null}
-    </div>
-  );
+  return <AssignPartsTable steps={table.steps} sections={sections} compact cards={cards} testIds={{ table: 'fit-lens-plan' }} />;
 }
 
-function ActualTable({ table }: { table: LensActualTable }) {
+export function ActualTable({ table }: { table: LensActualTable }) {
   return (
     <div className="min-w-0 overflow-x-auto">
       <table className="g-lens-table" data-testid="fit-lens-actual">

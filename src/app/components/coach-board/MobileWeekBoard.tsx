@@ -1,23 +1,20 @@
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from 'react';
 import { Check, ChevronLeft, ChevronRight, Flag, Plus, Star } from 'lucide-react';
 import type { AssignedWorkout, WorkoutStep } from '../../api/planning-contracts';
-import { t, tk } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/i18n.ts';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { CalendarEventChip } from '../calendar-events/CalendarEventChip';
 import { eventsForAthlete, eventsOnDate } from '../calendar-events/calendar-events';
 import { BottomSheet, GlassCard } from '../glass';
-import { canToggleKeySession, getKeySessionMenuLabel, isKeySession } from '../planning/key-session';
-import { describeBoardDay, todayIsoDate } from '../planning/assignment-board';
+import { describeBoardDay } from '../planning/assignment-board';
 import { formatDayLabel } from '../planning/schedule-weeks';
 import { liveWorkoutCode } from '../planning/workout-code';
 import { cn } from '../ui/utils';
 import type { AthletePaceContext } from './athlete-estimate';
-import { availableBoardActions, type BoardMenuAction } from './board-actions';
 import { cellSummary } from './board-cell';
 import { boardCellKey, type BoardChip, type BoardRow } from './board-grid';
 import type { WeekShadow } from './board-batch';
-import { GarminChipMark, LastWeekShadows, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
-import { BoardChipPreview } from './BoardChipPreview';
+import { GarminChipMark, LastWeekShadows, ReviewPendingMark, TONE_DOT } from './BoardChipParts';
 import type { DayFirstViewProps } from './DayFirstView';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import { libraryItemType } from './library-search';
@@ -25,30 +22,32 @@ import { dayFill, gridColumns, stepDay, swipeStep, typeColor, weekKmText } from 
 import { RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
 import { dayIndex } from './week-autofill.ts';
-import { PlanTable, type LensPlanTable } from './BoardFitLens';
 import { FitOneLine } from '../brand/FitOneLine';
 
 // Board spec option B, the phone: the whole week as a grid. The focused day is one wide column of full cells
 // (type, main block, km, main pace, status); the other six days are slim stripes in the workout type's colour.
 // A stripe or a day header focuses that day, a swipe moves a day (past the week's edge, to the next week), an
-// empty cell of the focused day is picked for "Assign to N", and a workout opens its sheet: the lens's parts table at this athlete's paces with "Edit in the builder",
-// move by day chips, duplicate, Garmin, remove.
+// empty cell of the focused day is picked for "Assign to N", and a workout opens the board's one workout card
+// (the same as on desktop).
 
-export type MobileWeekBoardProps = Omit<DayFirstViewProps, 'openChipId' | 'onOpenChipChange'> & {
+export type MobileWeekBoardProps = Omit<DayFirstViewProps, 'openChipId' | 'onOpenChipChange' | 'onAction' | 'onShowInList' | 'onToggleKey'> & {
   /** The athlete's paces, for the cell's distance and main pace. */
   paceOf: (athleteId: string) => AthletePaceContext | undefined;
   /** Past the week's edge: the neighbouring week, focused on `date`. */
   onStepWeek: (step: -1 | 1, date: string) => void;
-  onMove: (assignment: AssignedWorkout, date: string) => void;
-  /** The board lens's table for one workout: its parts at this athlete's paces, and "Edit in the builder". */
-  planTableFor: (chip: BoardChip<AssignedWorkout>) => LensPlanTable;
+  /** A tap on a workout (or on one in the athlete's week): the board's workout card. */
+  onOpenWorkout: (chip: BoardChip<AssignedWorkout>) => void;
   /** The phone band's week cell: range text, ±1 week, and a way back when off this week. */
   weekBand: { label: string; onStep: (step: -1 | 1) => void; onThisWeek?: () => void };
   /** Last week's key/Library sessions by cell key, shown dashed in the focused day for comparison. */
   lastWeek?: ReadonlyMap<string, WeekShadow[]>;
+  /** The athlete search field (the same one the computer's header has). */
+  search?: ReactNode;
+  /** The days with picked cells: the selection stays while the coach moves between days, like the computer's. */
+  pickedDates?: ReadonlySet<string>;
 };
 
-type SheetState = { kind: 'workout'; id: string } | { kind: 'athlete'; athleteId: string } | null;
+type SheetState = { kind: 'athlete'; athleteId: string } | null;
 
 function weekDays(weekStart: string): string[] {
   const start = new Date(`${weekStart}T00:00:00Z`).getTime();
@@ -94,9 +93,6 @@ export function MobileWeekBoard({
   loading,
   dayCount,
   onAdd,
-  onAction,
-  onShowInList,
-  onToggleKey,
   footer,
   autofill,
   onEditGhost,
@@ -107,11 +103,12 @@ export function MobileWeekBoard({
   onTogglePick,
   onPickAll,
   pickBar,
+  pickedDates,
   paceOf,
   onStepWeek,
-  onMove,
-  planTableFor,
+  onOpenWorkout,
   lastWeek,
+  search,
 }: MobileWeekBoardProps) {
   const days = useMemo(() => weekDays(weekStart), [weekStart]);
   const focusIndex = Math.max(0, days.indexOf(selectedDate));
@@ -132,8 +129,6 @@ export function MobileWeekBoard({
     }
   };
 
-  const allChips = useMemo(() => rows.flatMap((row) => row.cells.flatMap((cell) => cell.chips)), [rows]);
-  const sheetChip = sheet?.kind === 'workout' ? allChips.find((chip) => chip.id === sheet.id) ?? null : null;
   const sheetRow = sheet?.kind === 'athlete' ? rows.find((row) => row.athleteId === sheet.athleteId) ?? null : null;
   const focusInfo = describeBoardDay(selectedDate);
 
@@ -170,6 +165,7 @@ export function MobileWeekBoard({
         </div>
         {moreMenu ? <div className="g-seg-cell g-seg-more">{moreMenu}</div> : null}
       </div>
+      {search}
       {athleteChip ? <div className="flex min-w-0">{athleteChip}</div> : null}
 
       {rows.length === 0 ? (
@@ -199,11 +195,12 @@ export function MobileWeekBoard({
                 const info = describeBoardDay(date);
                 const focused = index === focusIndex;
                 const fill = dayFill(scheduledOn(date), rows.length);
+                const hasPicks = pickedDates?.has(date) ?? false;
                 return (
                   <div role="columnheader" key={date} aria-selected={focused} className="min-w-0">
                     <button
                       type="button"
-                      className={cn('g-mboard-day flex h-full w-full min-w-0 flex-col items-center justify-end gap-0.5 px-0.5 pb-1.5 pt-2', focused && 'is-focused')}
+                      className={cn('g-mboard-day relative flex h-full w-full min-w-0 flex-col items-center justify-end gap-0.5 px-0.5 pb-1.5 pt-2', focused && 'is-focused')}
                       aria-label={focused
                         ? t('{day}: pick every free athlete', { day: formatDayLabel(date) })
                         : t('Show {day}', { day: formatDayLabel(date) })}
@@ -216,6 +213,7 @@ export function MobileWeekBoard({
                       </span>
                       <span className={cn('g-num leading-none', focused ? 'text-base font-bold text-g-text' : 't-small text-g-text-2', date === today && 'text-g-accent')}>{info?.day}</span>
                       <span className="g-mboard-fill" aria-hidden="true"><span style={{ inlineSize: `${Math.round(fill * 100)}%` }} /></span>
+                      {hasPicks ? <span className="absolute end-1 top-1 h-1.5 w-1.5 rounded-full bg-g-accent" data-testid="mboard-day-picked" aria-hidden="true" /> : null}
                     </button>
                   </div>
                 );
@@ -261,7 +259,7 @@ export function MobileWeekBoard({
                       autofill={autofill}
                       picked={picked.has(row.athleteId)}
                       onTogglePick={() => onTogglePick(row.athleteId)}
-                      onOpen={(chip) => setSheet({ kind: 'workout', id: chip.id })}
+                      onOpen={onOpenWorkout}
                       onEditGhost={() => onEditGhost(row.athleteId, date)}
                       onEditRace={() => onEditRace?.(row.athleteId, date)}
                       onRaceEvent={onRaceEvent}
@@ -297,32 +295,18 @@ export function MobileWeekBoard({
 
       {/* Sticky above the bottom navigation: the one accent button of the screen. */}
       {/* Suggestions and Garmin send are plain buttons under the board; only the pick bar floats, while athletes are picked. */}
-      {picked.size > 0 ? (
+      {picked.size > 0 || (pickedDates?.size ?? 0) > 0 ? (
         <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 flex justify-center" data-testid="day-first-pickbar">{pickBar}</div>
       ) : (
         <div className="flex justify-center" data-testid="day-first-footer">{footer}</div>
       )}
 
-      <WorkoutSheet
-        chip={sheetChip}
-        days={days}
-        today={today}
-        athleteName={sheetChip ? rows.find((row) => row.athleteId === sheetChip.athleteId)?.name ?? '' : ''}
-        pace={sheetChip ? paceOf(sheetChip.athleteId) : undefined}
-        onClose={() => setSheet(null)}
-        onAction={(action, assignment) => { setSheet(null); onAction(action, assignment); }}
-        onToggleKey={(assignment) => { setSheet(null); onToggleKey(assignment); }}
-        onShowInList={(assignment) => { setSheet(null); onShowInList(assignment); }}
-        onMove={(assignment, date) => { setSheet(null); onMove(assignment, date); }}
-        onAddAnother={(chip) => { setSheet(null); onAdd(chip.athleteId, chip.date); }}
-        planTable={sheetChip ? planTableFor(sheetChip) : null}
-      />
       <AthleteSheet
         row={sheetRow}
         days={days}
         autofill={autofill}
         onClose={() => setSheet(null)}
-        onOpenChip={(chip) => setSheet({ kind: 'workout', id: chip.id })}
+        onOpenChip={(chip) => { setSheet(null); onOpenWorkout(chip); }}
         onShowDay={(date) => { setSheet(null); onSelectedDateChange(date); }}
       />
     </div>
@@ -398,8 +382,8 @@ function MobileCell({ chip, pace, onOpen }: { chip: BoardChip<AssignedWorkout>; 
       className={cn('g-mboard-cell flex w-full min-w-0 flex-col items-start gap-0.5 rounded-g-sm px-2 py-1.5 text-start', chip.pending && 'animate-pulse', draft && 'is-draft')}
       style={{ '--type': typeColor(type) } as CSSProperties}
       aria-label={chip.isKey
-        ? t('{name}, {status}, key session. Open actions', { name: chip.name, status: chip.statusLabel })
-        : t('{name}, {status}. Open actions', { name: chip.name, status: chip.statusLabel })}
+        ? t('{name}, {status}, key session. Open the workout', { name: chip.name, status: chip.statusLabel })
+        : t('{name}, {status}. Open the workout', { name: chip.name, status: chip.statusLabel })}
       onClick={onOpen}
       data-testid="mboard-cell"
     >
@@ -468,121 +452,6 @@ function SlimCell({ row, date, chips, hasEvent, autofill, onFocus }: {
         ) : hasEvent ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-g-accent" aria-hidden="true" /> : null}
       </button>
     </div>
-  );
-}
-
-const SHEET_ACTION_LABELS: Record<Exclude<BoardMenuAction, 'move'>, string> = {
-  open: tk('Workout details'),
-  replace: tk('Replace'),
-  duplicate: tk('Duplicate'),
-  draft: tk('Back to draft (off Garmin)'),
-  remove: tk('Remove'),
-};
-
-function WorkoutSheet({
-  chip, days, today, athleteName, pace, onClose, onAction, onToggleKey, onShowInList, onMove, onAddAnother, planTable,
-}: {
-  chip: BoardChip<AssignedWorkout> | null;
-  days: string[];
-  today: string;
-  athleteName: string;
-  pace?: AthletePaceContext;
-  onClose: () => void;
-  onAction: (action: BoardMenuAction, assignment: AssignedWorkout) => void;
-  onToggleKey: (assignment: AssignedWorkout) => void;
-  onShowInList: (assignment: AssignedWorkout) => void;
-  onMove: (assignment: AssignedWorkout, date: string) => void;
-  onAddAnother: (chip: BoardChip<AssignedWorkout>) => void;
-  planTable: LensPlanTable | null;
-}) {
-  const [moving, setMoving] = useState(false);
-  const assignment = chip?.assignment;
-  const actions = assignment ? availableBoardActions(assignment, chip.pending, todayIsoDate()) : [];
-  const close = () => { setMoving(false); onClose(); };
-  const steps = (assignment?.resolvedSteps ?? []) as WorkoutStep[];
-  const summary = assignment ? cellSummary({ steps, code: liveWorkoutCode({ ...assignment, steps }), pace, estimatedMeters: assignment.estimatedDistanceMeters }) : null;
-  return (
-    <BottomSheet
-      open={Boolean(chip)}
-      onOpenChange={(open) => { if (!open) close(); }}
-      title={chip?.name ?? ''}
-      description={chip ? `${athleteName} · ${formatDayLabel(chip.date)}` : undefined}
-      size="lg"
-    >
-      {chip && assignment && summary ? (
-        <div className="flex min-w-0 flex-col gap-3" data-testid="mboard-workout-sheet">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="inline-flex" style={{ "--type": typeColor(chipType(assignment)) } as CSSProperties}><WorkoutTypeTag workoutType={chipType(assignment)} className="g-mboard-type" /></span>
-            <span className={cn('inline-flex items-center gap-1 t-small font-medium', TONE_TEXT[chip.tone])}>
-              <span className={cn('h-2 w-2 rounded-full', TONE_DOT[chip.tone])} aria-hidden="true" />
-              {chip.statusLabel}
-            </span>
-            <GarminChipMark assignment={assignment} />
-            {summary.meters != null ? <span className="g-num t-small text-g-text-2">{formatPlannedDistance(summary.meters / 1000)}</span> : null}
-            {summary.mainPace != null ? <span className="g-num t-small text-g-muted">{formatPace(summary.mainPace)}</span> : null}
-          </div>
-          <BoardChipPreview assignment={assignment} titled />
-          {planTable && !chip.pending ? <PlanTable table={planTable} /> : null}
-
-          {moving ? (
-            <div className="flex min-w-0 flex-col gap-2" data-testid="mboard-move">
-              <span className="t-small font-semibold text-g-text">{t('To which day?')}</span>
-              <div className="grid grid-cols-7 gap-1">
-                {days.map((date) => {
-                  const info = describeBoardDay(date);
-                  const current = date === chip.date;
-                  return (
-                    <button
-                      key={date}
-                      type="button"
-                      className="g-chip flex min-h-12 flex-col items-center justify-center gap-0 px-0"
-                      aria-pressed={current}
-                      disabled={current || date < today}
-                      onClick={() => onMove(assignment, date)}
-                      aria-label={t('Move to {day}', { day: formatDayLabel(date) })}
-                      data-testid="mboard-move-day"
-                    >
-                      <span className="t-caption leading-none">{info?.weekday.charAt(0)}</span>
-                      <span className="g-num leading-none">{info?.day}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
-
-          <ul className="g-mboard-list m-0 list-none p-0" data-testid="mboard-actions">
-            {actions.includes('move') ? <SheetRow label={t('Move to another date')} onClick={() => setMoving((value) => !value)} pressed={moving} /> : null}
-            {actions.filter((action): action is Exclude<BoardMenuAction, 'move' | 'remove'> => action !== 'move' && action !== 'remove').map((action) => (
-              <SheetRow key={action} label={t(SHEET_ACTION_LABELS[action])} onClick={() => onAction(action, assignment)} />
-            ))}
-            {!chip.pending && canToggleKeySession(assignment) ? (
-              <SheetRow label={getKeySessionMenuLabel(isKeySession(assignment))} onClick={() => onToggleKey(assignment)} />
-            ) : null}
-            <SheetRow label={t('Add another workout on this day')} onClick={() => onAddAnother(chip)} />
-            <SheetRow label={t('Show in list')} onClick={() => onShowInList(assignment)} />
-            {actions.includes('remove') ? <SheetRow label={t('Remove')} danger onClick={() => onAction('remove', assignment)} /> : null}
-          </ul>
-        </div>
-      ) : null}
-    </BottomSheet>
-  );
-}
-
-function SheetRow({ label, icon, danger = false, pressed, onClick }: { label: string; icon?: ReactNode; danger?: boolean; pressed?: boolean; onClick: () => void }) {
-  return (
-    <li>
-      <button
-        type="button"
-        className={cn('g-mboard-action flex min-h-12 w-full items-center gap-2 px-3.5 text-start t-small font-medium', danger ? 'text-missed' : 'text-g-text')}
-        aria-pressed={pressed}
-        onClick={onClick}
-      >
-        {icon}
-        <span className="flex-1">{label}</span>
-        {danger ? null : <ChevronLeft className="h-4 w-4 text-g-muted rtl:rotate-0 ltr:rotate-180" aria-hidden="true" />}
-      </button>
-    </li>
   );
 }
 

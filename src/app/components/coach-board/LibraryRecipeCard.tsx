@@ -1,4 +1,4 @@
-import { CalendarPlus, Copy, Paintbrush, Pencil } from 'lucide-react';
+import { CalendarPlus, Copy, Pencil } from 'lucide-react';
 import type { WorkoutStep } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
 import { WORKOUT_TYPE_LABELS } from '../planning/library-folders';
@@ -72,36 +72,26 @@ export function RecipeTable({ steps }: { steps: ReadonlyArray<WorkoutStep> }) {
 }
 
 export type CardActionHandlers = {
-  /** The targets selected on the board; 0 disables "Assign". */
+  /** The athletes picked on the board ("Assign to N"); with none, "Assign" opens the flow to pick them there. */
   assignCount: number;
   onAssign?: () => void;
-  onBrush?: () => void;
-  brushing?: boolean;
   onEdit?: () => void;
   onDuplicate?: () => void;
 };
 
-/** The card's own action row: Assign to N · Brush · Edit · Duplicate. */
-export function CardActions({ assignCount, onAssign, onBrush, brushing = false, onEdit, onDuplicate }: CardActionHandlers) {
+/** The card's own action row: Assign to N · Edit · Duplicate. */
+export function CardActions({ assignCount, onAssign, onEdit, onDuplicate }: CardActionHandlers) {
   return (
     <div className="g-card-actions" role="group" aria-label={t('Workout actions')} data-testid="library-card-actions">
       {onAssign ? (
         <button
           type="button"
           className="g-card-action-primary"
-          disabled={assignCount === 0}
-          title={assignCount === 0 ? t('Select days or athletes on the board first') : undefined}
           onClick={onAssign}
           data-testid="library-card-assign"
         >
           <CalendarPlus aria-hidden="true" />
           {assignCount > 0 ? t('Assign to {count}', { count: assignCount }) : t('Assign')}
-        </button>
-      ) : null}
-      {onBrush ? (
-        <button type="button" aria-pressed={brushing} onClick={onBrush} data-testid="library-card-brush">
-          <Paintbrush aria-hidden="true" />
-          {t('Brush')}
         </button>
       ) : null}
       {onEdit ? (

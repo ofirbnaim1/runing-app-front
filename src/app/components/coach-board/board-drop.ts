@@ -4,12 +4,10 @@ import { formatDayLabel } from '../planning/schedule-weeks.ts';
 
 // B15 coach board: what a drop means, and the optimistic change it makes to the loaded list.
 // The backend moves a workout to another day only (PUT assignments/{id}/schedule takes a date),
-// so a chip stays in its athlete's row. A Library workout dropped on a cell is scheduled for that
-// athlete and day (POST workout-templates/{id}/assignments).
+// so a chip stays in its athlete's row. A Library workout reaches the board only through the assign flow.
 
 export type DragPayload =
   | { kind: 'chip'; assignmentId: string; athleteId: string; fromDate: string; name: string; plannedWorkoutId?: string | null }
-  | { kind: 'template'; templateId: string; name: string }
   // A week-autofill ghost chip: not saved yet, moves to another free day of the same athlete.
   | { kind: 'ghost'; athleteId: string; fromDate: string; name: string };
 
@@ -25,7 +23,6 @@ export type BoardDropAssignment = {
 
 export type BoardDropResult =
   | { kind: 'move'; assignmentId: string; fromDate: string; toDate: string }
-  | { kind: 'schedule'; templateId: string; athleteId: string; date: string }
   | { kind: 'ghost'; athleteId: string; fromDate: string; toDate: string }
   | { kind: 'none' }
   | { kind: 'invalid'; reason: string };
@@ -41,9 +38,6 @@ export function resolveBoardDrop(
   assignments: readonly BoardDropAssignment[] = [],
 ): BoardDropResult {
   if (!payload || !target) return { kind: 'none' };
-  if (payload.kind === 'template') {
-    return { kind: 'schedule', templateId: payload.templateId, athleteId: target.athleteId, date: target.date };
-  }
   if (target.athleteId !== payload.athleteId) return { kind: 'invalid', reason: OTHER_ATHLETE_REASON };
   if (target.date === payload.fromDate) return { kind: 'none' };
   if (payload.kind === 'ghost') return { kind: 'ghost', athleteId: payload.athleteId, fromDate: payload.fromDate, toDate: target.date };
@@ -63,8 +57,6 @@ export function describeDropPreview(result: BoardDropResult): { valid: boolean; 
   switch (result.kind) {
     case 'move':
       return { valid: true, label: t('Move to {day}', { day: formatDayLabel(result.toDate) }) };
-    case 'schedule':
-      return { valid: true, label: t('Schedule on {day}', { day: formatDayLabel(result.date) }) };
     case 'ghost':
       return { valid: true, label: t('Move to {day}', { day: formatDayLabel(result.toDate) }) };
     case 'invalid':

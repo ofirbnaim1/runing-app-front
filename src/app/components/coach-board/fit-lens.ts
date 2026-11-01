@@ -1,6 +1,6 @@
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
 import { tk } from '../../i18n/i18n.ts';
-import { estimateLeaf, estimateWorkoutForAthlete, valueRange, type AthletePaceContext } from './athlete-estimate.ts';
+import { estimateLeaf, estimateWorkoutForAthlete, feelWordOf, valueRange, type AthletePaceContext, type FeelWord } from './athlete-estimate.ts';
 import { weekEffect, type WeekEffect } from './library-focus.ts';
 import { dropLoadWarnings, type DropLoadInput, type LoadWarningCode } from './load-warnings.ts';
 import { recipeRows, type RecipePart } from './workout-recipe.ts';
@@ -21,6 +21,8 @@ export type LensColumn = {
 
 export type LensCell = {
   pace: number | null;
+  /** A segment run by feel: its word is shown in place of the pace (the pace only estimates its length). */
+  feel: FeelWord | null;
   seconds: number | null;
   meters: number | null;
   /** A distance segment shows its time, a time segment its distance. */
@@ -81,7 +83,7 @@ function cellFor(step: WorkoutStep, pace: AthletePaceContext): LensCell {
   const estimate = estimateLeaf(step, pace);
   const kind = (step.durationKind || '').toLowerCase();
   const show = kind === 'distance' ? 'time' : kind === 'time' ? 'distance' : 'none';
-  return { pace: estimate.pace, seconds: estimate.seconds, meters: estimate.meters, show };
+  return { pace: estimate.pace, feel: feelWordOf(step.plannedNotes), seconds: estimate.seconds, meters: estimate.meters, show };
 }
 
 function weekWith(week: LensWeek, addMeters: number): WeekEffect | null {

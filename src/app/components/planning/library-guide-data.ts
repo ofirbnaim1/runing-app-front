@@ -62,7 +62,7 @@ export const GUIDE_GRAMMAR: ReadonlyArray<GuideGrammarRow> = [
   { symbol: 'S', meaning: tk('Standing rest, written after the size'), example: '30sS' },
   { symbol: '@', meaning: tk('The race pace of the block (1500 3K 5K 10K 15K HM M T)'), example: '5×(1K+2m)@5K' },
   { symbol: '/', meaning: tk('Fartlek: a running float, not a rest'), example: '10×(1m/1m)' },
-  { symbol: '↓', meaning: tk('Hills: jog back down to recover'), example: '10×(60s+↓)' },
+  { symbol: '↓', meaning: tk('Hills: jog back down to recover'), example: '10×(60s+90s↓)' },
   { symbol: '›', meaning: tk('Then: the next part at another pace'), example: '18K›6K@M' },
   { symbol: '+N strides', meaning: tk('Strides at the end of an easy run'), example: 'EASY·8K+6 strides' },
   { symbol: '→', meaning: tk('Continuous change of pace inside one step'), example: '3K@E→T' },

@@ -2,12 +2,12 @@ import fs from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { athlete, authFile } from './qa-env';
 
-// The assign flow and the edit of a scheduled workout, end to end (2026-10-31), on desktop and phone: the tile code
-// stays whole, an athlete's own extra set shows on their card, Back from a tab keeps the step and the edits, day for
-// all + one athlete moved are saved with the notes and the adjustment, a board "+" saves at the athletes step, and
-// "Edit for this workout" moves the day and names the athlete. Writes only "QA assign *" workouts, each project in its
-// own week (desktop two weeks ahead, phone three), cancelled and removed after. Never sends to Garmin.
-// When the one assign flow (feat/one-assign-flow) lands, update the steps here; the test ids stay.
+// The assign flow (one flow, 4 steps: בחירה · עריכה · ספורטאים · תאריך) and the edit of a scheduled workout, end to end
+// (2026-10-31), on desktop and phone: the tile code stays whole, an athlete's own version (עריכה רק ל־) shows on their
+// card with more reps, day for all + one athlete moved are saved with the notes and the own version, a board "+" saves
+// from the editor, and "Edit for this workout" moves the day and names the athlete. Writes only "QA assign *" workouts,
+// each project in its own week (desktop two weeks ahead, phone three), cancelled and removed after. Never sends to Garmin.
+// Leaving the flow mid-edit and coming back is covered by flows.spec.ts ("left mid-edit").
 test.use({ storageState: authFile('coach') });
 test.describe.configure({ mode: 'serial' });
 
@@ -44,13 +44,14 @@ test.beforeAll(() => {
   [TUE, WED, THU, FRI] = [2, 3, 4, 5].map((n) => addDays(WEEK, n));
 });
 
-type Assignment = { assignedWorkoutId: string; athleteId: string; scheduledDate: string; name?: string; status?: string; notes?: string; resolvedSteps?: { stepType: string }[] };
+let templateId = '';
+type Assignment = { assignedWorkoutId: string; athleteId: string; scheduledDate: string; name?: string; sourceTemplateId?: string; status?: string; notes?: string; resolvedSteps?: { stepType: string; repeatCount: number | null }[] };
 async function weekAssignments(): Promise<Assignment[]> {
   const { headers, owner } = ctx();
   const list = await (await fetch(`${API_URL}/api/coach/assignments?clubId=${owner.clubId}&dateFrom=${WEEK}&dateTo=${addDays(WEEK, 6)}`, { headers })).json() as { items: Assignment[] };
-  return list.items.filter((x) => (x.name ?? '').startsWith('QA assign') && x.status !== 'cancelled');
+  // An athlete's own version is renamed after its code, so the QA template is the anchor, the name the fallback.
+  return list.items.filter((x) => ((x.name ?? '').startsWith('QA assign') || (templateId && x.sourceTemplateId === templateId)) && x.status !== 'cancelled');
 }
-let templateId = '';
 async function cleanup() {
   const { headers, owner } = ctx();
   for (const a of await weekAssignments()) {
@@ -70,13 +71,17 @@ test.beforeEach(async () => {
 });
 test.afterAll(cleanup);
 
-const repeats = (a: Assignment | undefined) => (a?.resolvedSteps ?? []).filter((s) => s.stepType === 'repeat').length;
+const reps = (a: Assignment | undefined) => (a?.resolvedSteps ?? []).find((s) => s.stepType === 'repeat')?.repeatCount ?? 0;
 const balanced = (text: string) => (text.match(/\(/g) ?? []).length === (text.match(/\)/g) ?? []).length;
 
-/** Step 2 with only these athletes checked. */
+/** The flow at עריכה (step 2) with the coach notes typed, then ספורטאים (step 3) with only these athletes checked. */
 async function openAssign(page: Page, keep: string[]) {
   await page.goto(`/planning/assign?week=${WEEK}&template=${templateId}`);
   await page.waitForLoadState('networkidle');
+  await expect(page.getByTestId('assign-flow-step-2')).toHaveAttribute('aria-current', 'step', { timeout: 20_000 });
+  await page.getByTestId('assign-flow-notes-input').fill('QA coach note');
+  await page.getByTestId('assign-flow-next').filter({ visible: true }).click();
+  await expect(page.getByTestId('assign-flow-step-3')).toHaveAttribute('aria-current', 'step', { timeout: 20_000 });
   const rows = page.getByTestId('assign-flow-review-row');
   await expect(rows.first()).toBeVisible({ timeout: 15_000 });
   for (let i = 0; i < await rows.count(); i++) {
@@ -88,20 +93,25 @@ async function openAssign(page: Page, keep: string[]) {
   await expect(page.getByTestId('assign-flow-review-status')).toContainText(`${keep.length} מסומנים`);
 }
 
-test('assign: whole code, own extra set, Back keeps the edits, day for all + one moved, saved with notes', async ({ page }) => {
+test('assign: whole code, own version with more reps, day for all + one moved, saved with notes', async ({ page }) => {
   test.setTimeout(180_000);
   const itay = athlete('itay');
   const long = athlete('long');
   await openAssign(page, [itay.athleteId, long.athleteId]);
 
-  // Itay's own version adds a set: his card (phone) / the table columns (desktop) show set 2.
-  await page.locator(`[data-testid="assign-flow-review-row"][data-athlete-id="${itay.athleteId}"]`).getByTestId('assign-flow-edit').click();
-  await page.getByTestId('assign-flow-editor').getByTestId('assign-flow-editor-add-set').click();
-  await page.getByTestId('assign-flow-editor-save').click();
-  await expect(page.getByTestId('assign-flow-review')).toContainText('סט 2');
-  await page.getByTestId('assign-flow-notes-input').fill('QA coach note');
+  // Itay's own version (עריכה רק ל־): one more rep in the one editor; his card says "after the edit".
+  const itayRow = page.locator(`[data-testid="assign-flow-review-row"][data-athlete-id="${itay.athleteId}"]`);
+  await itayRow.getByTestId('assign-flow-athlete-peek').click();
+  await page.getByTestId('assign-flow-athlete-edit').filter({ visible: true }).click();
+  const layer = page.getByTestId('assign-edit-layer');
+  await expect(layer).toBeVisible();
+  await layer.getByTestId('bb-reps').filter({ visible: true }).first().locator('button').last().click();
+  await layer.getByTestId('assign-edit-layer-save').click();
+  await expect(layer).toBeHidden();
+  await expect(page.getByTestId('assign-flow-peek')).toContainText('אחרי העריכה');
+  await expect(page.getByTestId('assign-flow-review-status')).toContainText('אחד נערך');
 
-  // Step 3: Tuesday for both, then the long-named athlete moves to Thursday.
+  // Step 4: Tuesday for both, then the long-named athlete moves to Thursday.
   await page.getByTestId('assign-flow-continue-date').click();
   await expect(page.getByTestId('assign-flow-date')).toBeVisible();
   await page.locator(`[data-testid="assign-flow-day"][data-date="${TUE}"]`).click();
@@ -110,17 +120,12 @@ test('assign: whole code, own extra set, Back keeps the edits, day for all + one
   for (const chip of await page.getByTestId('assign-flow-new-chip').allInnerTexts()) {
     expect(balanced(chip), chip).toBe(true);
   }
-  await expect(page.getByTestId('assign-flow-new-chip').first()).toContainText('3×2K');
+  // Each tile shows its athlete's own version: 3×2K for the long-named athlete, 4×2K for Itay.
+  await expect(longRow.getByTestId('assign-flow-new-chip')).toContainText('3×2K');
+  await expect(page.getByTestId('assign-flow-date-row').filter({ hasText: itay.name.split(' ')[0] }).getByTestId('assign-flow-new-chip')).toContainText('4×2K');
   await longRow.getByTestId('assign-flow-new-chip').click();
   await page.locator(`[data-testid="assign-flow-move-day"][data-date="${THU}"]`).click();
   await expect(page.locator(`[data-testid="assign-flow-move-day"][data-date="${THU}"]`)).toHaveCount(0);
-
-  // Leave for the board and come Back: still step 3, with the days, the move and the notes.
-  await page.locator('a[href="/planning/assignments"]:visible').first().click();
-  await page.waitForURL(/\/planning\/assignments/);
-  await page.goBack();
-  await expect(page.getByTestId('assign-flow-date')).toBeVisible({ timeout: 15_000 });
-  // (The saved days, the extra set and the notes below are what Back kept.)
 
   await page.getByTestId('assign-flow-save').click();
   await expect(page.getByTestId('assign-flow-summary')).toBeVisible({ timeout: 20_000 });
@@ -137,9 +142,9 @@ test('assign: whole code, own extra set, Back keeps the edits, day for all + one
   const forLong = saved.find((a) => a.athleteId === long.athleteId);
   expect(forItay?.scheduledDate.slice(0, 10)).toBe(TUE);
   expect(forLong?.scheduledDate.slice(0, 10)).toBe(THU);
-  // Only Itay's copy has the extra set; both carry this assign's notes.
-  expect(repeats(forItay)).toBe(2);
-  expect(repeats(forLong)).toBe(1);
+  // Only Itay's copy has the extra rep; both carry this assign's notes.
+  expect(reps(forItay)).toBe(4);
+  expect(reps(forLong)).toBe(3);
   expect(forItay?.notes).toBe('QA coach note');
   expect(forLong?.notes).toBe('QA coach note');
   await expect(page.getByTestId('assign-flow-send-garmin')).toBeVisible();
@@ -147,15 +152,15 @@ test('assign: whole code, own extra set, Back keeps the edits, day for all + one
   await page.waitForURL(/\/planning\/assignments/);
 });
 
-test('a board "+" (one athlete, one day) saves at the athletes step', async ({ page }) => {
+test('a board "+" (one athlete, one day) saves from the editor', async ({ page }) => {
   test.setTimeout(120_000);
   const maya = athlete('maya');
   await page.goto(`/planning/assign?week=${WEEK}&template=${templateId}&athleteId=${maya.athleteId}&date=${WED}`);
   await page.waitForLoadState('networkidle');
+  await expect(page.getByTestId('assign-flow-step-2')).toHaveAttribute('aria-current', 'step', { timeout: 20_000 });
   await expect(page.getByTestId('assign-flow-for')).toContainText(maya.name);
-  await expect(page.getByTestId('assign-flow-review-row')).toHaveCount(1);
   await expect(page.getByTestId('assign-flow-date')).toHaveCount(0);
-  await page.getByTestId('assign-flow-continue-date').click();
+  await page.getByTestId('assign-flow-next').filter({ visible: true }).click();
   await expect.poll(async () => (await weekAssignments()).map((a) => `${a.athleteId}@${a.scheduledDate.slice(0, 10)}`), { timeout: 20_000 })
     .toEqual([`${maya.athleteId}@${WED}`]);
 });

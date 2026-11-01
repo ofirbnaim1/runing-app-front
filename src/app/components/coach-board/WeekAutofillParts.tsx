@@ -23,6 +23,7 @@ import {
   warningText,
 } from './week-autofill-view.ts';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
+import { scheduledKm } from './mobile-board.ts';
 
 // Pieces of the board's week autofill: ghost chips, the athlete's week summary (target, meter,
 // approve), the suggestion editor, the rest-day block and the sticky approval bar.
@@ -62,7 +63,7 @@ export function GhostChip({
       onContextMenu={(event) => event.preventDefault()}
     >
       {item.kind === 'quality' ? <WorkoutTypeTag workoutType={item.workoutType} className="g-type-tag-sm" /> : null}
-      <bdi dir={item.kind === 'quality' ? 'ltr' : undefined} className="g-num t-small font-semibold leading-tight text-g-text">{label}</bdi>
+      <bdi dir={item.kind === 'quality' ? 'ltr' : undefined} className="g-num t-small max-w-full font-semibold leading-tight text-g-text [overflow-wrap:anywhere]">{label}</bdi>
       {detail.slot || detail.target ? (
         <span className="flex min-w-0 flex-wrap items-center gap-x-1 t-caption text-g-text-2">
           {detail.slot ? <span>{detail.slot}</span> : null}
@@ -130,12 +131,18 @@ export function AthleteWeekSummary({ context, result, active, busy, onApprove }:
   const hasSuggestions = active && hasApprovable(result);
   const raceKm = Math.round((result.raceKm ?? 0) * 10) / 10;
   const extension = active && !hasSuggestions ? result.extension : null;
-  const plannedKm = result.targetKm ?? result.plannedQualityKm + result.plannedAutofillKm + result.unplannedKm;
+  const scheduled = scheduledKm(result);
+  const plannedKm = result.targetKm ?? scheduled;
   const doneKm = Math.round(context.completedKm);
   return (
     <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1.5" data-testid="athlete-week-summary">
         <span className="g-num t-caption min-w-0 flex-1 break-words text-g-text-2" data-testid="athlete-week-line">
           <bdi dir="ltr" style={ltrIsolate}>{doneKm}/{Math.round(plannedKm)}</bdi> {t('km')}
+          {result.targetKm != null ? (
+            <span className="text-g-muted" title={t('Scheduled now this week: {km} km', { km: scheduled })} data-testid="athlete-week-scheduled">
+              <span aria-hidden="true"> · </span>{t('scheduled {km}', { km: scheduled })}
+            </span>
+          ) : null}
           <span className="text-g-muted" aria-hidden="true"> · </span>
           <bdi dir="ltr" style={ltrIsolate}>{result.qualityDoneCount}/{result.qualityCount}</bdi> {t('quality')}
           {raceKm > 0 ? (

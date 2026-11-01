@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, Lock, Minus, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, Copy, Lock, Minus, Plus, Trash2 } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
 import { cn } from '../ui/utils';
 import { OtherChip } from './OtherChip';
@@ -26,6 +26,7 @@ import {
   REST_KINDS,
   TARGET_TOKENS,
   blockSummary,
+  duplicateBlock,
   hrText,
   hrValue,
   insertBlock,
@@ -217,10 +218,13 @@ function RestField({ label, rest, onChange, allowNone = true }: { label: string;
   );
 }
 
+/** Sets of a block: the watch takes one repeat step whatever the count, so 20 adds no Garmin steps. */
+const MAX_SETS = 20;
+
 function SetsFields({ sets, setRest, onChange }: { sets: number; setRest: BlockRest; onChange: (sets: number, setRest: BlockRest) => void }) {
   return (
     <>
-      <Stepper label={t('Sets')} value={sets} min={1} max={10} onChange={(value) => onChange(value, value > 1 && setRest.kind === 'none' ? { kind: 'jog', length: { kind: 'time', seconds: 180 } } : setRest)} testId="bb-sets" />
+      <Stepper label={t('Sets')} value={sets} min={1} max={MAX_SETS} onChange={(value) => onChange(value, value > 1 && setRest.kind === 'none' ? { kind: 'jog', length: { kind: 'time', seconds: 180 } } : setRest)} testId="bb-sets" />
       {sets > 1 ? <RestField label={t('Rest between sets')} rest={setRest} onChange={(rest) => onChange(sets, rest)} /> : null}
     </>
   );
@@ -303,13 +307,14 @@ export function blockTone(block: WorkoutBlock): string | undefined {
   return target?.kind === 'anchor' ? anchorTone(target.anchor) : 'x';
 }
 
-function BlockEditor({ block, index, count, canMove, onChange, onMove, onRemove, onFold }: {
+function BlockEditor({ block, index, count, canMove, onChange, onMove, onDuplicate, onRemove, onFold }: {
   block: WorkoutBlock;
   index: number;
   count: number;
   canMove: (by: -1 | 1) => boolean;
   onChange: (block: WorkoutBlock) => void;
   onMove: (by: -1 | 1) => void;
+  onDuplicate?: () => void;
   onRemove: () => void;
   onFold: () => void;
 }) {
@@ -320,6 +325,9 @@ function BlockEditor({ block, index, count, canMove, onChange, onMove, onRemove,
         <span className="g-bb-editor-actions">
           <button type="button" className="g-lf-icon-btn" aria-label={t('Move up')} disabled={!canMove(-1)} onClick={() => onMove(-1)}><ArrowUp size={14} /></button>
           <button type="button" className="g-lf-icon-btn" aria-label={t('Move down')} disabled={!canMove(1)} onClick={() => onMove(1)}><ArrowDown size={14} /></button>
+          {onDuplicate ? (
+            <button type="button" className="g-lf-icon-btn" aria-label={t('Duplicate')} title={t('Duplicate')} onClick={onDuplicate} data-testid="bb-duplicate-block"><Copy size={14} /></button>
+          ) : null}
           <button type="button" className="g-lf-icon-btn" aria-label={t('Remove block')} disabled={count <= 1} onClick={onRemove}><Trash2 size={14} /></button>
           <button type="button" className="g-lf-icon-btn g-bb-fold" aria-label={t('Collapse')} onClick={onFold} data-testid="bb-fold"><ChevronDown size={14} /></button>
         </span>
@@ -353,6 +361,11 @@ export function BlockBuilder({ blocks, onChange, code, duplicateName }: BlockBui
     if (next[index] !== blocks[index]) setSelected(index + by);
     onChange(next);
   };
+  const duplicate = (index: number) => {
+    const next = duplicateBlock(blocks, index);
+    onChange(next.blocks);
+    setSelected(next.index);
+  };
   const remove = (index: number) => {
     onChange(blocks.filter((_, at) => at !== index));
     setSelected(Math.max(0, index - 1));
@@ -365,6 +378,7 @@ export function BlockBuilder({ blocks, onChange, code, duplicateName }: BlockBui
       canMove={(by) => moveBlock(blocks, index, by)[index] !== blocks[index]}
       onChange={(block) => update(index, block)}
       onMove={(by) => move(index, by)}
+      onDuplicate={blocks[index].kind === 'warmup' || blocks[index].kind === 'cooldown' ? undefined : () => duplicate(index)}
       onRemove={() => remove(index)}
       onFold={() => setSelected(-1)}
     />

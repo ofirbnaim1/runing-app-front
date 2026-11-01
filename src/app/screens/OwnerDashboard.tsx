@@ -214,7 +214,7 @@ export function OwnerDashboard() {
         subtitle={[authContext?.user?.email || t('Owner account'), clubsLoaded ? pluralize(clubs.length, 'club') : null].filter(Boolean).join(' · ')}
         actions={(
           <>
-            <ToneBadge tone="partial" className="hidden lg:inline-flex">{t('Only you can see this')}</ToneBadge>
+            <ToneBadge tone="partial">{t('Only you can see this')}</ToneBadge>
             {showCoachWorkspace ? <Link to="/coach" className="g-btn g-btn-sm hidden lg:inline-flex">{t('Open coach workspace')}</Link> : null}
             <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={() => setCreateClubOpen(true)} data-testid="owner-create-club">
               <Plus className="h-4 w-4" aria-hidden="true" />

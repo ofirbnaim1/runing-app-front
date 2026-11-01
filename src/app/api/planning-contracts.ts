@@ -1,5 +1,6 @@
 import type { ExecutionStatus } from './execution-status';
 import type { AthleteFeedbackDto, WorkoutComplianceSummaryDto } from './contracts';
+import type { GoalItemDto } from './goals';
 
 export interface ListResponse<TItem> {
   items: TItem[];
@@ -121,9 +122,12 @@ export interface Athlete extends AuditMetadata {
   address: string;
   workplaceName: string;
   profileImageUrl: string;
+  /** The old single profile goal: an editor field only. Never display it; show nearestGoal. */
   goalName: string;
   goalDate: string;
   goalTargetTime: string;
+  /** The nearest goal still ahead from the goals timeline (calendar races + the profile goal); null when none. */
+  nearestGoal?: GoalItemDto | null;
   personalBests: AthletePersonalBests;
   personalRecords: PersonalRecordSet;
   maxPaceSecondsPerKm: number | null;
@@ -615,7 +619,8 @@ export interface PlanReadyStatus {
 
 /** GET /api/athlete/plan-ready: the Home card; null when the coach did not send one to this athlete. */
 export interface AthletePlanReadyResponse {
-  card: { weekStart: string; message: string; sentAt: string } | null;
+  /** qualityCount: the week's quality workouts now (absent from older servers). */
+  card: { weekStart: string; message: string; sentAt: string; qualityCount?: number } | null;
 }
 
 /** B5: PUT /api/coach/assignments/{assignedWorkoutId}/key-session; returns the updated AssignedWorkout. */
