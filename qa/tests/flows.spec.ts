@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { PageAudit } from './checks';
-import { acquireChatLock, authFile, releaseChatLock, RUN_FOR_CHAT, RUN_WITH_PLAN } from './qa-env';
+import { acquireChatLock, athlete, authFile, releaseChatLock, RUN_FOR_CHAT, RUN_WITH_PLAN } from './qa-env';
 
 // Click flows: the bugs owners hit after a tap, a drag or a send, which a screen opened at rest never shows.
 // They write only to the QA_ tables (chat messages), never to prod.
@@ -154,6 +154,85 @@ test.describe('athlete flows', () => {
     expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
   });
 
+  // 2026-11-01 owner bug (iPhone): after typing the goal's name and closing the keyboard, ביטול and שמירה were dead.
+  // vaul had pinned a stale height/bottom on the sheet for the keyboard, so the buttons were drawn in one place and
+  // hit in another. Here the keyboard is a visualViewport 300px shorter than the window: opening and closing it,
+  // with the field still focused as iOS leaves it after "Done", must leave the sheet untouched and its buttons live.
+  test('add-goal sheet: buttons stay live after the keyboard opens and closes', async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', 'the bottom sheet exists on phones only');
+    await page.addInitScript(() => {
+      const real = window.visualViewport;
+      if (!real) return;
+      (window as unknown as { __keyboard: number }).__keyboard = 0;
+      const fake = new Proxy(real, {
+        get(target, key) {
+          if (key === 'height') return target.height - (window as unknown as { __keyboard: number }).__keyboard;
+          const value = Reflect.get(target, key, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+      Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => fake });
+    });
+    await page.goto('/me');
+    await page.getByTestId('me-edit-goals').click();
+    await page.getByTestId('goals-manage-add').click();
+    const sheet = page.getByTestId('calendar-event-dialog');
+    await expect(sheet).toBeVisible();
+    await page.waitForTimeout(600);
+    const name = sheet.getByTestId('calendar-event-name').getByRole('textbox');
+    await name.click();
+    await name.fill('עמק המעיינות');
+    const keyboard = (px: number) => page.evaluate((h) => {
+      (window as unknown as { __keyboard: number }).__keyboard = h;
+      window.visualViewport!.dispatchEvent(new Event('resize'));
+    }, px);
+    await keyboard(300);
+    await page.waitForTimeout(150);
+    await keyboard(0);
+    await page.waitForTimeout(150);
+    const pinned = await sheet.evaluate((el) => ({ height: (el as HTMLElement).style.height, bottom: (el as HTMLElement).style.bottom }));
+    expect(pinned, 'vaul pinned the sheet for the keyboard').toEqual({ height: '', bottom: '' });
+    await sheet.getByRole('button', { name: 'ביטול', exact: true }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByTestId('goals-manage-sheet')).toBeVisible();
+  });
+
+  // 2026-11-01 owner: the Home goal line keeps a tick per week while over ten days out; from ten days it starts
+  // over with ten day ticks and the dot back at the start.
+  test('home goal line: weeks, then ten days that start over', async ({ page }, info) => {
+    const audit = new PageAudit(page, info, 'flow-goal-line');
+    const iso = (offset: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() + offset);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    let daysUntil = 19;
+    await page.route(/\/api\/athlete\/goals(\?|$)/, (route) => route.fulfill({
+      json: { items: [{ goalId: 'qa-goal', source: 'profile_goal', name: 'חצי מרתון חיפה', date: iso(daysUntil), distanceKm: 21.1,
+        targetTime: null, targetTimeSeconds: null, priority: 'C', status: 'active', daysUntil, startDate: iso(0), isPast: false, canEdit: true }] },
+    }));
+    const line = page.getByTestId('home-nearest-goal-line');
+    const read = () => line.evaluate((el) => ({
+      p: Number((el as HTMLElement).style.getPropertyValue('--p')),
+      days: el.getAttribute('data-days'),
+      ticks: el.querySelectorAll('.g-horizon-tick').length,
+      passed: el.querySelectorAll('.g-horizon-tick[data-passed="true"]').length,
+    }));
+
+    await page.goto('/dashboard');
+    await expect(line).toBeVisible();
+    const weeks = await read();
+    if (weeks.ticks !== 2 || weeks.p !== 0 || weeks.days) audit.add('fail', 'goal line', `19 days set today: ${JSON.stringify(weeks)}`);
+
+    daysUntil = 4;
+    await page.reload();
+    await expect(line).toBeVisible();
+    const four = await read();
+    if (four.ticks !== 9 || four.passed !== 6 || Math.abs(four.p - 0.6) > 1e-3 || four.days !== 'true') audit.add('fail', 'goal line', `4 days out: ${JSON.stringify(four)}`);
+    const failures = await audit.finish();
+    expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
+  });
+
   test('bottom nav stays put while the page scrolls', async ({ page }, info) => {
     test.skip(info.project.name !== 'phone', 'the dock exists on phones only');
     await page.addInitScript(() => {
@@ -290,5 +369,71 @@ test.describe('coach library flows', () => {
     await audit.run();
     const failures = await audit.finish();
     expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
+  });
+});
+
+// 2026-11-01 owner: "the plan is ready" said "the workouts are already on your watch" to everyone and never what
+// the week holds. Each athlete's text is now composed on the server from their own week; the coach reads it per
+// athlete, may add a line for everyone and may rewrite one athlete's text; the athlete's Home card shows exactly
+// that text under the coach's name. Writes one plan-ready broadcast to the QA_ tables (Home card only, no push).
+test.describe('plan is ready', () => {
+  test.use({ storageState: authFile('coach') });
+
+  test('each athlete gets a text from their own week; the coach edits it and the athlete reads it', async ({ page, browser }, info) => {
+    test.skip(info.project.name !== 'desktop', 'the composer is written once on the desktop');
+    await page.goto('/planning/assignments');
+    await page.getByTestId('plan-ready-button').click();
+    const composer = page.getByTestId('plan-ready-composer');
+    await expect(composer).toBeVisible();
+    const noa = athlete('noa');
+    const noaLine = composer.locator(`[data-testid="plan-ready-roster-line"][data-athlete-id="${noa.athleteId}"]`);
+    await expect(noaLine).toBeVisible();
+
+    // Noa's own text: composed from her week, the old shared sentence gone.
+    await noaLine.locator('.g-pr-athlete').click();
+    const text = composer.getByTestId('plan-ready-text');
+    const composed = await text.inputValue();
+    expect(composed).toContain('שבוע מוצלח! 💪');
+    expect(composed).not.toContain('מוכנה באפליקציה');
+    const preview = composer.getByTestId('plan-ready-home-preview');
+    await expect(preview).toContainText(/התכנית לשבוע ⁦?\d+–\d+⁩? ב\S+ מוכנה/);
+    await expect(preview).not.toContainText('יעד הנפח השבועי');
+
+    // A line for everyone lands inside the composed text, before the sign-off.
+    await composer.getByTestId('plan-ready-note').fill('נדבר ביום שלישי.');
+    await expect(text).toHaveValue(/נדבר ביום שלישי\. שבוע מוצלח! 💪$/);
+
+    // Her text rewritten by the coach stays hers.
+    const own = `טקסט משלי לנועה ${Date.now()}. שבוע מוצלח! 💪`;
+    await text.fill(own);
+    await expect(noaLine).toContainText('נערך');
+    await expect(preview).toContainText(own);
+
+    // Only Noa, card only.
+    for (const line of await composer.getByTestId('plan-ready-roster-line').all()) {
+      if ((await line.getAttribute('data-athlete-id')) === noa.athleteId) continue;
+      const box = line.getByRole('checkbox');
+      if (await box.isChecked()) await box.uncheck();
+    }
+    // The channel pills hide their checkbox: the pill itself is the switch.
+    await composer.locator('.g-pr-channels label', { hasText: 'התראה לטלפון' }).click();
+    await expect(composer.getByRole('checkbox', { name: /התראה לטלפון/ })).not.toBeChecked();
+    await composer.getByTestId('plan-ready-send').click();
+    if (await composer.getByRole('alert').isVisible().catch(() => false)) await composer.getByTestId('plan-ready-send').click();
+    await expect(composer).toBeHidden();
+
+    // Noa's Home: her text, word for word, under the coach's name.
+    const context = await browser.newContext({ storageState: authFile('noa') });
+    try {
+      const home = await context.newPage();
+      await home.goto('/dashboard');
+      const card = home.getByTestId('plan-ready-home-card');
+      await expect(card).toBeVisible();
+      await expect(card.getByTestId('plan-ready-home-message')).toHaveText(own);
+      await expect(card).toContainText(/התכנית לשבוע ⁦?\d+–\d+⁩? ב\S+ מוכנה/);
+      await expect(card).not.toContainText('מהמאמן/ת');
+    } finally {
+      await context.close();
+    }
   });
 });

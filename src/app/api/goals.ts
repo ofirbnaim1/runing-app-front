@@ -20,6 +20,8 @@ export interface GoalItemDto {
   status: string;
   /** Negative = past. */
   daysUntil: number;
+  /** yyyy-MM-dd, the day the goal was set: where the Home horizon line starts. */
+  startDate?: string;
   isPast: boolean;
   canEdit: boolean;
 }

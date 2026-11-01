@@ -38,7 +38,7 @@ import {
   type SuggestionEdit,
 } from './week-autofill.ts';
 import { computeWeekProposal, editQualityLock, firstWeekAutofill, frozenQuality, type ProposalTemplate } from './week-proposal.ts';
-import { catalogCandidates, isCatalogPick, longFinishCandidates, runwalkCandidates, sharpenerCandidates } from './week-proposal-catalog.ts';
+import { allCatalogCandidates, isCatalogPick } from './week-proposal-catalog.ts';
 import { typeFolderId } from './assign-families';
 import { toPlanSteps } from '../planning/workout-builder-state';
 
@@ -542,7 +542,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     const saving = new Map<string, Promise<WorkoutTemplate>>();
     const templateOf = (templateId: string): Promise<string> => {
       if (!isCatalogPick(templateId)) return Promise.resolve(templateId);
-      const candidate = [...catalogCandidates(), ...sharpenerCandidates(), ...runwalkCandidates(), ...longFinishCandidates()].find((item) => item.templateId === templateId);
+      const candidate = allCatalogCandidates().find((item) => item.templateId === templateId);
       if (!candidate) return Promise.reject(new Error(templateId));
       const known = saving.get(templateId) ?? createWorkoutTemplate({
         ...owner,

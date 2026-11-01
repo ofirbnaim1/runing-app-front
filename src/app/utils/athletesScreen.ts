@@ -40,12 +40,15 @@ export function paymentStatusByAthlete(rows: ReadonlyArray<{ athleteId: string; 
 // ---------------------------------------------------------------------------------------------
 // Desktop columns (the coach chooses which to show; the name column is always there)
 
-export const ROSTER_COLUMN_IDS = ['group', 'days', 'week', 'goal', 'garmin', 'payment', 'reason', 'vdot', 'adherence', 'compliance', 'lastRun', 'health'] as const;
+// The default reads ספורטאי/ת (group under the name, Garmin/unpaid dots on the avatar) · השבוע (ring + 7 days) · מגמה ·
+// הבא · לטיפול · יעד קרוב; the others are optional. The table follows this order.
+export const ROSTER_COLUMN_IDS = ['week', 'trend', 'next', 'reason', 'goal', 'group', 'garmin', 'payment', 'vdot', 'adherence', 'compliance', 'lastRun', 'health'] as const;
 export type RosterColumnId = (typeof ROSTER_COLUMN_IDS)[number];
 
-export const DEFAULT_ROSTER_COLUMNS: readonly RosterColumnId[] = ['group', 'days', 'week', 'goal', 'garmin', 'payment', 'reason'];
+export const DEFAULT_ROSTER_COLUMNS: readonly RosterColumnId[] = ['week', 'trend', 'next', 'reason', 'goal'];
 
-export const ROSTER_COLUMNS_STORAGE_KEY = 'runcompare.athletes.columns.v1';
+// v2: the 2026-11-01 columns (a coach's v1 choice is not carried over, so everyone starts from the new default).
+export const ROSTER_COLUMNS_STORAGE_KEY = 'runcompare.athletes.columns.v2';
 
 export function parseRosterColumns(raw: string | null | undefined): RosterColumnId[] {
   if (!raw) return [...DEFAULT_ROSTER_COLUMNS];
@@ -84,6 +87,19 @@ export function formatNearestGoal(goal: { name?: string | null; date?: string | 
   if (!name || !match) return '';
   if (`${match[1]}-${match[2]}-${match[3]}` < todayIso) return '';
   return `${name} · ${match[3]}.${match[2]}`;
+}
+
+/** The roster's "הבא": the workout's code (else its name) and when: today, tomorrow, else DD.MM. Null = nothing planned. */
+export function formatNextWorkout(next: { name?: string | null; code?: string | null; date?: string | null } | null | undefined, todayIso: string): { label: string; when: string } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec((next?.date ?? '').trim());
+  const label = (next?.code ?? '').trim() || (next?.name ?? '').trim();
+  if (!match || !label) return null;
+  const day = `${match[1]}-${match[2]}-${match[3]}`;
+  if (day < todayIso) return null;
+  const tomorrow = new Date(`${todayIso}T12:00:00Z`);
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  const when = day === todayIso ? t('Today') : day === tomorrow.toISOString().slice(0, 10) ? t('Tomorrow') : `${match[3]}.${match[2]}`;
+  return { label, when };
 }
 
 export type ReasonChip = { reason: string; label: string; extra: number };

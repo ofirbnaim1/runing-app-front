@@ -6,6 +6,7 @@ import type {
   CoachRosterAthlete,
   CoachRosterHistoryWeek,
   CoachRosterNextRace,
+  CoachRosterNextWorkout,
   CoachRosterWeekDay,
   WeeklyTargetUnit,
   UpdateAthleteHrZonesRequest,
@@ -190,7 +191,7 @@ export function describeGarminStatus(status: string | null | undefined): GarminB
 // ---------------------------------------------------------------------------------------------
 // Roster
 
-export type RosterView = 'all' | 'attention' | 'reconnect';
+export type RosterView = 'all' | 'attention' | 'paused';
 /**
  * `attention` = needs attention first (most urgent reason, then most reasons), the default order.
  * `adherence` = done of due, `compliance` = execution (on target).
@@ -275,6 +276,7 @@ export type TileStats = {
   targetUnit: WeeklyTargetUnit;
   weeklyTargetMinutes: number | null;
   nextRace: CoachRosterNextRace | null;
+  nextWorkout: CoachRosterNextWorkout | null;
 };
 
 function readTileStats(stats: CoachRosterAthlete | undefined): TileStats {
@@ -294,6 +296,7 @@ function readTileStats(stats: CoachRosterAthlete | undefined): TileStats {
     targetUnit: minutes ? 'minutes' : 'km',
     weeklyTargetMinutes: minutes ? numberOrNull(stats?.weeklyTargetMinutes) : null,
     nextRace: stats?.nextRace?.date ? stats.nextRace : null,
+    nextWorkout: stats?.nextWorkout?.date ? stats.nextWorkout : null,
   };
 }
 
@@ -375,7 +378,7 @@ export function filterRosterRows(
   return rows.filter((row) => {
     if (groupId && !row.groupIds.includes(groupId)) return false;
     if (view === 'attention' && row.flags.length === 0) return false;
-    if (view === 'reconnect' && row.garminStatus !== 'needs_reconnect') return false;
+    if (view === 'paused' && !row.tile.coachStatus) return false;
     if (query && !`${row.name} ${row.email} ${row.groupName}`.toLowerCase().includes(query)) return false;
     return true;
   });

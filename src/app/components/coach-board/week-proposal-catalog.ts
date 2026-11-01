@@ -1,5 +1,5 @@
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
-import { a, catalogCell, d, formMatrix, tokenNumber, withDefaults, type CatalogAnchor, type CatalogCell } from '../planning/workout-catalog.ts';
+import { a, catalogCell, d, formMatrix, n, tokenNumber, withDefaults, type CatalogAnchor, type CatalogCell } from '../planning/workout-catalog.ts';
 import { catalogForm, formsOfType } from '../planning/workout-catalog-forms.ts';
 import { SHARPENER_FORM_ID } from '../planning/workout-catalog-quality.ts';
 import { normalizeWorkoutType, type OfferedWorkoutType } from '../planning/workout-code.ts';
@@ -115,11 +115,58 @@ export function longFinishCandidates(): LongFinishCandidate[] {
   return list;
 }
 
-/** The long runs with a faster finish as the proposal reads them (a Library workout with the same code stands in). */
-export function proposalLongFinishes(library: ReadonlyArray<{ templateId: string; code?: string | null; workoutType?: string | null }> = []): ProposalTemplate[] {
-  const byCode = new Map(library
+type LongEasyCandidate = CatalogCandidate & { km: number };
+let longEasies: LongEasyCandidate[] | null = null;
+
+/**
+ * The plain long run ("Easy long run by distance", no Strides) per whole km: the long run is a key session of the
+ * week and is always proposed as a Library workout with its tag, code and paces, never as one of the easy runs
+ * (coach decision 2026-10-31). It stands in when the faster finish does not apply (a lighter week, the taper, the
+ * race week) or no finish form fits.
+ */
+export function longEasyCandidates(): LongEasyCandidate[] {
+  if (longEasies) return longEasies;
+  const form = catalogForm('lng-dist');
+  const list: LongEasyCandidate[] = [];
+  if (form) {
+    for (let km = LONG_FINISH_KM.min; km <= LONG_FINISH_KM.max; km += 1) {
+      const cell = catalogCell(form, { distance: d(km * 1000), strides: n(0) });
+      if (cell.cap) continue;
+      list.push({ templateId: `${CATALOG_PICK_PREFIX}${cell.key}`, name: cell.code, code: cell.code, workoutType: 'long', steps: cell.steps, km });
+    }
+  }
+  longEasies = list;
+  return list;
+}
+
+/** Every catalog form the proposal can pick: what a catalog templateId resolves to. */
+export function allCatalogCandidates(): CatalogCandidate[] {
+  return [...catalogCandidates(), ...sharpenerCandidates(), ...runwalkCandidates(), ...longFinishCandidates(), ...longEasyCandidates()];
+}
+
+/** The plain long runs as the proposal reads them (a Library workout with the same code stands in). */
+export function proposalLongEasies(library: ReadonlyArray<{ templateId: string; code?: string | null; workoutType?: string | null }> = []): ProposalTemplate[] {
+  const byCode = libraryLongByCode(library);
+  return longEasyCandidates().map((item) => ({
+    templateId: byCode.get(item.code.trim()) ?? item.templateId,
+    name: item.name,
+    code: item.code,
+    workoutType: 'long',
+    km: item.km,
+    mainVolume: item.km * 1000,
+    longEasy: true,
+  }));
+}
+
+function libraryLongByCode(library: ReadonlyArray<{ templateId: string; code?: string | null; workoutType?: string | null }>): Map<string, string> {
+  return new Map(library
     .filter((item) => normalizeWorkoutType(item.workoutType ?? '') === 'long' && (item.code ?? '').trim())
     .map((item) => [item.code!.trim(), item.templateId]));
+}
+
+/** The long runs with a faster finish as the proposal reads them (a Library workout with the same code stands in). */
+export function proposalLongFinishes(library: ReadonlyArray<{ templateId: string; code?: string | null; workoutType?: string | null }> = []): ProposalTemplate[] {
+  const byCode = libraryLongByCode(library);
   return longFinishCandidates().map((item) => ({
     templateId: byCode.get(item.code.trim()) ?? item.templateId,
     name: item.name,
@@ -196,13 +243,13 @@ export function proposalPool(
   const ladder = runwalkCandidates();
   const steps = new Map(ladder.map((item) => [item.templateId, item.runwalkStep]));
   const pool = withSharpeners(withCatalog(own, toProposalTemplates(catalogCandidates(), pace)), toProposalTemplates(race, pace), anchors);
-  return [...withRunwalk(pool, toProposalTemplates(ladder, pace), steps), ...proposalLongFinishes(library)];
+  return [...withRunwalk(pool, toProposalTemplates(ladder, pace), steps), ...proposalLongFinishes(library), ...proposalLongEasies(library)];
 }
 
-/** The steps of a proposed quality workout: a Library one, or a catalog / sharpener / run-walk / long-finish form. */
+/** The steps of a proposed quality workout: a Library one, or a catalog / sharpener / run-walk / long-run form. */
 export function proposalWorkoutSteps(library: ReadonlyArray<{ templateId: string; steps?: WorkoutStep[] | null }>, templateId: string | null | undefined): WorkoutStep[] {
   if (!templateId) return [];
   const saved = library.find((template) => template.templateId === templateId);
   if (saved) return saved.steps ?? [];
-  return [...catalogCandidates(), ...sharpenerCandidates(), ...runwalkCandidates(), ...longFinishCandidates()].find((item) => item.templateId === templateId)?.steps ?? [];
+  return allCatalogCandidates().find((item) => item.templateId === templateId)?.steps ?? [];
 }

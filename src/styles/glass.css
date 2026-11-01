@@ -1068,6 +1068,12 @@ body::after {
 
   .g-table tr:last-child td { border-bottom: 0; }
 
+  /* The coach's athletes table on the computer: one scale, name 16 / cells 15 / headers and notes 13. */
+  .g-roster-table td { font-size: 15px; }
+  .g-roster-table th { font-size: 13px; letter-spacing: 0.04em; text-transform: none; }
+  .g-roster-table td .g-small, .g-roster-table td .t-caption { font-size: 13px; }
+  .g-roster-table .g-roster-name { font-size: 16px; font-weight: 600; }
+
   /* Wrap wide tables so they scroll inside their card instead of the page. */
   .g-table-scroll {
     width: 100%;
@@ -1818,6 +1824,13 @@ input[type='date'] {
     background: rgba(255, 255, 255, 0.25);
     opacity: 1;
     cursor: grab;
+  }
+
+  /* The phone sheet's own ✕ (closeButton): level with the title, under the handle, never over the pager. */
+  .g-sheet-close {
+    position: absolute;
+    top: 22px;
+    inset-inline-end: 10px;
   }
 
   .g-sheet-body {
@@ -2748,18 +2761,22 @@ input[type='date'] {
   @keyframes g-step-rise { 0% { transform: scaleY(0); opacity: 0.2; } 60% { transform: scaleY(1.08); opacity: 1; } 80% { transform: scaleY(0.97); } 100% { transform: scaleY(1); } }
   @keyframes g-wave-breathe { 0%, 100% { height: 3px; background: rgba(255, 255, 255, 0.12); } 50% { height: 10px; background: rgba(147, 164, 255, 0.36); } }
 
-  /* Home: nearest goal, a horizon line from today (start side) to the race flag (end side). */
+  /* Home: nearest goal, a horizon line from the day it was set (start side) to the race flag (end side). */
   .g-goal-card { display: flex; flex-direction: column; padding: 14px 16px 12px; }
   .g-goal-name { display: flex; min-width: 0; align-items: center; gap: 6px; margin: 0; color: var(--g-text); font-size: 15px; font-weight: 600; }
   .g-goal-name > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .g-goal-when { flex-shrink: 0; color: var(--g-t-race); font-size: 13px; white-space: nowrap; }
-  .g-horizon { position: relative; height: 22px; }
-  .g-horizon-rail { position: absolute; inset-inline: 5px 10px; top: 50%; height: 1.5px; margin-top: -0.75px; border-radius: 2px; background: linear-gradient(270deg, rgba(174, 185, 255, 0.75), rgba(245, 213, 138, 0.9)); }
-  [dir='ltr'] .g-horizon-rail { background: linear-gradient(90deg, rgba(174, 185, 255, 0.75), rgba(245, 213, 138, 0.9)); }
-  .g-horizon-tick { position: absolute; top: 50%; width: 1px; height: 7px; margin-top: -3.5px; background: rgba(255, 255, 255, 0.3); }
-  .g-horizon-me { position: absolute; top: 50%; inset-inline-start: 0; width: 11px; height: 11px; margin-top: -5.5px; border-radius: 50%; background: #f7cbff; box-shadow: 0 0 0 4px rgba(227, 160, 255, 0.18), 0 0 14px rgba(227, 160, 255, 0.8); }
+  /* The line runs from the day the goal was set (start side) to the flag; --p is today, --t each tick. */
+  .g-horizon { position: relative; height: 22px; --rail-s: 5px; --rail-e: 10px; }
+  .g-horizon-rail, .g-horizon-done { position: absolute; inset-inline: var(--rail-s) var(--rail-e); top: 50%; height: 1.5px; margin-top: -0.75px; border-radius: 2px; }
+  .g-horizon-rail { background: rgba(255, 255, 255, 0.13); }
+  .g-horizon-done { height: 2px; margin-top: -1px; background: linear-gradient(270deg, rgba(174, 185, 255, 0.85), rgba(245, 213, 138, 0.95)); clip-path: inset(0 0 0 calc((1 - var(--p)) * 100%)); }
+  [dir='ltr'] .g-horizon-done { background: linear-gradient(90deg, rgba(174, 185, 255, 0.85), rgba(245, 213, 138, 0.95)); clip-path: inset(0 calc((1 - var(--p)) * 100%) 0 0); }
+  .g-horizon-tick { position: absolute; top: 50%; width: 1px; height: 7px; margin-top: -3.5px; background: rgba(255, 255, 255, 0.2); inset-inline-start: calc(var(--rail-s) + (100% - var(--rail-s) - var(--rail-e)) * var(--t)); }
+  .g-horizon-tick[data-passed='true'] { background: rgba(255, 255, 255, 0.55); }
+  .g-horizon-me { position: absolute; top: 50%; inset-inline-start: calc(var(--rail-s) + (100% - var(--rail-s) - var(--rail-e)) * var(--p) - 5.5px); width: 11px; height: 11px; margin-top: -5.5px; border-radius: 50%; background: #f7cbff; box-shadow: 0 0 0 4px rgba(227, 160, 255, 0.18), 0 0 14px rgba(227, 160, 255, 0.8); }
   .g-horizon-flag { position: absolute; top: 50%; inset-inline-end: -2px; display: flex; color: var(--g-t-race); transform: translateY(-64%); }
-  .g-horizon[data-today='true'] .g-horizon-rail { background: rgba(245, 213, 138, 0.85); }
+  .g-horizon[data-today='true'] .g-horizon-done { clip-path: none; background: rgba(245, 213, 138, 0.85); }
   .g-horizon[data-today='true'] .g-horizon-me { inset-inline-start: auto; inset-inline-end: 16px; background: var(--g-t-race); box-shadow: 0 0 0 4px rgba(245, 213, 138, 0.2), 0 0 16px rgba(245, 213, 138, 0.9); }
   .g-goal-facts { margin: 0; color: var(--g-text-2); font-size: 12.5px; }
 
@@ -3317,6 +3334,10 @@ input[type='date'] {
   .g-pr-roster li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--g-hair); }
   .g-pr-roster li:last-child { border-bottom: 0; }
   .g-pr-roster li.is-off { opacity: 0.55; }
+  .g-pr-roster li.is-selected { background: rgba(227, 160, 255, 0.08); }
+  .g-pr-athlete { display: flex; flex: 1 1 auto; min-width: 0; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+  .g-pr-athlete:hover b { color: var(--g-accent); }
+  .g-pr-edited { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; color: var(--g-accent); }
   .g-pr-roster label { display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer; flex-wrap: wrap; }
   .g-pr-status { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; white-space: nowrap; }
   .g-pr-status.is-ready { color: var(--g-good); }
@@ -3536,6 +3557,11 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-peek-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: var(--g-r-md); border: 1px solid rgba(245, 199, 107, 0.3); background: rgba(245, 199, 107, 0.06); color: var(--g-text); }
 .g-peek-trend { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--g-r-md); border: 1px solid var(--g-hair); background: rgba(255, 255, 255, 0.03); }
 .g-peek-bars { display: flex; height: 48px; align-items: flex-end; gap: 10px; }
+/* Planned-vs-done week (athlete page + peek): a tappable bar pair, the picked one framed. */
+.g-pvd-week { padding: 0 1px; border: 0; border-radius: 6px 6px 2px 2px; background: transparent; cursor: pointer; transition: background-color 120ms ease; }
+.g-pvd-week:hover, .g-pvd-week.is-selected { background: rgba(255, 255, 255, 0.06); }
+.g-pvd-week.is-selected { box-shadow: inset 0 -2px 0 var(--g-accent); }
+.g-pvd-week:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 1px; }
 .g-peek-bar { display: flex; height: 100%; flex: 1; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
 .g-peek-bar-value { font-size: 0.6875rem; color: var(--g-text-2); line-height: 1; }
 .g-peek-bar-fill { width: 100%; max-width: 28px; border-radius: 6px 6px 2px 2px; background: rgba(203, 196, 216, 0.28); }
@@ -3680,4 +3706,13 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
   /* RTL: the first chapter is on the right, the last on the left; their tips open inward. */
   .g-ss-ch.is-first [data-tip]:hover::after, .g-ss-ch.is-first [data-tip]:focus::after { left: auto; right: 0; transform: none; }
   .g-ss-ch.is-last [data-tip]:hover::after, .g-ss-ch.is-last [data-tip]:focus::after { left: 0; transform: none; }
+}
+
+/* Athletes roster on the computer (2026-11-01): the trend bars and the unpaid dot on the avatar. */
+.g-roster-trend { display: inline-flex; height: 26px; align-items: flex-end; gap: 3px; }
+.g-roster-trend-bar { width: 7px; border-radius: 3px 3px 1px 1px; background: rgba(203, 196, 216, 0.28); }
+.g-roster-trend-bar.is-current { background: var(--g-accent); }
+.g-unpaid-badge {
+  position: absolute; inset-block-start: -2px; inset-inline-end: -2px; width: 10px; height: 10px; border-radius: 999px;
+  background: var(--g-missed, #e5484d); box-shadow: 0 0 0 2px #17151d;
 }

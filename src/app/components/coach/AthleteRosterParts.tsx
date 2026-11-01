@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { LONG_PRESS_MS, describePaymentDot, formatWeekKm, pickReasonChip, reasonChipText } from '../../utils/athletesScreen.ts';
+import { getAttentionLink, getAttentionReasonInfo, sortReasonsByUrgency } from '../../utils/needsAttention';
 import type { WeekStripDay } from '../../utils/weekStrip.ts';
 
 const DOT_COLOR: Record<string, string> = {
@@ -48,6 +49,51 @@ export function ReasonChipBadge({ flags, className }: { flags: ReadonlyArray<str
   const chip = pickReasonChip(flags);
   if (!chip) return null;
   return <AttentionReasonBadge reason={chip.reason} label={reasonChipText(chip)} className={className} />;
+}
+
+/**
+ * The reason chip as a way in: one reason opens what needs handling (the run to review, the board to resend, the
+ * health declaration); "+N" opens a short list of every reason, each to its own place. `backState` brings the coach
+ * back to where the chip was (the row, or the same athlete's peek).
+ */
+export function ReasonChipLink({ flags, athleteId, backState, className }: { flags: ReadonlyArray<string>; athleteId: string; backState?: Record<string, unknown>; className?: string }) {
+  const chip = pickReasonChip(flags);
+  if (!chip) return null;
+  const linkFor = (reason: string) => {
+    const link = getAttentionLink(reason, athleteId);
+    return { ...link, state: { ...(link.state ?? {}), ...(backState ?? {}) } };
+  };
+  const badge = <AttentionReasonBadge reason={chip.reason} label={reasonChipText(chip)} className={className} />;
+  if (chip.extra === 0) {
+    const link = linkFor(chip.reason);
+    return (
+      <Link to={link.to} state={link.state} className="g-reason-link inline-flex max-w-full no-underline" aria-label={`${chip.label} · ${link.label}`} data-testid="reason-chip-link">
+        {badge}
+      </Link>
+    );
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="g-reason-link inline-flex max-w-full" aria-label={t('{count} reasons to handle', { count: chip.extra + 1 })} data-testid="reason-chip-link">
+          {badge}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" sideOffset={6} className="z-[60] min-w-56">
+        {sortReasonsByUrgency(flags).map((reason) => {
+          const link = linkFor(reason);
+          return (
+            <DropdownMenuItem key={reason} asChild className="min-h-11 cursor-pointer">
+              <Link to={link.to} state={link.state} className="flex min-w-0 items-center justify-between gap-3 no-underline">
+                <AttentionReasonBadge reason={reason} label={getAttentionReasonInfo(reason).label} />
+                <span className="g-small g-sub whitespace-nowrap">{link.label}</span>
+              </Link>
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 export type AthleteMenuAction = {

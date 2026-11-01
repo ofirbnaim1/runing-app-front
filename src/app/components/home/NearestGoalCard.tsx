@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Flag } from 'lucide-react';
 import { Link } from 'react-router';
 import { fetchMyGoals, type GoalItemDto } from '../../api/goals';
@@ -9,19 +9,16 @@ import {
   goalPriorityHint,
   goalPriorityTone,
   normalizeGoalPriority,
+  goalSpanDays,
   pickNearestGoal,
 } from '../../utils/goalsTimeline.ts';
 import { CardChevron, GlassCard, ToneBadge } from '../glass';
 import { cn } from '../ui/utils';
 
-/** Where the ticks of the horizon sit, as a share of the line between today's dot and the flag. */
-function tickPositions(count: number): number[] {
-  return Array.from({ length: count }, (_, index) => 4 + ((index + 1) / (count + 1)) * 88);
-}
-
 /**
- * Home: the nearest goal still ahead as a horizon line, from today (start side) to the race flag (end
- * side), one tick per week left (per day in the last three weeks). Under it the facts: date · distance ·
+ * Home: the nearest goal still ahead as a horizon line, from the day it was set (start side) to the race
+ * flag (end side). The weekly ticks stay put and today's dot moves toward the flag; the last week is a
+ * fixed zone by the flag with a tick per day. Under it the facts: date · distance ·
  * target. The whole card opens the goals. Only one goal, even when there are several; nothing at all
  * while loading, without goals, or when goals are unavailable.
  */
@@ -38,7 +35,7 @@ export function NearestGoalCard({ className }: { className?: string }) {
 
   if (!goal) return null;
   const priority = normalizeGoalPriority(goal.priority);
-  const horizon = goalHorizon(goal.daysUntil);
+  const horizon = goalHorizon(goal.daysUntil, goalSpanDays(goal));
   const facts = describeGoalFacts(goal);
 
   return (
@@ -57,10 +54,23 @@ export function NearestGoalCard({ className }: { className?: string }) {
             <CardChevron />
           </span>
         </div>
-        <div className="g-horizon" data-today={horizon.today ? 'true' : undefined} aria-hidden="true">
+        <div
+          className="g-horizon"
+          data-today={horizon.today ? 'true' : undefined}
+          data-days={horizon.days ? 'true' : undefined}
+          style={{ '--p': horizon.progress.toFixed(4) } as CSSProperties}
+          aria-hidden="true"
+          data-testid="home-nearest-goal-line"
+        >
           <span className="g-horizon-rail" />
-          {tickPositions(horizon.ticks).map((position) => (
-            <i key={position} className="g-horizon-tick" style={{ insetInlineStart: `${position.toFixed(2)}%` }} />
+          <span className="g-horizon-done" />
+          {horizon.ticks.map((tick) => (
+            <i
+              key={tick.at}
+              className="g-horizon-tick"
+              data-passed={tick.passed ? 'true' : undefined}
+              style={{ '--t': tick.at.toFixed(4) } as CSSProperties}
+            />
           ))}
           <span className="g-horizon-me" />
           <span className="g-horizon-flag"><Flag className="h-[17px] w-[17px]" /></span>

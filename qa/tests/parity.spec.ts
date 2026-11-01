@@ -40,6 +40,15 @@ const SAME_CAPABILITY: { screen: RegExp; action: RegExp; where: string }[] = [
 type Step = (page: Page) => Promise<unknown>;
 const tap = (selector: string): Step => (page) => page.locator(selector).first().click({ timeout: 3000 });
 const rightClick = (selector: string): Step => (page) => page.locator(selector).first().click({ button: 'right', timeout: 3000 });
+const longPressTile = (key: string): Step => async (page) => {
+  const tile = page.locator('.g-athlete-tile', { hasText: athlete(key).name }).first();
+  const box = await tile.boundingBox({ timeout: 3000 });
+  if (!box) throw new Error('no tile');
+  const at = { pointerType: 'touch', isPrimary: true, button: 0, clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
+  await tile.dispatchEvent('pointerdown', at);
+  await page.waitForTimeout(800);
+  await tile.dispatchEvent('pointerup', at);
+};
 const PLANNED_CHIP = '[aria-haspopup="menu"]:has([data-testid="board-chip-code"]):has-text("מתוכנן")';
 const DRILLS: Record<string, { phone?: Step[]; desktop?: Step[] }[]> = {
   'coach-athletes': [
@@ -50,9 +59,8 @@ const DRILLS: Record<string, { phone?: Step[]; desktop?: Step[] }[]> = {
       phone: [(page) => page.locator('.g-athlete-tile', { hasText: athlete('maya').name }).first().click({ timeout: 3000 })],
       desktop: [(page) => page.locator('tr', { hasText: athlete('maya').name }).first().locator('[aria-haspopup="menu"]').first().click({ timeout: 3000 })],
     },
-    { phone: [tap('[data-testid="athletes-more"]')] },
-    // Payments is a tab on the computer and sits in the phone's ⋯ menu.
-    { phone: [tap('[data-testid="athletes-more"]'), (page) => page.getByRole('menuitem', { name: 'תשלומים' }).click({ timeout: 3000 })] },
+    // Payments is a tab on both (2026-11-01: the phone's header ⋯ is gone).
+    { phone: [(page) => page.getByRole('radio', { name: 'תשלומים' }).click({ timeout: 3000 })], desktop: [(page) => page.getByRole('radio', { name: 'תשלומים' }).click({ timeout: 3000 })] },
   ],
   'coach-assignments': [
     // A planned workout on both (a done one is locked, so its menu is shorter).
@@ -235,7 +243,8 @@ const FIXED: { gap: string; who: string; path: string; phone?: Reach; desktop?: 
   },
   {
     gap: 'P17 select all athletes shown', who: 'coach', path: '/planning/athletes',
-    phone: { steps: [tap('[data-testid="athletes-more"]')], sees: (p) => p.getByRole('menuitem', { name: 'בחירת כל הספורטאים המוצגים' }) },
+    // A long press starts selecting; the selection bar offers "select all shown" (the header ⋯ is gone).
+    phone: { steps: [longPressTile('noa')], sees: (p) => p.getByTestId('athletes-select-all') },
   },
   {
     gap: 'P23 health declarations refresh', who: 'coach', path: '/planning/health-declarations',

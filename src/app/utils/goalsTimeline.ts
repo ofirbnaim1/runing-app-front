@@ -82,22 +82,58 @@ export function goalTargetPace(item: GoalItemDto): string | null {
   return formatPace(seconds / km);
 }
 
+export type GoalHorizonTick = {
+  /** Share of the line from its start to the flag. */
+  at: number;
+  passed: boolean;
+};
+
 export type GoalHorizon = {
   /** "11 weeks to the race", "12 days to the race", "Race day. Good luck!" */
   text: string;
-  /** One tick per week (or per day in the last three weeks) still ahead, capped so the line stays calm. */
-  ticks: number;
+  /** Where today's dot sits on the line, 0 (its start) to 1 (the flag). */
+  progress: number;
+  ticks: GoalHorizonTick[];
+  /** The last ten days: the line starts over with a tick per day. */
+  days: boolean;
   today: boolean;
 };
 
-const HORIZON_MAX_TICKS = 26;
+/** From ten days out the line starts over: ten days, a tick per day, the flag is the tenth. */
+export const HORIZON_FINAL_DAYS = 10;
+/** Over half a year of weeks, a tick every two weeks keeps the line calm. */
+const HORIZON_MAX_WEEK_TICKS = 26;
 
-/** The Home goal card's horizon line: days up to three weeks, then whole weeks, like the countdown. */
-export function goalHorizon(daysUntil: number): GoalHorizon {
-  if (daysUntil <= 0) return { text: t('Race day. Good luck!'), ticks: 0, today: true };
-  if (daysUntil <= 21) {
-    return { text: tn(daysUntil, 'One day to the race', '{count} days to the race'), ticks: Math.min(HORIZON_MAX_TICKS, daysUntil), today: false };
+/** Days from the day the goal was set to the goal day; a goal without its set day starts today. */
+export function goalSpanDays(goal: Pick<GoalItemDto, 'date' | 'daysUntil' | 'startDate'>): number {
+  const start = Date.parse(`${goal.startDate ?? ''}T00:00:00Z`);
+  const end = Date.parse(`${goal.date}T00:00:00Z`);
+  const span = Number.isFinite(start) && Number.isFinite(end) ? Math.round((end - start) / 86_400_000) : goal.daysUntil;
+  return Math.max(goal.daysUntil, span, 0);
+}
+
+/**
+ * The Home goal card's horizon line (owner, 2026-11-01). Over ten days out it runs from the day the goal was
+ * set to the flag with a tick per week, counted back from the race, so a tick is passed exactly when the week
+ * count drops; today's dot moves along the fixed ticks. From ten days out the line starts over: ten days, a
+ * tick per day, the dot back at the start and one tick on each day until the flag. The text is the countdown:
+ * days up to three weeks, then whole weeks.
+ */
+export function goalHorizon(daysUntil: number, totalDays: number): GoalHorizon {
+  const days = daysUntil <= HORIZON_FINAL_DAYS;
+  const total = days ? HORIZON_FINAL_DAYS : Math.max(totalDays, daysUntil, 1);
+  const elapsed = Math.max(0, total - Math.max(daysUntil, 0));
+  const ticks: number[] = [];
+  if (days) {
+    for (let day = 1; day < total; day += 1) ticks.push(day / total);
+  } else {
+    const step = Math.ceil(total / 7) > HORIZON_MAX_WEEK_TICKS ? 14 : 7;
+    for (let day = total - step; day >= 3; day -= step) ticks.unshift(day / total);
   }
+  const progress = Math.min(1, elapsed / total);
+  const horizon = { progress, days, ticks: ticks.map((at) => ({ at, passed: at <= progress + 1e-9 })) };
+  if (daysUntil <= 0) return { text: t('Race day. Good luck!'), ...horizon, progress: 1, today: true };
+  if (daysUntil <= 21) return { text: tn(daysUntil, 'One day to the race', '{count} days to the race'), ...horizon, today: false };
   const weeks = Math.floor(daysUntil / 7);
-  return { text: tn(weeks, 'One week to the race', '{count} weeks to the race'), ticks: Math.min(HORIZON_MAX_TICKS, weeks), today: false };
+  return { text: tn(weeks, 'One week to the race', '{count} weeks to the race'), ...horizon, today: false };
 }

@@ -1058,7 +1058,12 @@ export function CoachBoard({
       notify={notifyFlow}
       onClose={() => {
         const card = assignPreset?.from === 'card' ? assignPreset.replace || assignPreset.duplicate : '';
-        if (card) navigate(`/planning/assignments?week=${openedWeek}&${OPEN_WORKOUT_PARAM}=${encodeURIComponent(card)}`);
+        // Opened from a page that said where it was (an athlete's peek, the athlete page): one step back, to exactly
+        // there. The history entry keeps that page's own back target; a reload of the flow falls back to the path.
+        if (assignPreset?.back) {
+          const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+          if (idx > 0) navigate(-1); else navigate(assignPreset.back, { replace: true });
+        } else if (card) navigate(`/planning/assignments?week=${openedWeek}&${OPEN_WORKOUT_PARAM}=${encodeURIComponent(card)}`);
         else if (assignPreset?.from === 'athletes') navigate('/planning/athletes');
         else navigate(assignPreset?.from === 'library' ? LIBRARY_PATH : `/planning/assignments?week=${weekStart}`);
       }}
@@ -1651,10 +1656,7 @@ export function CoachBoard({
         open={planReadyOpen}
         onOpenChange={setPlanReadyOpen}
         weekStart={weekStart}
-        athletes={athletes}
-        assignments={assignments}
         notify={notifyFlow}
-        targetKmOf={(athleteId) => autofill.results.get(athleteId)?.targetKm}
       />
       {cellMenu ? (
         <DropdownMenu open onOpenChange={(open) => { if (!open) setCellMenu(null); }}>

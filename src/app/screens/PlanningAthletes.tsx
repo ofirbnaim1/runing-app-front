@@ -3,19 +3,18 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import axios from 'axios';
 import { t, tk, tn } from '../i18n/i18n.ts';
 import { FixedLayer } from '../components/shell/FixedLayer';
-import { ArrowDown, ArrowDownUp, ArrowUp, CalendarPlus, Check, HeartPulse, LayoutGrid, List, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, SquareCheck, UserRound, Users, Wallet, X } from 'lucide-react';
+import { ArrowDown, ArrowDownUp, ArrowUp, CalendarPlus, LayoutGrid, List, Plus, Search, SlidersHorizontal, SquareCheck, UserRound, Users, X } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { HealthDeclarationChip } from '../components/health/HealthDeclarationChip';
-import { COACH_HEALTH_DECLARATIONS_PATH } from '../utils/healthDeclaration.ts';
 import { fetchHealthDeclarationStatuses, type HealthDeclarationStatus } from '../api/health-declaration';
 import { ProfileImageCropper } from '../components/me/ProfileImageCropper';
 import type { CroppedProfileImage } from '../components/me/ProfileImageCropper';
 import { validatePickedImage } from '../utils/profileImage';
 import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../components/profile/AthleteProfileEditorSections';
-import { AthleteActionsMenu, PaymentDotMark, ReasonChipBadge, type AthleteMenuAction } from '../components/coach/AthleteRosterParts';
+import { AthleteActionsMenu, PaymentDotMark, ReasonChipLink, type AthleteMenuAction } from '../components/coach/AthleteRosterParts';
 import { NewAthleteSheet, type CreatedAthleteSummary, type NewAthleteStep } from '../components/coach/NewAthleteSheet';
 import { GenderField } from '../components/me/GenderField';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
@@ -23,9 +22,9 @@ import { AthleteForecastSheet } from '../components/coach/race-forecast/AthleteF
 import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
 import { formatDuration } from '../components/coach-board/race-plan.ts';
 import { WeekProposalRow } from '../components/coach-board/WeekProposalCard';
-import { AthletePeek, AthleteStatusNotes, AthleteStatusSheet, AthleteTilesSkeleton, AthleteTilesView, type AthletesMobileView, type TileItem } from '../components/coach/AthletesMobile';
+import { AthletePeek, AthleteStatusNotes, AthleteStatusSheet, AthleteTilesSkeleton, AthleteTilesView, AvatarWithBadge, TileRing, type AthletesMobileView, type TileItem } from '../components/coach/AthletesMobile';
 import { sendGarminReminder } from '../components/coach/garminReminder';
-import { buildRing, groupTiles, type RingState } from '../utils/athleteTiles.ts';
+import { buildRing, buildTrend, groupTiles, type RingState } from '../utils/athleteTiles.ts';
 import { PlanningGroupsPanel } from './PlanningGroups';
 import { PlanningPaymentsPanel } from './PlanningPayments';
 import { GLOSSARY } from '../copy/glossary';
@@ -35,6 +34,7 @@ import {
   DEFAULT_ROSTER_COLUMNS,
   ROSTER_COLUMNS_STORAGE_KEY,
   formatNearestGoal,
+  formatNextWorkout,
   formatWeekKm,
   parseRosterColumns,
   paymentStatusByAthlete,
@@ -60,7 +60,6 @@ import type { Athlete, AthleteGroup, AthletePersonalBests, CoachRosterGroup, Coa
 import { getPlanningSession } from '../planning-session';
 import { buildApiUrl, toApiError } from '../api/client';
 import {
-  GlassAvatar,
   GlassCard,
   GlassEmptyState,
   GlassLoadingState,
@@ -70,11 +69,11 @@ import {
   ToneBadge,
 } from '../components/glass';
 import type { Gender } from '../api/contracts';
-import { ShellTopbarActions, useIsDesktopShell } from '../components/shell/ShellSlots';
+import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import { PLAN_SCORE_TEXT_CLASS, PlanScoresInline } from '../components/PlanScores';
 import { isAthleteGarminLinked } from '../utils/athleteDelete';
 import { buildPlanScores, type PlanScores } from '../utils/planScores';
-import { getAttentionLink, getMostUrgentReason } from '../utils/needsAttention';
+import { getConversationLink } from '../utils/needsAttention';
 import { buildWeekStrip } from '../utils/weekStrip';
 import {
   describeAddToGroupPreview,
@@ -286,7 +285,11 @@ type RosterState =
   | { status: 'unavailable' }
   | { status: 'error'; message: string };
 
-const rosterBack = () => ({ to: '/planning/athletes', label: t('Athletes') });
+// Back to this screen as it was left: the same tab, filters and (when one was open) the same athlete's peek.
+const rosterBack = (search = '') => ({ to: search ? `/planning/athletes?${search}` : '/planning/athletes', label: t('Athletes') });
+
+/** The open peek lives in the link (`?peek=<athleteId>`), so a page opened from it comes back to it. */
+const PEEK_PARAM = 'peek';
 
 function athleteViewPath(athleteId: string) {
   return `/planning/athlete-view?athleteId=${encodeURIComponent(athleteId)}`;
@@ -348,20 +351,51 @@ function RosterGarmin({ row }: { row: RosterRow }) {
   return badge ? <ToneBadge tone={badge.tone}>{badge.label}</ToneBadge> : <span className="g-muted">—</span>;
 }
 
-// B5: what the coach already handled stays visible, muted, with a check and the word.
-function RosterHandled({ row }: { row: RosterRow }) {
-  if (row.handledReasons.length === 0) return null;
+// B6: the week's days as shapes (done, partial, missed, planned, unplanned run, rest).
+function RosterWeekStrip({ row, todayIso }: { row: RosterRow; todayIso: string }) {
+  return <WeekStrip days={buildWeekStrip(row.weekDays, todayIso)} name={row.name} />;
+}
+
+// "השבוע": the phone's ring (done of the target, the tick where it should be by now) beside the amount and the 7 days.
+function RosterWeekCell({ row, ring, todayIso }: { row: RosterRow; ring: RingState | undefined; todayIso: string }) {
+  if (!row.hasStats || !ring) return <RosterWeek row={row} />;
   return (
-    <span className="g-small g-muted inline-flex min-w-0 items-center gap-1" data-handled="">
-      <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span className="break-words">{t('Handled: {reasons}', { reasons: row.handledReasons.map(describeAttentionReason).join(' · ') })}</span>
+    <div className="flex min-w-0 items-center gap-2.5" data-testid="roster-week-cell">
+      <TileRing ring={ring} size={40}><span aria-hidden="true" /></TileRing>
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="g-small g-num whitespace-nowrap text-g-text" dir="auto">
+          {ring.valueText} <span className="g-sub">{ring.target !== null ? ring.targetText : `${ring.unit === 'minutes' ? t('min') : t('km')} · ${t('no goal')}`}</span>
+        </span>
+        <RosterWeekStrip row={row} todayIso={todayIso} />
+      </div>
+    </div>
+  );
+}
+
+// "מגמה": the 4 weeks before and this week to date, the peek's bars at table size.
+function RosterTrend({ row, weekStart }: { row: RosterRow; weekStart: string }) {
+  if (!row.hasStats) return <span className="g-muted">—</span>;
+  const trend = buildTrend(row, weekStart);
+  const max = Math.max(1, ...trend.bars.map((bar) => bar.value));
+  return (
+    <span className="g-roster-trend" role="img" aria-label={trend.text} title={trend.text} data-testid="roster-trend">
+      {trend.bars.map((bar) => (
+        <span key={bar.weekStart} className={`g-roster-trend-bar${bar.current ? ' is-current' : ''}`} style={{ height: `${Math.max(8, (bar.value / max) * 100)}%` }} />
+      ))}
     </span>
   );
 }
 
-// B6: the week's days as shapes (done, partial, missed, planned, unplanned run, rest).
-function RosterWeekStrip({ row, todayIso }: { row: RosterRow; todayIso: string }) {
-  return <WeekStrip days={buildWeekStrip(row.weekDays, todayIso)} name={row.name} />;
+// "הבא": the next workout still to run, or a gray "לא מתוכנן".
+function RosterNext({ row, todayIso }: { row: RosterRow; todayIso: string }) {
+  const next = formatNextWorkout(row.tile.nextWorkout, todayIso);
+  if (!next) return <span className="g-muted whitespace-nowrap" data-testid="roster-next">{t('Unplanned')}</span>;
+  return (
+    <span className="flex min-w-0 flex-col" data-testid="roster-next">
+      <span className="g-small text-g-text whitespace-nowrap" dir="auto">{next.label}</span>
+      <span className="t-caption g-sub g-num whitespace-nowrap">{next.when}</span>
+    </span>
+  );
 }
 
 function normalizeAthlete(athlete: Athlete): Athlete {
@@ -450,17 +484,32 @@ export function PlanningAthletes() {
   });
   const [roster, setRoster] = useState<RosterState>({ status: 'loading' });
   const currentWeekStart = useMemo(() => getWeekStart(toLocalIsoDay()), []);
-  const [weekStart, setWeekStart] = useState(currentWeekStart);
+  // The filters live in the link (?view=…&q=…&week=…&group=…), so back from an athlete returns to the same list.
+  const weekParam = searchParams.get('week') ?? '';
+  const [weekStart, setWeekStart] = useState(() => (/^\d{4}-\d{2}-\d{2}$/.test(weekParam) && getWeekStart(weekParam) === weekParam ? weekParam : currentWeekStart));
   const isCurrentWeek = weekStart === currentWeekStart;
   const rosterRequest = useRef(0);
-  const [rosterSearch, setRosterSearch] = useState('');
-  const [rosterView, setRosterView] = useState<RosterView>('all');
+  const [rosterSearch, setRosterSearch] = useState(() => searchParams.get('q') ?? '');
+  const [rosterView, setRosterView] = useState<RosterView>(() => {
+    const view = searchParams.get('view');
+    return view === 'attention' || view === 'paused' ? view : 'all';
+  });
   // A tap on a group card opens the roster filtered to it: /planning/athletes?group=<id>.
   const groupParam = searchParams.get('group') ?? '';
   const [groupFilter, setGroupFilter] = useState(groupParam);
   useEffect(() => {
     if (groupParam) setGroupFilter(groupParam);
   }, [groupParam]);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const put = (key: string, value: string) => { if (value) params.set(key, value); else params.delete(key); };
+    put('view', rosterView === 'all' ? '' : rosterView);
+    put('q', rosterSearch.trim() ? rosterSearch : '');
+    put('week', weekStart === currentWeekStart ? '' : weekStart);
+    put('group', groupFilter);
+    if (params.toString() !== window.location.search.replace(/^\?/, '')) setSearchParams(params, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rosterView, rosterSearch, weekStart, groupFilter, currentWeekStart]);
   // Default order: needs attention first (most urgent reason, then most reasons), then by name.
   const [sortKey, setSortKey] = useState<RosterSortKey>(DEFAULT_ROSTER_SORT);
   const [sortDirection, setSortDirection] = useState<SortDirection>(defaultSortDirection(DEFAULT_ROSTER_SORT));
@@ -471,9 +520,13 @@ export function PlanningAthletes() {
   const [groupSaving, setGroupSaving] = useState(false);
   const [groupError, setGroupError] = useState('');
   // Phone: tiles (default) or list, remembered on this device; the peek and status sheets. The sort above is shared by both sides.
-  const isDesktop = useIsDesktopShell();
   const [mobileView, setMobileView] = useState<AthletesMobileView>(readStoredMobileView);
-  const [peekIndex, setPeekIndex] = useState<number | null>(null);
+  const peekId = searchParams.get(PEEK_PARAM)?.trim() || '';
+  const setPeekId = (athleteId: string | null) => {
+    const params = new URLSearchParams(window.location.search);
+    if (athleteId) params.set(PEEK_PARAM, athleteId); else params.delete(PEEK_PARAM);
+    setSearchParams(params, { replace: true });
+  };
   const [forecastFor, setForecastFor] = useState<{ athleteId: string; name: string } | null>(null);
   const [raceFromForecast, setRaceFromForecast] = useState<{ athleteId: string; distanceKm: number; goalTime: string } | null>(null);
   const [statusAthleteId, setStatusAthleteId] = useState<string | null>(null);
@@ -626,7 +679,16 @@ export function PlanningAthletes() {
     return [{ section: null, items: visibleRows.map(toItem) }];
   }, [athleteById, rings, sortKey, todayIso, visibleRows]);
   const tileItems = useMemo(() => tileGroups.flatMap((group) => group.items), [tileGroups]);
-  const peekItem = peekIndex !== null ? tileItems[peekIndex] ?? null : null;
+  const peekFound = peekId ? tileItems.findIndex((item) => item.row.athleteId === peekId) : -1;
+  const peekIndex = peekFound >= 0 ? peekFound : null;
+  const peekItem = peekIndex !== null ? tileItems[peekIndex] : null;
+  const peekCovered = Boolean(statusAthleteId || forecastFor || raceFromForecast || formOpen || deleteTarget);
+  // A peek link for an athlete who is gone (deleted, or not on this roster) closes instead of waiting.
+  const peekGone = Boolean(peekId) && roster.status === 'ready' && rosterRows.length > 0 && !rosterRows.some((row) => row.athleteId === peekId);
+  useEffect(() => {
+    if (peekGone && !deleteTarget) setPeekId(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [peekGone, deleteTarget]);
   const statusRow = statusAthleteId ? rosterRows.find((row) => row.athleteId === statusAthleteId) ?? null : null;
 
   const changeMobileView = (next: AthletesMobileView) => {
@@ -657,9 +719,9 @@ export function PlanningAthletes() {
   // comes back here.
   const openBulkSchedule = () => navigate(buildAssignFlowPath({ athleteIds: selectedList, from: 'athletes' }));
 
+  // From the peek (or a row's ⋯) the flow's close comes back one step: the same peek, or the list as it was.
   const openScheduleFor = (athleteId: string) => {
-    setPeekIndex(null);
-    navigate(buildAssignFlowPath({ athleteId, from: 'athletes' }));
+    navigate(buildAssignFlowPath({ athleteId, from: 'athletes', back: rosterBack(searchParams.toString()).to }));
   };
 
   const openAddToGroup = () => {
@@ -1115,23 +1177,18 @@ export function PlanningAthletes() {
     else setError(result.message);
   };
 
-  // The actions that used to be buttons on every row (edit, delete) now live in the row's ⋯ menu.
+  // The row's ⋯: the same actions as the phone peek (message, schedule, status, forecast), then edit and delete.
+  // The row itself opens the athlete page and the reason chip opens what needs handling.
   const rowMenuActions = (row: RosterRow): AthleteMenuAction[] => {
     const athlete = athleteById.get(row.athleteId);
-    const reason = getMostUrgentReason(row.flags);
-    const attention = getAttentionLink(reason, row.athleteId);
-    const backState = withBackNavigation({}, rosterBack());
+    const backState = withBackNavigation({}, rosterBack(searchParams.toString()));
     const actions: AthleteMenuAction[] = [
-      { key: 'open', label: t('Open'), to: athleteViewPath(row.athleteId), state: backState },
+      { key: 'message', label: t('Message'), to: getConversationLink(row.athleteId), state: backState },
+      { key: 'schedule', label: t('Schedule'), onSelect: () => openScheduleFor(row.athleteId) },
+      { key: 'status', label: t('Status'), onSelect: () => setStatusAthleteId(row.athleteId) },
+      { key: 'forecast', label: t('Forecast'), onSelect: () => setForecastFor({ athleteId: row.athleteId, name: row.name }) },
     ];
-    // A workout that never reached Garmin gets a direct way to resend it; no plan gets "Schedule".
-    if (reason && attention.label !== t('Open')) actions.push({ key: 'attention', label: attention.label, to: attention.to, state: backState });
-    // The same actions as the phone's athlete card (schedule, status, the Garmin reminder).
-    actions.push({ key: 'schedule', label: t('Schedule'), onSelect: () => openScheduleFor(row.athleteId) });
-    actions.push({ key: 'status', label: t('Status'), onSelect: () => setStatusAthleteId(row.athleteId) });
     if (row.garminStatus === 'not_connected') actions.push({ key: 'reminder', label: t('Send reminder'), onSelect: () => void remindToConnect(row) });
-    actions.push({ key: 'select', label: t('Select'), onSelect: () => setSelectedIds((current) => toggleSelected(current, row.athleteId, true)) });
-    actions.push({ key: 'forecast', label: t('Forecast'), onSelect: () => setForecastFor({ athleteId: row.athleteId, name: row.name }) });
     if (athlete) {
       actions.push({ key: 'edit', label: t('Edit'), onSelect: () => openEdit(athlete), separatorBefore: true });
       actions.push({ key: 'delete', label: t('Delete'), onSelect: () => setDeleteTarget(athlete), destructive: true });
@@ -1139,7 +1196,7 @@ export function PlanningAthletes() {
     return actions;
   };
 
-  const garminCount = rosterRows.filter((row) => row.garminStatus === 'needs_reconnect').length;
+  const pausedCount = rosterRows.filter((row) => Boolean(row.tile.coachStatus)).length;
   const selectionMode = selectedIds.size > 0;
   const show = (id: RosterColumnId) => columns.includes(id);
 
@@ -1172,10 +1229,12 @@ export function PlanningAthletes() {
     group: t('Group'),
     days: t('7 days'),
     week: isCurrentWeek ? t('This week') : t('Week'),
+    trend: t('Trend'),
+    next: t('Next'),
     goal: t('Nearest goal'),
     garmin: t('Garmin'),
     payment: t('Payment'),
-    reason: t('Reason'),
+    reason: t('Need attention'),
     vdot: t('VDOT'),
     adherence: t('Done'),
     compliance: t('On target'),
@@ -1190,8 +1249,9 @@ export function PlanningAthletes() {
   const renderCell = (id: RosterColumnId, row: RosterRow, athlete: Athlete | undefined) => {
     switch (id) {
       case 'group': return <td key={id} className="g-sub whitespace-nowrap">{row.groupName || '—'}</td>;
-      case 'days': return <td key={id}><RosterWeekStrip row={row} todayIso={todayIso} /></td>;
-      case 'week': return <td key={id} className="min-w-[8.5rem]"><RosterWeek row={row} /></td>;
+      case 'week': return <td key={id} className="min-w-[11rem]"><RosterWeekCell row={row} ring={rings.get(row.athleteId)} todayIso={todayIso} /></td>;
+      case 'trend': return <td key={id}><RosterTrend row={row} weekStart={weekStart} /></td>;
+      case 'next': return <td key={id}><RosterNext row={row} todayIso={todayIso} /></td>;
       case 'goal': return <td key={id} className="g-sub g-num whitespace-nowrap" data-testid="nearest-goal">{formatNearestGoal(athlete?.nearestGoal, todayIso) || '—'}</td>;
       case 'garmin': return <td key={id}><RosterGarmin row={row} /></td>;
       case 'payment': return <td key={id}><PaymentDotMark status={paymentStatus.get(row.athleteId)} withLabel /></td>;
@@ -1201,9 +1261,8 @@ export function PlanningAthletes() {
         return (
           <td key={id}>
             <div className="flex min-w-0 flex-col items-start gap-1">
-              <ReasonChipBadge flags={row.flags} className="lg:whitespace-nowrap" />
+              <ReasonChipLink flags={row.flags} athleteId={row.athleteId} backState={withBackNavigation({}, rosterBack(searchParams.toString()))} className="lg:whitespace-nowrap" />
               {ring ? <AthleteStatusNotes row={row} ring={ring} todayIso={todayIso} compact /> : null}
-              <RosterHandled row={row} />
             </div>
           </td>
         );
@@ -1221,7 +1280,14 @@ export function PlanningAthletes() {
     }
   };
 
-  // The peek on the phone: the table's other columns (VDOT, nearest goal, payment, health declaration, handled).
+  const nextText = (row: RosterRow) => {
+    const next = formatNextWorkout(row.tile.nextWorkout, todayIso);
+    return next
+      ? <span className="break-words" data-testid="peek-next"><span dir="auto">{next.label}</span> <span className="g-sub g-num">· {next.when}</span></span>
+      : <span className="g-muted" data-testid="peek-next">{t('Unplanned')}</span>;
+  };
+
+  // The peek on the phone: the table's other columns (next, VDOT, nearest goal, payment, health declaration).
   const peekFacts = (row: RosterRow) => {
     const athlete = athleteById.get(row.athleteId);
     const goal = formatNearestGoal(athlete?.nearestGoal, todayIso);
@@ -1233,11 +1299,11 @@ export function PlanningAthletes() {
     );
     return (
       <dl className="g-peek-facts m-0 grid min-w-0 grid-cols-2 gap-x-3 gap-y-2.5" data-testid="peek-facts">
+        {fact(t('Next'), nextText(row))}
         {fact(t('VDOT'), <span className="g-num">{row.vdot !== null ? row.vdot.toFixed(1) : '—'}</span>)}
         {fact(t('Nearest goal'), <span className="break-words">{goal || '—'}</span>)}
         {fact(t('Payment'), <PaymentDotMark status={paymentStatus.get(row.athleteId)} withLabel />)}
         {fact(t('Health declaration'), declarationStatus.has(row.athleteId) ? <HealthDeclarationChip status={declarationStatus.get(row.athleteId)} /> : '—')}
-        {row.handledReasons.length > 0 ? <div className="col-span-2 min-w-0"><dt className="sr-only">{t('Reason')}</dt><dd className="m-0"><RosterHandled row={row} /></dd></div> : null}
       </dl>
     );
   };
@@ -1251,11 +1317,12 @@ export function PlanningAthletes() {
     ...activeGroups.map((group) => ({ value: group.groupId, label: group.name })),
   ];
 
+  const unpaidCount = [...paymentStatus.values()].filter((status) => status === 'unpaid').length;
   const tabOptions = [
-    { value: 'roster' as const, label: rosterRows.length > 0 ? `${t('Roster')} · ${rosterRows.length}` : t('Roster') },
+    { value: 'roster' as const, label: t('Roster') },
     { value: 'groups' as const, label: t(GLOSSARY.groups) },
-    // On the phone Payments sits in the ⋯ menu (it stays a tab while it is the open one).
-    ...(isDesktop || tab === 'payments' ? [{ value: 'payments' as const, label: t('Payments') }] : []),
+    // The unpaid count of this month beside the word, as the phone's header ⋯ once showed it.
+    { value: 'payments' as const, label: unpaidCount > 0 ? `${t('Payments')} · ${unpaidCount}` : t('Payments') },
   ];
 
   const renderEditor = (mode: 'create' | 'edit') => (
@@ -1316,43 +1383,6 @@ export function PlanningAthletes() {
           groupChips.length ? tn(groupChips.length, '{count} group', '{count} groups') : '',
           attentionCount ? t('{count} need attention', { count: attentionCount }) : '',
         ].filter(Boolean).join(' · ') : undefined}
-        actions={(
-          <>
-            <Link className="g-btn g-btn-sm max-lg:hidden" to={COACH_HEALTH_DECLARATIONS_PATH} state={withBackNavigation({}, { to: '/planning/athletes', label: t('Athletes') })} data-testid="athletes-health-declarations-link">
-              <HeartPulse className="h-3.5 w-3.5" aria-hidden="true" />
-              {t('Health declarations')}
-            </Link>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button type="button" className="g-icon-btn lg:hidden" aria-label={t('More')} data-testid="athletes-more">
-                  <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" sideOffset={6} className="z-[60] min-w-52">
-                <DropdownMenuItem onSelect={() => selectTab('payments')}>
-                  <Wallet className="h-4 w-4" aria-hidden="true" />
-                  {t('Payments')}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => navigate(COACH_HEALTH_DECLARATIONS_PATH, { state: withBackNavigation({}, { to: '/planning/athletes', label: t('Athletes') }) })}>
-                  <HeartPulse className="h-4 w-4" aria-hidden="true" />
-                  {t('Health declarations')}
-                </DropdownMenuItem>
-                {tab === 'roster' && visibleIds.length > 0 ? (
-                  <DropdownMenuItem onSelect={() => setSelectedIds((current) => setVisibleSelected(current, visibleIds, true))} data-testid="athletes-select-all">
-                    <SquareCheck className="h-4 w-4" aria-hidden="true" />
-                    {t('Select all athletes shown')}
-                  </DropdownMenuItem>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            {tab === 'roster' ? (
-              <button type="button" className="g-btn g-btn-sm hidden lg:inline-flex" onClick={refreshAll}>
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                {t('Refresh')}
-              </button>
-            ) : null}
-          </>
-        )}
       />
 
       <SegmentedControl<AthletesTab> ariaLabel={t('Athletes sections')} value={tab} onChange={selectTab} options={tabOptions} className="g-seg-fill self-start max-lg:self-stretch" />
@@ -1387,9 +1417,6 @@ export function PlanningAthletes() {
               <button type="button" className="g-icon-btn text-g-accent shrink-0 lg:hidden" onClick={openCreate} aria-label={t('New athlete')} title={t('New athlete')}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
               </button>
-              <button type="button" className="g-icon-btn shrink-0 lg:hidden" onClick={refreshAll} aria-label={t('Refresh')} title={t('Refresh')}>
-                <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              </button>
             </div>
 
             <div className="g-chip-scroller lg:hidden" role="group" aria-label={t('Athlete filter')}>
@@ -1402,10 +1429,10 @@ export function PlanningAthletes() {
                   <span className="g-num" dir="ltr">{attentionCount}</span>
                 </button>
               ) : null}
-              {roster.status === 'ready' && garminCount > 0 ? (
-                <button type="button" className="g-chip g-chip-sm g-glass" aria-pressed={rosterView === 'reconnect'} onClick={() => setRosterView('reconnect')}>
-                  {t('Garmin')}
-                  <span className="g-num" dir="ltr">{garminCount}</span>
+              {roster.status === 'ready' && pausedCount > 0 ? (
+                <button type="button" className="g-chip g-chip-sm g-glass" aria-pressed={rosterView === 'paused'} onClick={() => setRosterView('paused')} data-testid="athletes-filter-paused">
+                  {t('On a break')}
+                  <span className="g-num" dir="ltr">{pausedCount}</span>
                 </button>
               ) : null}
               {sortMenu}
@@ -1432,10 +1459,10 @@ export function PlanningAthletes() {
                     {t('To handle')}
                     <span className="g-num" dir="ltr">{attentionCount}</span>
                   </button>
-                  {garminCount > 0 ? (
-                    <button type="button" className="g-chip g-chip-sm g-glass" aria-pressed={rosterView === 'reconnect'} onClick={() => setRosterView('reconnect')}>
-                      {t('Garmin')}
-                      <span className="g-num" dir="ltr">{garminCount}</span>
+                  {pausedCount > 0 ? (
+                    <button type="button" className="g-chip g-chip-sm g-glass" aria-pressed={rosterView === 'paused'} onClick={() => setRosterView('paused')}>
+                      {t('On a break')}
+                      <span className="g-num" dir="ltr">{pausedCount}</span>
                     </button>
                   ) : null}
                 </>
@@ -1455,7 +1482,8 @@ export function PlanningAthletes() {
               ) : null}
               <span className="hidden flex-1 lg:block" />
               {roster.status !== 'unavailable' ? (
-                <WeekNavigator label={t('Roster week')} weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} compact />
+                // On the computer it sits in the "השבוע" column header, unless that column is hidden.
+                <WeekNavigator label={t('Roster week')} weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} compact className={show('week') ? 'lg:hidden' : ''} />
               ) : null}
             </div>
             <DropdownMenu>
@@ -1519,7 +1547,7 @@ export function PlanningAthletes() {
             <>
               <GlassCard padding="none" as="section" aria-label={t('Athletes')} className="hidden min-w-0 lg:block">
                 <div className="g-table-scroll">
-                  <table className="g-table [&_td]:px-2.5 [&_td]:py-2 [&_th]:px-2.5">
+                  <table className="g-table g-roster-table [&_td]:px-2.5 [&_td]:py-2 [&_th]:px-2.5">
                     <thead>
                       <tr>
                         <th scope="col" className="w-12">
@@ -1547,7 +1575,15 @@ export function PlanningAthletes() {
                           const active = key !== undefined && sortKey === key;
                           return (
                             <th key={id} scope="col" aria-sort={key ? (active ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}>
-                              {key ? (
+                              {id === 'week' && roster.status !== 'unavailable' ? (
+                                <span className="flex items-center gap-1.5 whitespace-nowrap" data-testid="roster-week-header">
+                                  <button type="button" className="inline-flex items-center gap-1" onClick={() => changeSort('week')}>
+                                    {columnLabels[id]}
+                                    {active ? (sortDirection === 'asc' ? <ArrowUp className="h-3 w-3" aria-hidden="true" /> : <ArrowDown className="h-3 w-3" aria-hidden="true" />) : null}
+                                  </button>
+                                  <WeekNavigator label={t('Roster week')} weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} compact />
+                                </span>
+                              ) : key ? (
                                 <button type="button" className="inline-flex items-center gap-1" onClick={() => changeSort(key)}>
                                   {columnLabels[id]}
                                   {active ? (
@@ -1571,7 +1607,7 @@ export function PlanningAthletes() {
                             data-athlete-row={row.athleteId}
                             onClick={(event) => {
                               if ((event.target as HTMLElement).closest('a,button,input,label,[role="menu"],[role="menuitem"]')) return;
-                              navigate(athleteViewPath(row.athleteId), { state: withBackNavigation({}, rosterBack()) });
+                              navigate(athleteViewPath(row.athleteId), { state: withBackNavigation({}, rosterBack(searchParams.toString())) });
                             }}
                           >
                             <td>
@@ -1588,12 +1624,15 @@ export function PlanningAthletes() {
                             <td className="sticky start-12 z-[1] bg-[var(--g-card-fallback)]">
                               <Link
                                 to={athleteViewPath(row.athleteId)}
-                                state={withBackNavigation({}, rosterBack())}
+                                state={withBackNavigation({}, rosterBack(searchParams.toString()))}
                                 className="flex min-w-0 items-center gap-3 text-g-text no-underline"
                                 aria-label={t('Open {name}', { name: row.name })}
                               >
-                                <GlassAvatar name={row.name} email={row.email} imageUrl={athlete?.profileImageUrl} size="sm" />
-                                <span className="whitespace-nowrap">{row.name}</span>
+                                <AvatarWithBadge row={row} imageUrl={athlete?.profileImageUrl} size="sm" unpaid={paymentStatus.get(row.athleteId) === 'unpaid'} />
+                                <span className="flex min-w-0 flex-col">
+                                  <span className="g-roster-name whitespace-nowrap">{row.name}</span>
+                                  {!show('group') ? <span className="t-caption g-sub whitespace-nowrap">{row.groupName || t('No group')}</span> : null}
+                                </span>
                               </Link>
                             </td>
                             {visibleColumnIds.map((id) => renderCell(id, row, athlete))}
@@ -1613,12 +1652,11 @@ export function PlanningAthletes() {
                   todayIso={todayIso}
                   selectionMode={selectionMode}
                   selectedIds={selectedIds}
-                  onOpen={(athleteId) => setPeekIndex(tileItems.findIndex((item) => item.row.athleteId === athleteId))}
+                  onOpen={(athleteId) => setPeekId(athleteId)}
                   onToggleSelect={(athleteId) => setSelectedIds((current) => toggleSelected(current, athleteId, !current.has(athleteId)))}
                   onStartSelect={(athleteId) => setSelectedIds((current) => toggleSelected(current, athleteId, true))}
                 />
               )}
-              <p className="g-small g-muted m-0 lg:hidden">{t('Tap an athlete for a quick look. Press and hold to select several.')}</p>
             </>
           )}
         </>
@@ -1633,6 +1671,12 @@ export function PlanningAthletes() {
           data-testid="roster-bulk-bar"
         >
           <span className="g-small g-num px-1 text-g-text" aria-live="polite">{describeSelectedCount(selectedIds.size)}</span>
+          {visibleIds.some((id) => !selectedIds.has(id)) ? (
+            <button type="button" className="g-btn lg:hidden" onClick={() => setSelectedIds((current) => setVisibleSelected(current, visibleIds, true))} data-testid="athletes-select-all">
+              <SquareCheck aria-hidden="true" />
+              {t('Select all athletes shown')}
+            </button>
+          ) : null}
           <button type="button" className="g-btn g-btn-accent" onClick={openBulkSchedule}>
             <CalendarPlus aria-hidden="true" />
             {t('Schedule workout')}
@@ -1675,30 +1719,17 @@ export function PlanningAthletes() {
 
       <AthletePeek
         items={tileItems}
-        index={peekItem ? peekIndex : null}
-        onIndexChange={setPeekIndex}
+        // A sheet opened from the peek (status, forecast, edit, delete) takes its place and gives it back on close.
+        index={peekItem && !peekCovered ? peekIndex : null}
+        onIndexChange={(index) => setPeekId(index === null ? null : tileItems[index]?.row.athleteId ?? null)}
         todayIso={todayIso}
         weekStart={weekStart}
         facts={peekItem ? peekFacts(peekItem.row) : undefined}
         openPath={peekItem ? athleteViewPath(peekItem.row.athleteId) : ''}
-        linkState={withBackNavigation({}, rosterBack())}
+        linkState={withBackNavigation({}, rosterBack(searchParams.toString()))}
         onSchedule={() => { if (peekItem) openScheduleFor(peekItem.row.athleteId); }}
-        onStatus={() => { if (peekItem) { setStatusAthleteId(peekItem.row.athleteId); setPeekIndex(null); } }}
-        onForecast={() => { if (peekItem) { setForecastFor({ athleteId: peekItem.row.athleteId, name: peekItem.row.name }); setPeekIndex(null); } }}
-        onEdit={() => {
-          const athlete = peekItem ? athleteById.get(peekItem.row.athleteId) : undefined;
-          setPeekIndex(null);
-          if (athlete) openEdit(athlete);
-        }}
-        onSelect={() => {
-          if (peekItem) setSelectedIds((current) => toggleSelected(current, peekItem.row.athleteId, true));
-          setPeekIndex(null);
-        }}
-        onDelete={() => {
-          const athlete = peekItem ? athleteById.get(peekItem.row.athleteId) : undefined;
-          setPeekIndex(null);
-          if (athlete) setDeleteTarget(athlete);
-        }}
+        onStatus={() => { if (peekItem) setStatusAthleteId(peekItem.row.athleteId); }}
+        onForecast={() => { if (peekItem) setForecastFor({ athleteId: peekItem.row.athleteId, name: peekItem.row.name }); }}
       />
       <AthleteStatusSheet
         row={statusRow}

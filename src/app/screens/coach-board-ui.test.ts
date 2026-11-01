@@ -109,7 +109,7 @@ test('Board: the suggestions panel opens a key session with the same paces card 
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
   const panel = read('src/app/components/coach-board/SuggestionsPanel.tsx');
   assert.equal((board.match(/onOpenPick=\{\(athleteId, date\) => setEditing\(\{ athleteId, date \}\)\}/g) ?? []).length, 2);
-  assert.match(panel, /const pick = Boolean\(onOpenPick\) && group\.some\(\(item\) => item\.kind === 'quality' && Boolean\(item\.templateId\)\);/);
+  assert.match(panel, /const pick = Boolean\(onOpenPick\) && group\.some\(\(item\) => \(item\.kind === 'quality' \|\| item\.kind === 'long'\) && Boolean\(item\.templateId\)\);/);
   assert.match(panel, /disabled=\{!editing && !pick\}/);
   assert.match(panel, /onClick=\{\(\) => \(pick \? onOpenPick\?\.\(card\.athleteId, date\) : setEditDate\(/);
 });

@@ -63,6 +63,8 @@ export type BottomSheetProps = {
   dismissible?: boolean;
   /** Desktop: focus the dialog itself on opening, not its first control (whose tip would cover the content). */
   focusDialog?: boolean;
+  /** Phone: a ✕ in the header as well as the handle, for a sheet people open and leave often (the athlete peek). */
+  closeButton?: boolean;
   className?: string;
   "data-testid"?: string;
 };
@@ -76,6 +78,7 @@ export function BottomSheet({
   footer,
   size = "md",
   focusDialog = false,
+  closeButton = false,
   dismissible = true,
   className,
   "data-testid": testId,
@@ -83,7 +86,7 @@ export function BottomSheet({
   const isDesktop = useIsDesktopDialog();
 
   const header = (
-    <div className="flex min-w-0 flex-col gap-1 pe-8 text-start">
+    <div className={cn("flex min-w-0 flex-col gap-1 text-start", closeButton && !isDesktop ? "pe-11" : "pe-8")}>
       {isDesktop ? (
         <DialogPrimitive.Title className="g-h3 break-words">{title}</DialogPrimitive.Title>
       ) : (
@@ -145,7 +148,11 @@ export function BottomSheet({
     // handleOnly: only the handle drags the sheet closed. Without it vaul captured the pointer on every tap
     // inside the sheet and a quick downward flick at the top of the body (chips, calendar, a row header)
     // threw the person out mid-form (2026-10-31 owner bug on the Add-goal sheet).
-    <Drawer.Root open={open} onOpenChange={onOpenChange} dismissible={dismissible} handleOnly>
+    // repositionInputs={false}: vaul otherwise pins a fixed height and bottom on the sheet while the keyboard is
+    // open, and on iOS the keyboard closing left them stale, so the buttons were drawn in one place and hit in
+    // another (2026-11-01 owner bug: dead ביטול / שמירה on the Add-goal sheet after typing the name). The sheet
+    // has its own scrolling body, and Safari scrolls the focused field into view by itself.
+    <Drawer.Root open={open} onOpenChange={onOpenChange} dismissible={dismissible} handleOnly repositionInputs={false}>
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-[80] bg-black/60" />
         <Drawer.Content
@@ -162,6 +169,11 @@ export function BottomSheet({
           {/* preventCycle: a tap on the handle does nothing (vaul would close a non-dismissible sheet). */}
           <Drawer.Handle aria-hidden="true" preventCycle className="g-sheet-handle" />
           {body}
+          {closeButton && dismissible ? (
+            <Drawer.Close className="g-icon-btn g-sheet-close" aria-label={t("Close")} data-testid={testId ? `${testId}-close` : undefined}>
+              <XIcon aria-hidden="true" />
+            </Drawer.Close>
+          ) : null}
         </Drawer.Content>
       </Drawer.Portal>
     </Drawer.Root>

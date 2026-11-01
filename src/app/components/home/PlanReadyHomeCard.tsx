@@ -3,9 +3,8 @@ import { ChevronLeft, Megaphone, X } from 'lucide-react';
 import { GlassCard } from '../glass';
 import { t } from '../../i18n/i18n.ts';
 import { getAthletePlanReadyCard } from '../../api/runcompare';
-import { planReadySummary } from './plan-ready-card.ts';
-
-type PlanReadyCard = { weekStart: string; message: string; sentAt: string; qualityCount?: number };
+import type { PlanReadyCard } from '../../api/planning-contracts';
+import { planReadyHeading, planReadyTitle } from './plan-ready-card.ts';
 
 const DISMISS_KEY = 'rc.planReady.dismissed';
 
@@ -24,8 +23,9 @@ function dismissWeek(weekStart: string) {
   } catch { /* The card simply comes back next time. */ }
 }
 
-/** "The plan for the week is ready" from the coach: on Home for the week it was sent for, until the athlete closes it. */
-export function PlanReadyHomeCard({ weekStart, targetKm, onOpenWeek }: { weekStart: string; targetKm?: number | null; onOpenWeek: () => void }) {
+/** "The plan for the week is ready" from the coach: on Home for the week it was sent for, until the athlete closes
+ * it. The text is the athlete's own, composed on the server from their week when the coach sent it. */
+export function PlanReadyHomeCard({ weekStart, onOpenWeek }: { weekStart: string; onOpenWeek: () => void }) {
   const [card, setCard] = useState<PlanReadyCard | null>(null);
 
   useEffect(() => {
@@ -38,7 +38,6 @@ export function PlanReadyHomeCard({ weekStart, targetKm, onOpenWeek }: { weekSta
   }, [weekStart]);
 
   if (!card) return null;
-  const weekSummary = card.qualityCount == null && !targetKm ? '' : planReadySummary(targetKm, card.qualityCount ?? 0);
   return (
     <GlassCard as="section" padding="sm" aria-label={t('The plan for the week is ready')} data-testid="plan-ready-home-card">
       <div className="flex min-w-0 items-start gap-3">
@@ -46,10 +45,9 @@ export function PlanReadyHomeCard({ weekStart, targetKm, onOpenWeek }: { weekSta
           <Megaphone className="h-4 w-4" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="t-small g-sub">{t('From the coach')}</span>
-          <span className="t-small font-semibold">{t('The plan for the week is ready')}</span>
-          {weekSummary ? <span className="t-small g-sub">{weekSummary}</span> : null}
-          <span className="t-small break-words">{card.message}</span>
+          <span className="t-small g-sub">{planReadyHeading(card.coachName)}</span>
+          <span className="t-small font-semibold">{planReadyTitle(card.weekStart)}</span>
+          <span className="t-small whitespace-pre-line break-words" data-testid="plan-ready-home-message">{card.message}</span>
           <button type="button" onClick={onOpenWeek} className="mt-1 inline-flex w-fit items-center gap-1 bg-transparent p-0 text-start text-[var(--g-accent)] t-small font-semibold">
             {t('To the week plan')}<ChevronLeft aria-hidden="true" className="h-4 w-4 ltr:rotate-180" />
           </button>

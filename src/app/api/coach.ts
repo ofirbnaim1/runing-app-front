@@ -7,6 +7,7 @@ import type {
   AssignmentGarminSendResponse,
   GarminSendPendingPreview,
   GarminSendPendingRequest,
+  PlanReadyPreview,
   PlanReadyStatus,
   SendPlanReadyRequest,
   GarminSendPendingResponse,
@@ -67,6 +68,7 @@ import type {
   WeeklyRunningTargetDto,
 } from './contracts';
 import type {
+  AthletePlanVsActualResponse,
   AthleteWeeklySummaryResponse,
   CoachDashboardResponse,
   CoachPlanningSummaryResponse,
@@ -407,6 +409,11 @@ export async function getPlanReadyStatus(weekStart: string) {
 }
 
 /** Assign flow: push and/or Home card "the plan for the week is ready"; a second send replaces the first. */
+export async function getPlanReadyPreview(weekStart: string, note = '') {
+  const response = await apiClient.get<PlanReadyPreview>('/api/coach/plan-ready/preview', { params: { weekStart, note: note || undefined } });
+  return response.data;
+}
+
 export async function sendPlanReady(payload: SendPlanReadyRequest) {
   const response = await apiClient.post<PlanReadyStatus>('/api/coach/plan-ready', payload);
   return response.data;
@@ -501,6 +508,15 @@ export async function setRosterSettings(athleteId: string, payload: SetRosterSet
   const response = await apiClient.put<RosterSettingsResponse>(
     `/api/coach/athletes/${encodeURIComponent(athleteId)}/roster-settings`,
     payload,
+  );
+  return response.data;
+}
+
+/** The athlete page's planned-vs-done bars: `weeks` weeks ending with this one. */
+export async function getCoachAthletePlanVsActual(athleteId: string, weeks = 13) {
+  const response = await cachedGet<AthletePlanVsActualResponse>(
+    `/api/coach/athletes/${encodeURIComponent(athleteId)}/plan-vs-actual`,
+    { params: { weeks } },
   );
   return response.data;
 }

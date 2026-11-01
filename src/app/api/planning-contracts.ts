@@ -600,10 +600,36 @@ export interface AssignmentAthleteAdjustment {
 /** POST /api/coach/plan-ready: "the plan for the week is ready" to the chosen athletes. */
 export interface SendPlanReadyRequest {
   weekStart: string;
-  message: string;
+  /** The coach's own line, added to every composed text (optional). */
+  note: string;
+  /** The text per athlete exactly as the coach saw it (composed on the server, or edited). */
+  messages: PlanReadyAthleteMessage[];
   athleteIds: string[];
   push: boolean;
   homeCard: boolean;
+}
+
+export interface PlanReadyAthleteMessage {
+  athleteId: string;
+  message: string;
+}
+
+/** GET /api/coach/plan-ready/preview?weekStart&note: the text every active athlete would get, from their own week. */
+export interface PlanReadyPreview {
+  weekStart: string;
+  coachName: string;
+  note: string;
+  athletes: PlanReadyAthletePreview[];
+}
+
+export interface PlanReadyAthletePreview {
+  athleteId: string;
+  name: string;
+  message: string;
+  runs: number;
+  km: number;
+  qualityCount: number;
+  onWatch: boolean;
 }
 
 /** GET/POST /api/coach/plan-ready: sentAt is null before the week's first send. */
@@ -619,8 +645,15 @@ export interface PlanReadyStatus {
 
 /** GET /api/athlete/plan-ready: the Home card; null when the coach did not send one to this athlete. */
 export interface AthletePlanReadyResponse {
-  /** qualityCount: the week's quality workouts now (absent from older servers). */
-  card: { weekStart: string; message: string; sentAt: string; qualityCount?: number } | null;
+  card: PlanReadyCard | null;
+}
+
+/** The athlete's own text, frozen at the send; coachName is empty on broadcasts from before 2026-11-01. */
+export interface PlanReadyCard {
+  weekStart: string;
+  message: string;
+  coachName?: string;
+  sentAt: string;
 }
 
 /** B5: PUT /api/coach/assignments/{assignedWorkoutId}/key-session; returns the updated AssignedWorkout. */
@@ -710,6 +743,24 @@ export interface WeeklySummaryDay {
   planned: WeeklySummaryPlannedItem[];
   activities: WeeklySummaryActivityItem[];
   distanceKm?: number | null;
+}
+
+/** GET /api/coach/athletes/{athleteId}/plan-vs-actual?weeks=13: one row per week, oldest first. */
+export interface PlanVsActualWeekResponse {
+  weekStart: string;
+  isCurrentWeek: boolean;
+  plannedKm: number;
+  doneKm: number;
+  plannedMinutes: number;
+  doneMinutes: number;
+  plannedCount: number;
+  doneCount: number;
+  targetKm?: number | null;
+}
+
+export interface AthletePlanVsActualResponse {
+  athleteId: string;
+  weeks: PlanVsActualWeekResponse[];
 }
 
 /** D3: GET /api/coach/athletes/{athleteId}/weekly-summary (same shape as the athlete endpoint). */
@@ -1022,6 +1073,16 @@ export interface CoachRosterAthlete {
   targetUnit?: WeeklyTargetUnit | null;
   weeklyTargetMinutes?: number | null;
   nextRace?: CoachRosterNextRace | null;
+  /** The first workout from today on that is still to run; null = nothing planned. */
+  nextWorkout?: CoachRosterNextWorkout | null;
+}
+
+export interface CoachRosterNextWorkout {
+  assignedWorkoutId: string;
+  name: string;
+  code?: string | null;
+  date: string;
+  plannedDistanceKm?: number | null;
 }
 
 export type CoachAthleteStatus = 'injured' | 'limited' | 'sick' | 'vacation' | 'away';

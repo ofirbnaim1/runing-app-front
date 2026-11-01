@@ -716,34 +716,3 @@ export function chipTag(item: Pick<AssignedWorkout, 'code' | 'name'>): string {
 /** `replaced`: החלפת אימון changed a workout already on the board, so it is sent but never cancelled from here. */
 export type PendingEntry = { assignedWorkoutId: string; athleteId: string; athleteEmail: string; date: string; name: string; weekStart: string; replaced?: boolean };
 
-// ---- The plan-ready broadcast --------------------------------------------------------------------------------
-
-export type RosterStatus = 'ready' | 'no_quality' | 'empty';
-
-export type RosterLine = { athleteId: string; name: string; runs: number; km: number; quality: QualityCount; status: RosterStatus };
-
-type RosterAssignment = WeekAssignment & Pick<AssignedWorkout, 'estimatedDistanceMeters'>;
-
-/** One line per athlete: the week's runs, km and quality; an athlete without workouts starts unchecked. */
-export function rosterLines(
-  athletes: ReadonlyArray<{ athleteId: string; name: string }>,
-  assignments: ReadonlyArray<RosterAssignment>,
-  weekStart: string,
-): RosterLine[] {
-  const end = addDays(weekStart, 6);
-  return athletes.map((athlete) => {
-    const runs = assignments.filter((item) => {
-      const date = item.scheduledDate.slice(0, 10);
-      return item.athleteId === athlete.athleteId && date >= weekStart && date <= end && isLiveAssignment(item as never);
-    });
-    const km = Math.round(runs.reduce((sum, item) => sum + (item.estimatedDistanceMeters ?? 0), 0) / 1000);
-    const quality = weekQuality(assignments, athlete.athleteId, weekStart);
-    const status: RosterStatus = runs.length === 0 ? 'empty' : quality.planned === 0 ? 'no_quality' : 'ready';
-    return { athleteId: athlete.athleteId, name: athlete.name, runs: runs.length, km, quality, status };
-  });
-}
-
-/** "The plan for the week of 25–31.10 is ready in the app. The workouts are already on your watch. Have a good week! 💪" */
-export function defaultPlanMessage(range: string): string {
-  return t('The plan for the week of {range} is ready in the app. The workouts are already on your watch. Have a good week! 💪', { range: ltr(range) });
-}

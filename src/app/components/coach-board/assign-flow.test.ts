@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { AssignedWorkout, WorkoutStep, WorkoutTemplateFolder } from '../../api/planning-contracts.ts';
 import {
   adjustedName, applyAdjustment, assignParts, baseFields, chipTag, dayCheck, describeAdjustment, editableShape, explorerFolderOf, explorerFolders,
-  fieldErrors, folderPath, formatPaceField, isFixedFolder, isStageSequence, lastUseByTemplate, mainSets, mergeLastUse, paceTone, parsePaceInput, recipeCard, rosterLines,
+  fieldErrors, folderPath, formatPaceField, isFixedFolder, isStageSequence, lastUseByTemplate, mainSets, mergeLastUse, paceTone, parsePaceInput, recipeCard,
   sortTemplates, thresholdOverLimit, weekQuality, withSets,
 } from './assign-flow.ts';
 
@@ -311,17 +311,6 @@ test('day check: the board\'s races, away days and workouts on the same day warn
   assert.equal(plain(dayCheck('2026-10-27', 'easy', week, label, events).label), 'Already has Easy 8 on this day');
   assert.deepEqual(dayCheck('2026-10-29', 'intervals', [], label, events), { tone: 'warn', label: 'A day after the race (28)' });
   assert.deepEqual(dayCheck('2026-10-26', 'intervals', [], label, events), { tone: 'ok', label: 'No quality next to it' });
-});
-
-test('roster: athlete lines by status', () => {
-  const base = { status: 'assigned', executionStatus: 'pending', code: '' };
-  const items = [
-    { ...base, assignedWorkoutId: '1', athleteId: 'a', scheduledDate: '2026-10-27', origin: 'library', workoutType: 'intervals', estimatedDistanceMeters: 10400 },
-    { ...base, assignedWorkoutId: '2', athleteId: 'a', scheduledDate: '2026-10-28', origin: 'week_autofill', workoutType: 'easy', estimatedDistanceMeters: 8000 },
-    { ...base, assignedWorkoutId: '3', athleteId: 'b', scheduledDate: '2026-10-28', origin: 'week_autofill', workoutType: 'easy', estimatedDistanceMeters: 8000 },
-  ] as AssignedWorkout[];
-  const lines = rosterLines([{ athleteId: 'a', name: 'A' }, { athleteId: 'b', name: 'B' }, { athleteId: 'c', name: 'C' }], items, '2026-10-25');
-  assert.deepEqual(lines.map((line) => [line.runs, line.km, line.status]), [[2, 18, 'ready'], [1, 8, 'no_quality'], [0, 0, 'empty']]);
 });
 
 test('step 2 warns when the T km of the workout is over 10% of the weekly target (Daniels)', () => {

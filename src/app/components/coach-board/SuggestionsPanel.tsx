@@ -303,7 +303,7 @@ function SuggestionCard({
           {dates.map((date) => {
             const group = result.suggestions.filter((item) => item.date === date);
             // A key session opens the board's workout card, without the ✎ edit mode: its paces are what the coach checks.
-            const pick = Boolean(onOpenPick) && group.some((item) => item.kind === 'quality' && Boolean(item.templateId));
+            const pick = Boolean(onOpenPick) && group.some((item) => (item.kind === 'quality' || item.kind === 'long') && Boolean(item.templateId));
             const open = editing && !pick && editDate === date;
             return (
               <li key={date} className="flex min-w-0 flex-col gap-1">

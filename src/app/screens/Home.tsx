@@ -394,7 +394,6 @@ export function Home() {
 
       <PlanReadyHomeCard
         weekStart={weeklyTotals.startDate}
-        targetKm={weeklyTarget?.hasTarget ? weeklyTarget.targetKm : null}
         onOpenWeek={() => navigate('/workouts')}
       />
 

@@ -120,6 +120,8 @@ export interface CalendarEvent {
   /** Race only: 'pending' until the coach approves a goal. */
   goalStatus?: RaceGoalStatus | null;
   createdByRole: 'coach' | 'athlete' | string;
+  /** ISO UTC, when the event was added. */
+  createdAt?: string;
   /** Athlete route: the athlete may edit / delete it. */
   canEdit: boolean;
 }

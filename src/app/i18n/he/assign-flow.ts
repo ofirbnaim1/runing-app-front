@@ -112,10 +112,18 @@ export const assignFlowHe: Dictionary = {
   // The plan is ready
   'The plan is ready': 'התכנית מוכנה',
   'The weekly plan is ready': 'התכנית השבועית מוכנה',
-  'The plan for the week of {range} is ready in the app. The workouts are already on your watch. Have a good week! 💪':
-    'התכנית לשבוע {range} מוכנה באפליקציה. האימונים כבר בשעון. שבוע מוצלח! 💪',
+  'The plan for the week of {range} is ready': 'התכנית לשבוע {range} מוכנה',
+  'From {name}': 'מ{name}',
+  'A line of your own, for everyone (optional)': 'שורה משלך, לכולם (לא חובה)',
+  'Example: start the week easy; we talk on Tuesday.': 'לדוגמה: תתחילו את השבוע רגוע, נדבר ביום שלישי.',
+  "Composing each athlete's text from their week...": 'מרכיב לכל ספורטאי את הטקסט מהשבוע שלו...',
+  'What {name} gets': 'מה {name} מקבל/ת',
+  'The text, as {name} will read it': 'הטקסט, כפי ש{name} יקרא/תקרא אותו',
+  'Back to the text composed from the week': 'חזרה לטקסט שהורכב מהשבוע',
+  'Edited': 'נערך',
+  'On the watch': 'בשעון',
+  'Easy runs only': 'ריצות קלות בלבד',
   'Ready': 'מוכן',
-  'No quality workout': 'אין אימון איכות',
   'No workouts this week': 'אין אימונים השבוע',
   'Sent to': 'נשלח אל',
   '{checked} of {total} checked': '{checked} מתוך {total} מסומנים',
@@ -124,6 +132,7 @@ export const assignFlowHe: Dictionary = {
   'What the athlete gets': 'מה הספורטאי מקבל',
   'Notification': 'התראה',
   'The plan for the week is ready': 'התכנית לשבוע מוכנה',
+  'The plan for next week is ready': 'התכנית לשבוע הבא מוכנה',
   'From the coach': 'מהמאמן/ת',
   'To the week plan': 'לתכנית השבוע',
   'Already sent this week ({when}). Send again? The new message replaces the card.':
@@ -139,7 +148,6 @@ export const assignFlowHe: Dictionary = {
   'Send to {count} athletes': { one: 'שליחה לספורטאי אחד', other: 'שליחה ל־{count} ספורטאים' },
 
   // Athlete Home
-  'Weekly volume target: {km} km': 'יעד הנפח השבועי: {km} ק"מ',
   // Assign step 1: Edit on an unsaved cell opens the builder
   'Save and continue': 'שמירה והמשך',
   // Assign step 1 on the phone: recents, type tiles, "Other"

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { changeCountLabel, countChangedFields, daysUntil, goalDateHint, goalPaceHint, heartRateMarks } from './editSheets.ts';
+import { changeCountLabel, countChangedFields, daysUntil, goalDateHint, goalPaceHint, heartRateMarks, raceDistanceFromName } from './editSheets.ts';
 
 const read = (relativePath: string) => readFileSync(resolve(process.cwd(), relativePath), 'utf8');
 
@@ -31,6 +31,21 @@ test('the goal time shows the pace it asks for', () => {
   assert.match(goalPaceHint('10', '45:00'), /4:30/);
   assert.equal(goalPaceHint('', '45:00'), '');
   assert.equal(goalPaceHint('10', 'abc'), '');
+  assert.match(goalPaceHint('10', '45:00'), /^Average pace 4:30/);
+});
+
+test('without a distance, the goal time still shows its pace by the distance the race name implies', () => {
+  // Yuval's "חצי מרתון טבריה" came to the coach with 1:57:00 and no distance.
+  const hint = goalPaceHint('', '01:57:00', 'חצי מרתון טבריה');
+  assert.match(hint, /5:33/);
+  assert.match(hint, /21\.1/);
+  assert.equal(goalPaceHint('', '45:00', 'Some race'), '');
+  assert.match(goalPaceHint('10', '45:00', 'חצי מרתון'), /4:30/, 'an entered distance wins over the name');
+  assert.equal(raceDistanceFromName('מרתון תל אביב'), 42.2);
+  assert.equal(raceDistanceFromName('Berlin Half-Marathon'), 21.1);
+  assert.equal(raceDistanceFromName('10K Night Run'), 10);
+  assert.equal(raceDistanceFromName('מירוץ 15 ק"מ'), 15);
+  assert.equal(raceDistanceFromName('ריצת הלילה'), null);
 });
 
 test('the heart-rate line places resting, threshold and max in order', () => {

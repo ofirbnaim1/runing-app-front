@@ -39,6 +39,7 @@ test('the meter line reads "30 quality · 70 suggested"', () => {
 test('ghost labels: kind and km, then slot and target', () => {
   assert.equal(ghostLabel({ kind: 'easy', km: 8 }), 'קל · 8');
   assert.equal(ghostLabel({ kind: 'long', km: 26 }), 'ארוכה · 26');
+  assert.equal(ghostLabel({ kind: 'long', km: 26, code: 'LNG · 26K@E' }), 'LNG · 26K@E');
   assert.deepEqual(ghostDetail({ slot: 'morning', target: { mode: 'pace', paceSeconds: 335 } }), { slot: 'בוקר', target: '5:35' });
   assert.deepEqual(ghostDetail({ slot: 'single', target: { mode: 'hr', hrLow: 150, hrHigh: 155 } }), { slot: '', target: '150-155' });
 });
