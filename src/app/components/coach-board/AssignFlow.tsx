@@ -326,7 +326,7 @@ export function AssignFlow({
       window.history.replaceState(window.history.state, '', buildAssignFlowPath({
         week: weekStart, ...(next?.link ?? {}),
         ...(as === 'replace' ? { replace: preset?.replace } : as === 'duplicate' ? { duplicate: preset?.duplicate } : {}),
-        athleteId: preset?.athleteId, athleteIds: preset?.athleteIds, date: copyFlow ? undefined : preset?.date, from: preset?.from,
+        athleteId: preset?.athleteId, athleteIds: preset?.athleteIds, date: copyFlow ? undefined : preset?.date, from: preset?.from, back: preset?.back,
       }));
     } catch {
       /* The flow keeps its own state; only a reload would open the first workout again. */

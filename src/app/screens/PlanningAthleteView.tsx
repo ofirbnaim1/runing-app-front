@@ -936,8 +936,9 @@ export function PlanningAthleteView() {
   const headerSubtitle = isAthleteMode && selectedAthlete
     ? selectedAthlete.email
     : t('Completed and scheduled workouts by athlete or group.');
-  // "Schedule workout" opens the Library with this athlete, so the schedule dialog starts with them chosen.
-  const assignWorkoutPath = buildAssignWorkoutPath(isAthleteMode ? selectedAthleteId : '');
+  // "Schedule workout": the one assign flow with this athlete chosen; its close (or the end) comes back to this page.
+  const hereBack = `${location.pathname}${location.search}`;
+  const assignWorkoutPath = buildAssignWorkoutPath(isAthleteMode ? selectedAthleteId : '', null, null, hereBack);
   const unreadRowTitle = unreadItems.length > 0
     ? conversationRows.find((row) => row.key === conversationKey(unreadItems[0].kind, unreadItems[0].id))?.title
     : undefined;
@@ -1077,7 +1078,7 @@ export function PlanningAthleteView() {
         }}
         dayList={{
           weekStart: summaryWeekStart,
-          addHref: (date) => buildAssignWorkoutPath(selectedAthleteId, date),
+          addHref: (date) => buildAssignWorkoutPath(selectedAthleteId, date, null, hereBack),
           events: selectedAthlete ? eventsForAthlete(athleteEvents.events, selectedAthlete.athleteId, groups) : [],
         }}
         navigator={(
