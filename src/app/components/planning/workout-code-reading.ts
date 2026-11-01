@@ -177,11 +177,22 @@ function readSegment(text: string, phrase: string): string | null {
   return withPhrase(size, phrase);
 }
 
+/** A progression range PROG·12K@T+15s→T-5s as "12 ק״מ בהדרגה מ-T+15s עד T-5s"; null for any other code. */
+function readProgressionRange(code: string | null | undefined): string | null {
+  const main = (code ?? '').split('·').map((part) => part.trim())[1] ?? '';
+  const match = /^([^@]+)@([^@→]+)→([^@→]+)$/.exec(main);
+  if (!match) return null;
+  const size = readSize(match[1]);
+  return size ? `${size} ${t('progressing from {from} to {to}', { from: match[2], to: match[3] })}` : null;
+}
+
 /**
  * The code as a short Hebrew line, e.g. INTV·5×(2K+90s)@10K → "5 × 2 ק״מ בקצב 10K", LONG·18K›6K@M →
  * "18 ק״מ קל › 6 ק״מ בקצב מרתון". '' for a code the reader does not know (a code the coach typed freely).
  */
 export function describeWorkoutCode(code: string | null | undefined, workoutType?: string | null): string {
+  const range = readProgressionRange(code);
+  if (range) return range;
   const parts = splitCode(code);
   if (!parts) return '';
   const type = normalizeWorkoutType(workoutType) || typeOfPrefix(parts.prefix);

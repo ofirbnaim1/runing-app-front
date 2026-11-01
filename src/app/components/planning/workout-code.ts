@@ -7,7 +7,7 @@
 //   FRTK·10×(1m/1m)                fartlek: / is a running float, not a rest
 //   HILL·8×(60s+↓)                 hills: ↓ is the jog back down
 //   LONG·18K›6K@M·24.0KM           › chains segments: 18 km easy, then 6 km at marathon pace
-//   PROG·6K E›3K T›2K@10K          a progression names every step's pace
+//   PROG·11K@E→10K                 a progression: its whole distance, from the first pace to the last
 //   EASY·8K+6 strides              easy, long and recovery runs finish with their strides
 //   LONG·18K                       long run (the total is left out when it repeats the block)
 //
@@ -519,7 +519,7 @@ function sizeOf(steps: ReadonlyArray<WorkoutStep>): BlockSize | null {
 
 // Without a repeat block the main block is the running between the warm-up and the cool-down (all of it when
 // there is nothing else), shown as its total distance, or its total time when most of it is timed. Segments at
-// different paces are chained with ›: easy stays bare (18K›6K@M); a progression names every pace (6K@E›3K@T›2K@10K).
+// different paces are chained with ›: easy stays bare (18K›6K@M); a progression reads first pace→last (11K@E→10K).
 function mainBlockOfPlainRun(steps: ReadonlyArray<WorkoutStep>, type: WorkoutTypeValue): (BlockSize & { chained: boolean }) | null {
   const leaves = steps.filter((step) => !isRepeat(step) && (stepSeconds(step) > 0 || stepMeters(step) > 0));
   const core = leaves.filter((step) => !isWarmupOrCooldown(step) && !isRecovery(step));
@@ -540,6 +540,13 @@ function mainBlockOfPlainRun(steps: ReadonlyArray<WorkoutStep>, type: WorkoutTyp
   if (segments.length === 1 || paced.length === 0) {
     const anchor = segments.length === 1 ? segments[0].anchor : null;
     return { ...whole, text: anchor && (anchor !== 'E' || named) ? `${whole.text}@${anchor}` : whole.text, chained: false };
+  }
+  // A progression reads as its whole distance and the pace it climbs through: 12K@T+15s→T-5s, the steps stay in the chart.
+  const sameUnit = used.every((step) => stepMeters(step) > 0) || used.every((step) => !(stepMeters(step) > 0) && stepSeconds(step) > 0);
+  if (type === 'progression' && sameUnit) {
+    const first = segments[0].anchor ?? 'E';
+    const last = segments[segments.length - 1].anchor ?? 'E';
+    if (first !== last) return { ...whole, text: `${whole.text}@${first}→${last}`, chained: true };
   }
   const text = segments
     .map((segment, index) => {

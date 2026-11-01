@@ -61,3 +61,8 @@ test('the total splits off so a narrow board cell drops it first', () => {
   assert.deepEqual(splitCodeTotal('TMPO·25m@T'), { head: 'TMPO·25m@T', total: '' });
   assert.deepEqual(splitCodeTotal(''), { head: '', total: '' });
 });
+
+test('a progression range reads as its distance and the paces it climbs through', () => {
+  assert.equal(describeWorkoutCode('PROG·12K@T+15s→T-5s·~18.6KM'), '12 ק״מ בהדרגה מ-T+15s עד T-5s');
+  assert.equal(describeWorkoutCode('PROG·11K@E→10K·11.0KM'), '11 ק״מ בהדרגה מ-E עד 10K');
+});

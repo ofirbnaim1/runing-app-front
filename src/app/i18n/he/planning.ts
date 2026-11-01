@@ -398,6 +398,7 @@ export const planningHe: Dictionary = {
   walking: 'הליכה',
   standing: 'עמידה',
   float: 'ציפה',
+  'progressing from {from} to {to}': 'בהדרגה מ-{from} עד {to}',
   uphill: 'בעלייה',
   pyramid: 'פירמידה',
   // Organize the Library (LibraryOrganizeSheet).
