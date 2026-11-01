@@ -44,6 +44,8 @@ export const rangeEventsHe: Dictionary = {
   "Hours": "שעות",
   "Choose {label}": "בחירת {label}",
   "Clear {label}": "ניקוי {label}",
+  "Minutes and seconds go up to 59": "דקות ושניות עד 59",
+  "Delete digit": "מחיקת ספרה",
   "Notes (optional)": "הערות (לא חובה)",
   "Who is it for": "למי זה מיועד",
   "One athlete": "ספורטאי/ת אחד/ת",
