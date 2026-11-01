@@ -1068,6 +1068,12 @@ body::after {
 
   .g-table tr:last-child td { border-bottom: 0; }
 
+  /* The coach's athletes table on the computer: one scale, name 16 / cells 15 / headers and notes 13. */
+  .g-roster-table td { font-size: 15px; }
+  .g-roster-table th { font-size: 13px; letter-spacing: 0.04em; text-transform: none; }
+  .g-roster-table td .g-small, .g-roster-table td .t-caption { font-size: 13px; }
+  .g-roster-table .g-roster-name { font-size: 16px; font-weight: 600; }
+
   /* Wrap wide tables so they scroll inside their card instead of the page. */
   .g-table-scroll {
     width: 100%;

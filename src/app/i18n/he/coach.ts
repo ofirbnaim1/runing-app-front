@@ -388,7 +388,7 @@ export const coachHe: Dictionary = {
   "Delete athlete {name}": "מחיקת הספורטאי/ת {name}",
   "All groups": "כל הקבוצות",
   "New athlete": "ספורטאי/ת חדש/ה",
-  "{count} need attention": "{count} דורשים תשומת לב",
+  "{count} need attention": "{count} לטיפול",
   "Search athletes": "חיפוש ספורטאים",
   "Roster week": "שבוע הסגל",
   "Athlete filter": "סינון ספורטאים",

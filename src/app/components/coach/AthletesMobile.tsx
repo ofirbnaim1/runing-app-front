@@ -9,10 +9,7 @@ import {
   Flag,
   Link2,
   MessageCircle,
-  Pencil,
-  SquareCheck,
   Timer,
-  Trash2,
   Unplug,
   UserRound,
 } from 'lucide-react';
@@ -21,8 +18,8 @@ import { cn } from '../ui/utils';
 import { BottomSheet } from '../ui/bottom-sheet';
 import { GlassAvatar } from '../glass';
 import { WeekStrip } from './WeekStrip';
-import { ReasonChipBadge, useLongPress } from './AthleteRosterParts';
-import { getAttentionLink, getAttentionReasonInfo, getConversationLink, getMostUrgentReason } from '../../utils/needsAttention';
+import { ReasonChipBadge, ReasonChipLink, useLongPress } from './AthleteRosterParts';
+import { getAttentionReasonInfo, getConversationLink } from '../../utils/needsAttention';
 import { pickReasonChip, reasonChipText } from '../../utils/athletesScreen.ts';
 import type { WeekStripDay } from '../../utils/weekStrip.ts';
 import { setRosterSettings } from '../../api/coach';
@@ -385,7 +382,7 @@ type PeekProps = {
   onIndexChange: (index: number | null) => void;
   todayIso: string;
   weekStart: string;
-  /** VDOT, nearest goal, payment, health declaration and what was handled: the computer's table columns. */
+  /** VDOT, nearest goal, payment, health declaration: the computer's table columns. */
   facts?: ReactNode;
   openPath: string;
   linkState?: unknown;
@@ -393,16 +390,13 @@ type PeekProps = {
   onStatus: () => void;
   /** Opens the what-if race forecast for this athlete (no race needed). */
   onForecast?: () => void;
-  onEdit: () => void;
-  onSelect: () => void;
-  onDelete: () => void;
 };
 
 /**
  * The peek: one athlete's week at a glance (big ring, done / pace in range, trend against last week at the
  * same weekday + 4 weeks), the few actions a coach takes from the roster, and a way through to the athlete.
  */
-export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, facts, openPath, linkState, onSchedule, onStatus, onForecast, onEdit, onSelect, onDelete }: PeekProps) {
+export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, facts, openPath, linkState, onSchedule, onStatus, onForecast }: PeekProps) {
   const item = index !== null ? items[index] : undefined;
   const [reminder, setReminder] = useState<{ state: 'idle' | 'sending' | 'sent' | 'failed'; message: string }>({ state: 'idle', message: '' });
   useEffect(() => { setReminder({ state: 'idle', message: '' }); }, [item?.row.athleteId]);
@@ -417,9 +411,6 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
   const paused = pausedLabel(row.tile);
   const hideValue = notConnected(row) && ring.done === 0;
   const unit = ring.unit === 'minutes' ? t('min') : t('km');
-  const urgent = getMostUrgentReason(row.flags);
-  const attentionLink = urgent ? getAttentionLink(urgent, row.athleteId) : null;
-  const attention = attentionLink && attentionLink.label !== t('Open') ? attentionLink : null;
 
   const sendReminder = async () => {
     setReminder({ state: 'sending', message: '' });
@@ -457,17 +448,10 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
       closeButton
       data-testid="athlete-peek"
       footer={(
-        <div className="flex w-full min-w-0 flex-col gap-1">
-          <Link to={openPath} state={linkState} className="g-btn g-btn-accent w-full justify-center">
-            <UserRound className="h-4 w-4" aria-hidden="true" />
-            {t('Open the athlete')}
-          </Link>
-          <div className="flex w-full min-w-0 items-center justify-between gap-1">
-          <button type="button" className="g-peek-minor" onClick={onEdit}><Pencil className="h-4 w-4" aria-hidden="true" />{t('Edit')}</button>
-          <button type="button" className="g-peek-minor" onClick={onSelect}><SquareCheck className="h-4 w-4" aria-hidden="true" />{t('Select')}</button>
-          <button type="button" className="g-peek-minor text-missed" onClick={onDelete}><Trash2 className="h-4 w-4" aria-hidden="true" />{t('Delete')}</button>
-          </div>
-        </div>
+        <Link to={openPath} state={linkState} className="g-btn g-btn-accent w-full justify-center">
+          <UserRound className="h-4 w-4" aria-hidden="true" />
+          {t('Open the athlete')}
+        </Link>
       )}
     >
       <div className="g-peek-body flex min-w-0 flex-col gap-3">
@@ -499,13 +483,8 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
 
         {row.flags.length > 0 && !paused ? (
           <div className="flex min-w-0 flex-col gap-1.5">
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-              <ReasonChipBadge flags={row.flags} />
-              {/* The same direct action as the computer's row menu ("Send to the watch", "Open the conversation"). */}
-              {attention ? (
-                <Link to={attention.to} state={linkState} className="g-btn g-btn-sm" data-testid="peek-attention-action">{attention.label}</Link>
-              ) : null}
-            </div>
+            {/* The chip opens what needs handling, as in the computer's "Reason" column; back returns to this peek. */}
+            <ReasonChipLink flags={row.flags} athleteId={row.athleteId} backState={linkState as Record<string, unknown> | undefined} />
             <Link to="/planning" className="g-small text-g-accent-soft self-start no-underline">{t('Handle on the home screen ›')}</Link>
           </div>
         ) : null}
