@@ -36,7 +36,9 @@ jobs:
         run: test -n "$VITE_API_URL" || { echo "Repository variable VITE_API_URL is not set"; exit 1; }
 
       - run: npm ci
+      # The PR run already tested this code; a push to main only builds and deploys.
       - run: npm test
+        if: github.event_name != 'push'
       - run: npm run build
 
       - name: Deploy
