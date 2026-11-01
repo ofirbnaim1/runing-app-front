@@ -211,7 +211,7 @@ export function MobileWeekBoard({
                       <span className={cn('t-caption font-semibold leading-none', date === today ? 'text-g-accent' : focused ? 'text-g-text' : 'text-g-muted')}>
                         {focused ? info?.weekday : info?.weekday.charAt(0)}
                       </span>
-                      <span className={cn('g-num leading-none', focused ? 'text-base font-bold text-g-text' : 't-small text-g-text-2', date === today && 'text-g-accent')}>{info?.day}</span>
+                      <span className={cn('g-num leading-none', focused ? 'text-base font-bold text-g-text' : 't-small text-g-text-2', date === today && 'text-g-accent')}>{focused ? info?.dayMonth : info?.day}</span>
                       <span className="g-mboard-fill" aria-hidden="true"><span style={{ inlineSize: `${Math.round(fill * 100)}%` }} /></span>
                       {hasPicks ? <span className="absolute end-1 top-1 h-1.5 w-1.5 rounded-full bg-g-accent" data-testid="mboard-day-picked" aria-hidden="true" /> : null}
                     </button>

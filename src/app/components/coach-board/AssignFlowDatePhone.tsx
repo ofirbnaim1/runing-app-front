@@ -149,7 +149,7 @@ export function AssignFlowDatePhone({
                     <span className={cn('t-caption font-semibold leading-none', date === today ? 'text-g-accent' : focused ? 'text-g-text' : 'text-g-muted')}>
                       {wide(index) ? info?.weekday : info?.weekday.charAt(0)}
                     </span>
-                    <span className={cn('g-num leading-none', focused ? 'text-base font-bold text-g-text' : 't-small text-g-text-2', date === today && 'text-g-accent')}>{info?.day}</span>
+                    <span className={cn('g-num leading-none', focused ? 'text-base font-bold text-g-text' : 't-small text-g-text-2', date === today && 'text-g-accent')}>{wide(index) ? info?.dayMonth : info?.day}</span>
                     <span className="g-mboard-fill" aria-hidden="true"><span style={{ inlineSize: `${Math.round(dayFill(onDay(date), athletes.length) * 100)}%` }} /></span>
                   </button>
                 </div>

@@ -345,13 +345,15 @@ export function AssignPartsTable({
         data-athlete-id={member.athleteId}
         data-testid={testIds?.row}
       >
-        <header className="g-af-card-head">
-          {check}
-          <div className="g-af-card-who">
-            <b className="g-af-card-name">{member.name}</b>
-            {meta}
-          </div>
-        </header>
+        {check || member.name || member.meta || !member.pace?.anchors ? (
+          <header className="g-af-card-head">
+            {check}
+            <div className="g-af-card-who">
+              {member.name ? <b className="g-af-card-name">{member.name}</b> : null}
+              {meta}
+            </div>
+          </header>
+        ) : null}
         {member.chips ? <div className="g-af-card-chips">{member.chips}</div> : null}
         {parts}
         <footer className="g-af-card-foot">{total}</footer>
