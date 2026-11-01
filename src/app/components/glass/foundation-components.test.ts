@@ -137,3 +137,13 @@ test('a phone sheet closes by its handle, never by a drag on the form', () => {
   assert.doesNotMatch(sheet, /<div aria-hidden="true" className="g-sheet-handle" \/>/);
   assert.match(css, /\.g-sheet-handle\[data-vaul-handle\] \{[\s\S]*?opacity: 1;/);
 });
+
+// 2026-11-01 owner bug (Add-goal sheet, iPhone): after typing the name and closing the keyboard, ביטול and שמירה
+// no longer responded. vaul's input repositioning had pinned a stale height/bottom on the sheet, so the buttons
+// were drawn in one place and hit in another. No phone sheet lets vaul move it for the keyboard.
+test('a phone sheet never lets vaul reposition it for the keyboard', () => {
+  const sheet = readFileSync('src/app/components/ui/bottom-sheet.tsx', 'utf8');
+  const select = readFileSync('src/app/components/ui/app-select.tsx', 'utf8');
+  assert.match(sheet, /<Drawer\.Root[^>]*repositionInputs=\{false\}/);
+  assert.match(select, /<Drawer\.Root[^>]*repositionInputs=\{false\}/);
+});

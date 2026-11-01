@@ -314,7 +314,9 @@ export const AppSelect = React.forwardRef<HTMLButtonElement, AppSelectProps>(fun
     <>
       {hidden}
       {trigger}
-      <Drawer.Root open={open} onOpenChange={setOpen}>
+      {/* repositionInputs={false}: see BottomSheet. The search field opened the keyboard, and on iOS its closing left
+          vaul's fixed height/bottom on the sheet, so taps on the options landed elsewhere. */}
+      <Drawer.Root open={open} onOpenChange={setOpen} repositionInputs={false}>
         <Drawer.Portal>
           <Drawer.Overlay className="fixed inset-0 z-[80] bg-black/60" />
           <Drawer.Content

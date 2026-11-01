@@ -154,6 +154,49 @@ test.describe('athlete flows', () => {
     expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
   });
 
+  // 2026-11-01 owner bug (iPhone): after typing the goal's name and closing the keyboard, ביטול and שמירה were dead.
+  // vaul had pinned a stale height/bottom on the sheet for the keyboard, so the buttons were drawn in one place and
+  // hit in another. Here the keyboard is a visualViewport 300px shorter than the window: opening and closing it,
+  // with the field still focused as iOS leaves it after "Done", must leave the sheet untouched and its buttons live.
+  test('add-goal sheet: buttons stay live after the keyboard opens and closes', async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', 'the bottom sheet exists on phones only');
+    await page.addInitScript(() => {
+      const real = window.visualViewport;
+      if (!real) return;
+      (window as unknown as { __keyboard: number }).__keyboard = 0;
+      const fake = new Proxy(real, {
+        get(target, key) {
+          if (key === 'height') return target.height - (window as unknown as { __keyboard: number }).__keyboard;
+          const value = Reflect.get(target, key, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+      Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => fake });
+    });
+    await page.goto('/me');
+    await page.getByTestId('me-edit-goals').click();
+    await page.getByTestId('goals-manage-add').click();
+    const sheet = page.getByTestId('calendar-event-dialog');
+    await expect(sheet).toBeVisible();
+    await page.waitForTimeout(600);
+    const name = sheet.getByTestId('calendar-event-name').getByRole('textbox');
+    await name.click();
+    await name.fill('עמק המעיינות');
+    const keyboard = (px: number) => page.evaluate((h) => {
+      (window as unknown as { __keyboard: number }).__keyboard = h;
+      window.visualViewport!.dispatchEvent(new Event('resize'));
+    }, px);
+    await keyboard(300);
+    await page.waitForTimeout(150);
+    await keyboard(0);
+    await page.waitForTimeout(150);
+    const pinned = await sheet.evaluate((el) => ({ height: (el as HTMLElement).style.height, bottom: (el as HTMLElement).style.bottom }));
+    expect(pinned, 'vaul pinned the sheet for the keyboard').toEqual({ height: '', bottom: '' });
+    await sheet.getByRole('button', { name: 'ביטול', exact: true }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByTestId('goals-manage-sheet')).toBeVisible();
+  });
+
   test('bottom nav stays put while the page scrolls', async ({ page }, info) => {
     test.skip(info.project.name !== 'phone', 'the dock exists on phones only');
     await page.addInitScript(() => {
