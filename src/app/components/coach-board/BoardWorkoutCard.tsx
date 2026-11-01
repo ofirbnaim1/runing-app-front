@@ -1,5 +1,5 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowLeftRight, Check, ChevronLeft, Copy, FileText, List, Loader2, Pencil, Plus, RefreshCw, Send, Star, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowLeftRight, Check, ChevronLeft, Copy, FileText, Loader2, Pencil, Plus, RefreshCw, Send, Star, Trash2, Undo2, X } from 'lucide-react';
 import type { AssignedWorkout, WorkoutStep } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
@@ -47,12 +47,11 @@ export type BoardWorkoutCardProps = {
   onSaveNotes: (assignment: AssignedWorkout, notes: string) => Promise<string>;
   onSend: (assignment: AssignedWorkout) => Promise<void>;
   onToggleKey: (assignment: AssignedWorkout) => void;
-  onShowInList: (assignment: AssignedWorkout) => void;
   onAddAnother: (chip: BoardChip<AssignedWorkout>) => void;
 };
 
 export function BoardWorkoutCard({
-  chip, athleteName, pace, today, planTable, onClose, onAction, onMove, onSaveEdit, onSaveNotes, onSend, onToggleKey, onShowInList, onAddAnother,
+  chip, athleteName, pace, today, planTable, onClose, onAction, onMove, onSaveEdit, onSaveNotes, onSend, onToggleKey, onAddAnother,
 }: BoardWorkoutCardProps) {
   // The layers keep what they show while they close, so they leave as they were.
   const [editing, setEditing] = useState(false);
@@ -136,7 +135,7 @@ export function BoardWorkoutCard({
           {planTable?.kind === 'actual' ? <ActualTable table={planTable} /> : planTable && !chip.pending ? (
             <section className="flex min-w-0 flex-col gap-2" aria-label={t('Paces of {name}', { name: athleteName })}>
               <span className="t-small font-semibold text-g-text">{t('Paces of {name}', { name: athleteName })}</span>
-              <PlanTable table={planTable} cards />
+              <PlanTable table={planTable} cards single />
             </section>
           ) : null}
           <CardNotes key={chip.id} assignment={assignment} editable={canEdit} onSave={onSaveNotes} />
@@ -160,24 +159,24 @@ export function BoardWorkoutCard({
             </div>
           ) : null}
 
-          {actions.length > 1 ? (
-            <ul className="g-mboard-list m-0 list-none p-0" data-testid="board-workout-card-actions">
-              {actions.includes('move') ? <CardRow icon={<ArrowLeftRight size={16} />} label={t('Move to a different day')} onClick={openMove} testId="board-workout-card-move" /> : null}
-              {actions.includes('replace') ? <CardRow icon={<RefreshCw size={16} />} label={t('Replace workout')} onClick={() => onAction('replace', assignment)} testId="board-workout-card-replace" /> : null}
-              {actions.includes('duplicate') ? <CardRow icon={<Copy size={16} />} label={t('Duplicate')} onClick={() => onAction('duplicate', assignment)} testId="board-workout-card-duplicate" /> : null}
-              {actions.includes('remove') ? <CardRow icon={<Trash2 size={16} />} label={t('Remove')} danger onClick={() => onAction('remove', assignment)} testId="board-workout-card-remove" /> : null}
+          {/* One list in the order a coach thinks: the details, the day, the workout itself, then its marks. Remove sits
+              alone at the end. Only rows that open something carry the chevron. */}
+          <ul className="g-mboard-list m-0 list-none p-0" data-testid="board-workout-card-actions">
+            {actions.includes('open') ? <CardRow icon={<FileText size={16} />} label={t('Workout details')} onClick={() => onAction('open', assignment)} testId="board-workout-card-details" /> : null}
+            {actions.includes('move') ? <CardRow icon={<ArrowLeftRight size={16} />} label={t('Move to a different day')} onClick={openMove} testId="board-workout-card-move" /> : null}
+            {actions.includes('replace') ? <CardRow icon={<RefreshCw size={16} />} label={t('Replace workout')} onClick={() => onAction('replace', assignment)} testId="board-workout-card-replace" /> : null}
+            {actions.includes('duplicate') ? <CardRow icon={<Copy size={16} />} label={t('Duplicate')} onClick={() => onAction('duplicate', assignment)} testId="board-workout-card-duplicate" /> : null}
+            {ahead ? <CardRow icon={<Plus size={16} />} label={t('Add another workout on this day')} onClick={() => onAddAnother(chip)} testId="board-workout-card-add" /> : null}
+            {!chip.pending && canToggleKeySession(assignment) ? (
+              <CardRow icon={<Star size={16} />} label={getKeySessionMenuLabel(isKeySession(assignment))} toggle onClick={() => onToggleKey(assignment)} testId="board-workout-card-key" />
+            ) : null}
+            {actions.includes('draft') ? <CardRow icon={<Undo2 size={16} />} label={t('Back to draft (off Garmin)')} toggle onClick={() => onAction('draft', assignment)} /> : null}
+          </ul>
+          {actions.includes('remove') ? (
+            <ul className="g-mboard-list m-0 list-none p-0" data-testid="board-workout-card-danger">
+              <CardRow icon={<Trash2 size={16} />} label={t('Remove')} danger onClick={() => onAction('remove', assignment)} testId="board-workout-card-remove" />
             </ul>
           ) : null}
-
-          <ul className="g-mboard-list g-workout-card-more m-0 list-none p-0" data-testid="board-workout-card-more">
-            {actions.includes('open') ? <CardRow icon={<FileText size={16} />} label={t('Workout details')} onClick={() => onAction('open', assignment)} /> : null}
-            {!chip.pending && canToggleKeySession(assignment) ? (
-              <CardRow icon={<Star size={16} />} label={getKeySessionMenuLabel(isKeySession(assignment))} onClick={() => onToggleKey(assignment)} />
-            ) : null}
-            {actions.includes('draft') ? <CardRow icon={<Undo2 size={16} />} label={t('Back to draft (off Garmin)')} onClick={() => onAction('draft', assignment)} /> : null}
-            {ahead ? <CardRow icon={<Plus size={16} />} label={t('Add another workout on this day')} onClick={() => onAddAnother(chip)} /> : null}
-            <CardRow icon={<List size={16} />} label={t('Show in list')} onClick={() => onShowInList(assignment)} />
-          </ul>
         </div>
       </BottomSheet>
 
@@ -468,7 +467,8 @@ function CardNotes({ assignment, editable, onSave }: {
   );
 }
 
-function CardRow({ label, icon, danger = false, disabled = false, onClick, testId }: { label: string; icon: ReactNode; danger?: boolean; disabled?: boolean; onClick: () => void; testId?: string }) {
+/** `toggle` and `danger` rows act in place, so they carry no chevron. */
+function CardRow({ label, icon, danger = false, toggle = false, disabled = false, onClick, testId }: { label: string; icon: ReactNode; danger?: boolean; toggle?: boolean; disabled?: boolean; onClick: () => void; testId?: string }) {
   return (
     <li>
       <button
@@ -480,7 +480,7 @@ function CardRow({ label, icon, danger = false, disabled = false, onClick, testI
       >
         <span className={cn('inline-flex', danger ? 'text-missed' : 'text-g-muted')} aria-hidden="true">{icon}</span>
         <span className="flex-1">{label}</span>
-        {danger ? null : <ChevronLeft className="h-4 w-4 text-g-muted rtl:rotate-0 ltr:rotate-180" aria-hidden="true" />}
+        {danger || toggle ? null : <ChevronLeft className="h-4 w-4 text-g-muted rtl:rotate-0 ltr:rotate-180" aria-hidden="true" />}
       </button>
     </li>
   );

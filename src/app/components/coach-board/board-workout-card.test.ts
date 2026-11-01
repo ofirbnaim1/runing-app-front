@@ -36,13 +36,22 @@ test('one card for the phone and desktop: rendered once by the board, opened fro
   assert.match(chip, /onContextMenu=\{\(event\) => \{[\s\S]*?event\.preventDefault\(\);[\s\S]*?onOpen\(\);/);
 });
 
-test('the card: עריכה and שליחה ל-Garmin, then הזזה ליום אחר · החלפת אימון · שכפול · הסרה', () => {
+test('the card: עריכה and שליחה ל-Garmin, then one list in a logical order, הסרה alone at the end', () => {
   assert.match(card, /data-testid="board-workout-card-edit"/);
   assert.match(card, /data-testid="board-workout-card-send"/);
-  const rows = card.slice(card.indexOf('data-testid="board-workout-card-actions"'), card.indexOf('data-testid="board-workout-card-more"'));
-  const order = ['Move to a different day', 'Replace workout', 'Duplicate', 'Remove'].map((key) => rows.indexOf(`t('${key}')`));
+  // 2026-11-01: one list (details · day · workout · marks), no הצגה ברשימה, no second list; only rows that open
+  // something carry the chevron.
+  const rows = card.slice(card.indexOf('data-testid="board-workout-card-actions"'), card.indexOf('data-testid="board-workout-card-danger"'));
+  const keys = ['Workout details', 'Move to a different day', 'Replace workout', 'Duplicate', 'Add another workout on this day', 'getKeySessionMenuLabel', 'Back to draft (off Garmin)'];
+  const order = keys.map((key) => rows.indexOf(key));
   assert.ok(order.every((index) => index > 0));
   assert.deepEqual([...order].sort((a, b) => a - b), order);
+  assert.match(card.slice(card.indexOf('data-testid="board-workout-card-danger"')), /t\('Remove'\)/);
+  assert.doesNotMatch(card, /Show in list|onShowInList|board-workout-card-more/);
+  assert.match(card, /\{danger \|\| toggle \? null : <ChevronLeft/);
+  assert.equal(rows.match(/ toggle /g)?.length, 2);
+  // The paces under the heading "הקצבים של X": no second name and no "12.1 → 12.1" week line.
+  assert.match(card, /<PlanTable table=\{planTable\} cards single \/>/);
   // A finished or past workout is locked; an old-structure workout has no blocks to edit.
   assert.match(card, /const canEdit = !chip\.pending && ahead && canEditAssignmentContent\(assignment\) && blocks !== null;/);
   // On the watch: the card and the editor say a save updates it there.
