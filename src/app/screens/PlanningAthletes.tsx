@@ -22,9 +22,9 @@ import { AthleteForecastSheet } from '../components/coach/race-forecast/AthleteF
 import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
 import { formatDuration } from '../components/coach-board/race-plan.ts';
 import { WeekProposalRow } from '../components/coach-board/WeekProposalCard';
-import { AthletePeek, AthleteStatusNotes, AthleteStatusSheet, AthleteTilesSkeleton, AthleteTilesView, type AthletesMobileView, type TileItem } from '../components/coach/AthletesMobile';
+import { AthletePeek, AthleteStatusNotes, AthleteStatusSheet, AthleteTilesSkeleton, AthleteTilesView, AvatarWithBadge, TileRing, type AthletesMobileView, type TileItem } from '../components/coach/AthletesMobile';
 import { sendGarminReminder } from '../components/coach/garminReminder';
-import { buildRing, groupTiles, type RingState } from '../utils/athleteTiles.ts';
+import { buildRing, buildTrend, groupTiles, type RingState } from '../utils/athleteTiles.ts';
 import { PlanningGroupsPanel } from './PlanningGroups';
 import { PlanningPaymentsPanel } from './PlanningPayments';
 import { GLOSSARY } from '../copy/glossary';
@@ -34,6 +34,7 @@ import {
   DEFAULT_ROSTER_COLUMNS,
   ROSTER_COLUMNS_STORAGE_KEY,
   formatNearestGoal,
+  formatNextWorkout,
   formatWeekKm,
   parseRosterColumns,
   paymentStatusByAthlete,
@@ -59,7 +60,6 @@ import type { Athlete, AthleteGroup, AthletePersonalBests, CoachRosterGroup, Coa
 import { getPlanningSession } from '../planning-session';
 import { buildApiUrl, toApiError } from '../api/client';
 import {
-  GlassAvatar,
   GlassCard,
   GlassEmptyState,
   GlassLoadingState,
@@ -356,6 +356,48 @@ function RosterWeekStrip({ row, todayIso }: { row: RosterRow; todayIso: string }
   return <WeekStrip days={buildWeekStrip(row.weekDays, todayIso)} name={row.name} />;
 }
 
+// "השבוע": the phone's ring (done of the target, the tick where it should be by now) beside the amount and the 7 days.
+function RosterWeekCell({ row, ring, todayIso }: { row: RosterRow; ring: RingState | undefined; todayIso: string }) {
+  if (!row.hasStats || !ring) return <RosterWeek row={row} />;
+  return (
+    <div className="flex min-w-0 items-center gap-2.5" data-testid="roster-week-cell">
+      <TileRing ring={ring} size={40}><span aria-hidden="true" /></TileRing>
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="g-small g-num whitespace-nowrap text-g-text" dir="auto">
+          {ring.valueText} <span className="g-sub">{ring.target !== null ? ring.targetText : `${ring.unit === 'minutes' ? t('min') : t('km')} · ${t('no goal')}`}</span>
+        </span>
+        <RosterWeekStrip row={row} todayIso={todayIso} />
+      </div>
+    </div>
+  );
+}
+
+// "מגמה": the 4 weeks before and this week to date, the peek's bars at table size.
+function RosterTrend({ row, weekStart }: { row: RosterRow; weekStart: string }) {
+  if (!row.hasStats) return <span className="g-muted">—</span>;
+  const trend = buildTrend(row, weekStart);
+  const max = Math.max(1, ...trend.bars.map((bar) => bar.value));
+  return (
+    <span className="g-roster-trend" role="img" aria-label={trend.text} title={trend.text} data-testid="roster-trend">
+      {trend.bars.map((bar) => (
+        <span key={bar.weekStart} className={`g-roster-trend-bar${bar.current ? ' is-current' : ''}`} style={{ height: `${Math.max(8, (bar.value / max) * 100)}%` }} />
+      ))}
+    </span>
+  );
+}
+
+// "הבא": the next workout still to run, or a gray "לא מתוכנן".
+function RosterNext({ row, todayIso }: { row: RosterRow; todayIso: string }) {
+  const next = formatNextWorkout(row.tile.nextWorkout, todayIso);
+  if (!next) return <span className="g-muted whitespace-nowrap" data-testid="roster-next">{t('Unplanned')}</span>;
+  return (
+    <span className="flex min-w-0 flex-col" data-testid="roster-next">
+      <span className="g-small text-g-text whitespace-nowrap" dir="auto">{next.label}</span>
+      <span className="t-caption g-sub g-num whitespace-nowrap">{next.when}</span>
+    </span>
+  );
+}
+
 function normalizeAthlete(athlete: Athlete): Athlete {
   return {
     ...athlete,
@@ -442,17 +484,32 @@ export function PlanningAthletes() {
   });
   const [roster, setRoster] = useState<RosterState>({ status: 'loading' });
   const currentWeekStart = useMemo(() => getWeekStart(toLocalIsoDay()), []);
-  const [weekStart, setWeekStart] = useState(currentWeekStart);
+  // The filters live in the link (?view=…&q=…&week=…&group=…), so back from an athlete returns to the same list.
+  const weekParam = searchParams.get('week') ?? '';
+  const [weekStart, setWeekStart] = useState(() => (/^\d{4}-\d{2}-\d{2}$/.test(weekParam) && getWeekStart(weekParam) === weekParam ? weekParam : currentWeekStart));
   const isCurrentWeek = weekStart === currentWeekStart;
   const rosterRequest = useRef(0);
-  const [rosterSearch, setRosterSearch] = useState('');
-  const [rosterView, setRosterView] = useState<RosterView>('all');
+  const [rosterSearch, setRosterSearch] = useState(() => searchParams.get('q') ?? '');
+  const [rosterView, setRosterView] = useState<RosterView>(() => {
+    const view = searchParams.get('view');
+    return view === 'attention' || view === 'paused' ? view : 'all';
+  });
   // A tap on a group card opens the roster filtered to it: /planning/athletes?group=<id>.
   const groupParam = searchParams.get('group') ?? '';
   const [groupFilter, setGroupFilter] = useState(groupParam);
   useEffect(() => {
     if (groupParam) setGroupFilter(groupParam);
   }, [groupParam]);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const put = (key: string, value: string) => { if (value) params.set(key, value); else params.delete(key); };
+    put('view', rosterView === 'all' ? '' : rosterView);
+    put('q', rosterSearch.trim() ? rosterSearch : '');
+    put('week', weekStart === currentWeekStart ? '' : weekStart);
+    put('group', groupFilter);
+    if (params.toString() !== window.location.search.replace(/^\?/, '')) setSearchParams(params, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rosterView, rosterSearch, weekStart, groupFilter, currentWeekStart]);
   // Default order: needs attention first (most urgent reason, then most reasons), then by name.
   const [sortKey, setSortKey] = useState<RosterSortKey>(DEFAULT_ROSTER_SORT);
   const [sortDirection, setSortDirection] = useState<SortDirection>(defaultSortDirection(DEFAULT_ROSTER_SORT));
@@ -1172,10 +1229,12 @@ export function PlanningAthletes() {
     group: t('Group'),
     days: t('7 days'),
     week: isCurrentWeek ? t('This week') : t('Week'),
+    trend: t('Trend'),
+    next: t('Next'),
     goal: t('Nearest goal'),
     garmin: t('Garmin'),
     payment: t('Payment'),
-    reason: t('Reason'),
+    reason: t('Need attention'),
     vdot: t('VDOT'),
     adherence: t('Done'),
     compliance: t('On target'),
@@ -1190,8 +1249,9 @@ export function PlanningAthletes() {
   const renderCell = (id: RosterColumnId, row: RosterRow, athlete: Athlete | undefined) => {
     switch (id) {
       case 'group': return <td key={id} className="g-sub whitespace-nowrap">{row.groupName || '—'}</td>;
-      case 'days': return <td key={id}><RosterWeekStrip row={row} todayIso={todayIso} /></td>;
-      case 'week': return <td key={id} className="min-w-[8.5rem]"><RosterWeek row={row} /></td>;
+      case 'week': return <td key={id} className="min-w-[11rem]"><RosterWeekCell row={row} ring={rings.get(row.athleteId)} todayIso={todayIso} /></td>;
+      case 'trend': return <td key={id}><RosterTrend row={row} weekStart={weekStart} /></td>;
+      case 'next': return <td key={id}><RosterNext row={row} todayIso={todayIso} /></td>;
       case 'goal': return <td key={id} className="g-sub g-num whitespace-nowrap" data-testid="nearest-goal">{formatNearestGoal(athlete?.nearestGoal, todayIso) || '—'}</td>;
       case 'garmin': return <td key={id}><RosterGarmin row={row} /></td>;
       case 'payment': return <td key={id}><PaymentDotMark status={paymentStatus.get(row.athleteId)} withLabel /></td>;
@@ -1220,7 +1280,14 @@ export function PlanningAthletes() {
     }
   };
 
-  // The peek on the phone: the table's other columns (VDOT, nearest goal, payment, health declaration).
+  const nextText = (row: RosterRow) => {
+    const next = formatNextWorkout(row.tile.nextWorkout, todayIso);
+    return next
+      ? <span className="break-words" data-testid="peek-next"><span dir="auto">{next.label}</span> <span className="g-sub g-num">· {next.when}</span></span>
+      : <span className="g-muted" data-testid="peek-next">{t('Unplanned')}</span>;
+  };
+
+  // The peek on the phone: the table's other columns (next, VDOT, nearest goal, payment, health declaration).
   const peekFacts = (row: RosterRow) => {
     const athlete = athleteById.get(row.athleteId);
     const goal = formatNearestGoal(athlete?.nearestGoal, todayIso);
@@ -1232,6 +1299,7 @@ export function PlanningAthletes() {
     );
     return (
       <dl className="g-peek-facts m-0 grid min-w-0 grid-cols-2 gap-x-3 gap-y-2.5" data-testid="peek-facts">
+        {fact(t('Next'), nextText(row))}
         {fact(t('VDOT'), <span className="g-num">{row.vdot !== null ? row.vdot.toFixed(1) : '—'}</span>)}
         {fact(t('Nearest goal'), <span className="break-words">{goal || '—'}</span>)}
         {fact(t('Payment'), <PaymentDotMark status={paymentStatus.get(row.athleteId)} withLabel />)}
@@ -1249,10 +1317,12 @@ export function PlanningAthletes() {
     ...activeGroups.map((group) => ({ value: group.groupId, label: group.name })),
   ];
 
+  const unpaidCount = [...paymentStatus.values()].filter((status) => status === 'unpaid').length;
   const tabOptions = [
     { value: 'roster' as const, label: t('Roster') },
     { value: 'groups' as const, label: t(GLOSSARY.groups) },
-    { value: 'payments' as const, label: t('Payments') },
+    // The unpaid count of this month beside the word, as the phone's header ⋯ once showed it.
+    { value: 'payments' as const, label: unpaidCount > 0 ? `${t('Payments')} · ${unpaidCount}` : t('Payments') },
   ];
 
   const renderEditor = (mode: 'create' | 'edit') => (
@@ -1412,7 +1482,8 @@ export function PlanningAthletes() {
               ) : null}
               <span className="hidden flex-1 lg:block" />
               {roster.status !== 'unavailable' ? (
-                <WeekNavigator label={t('Roster week')} weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} compact />
+                // On the computer it sits in the "השבוע" column header, unless that column is hidden.
+                <WeekNavigator label={t('Roster week')} weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} compact className={show('week') ? 'lg:hidden' : ''} />
               ) : null}
             </div>
             <DropdownMenu>
@@ -1504,7 +1575,15 @@ export function PlanningAthletes() {
                           const active = key !== undefined && sortKey === key;
                           return (
                             <th key={id} scope="col" aria-sort={key ? (active ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}>
-                              {key ? (
+                              {id === 'week' && roster.status !== 'unavailable' ? (
+                                <span className="flex items-center gap-1.5 whitespace-nowrap" data-testid="roster-week-header">
+                                  <button type="button" className="inline-flex items-center gap-1" onClick={() => changeSort('week')}>
+                                    {columnLabels[id]}
+                                    {active ? (sortDirection === 'asc' ? <ArrowUp className="h-3 w-3" aria-hidden="true" /> : <ArrowDown className="h-3 w-3" aria-hidden="true" />) : null}
+                                  </button>
+                                  <WeekNavigator label={t('Roster week')} weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} compact />
+                                </span>
+                              ) : key ? (
                                 <button type="button" className="inline-flex items-center gap-1" onClick={() => changeSort(key)}>
                                   {columnLabels[id]}
                                   {active ? (
@@ -1549,8 +1628,11 @@ export function PlanningAthletes() {
                                 className="flex min-w-0 items-center gap-3 text-g-text no-underline"
                                 aria-label={t('Open {name}', { name: row.name })}
                               >
-                                <GlassAvatar name={row.name} email={row.email} imageUrl={athlete?.profileImageUrl} size="sm" />
-                                <span className="g-roster-name whitespace-nowrap">{row.name}</span>
+                                <AvatarWithBadge row={row} imageUrl={athlete?.profileImageUrl} size="sm" unpaid={paymentStatus.get(row.athleteId) === 'unpaid'} />
+                                <span className="flex min-w-0 flex-col">
+                                  <span className="g-roster-name whitespace-nowrap">{row.name}</span>
+                                  {!show('group') ? <span className="t-caption g-sub whitespace-nowrap">{row.groupName || t('No group')}</span> : null}
+                                </span>
                               </Link>
                             </td>
                             {visibleColumnIds.map((id) => renderCell(id, row, athlete))}

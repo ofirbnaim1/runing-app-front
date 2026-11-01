@@ -12,6 +12,7 @@ import {
   reasonChipText,
   resolveAthletesTab,
   toggleRosterColumn,
+  formatNextWorkout,
 } from './athletesScreen.ts';
 
 test('the tab comes from ?tab= and falls back to the roster', () => {
@@ -40,9 +41,21 @@ test('payment statuses are keyed by athlete', () => {
 test('column choice parses safely, keeps canonical order and toggles', () => {
   assert.deepEqual(parseRosterColumns(null), [...DEFAULT_ROSTER_COLUMNS]);
   assert.deepEqual(parseRosterColumns('not json'), [...DEFAULT_ROSTER_COLUMNS]);
-  assert.deepEqual(parseRosterColumns('["week","bogus","group"]'), ['group', 'week']);
-  assert.deepEqual(toggleRosterColumn(['group', 'week'], 'days', true), ['group', 'days', 'week']);
-  assert.deepEqual(toggleRosterColumn(['group', 'week'], 'group', false), ['week']);
+  assert.deepEqual(parseRosterColumns('["group","bogus","days","week"]'), ['week', 'group']);
+  assert.deepEqual(toggleRosterColumn(['week', 'group'], 'next', true), ['week', 'next', 'group']);
+  assert.deepEqual(toggleRosterColumn(['week', 'group'], 'group', false), ['week']);
+});
+
+test('the default columns: this week, trend, next, to handle, nearest goal', () => {
+  assert.deepEqual([...DEFAULT_ROSTER_COLUMNS], ['week', 'trend', 'next', 'reason', 'goal']);
+});
+
+test('the next workout reads its code (else name) and today, tomorrow or DD.MM; nothing planned is null', () => {
+  assert.deepEqual(formatNextWorkout({ name: 'Intervals', code: 'INT · 5×1K', date: '2026-11-01' }, '2026-11-01'), { label: 'INT · 5×1K', when: 'Today' });
+  assert.deepEqual(formatNextWorkout({ name: 'Long run', code: '', date: '2026-11-02' }, '2026-11-01'), { label: 'Long run', when: 'Tomorrow' });
+  assert.deepEqual(formatNextWorkout({ name: 'Easy', date: '2026-11-06' }, '2026-11-01'), { label: 'Easy', when: '06.11' });
+  assert.equal(formatNextWorkout({ name: 'Old', date: '2026-10-30' }, '2026-11-01'), null);
+  assert.equal(formatNextWorkout(null, '2026-11-01'), null);
 });
 
 test('week kilometres show done/target, or only done without a target', () => {

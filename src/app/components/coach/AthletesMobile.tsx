@@ -187,10 +187,16 @@ function statusText(item: TileItem, todayIso: string): string {
   return raceLabel(row.tile.nextRace, todayIso) ?? '';
 }
 
-function AvatarWithBadge({ row, imageUrl, size }: { row: TileRow; imageUrl?: string | null; size: 'sm' | 'md' | 'lg' }) {
+/** The avatar with its dots: Garmin to reconnect (bottom), and on the computer's roster an unpaid month (top). */
+export function AvatarWithBadge({ row, imageUrl, size, unpaid = false }: { row: TileRow; imageUrl?: string | null; size: 'sm' | 'md' | 'lg'; unpaid?: boolean }) {
   return (
     <span className="relative shrink-0">
       <GlassAvatar name={row.name} email={row.email} imageUrl={imageUrl} size={size} />
+      {unpaid ? (
+        <span className="g-unpaid-badge" title={t('Unpaid')} data-testid="avatar-unpaid">
+          <span className="sr-only">{t('Unpaid')}</span>
+        </span>
+      ) : null}
       {row.garminStatus === 'needs_reconnect' ? (
         <span className="g-reconnect-badge" title={t('Garmin needs reconnecting')}>
           <Link2 className="h-2.5 w-2.5" aria-hidden="true" />

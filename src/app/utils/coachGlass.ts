@@ -6,6 +6,7 @@ import type {
   CoachRosterAthlete,
   CoachRosterHistoryWeek,
   CoachRosterNextRace,
+  CoachRosterNextWorkout,
   CoachRosterWeekDay,
   WeeklyTargetUnit,
   UpdateAthleteHrZonesRequest,
@@ -275,6 +276,7 @@ export type TileStats = {
   targetUnit: WeeklyTargetUnit;
   weeklyTargetMinutes: number | null;
   nextRace: CoachRosterNextRace | null;
+  nextWorkout: CoachRosterNextWorkout | null;
 };
 
 function readTileStats(stats: CoachRosterAthlete | undefined): TileStats {
@@ -294,6 +296,7 @@ function readTileStats(stats: CoachRosterAthlete | undefined): TileStats {
     targetUnit: minutes ? 'minutes' : 'km',
     weeklyTargetMinutes: minutes ? numberOrNull(stats?.weeklyTargetMinutes) : null,
     nextRace: stats?.nextRace?.date ? stats.nextRace : null,
+    nextWorkout: stats?.nextWorkout?.date ? stats.nextWorkout : null,
   };
 }
 

@@ -3704,3 +3704,12 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
   .g-ss-ch.is-first [data-tip]:hover::after, .g-ss-ch.is-first [data-tip]:focus::after { left: auto; right: 0; transform: none; }
   .g-ss-ch.is-last [data-tip]:hover::after, .g-ss-ch.is-last [data-tip]:focus::after { left: 0; transform: none; }
 }
+
+/* Athletes roster on the computer (2026-11-01): the trend bars and the unpaid dot on the avatar. */
+.g-roster-trend { display: inline-flex; height: 26px; align-items: flex-end; gap: 3px; }
+.g-roster-trend-bar { width: 7px; border-radius: 3px 3px 1px 1px; background: rgba(203, 196, 216, 0.28); }
+.g-roster-trend-bar.is-current { background: var(--g-accent); }
+.g-unpaid-badge {
+  position: absolute; inset-block-start: -2px; inset-inline-end: -2px; width: 10px; height: 10px; border-radius: 999px;
+  background: var(--g-missed, #e5484d); box-shadow: 0 0 0 2px #17151d;
+}

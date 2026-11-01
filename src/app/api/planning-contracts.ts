@@ -1055,6 +1055,16 @@ export interface CoachRosterAthlete {
   targetUnit?: WeeklyTargetUnit | null;
   weeklyTargetMinutes?: number | null;
   nextRace?: CoachRosterNextRace | null;
+  /** The first workout from today on that is still to run; null = nothing planned. */
+  nextWorkout?: CoachRosterNextWorkout | null;
+}
+
+export interface CoachRosterNextWorkout {
+  assignedWorkoutId: string;
+  name: string;
+  code?: string | null;
+  date: string;
+  plannedDistanceKm?: number | null;
 }
 
 export type CoachAthleteStatus = 'injured' | 'limited' | 'sick' | 'vacation' | 'away';
