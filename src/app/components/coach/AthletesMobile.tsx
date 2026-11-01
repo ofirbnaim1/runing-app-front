@@ -454,6 +454,7 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
       onOpenChange={(open) => { if (!open) onIndexChange(null); }}
       title={title}
       size="md"
+      closeButton
       data-testid="athlete-peek"
       footer={(
         <div className="flex w-full min-w-0 flex-col gap-1">

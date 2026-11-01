@@ -89,7 +89,8 @@ test('Schedule workout on an athlete page opens the Library with that athlete pr
   const athleteView = read('src/app/screens/PlanningAthleteView.tsx');
   const library = read('src/app/screens/PlanningTemplates.tsx');
 
-  assert.match(athleteView, /const assignWorkoutPath = buildAssignWorkoutPath\(isAthleteMode \? selectedAthleteId : ''\)/);
+  // Closing the flow (or finishing it) comes back to this athlete page, one step.
+  assert.match(athleteView, /const assignWorkoutPath = buildAssignWorkoutPath\(isAthleteMode \? selectedAthleteId : '', null, null, hereBack\)/);
   assert.equal(athleteView.split("to={assignWorkoutPath}>{t('Schedule workout')}</Link>").length - 1, 2);
   assert.equal(athleteView.includes('Assign workout'), false);
   assert.equal(athleteView.includes('to="/planning/planned-workouts"'), false);

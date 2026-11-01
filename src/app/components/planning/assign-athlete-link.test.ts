@@ -13,6 +13,7 @@ import {
   readLibraryAction,
   readAssignAthleteId,
   readAssignFlowPreset,
+  safeBackPath,
   wantsNewLibraryWorkout,
 } from './assign-athlete-link.ts';
 
@@ -90,4 +91,13 @@ test('library card actions travel as router state and read back safely', () => {
   assert.equal(readLibraryAction(null), null);
   assert.equal(readLibraryAction({ libraryAction: { kind: 'delete', templateId: 't1' } }), null);
   assert.equal(readLibraryAction({ libraryAction: { kind: 'edit', templateId: '' } }), null);
+});
+
+test('the flow carries the page it was opened from, and only an in-app path', () => {
+  const path = buildAssignFlowPath({ athleteId: 'a1', from: 'athletes', back: '/planning/athletes?peek=a1' });
+  assert.equal(readAssignFlowPreset(path.split('?')[1])?.back, '/planning/athletes?peek=a1');
+  assert.equal(safeBackPath('https://evil.example'), '');
+  assert.equal(safeBackPath('//evil.example'), '');
+  assert.equal(safeBackPath('/' + String.fromCharCode(92) + 'evil.example'), '');
+  assert.match(buildAssignWorkoutPath('a1', '2026-11-03', null, '/planning/athlete-view?athleteId=a1'), /back=%2Fplanning%2Fathlete-view%3FathleteId%3Da1/);
 });

@@ -1820,6 +1820,13 @@ input[type='date'] {
     cursor: grab;
   }
 
+  /* The phone sheet's own ✕ (closeButton): level with the title, under the handle, never over the pager. */
+  .g-sheet-close {
+    position: absolute;
+    top: 22px;
+    inset-inline-end: 10px;
+  }
+
   .g-sheet-body {
     min-height: 0;
     flex: 1 1 auto;

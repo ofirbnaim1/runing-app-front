@@ -286,7 +286,11 @@ type RosterState =
   | { status: 'unavailable' }
   | { status: 'error'; message: string };
 
-const rosterBack = () => ({ to: '/planning/athletes', label: t('Athletes') });
+// Back to this screen as it was left: the same tab, filters and (when one was open) the same athlete's peek.
+const rosterBack = (search = '') => ({ to: search ? `/planning/athletes?${search}` : '/planning/athletes', label: t('Athletes') });
+
+/** The open peek lives in the link (`?peek=<athleteId>`), so a page opened from it comes back to it. */
+const PEEK_PARAM = 'peek';
 
 function athleteViewPath(athleteId: string) {
   return `/planning/athlete-view?athleteId=${encodeURIComponent(athleteId)}`;
@@ -473,7 +477,12 @@ export function PlanningAthletes() {
   // Phone: tiles (default) or list, remembered on this device; the peek and status sheets. The sort above is shared by both sides.
   const isDesktop = useIsDesktopShell();
   const [mobileView, setMobileView] = useState<AthletesMobileView>(readStoredMobileView);
-  const [peekIndex, setPeekIndex] = useState<number | null>(null);
+  const peekId = searchParams.get(PEEK_PARAM)?.trim() || '';
+  const setPeekId = (athleteId: string | null) => {
+    const params = new URLSearchParams(window.location.search);
+    if (athleteId) params.set(PEEK_PARAM, athleteId); else params.delete(PEEK_PARAM);
+    setSearchParams(params, { replace: true });
+  };
   const [forecastFor, setForecastFor] = useState<{ athleteId: string; name: string } | null>(null);
   const [raceFromForecast, setRaceFromForecast] = useState<{ athleteId: string; distanceKm: number; goalTime: string } | null>(null);
   const [statusAthleteId, setStatusAthleteId] = useState<string | null>(null);
@@ -626,7 +635,16 @@ export function PlanningAthletes() {
     return [{ section: null, items: visibleRows.map(toItem) }];
   }, [athleteById, rings, sortKey, todayIso, visibleRows]);
   const tileItems = useMemo(() => tileGroups.flatMap((group) => group.items), [tileGroups]);
-  const peekItem = peekIndex !== null ? tileItems[peekIndex] ?? null : null;
+  const peekFound = peekId ? tileItems.findIndex((item) => item.row.athleteId === peekId) : -1;
+  const peekIndex = peekFound >= 0 ? peekFound : null;
+  const peekItem = peekIndex !== null ? tileItems[peekIndex] : null;
+  const peekCovered = Boolean(statusAthleteId || forecastFor || raceFromForecast || formOpen || deleteTarget);
+  // A peek link for an athlete who is gone (deleted, or not on this roster) closes instead of waiting.
+  const peekGone = Boolean(peekId) && roster.status === 'ready' && rosterRows.length > 0 && !rosterRows.some((row) => row.athleteId === peekId);
+  useEffect(() => {
+    if (peekGone && !deleteTarget) setPeekId(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [peekGone, deleteTarget]);
   const statusRow = statusAthleteId ? rosterRows.find((row) => row.athleteId === statusAthleteId) ?? null : null;
 
   const changeMobileView = (next: AthletesMobileView) => {
@@ -657,9 +675,9 @@ export function PlanningAthletes() {
   // comes back here.
   const openBulkSchedule = () => navigate(buildAssignFlowPath({ athleteIds: selectedList, from: 'athletes' }));
 
+  // From the peek (or a row's ⋯) the flow's close comes back one step: the same peek, or the list as it was.
   const openScheduleFor = (athleteId: string) => {
-    setPeekIndex(null);
-    navigate(buildAssignFlowPath({ athleteId, from: 'athletes' }));
+    navigate(buildAssignFlowPath({ athleteId, from: 'athletes', back: rosterBack(searchParams.toString()).to }));
   };
 
   const openAddToGroup = () => {
@@ -1120,7 +1138,7 @@ export function PlanningAthletes() {
     const athlete = athleteById.get(row.athleteId);
     const reason = getMostUrgentReason(row.flags);
     const attention = getAttentionLink(reason, row.athleteId);
-    const backState = withBackNavigation({}, rosterBack());
+    const backState = withBackNavigation({}, rosterBack(searchParams.toString()));
     const actions: AthleteMenuAction[] = [
       { key: 'open', label: t('Open'), to: athleteViewPath(row.athleteId), state: backState },
     ];
@@ -1613,7 +1631,7 @@ export function PlanningAthletes() {
                   todayIso={todayIso}
                   selectionMode={selectionMode}
                   selectedIds={selectedIds}
-                  onOpen={(athleteId) => setPeekIndex(tileItems.findIndex((item) => item.row.athleteId === athleteId))}
+                  onOpen={(athleteId) => setPeekId(athleteId)}
                   onToggleSelect={(athleteId) => setSelectedIds((current) => toggleSelected(current, athleteId, !current.has(athleteId)))}
                   onStartSelect={(athleteId) => setSelectedIds((current) => toggleSelected(current, athleteId, true))}
                 />
@@ -1675,28 +1693,27 @@ export function PlanningAthletes() {
 
       <AthletePeek
         items={tileItems}
-        index={peekItem ? peekIndex : null}
-        onIndexChange={setPeekIndex}
+        // A sheet opened from the peek (status, forecast, edit, delete) takes its place and gives it back on close.
+        index={peekItem && !peekCovered ? peekIndex : null}
+        onIndexChange={(index) => setPeekId(index === null ? null : tileItems[index]?.row.athleteId ?? null)}
         todayIso={todayIso}
         weekStart={weekStart}
         facts={peekItem ? peekFacts(peekItem.row) : undefined}
         openPath={peekItem ? athleteViewPath(peekItem.row.athleteId) : ''}
-        linkState={withBackNavigation({}, rosterBack())}
+        linkState={withBackNavigation({}, rosterBack(searchParams.toString()))}
         onSchedule={() => { if (peekItem) openScheduleFor(peekItem.row.athleteId); }}
-        onStatus={() => { if (peekItem) { setStatusAthleteId(peekItem.row.athleteId); setPeekIndex(null); } }}
-        onForecast={() => { if (peekItem) { setForecastFor({ athleteId: peekItem.row.athleteId, name: peekItem.row.name }); setPeekIndex(null); } }}
+        onStatus={() => { if (peekItem) setStatusAthleteId(peekItem.row.athleteId); }}
+        onForecast={() => { if (peekItem) setForecastFor({ athleteId: peekItem.row.athleteId, name: peekItem.row.name }); }}
         onEdit={() => {
           const athlete = peekItem ? athleteById.get(peekItem.row.athleteId) : undefined;
-          setPeekIndex(null);
           if (athlete) openEdit(athlete);
         }}
         onSelect={() => {
           if (peekItem) setSelectedIds((current) => toggleSelected(current, peekItem.row.athleteId, true));
-          setPeekIndex(null);
+          setPeekId(null);
         }}
         onDelete={() => {
           const athlete = peekItem ? athleteById.get(peekItem.row.athleteId) : undefined;
-          setPeekIndex(null);
           if (athlete) setDeleteTarget(athlete);
         }}
       />
