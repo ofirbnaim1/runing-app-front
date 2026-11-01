@@ -37,7 +37,7 @@ test('the text under an athlete name wraps instead of clipping, and "Schedule wo
   const roster = read('src/app/screens/PlanningAthletes.tsx');
   assert.doesNotMatch(roster, /<span className="g-small[^"]*truncate[^"]*">\{meta \|\| row\.email\}/);
   assert.doesNotMatch(roster, /className="g-small truncate text-partial"/);
-  assert.match(roster, /attention\.label !== t\('Open'\)/);
+  assert.match(roster, /<ReasonChipLink flags=\{row\.flags\}/);
   const attention = read('src/app/utils/needsAttention.ts');
   assert.match(attention, /\/planning\/assignments\?athleteId=\$\{id\}/);
 });

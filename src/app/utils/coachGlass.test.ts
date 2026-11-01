@@ -214,7 +214,9 @@ test('roster filters by group, view and search', () => {
   const rows = buildRosterRows(athletes, roster);
   assert.deepEqual(filterRosterRows(rows, { groupId: 'g1' }).map((row) => row.athleteId), ['a1']);
   assert.deepEqual(filterRosterRows(rows, { view: 'attention' }).map((row) => row.athleteId), ['a2']);
-  assert.deepEqual(filterRosterRows(rows, { view: 'reconnect' }).map((row) => row.athleteId), ['a2']);
+  assert.deepEqual(filterRosterRows(rows, { view: 'paused' }), []);
+  const paused = rows.map((row) => (row.athleteId === 'a3' ? { ...row, tile: { ...row.tile, coachStatus: 'injured' } } : row)) as typeof rows;
+  assert.deepEqual(filterRosterRows(paused, { view: 'paused' }).map((row) => row.athleteId), ['a3']);
   assert.deepEqual(filterRosterRows(rows, { search: '  AVI ' }).map((row) => row.athleteId), ['a3']);
   assert.deepEqual(filterRosterRows(rows, { search: 'beginners' }).map((row) => row.athleteId), ['a2']);
 });

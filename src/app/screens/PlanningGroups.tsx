@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { t } from '../i18n/i18n.ts';
 import { Link } from 'react-router';
-import { MoreHorizontal, Pencil, Plus, RefreshCw, Trash2, UserPlus, UsersRound } from 'lucide-react';
+import { MoreHorizontal, Pencil, Plus, RefreshCw, Trash2, UsersRound } from 'lucide-react';
 import { Checkbox } from '../components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { GlassAvatar, GlassCard, GlassEmptyState, GlassLoadingState, ToneBadge } from '../components/glass';
@@ -320,10 +320,6 @@ export function PlanningGroupsPanel() {
                         <Pencil className="h-4 w-4" aria-hidden="true" />
                         {t('Edit')}
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => openEdit(group)}>
-                        <UserPlus className="h-4 w-4" aria-hidden="true" />
-                        {t('Add athletes')}
-                      </DropdownMenuItem>
                       <DropdownMenuItem
                         onClick={() => setDeleteTarget(group)}
                         disabled={deletingGroupId === group.groupId}
@@ -337,7 +333,7 @@ export function PlanningGroupsPanel() {
                 </div>
 
                 {members.length === 0 ? (
-                  <p className="g-small g-muted m-0">{t('No athletes in this group yet. Use Add athletes to choose them.')}</p>
+                  <p className="g-small g-muted m-0">{t('No athletes in this group yet. Use Edit to choose them.')}</p>
                 ) : (
                   <ul className="m-0 flex list-none flex-wrap items-center gap-2 p-0" aria-label={t('Members of {name}', { name: group.name })}>
                     {shown.map((athlete) => {

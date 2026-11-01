@@ -13,13 +13,15 @@ export const ASSIGN_DATE_PARAM = 'date';
  * "/planning/assign?athleteId=a1", or the plain assign flow without an athlete (step 1, choose a workout).
  * With a day (YYYY-MM-DD) the flow also starts on that day ("+" on an empty day); `week` is the board's week.
  */
-export function buildAssignWorkoutPath(athleteId: string | null | undefined, date?: string | null, week?: string | null): string {
+export function buildAssignWorkoutPath(athleteId: string | null | undefined, date?: string | null, week?: string | null, back?: string): string {
   const params = new URLSearchParams();
   const id = athleteId?.trim() || '';
   if (id) params.set(ASSIGN_ATHLETE_PARAM, id);
   const day = date?.trim() || '';
   if (id && /^\d{4}-\d{2}-\d{2}$/.test(day)) params.set(ASSIGN_DATE_PARAM, day);
   if (week && /^\d{4}-\d{2}-\d{2}$/.test(week)) params.set(ASSIGN_WEEK_PARAM, week);
+  const backPath = safeBackPath(back);
+  if (backPath) params.set(ASSIGN_BACK_PARAM, backPath);
   const query = params.toString();
   return query ? `${ASSIGN_PATH}?${query}` : ASSIGN_PATH;
 }
@@ -91,6 +93,14 @@ export const ASSIGN_REPLACE_PARAM = 'replace';
 export const ASSIGN_DUPLICATE_PARAM = 'duplicate';
 /** The athletes marked on the board ("שיבוץ ל־N"), comma-separated: the flow starts with exactly them. */
 export const ASSIGN_ATHLETES_PARAM = 'athletes';
+/** The in-app page the flow was opened from (`back=/planning/athletes?peek=a1`): its close returns exactly there. */
+export const ASSIGN_BACK_PARAM = 'back';
+
+/** Only an in-app path ("/planning/…"), never another site. */
+export function safeBackPath(value: string | null | undefined): string {
+  const path = value?.trim() || '';
+  return path.startsWith('/') && !path.startsWith('//') && !path.includes('\\') ? path : '';
+}
 
 /**
  * What the assign flow opens with: a Library workout, a catalog cell (an easy or recovery cell is a board run that is
@@ -98,10 +108,10 @@ export const ASSIGN_ATHLETES_PARAM = 'athletes';
  * athletes marked on the board (with their day when it is one), or a board workout to replace or copy (its athlete
  * and day with it).
  */
-export type AssignFlowPreset = { templateId: string; cellKey: string; newType: string; athleteId: string; athleteIds: string[]; date: string; from: string; replace: string; duplicate: string };
+export type AssignFlowPreset = { templateId: string; cellKey: string; newType: string; athleteId: string; athleteIds: string[]; date: string; from: string; replace: string; duplicate: string; back?: string };
 
 /** "/planning/assign?week=…&template=…|cell=…|new=…&replace=…|duplicate=…&athleteId=…|athletes=…&date=…&from=…" with only the parts given. */
-export function buildAssignFlowPath(preset: { week?: string; templateId?: string; cellKey?: string; newType?: string; replace?: string; duplicate?: string; athleteId?: string; athleteIds?: readonly string[]; date?: string; from?: string }): string {
+export function buildAssignFlowPath(preset: { week?: string; templateId?: string; cellKey?: string; newType?: string; replace?: string; duplicate?: string; athleteId?: string; athleteIds?: readonly string[]; date?: string; from?: string; back?: string }): string {
   const params = new URLSearchParams();
   if (preset.week) params.set('week', preset.week);
   if (preset.templateId) params.set(ASSIGN_TEMPLATE_PARAM, preset.templateId);
@@ -113,6 +123,8 @@ export function buildAssignFlowPath(preset: { week?: string; templateId?: string
   else if (preset.athleteIds?.length) params.set(ASSIGN_ATHLETES_PARAM, [...new Set(preset.athleteIds)].join(','));
   if (preset.date && /^\d{4}-\d{2}-\d{2}$/.test(preset.date)) params.set(ASSIGN_DATE_PARAM, preset.date);
   if (preset.from) params.set(ASSIGN_FROM_PARAM, preset.from);
+  const back = safeBackPath(preset.back);
+  if (back) params.set(ASSIGN_BACK_PARAM, back);
   const query = params.toString();
   return query ? `${ASSIGN_PATH}?${query}` : ASSIGN_PATH;
 }
@@ -129,6 +141,7 @@ export function readAssignFlowPreset(search: string | URLSearchParams): AssignFl
     from: params.get(ASSIGN_FROM_PARAM)?.trim() || '',
     replace: params.get(ASSIGN_REPLACE_PARAM)?.trim() || '',
     duplicate: params.get(ASSIGN_DUPLICATE_PARAM)?.trim() || '',
+    back: safeBackPath(params.get(ASSIGN_BACK_PARAM)),
   };
   return preset.templateId || preset.cellKey || preset.newType || preset.athleteId || preset.athleteIds.length || preset.date || preset.replace || preset.duplicate ? preset : null;
 }

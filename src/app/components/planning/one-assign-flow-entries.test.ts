@@ -19,7 +19,9 @@ test('the athletes list and the workouts screen open the flow at בחירה, and
   const roster = read('src/app/screens/PlanningAthletes.tsx');
   // The selected athletes, or the peek's one athlete.
   assert.match(roster, /navigate\(buildAssignFlowPath\(\{ athleteIds: selectedList, from: 'athletes' \}\)\)/);
-  assert.match(roster, /navigate\(buildAssignFlowPath\(\{ athleteId, from: 'athletes' \}\)\)/);
+  // The peek's (or a row's) one athlete: the flow comes back to the screen as it was, the peek still open.
+  assert.match(roster, /navigate\(buildAssignFlowPath\(\{ athleteId, from: 'athletes', back: rosterBack\(searchParams\.toString\(\)\)\.to \}\)\)/);
+  assert.match(read('src/app/components/coach-board/CoachBoard.tsx'), /if \(idx > 0\) navigate\(-1\); else navigate\(assignPreset\.back, \{ replace: true \}\);/);
   assert.match(read('src/app/components/coach-board/CoachBoard.tsx'), /else if \(assignPreset\?\.from === 'athletes'\) navigate\('\/planning\/athletes'\);/);
   // The filtered athlete, and the picked day on the week view.
   const scheduled = read('src/app/screens/PlanningAssignments.tsx');
