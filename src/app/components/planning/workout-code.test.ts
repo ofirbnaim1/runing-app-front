@@ -250,14 +250,14 @@ test('fartlek floats with /, hills jog down with the time and ↓; walks and res
   assert.equal(generateWorkoutCode('hills', [repeat(8, [seconds(10), walk])]), 'HILL·8×(10s+2mW)·~1.8KM');
 });
 
-test('a run whose pace changes is chained with ›; a progression reads its whole distance first pace→last', () => {
+test('a run whose pace changes is chained with ›; a short progression names every pace', () => {
   assert.equal(generateWorkoutCode('long', [paced(km(18), 'vdot_easy'), paced(km(6), 'vdot_marathon')]), 'LONG·18K›6K@M·24.0KM');
   assert.equal(generateWorkoutCode('long', [km(16), paced(km(5), 'vdot_half')]), 'LONG·16K›5K@HM·21.0KM');
   assert.equal(
     generateWorkoutCode('progression', [paced(km(6), 'vdot_easy'), paced(km(3), 'vdot_threshold'), paced(km(2), 'vdot_10k')]),
-    'PROG·11K@E→10K·11.0KM',
+    'PROG·6K@E›3K@T›2K@10K·11.0KM',
   );
-  assert.equal(generateWorkoutCode('progression', [paced(km(8), 'vdot_marathon'), paced(km(6), 'vdot_half')]), 'PROG·14K@M→HM·14.0KM');
+  assert.equal(generateWorkoutCode('progression', [paced(km(8), 'vdot_marathon'), paced(km(6), 'vdot_half')]), 'PROG·8K@M›6K@HM·14.0KM');
   // The same pace twice in a row is one segment.
   assert.equal(generateWorkoutCode('tempo', [km(2, 'warmup'), paced(km(3), 'vdot_threshold'), paced(km(3), 'vdot_threshold'), km(1, 'cooldown')]), 'TMPO·6K@T·9.0KM');
 });
@@ -317,13 +317,13 @@ test('a pace chosen by word is written in English after the @: @fast, @medium; e
   assert.match(generateWorkoutCode('fartlek', [repeat(7, [paced(minutes(3), 'fast'), rest])]), /^FRTK·7×\(3m@fast\/90s\)/);
   assert.match(generateWorkoutCode('fartlek', [repeat(7, [paced(minutes(3), 'fast'), minutes(1.5, 'recover')])]), /^FRTK·7×\(3m@fast\/90s\)/);
   assert.match(generateWorkoutCode('fartlek', [repeat(6, [paced(minutes(2), 'medium'), minutes(1, 'recover')])]), /^FRTK·6×\(2m@medium\/1m\)/);
-  assert.match(generateWorkoutCode('progression', [paced(km(4), 'easy'), paced(km(4), 'medium'), paced(km(2), 'fast')]), /^PROG·10K@E→fast/);
+  assert.match(generateWorkoutCode('progression', [paced(km(4), 'easy'), paced(km(4), 'medium'), paced(km(2), 'fast')]), /^PROG·4K@E›4K@medium›2K@fast/);
   // Easy is the E pace: an easy run leaves it bare, an older jog stays @E.
   assert.equal(generateWorkoutCode('easy', [paced(km(8), 'easy')]), 'EASY·8K');
   assert.match(generateWorkoutCode('intervals', [repeat(8, [paced(minutes(4), 'vdot_interval'), { ...minutes(3, 'recover'), plannedNotes: 'easy' }])]), /^INTV·8×\(4m@I\+3m@E\)/);
 });
 
-test('a progression of km steps reads as its whole distance from the first pace to the last', () => {
+test('a progression of 4+ paces reads as its whole distance from the first pace to the last', () => {
   const steps = [
     paced(minutes(20, 'warmup'), 'vdot_easy'),
     paced(km(8), 'vdot_threshold+15s'), paced(km(1), 'vdot_threshold+10s'), paced(km(1), 'vdot_threshold+5s'), paced(km(1), 'vdot_threshold'), paced(km(1), 'vdot_threshold-5s'),

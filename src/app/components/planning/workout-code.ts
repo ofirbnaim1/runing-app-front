@@ -517,6 +517,9 @@ function sizeOf(steps: ReadonlyArray<WorkoutStep>): BlockSize | null {
   return { text: formatCodeDuration(totals.seconds), meters: 0, exactDistance: false };
 }
 
+// A progression of this many paces or more reads as a range; a shorter one keeps every step (9K@E›3K@T).
+const RANGE_MIN_SEGMENTS = 4;
+
 // Without a repeat block the main block is the running between the warm-up and the cool-down (all of it when
 // there is nothing else), shown as its total distance, or its total time when most of it is timed. Segments at
 // different paces are chained with ›: easy stays bare (18K›6K@M); a progression reads first pace→last (11K@E→10K).
@@ -543,7 +546,7 @@ function mainBlockOfPlainRun(steps: ReadonlyArray<WorkoutStep>, type: WorkoutTyp
   }
   // A progression reads as its whole distance and the pace it climbs through: 12K@T+15s→T-5s, the steps stay in the chart.
   const sameUnit = used.every((step) => stepMeters(step) > 0) || used.every((step) => !(stepMeters(step) > 0) && stepSeconds(step) > 0);
-  if (type === 'progression' && sameUnit) {
+  if (type === 'progression' && sameUnit && segments.length >= RANGE_MIN_SEGMENTS) {
     const first = segments[0].anchor ?? 'E';
     const last = segments[segments.length - 1].anchor ?? 'E';
     if (first !== last) return { ...whole, text: `${whole.text}@${first}→${last}`, chained: true };
