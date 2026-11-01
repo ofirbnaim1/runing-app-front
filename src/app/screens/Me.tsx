@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Calculator, ChevronRight, HeartPulse, Shield } from 'lucide-react';
-import { BottomSheet, CardHeaderAction, GlassCard, GlassErrorState, GlassLoadingState, PageHeader } from '../components/glass';
+import { fetchHealthDeclarationStatuses } from '../api/health-declaration';
+import { BottomSheet, CardHeaderAction, GlassCard, GlassErrorState, GlassLoadingState, PageHeader, ToneBadge } from '../components/glass';
 import { GoalsTimelineCard } from '../components/goals/GoalsTimelineCard';
 import { GoalsManageSheet } from '../components/goals/GoalsManageSheet';
 import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
-import { ClubLogoCard } from '../components/club/ClubLogoCard';
-import { AppNameCard } from '../components/club/AppNameCard';
-import { MeClubSection } from '../components/me/MeClubSection';
+import { coachRowClass, MeClubSection } from '../components/me/MeClubSection';
 import { PushNotificationsCard } from '../components/PushNotificationsCard';
 import { ProfileEditor, type ProfileEditorScope } from '../components/me/ProfileEditor';
-import { MeAccountCard, MeAccountsCard, MeIdentityCard, MeRunnerCard, MeZonesCard } from '../components/me/MeSections';
+import { MeAccountCard, MeAccountsCard, MeCoachSettings, MeIdentityCard, MeRunnerCard, MeZonesCard } from '../components/me/MeSections';
 import { fetchMyProfile, fetchMyTrainingProfile } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import type { AthleteTrainingProfileDto, MyProfileDto } from '../api/contracts';
@@ -52,6 +51,18 @@ export function Me() {
   const [goalEvent, setGoalEvent] = useState<CalendarEvent | null>(null);
   const [goalsManageOpen, setGoalsManageOpen] = useState(false);
   const [goalsReload, setGoalsReload] = useState(0);
+  // Coach tools: how many athletes' health declarations are not valid (missing, waiting, rejected or expired).
+  const [healthOpenCount, setHealthOpenCount] = useState<number | null>(null);
+  const hasClub = Boolean(authContext?.club?.clubId);
+
+  useEffect(() => {
+    if (isAthlete || !hasClub) return undefined;
+    let alive = true;
+    fetchHealthDeclarationStatuses()
+      .then((rows) => { if (alive) setHealthOpenCount(rows.filter((row) => row.status !== 'valid').length); })
+      .catch(() => { /* the row still opens the declarations screen */ });
+    return () => { alive = false; };
+  }, [isAthlete, hasClub]);
 
   const loadTraining = useCallback(async () => {
     try {
@@ -139,7 +150,7 @@ export function Me() {
         age={isAthlete ? profile?.age : null}
         onEdit={profile ? () => setEditing('identity') : undefined}
       />
-      {isGlobalOwner(authContext) ? (
+      {isAthlete && isGlobalOwner(authContext) ? (
         <GlassCard padding="sm">
           <Link to="/owner" className="flex min-h-12 w-full min-w-0 items-center gap-3 text-start no-underline text-g-text hover:text-g-accent" data-testid="me-owner-row">
             <Shield className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
@@ -159,42 +170,59 @@ export function Me() {
           {profile ? <MeRunnerCard profile={profile} training={trainingData} trainingLoading={trainingLoading} onEdit={openRunning} /> : null}
         </>
       ) : null}
-      {!isAthlete && authContext?.club?.clubId ? (
-        <GlassCard padding="sm">
-          <Link to="/planning/race-calculator" state={withBackNavigation({}, { to: '/me', label: t('You') })} className="flex min-h-12 w-full min-w-0 items-center gap-3 text-start no-underline text-g-text hover:text-g-accent" data-testid="me-race-calculator-row">
-            <Calculator className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
-            <span className="min-w-0 flex-1">{t('Race calculator')}</span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
-          </Link>
-          <Link to={COACH_HEALTH_DECLARATIONS_PATH} state={withBackNavigation({}, { to: '/me', label: t('You') })} className="flex min-h-12 w-full min-w-0 items-center gap-3 text-start no-underline text-g-text hover:text-g-accent" data-testid="me-health-declarations-row">
-            <HeartPulse className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
-            <span className="min-w-0 flex-1">{t('Health declarations')}</span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
-          </Link>
+      {!isAthlete && hasClub ? <MeClubSection canEditAppName={role === 'owner' || role === 'admin'} /> : null}
+      {!isAthlete && hasClub ? (
+        <GlassCard as="section" padding="sm" aria-labelledby="me-tools-title" className="flex min-w-0 flex-col" data-testid="me-tools">
+          <h2 id="me-tools-title" className="g-label m-0 pt-1">{t('Tools')}</h2>
+          <div className="g-list flex min-w-0 flex-col">
+            <Link to="/planning/race-calculator" state={withBackNavigation({}, { to: '/me', label: t('You') })} className={`${coachRowClass} text-g-text hover:text-g-accent`} data-testid="me-race-calculator-row">
+              <Calculator className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+              <span className="min-w-0 flex-1">{t('Race calculator')}</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
+            </Link>
+            <Link to={COACH_HEALTH_DECLARATIONS_PATH} state={withBackNavigation({}, { to: '/me', label: t('You') })} className={`${coachRowClass} text-g-text hover:text-g-accent`} data-testid="me-health-declarations-row">
+              <HeartPulse className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+              <span className="min-w-0 flex-1">{t('Health declarations')}</span>
+              {healthOpenCount ? <span className="shrink-0" data-testid="me-health-declarations-badge"><ToneBadge tone="missed">{t('{count} missing', { count: healthOpenCount })}</ToneBadge></span> : null}
+              <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
+            </Link>
+          </div>
         </GlassCard>
       ) : null}
-      {!isAthlete && authContext?.club?.clubId ? <MeClubSection /> : null}
     </div>
   );
 
-  const side = (
+  const showAccounts = Boolean(authContext?.canSwitchAccounts || deviceAllowsSwitching());
+
+  const side = isAthlete ? (
     <div className="flex min-w-0 flex-col gap-[var(--g-space-section)]">
-      {isAthlete ? <MeZonesCard training={trainingData} loading={trainingLoading} onEdit={openHeart} /> : null}
-      <PushNotificationsCard audience={isAthlete ? 'athlete' : 'coach'} collapsible defaultOpen={false} />
-      {(role === 'owner' || role === 'admin') && authContext?.club?.clubId ? <AppNameCard /> : null}
-      {!isAthlete && authContext?.club?.clubId ? <ClubLogoCard /> : null}
-      {authContext?.canSwitchAccounts || deviceAllowsSwitching() ? <MeAccountsCard currentEmail={authContext?.user?.email} onSwitch={switchAccount} onAdd={addAccount} /> : null}
+      <MeZonesCard training={trainingData} loading={trainingLoading} onEdit={openHeart} />
+      <PushNotificationsCard audience="athlete" collapsible defaultOpen={false} />
+      {showAccounts ? <MeAccountsCard currentEmail={authContext?.user?.email} onSwitch={switchAccount} onAdd={addAccount} /> : null}
       <MeAccountCard
         onSignOut={() => void handleSignOut()}
-        showGarmin={isAthlete}
-        healthDeclaration={isAthlete ? { status: authContext?.healthDeclaration?.status } : undefined}
+        showGarmin
+        healthDeclaration={{ status: authContext?.healthDeclaration?.status }}
+      />
+    </div>
+  ) : (
+    <div className="flex min-w-0 flex-col gap-[var(--g-space-section)]">
+      <PushNotificationsCard audience="coach" layout="row" />
+      <MeCoachSettings
+        rowClass={coachRowClass}
+        showAccounts={showAccounts}
+        currentEmail={authContext?.user?.email}
+        onSwitch={switchAccount}
+        onAdd={addAccount}
+        showOwner={isGlobalOwner(authContext)}
+        onSignOut={() => void handleSignOut()}
       />
     </div>
   );
 
   return (
     <div className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-24 pt-safe lg:px-0 lg:pb-0 lg:pt-0">
-      <PageHeader title={t('You')} subtitle={t('My details, goals and settings')} />
+      <PageHeader title={t('You')} subtitle={isAthlete ? t('My details, goals and settings') : t('My details, the club and settings')} />
 
       {notice ? (
         <p role="status" className="m-0 rounded-g-md border border-[rgba(227,160,255,0.3)] bg-[rgba(227,160,255,0.08)] p-3.5 text-sm text-g-accent" data-testid="me-notice">

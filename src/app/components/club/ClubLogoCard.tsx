@@ -9,7 +9,8 @@ import { t } from '../../i18n/i18n.ts';
 import { FitOneLine } from '../brand/FitOneLine';
 
 /** Coach-side club settings: upload or remove the club logo that appears on athletes' share images. */
-export function ClubLogoCard() {
+/** `plain`: only the body, for the club branding sheet on "You". */
+export function ClubLogoCard({ plain = false }: { plain?: boolean } = {}) {
   const [branding, setBranding] = useState<ClubBrandingDto | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -57,8 +58,8 @@ export function ClubLogoCard() {
   };
 
   const logoUrl = branding?.clubLogoUrl || '';
-  return (
-    <CollapsibleCard cardId="settings-club-logo" storageId="settings.clubLogo" title={t('Club logo')} forceOpen={message?.kind === 'error'}>
+  const body = (
+    <>
       <p className="g-small g-sub m-0 leading-relaxed">{t("The logo and name of your club appear on the images athletes share. PNG, JPEG or WebP, up to 1 MB.")}</p>
       <div className="flex min-w-0 items-center gap-3">
         <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-g-md border border-g-hair">
@@ -80,6 +81,20 @@ export function ClubLogoCard() {
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => void onPick(e)} data-testid="club-logo-input" />
       </div>
       <p role="status" aria-live="polite" className={`m-0 min-h-5 text-sm ${message?.kind === 'error' ? 'text-[var(--g-negative)]' : 'text-g-muted'}`}>{message?.text ?? ''}</p>
+    </>
+  );
+
+  if (plain) {
+    return (
+      <section aria-label={t('Club logo')} className="flex min-w-0 flex-col gap-3" data-testid="settings-club-logo">
+        <h3 className="g-label m-0">{t('Club logo')}</h3>
+        {body}
+      </section>
+    );
+  }
+  return (
+    <CollapsibleCard cardId="settings-club-logo" storageId="settings.clubLogo" title={t('Club logo')} forceOpen={message?.kind === 'error'}>
+      {body}
     </CollapsibleCard>
   );
 }

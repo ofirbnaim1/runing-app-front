@@ -180,7 +180,10 @@ test('the inbox row hides the handled check for a health review, the coach scree
   assert.match(read('src/app/screens/Home.tsx'), /isRenewalDue\(authContext\?\.healthDeclaration\)/);
   // The athlete's declaration is a row in the Account card of You.
   assert.match(read('src/app/components/me/MeSections.tsx'), /data-testid="me-health-declaration-row"/);
-  assert.match(read('src/app/screens/Me.tsx'), /healthDeclaration=\{isAthlete \?/);
+  assert.match(read('src/app/screens/Me.tsx'), /healthDeclaration=\{\{ status: authContext\?\.healthDeclaration\?\.status \}\}/);
+  // Coaches: the declarations row counts the ones that are not valid.
+  assert.match(read('src/app/screens/Me.tsx'), /rows\.filter\(\(row\) => row\.status !== 'valid'\)\.length/);
+  assert.match(read('src/app/screens/Me.tsx'), /data-testid="me-health-declarations-badge"/);
 });
 
 test('the forced screens keep their order: password change, then the health declaration', () => {

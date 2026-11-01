@@ -38,7 +38,7 @@ test('S5-03 no product name in UI strings; branding comes from the club', () => 
   assert.match(api, /'\/api\/club\/branding\/logo\/upload-url'/);
   assert.match(api, /apiClient\.put<ClubBrandingDto>\('\/api\/club\/branding\/logo', \{ objectKey \}\)/);
   assert.match(api, /apiClient\.delete<ClubBrandingDto>\('\/api\/club\/branding\/logo'\)/);
-  assert.match(read('src/app/screens/Me.tsx'), /<ClubLogoCard \/>/);
+  assert.match(read('src/app/components/me/MeClubSection.tsx'), /<ClubLogoCard plain \/>/);
 });
 
 test('S5-04 the background picker offers the main-set structure', () => {

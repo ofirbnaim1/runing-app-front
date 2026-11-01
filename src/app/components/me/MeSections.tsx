@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Check, ChevronRight, FileText, HeartPulse, KeyRound, Languages, LogOut, Ruler, ShieldCheck, Trophy } from 'lucide-react';
+import { Check, ChevronRight, FileText, HeartPulse, KeyRound, Languages, LogOut, Ruler, Shield, ShieldCheck, Trophy, UserRoundCog } from 'lucide-react';
 import { Link } from 'react-router';
 import { BottomSheet, CardFooter, CardHeader, CardHeaderAction, CollapsibleCard, GlassAvatar, GlassCard, ToneBadge } from '../glass';
 import { useI18n } from '../../i18n/I18nProvider.tsx';
@@ -210,13 +210,13 @@ const LANGUAGES: ReadonlyArray<{ lang: Lang; label: string }> = [
 ];
 
 /** Language as a settings row: the current language as plain value text (like Units) and a sheet to choose. */
-function MeLanguageRow() {
+export function MeLanguageRow({ rowClass = meRowClass }: { rowClass?: string } = {}) {
   const { lang, setLang } = useI18n();
   const [open, setOpen] = useState(false);
   const current = LANGUAGES.find((item) => item.lang === lang) ?? LANGUAGES[0];
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={`${meRowClass} cursor-pointer border-0 bg-transparent p-0 text-g-text hover:text-g-accent`} data-testid="me-language-row">
+      <button type="button" onClick={() => setOpen(true)} className={`${rowClass} cursor-pointer border-0 bg-transparent p-0 text-g-text hover:text-g-accent`} data-testid="me-language-row">
         <Languages className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
         <span className="min-w-0 flex-1">{t('Language')}</span>
         <span className="g-small g-sub shrink-0" lang={current.lang}>{current.label}</span>
@@ -317,5 +317,93 @@ export function MeAccountsCard({ currentEmail, onSwitch, onAdd }: { currentEmail
         onAdd={() => onAdd()}
       />
     </CollapsibleCard>
+  );
+}
+
+/**
+ * Coach "You" settings: language, accounts on this device (a sheet) and password; then terms and privacy; then
+ * system management (global owner only) and sign out on its own row. No Units row: a coach has nothing to set there.
+ */
+export function MeCoachSettings({
+  rowClass,
+  showAccounts,
+  currentEmail,
+  onSwitch,
+  onAdd,
+  showOwner,
+  onSignOut,
+}: {
+  rowClass: string;
+  showAccounts: boolean;
+  currentEmail?: string;
+  onSwitch: (email: string) => boolean;
+  onAdd: (email?: string) => void;
+  showOwner: boolean;
+  onSignOut: () => void;
+}) {
+  const [accountsOpen, setAccountsOpen] = useState(false);
+  const [accounts] = useState(() => listSavedAccounts());
+  return (
+    <>
+      <GlassCard as="section" padding="sm" aria-label={t('Settings')} className="g-list flex min-w-0 flex-col" data-testid="me-coach-settings">
+        <MeLanguageRow rowClass={rowClass} />
+        {showAccounts ? (
+          <button type="button" onClick={() => setAccountsOpen(true)} className={`${rowClass} cursor-pointer border-0 bg-transparent p-0 text-g-text hover:text-g-accent`} data-testid="me-accounts-row">
+            <UserRoundCog className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+            <span className="min-w-0 flex-1">{t('Accounts on this device')}</span>
+            {accounts.length > 0 ? <span className="g-small g-sub g-num shrink-0">{accounts.length}</span> : null}
+            <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
+          </button>
+        ) : null}
+        <Link to="/change-password" className={`${rowClass} text-g-text hover:text-g-accent`}>
+          <KeyRound className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+          <span className="min-w-0 flex-1">{t('Change password')}</span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
+        </Link>
+      </GlassCard>
+      <GlassCard as="section" padding="sm" aria-label={t('Terms of Service')} className="g-list flex min-w-0 flex-col">
+        <Link to="/terms" className={`${rowClass} text-g-text hover:text-g-accent`}>
+          <FileText className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+          <span className="min-w-0 flex-1">{t('Terms of Service')}</span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
+        </Link>
+        <Link to="/privacy" className={`${rowClass} text-g-text hover:text-g-accent`}>
+          <ShieldCheck className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+          <span className="min-w-0 flex-1">{t('Privacy Policy')}</span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
+        </Link>
+      </GlassCard>
+      {showOwner ? (
+        <GlassCard padding="sm">
+          <Link to="/owner" className={`${rowClass} text-g-text hover:text-g-accent`} data-testid="me-owner-row">
+            <Shield className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+            <span className="min-w-0 flex-1">{t('System management')}</span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
+          </Link>
+        </GlassCard>
+      ) : null}
+      <GlassCard padding="sm">
+        <button type="button" onClick={onSignOut} className={`${rowClass} cursor-pointer border-0 bg-transparent p-0 text-[var(--g-missed)] hover:text-[var(--g-negative)]`} data-testid="me-sign-out-row">
+          <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1">{t('Sign out')}</span>
+        </button>
+      </GlassCard>
+      {showAccounts ? (
+        <BottomSheet
+          open={accountsOpen}
+          onOpenChange={setAccountsOpen}
+          title={t('Accounts on this device')}
+          description={t('Switch between your accounts without a password. Sign out removes an account from this device.')}
+          data-testid="me-accounts-sheet"
+        >
+          <SavedAccountsList
+            accounts={accounts}
+            currentEmail={currentEmail}
+            onPick={(account) => { setAccountsOpen(false); if (!onSwitch(account.email)) onAdd(account.email); }}
+            onAdd={() => { setAccountsOpen(false); onAdd(); }}
+          />
+        </BottomSheet>
+      ) : null}
+    </>
   );
 }

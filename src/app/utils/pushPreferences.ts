@@ -12,7 +12,11 @@ export interface PushToggleItem {
   key: PushPreferenceKey;
   label: string;
   hint: string;
+  /** Coach settings group them: sent at once, or once a day as a summary. */
+  group?: PushToggleGroup;
 }
+
+export type PushToggleGroup = 'instant' | 'summary';
 
 /** Every preference defaults to on on the server; this is what the card shows before (or without) a reply. */
 export const DEFAULT_PUSH_PREFERENCES: NotificationPreferencesDto = {
@@ -64,17 +68,30 @@ export function pushToggleItems(audience: PushAudience): PushToggleItem[] {
       key: 'workoutCompleted',
       label: t('When an athlete finishes a scheduled workout'),
       hint: t('A notification the moment a workout is synced.'),
+      group: 'instant',
     },
     {
       key: 'eveningReport',
       label: t('Daily evening report'),
       hint: t('At 19:30: how many finished, how many partly and how many did not.'),
+      group: 'summary',
     },
     {
       key: 'workoutComments',
-      label: t('New comments from athletes'),
-      hint: t('When an athlete writes on one of their workouts.'),
+      label: t('Messages from athletes'),
+      hint: t('Chat, a note after a run and a pain report.'),
+      group: 'instant',
     },
+  ];
+}
+
+/** Coach notifications with no switch: they always arrive while notifications are on for the device. */
+export function pushAlwaysSentItems(audience: PushAudience): string[] {
+  if (audience === 'athlete') return [];
+  return [
+    t('An athlete marks days away'),
+    t('An athlete finishes the first sign-up'),
+    t('An athlete moves to the new address'),
   ];
 }
 

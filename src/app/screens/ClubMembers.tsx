@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
-import { t, tk, tn } from '../i18n/i18n.ts';
-import { KeyRound, Plus, RefreshCw, UsersRound } from 'lucide-react';
+import { t } from '../i18n/i18n.ts';
+import { KeyRound, Plus, UsersRound } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
-import { GlassAvatar, GlassCard, GlassEmptyState, GlassLoadingState, ToneBadge } from '../components/glass';
+import { GlassAvatar, GlassEmptyState, GlassLoadingState, ToneBadge } from '../components/glass';
 import { createCoach } from '../api/coach';
 import { toApiError } from '../api/client';
 import { fetchClubMembers, resetClubMemberPassword } from '../api/runcompare';
@@ -11,9 +10,8 @@ import type { ClubMemberItemDto, ClubMembersDto } from '../api/contracts';
 import { useMemberPasswordReset } from '../components/MemberPasswordReset';
 import { TemporaryPasswordDialog, type TemporaryPasswordResult } from '../components/TemporaryPasswordDialog';
 import { useSession } from '../session-provider';
-import { formatAppDate, formatUserRole } from '../utils/formatters';
+import { formatUserRole } from '../utils/formatters';
 import { canResetMemberPassword } from '../utils/memberPasswordReset';
-import { getMemberRoleTone } from '../utils/groupsMembers';
 
 export type ClubMembersState = {
   data: ClubMembersDto | null;
@@ -22,7 +20,7 @@ export type ClubMembersState = {
   reload: () => Promise<void>;
 };
 
-/** Club members (owner / coaches / athletes) for the Groups & Club screen; both tabs share it. */
+/** Club members (owner / coaches / athletes) for the club card on "You". */
 export function useClubMembers(): ClubMembersState {
   const [data, setData] = useState<ClubMembersDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -64,61 +62,45 @@ function MemberStatusBadge({ status }: { status: string }) {
   return <ToneBadge tone={normalized === 'invited' || normalized === 'pending' ? 'partial' : 'neutral'}>{normalized === 'invited' ? t('Invited') : normalized === 'pending' ? t('Pending') : status}</ToneBadge>;
 }
 
-function MemberList({
-  title,
-  members,
-  canReset,
-  onReset,
-}: {
-  /** English key of the section title: rendered with t(). */
-  title: string;
-  members: ClubMemberItemDto[];
-  canReset: (member: ClubMemberItemDto) => boolean;
-  onReset: (member: ClubMemberItemDto) => void;
-}) {
-  const headingId = `club-members-${title.toLowerCase()}`;
+function StaffRow({ member, canReset, onReset }: { member: ClubMemberItemDto; canReset: boolean; onReset: () => void }) {
   return (
-    <GlassCard as="section" aria-labelledby={headingId} className="flex min-w-0 flex-col gap-2">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="g-label m-0" id={headingId}>{t(title)}</h2>
-        <span className="g-small g-muted g-num">{members.length}</span>
+    <li className="flex min-w-0 items-center gap-3 border-t border-g-hair py-2.5 first:border-t-0" data-testid="club-staff-row">
+      <GlassAvatar name={member.fullName} email={member.email} imageUrl={member.profileImageUrl} size="sm" />
+      <div className="min-w-0 flex-1">
+        <p className="m-0 break-words text-[15px] font-semibold text-g-text">{memberName(member)}</p>
+        <p className="g-small g-muted m-0 break-words">
+          {formatUserRole(member.role, '-')}
+          {member.fullName ? <> · <bdi dir="ltr">{member.email}</bdi></> : null}
+        </p>
       </div>
-      {members.length === 0 ? <p className="g-small g-muted m-0">{t('No members in this section.')}</p> : null}
-      <ul className="m-0 flex list-none flex-col p-0">
-        {members.map((member) => (
-          <li key={`${member.userId}-${member.email}`} className="flex min-w-0 items-center gap-3 border-t border-g-hair py-2.5 first:border-t-0">
-            <GlassAvatar name={member.fullName} email={member.email} imageUrl={member.profileImageUrl} size="sm" />
-            <div className="min-w-0 flex-1">
-              <p className="g-h3 m-0 truncate">{memberName(member)}</p>
-              <p className="g-small g-muted m-0 truncate">
-                {member.email}
-                {member.createdAt ? ` · ${t('Joined {date}', { date: formatAppDate(member.createdAt) })}` : ''}
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-              <MemberStatusBadge status={member.status} />
-              <ToneBadge tone={getMemberRoleTone(member.role)}>{formatUserRole(member.role, '-')}</ToneBadge>
-              {canReset(member) ? (
-                <button
-                  type="button"
-                  className="g-icon-btn"
-                  title={t('Reset password')}
-                  aria-label={t('Reset password for {name}', { name: member.fullName || member.email })}
-                  onClick={() => onReset(member)}
-                >
-                  <KeyRound />
-                </button>
-              ) : null}
-            </div>
-          </li>
-        ))}
-      </ul>
-    </GlassCard>
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+        <MemberStatusBadge status={member.status} />
+        {canReset ? (
+          <button
+            type="button"
+            className="g-icon-btn"
+            title={t('Reset password')}
+            aria-label={t('Reset password for {name}', { name: member.fullName || member.email })}
+            onClick={onReset}
+          >
+            <KeyRound />
+          </button>
+        ) : null}
+      </div>
+    </li>
   );
 }
 
-/** Club members section of "You": hierarchy, add coach (owner / admin only) and member password resets. */
-export function ClubMembersPanel({ state }: { state: ClubMembersState }) {
+/** The owner first, then the coaches: who can open the club's coaching workspace. */
+export function clubStaff(data: ClubMembersDto | null): ClubMemberItemDto[] {
+  return [...(data?.owners || []), ...(data?.coaches || [])];
+}
+
+/**
+ * "You" > the club > staff: the owner and the coaches (full names, never cut), adding a coach (owner / admin only)
+ * and their password resets. Athletes have their own screen (/planning/athletes).
+ */
+export function ClubStaffPanel({ state }: { state: ClubMembersState }) {
   const { authContext } = useSession();
   const { data, loading, error: loadError, reload } = state;
   const [error, setError] = useState('');
@@ -175,48 +157,32 @@ export function ClubMembersPanel({ state }: { state: ClubMembersState }) {
   };
 
   const addCoachButton = canManageCoaches ? (
-    <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={() => setFormOpen(true)}>
+    <button type="button" className="g-btn g-btn-sm self-start" onClick={() => setFormOpen(true)} data-testid="club-add-coach">
       <Plus className="h-4 w-4" aria-hidden="true" />
       {t('Add coach')}
     </button>
   ) : null;
 
   const shownError = error || loadError;
+  const staff = clubStaff(data);
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <GlassCard padding="sm" className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="g-small g-sub m-0">{tn(countClubMembers(data), '{count} member', '{count} members')}</p>
-          <Link to="/planning/athletes" className="g-link g-small">
-            {t('See all athletes')}
-          </Link>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="g-btn g-btn-sm" onClick={() => void reload()} disabled={loading}>
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            {loading ? t('Refreshing...') : t('Refresh')}
-          </button>
-          {addCoachButton}
-        </div>
-      </GlassCard>
-
+    <div className="flex min-w-0 flex-col gap-3" data-testid="club-staff">
       {shownError ? <p className="g-tile m-0 px-4 py-3 text-sm text-missed" role="alert">{shownError}</p> : null}
       {success ? <p className="g-tile m-0 px-4 py-3 text-sm text-actual" role="status">{success}</p> : null}
 
       {loading && !data ? (
         <GlassLoadingState />
       ) : !data && shownError ? (
-        <GlassEmptyState icon={<UsersRound />} title={t('Club members could not be loaded')} description={t('Try Refresh.')} />
+        <GlassEmptyState icon={<UsersRound />} title={t('Club members could not be loaded')} description={t('Try again in a moment.')} />
       ) : (
-        <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-          <div className="flex min-w-0 flex-col gap-4">
-            <MemberList title={tk('Owner')} members={data?.owners || []} canReset={canReset} onReset={requestReset} />
-            <MemberList title={tk('Coaches')} members={data?.coaches || []} canReset={canReset} onReset={requestReset} />
-          </div>
-          <MemberList title={tk('Athletes')} members={data?.athletes || []} canReset={canReset} onReset={requestReset} />
-        </div>
+        <ul className="m-0 flex list-none flex-col p-0">
+          {staff.map((member) => (
+            <StaffRow key={`${member.userId}-${member.email}`} member={member} canReset={canReset(member)} onReset={() => requestReset(member)} />
+          ))}
+        </ul>
       )}
+      {addCoachButton}
 
       {passwordReset.dialogs}
       <TemporaryPasswordDialog result={createdCoach} title={t('Coach created')} onClose={() => setCreatedCoach(null)} />
@@ -236,7 +202,7 @@ export function ClubMembersPanel({ state }: { state: ClubMembersState }) {
           <DialogHeader>
             <DialogTitle>{t('Add coach')}</DialogTitle>
             <DialogDescription>
-              {t('Create a new coach for this club with the existing single-club membership flow.')}
+              {t('The coach gets a temporary password and can sign in right away.')}
             </DialogDescription>
           </DialogHeader>
 

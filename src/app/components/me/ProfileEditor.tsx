@@ -580,7 +580,7 @@ export function ProfileEditor({ profile: initialProfile, scope, onSaved, onProfi
           flat
           showAthleteFields={athleteMode}
           showDateOfBirth={athleteMode}
-          showAddress
+          showAddress={athleteMode}
           showWorkplace={athleteMode}
           showGoalFields={false}
           showPersonalRecordDates={athleteMode}

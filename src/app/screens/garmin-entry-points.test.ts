@@ -22,7 +22,10 @@ test('You keeps Garmin entry points athlete-only', () => {
   const card = read('src/app/components/me/GarminSettingsCard.tsx');
 
   assert.equal(me.includes("=== 'athlete'"), true);
-  assert.equal(me.includes('showGarmin={isAthlete}'), true);
+  // Only the athlete side renders the Account card, and only it turns Garmin on.
+  assert.equal(/const side = isAthlete \? \([\s\S]*<MeAccountCard[\s\S]*showGarmin\n[\s\S]*\) : \(/.test(me), true);
+  assert.equal(read('src/app/components/me/MeSections.tsx').includes('export function MeCoachSettings'), true);
+  assert.equal(/export function MeCoachSettings[\s\S]*GarminSettingsCard/.test(read('src/app/components/me/MeSections.tsx')), false);
   assert.equal(read('src/app/components/me/MeSections.tsx').includes('{showGarmin ? <GarminSettingsCard /> : null}'), true);
   assert.equal(card.includes('navigateToGarminConnection(navigate)'), true);
   assert.equal(card.includes('{garminConnectionUi.actionLabel}'), true);
