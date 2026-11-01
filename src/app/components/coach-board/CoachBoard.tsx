@@ -1651,10 +1651,7 @@ export function CoachBoard({
         open={planReadyOpen}
         onOpenChange={setPlanReadyOpen}
         weekStart={weekStart}
-        athletes={athletes}
-        assignments={assignments}
         notify={notifyFlow}
-        targetKmOf={(athleteId) => autofill.results.get(athleteId)?.targetKm}
       />
       {cellMenu ? (
         <DropdownMenu open onOpenChange={(open) => { if (!open) setCellMenu(null); }}>

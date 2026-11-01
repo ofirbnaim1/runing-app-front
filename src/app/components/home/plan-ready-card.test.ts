@@ -1,15 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setLang } from '../../i18n/i18n.ts';
-import { nextWeekStart, planReadySummary } from './plan-ready-card.ts';
+import { nextWeekStart, planReadyHeading, planReadyTitle, planReadyWeekRange } from './plan-ready-card.ts';
 
 setLang('he');
 
-const clean = (text: string) => text.replace(/[\u2066-\u2069\u200e\u200f]/g, '');
+const clean = (text: string) => text.replace(/[⁦-⁩‎‏]/g, '');
 
-test('plan-ready line = weekly target · quality count, nothing else', () => {
-  assert.equal(clean(planReadySummary(45.4, 3)), 'יעד הנפח השבועי: 45 ק"מ · 3 אימוני איכות');
-  assert.equal(clean(planReadySummary(null, 1)), 'אימון איכות אחד');
+// 2026-11-01 owner: the days read left to right (1 on the left, 7 on the right) as one unit, the month in full.
+test('the week reads "1–7 בנובמבר", the days kept left to right', () => {
+  assert.equal(clean(planReadyWeekRange('2026-11-01')), '1–7 בנובמבר');
+  assert.match(planReadyWeekRange('2026-11-01'), /⁦\s*1–7\s*⁩/);
+  assert.equal(clean(planReadyWeekRange('2026-10-25')), '25–31 באוקטובר');
+  assert.equal(clean(planReadyTitle('2026-11-01')), 'התכנית לשבוע 1–7 בנובמבר מוכנה');
+});
+
+test('a week across two months names both', () => {
+  assert.equal(clean(planReadyWeekRange('2026-11-29')), '29 בנובמבר – 5 בדצמבר');
+});
+
+test('the heading is the coach by name, the generic words only without one', () => {
+  assert.equal(planReadyHeading('אופיר'), 'מאופיר');
+  assert.equal(planReadyHeading('  '), 'מהמאמן/ת');
+  assert.equal(planReadyHeading(undefined), 'מהמאמן/ת');
 });
 
 test('a card sent ahead is looked up on the next Sunday, across months and years', () => {

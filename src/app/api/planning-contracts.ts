@@ -600,10 +600,36 @@ export interface AssignmentAthleteAdjustment {
 /** POST /api/coach/plan-ready: "the plan for the week is ready" to the chosen athletes. */
 export interface SendPlanReadyRequest {
   weekStart: string;
-  message: string;
+  /** The coach's own line, added to every composed text (optional). */
+  note: string;
+  /** The text per athlete exactly as the coach saw it (composed on the server, or edited). */
+  messages: PlanReadyAthleteMessage[];
   athleteIds: string[];
   push: boolean;
   homeCard: boolean;
+}
+
+export interface PlanReadyAthleteMessage {
+  athleteId: string;
+  message: string;
+}
+
+/** GET /api/coach/plan-ready/preview?weekStart&note: the text every active athlete would get, from their own week. */
+export interface PlanReadyPreview {
+  weekStart: string;
+  coachName: string;
+  note: string;
+  athletes: PlanReadyAthletePreview[];
+}
+
+export interface PlanReadyAthletePreview {
+  athleteId: string;
+  name: string;
+  message: string;
+  runs: number;
+  km: number;
+  qualityCount: number;
+  onWatch: boolean;
 }
 
 /** GET/POST /api/coach/plan-ready: sentAt is null before the week's first send. */
@@ -619,8 +645,15 @@ export interface PlanReadyStatus {
 
 /** GET /api/athlete/plan-ready: the Home card; null when the coach did not send one to this athlete. */
 export interface AthletePlanReadyResponse {
-  /** qualityCount: the week's quality workouts now; targetKm: the card's own week km target (both absent from older servers). */
-  card: { weekStart: string; message: string; sentAt: string; qualityCount?: number; targetKm?: number | null } | null;
+  card: PlanReadyCard | null;
+}
+
+/** The athlete's own text, frozen at the send; coachName is empty on broadcasts from before 2026-11-01. */
+export interface PlanReadyCard {
+  weekStart: string;
+  message: string;
+  coachName?: string;
+  sentAt: string;
 }
 
 /** B5: PUT /api/coach/assignments/{assignedWorkoutId}/key-session; returns the updated AssignedWorkout. */

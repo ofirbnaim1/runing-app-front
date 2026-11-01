@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { PageAudit } from './checks';
-import { acquireChatLock, authFile, releaseChatLock, RUN_FOR_CHAT, RUN_WITH_PLAN } from './qa-env';
+import { acquireChatLock, athlete, authFile, releaseChatLock, RUN_FOR_CHAT, RUN_WITH_PLAN } from './qa-env';
 
 // Click flows: the bugs owners hit after a tap, a drag or a send, which a screen opened at rest never shows.
 // They write only to the QA_ tables (chat messages), never to prod.
@@ -333,5 +333,71 @@ test.describe('coach library flows', () => {
     await audit.run();
     const failures = await audit.finish();
     expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
+  });
+});
+
+// 2026-11-01 owner: "the plan is ready" said "the workouts are already on your watch" to everyone and never what
+// the week holds. Each athlete's text is now composed on the server from their own week; the coach reads it per
+// athlete, may add a line for everyone and may rewrite one athlete's text; the athlete's Home card shows exactly
+// that text under the coach's name. Writes one plan-ready broadcast to the QA_ tables (Home card only, no push).
+test.describe('plan is ready', () => {
+  test.use({ storageState: authFile('coach') });
+
+  test('each athlete gets a text from their own week; the coach edits it and the athlete reads it', async ({ page, browser }, info) => {
+    test.skip(info.project.name !== 'desktop', 'the composer is written once on the desktop');
+    await page.goto('/planning/assignments');
+    await page.getByTestId('plan-ready-button').click();
+    const composer = page.getByTestId('plan-ready-composer');
+    await expect(composer).toBeVisible();
+    const noa = athlete('noa');
+    const noaLine = composer.locator(`[data-testid="plan-ready-roster-line"][data-athlete-id="${noa.athleteId}"]`);
+    await expect(noaLine).toBeVisible();
+
+    // Noa's own text: composed from her week, the old shared sentence gone.
+    await noaLine.locator('.g-pr-athlete').click();
+    const text = composer.getByTestId('plan-ready-text');
+    const composed = await text.inputValue();
+    expect(composed).toContain('שבוע מוצלח! 💪');
+    expect(composed).not.toContain('מוכנה באפליקציה');
+    const preview = composer.getByTestId('plan-ready-home-preview');
+    await expect(preview).toContainText(/התכנית לשבוע ⁦?\d+–\d+⁩? ב\S+ מוכנה/);
+    await expect(preview).not.toContainText('יעד הנפח השבועי');
+
+    // A line for everyone lands inside the composed text, before the sign-off.
+    await composer.getByTestId('plan-ready-note').fill('נדבר ביום שלישי.');
+    await expect(text).toHaveValue(/נדבר ביום שלישי\. שבוע מוצלח! 💪$/);
+
+    // Her text rewritten by the coach stays hers.
+    const own = `טקסט משלי לנועה ${Date.now()}. שבוע מוצלח! 💪`;
+    await text.fill(own);
+    await expect(noaLine).toContainText('נערך');
+    await expect(preview).toContainText(own);
+
+    // Only Noa, card only.
+    for (const line of await composer.getByTestId('plan-ready-roster-line').all()) {
+      if ((await line.getAttribute('data-athlete-id')) === noa.athleteId) continue;
+      const box = line.getByRole('checkbox');
+      if (await box.isChecked()) await box.uncheck();
+    }
+    // The channel pills hide their checkbox: the pill itself is the switch.
+    await composer.locator('.g-pr-channels label', { hasText: 'התראה לטלפון' }).click();
+    await expect(composer.getByRole('checkbox', { name: /התראה לטלפון/ })).not.toBeChecked();
+    await composer.getByTestId('plan-ready-send').click();
+    if (await composer.getByRole('alert').isVisible().catch(() => false)) await composer.getByTestId('plan-ready-send').click();
+    await expect(composer).toBeHidden();
+
+    // Noa's Home: her text, word for word, under the coach's name.
+    const context = await browser.newContext({ storageState: authFile('noa') });
+    try {
+      const home = await context.newPage();
+      await home.goto('/dashboard');
+      const card = home.getByTestId('plan-ready-home-card');
+      await expect(card).toBeVisible();
+      await expect(card.getByTestId('plan-ready-home-message')).toHaveText(own);
+      await expect(card).toContainText(/התכנית לשבוע ⁦?\d+–\d+⁩? ב\S+ מוכנה/);
+      await expect(card).not.toContainText('מהמאמן/ת');
+    } finally {
+      await context.close();
+    }
   });
 });
