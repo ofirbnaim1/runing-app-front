@@ -259,6 +259,7 @@ export function AssignFlowDatePhone({
                     onClick={() => { onOverride(movingAthlete.athleteId, day === dayForAll ? null : day); setMoving(null); }}
                     aria-pressed={on}
                     data-testid="assign-flow-move-day"
+                    data-date={day}
                   >
                     <span className="t-caption">{info?.weekday}</span>
                     <b className="g-num">{info?.day}</b>
@@ -336,7 +337,7 @@ export function AssignPendingSheet({ open, onOpenChange, pending, names, onCance
               {entries.map((entry) => (
                 <li key={entry.assignedWorkoutId} className="g-af-psummary-row">
                   <span className="min-w-0">
-                    <b className="t-small block truncate">{names.get(entry.athleteId) ?? entry.athleteEmail}</b>
+                    <FitOneLine lines={2} className="t-small font-bold" data-testid="assign-flow-summary-name">{names.get(entry.athleteId) ?? entry.athleteEmail}</FitOneLine>
                     <span className="t-caption g-muted block truncate">{ltr(entry.name)}</span>
                   </span>
                   {entry.replaced ? null : <button type="button" className="g-af-pending-cancel" onClick={() => onCancelPending(entry)} aria-label={t('Cancel')}><X size={13} />{t('Cancel')}</button>}
