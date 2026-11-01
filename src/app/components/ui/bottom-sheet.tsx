@@ -145,7 +145,11 @@ export function BottomSheet({
     // handleOnly: only the handle drags the sheet closed. Without it vaul captured the pointer on every tap
     // inside the sheet and a quick downward flick at the top of the body (chips, calendar, a row header)
     // threw the person out mid-form (2026-10-31 owner bug on the Add-goal sheet).
-    <Drawer.Root open={open} onOpenChange={onOpenChange} dismissible={dismissible} handleOnly>
+    // repositionInputs={false}: vaul otherwise pins a fixed height and bottom on the sheet while the keyboard is
+    // open, and on iOS the keyboard closing left them stale, so the buttons were drawn in one place and hit in
+    // another (2026-11-01 owner bug: dead ביטול / שמירה on the Add-goal sheet after typing the name). The sheet
+    // has its own scrolling body, and Safari scrolls the focused field into view by itself.
+    <Drawer.Root open={open} onOpenChange={onOpenChange} dismissible={dismissible} handleOnly repositionInputs={false}>
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-[80] bg-black/60" />
         <Drawer.Content
