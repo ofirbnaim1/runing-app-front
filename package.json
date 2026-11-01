@@ -7,7 +7,6 @@
     "build": "vite build",
     "dev": "vite",
     "test": "node --test --experimental-strip-types --import ./src/app/i18n/test-setup.ts \"src/**/*.test.ts\"",
-    "test:ci": "node --test --test-concurrency=2 --experimental-strip-types --import ./src/app/i18n/test-setup.ts \"src/**/*.test.ts\"",
     "preview": "vite preview"
   },
   "dependencies": {

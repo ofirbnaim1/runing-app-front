@@ -37,8 +37,7 @@ jobs:
 
       - run: npm ci
       # The PR run already tested this code; a push to main only builds and deploys.
-      # GitHub's private-repo runner has 2 cores, so Node's default runs the test files one at a time.
-      - run: npm run test:ci
+      - run: npm test
         if: github.event_name != 'push'
       - run: npm run build
 
