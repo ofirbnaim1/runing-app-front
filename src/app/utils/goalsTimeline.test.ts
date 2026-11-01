@@ -28,9 +28,13 @@ test('priorities map to tones and unknown values fall back to C', () => {
 
 test('facts list the date, distance and target time', () => {
   const facts = describeGoalFacts(goal('a', '2027-05-10', 'A', { distanceKm: 21.0975 }));
-  assert.equal(facts.length, 3);
+  assert.equal(facts.length, 4);
   assert.equal(facts[1], '21.1 km');
   assert.equal(facts[2], 'Target 45:00');
+  // 2026-11-01: the target pace sits right after the target time (45:00 over 21.1 km = 2:08 per km).
+  assert.match(facts[3], /2:08\D+\/km/);
+  assert.match(describeGoalFacts(goal('t', '2027-05-10', 'A'))[3], /4:30\D+\/km/);
+  assert.equal(describeGoalFacts(goal('n', '2027-05-10', 'A', { distanceKm: null })).length, 2);
   assert.equal(describeGoalFacts(goal('x', '2027-05-10', 'B', { distanceKm: null, targetTime: null })).length, 1);
 });
 
@@ -119,7 +123,9 @@ test('the horizon span runs from the day the goal was set; an old goal without i
 });
 
 test('the goal facts read date · distance · target', () => {
-  assert.deepEqual(describeGoalFacts(goal('m', '2027-01-08', 'A', { distanceKm: 42.2, targetTime: '3:15:00' })), ['08/01/2027', '42.2 km', 'Target 3:15:00']);
+  const facts = describeGoalFacts(goal('m', '2027-01-08', 'A', { distanceKm: 42.2, targetTime: '3:15:00', targetTimeSeconds: 11700 }));
+  assert.deepEqual(facts.slice(0, 3), ['08/01/2027', '42.2 km', 'Target 3:15:00']);
+  assert.match(facts[3], /4:37\D+\/km/);
 });
 
 test('goal countdown: weeks and days from a week out, plain days under a week', () => {
