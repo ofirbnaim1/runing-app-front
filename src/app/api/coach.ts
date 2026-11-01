@@ -68,6 +68,7 @@ import type {
   WeeklyRunningTargetDto,
 } from './contracts';
 import type {
+  AthletePlanVsActualResponse,
   AthleteWeeklySummaryResponse,
   CoachDashboardResponse,
   CoachPlanningSummaryResponse,
@@ -507,6 +508,15 @@ export async function setRosterSettings(athleteId: string, payload: SetRosterSet
   const response = await apiClient.put<RosterSettingsResponse>(
     `/api/coach/athletes/${encodeURIComponent(athleteId)}/roster-settings`,
     payload,
+  );
+  return response.data;
+}
+
+/** The athlete page's planned-vs-done bars: `weeks` weeks ending with this one. */
+export async function getCoachAthletePlanVsActual(athleteId: string, weeks = 13) {
+  const response = await cachedGet<AthletePlanVsActualResponse>(
+    `/api/coach/athletes/${encodeURIComponent(athleteId)}/plan-vs-actual`,
+    { params: { weeks } },
   );
   return response.data;
 }

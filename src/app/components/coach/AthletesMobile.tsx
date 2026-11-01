@@ -28,6 +28,7 @@ import type { WeekStripDay } from '../../utils/weekStrip.ts';
 import { setRosterSettings } from '../../api/coach';
 import { toApiError } from '../../api/client';
 import { sendGarminReminder } from './garminReminder';
+import { PlannedVsDonePeek } from './athlete-view/PlannedVsDoneCard';
 import {
   COACH_SETTABLE_STATUSES,
   addDaysIso,
@@ -412,11 +413,9 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
   const total = items.length;
   const go = (step: number) => onIndexChange(((index ?? 0) + step + total) % total);
   const trend = buildTrend(row, weekStart);
-  const maxBar = Math.max(1, ...trend.bars.map((bar) => bar.value));
   const lastRun = lastRunLabel(row.lastRunDate, todayIso);
   const paused = pausedLabel(row.tile);
   const hideValue = notConnected(row) && ring.done === 0;
-  const unit = ring.unit === 'minutes' ? t('min') : t('km');
   const urgent = getMostUrgentReason(row.flags);
   const attentionLink = urgent ? getAttentionLink(urgent, row.athleteId) : null;
   const attention = attentionLink && attentionLink.label !== t('Open') ? attentionLink : null;
@@ -509,21 +508,8 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
           </div>
         ) : null}
 
-        <section className="g-peek-trend" aria-label={t('Trend')}>
-          <p className="g-small m-0 text-g-text">{trend.text}</p>
-          <div className="g-peek-bars" role="img" aria-label={trend.bars.map((bar) => `${bar.current ? t('This week') : bar.weekStart}: ${bar.value} ${unit}`).join(', ')}>
-            {trend.bars.map((bar) => (
-              <span key={bar.weekStart} className={cn('g-peek-bar', bar.current && 'is-current')}>
-                <span className="g-peek-bar-value g-num" dir="ltr">{bar.value ? Math.round(bar.value) : ''}</span>
-                <span className="g-peek-bar-fill" style={{ height: `${Math.max(4, (bar.value / maxBar) * 100)}%` }} />
-              </span>
-            ))}
-          </div>
-          <div className="g-peek-trend-axis flex justify-between g-small g-muted" aria-hidden="true">
-            <span>{t('4 weeks ago')}</span>
-            <span>{t('This week')}</span>
-          </div>
-        </section>
+        {/* 13 weeks of planned against done (the athlete page's chart at the trend's height); the trend sentence stays. */}
+        <PlannedVsDonePeek key={row.athleteId} athleteId={row.athleteId} idleText={trend.text} />
 
         <div className={cn('grid gap-2', onForecast ? 'grid-cols-4' : 'grid-cols-3')}>
           <Link to={getConversationLink(row.athleteId)} state={linkState} className="g-peek-action"><MessageCircle className="h-5 w-5" aria-hidden="true" />{t('Message')}</Link>

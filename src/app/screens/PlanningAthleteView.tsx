@@ -1219,7 +1219,7 @@ export function PlanningAthleteView() {
 
   const performancePanel = selectedAthlete ? (
     <div className="g-page-stack flex min-w-0 flex-col">
-      <PlannedVsDoneCard athleteId={selectedAthlete.athleteId} todayIso={todayIso} reloadKey={weekReloadKey} />
+      <PlannedVsDoneCard athleteId={selectedAthlete.athleteId} reloadKey={weekReloadKey} />
 
       <GlassCard padding="sm" className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">

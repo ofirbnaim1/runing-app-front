@@ -3544,6 +3544,11 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-peek-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: var(--g-r-md); border: 1px solid rgba(245, 199, 107, 0.3); background: rgba(245, 199, 107, 0.06); color: var(--g-text); }
 .g-peek-trend { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--g-r-md); border: 1px solid var(--g-hair); background: rgba(255, 255, 255, 0.03); }
 .g-peek-bars { display: flex; height: 48px; align-items: flex-end; gap: 10px; }
+/* Planned-vs-done week (athlete page + peek): a tappable bar pair, the picked one framed. */
+.g-pvd-week { padding: 0 1px; border: 0; border-radius: 6px 6px 2px 2px; background: transparent; cursor: pointer; transition: background-color 120ms ease; }
+.g-pvd-week:hover, .g-pvd-week.is-selected { background: rgba(255, 255, 255, 0.06); }
+.g-pvd-week.is-selected { box-shadow: inset 0 -2px 0 var(--g-accent); }
+.g-pvd-week:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 1px; }
 .g-peek-bar { display: flex; height: 100%; flex: 1; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
 .g-peek-bar-value { font-size: 0.6875rem; color: var(--g-text-2); line-height: 1; }
 .g-peek-bar-fill { width: 100%; max-width: 28px; border-radius: 6px 6px 2px 2px; background: rgba(203, 196, 216, 0.28); }
