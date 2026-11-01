@@ -1,12 +1,14 @@
-import { Check, Timer, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { Check, Delete, Timer, X } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 
 import { getIconSemanticClass } from '../design/iconSemantics';
 import { t } from '../i18n/i18n.ts';
 import {
-  DURATION_HOUR_OPTIONS,
-  DURATION_SIXTY_OPTIONS,
+  durationDigits,
+  durationTextFromDigits,
   parseDurationText,
+  pushDurationDigit,
+  stepDurationPart,
   withDurationPart,
   type DurationParts,
 } from '../utils/durationParts';
@@ -20,7 +22,7 @@ function subscribeCoarse(onChange: () => void) {
   return () => media.removeEventListener('change', onChange);
 }
 
-/** True on touch devices, where the field opens the picker instead of the keyboard. */
+/** True on touch devices, where the field opens the keypad instead of the keyboard. */
 function useCoarsePointer(): boolean {
   return useSyncExternalStore(
     subscribeCoarse,
@@ -29,131 +31,39 @@ function useCoarsePointer(): boolean {
   );
 }
 
-type WheelProps = {
-  label: string;
-  options: number[];
-  value: number | null;
-  onPick: (value: number) => void;
-  pad?: boolean;
-};
+const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', 'back'] as const;
+const PARTS: (keyof DurationParts)[] = ['hours', 'minutes', 'seconds'];
 
-function Wheel({ label, options, value, onPick, pad = false }: WheelProps) {
-  const listRef = useRef<HTMLDivElement>(null);
-  // A finger is on the list: nothing is picked until it lifts, however long it rests.
-  const touchingRef = useRef(false);
-  // The list is moving because of center(), not the person: that scroll never picks.
-  const programmaticRef = useRef(false);
-  const settleRef = useRef<number | undefined>(undefined);
-  const mountedRef = useRef(false);
-  const latest = useRef({ value, onPick });
-  latest.current = { value, onPick };
-
-  const center = (option: number | null, behavior: ScrollBehavior) => {
-    const list = listRef.current;
-    const item = option == null ? null : list?.querySelector<HTMLElement>(`[data-value="${option}"]`);
-    if (!list || !item) return;
-    const top = Math.max(0, item.offsetTop - (list.clientHeight - item.offsetHeight) / 2);
-    if (Math.abs(list.scrollTop - top) < 1) return;
-    programmaticRef.current = true;
-    list.scrollTo({ top, behavior });
-  };
-
-  // The chosen number always sits in the middle band: on open, after a tap or a scroll, and when the value
-  // changes from outside (typing, ±15s). Never under a finger.
-  useEffect(() => {
-    if (!touchingRef.current) center(value, mountedRef.current ? 'smooth' : 'auto');
-    mountedRef.current = true;
-  }, [value]);
-  useEffect(() => () => window.clearTimeout(settleRef.current), []);
-
-  // Like a phone time picker: once the list stops and no finger is on it, the number in the middle band is
-  // picked, so a flick is enough and the band always shows the value.
-  const settle = () => {
-    window.clearTimeout(settleRef.current);
-    settleRef.current = window.setTimeout(() => {
-      const list = listRef.current;
-      if (!list || touchingRef.current) return;
-      if (programmaticRef.current) {
-        programmaticRef.current = false;
-        return;
-      }
-      const middle = list.scrollTop + list.clientHeight / 2;
-      let nearest: HTMLElement | null = null;
-      for (const item of list.querySelectorAll<HTMLElement>('[role="option"]')) {
-        if (!nearest || Math.abs(item.offsetTop + item.offsetHeight / 2 - middle) < Math.abs(nearest.offsetTop + nearest.offsetHeight / 2 - middle)) nearest = item;
-      }
-      if (!nearest) return;
-      const next = Number(nearest.dataset.value);
-      if (next !== latest.current.value) latest.current.onPick(next);
-      else center(next, 'smooth');
-    }, 140);
-  };
-  // The person takes over: a running center() no longer counts as programmatic.
-  const grab = () => {
-    programmaticRef.current = false;
-  };
-  const press = () => {
-    touchingRef.current = true;
-    grab();
-    window.clearTimeout(settleRef.current);
-  };
-  // Lifting the finger without momentum fires no more scroll events, so settle from here too.
-  const release = () => {
-    touchingRef.current = false;
-    settle();
-  };
-  // A tap scrolls the tapped number into the middle band and picks it.
-  const tap = (option: number) => {
-    window.clearTimeout(settleRef.current);
-    if (option === latest.current.value) center(option, 'smooth');
-    else onPick(option);
-  };
+/** The digits as the keypad shows them: h:mm:ss, with the zeros not typed yet dimmed. */
+function KeypadDisplay({ digits }: { digits: string }) {
+  const padded = digits.padStart(5, '0');
+  const chars = `${padded.slice(0, -4)}:${padded.slice(-4, -2)}:${padded.slice(-2)}`.split('');
+  // Count the typed characters from the right; a colon between typed digits counts as typed.
+  let typed = 0;
+  for (let index = chars.length - 1, left = digits.length; index >= 0 && left > 0; index -= 1) {
+    typed += 1;
+    if (chars[index] !== ':') left -= 1;
+  }
   return (
-    <div className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
-      <span className="g-small g-muted">{label}</span>
-      <div className="relative w-full min-w-0">
-        <div
-          ref={listRef}
-          role="listbox"
-          aria-label={label}
-          // The sheet must not take the drag: the list scrolls and its buttons stay tappable.
-          data-vaul-no-drag=""
-          onTouchStart={press}
-          onTouchEnd={release}
-          onTouchCancel={release}
-          onWheel={grab}
-          onScroll={settle}
-          className="g-tile flex h-44 w-full min-w-0 snap-y snap-mandatory flex-col gap-0.5 overflow-y-auto overscroll-contain p-1"
-          style={{ scrollbarWidth: 'none' }}
-        >
-          <div aria-hidden="true" className="h-[3.75rem] shrink-0" />
-          {options.map((option) => {
-            const selected = option === value;
-            return (
-              <button
-                key={option}
-                type="button"
-                role="option"
-                aria-selected={selected}
-                data-value={option}
-                onClick={() => tap(option)}
-                className={`g-num flex h-11 w-full shrink-0 snap-center items-center justify-center rounded-g-sm bg-transparent text-base transition-colors ${selected ? 'font-semibold text-g-text' : 'text-g-muted'}`}
-              >
-                <bdi dir="ltr">{pad ? String(option).padStart(2, '0') : option}</bdi>
-              </button>
-            );
-          })}
-          <div aria-hidden="true" className="h-[3.75rem] shrink-0" />
-        </div>
-        {/* The fixed middle band: whatever stops under it is the value. */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-1 top-1/2 h-11 -translate-y-1/2 rounded-g-sm border border-[var(--g-accent-strong)]"
-          style={{ background: 'color-mix(in srgb, var(--g-accent-strong) 18%, transparent)' }}
-        />
-      </div>
+    <div className="g-num flex items-baseline justify-center text-4xl font-semibold tracking-tight" dir="ltr" aria-hidden="true">
+      {chars.map((char, index) => (
+        <span key={index} className={index < chars.length - typed ? 'text-white/25' : 'text-g-text'}>{char}</span>
+      ))}
     </div>
   );
+}
+
+/** Where part 0 (hours), 1 (minutes) or 2 (seconds) sits in "h:mm:ss". */
+function partBounds(text: string, part: number): [number, number] | null {
+  const pieces = text.split(':');
+  if (pieces.length !== 3) return null;
+  const start = pieces.slice(0, part).reduce((sum, piece) => sum + piece.length + 1, 0);
+  return [start, start + pieces[part].length];
+}
+
+/** The part a caret position falls in. */
+function partAt(text: string, caret: number): number {
+  return Math.min(2, text.slice(0, caret).split(':').length - 1);
 }
 
 export type DurationFieldProps = {
@@ -169,9 +79,10 @@ export type DurationFieldProps = {
 };
 
 /**
- * Hours : minutes : seconds field in the app's date-field style. On a phone the field opens a picker
- * (three scroll lists), so 3:15:00 is three taps and no keyboard. With a mouse the field is typeable;
- * the timer button opens the same picker.
+ * Hours : minutes : seconds field. Digits fill from the right like a phone timer: 4 5 3 0 is 45:30 and
+ * 1 4 5 0 0 is 1:45:00, so there is nothing to scroll and no colon to type. On a phone the field opens the
+ * app's own keypad, so no iOS keyboard covers the sheet. With a mouse the field is typeable, the arrow keys
+ * change the part under the caret, and the timer button opens the same keypad.
  */
 export function DurationField({
   label,
@@ -185,40 +96,120 @@ export function DurationField({
 }: DurationFieldProps) {
   const inputId = useId();
   const panelId = useId();
+  const errorId = useId();
   const coarse = useCoarsePointer();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const parts: DurationParts | null = parseDurationText(value);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // After an arrow key the changed part stays selected, so the next arrow moves the same part.
+  const selectPartRef = useRef<number | null>(null);
+  // The part that already got its first typed digit.
+  const partTypedRef = useRef<number | null>(null);
+  const digits = durationDigits(value);
+  const text = durationTextFromDigits(digits);
+  // 0:75:00 is kept as typed (the next digit may fix it) but cannot be confirmed.
+  const outOfRange = Boolean(digits) && parseDurationText(text) == null;
 
   useEffect(() => {
     if (!open) return undefined;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        setOpen(false);
-      }
-    };
     const onPointer = (event: PointerEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
     };
-    document.addEventListener('keydown', onKey, true);
     document.addEventListener('pointerdown', onPointer);
-    return () => {
-      document.removeEventListener('keydown', onKey, true);
-      document.removeEventListener('pointerdown', onPointer);
-    };
+    return () => document.removeEventListener('pointerdown', onPointer);
   }, [open]);
 
-  // The picker opens under the field, often below the fold of a sheet: bring all of it into view.
+  // The keypad opens under the field, often below the fold of a sheet: bring all of it into view.
   useEffect(() => {
     if (open) panelRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [open]);
 
-  const pick = (part: keyof DurationParts, next: number) => onChange(withDurationPart(value, part, next));
+  useLayoutEffect(() => {
+    const part = selectPartRef.current;
+    const input = inputRef.current;
+    selectPartRef.current = null;
+    if (part == null || !input || document.activeElement !== input) return;
+    const bounds = partBounds(text, part);
+    if (bounds) input.setSelectionRange(bounds[0], bounds[1]);
+  }, [text]);
+
+  const press = (key: string) => onChange(durationTextFromDigits(pushDurationDigit(digits, key)));
+  const setFromText = (typed: string) => onChange(durationTextFromDigits(durationDigits(typed)));
+
+  // The part the selection covers exactly (after a click or an arrow), or 'all' when the whole time is selected.
+  const selectedPart = (): number | 'all' | null => {
+    const input = inputRef.current;
+    if (!input || document.activeElement !== input || !text) return null;
+    const { selectionStart: start, selectionEnd: end } = input;
+    if (start == null || end == null || start === end) return null;
+    if (start === 0 && end === text.length) return 'all';
+    const part = [0, 1, 2].find((index) => {
+      const bounds = partBounds(text, index);
+      return bounds?.[0] === start && bounds[1] === end;
+    });
+    return part ?? null;
+  };
+
+  // A selected part takes two digits of its own: 5 then 0 makes the minutes 50, then the seconds are selected.
+  const typeIntoPart = (part: number, digit: number) => {
+    const current = parseDurationText(text);
+    if (!current) return false;
+    const key = PARTS[part];
+    const max = part === 0 ? 23 : 59;
+    const second = partTypedRef.current === part ? current[key] * 10 + digit : null;
+    const done = second != null && second <= max;
+    partTypedRef.current = done ? null : part;
+    const next = withDurationPart(text, key, done ? second : digit);
+    const nextPart = done ? Math.min(2, part + 1) : part;
+    // The same time again renders nothing, so move the selection here.
+    if (next === text) {
+      const bounds = partBounds(text, nextPart);
+      if (bounds) inputRef.current?.setSelectionRange(bounds[0], bounds[1]);
+    } else {
+      selectPartRef.current = nextPart;
+      onChange(next);
+    }
+    return true;
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const part = selectedPart();
+    if (/^\d$/.test(event.key)) {
+      event.preventDefault();
+      if (part === 'all') onChange(durationTextFromDigits(pushDurationDigit('', event.key)));
+      else if (part == null || !typeIntoPart(part, Number(event.key))) press(event.key);
+    } else if (event.key === 'Backspace') {
+      event.preventDefault();
+      if (part === 'all') onChange('');
+      else if (part != null) {
+        partTypedRef.current = null;
+        selectPartRef.current = part;
+        onChange(withDurationPart(text, PARTS[part], 0));
+      } else press('back');
+    } else if (event.key === 'Delete' && clearable) {
+      event.preventDefault();
+      onChange('');
+    } else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && event.target === inputRef.current) {
+      event.preventDefault();
+      const caret = inputRef.current.selectionStart ?? text.length;
+      // Empty field: the arrows start on the minutes, the part most goal times are about.
+      const stepPart = text ? partAt(text, caret) : 1;
+      partTypedRef.current = null;
+      selectPartRef.current = stepPart;
+      onChange(stepDurationPart(text, PARTS[stepPart], (event.shiftKey ? 10 : 1) * (event.key === 'ArrowUp' ? 1 : -1)));
+    } else if (event.key === 'Escape' && open) {
+      event.stopPropagation();
+      setOpen(false);
+    } else if (event.key === 'Enter' && open) {
+      event.preventDefault();
+      if (!outOfRange) setOpen(false);
+    }
+  };
 
   return (
-    <div ref={rootRef} className={`w-full min-w-0 max-w-full space-y-1.5 ${className}`.trim()}>
+    <div ref={rootRef} className={`w-full min-w-0 max-w-full space-y-1.5 ${className}`.trim()} onKeyDown={onKeyDown}>
       <label htmlFor={inputId} className="g-label block">{label}</label>
 
       <div className="relative w-full min-w-0 max-w-full">
@@ -234,24 +225,37 @@ export function DurationField({
           <Timer aria-hidden="true" className={`h-4 w-4 shrink-0 ${getIconSemanticClass('duration')}`} />
         </button>
         <input
+          ref={inputRef}
           id={inputId}
           // No dir="ltr": the field follows the page so the paddings sit under the timer and Clear overlays
           // (h:mm:ss reads the same either way).
           type="text"
-          value={value}
-          // Touch: no keyboard, the picker is the input. Mouse: type as before.
+          value={text}
+          // Touch: no keyboard, the keypad is the input. Mouse: digits fill from the right.
           readOnly={coarse}
           inputMode={coarse ? 'none' : 'numeric'}
           autoComplete="off"
           placeholder={placeholder}
-          aria-invalid={invalid || undefined}
-          aria-describedby={describedBy}
+          aria-invalid={invalid || outOfRange || undefined}
+          aria-describedby={[describedBy, outOfRange ? errorId : null].filter(Boolean).join(' ') || undefined}
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls={panelId}
           onClick={coarse ? () => setOpen(true) : undefined}
-          onChange={(event) => onChange(event.target.value)}
-          className={`g-input h-11 w-full min-w-0 max-w-full box-border ps-10 ${clearable && value ? 'pe-16' : 'pe-4'} text-start text-base md:text-sm`}
+          // Mouse: a click selects the part under it, so typing or the arrows change just that part.
+          onMouseUp={coarse ? undefined : (event) => {
+            const input = event.currentTarget;
+            if (!text || input.selectionStart !== input.selectionEnd) return;
+            const bounds = partBounds(text, partAt(text, input.selectionStart ?? text.length));
+            partTypedRef.current = null;
+            if (bounds) input.setSelectionRange(bounds[0], bounds[1]);
+          }}
+          onPaste={(event) => {
+            event.preventDefault();
+            setFromText(event.clipboardData.getData('text'));
+          }}
+          onChange={(event) => setFromText(event.target.value)}
+          className={`g-input g-num h-11 w-full min-w-0 max-w-full box-border ps-10 ${clearable && value ? 'pe-16' : 'pe-4'} text-start text-base md:text-sm`}
         />
         {clearable && value ? (
           <button
@@ -266,23 +270,36 @@ export function DurationField({
         ) : null}
       </div>
 
+      {outOfRange ? <p id={errorId} className="g-small text-g-bad">{t('Minutes and seconds go up to 59')}</p> : null}
+
       {open ? (
         <div
           ref={panelRef}
           id={panelId}
           role="dialog"
           aria-label={label}
-          className="g-glass flex min-w-0 flex-col gap-3 rounded-g-lg p-3"
+          // A drag that starts on the keypad must not move the sheet.
+          data-vaul-no-drag=""
+          className="g-glass flex w-full min-w-0 flex-col gap-3 rounded-g-lg p-3 md:max-w-[18rem]"
           data-testid="duration-picker"
         >
-          <div className="flex min-w-0 items-start gap-2" dir="ltr">
-            <Wheel label={t('Hours')} options={DURATION_HOUR_OPTIONS} value={parts?.hours ?? null} onPick={(next) => pick('hours', next)} />
-            <Wheel label={t('Minutes')} options={DURATION_SIXTY_OPTIONS} value={parts?.minutes ?? null} onPick={(next) => pick('minutes', next)} pad />
-            <Wheel label={t('Seconds')} options={DURATION_SIXTY_OPTIONS} value={parts?.seconds ?? null} onPick={(next) => pick('seconds', next)} pad />
+          <KeypadDisplay digits={digits} />
+          <div className="grid grid-cols-3 gap-2" dir="ltr">
+            {KEYPAD_KEYS.map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => press(key)}
+                aria-label={key === 'back' ? t('Delete digit') : key}
+                className={`g-tile g-num flex h-12 items-center justify-center rounded-g-sm text-xl transition-colors active:bg-white/[0.14] md:h-10 md:text-lg ${key === 'back' || key === '00' ? 'text-g-muted' : 'text-g-text'}`}
+              >
+                {key === 'back' ? <Delete aria-hidden="true" className="h-5 w-5" /> : key}
+              </button>
+            ))}
           </div>
           <div className="flex min-w-0 items-center justify-between gap-2">
             <button type="button" className="g-btn" onClick={() => { onChange(''); setOpen(false); }}>{t('Clear')}</button>
-            <button type="button" className="g-btn g-btn-accent" onClick={() => setOpen(false)}>
+            <button type="button" className="g-btn g-btn-accent" disabled={outOfRange} onClick={() => setOpen(false)}>
               <Check aria-hidden="true" />
               {t('Confirm')}
             </button>

@@ -21,25 +21,42 @@ test('the race dialog and the profile goal use the h:m:s picker, labelled "זמ�
   }
 });
 
-test('on touch the field opens the picker instead of the keyboard; with a mouse it stays typeable', () => {
+test('on touch the field opens the keypad instead of the keyboard; with a mouse digits fill from the right', () => {
   const field = read('src/app/components/DurationField.tsx');
   assert.match(field, /\(pointer: coarse\)/);
   assert.match(field, /readOnly=\{coarse\}/);
   assert.match(field, /inputMode=\{coarse \? 'none' : 'numeric'\}/);
-  assert.match(field, /onChange=\{\(event\) => onChange\(event\.target\.value\)\}/);
-  for (const label of ["t('Hours')", "t('Minutes')", "t('Seconds')"]) assert.ok(field.includes(label), label);
+  assert.match(field, /onChange=\{\(event\) => setFromText\(event\.target\.value\)\}/);
+  // Arrow keys change the part under the caret; the timer button opens the same keypad on a computer.
+  assert.match(field, /ArrowUp/);
+  assert.match(field, /stepDurationPart\(/);
+  assert.match(field, /onClick=\{\(\) => setOpen\(\(current\) => !current\)\}/);
   assert.match(field, /min-h|h-11/);
 });
 
-test('inside a sheet the wheels stay tappable, settle on the middle value, and the time never sits under Clear', () => {
+test('2026-11-01: the goal-time wheels are gone; a timer keypad takes their place inside the sheet', () => {
   const field = read('src/app/components/DurationField.tsx');
-  const dialog = read('src/app/components/calendar-events/CalendarEventDialog.tsx');
-  assert.match(field, /role="listbox"[\s\S]*data-vaul-no-drag=""/);
-  assert.match(field, /onScroll=\{settle\}/);
+  assert.doesNotMatch(field, /role="listbox"/);
+  assert.doesNotMatch(field, /snap-mandatory/);
+  assert.doesNotMatch(field, /onScroll=/);
+  assert.match(field, /KEYPAD_KEYS = \['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', 'back'\]/);
+  assert.match(field, /data-vaul-no-drag=""/);
+  assert.match(field, /data-testid="duration-picker"/);
   assert.match(field, /panelRef\.current\?\.scrollIntoView\(\{ block: 'nearest'/);
+  // 0:75:00 cannot be confirmed and says why.
+  assert.match(field, /disabled=\{outOfRange\}/);
+  assert.match(field, /t\('Minutes and seconds go up to 59'\)/);
   // A dir="ltr" input flips its logical paddings away from the timer and Clear overlays.
   assert.doesNotMatch(field, /id=\{inputId\}\s+dir="ltr"/);
+  const dialog = read('src/app/components/calendar-events/CalendarEventDialog.tsx');
   // 2026-10-31: no row folds itself after a pick (date, distance); the next row used to land under the finger.
   assert.doesNotMatch(dialog, /patch\(\{ distanceKm: choice \}\);[\s\S]{0,200}setOpenRow\(null\);/);
   assert.doesNotMatch(dialog, /patch\(\{ date,[^}]*\}\); setOpenRow\(null\);/);
+  setLang('he');
+  try {
+    assert.equal(t('Minutes and seconds go up to 59'), 'דקות ושניות עד 59');
+    assert.equal(t('Delete digit'), 'מחיקת ספרה');
+  } finally {
+    setLang('en');
+  }
 });
