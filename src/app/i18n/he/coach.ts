@@ -329,6 +329,7 @@ export const coachHe: Dictionary = {
   "Add athletes": "הוספת ספורטאים",
   "Delete group {name}": "מחיקת הקבוצה {name}",
   "No athletes in this group yet. Use Add athletes to choose them.": "עדיין אין ספורטאים בקבוצה הזו. אפשר לבחור אותם דרך \"הוספת ספורטאים\".",
+  "No athletes in this group yet. Use Edit to choose them.": "עדיין אין ספורטאים בקבוצה הזו. אפשר לבחור אותם דרך \"עריכה\".",
   "Members of {name}": "חברי {name}",
   "Remove {name} from {group}": "הסרת {name} מ-{group}",
   "Edit group": "עריכת קבוצה",
