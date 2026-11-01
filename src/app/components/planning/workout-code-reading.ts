@@ -2,7 +2,7 @@
 // the code is aimed at. The line is derived from the code only; the coach never types it. Pure, no React.
 
 import { t, tk } from '../../i18n/i18n.ts';
-import { DEFAULT_WORKOUT_TYPE_PREFIX, LEGACY_TYPE_PREFIXES, NOMINAL_PACE_SECONDS, PACE_ANCHORS, normalizeWorkoutType, type PaceAnchor, type WorkoutTypeValue } from './workout-code.ts';
+import { currentCodeForm, DEFAULT_WORKOUT_TYPE_PREFIX, LEGACY_TYPE_PREFIXES, NOMINAL_PACE_SECONDS, PACE_ANCHORS, normalizeWorkoutType, type PaceAnchor, type WorkoutTypeValue } from './workout-code.ts';
 
 const ANCHOR_PHRASES: Readonly<Record<PaceAnchor, string>> = {
   E: tk('easy'),
@@ -177,11 +177,24 @@ function readSegment(text: string, phrase: string): string | null {
   return withPhrase(size, phrase);
 }
 
+/** A progression range PROG·12K[5]@T+15s→T-5s as "12 ק״מ ב-5 שלבים, בהדרגה מ-T+15s עד T-5s"; null for any other code. */
+function readProgressionRange(code: string | null | undefined): string | null {
+  const main = (code ?? '').split('·').map((part) => part.trim())[1] ?? '';
+  const match = /^([^@[]+)(?:\[(\d+)\])?@([^@→]+)→([^@→]+)$/.exec(main);
+  if (!match) return null;
+  const size = readSize(match[1]);
+  if (!size) return null;
+  const range = t('progressing from {from} to {to}', { from: match[3], to: match[4] });
+  return match[2] ? `${size} ${t('in {count} steps', { count: Number(match[2]) })}, ${range}` : `${size} ${range}`;
+}
+
 /**
  * The code as a short Hebrew line, e.g. INTV·5×(2K+90s)@10K → "5 × 2 ק״מ בקצב 10K", LONG·18K›6K@M →
  * "18 ק״מ קל › 6 ק״מ בקצב מרתון". '' for a code the reader does not know (a code the coach typed freely).
  */
 export function describeWorkoutCode(code: string | null | undefined, workoutType?: string | null): string {
+  const range = readProgressionRange(currentCodeForm(code));
+  if (range) return range;
   const parts = splitCode(code);
   if (!parts) return '';
   const type = normalizeWorkoutType(workoutType) || typeOfPrefix(parts.prefix);

@@ -9,7 +9,7 @@ import { measured, s as seconds } from '../planning/workout-catalog.ts';
 import { cloneStepWithNewKeys } from '../planning/workout-step-utils.ts';
 import { formatVdotTargetValue, MAX_VDOT_OFFSET_SECONDS, parseVdotTarget } from '../planning/vdot-targets.ts';
 import { templateWorkoutType } from '../planning/workout-type-settings.ts';
-import { anchorWorkoutKm, generateWorkoutCode, normalizeCodeText, WORKOUT_TYPE_VALUES, type WorkoutTypeValue } from '../planning/workout-code.ts';
+import { anchorWorkoutKm, currentCodeForm, generateWorkoutCode, normalizeCodeText, WORKOUT_TYPE_VALUES, type WorkoutTypeValue } from '../planning/workout-code.ts';
 import { anchorPace, splitWorkoutParts, type AthletePaceContext } from './athlete-estimate.ts';
 import { isHardType } from './load-warnings.ts';
 import { addDays, isAutofillOrigin, isLiveAssignment, isLongAssignment } from './week-autofill.ts';
@@ -698,6 +698,8 @@ export function dayCheck(
  */
 function blockTag(block: string): string {
   return block
+    // A progression range keeps its distance and length only: 12K[5]@T+15s→T-5s → 12K[5].
+    .replace(/@[^@]*→.*$/, '')
     .replace(/@[^/+)\s]*/g, '')
     .replace(/[/+]\d+(?:\.\d+)?[ms]\)/g, ')')
     .replace(/\(([^()+/]*)\)/g, '$1');
@@ -705,7 +707,7 @@ function blockTag(block: string): string {
 
 /** The short tag a board chip shows in the week grid: the code's head and block ("TMPO 3x3K"), else the name. */
 export function chipTag(item: Pick<AssignedWorkout, 'code' | 'name'>): string {
-  const parts = (item.code ?? '').split('·').map((part) => part.trim()).filter(Boolean);
+  const parts = currentCodeForm(item.code).split('·').map((part) => part.trim()).filter(Boolean);
   if (parts.length >= 2) return `${parts[0]} ${blockTag(parts[1])}`;
   if (parts.length === 1) return parts[0];
   return item.name;

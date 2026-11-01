@@ -7,7 +7,7 @@
 //   FRTK·10×(1m/1m)                fartlek: / is a running float, not a rest
 //   HILL·8×(60s+↓)                 hills: ↓ is the jog back down
 //   LONG·18K›6K@M·24.0KM           › chains segments: 18 km easy, then 6 km at marathon pace
-//   PROG·6K E›3K T›2K@10K          a progression names every step's pace
+//   PROG·12K[5]@T+15s→T-5s         a progression of 4+ paces: its whole distance, how many paces, first pace to last
 //   EASY·8K+6 strides              easy, long and recovery runs finish with their strides
 //   LONG·18K                       long run (the total is left out when it repeats the block)
 //
@@ -517,9 +517,12 @@ function sizeOf(steps: ReadonlyArray<WorkoutStep>): BlockSize | null {
   return { text: formatCodeDuration(totals.seconds), meters: 0, exactDistance: false };
 }
 
+// A progression of this many paces or more reads as a range; a shorter one keeps every step (9K@E›3K@T).
+const RANGE_MIN_SEGMENTS = 4;
+
 // Without a repeat block the main block is the running between the warm-up and the cool-down (all of it when
 // there is nothing else), shown as its total distance, or its total time when most of it is timed. Segments at
-// different paces are chained with ›: easy stays bare (18K›6K@M); a progression names every pace (6K@E›3K@T›2K@10K).
+// different paces are chained with ›: easy stays bare (18K›6K@M); a progression reads first pace→last (11K@E→10K).
 function mainBlockOfPlainRun(steps: ReadonlyArray<WorkoutStep>, type: WorkoutTypeValue): (BlockSize & { chained: boolean }) | null {
   const leaves = steps.filter((step) => !isRepeat(step) && (stepSeconds(step) > 0 || stepMeters(step) > 0));
   const core = leaves.filter((step) => !isWarmupOrCooldown(step) && !isRecovery(step));
@@ -540,6 +543,13 @@ function mainBlockOfPlainRun(steps: ReadonlyArray<WorkoutStep>, type: WorkoutTyp
   if (segments.length === 1 || paced.length === 0) {
     const anchor = segments.length === 1 ? segments[0].anchor : null;
     return { ...whole, text: anchor && (anchor !== 'E' || named) ? `${whole.text}@${anchor}` : whole.text, chained: false };
+  }
+  // A progression reads as its whole distance, how many paces and the pace it climbs through: 12K[5]@T+15s→T-5s.
+  const sameUnit = used.every((step) => stepMeters(step) > 0) || used.every((step) => !(stepMeters(step) > 0) && stepSeconds(step) > 0);
+  if (type === 'progression' && sameUnit && segments.length >= RANGE_MIN_SEGMENTS) {
+    const first = segments[0].anchor ?? 'E';
+    const last = segments[segments.length - 1].anchor ?? 'E';
+    if (first !== last) return { ...whole, text: `${whole.text}[${segments.length}]@${first}→${last}`, chained: true };
   }
   const text = segments
     .map((segment, index) => {
@@ -702,13 +712,37 @@ export function normalizeCodeText(value: string | null | undefined): string {
  * The code to show for a saved workout: when the stored code is the generated one (same type and main block),
  * it is regenerated so its total always matches the steps; a code the coach wrote by hand is kept as is.
  */
+/**
+ * A stored code in today's form, for codes saved before the progression range (2026-11-01):
+ * PROG·8K@T+15s›1K@T+10s›1K@T+5s›1K@T›1K@T-5s·~18.6KM reads PROG·12K[5]@T+15s→T-5s·~18.6KM, like generateWorkoutCode.
+ * Any other code comes back as it is.
+ */
+export function currentCodeForm(code: string | null | undefined): string {
+  const value = (code ?? '').trim();
+  const parts = value.split('·');
+  if (parts.length < 2 || parts[0].trim().toUpperCase() !== 'PROG') return value;
+  const segments = parts[1].trim().split('›').map((part) => /^(\d+(?:\.\d+)?)(K|m)@([A-Za-z0-9]+(?:[+-]\d+s|\d+%)?)$/.exec(part));
+  if (segments.length < RANGE_MIN_SEGMENTS || segments.some((match) => !match)) return value;
+  const units = segments as RegExpExecArray[];
+  if (units.some((match) => match[2] !== units[0][2])) return value;
+  // A chain whose sets all carry the same +Ns but the last is a sequence with its rests (1K@M+60s›1K@HM+60s›…), not a range.
+  const offsets = units.map((match) => /[+-]\d+s$/.exec(match[3])?.[0] ?? '');
+  if (offsets[0] && offsets.slice(0, -1).every((offset) => offset === offsets[0]) && !offsets[offsets.length - 1]) return value;
+  const first = units[0][3];
+  const last = units[units.length - 1][3];
+  if (first === last) return value;
+  const total = Math.round(units.reduce((sum, match) => sum + Number(match[1]), 0) * 10) / 10;
+  parts[1] = `${total}${units[0][2]}[${units.length}]@${first}→${last}`;
+  return parts.join('·');
+}
+
 export function liveWorkoutCode(workout: {
   code?: string | null;
   workoutType?: string | null;
   steps?: ReadonlyArray<WorkoutStep> | null;
   name?: string | null;
 }): string {
-  const stored = (workout.code ?? '').trim();
+  const stored = currentCodeForm(workout.code);
   if (!workout.steps || workout.steps.length === 0) return stored;
   const generated = generateWorkoutCode(workout.workoutType, workout.steps, workout.name);
   if (!stored) return generated;

@@ -2,6 +2,7 @@ import { ToneBadge } from '../glass';
 import { cn } from '../ui/utils';
 import { t } from '../../i18n/i18n.ts';
 import { formatAppDate } from '../../utils/formatters';
+import { currentCodeForm } from './workout-code';
 import { RACE_TAG_LABELS, describeWorkoutCode, raceTagOfCode } from './workout-code-reading';
 
 /**
@@ -9,7 +10,7 @@ import { RACE_TAG_LABELS, describeWorkoutCode, raceTagOfCode } from './workout-c
  * isolated from the surrounding Hebrew text. Renders nothing for an empty code.
  */
 export function WorkoutCodeChip({ code, className }: { code?: string | null; className?: string }) {
-  const value = (code ?? '').trim();
+  const value = currentCodeForm(code);
   if (!value) return null;
   return (
     <span

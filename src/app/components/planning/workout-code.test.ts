@@ -10,6 +10,7 @@ import {
   normalizeCodeText,
   inferWorkoutTypeFromName,
   liveWorkoutCode,
+  currentCodeForm,
   workoutTypePrefix,
 } from './workout-code.ts';
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
@@ -250,7 +251,7 @@ test('fartlek floats with /, hills jog down with the time and ↓; walks and res
   assert.equal(generateWorkoutCode('hills', [repeat(8, [seconds(10), walk])]), 'HILL·8×(10s+2mW)·~1.8KM');
 });
 
-test('a run whose pace changes is chained with ›; a progression names every pace', () => {
+test('a run whose pace changes is chained with ›; a short progression names every pace', () => {
   assert.equal(generateWorkoutCode('long', [paced(km(18), 'vdot_easy'), paced(km(6), 'vdot_marathon')]), 'LONG·18K›6K@M·24.0KM');
   assert.equal(generateWorkoutCode('long', [km(16), paced(km(5), 'vdot_half')]), 'LONG·16K›5K@HM·21.0KM');
   assert.equal(
@@ -321,4 +322,34 @@ test('a pace chosen by word is written in English after the @: @fast, @medium; e
   // Easy is the E pace: an easy run leaves it bare, an older jog stays @E.
   assert.equal(generateWorkoutCode('easy', [paced(km(8), 'easy')]), 'EASY·8K');
   assert.match(generateWorkoutCode('intervals', [repeat(8, [paced(minutes(4), 'vdot_interval'), { ...minutes(3, 'recover'), plannedNotes: 'easy' }])]), /^INTV·8×\(4m@I\+3m@E\)/);
+});
+
+test('a progression of 4+ paces reads as its whole distance from the first pace to the last', () => {
+  const steps = [
+    paced(minutes(20, 'warmup'), 'vdot_easy'),
+    paced(km(8), 'vdot_threshold+15s'), paced(km(1), 'vdot_threshold+10s'), paced(km(1), 'vdot_threshold+5s'), paced(km(1), 'vdot_threshold'), paced(km(1), 'vdot_threshold-5s'),
+    paced(minutes(10, 'cooldown'), 'vdot_easy'),
+  ];
+  assert.match(generateWorkoutCode('progression', steps), /^PROG·12K\[5\]@T\+15s→T-5s·~\d+\.\dKM$/);
+});
+
+test('a progression stored before the range moves to it, a hand-written one stays', () => {
+  const steps = [
+    paced(minutes(20, 'warmup'), 'vdot_easy'),
+    paced(km(8), 'vdot_threshold+15s'), paced(km(1), 'vdot_threshold+10s'), paced(km(1), 'vdot_threshold+5s'), paced(km(1), 'vdot_threshold'), paced(km(1), 'vdot_threshold-5s'),
+    paced(minutes(10, 'cooldown'), 'vdot_easy'),
+  ];
+  const generated = generateWorkoutCode('progression', steps);
+  assert.equal(liveWorkoutCode({ code: 'PROG·8K@T+15s›1K@T+10s›1K@T+5s›1K@T›1K@T-5s·~18.6KM', workoutType: 'progression', steps }), generated);
+  assert.equal(liveWorkoutCode({ code: 'PROG·8K@T›4K@10K', workoutType: 'progression', steps }), 'PROG·8K@T›4K@10K');
+});
+
+test('currentCodeForm reads a stored progression chain of 4+ paces as its range, leaves anything else', () => {
+  assert.equal(currentCodeForm('PROG·8K@T+15s›1K@T+10s›1K@T+5s›1K@T›1K@T-5s·~18.6KM'), 'PROG·12K[5]@T+15s→T-5s·~18.6KM');
+  assert.equal(currentCodeForm('PROG·10m@E›10m@M›10m@HM›10m@T·~11.0KM'), 'PROG·40m[4]@E→T·~11.0KM');
+  assert.equal(currentCodeForm('PROG·6K@E›3K@T›2K@10K·11.0KM'), 'PROG·6K@E›3K@T›2K@10K·11.0KM');
+  // A sequence with its rests is not a range.
+  assert.equal(currentCodeForm('PROG·1K@M+60s›1K@HM+60s›1K@T+60s›1K@10K·~9.0KM'), 'PROG·1K@M+60s›1K@HM+60s›1K@T+60s›1K@10K·~9.0KM');
+  assert.equal(currentCodeForm('LONG·4K›4K@M›4K›4K@M·~16.0KM'), 'LONG·4K›4K@M›4K›4K@M·~16.0KM');
+  assert.equal(currentCodeForm(null), '');
 });
