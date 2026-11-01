@@ -8,3 +8,10 @@ export function planReadySummary(targetKm: number | null | undefined, qualityCou
   parts.push(tn(qualityCount, '{count} quality workout', '{count} quality workouts'));
   return parts.join(' · ');
 }
+
+/** The Sunday a week after `weekStart` (yyyy-MM-dd). */
+export function nextWeekStart(weekStart: string): string {
+  const date = new Date(`${weekStart}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + 7);
+  return date.toISOString().slice(0, 10);
+}

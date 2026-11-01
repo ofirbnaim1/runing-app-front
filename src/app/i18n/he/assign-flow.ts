@@ -124,6 +124,7 @@ export const assignFlowHe: Dictionary = {
   'What the athlete gets': 'מה הספורטאי מקבל',
   'Notification': 'התראה',
   'The plan for the week is ready': 'התכנית לשבוע מוכנה',
+  'The plan for next week is ready': 'התכנית לשבוע הבא מוכנה',
   'From the coach': 'מהמאמן/ת',
   'To the week plan': 'לתכנית השבוע',
   'Already sent this week ({when}). Send again? The new message replaces the card.':
