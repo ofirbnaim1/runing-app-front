@@ -10,6 +10,7 @@ import {
   normalizeCodeText,
   inferWorkoutTypeFromName,
   liveWorkoutCode,
+  currentCodeForm,
   workoutTypePrefix,
 } from './workout-code.ts';
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
@@ -329,5 +330,26 @@ test('a progression of 4+ paces reads as its whole distance from the first pace 
     paced(km(8), 'vdot_threshold+15s'), paced(km(1), 'vdot_threshold+10s'), paced(km(1), 'vdot_threshold+5s'), paced(km(1), 'vdot_threshold'), paced(km(1), 'vdot_threshold-5s'),
     paced(minutes(10, 'cooldown'), 'vdot_easy'),
   ];
-  assert.match(generateWorkoutCode('progression', steps), /^PROG·12K@T\+15s→T-5s·~\d+\.\dKM$/);
+  assert.match(generateWorkoutCode('progression', steps), /^PROG·12K\[5\]@T\+15s→T-5s·~\d+\.\dKM$/);
+});
+
+test('a progression stored before the range moves to it, a hand-written one stays', () => {
+  const steps = [
+    paced(minutes(20, 'warmup'), 'vdot_easy'),
+    paced(km(8), 'vdot_threshold+15s'), paced(km(1), 'vdot_threshold+10s'), paced(km(1), 'vdot_threshold+5s'), paced(km(1), 'vdot_threshold'), paced(km(1), 'vdot_threshold-5s'),
+    paced(minutes(10, 'cooldown'), 'vdot_easy'),
+  ];
+  const generated = generateWorkoutCode('progression', steps);
+  assert.equal(liveWorkoutCode({ code: 'PROG·8K@T+15s›1K@T+10s›1K@T+5s›1K@T›1K@T-5s·~18.6KM', workoutType: 'progression', steps }), generated);
+  assert.equal(liveWorkoutCode({ code: 'PROG·8K@T›4K@10K', workoutType: 'progression', steps }), 'PROG·8K@T›4K@10K');
+});
+
+test('currentCodeForm reads a stored progression chain of 4+ paces as its range, leaves anything else', () => {
+  assert.equal(currentCodeForm('PROG·8K@T+15s›1K@T+10s›1K@T+5s›1K@T›1K@T-5s·~18.6KM'), 'PROG·12K[5]@T+15s→T-5s·~18.6KM');
+  assert.equal(currentCodeForm('PROG·10m@E›10m@M›10m@HM›10m@T·~11.0KM'), 'PROG·40m[4]@E→T·~11.0KM');
+  assert.equal(currentCodeForm('PROG·6K@E›3K@T›2K@10K·11.0KM'), 'PROG·6K@E›3K@T›2K@10K·11.0KM');
+  // A sequence with its rests is not a range.
+  assert.equal(currentCodeForm('PROG·1K@M+60s›1K@HM+60s›1K@T+60s›1K@10K·~9.0KM'), 'PROG·1K@M+60s›1K@HM+60s›1K@T+60s›1K@10K·~9.0KM');
+  assert.equal(currentCodeForm('LONG·4K›4K@M›4K›4K@M·~16.0KM'), 'LONG·4K›4K@M›4K›4K@M·~16.0KM');
+  assert.equal(currentCodeForm(null), '');
 });

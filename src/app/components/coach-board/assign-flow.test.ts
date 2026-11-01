@@ -293,6 +293,8 @@ test('day check: a hard day next to another hard day or the long run warns; easy
   assert.equal(chipTag({ code: '', name: 'Easy 8' }), 'Easy 8');
   // 2026-10-31 QA: a bracketed block was cut at its "@" ("THR 3×(2K").
   assert.equal(chipTag({ code: 'THR · 3×(2K@T/2m)', name: 'x' }), 'THR 3×2K');
+  assert.equal(chipTag({ code: 'PROG·12K[5]@T+15s→T-5s·~18.6KM', name: 'x' }), 'PROG 12K[5]');
+  assert.equal(chipTag({ code: 'PROG·8K@T+15s›1K@T+10s›1K@T+5s›1K@T›1K@T-5s·~18.6KM', name: 'x' }), 'PROG 12K[5]');
   assert.equal(chipTag({ code: 'INTV·16×(400@5K+90s)·~17.3KM', name: 'x' }), 'INTV 16×400');
   assert.equal(chipTag({ code: 'INT · 2×(1K@T+400@I/2m)', name: 'x' }), 'INT 2×(1K+400)');
 });

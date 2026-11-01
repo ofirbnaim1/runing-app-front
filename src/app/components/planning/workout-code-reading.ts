@@ -2,7 +2,7 @@
 // the code is aimed at. The line is derived from the code only; the coach never types it. Pure, no React.
 
 import { t, tk } from '../../i18n/i18n.ts';
-import { DEFAULT_WORKOUT_TYPE_PREFIX, LEGACY_TYPE_PREFIXES, NOMINAL_PACE_SECONDS, PACE_ANCHORS, normalizeWorkoutType, type PaceAnchor, type WorkoutTypeValue } from './workout-code.ts';
+import { currentCodeForm, DEFAULT_WORKOUT_TYPE_PREFIX, LEGACY_TYPE_PREFIXES, NOMINAL_PACE_SECONDS, PACE_ANCHORS, normalizeWorkoutType, type PaceAnchor, type WorkoutTypeValue } from './workout-code.ts';
 
 const ANCHOR_PHRASES: Readonly<Record<PaceAnchor, string>> = {
   E: tk('easy'),
@@ -177,13 +177,15 @@ function readSegment(text: string, phrase: string): string | null {
   return withPhrase(size, phrase);
 }
 
-/** A progression range PROG·12K@T+15s→T-5s as "12 ק״מ בהדרגה מ-T+15s עד T-5s"; null for any other code. */
+/** A progression range PROG·12K[5]@T+15s→T-5s as "12 ק״מ ב-5 שלבים, בהדרגה מ-T+15s עד T-5s"; null for any other code. */
 function readProgressionRange(code: string | null | undefined): string | null {
   const main = (code ?? '').split('·').map((part) => part.trim())[1] ?? '';
-  const match = /^([^@]+)@([^@→]+)→([^@→]+)$/.exec(main);
+  const match = /^([^@[]+)(?:\[(\d+)\])?@([^@→]+)→([^@→]+)$/.exec(main);
   if (!match) return null;
   const size = readSize(match[1]);
-  return size ? `${size} ${t('progressing from {from} to {to}', { from: match[2], to: match[3] })}` : null;
+  if (!size) return null;
+  const range = t('progressing from {from} to {to}', { from: match[3], to: match[4] });
+  return match[2] ? `${size} ${t('in {count} steps', { count: Number(match[2]) })}, ${range}` : `${size} ${range}`;
 }
 
 /**
@@ -191,7 +193,7 @@ function readProgressionRange(code: string | null | undefined): string | null {
  * "18 ק״מ קל › 6 ק״מ בקצב מרתון". '' for a code the reader does not know (a code the coach typed freely).
  */
 export function describeWorkoutCode(code: string | null | undefined, workoutType?: string | null): string {
-  const range = readProgressionRange(code);
+  const range = readProgressionRange(currentCodeForm(code));
   if (range) return range;
   const parts = splitCode(code);
   if (!parts) return '';

@@ -63,6 +63,10 @@ test('the total splits off so a narrow board cell drops it first', () => {
 });
 
 test('a progression range reads as its distance and the paces it climbs through', () => {
-  assert.equal(describeWorkoutCode('PROG·12K@T+15s→T-5s·~18.6KM'), '12 ק״מ בהדרגה מ-T+15s עד T-5s');
+  assert.equal(describeWorkoutCode('PROG·12K[5]@T+15s→T-5s·~18.6KM'), '12 ק״מ ב-5 שלבים, בהדרגה מ-T+15s עד T-5s');
   assert.equal(describeWorkoutCode('PROG·11K@E→10K·11.0KM'), '11 ק״מ בהדרגה מ-E עד 10K');
+});
+
+test('an old stored progression chain reads like its range', () => {
+  assert.equal(describeWorkoutCode('PROG·8K@T+15s›1K@T+10s›1K@T+5s›1K@T›1K@T-5s·~18.6KM'), '12 ק״מ ב-5 שלבים, בהדרגה מ-T+15s עד T-5s');
 });

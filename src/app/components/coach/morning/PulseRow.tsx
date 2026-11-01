@@ -18,6 +18,7 @@ import { GlassAvatar } from '../../glass';
 import { useIsDesktopShell } from '../../shell/ShellSlots';
 import { BottomSheet } from '../../ui/bottom-sheet';
 import { FitOneLine } from '../../brand/FitOneLine';
+import { currentCodeForm } from '../../planning/workout-code';
 
 type BackTarget = { to: string; label: string };
 
@@ -92,7 +93,7 @@ function PulseAthleteRow({ athlete, back }: { athlete: CoachPulseAthlete; back: 
         <ul className="m-0 flex min-w-0 list-none flex-col gap-1.5 p-0">
           {athlete.workouts.map((workout) => (
             <li key={workout.assignedWorkoutId} className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-              <span className="g-small min-w-0 truncate text-g-text" dir="auto" title={workout.name}>{workout.code || workout.name}</span>
+              <span className="g-small min-w-0 truncate text-g-text" dir="auto" title={workout.name}>{currentCodeForm(workout.code) || workout.name}</span>
               <RepSquares squares={getRepSquares(workout)} />
               <span className="g-small g-sub">{describePulseWorkout(workout)}</span>
             </li>
