@@ -40,6 +40,8 @@ test('a step by feel shows its word, never the pace it was estimated at', () => 
   assert.ok(items.length > 0);
   items.forEach((item) => assert.equal(item.pace, ''));
   assert.deepEqual(items.map((item) => item.effort).filter(Boolean).sort(), ['Fast', 'Medium']);
+  // A float at medium effort is running, so its row never says "Rest".
+  items.forEach((item) => assert.doesNotMatch(item.text, /Rest/));
   assert.equal(findMainPartPace(feel), null);
   assert.match(estimateMainPart(feel[0].children ?? [], 25), /^≈ \d+\.\d km$/);
 });
