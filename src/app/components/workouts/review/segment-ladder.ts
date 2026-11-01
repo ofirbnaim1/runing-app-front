@@ -143,6 +143,12 @@ export function stridesRows(blocks: ReadonlyArray<StepBlock>): StridesRow[] {
   return rows;
 }
 
+/** "4×100 m" (rounds × length, the app's strides count format); "3/4×100 m" when one was not run. */
+export function stridesCount(row: Pick<StridesRow, 'blocks' | 'done'>): string {
+  const rounds = row.done === row.blocks.length ? `${row.blocks.length}` : `${row.done}/${row.blocks.length}`;
+  return `${rounds}×${plannedLengthLabel(row.blocks[0])}`;
+}
+
 /** Warm-up and cool-down, listed under the ladder; empty when they are already on it. */
 export function endBlocks(blocks: ReadonlyArray<StepBlock>): StepBlock[] {
   return blocks.some((block) => block.kind === 'work') ? blocks.filter((block) => block.kind === 'warmup' || block.kind === 'cooldown') : [];
