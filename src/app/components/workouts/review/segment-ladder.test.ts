@@ -250,4 +250,9 @@ test('strides never appear in the segments ladder (owner rule 2026-10-31)', () =
   assert.equal(rows[0].blocks.length, 4);
   assert.equal(rows[0].done, 3);
   assert.equal(rows[0].stepIndex, 3);
+  // The row reads only "strides": no count, distance, pace or heart rate beside it (owner 2026-11-01).
+  const source = readFileSync(new URL('./ReviewCards.tsx', import.meta.url), 'utf8');
+  const stridesLi = source.slice(source.indexOf('data-testid={`review-strides-'), source.indexOf('</li>', source.indexOf('data-testid={`review-strides-')));
+  assert.doesNotMatch(stridesLi, /g-ladder-pace|g-ladder-hr|g-ladder-end-dist|×/);
+  assert.match(stridesLi, /<bdi>\{t\('strides'\)\}<\/bdi><\/span>/);
 });

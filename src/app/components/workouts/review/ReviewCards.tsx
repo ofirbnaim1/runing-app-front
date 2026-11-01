@@ -412,17 +412,12 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
             <ul className="m-0 flex list-none flex-col p-0" data-testid="review-segments-ends">
               {endRows.map((entry) => entry.kind === 'strides' ? (() => {
                 const { row } = entry;
-                const stats = setStats(row.blocks, (block) => block.avgHr ?? null);
-                const parts = row.done === row.blocks.length ? `${row.blocks.length} × ${plannedLengthLabel(row.blocks[0])}` : `${row.done}/${row.blocks.length} × ${plannedLengthLabel(row.blocks[0])}`;
-                const km = row.blocks.reduce((sum, block) => sum + (block.actualDistanceKm ?? 0), 0);
+                // Only the word "strides": they are judged on completion, so no count, distance, pace or heart rate.
                 return (
                   <li key={row.key} className="g-ladder-row g-ladder-end" data-testid={`review-strides-${row.stepIndex}`}>
                     <span className="g-ladder-chev" aria-hidden="true" />
                     <span className="g-ladder-num" aria-hidden="true"><i className="g-ladder-end-dot" /></span>
-                    <span className="min-w-0 flex-1 truncate text-base font-semibold text-g-text"><bdi>{t('Strides')}</bdi> · <bdi dir="ltr">{parts}</bdi></span>
-                    <bdi className="g-ladder-end-dist t-cell tabular-nums text-g-text-2">{km > 0 ? t('{value} km', { value: formatDistanceValue(km) }) : '—'}</bdi>
-                    <bdi dir="ltr" className="g-ladder-pace font-bold text-g-text">{row.done > 0 ? paceClock(stats.paceSeconds) : '—'}</bdi>
-                    <span className="g-ladder-hr">{stats.hr ?? '—'}</span>
+                    <span className="min-w-0 flex-1 truncate text-base font-semibold text-g-text"><bdi>{t('strides')}</bdi></span>
                   </li>
                 );
               })() : (() => { const { block } = entry; return (

@@ -298,6 +298,7 @@ export const planningHe: Dictionary = {
   Hills: 'עליות',
   Fartlek: 'פארטלק',
   Strides: 'Strides',
+  strides: 'strides',
   Test: 'מבחן',
   Race: 'תחרות',
   'A workout with this name already exists': 'כבר יש אימון בשם הזה',
