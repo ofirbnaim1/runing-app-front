@@ -30,7 +30,14 @@ test('phone: the keypad fills digits from the right and refuses 75 minutes', asy
   await expect(field).toHaveValue('0:04:53');
   for (let i = 0; i < 3; i += 1) await pad.getByRole('button', { name: 'מחיקת ספרה' }).tap();
   await expect(field).toHaveValue('');
-  for (const key of ['7', '5', '0', '0']) await pad.getByRole('button', { name: key, exact: true }).tap();
+  // 2026-11-01: on the way to 7500 the time reads 0:00:75 for a moment; its message must not move the keys (⌫ hit 9).
+  const backKey = pad.getByRole('button', { name: 'מחיקת ספרה' });
+  const before = await backKey.boundingBox();
+  for (const key of ['7', '5']) await pad.getByRole('button', { name: key, exact: true }).tap();
+  await expect(field).toHaveValue('0:00:75');
+  expect((await backKey.boundingBox())?.y).toBe(before?.y);
+  for (const key of ['0', '0']) await pad.getByRole('button', { name: key, exact: true }).tap();
+  expect((await backKey.boundingBox())?.y).toBe(before?.y);
   await expect(field).toHaveValue('0:75:00');
   await expect(pad.getByRole('button', { name: /אישור/ })).toBeDisabled();
   await expect(sheet.getByText('דקות ושניות עד 59')).toBeVisible();
