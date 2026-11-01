@@ -2761,8 +2761,6 @@ input[type='date'] {
   [dir='ltr'] .g-horizon-done { background: linear-gradient(90deg, rgba(174, 185, 255, 0.85), rgba(245, 213, 138, 0.95)); clip-path: inset(0 calc((1 - var(--p)) * 100%) 0 0); }
   .g-horizon-tick { position: absolute; top: 50%; width: 1px; height: 7px; margin-top: -3.5px; background: rgba(255, 255, 255, 0.2); inset-inline-start: calc(var(--rail-s) + (100% - var(--rail-s) - var(--rail-e)) * var(--t)); }
   .g-horizon-tick[data-passed='true'] { background: rgba(255, 255, 255, 0.55); }
-  .g-horizon-tick[data-day='true'] { height: 4px; margin-top: -2px; background: rgba(245, 213, 138, 0.28); }
-  .g-horizon-tick[data-day='true'][data-passed='true'] { background: rgba(245, 213, 138, 0.8); }
   .g-horizon-me { position: absolute; top: 50%; inset-inline-start: calc(var(--rail-s) + (100% - var(--rail-s) - var(--rail-e)) * var(--p) - 5.5px); width: 11px; height: 11px; margin-top: -5.5px; border-radius: 50%; background: #f7cbff; box-shadow: 0 0 0 4px rgba(227, 160, 255, 0.18), 0 0 14px rgba(227, 160, 255, 0.8); }
   .g-horizon-flag { position: absolute; top: 50%; inset-inline-end: -2px; display: flex; color: var(--g-t-race); transform: translateY(-64%); }
   .g-horizon[data-today='true'] .g-horizon-done { clip-path: none; background: rgba(245, 213, 138, 0.85); }

@@ -57,6 +57,7 @@ export function NearestGoalCard({ className }: { className?: string }) {
         <div
           className="g-horizon"
           data-today={horizon.today ? 'true' : undefined}
+          data-days={horizon.days ? 'true' : undefined}
           style={{ '--p': horizon.progress.toFixed(4) } as CSSProperties}
           aria-hidden="true"
           data-testid="home-nearest-goal-line"
@@ -67,7 +68,6 @@ export function NearestGoalCard({ className }: { className?: string }) {
             <i
               key={tick.at}
               className="g-horizon-tick"
-              data-day={tick.day ? 'true' : undefined}
               data-passed={tick.passed ? 'true' : undefined}
               style={{ '--t': tick.at.toFixed(4) } as CSSProperties}
             />
