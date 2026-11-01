@@ -325,7 +325,7 @@ export function CalendarEventDialog({
               label={t('Goal time')}
               value={form.goalTime.trim() ? <bdi dir="ltr">{form.goalTime.trim()}</bdi> : ''}
               placeholder={goalTimeRequired ? t('Required') : t('Optional')}
-              hint={goalPaceHint(form.distanceKm, form.goalTime)}
+              hint={goalPaceHint(form.distanceKm, form.goalTime, form.title)}
               open={openRow === 'goalTime'}
               onToggle={() => toggle('goalTime')}
             >
