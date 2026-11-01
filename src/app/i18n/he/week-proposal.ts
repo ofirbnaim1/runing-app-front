@@ -97,6 +97,7 @@ export const weekProposalHe: Dictionary = {
   'Same step: at the cap for this type ({minutes}m of work)': 'אותה מדרגה: בתקרה לסוג הזה ({minutes}m עבודה)',
   "A C race this week: it takes one quality session's place": 'מירוץ C השבוע: הוא במקום אימון איכות אחד',
   'Long run with a faster finish: the last {km} km at {pace}': 'ארוכה עם סיום מהיר: {km} הק"מ האחרונים בקצב {pace}',
+  'Long run at easy pace: {km} km': 'ארוכה בקצב קל: {km} ק"מ',
   '{phase}: {race} is a C race, run through without a taper': '{phase}: {race} הוא מירוץ C, בלי טייפר',
   'Your version for this athlete': 'הגרסה שלך לספורטאי/ת',
   'No structure for this workout': 'אין מבנה לאימון הזה',

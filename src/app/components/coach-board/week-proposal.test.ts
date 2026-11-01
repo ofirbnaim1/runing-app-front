@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { WeekAutofillAthleteContext, WeekProposalHistory } from '../../api/planning-contracts.ts';
 import { setLang } from '../../i18n/i18n.ts';
 import { addDays, dayIndex, EMPTY_LOCKS, type AthleteLocks, type AutofillAssignment } from './week-autofill.ts';
+import { allCatalogCandidates, longEasyCandidates, proposalLongEasies, proposalPool } from './week-proposal-catalog.ts';
 import {
   computeWeekProposal,
   firstWeekAutofill,
@@ -407,15 +408,53 @@ test('a tempo with under 1 km of work is not proposed (saved with the wrong main
   assert.deepEqual(pool.map((item) => item.templateId), ['fine', 'strides']);
 });
 
-test('the long run mostly finishes faster: one with the last km at M, not in a lighter week', () => {
+test('the long run mostly finishes faster: one with the last km at M; in a lighter week the plain long run of the Library', () => {
   const finish = (km: number): ProposalTemplate => ({ ...template(`lng-${km}`, 'long', Math.round(km * 0.25) * 1000, km), code: `LONG · ${km}K`, longFinish: 'M' });
-  const templates = [...LIBRARY, ...Array.from({ length: 25 }, (_, index) => finish(8 + index))];
+  const plain = (km: number): ProposalTemplate => ({ ...template(`lng-easy-${km}`, 'long', km * 1000, km), code: `LNG · ${km}K@E`, longEasy: true });
+  const templates = [...LIBRARY, ...Array.from({ length: 25 }, (_, index) => finish(8 + index)), ...Array.from({ length: 25 }, (_, index) => plain(8 + index))];
   const long = (mode?: 'light') => computeWeekProposal({ athlete: athlete(), assignments: [], weekStart: WEEK, today: WEEK, templates, mode })
     .suggestions.find((item) => item.kind === 'long')!;
   const normal = long();
   assert.equal(normal.templateId, `lng-${Math.round(normal.km)}`);
   assert.match(normal.why ?? '', /סיום מהיר/);
-  assert.equal(long('light').templateId ?? null, null);
+  const light = long('light');
+  assert.equal(light.templateId, `lng-easy-${Math.round(light.km)}`);
+  assert.equal(light.workoutType, 'long');
+  assert.equal(light.code, `LNG · ${Math.round(light.km)}K@E`);
+  assert.match(light.why ?? '', /בקצב קל/);
+});
+
+test('the long run is never one of the easy runs: a Library workout with the proposal pool, also when the coach edited its km', () => {
+  const pool = proposalPool([], { anchors: null, thresholdPaceSeconds: null });
+  const run = (extra: Partial<Parameters<typeof computeWeekProposal>[0]> = {}) =>
+    computeWeekProposal({ athlete: athlete(), assignments: [], weekStart: WEEK, today: WEEK, templates: pool, ...extra });
+  for (const mode of [undefined, 'light', 'no_quality'] as const) {
+    const long = run({ mode }).suggestions.find((item) => item.kind === 'long');
+    assert.ok(long, `a long run in mode ${mode}`);
+    assert.ok(long!.templateId, 'from the Library or the catalog');
+    assert.equal(long!.workoutType, 'long');
+    assert.ok(long!.code, 'with its code');
+  }
+  const first = run().suggestions.find((item) => item.kind === 'long')!;
+  const edited = run({ locks: { runs: [{ ...first, km: first.km + 2, templateId: undefined, code: undefined, name: undefined, why: undefined }], skipDates: [] } })
+    .suggestions.find((item) => item.kind === 'long')!;
+  assert.equal(edited.locked, true);
+  assert.equal(edited.km, first.km + 2);
+  assert.ok(edited.templateId, 'the edited long run gets the workout of its km');
+  assert.equal(edited.workoutType, 'long');
+});
+
+test('the catalog has a plain long run per whole km, 8 to 32, at easy pace', () => {
+  const list = longEasyCandidates();
+  assert.equal(list.length, 25);
+  assert.deepEqual(list.map((item) => item.km), Array.from({ length: 25 }, (_, index) => 8 + index));
+  for (const item of list) {
+    assert.equal(item.workoutType, 'long');
+    assert.ok(item.templateId.startsWith('catalog:'));
+    assert.ok(item.steps.length > 0);
+  }
+  assert.ok(proposalLongEasies().every((item) => item.longEasy && item.km === item.mainVolume / 1000));
+  assert.ok(allCatalogCandidates().some((item) => item.templateId === list[0].templateId));
 });
 
 test('the work leaves the recoveries out: 8×(2m@I/2m) is 16 minutes at I', () => {
