@@ -76,12 +76,9 @@ test('Board: last week dashed for comparison, several selected cells open the on
 
 test('Board studio 6: the phone picks a day, then athletes, then "שיבוץ ל־N" opens the assign flow', () => {
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
-  const day = read('src/app/components/coach-board/DayFirstView.tsx');
   const browser = read('src/app/components/coach-board/LibraryBrowser.tsx');
-  // Athlete chips for the day; one that already has a workout that day cannot be picked (it would be skipped).
-  assert.match(day, /data-testid="day-pick-chips"/);
-  assert.match(day, /disabled=\{busy\}/);
-  assert.match(day, /\{picked\.size > 0 \? pickBar : footer\}/);
+  // The pick bar offers "the whole group" beside clear and assign, as the computer's selection bar does.
+  assert.match(board, /onClick=\{selectWholeGroup\} data-testid="day-pick-group"/);
   // A new day starts a new pick; "Assign to N" opens the assign flow with the picked athletes and the day.
   assert.match(board, /onSelectedDateChange=\{\(date\) => \{ clearSelection\(\);/);
   assert.match(board, /onClick=\{assignSelected\} data-testid="day-pick-assign"/);

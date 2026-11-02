@@ -247,6 +247,17 @@ const FIXED: { gap: string; who: string; path: string; phone?: Reach; desktop?: 
     phone: { steps: [longPressTile('noa')], sees: (p) => p.getByTestId('athletes-select-all') },
   },
   {
+    // Picking every free athlete of the focused day offers "the whole group" in the pick bar, as the computer's selection bar does.
+    gap: 'P2 the whole group in the selection bar', who: 'coach', path: '/planning/assignments',
+    phone: { steps: [tap('[data-testid="mboard-day"].is-focused')], sees: (p) => p.getByTestId('day-pick-group') },
+  },
+  {
+    // The workout card (phone and computer share it) moves a workout from a day picker; the sheet that shows the
+    // load warnings (move-load-warning, the drag tooltip's text) opens from it.
+    gap: 'P4 move sheet of the workout card', who: 'coach', path: '/planning/assignments',
+    phone: { steps: [tap('[data-testid="mboard-cell"]'), tap('[data-testid="board-workout-card-move"]')], sees: (p) => p.getByTestId('board-workout-move') },
+  },
+  {
     gap: 'P23 health declarations refresh', who: 'coach', path: '/planning/health-declarations',
     phone: { sees: (p) => p.getByRole('button', { name: 'רענון' }) }, desktop: { sees: (p) => p.getByRole('button', { name: 'רענון' }) },
   },

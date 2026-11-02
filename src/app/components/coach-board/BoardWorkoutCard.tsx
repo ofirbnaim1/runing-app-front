@@ -41,6 +41,8 @@ export type BoardWorkoutCardProps = {
   /** Details, replace, duplicate, back to draft, remove. */
   onAction: (action: Exclude<BoardMenuAction, 'move'>, assignment: AssignedWorkout) => void;
   onMove: (assignment: AssignedWorkout, date: string) => void;
+  /** Load warnings of moving to a day: the same text the desktop drag tooltip shows. */
+  moveWarnings?: (assignment: AssignedWorkout, date: string) => string[];
   /** Saves the edited workout for this athlete; resolves to an error message, '' when saved. */
   onSaveEdit: (assignment: AssignedWorkout, blocks: WorkoutBlock[]) => Promise<string>;
   /** Saves the coach's notes for this athlete's workout; resolves to an error message, '' when saved. */
@@ -51,7 +53,7 @@ export type BoardWorkoutCardProps = {
 };
 
 export function BoardWorkoutCard({
-  chip, athleteName, pace, today, planTable, onClose, onAction, onMove, onSaveEdit, onSaveNotes, onSend, onToggleKey, onAddAnother,
+  chip, athleteName, pace, today, planTable, onClose, onAction, onMove, moveWarnings, onSaveEdit, onSaveNotes, onSend, onToggleKey, onAddAnother,
 }: BoardWorkoutCardProps) {
   // The layers keep what they show while they close, so they leave as they were.
   const [editing, setEditing] = useState(false);
@@ -227,6 +229,9 @@ export function BoardWorkoutCard({
           isDisabled={(date) => date < today}
           hint={t('Current day: {day}', { day })}
         />
+        {(moveWarnings?.(assignment, moveDay) ?? []).map((warning) => (
+          <p key={warning} className="g-small m-0 mt-2 text-partial" data-testid="move-load-warning">⚠ {warning}</p>
+        ))}
       </BottomSheet>
     </>
   );

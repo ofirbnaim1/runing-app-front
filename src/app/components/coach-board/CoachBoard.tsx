@@ -648,6 +648,25 @@ export function CoachBoard({
       over: week?.targetKm != null && week.afterKm > week.targetKm * 1.1,
     };
   }, [activeTemplates, assignments, athletes, autofill.contextByAthlete, autofill.results, drag]);
+  // The load warnings of moving a placed workout to a day (hard next to hard): the drag tooltip on a computer and
+  // the day picker of the workout card on a phone read this one function.
+  const moveLoadWarnings = useCallback((assignment: AssignedWorkout, date: string): string[] => {
+    if (!date || date === assignment.scheduledDate.slice(0, 10)) return [];
+    return dropLoadWarnings({
+      date,
+      workoutType: libraryItemType({ name: assignment.name, workoutType: assignment.workoutType, steps: (assignment.resolvedSteps ?? []) as WorkoutStep[] }),
+      meters: assignment.estimatedDistanceMeters ?? null,
+      assignments: assignments.filter((item) => item.athleteId === assignment.athleteId && item.assignedWorkoutId !== assignment.assignedWorkoutId),
+      afterKm: null,
+      previousWeekKm: null,
+    }).map((code) => t(LOAD_WARNING_LABELS[code]));
+  }, [assignments]);
+  const chipDragWarnings = useMemo(() => {
+    if (drag?.payload.kind !== 'chip' || !drag.target) return [];
+    const id = drag.payload.assignmentId;
+    const moved = assignments.find((item) => item.assignedWorkoutId === id);
+    return moved ? moveLoadWarnings(moved, drag.target.date) : [];
+  }, [assignments, drag, moveLoadWarnings]);
   const hoverKey = drag?.target ? boardCellKey(drag.target.athleteId, drag.target.date) : '';
   const draggedId = drag?.payload.kind === 'chip' ? drag.payload.assignmentId : '';
 
@@ -1150,6 +1169,7 @@ export function CoachBoard({
           pickedDates={pickedDates}
           pickBar={(
             <GlassCard padding="sm" className="flex w-full min-w-0 items-center gap-2" data-testid="day-pick-bar" role="region" aria-label={t('Assign to {count}', { count: freeTargets.length })}>
+              <button type="button" className="g-btn" onClick={selectWholeGroup} data-testid="day-pick-group">{t('The whole group')}</button>
               <button type="button" className="g-btn" onClick={clearSelection} data-testid="day-pick-clear">{t('Clear selection')}</button>
               <button type="button" className="g-btn g-btn-accent flex-1" disabled={freeTargets.length === 0} onClick={assignSelected} data-testid="day-pick-assign">
                 {t('Assign to {count}', { count: freeTargets.length })}
@@ -1548,7 +1568,7 @@ export function CoachBoard({
           {dragNumbers?.week ? (
             <span className={`g-small g-num block ${dragNumbers.over ? 'text-partial' : 'g-muted'}`}>{dragNumbers.week}</span>
           ) : null}
-          {dragNumbers?.warnings.map((warning) => (
+          {[...(dragNumbers?.warnings ?? []), ...chipDragWarnings].map((warning) => (
             <span key={warning} className="g-small block text-partial" data-testid="drag-load-warning">⚠ {warning}</span>
           ))}
         </div>
@@ -1560,6 +1580,7 @@ export function CoachBoard({
         pace={cardChip ? athleteById.get(cardChip.athleteId)?.pace : undefined}
         today={today}
         planTable={cardChip ? planTableFor(cardChip) : null}
+        moveWarnings={moveLoadWarnings}
         onClose={() => setCardId(null)}
         onAction={(action, assignment) => {
           // Back to draft keeps the card open (its status changes in place); the rest leave it.
