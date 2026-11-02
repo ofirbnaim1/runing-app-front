@@ -4,9 +4,9 @@ import type { WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-
 import { t } from '../../i18n/i18n.ts';
 import { GlassCard } from '../glass';
 import { cn } from '../ui/utils';
-import type { FocusAthlete } from './library-focus';
 import { draggedWidth, readLibraryLayout, resizeLibrary, writeLibraryLayout, type LibraryLayout } from './library-layout';
-import { LibraryBrowser } from './LibraryBrowser';
+import { LibraryRailBrowser, type RailSource } from '../planning/LibraryRailBrowser';
+import type { AthletePaceContext } from './athlete-estimate';
 
 // The board's Library column (desktop): collapsed to a rail or open, resized by dragging its edge. The targets
 // picked on the board are the athletes every workout is computed for (board studio: targets first).
@@ -27,20 +27,15 @@ export function useLibraryLayout(defaultOpen: boolean) {
 type BoardLibraryPanelProps = {
   layout: LibraryLayout;
   onLayoutChange: (layout: LibraryLayout) => void;
-  /** The athletes picked on the board: each row's distance is computed for them. */
-  targets: ReadonlyArray<FocusAthlete>;
   templates: ReadonlyArray<WorkoutTemplate>;
   folders: ReadonlyArray<WorkoutTemplateFolder>;
-  favorites: ReadonlyArray<string>;
-  recent: ReadonlyArray<string>;
-  onToggleFavorite: (templateId: string) => void;
-  onOpenTemplate?: (template: WorkoutTemplate | null) => void;
-  onHoverTemplate?: (template: WorkoutTemplate | null) => void;
-  assignCount?: number;
-  onAssign?: (template: WorkoutTemplate) => void;
+  /** The club's reference paces: sizes each workout's main part for its level tag (as on the Library screen). */
+  pace: AthletePaceContext;
+  /** A row (or "New workout") was tapped: the assign flow opens with it and the athletes picked on the board. */
+  onPick: (source: RailSource) => void;
+  /** A saved workout's ⋯: duplicate, move to a folder, delete (done on the Library screen). */
+  rowActions?: { onDuplicate: (template: WorkoutTemplate) => void; onMove: (template: WorkoutTemplate) => void; onDelete: (template: WorkoutTemplate) => void };
   onEdit?: (template: WorkoutTemplate) => void;
-  onDuplicate?: (template: WorkoutTemplate) => void;
-  onRenameFolder?: (folderId: string, name: string) => Promise<boolean>;
   /** The suggestions tab (easy runs to fill the week's targets), with the count of athletes to review. */
   suggestions?: { count: number; content: ReactNode } | null;
   /** The families tab (the matrix whose cells open the assign flow). */
@@ -50,8 +45,7 @@ type BoardLibraryPanelProps = {
 };
 
 export function BoardLibraryPanel({
-  layout, onLayoutChange, targets, templates, folders, favorites, recent, onToggleFavorite,
-  onOpenTemplate, onHoverTemplate, assignCount, onAssign, onEdit, onDuplicate, onRenameFolder,
+  layout, onLayoutChange, templates, folders, pace, onPick, rowActions, onEdit,
   suggestions = null, families = null, tab = 'library', onTabChange,
 }: BoardLibraryPanelProps) {
   const tabs: SidePanelTab[] = ['library', ...(families ? ['families' as const] : []), ...(suggestions ? ['suggestions' as const] : [])];
@@ -198,24 +192,16 @@ export function BoardLibraryPanel({
 
       {activeTab === 'suggestions' && suggestions ? suggestions.content : activeTab === 'families' && families ? families : (
       <>
-      <p className="g-small g-muted m-0">{t('Open a workout to see how it is built; “Assign” opens the assign flow with the picked athletes.')}</p>
+      <p className="g-small g-muted m-0">{t('Pick a workout to open the assign flow with the picked athletes.')}</p>
 
-      <LibraryBrowser
-        mode="open"
+      <LibraryRailBrowser
         templates={templates}
         folders={folders}
-        favorites={favorites}
-        recent={recent}
-        onToggleFavorite={onToggleFavorite}
-        listClassName="lg:max-h-[calc(100dvh-16rem)]"
-        focus={targets}
-        onOpenTemplate={onOpenTemplate}
-        onHoverTemplate={onHoverTemplate}
-        assignCount={assignCount}
-        onAssign={onAssign}
+        phone
+        pace={pace}
+        onPick={onPick}
         onEdit={onEdit}
-        onDuplicate={onDuplicate}
-        onRenameFolder={onRenameFolder}
+        rowActions={rowActions}
       />
       </>
       )}

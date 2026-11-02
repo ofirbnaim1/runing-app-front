@@ -413,7 +413,7 @@ export function CoachBoard({
   useEffect(() => { clearSelection(); }, [clearSelection, groupId, weekStart]);
 
   // The Library card's action row: edit or duplicate in the Library, rename folders ("שיבוץ" is with the targets below).
-  const openInLibrary = useCallback((kind: 'edit' | 'duplicate', template: WorkoutTemplate) => {
+  const openInLibrary = useCallback((kind: 'edit' | 'duplicate' | 'move' | 'delete', template: WorkoutTemplate) => {
     navigate(LIBRARY_PATH, {
       state: withBackNavigation(libraryActionState(kind, template.templateId), { to: `${window.location.pathname}${window.location.search}`, label: t('Calendar') }),
     });
@@ -1452,19 +1452,18 @@ export function CoachBoard({
         <BoardLibraryPanel
           layout={libraryLayout}
           onLayoutChange={setLibraryLayout}
-          targets={lensTargets}
-          templates={activeTemplates}
-          folders={folders}
-          favorites={prefs.favorites}
-          recent={prefs.recent}
-          onToggleFavorite={prefs.toggleFavorite}
-          onOpenTemplate={(template) => { setOpenTemplate(template); if (template) setLensPick(null); }}
-          onHoverTemplate={setHoverTemplate}
-          assignCount={selectionTargets.athleteIds.length}
-          onAssign={assignTemplate}
+          pace={familyReference}
+          onPick={(source) => {
+            if (source.template) { assignTemplate(source.template); return; }
+            clearSelection();
+            navigate(buildAssignFlowPath({ week: weekStart, ...(source.base ? { cellKey: source.base.cell.key } : { newType: source.type }), ...selectionTargets }));
+          }}
+          rowActions={{
+            onDuplicate: (template) => openInLibrary('duplicate', template),
+            onMove: (template) => openInLibrary('move', template),
+            onDelete: (template) => openInLibrary('delete', template),
+          }}
           onEdit={(template) => openInLibrary('edit', template)}
-          onDuplicate={(template) => openInLibrary('duplicate', template)}
-          onRenameFolder={renameFolder}
           families={(
             <div className="flex min-w-0 flex-col gap-2" data-testid="board-families">
               <FamilyBrowser

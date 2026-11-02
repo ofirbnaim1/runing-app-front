@@ -40,9 +40,7 @@ test('a new Library workout saves in one step, with the summary as its preview',
 test('every Library card opens the one assign flow at עריכה with that workout', () => {
   const library = read('src/app/screens/PlanningTemplates.tsx');
 
-  const card = read('src/app/components/planning/LibraryWorkoutCard.tsx');
-  assert.match(card, /aria-label=\{t\('Schedule \{name\}', \{ name: template\.name \}\)\}\s*onClick=\{\(\) => \{ if \(actionsEnabled\) onSchedule\(template\); \}\}/);
-  assert.match(library, /onSchedule=\{openSchedule\}/);
+  assert.match(library, /onPick=\{\(source\) => navigate\(assignPathFromLibrary\(location\.search/);
   assert.equal(/>\s*Assign\s*</.test(library), false);
   assert.equal(library.includes('ScheduleWorkoutDialog'), false);
   // The link keeps the athlete and day the Library was opened for.

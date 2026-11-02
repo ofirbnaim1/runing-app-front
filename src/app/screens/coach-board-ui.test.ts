@@ -35,10 +35,10 @@ test('the board drags with pointer events, no drag-and-drop library', () => {
   // no Enter shortcut. The open card's "שיבוץ" opens the flow at עריכה with the picked athletes.
   assert.doesNotMatch(read('src/app/components/coach-board/board-drop.ts'), /kind: 'template'|kind: 'schedule'; templateId/);
   assert.doesNotMatch(board, /kind: 'template'|placeTemplate|scheduleBatch|dataTransfer|onBeginDrag|event\.key !== 'Enter'/);
-  assert.doesNotMatch(read('src/app/components/coach-board/LibraryBrowser.tsx'), /onBeginDrag|useTouchDragGuard|cursor-grab/);
+  assert.doesNotMatch(read('src/app/components/coach-board/BoardLibraryPanel.tsx'), /onBeginDrag|useTouchDragGuard|cursor-grab/);
   assert.doesNotMatch(read('src/app/components/planning/FamilyMatrixPane.tsx'), /draggable|onDragStart/);
   assert.match(board, /navigate\(buildAssignFlowPath\(\{ week: weekStart, templateId: template\.templateId, \.\.\.selectionTargets \}\)\)/);
-  assert.match(board, /assignCount=\{selectionTargets\.athleteIds\.length\}\s+onAssign=\{assignTemplate\}/);
+  assert.match(board, /if \(source\.template\) \{ assignTemplate\(source\.template\); return; \}/);
   // The families tab's "שיבוץ" keeps the picked athletes too.
   assert.match(board, /navigate\(buildAssignFlowPath\(\{ week: weekStart, \.\.\.workout, \.\.\.selectionTargets \}\)\);/);
 });
@@ -76,14 +76,13 @@ test('Board: last week dashed for comparison, several selected cells open the on
 
 test('Board studio 6: the phone picks a day, then athletes, then "שיבוץ ל־N" opens the assign flow', () => {
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
-  const browser = read('src/app/components/coach-board/LibraryBrowser.tsx');
   // The pick bar offers "the whole group" beside clear and assign, as the computer's selection bar does.
   assert.match(board, /onClick=\{selectWholeGroup\} data-testid="day-pick-group"/);
   // A new day starts a new pick; "Assign to N" opens the assign flow with the picked athletes and the day.
   assert.match(board, /onSelectedDateChange=\{\(date\) => \{ clearSelection\(\);/);
   assert.match(board, /onClick=\{assignSelected\} data-testid="day-pick-assign"/);
   // A Library row tap opens the row (the lens) instead of picking.
-  assert.match(browser, /onClick=\{\(\) => \(renderOpen \? toggleOpen\(\) : onPick\?\.\(template\)\)\}/);
+  assert.match(read('src/app/components/coach-board/BoardLibraryPanel.tsx'), /<LibraryRailBrowser/);
 });
 
 test('Board: a proposed key session opens the one workout card with its planned paces, not the easy-run editor', () => {

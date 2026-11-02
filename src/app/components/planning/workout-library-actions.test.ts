@@ -4,7 +4,7 @@ import test from 'node:test';
 import { hasPersistedWorkoutId, workoutActionRowKey } from './workout-library-actions.ts';
 
 const templateSource = readFileSync(
-  new URL('./LibraryWorkoutCard.tsx', import.meta.url),
+  new URL('./LibraryRailBrowser.tsx', import.meta.url),
   'utf8',
 );
 
@@ -31,20 +31,11 @@ test('legacy rows with missing IDs still receive distinct row-specific menu keys
   assert.equal(hasPersistedWorkoutId('  '), false);
 });
 
-test('template menu is controlled per row and keeps current actions', () => {
-  for (const label of ['Edit', 'Move to folder', 'Duplicate', 'Delete']) {
-    assert.ok(templateSource.includes(label));
+test('the rail row menu keeps duplicate, move and delete for saved workouts', () => {
+  for (const label of ['Duplicate', 'Move to folder', 'Delete']) {
+    assert.ok(templateSource.includes(`t('${label}')`));
   }
-});
-
-test('the menu trigger is a keyboard-accessible button and does not bubble row activation', () => {
-  assert.match(templateSource, /type="button"/);
-  assert.match(templateSource, /onPointerDown=\{\(event\) => event\.stopPropagation\(\)\}/);
-  assert.match(templateSource, /onClick=\{\(event\) => event\.stopPropagation\(\)\}/);
-});
-
-test('missing optional persisted IDs disable dependent actions without disabling the menu', () => {
-  assert.match(templateSource, /disabled=\{!actionsEnabled\}/);
-  const templateTrigger = templateSource.match(/<DropdownMenuTrigger[^]*?<\/DropdownMenuTrigger>/)?.[0] ?? '';
-  assert.doesNotMatch(templateTrigger, /disabled=/);
+  const trigger = templateSource.match(/<DropdownMenuTrigger[^]*?<\/DropdownMenuTrigger>/)?.[0] ?? '';
+  assert.match(trigger, /type="button"/);
+  assert.doesNotMatch(trigger, /disabled=/);
 });
