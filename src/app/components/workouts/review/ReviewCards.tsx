@@ -23,7 +23,7 @@ import { cn } from '../../ui/utils';
 import { blockName, describePartial } from './ExecutionProfile';
 import { dotPosition, endBlocks, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, segmentLengthLabel, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, stridesRows, targetTip, valueTone, type ExtraRun, type LadderItem } from './segment-ladder';
 import { CommentImage } from '../WorkoutThread';
-import { effortWord, isRestType, segmentTypeOf, typeChips, type SegmentType } from './segment-ladder-filters';
+import { effortWord, floatName, isRestType, segmentTypeOf, typeChips, type SegmentType } from './segment-ladder-filters';
 import { t } from '../../../i18n/i18n.ts';
 
 // ---- insights ------------------------------------------------------------------------------------------
@@ -279,7 +279,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
         <div key={`rest-${block.key}`} className="g-ladder-row g-ladder-rep g-ladder-float" data-testid={`review-segment-${block.stepIndex}-rest`}>
           <span className="g-ladder-chev" aria-hidden="true" />
           <span className="g-ladder-num">{number != null ? <span>{number}</span> : null}</span>
-          <span className="g-ladder-label"><bdi>{[plannedLengthLabel(rest), t(rest.floatFeel)].filter((part) => part && part !== '—').join(' ')}</bdi></span>
+          <span className="g-ladder-label"><bdi>{[plannedLengthLabel(rest), floatName(rest.floatFeel)].filter((part) => part && part !== '—').join(' ')}</bdi></span>
           <LadderTrack
             position={mark?.position ?? null}
             tone={tone}

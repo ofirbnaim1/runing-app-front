@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { effortWord, isRestType, segmentTypeOf, typeChips } from './segment-ladder-filters.ts';
+import { effortWord, floatName, isRestType, segmentTypeOf, typeChips } from './segment-ladder-filters.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 
 const block = (over: Partial<StepBlock>): StepBlock => ({
@@ -49,6 +49,17 @@ test('one chip per type in Garmin order with its count, a float named "Medium" n
   assert.ok(chips.every((chip) => !/התאוששות|Recovery/.test(chip.label)));
   // A workout of a single type has nothing to filter.
   assert.deepEqual(typeChips([block({ stepIndex: 1 }), block({ stepIndex: 2 })]), []);
+});
+
+test('a float at a pace has its own chip named like the code, after the feels', () => {
+  const blocks = [
+    block({ stepIndex: 1 }), recovery(2, { floatFeel: 'M' }),
+    block({ stepIndex: 3 }), recovery(4, { floatFeel: 'Medium' }), recovery(5),
+  ];
+  assert.deepEqual(typeChips(blocks).map((chip) => [chip.key, chip.label]).slice(1, 3).map(([key]) => key), ['float-Medium', 'float-M']);
+  assert.equal(typeChips(blocks).find((chip) => chip.key === 'float-M')?.label, '@M');
+  assert.equal(floatName('T-5s'), '@T-5s');
+  assert.match(floatName('Fast'), /^(מהיר|Fast)$/);
 });
 
 test('the effort word comes from a feel target only', () => {

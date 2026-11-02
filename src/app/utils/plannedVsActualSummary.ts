@@ -26,7 +26,7 @@ import {
 import { labelEvery } from './planOverlay.ts';
 import { buildRepeatContextMap } from './workoutRepeatContext.ts';
 import { floatFeelOf } from '../components/planning/structure-motif.ts';
-import { paceLabelOf } from '../components/planning/workout-code.ts';
+import { paceAnchorOf, paceLabelOf } from '../components/planning/workout-code.ts';
 
 export type StepBlockKind = 'work' | 'recovery' | 'warmup' | 'cooldown';
 export type StepBlockStatus = 'in_range' | 'slight' | 'big' | 'none' | 'not_run';
@@ -70,13 +70,28 @@ export type StepBlock = {
   repeat?: { parentStepIndex: number; iteration: number; count: number };
   /** The watch's own laps inside this step, as Garmin recorded them; absent when the step has none. */
   laps?: WorkoutLapDto[];
-  /** A recovery run at a feel above easy (a float, 1m@medium): "Medium" / "Fast"; it is running, never a rest. */
+  /**
+   * A recovery run to a target (a float): its feel, "Medium" / "Fast" (1m@medium), or its pace as a code writes it,
+   * "M" / "T-5s" / "3:50" (400m@M); it is running, never a rest.
+   */
   floatFeel?: string | null;
   /** A recovery's Garmin type: 'rest' when the plan stands still, 'recover' when it keeps moving; null for other kinds. */
   restKind?: 'recover' | 'rest' | null;
   /** What a work step is run at, as a code writes it after `@`: "T", "T-5s", "fast", "3:50"; null when unknown. */
   targetLabel?: string | null;
 };
+
+/**
+ * A recovery's target when it is run above easy: a feel or a pace (anchor or typed), null otherwise. An easy jog
+ * (@E) is the plain recovery between reps, not a float.
+ */
+function floatOf(notes: string | null | undefined): string | null {
+  const feel = floatFeelOf({ stepType: 'recover', plannedNotes: notes });
+  if (feel) return feel;
+  const anchor = paceAnchorOf(notes);
+  if (anchor === 'E') return null;
+  return anchor || /^\d{1,2}:\d{2}$/.test((notes ?? '').trim()) ? paceLabelOf(notes) : null;
+}
 
 export type StepDirection = 'fast' | 'slow';
 
@@ -247,7 +262,7 @@ export function buildStepBlocks(
       stepIndex: group.stepIndex,
       kind,
       repNumber: kind === 'work' ? repNumber : null,
-      floatFeel: kind === 'recovery' ? floatFeelOf({ stepType: 'recover', plannedNotes: group.plannedNotes }) : null,
+      floatFeel: kind === 'recovery' ? floatOf(group.plannedNotes) : null,
       restKind: kind === 'recovery' ? (normalizeWorkoutStepType(group.intensity) === 'Rest' ? 'rest' : 'recover') : null,
       targetLabel: kind === 'work' ? paceLabelOf(group.plannedNotes) : null,
       status,

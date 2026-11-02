@@ -27,6 +27,13 @@ export function segmentTypeOf(block: Pick<StepBlock, 'kind' | 'restKind' | 'floa
   }
 }
 
+const FEELS = new Set(['Medium', 'Fast']);
+
+/** A float's name: its feel in words ("Medium"), or its pace as the code writes it ("@M", "@3:50"). */
+export function floatName(feel: string): string {
+  return FEELS.has(feel) ? t(feel) : `@${feel}`;
+}
+
 /** True for the types that list the rests after the segments rather than the segments. */
 export function isRestType(type: SegmentType | null): boolean {
   return type != null && (type === 'recover' || type === 'rest' || type.startsWith('float-'));
@@ -34,8 +41,12 @@ export function isRestType(type: SegmentType | null): boolean {
 
 /** Type chips in Garmin's order, each with its count; none when the workout has a single type. */
 export function typeChips(blocks: ReadonlyArray<Pick<StepBlock, 'kind' | 'restKind' | 'floatFeel'>>): FilterChip[] {
-  const chips = TYPE_ORDER
-    .map((key) => ({ key, label: t(TYPE_LABELS[key]), count: blocks.filter((block) => segmentTypeOf(block) === key).length }))
+  const types = blocks.map(segmentTypeOf);
+  // A float at a pace ("float-M") has its own chip, after the feels and before the recoveries.
+  const paced = [...new Set(types.filter((type) => type.startsWith('float-') && !TYPE_ORDER.includes(type)))];
+  const order = [...TYPE_ORDER.slice(0, 4), ...paced, ...TYPE_ORDER.slice(4)];
+  const chips = order
+    .map((key) => ({ key, label: TYPE_LABELS[key] ? t(TYPE_LABELS[key]) : floatName(key.slice('float-'.length)), count: types.filter((type) => type === key).length }))
     .filter((chip) => chip.count > 0);
   return chips.length > 1 ? chips : [];
 }

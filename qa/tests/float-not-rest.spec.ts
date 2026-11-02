@@ -93,3 +93,24 @@ test('the segments card filters by step type and opens every row at once', async
   await expect(rests).toHaveCount(0);
   await page.screenshot({ path: `test-results/segments-filter-${test.info().project.name}.png`, fullPage: true });
 });
+
+// 2026-11-02: a recovery run to a pace (400m@M) is running too: its row reads the pace as the code writes it, never "מנוחה".
+test('a recovery run to a pace reads its pace in the segments ladder, never a rest', async ({ page }) => {
+  await page.route(new RegExp(`/api/workouts/${RUN_WITH_PLAN}(\\?|$)`), async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    (body.plannedVsActual?.groups ?? []).forEach((group: { intensity: string; plannedNotes: string }, index: number) => {
+      if (index % 2 === 1) Object.assign(group, { intensity: 'Recovery', plannedNotes: 'vdot_marathon' });
+    });
+    await route.fulfill({ response, json: body });
+  });
+  await page.goto(`/workout/${RUN_WITH_PLAN}`);
+  await page.getByTestId('review-segments-open-all').click();
+  const rests = page.locator('[data-testid$="-rest"]');
+  await expect(rests.first()).toBeVisible();
+  for (const rest of await rests.all()) {
+    await expect(rest).toContainText('@M');
+    await expect(rest).not.toContainText('מנוחה');
+  }
+  await expect(page.getByTestId('review-segments-type-filter')).toContainText('@M');
+});

@@ -233,3 +233,14 @@ test('a recovery that stands still is a rest, any other a recovery; work has nei
   assert.equal(recover.restKind, 'recover');
   assert.equal(rest.restKind, 'rest');
 });
+
+test('a recovery run to a pace is a float named by its pace; an easy jog stays a recovery (2026-11-02)', () => {
+  const [anchored, typed, jog] = buildStepBlocks([
+    group(0, 'recovery', { plannedNotes: 'vdot_marathon' }),
+    group(1, 'recovery', { plannedNotes: '4:30' }),
+    group(2, 'recovery', { plannedNotes: 'easy' }),
+  ], new Map());
+  assert.equal(anchored.floatFeel, 'M');
+  assert.equal(typed.floatFeel, '4:30');
+  assert.equal(jog.floatFeel, null);
+});
