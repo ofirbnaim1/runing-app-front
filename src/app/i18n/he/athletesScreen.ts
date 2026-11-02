@@ -116,5 +116,4 @@ export const athletesScreenHe: Dictionary = {
   "{n} of {total}": "{n} מתוך {total}",
   "No next workout": "אין אימון הבא",
   "13 weeks": "13 שבועות",
-  "Quick look": "הצצה מהירה",
 };

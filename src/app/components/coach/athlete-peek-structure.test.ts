@@ -47,3 +47,11 @@ test('the side drawer keeps the page behind it live', () => {
   assert.match(sheet, /modal=\{false\}/);
   assert.match(sheet, /data-sheet="side"/);
 });
+
+test('a plain click on a desktop roster row opens the peek instead of navigating', () => {
+  const screen = read('../../screens/PlanningAthletes.tsx');
+  const handler = screen.slice(screen.indexOf('data-athlete-row={row.athleteId}'), screen.indexOf('data-athlete-row={row.athleteId}') + 900);
+  assert.match(handler, /setPeekId\(row\.athleteId\)/);
+  assert.doesNotMatch(handler, /navigate\(athleteViewPath/);
+  assert.doesNotMatch(screen, /key: 'peek'/);
+});

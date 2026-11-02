@@ -1183,7 +1183,6 @@ export function PlanningAthletes() {
     const athlete = athleteById.get(row.athleteId);
     const backState = withBackNavigation({}, rosterBack(searchParams.toString()));
     const actions: AthleteMenuAction[] = [
-      { key: 'peek', label: t('Quick look'), onSelect: () => setPeekId(row.athleteId) },
       { key: 'message', label: t('Message'), to: getConversationLink(row.athleteId), state: backState },
       { key: 'schedule', label: t('Schedule'), onSelect: () => openScheduleFor(row.athleteId) },
       { key: 'status', label: t('Status'), onSelect: () => setStatusAthleteId(row.athleteId) },
@@ -1591,9 +1590,8 @@ export function PlanningAthletes() {
                             data-athlete-row={row.athleteId}
                             onClick={(event) => {
                               if ((event.target as HTMLElement).closest('a,button,input,label,[role="menu"],[role="menuitem"]')) return;
-                              // With the side peek open the list stays live: a click swaps the drawer to this athlete.
-                              if (peekItem) { setPeekId(row.athleteId); return; }
-                              navigate(athleteViewPath(row.athleteId), { state: withBackNavigation({}, rosterBack(searchParams.toString())) });
+                              // A plain click opens the side peek (the name / avatar link and the peek's open button go to the athlete page).
+                              setPeekId(row.athleteId);
                             }}
                           >
                             <td>
