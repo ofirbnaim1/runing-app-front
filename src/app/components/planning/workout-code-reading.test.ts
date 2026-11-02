@@ -30,6 +30,7 @@ test('easy runs, chains and strides', () => {
   assert.equal(describeWorkoutCode('LONG·18K›6K@M·24.0KM'), '18 ק״מ קל › 6 ק״מ בקצב מרתון');
   assert.equal(describeWorkoutCode('PROG·6K E›3K T›2K@10K·11.0KM'), '6 ק״מ קל › 3 ק״מ בסף › 2 ק״מ בקצב 10K');
   assert.equal(describeWorkoutCode('PROG·8K M›6K@HM'), '8 ק״מ בקצב מרתון › 6 ק״מ בקצב חצי');
+  assert.equal(describeWorkoutCode('PROG·14K[2]:8K M›6K@HM·14.0KM'), '8 ק״מ בקצב מרתון › 6 ק״מ בקצב חצי');
 });
 
 test('the type comes from the workout when the coach changed the prefix; unknown codes read as nothing', () => {
