@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
-import { ChevronRight, Plus, Search } from 'lucide-react';
+import { ChevronRight, MoreHorizontal, Plus, Search, Star } from 'lucide-react';
 import type { WorkoutStep, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { cn } from '../ui/utils';
+import { useLibraryPrefs } from '../coach-board/useLibraryPrefs';
 import { buildRail, narrowRail, orderGroupRows, repChoices, searchRail, type BaseRow, type RailGroup, type RailRow, type RailType } from './library-rail-model';
-import { blocksToSteps, defaultBlocks, stepsToBlocks } from './workout-blocks';
+import { blocksToSteps, defaultBlocks, isBlockWorkout, stepsToBlocks } from './workout-blocks';
 import type { OfferedWorkoutType } from './workout-code';
 import { estimateWorkoutForAthlete, type AthletePaceContext } from '../coach-board/athlete-estimate';
 import { levelLabel, workoutLevel, type ProposalLevel } from '../coach-board/week-proposal';
@@ -24,6 +27,8 @@ type Props = {
   pickedKey?: string;
   /** "Rebuild" on a workout that does not build in blocks: the full editor. */
   onEdit?: (template: WorkoutTemplate) => void;
+  /** The ⋯ on a saved workout's row: duplicate, move to a folder, delete (one menu on the phone and the computer). */
+  rowActions?: { onDuplicate: (template: WorkoutTemplate) => void; onMove: (template: WorkoutTemplate) => void; onDelete: (template: WorkoutTemplate) => void };
   /** Buttons beside the title (refresh, guide). */
   actions?: ReactNode;
   /** Phone: the search text from the screen's toolbar (the search and + buttons sit beside the tabs there). */
@@ -91,7 +96,7 @@ export function blankRailSource(templates: ReadonlyArray<WorkoutTemplate>, folde
   return blankSource(rail.find((one) => one.type === type) ?? rail.find((one) => one.type === 'intervals'));
 }
 
-export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pickedKey = '', onEdit, actions, query: outerQuery, newRef }: Props) {
+export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pickedKey = '', onEdit, rowActions, actions, query: outerQuery, newRef }: Props) {
   const rail = useMemo(() => buildRail(templates as WorkoutTemplate[], folders), [templates, folders]);
   const [type, setType] = useState<OfferedWorkoutType>('intervals');
   const railType = rail.find((one) => one.type === type) ?? rail[0];
@@ -100,6 +105,10 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
   const [pick, setPick] = useState<{ rep?: string; group?: string }>({});
   const [level, setLevel] = useState<ProposalLevel | null>(null);
   const [railFolded, setRailFolded] = useState(false);
+  // Favorites and recently used workouts, remembered in this browser; the chip lists them across every type.
+  const prefs = useLibraryPrefs();
+  const favoriteSet = useMemo(() => new Set(prefs.favorites), [prefs.favorites]);
+  const [showFavorites, setShowFavorites] = useState(false);
   // The chosen workout's type opens first, once its row is there (saved rows wait for the workouts to load).
   const shownPicked = useRef('');
   useEffect(() => {
@@ -145,11 +154,21 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
   }, [railType, pace]);
   const ordered = (group: RailGroup<WorkoutTemplate>) => orderGroupRows<RailRow<WorkoutTemplate>>(
     [...group.saved, ...group.bases], (row) => levels.get(row.key), (row) => kms.get(row.key) ?? 0);
+  const favoriteRows = useMemo(() => {
+    const byId = new Map<string, RailRow<WorkoutTemplate>>();
+    for (const one of rail) for (const group of one.groups) for (const row of group.saved) byId.set(row.template.templateId, row);
+    const q = query.trim().toLowerCase();
+    const pickRows = (ids: ReadonlyArray<string>) => ids.map((id) => byId.get(id)).filter((row): row is RailRow<WorkoutTemplate> => Boolean(row));
+    const favs = pickRows(prefs.favorites);
+    const recents = pickRows(prefs.recent.filter((id) => !favoriteSet.has(id)));
+    return [...favs, ...recents].filter((row) => !q || [row.code, row.template.name, row.template.description ?? ''].some((text) => text.toLowerCase().includes(q)));
+  }, [rail, prefs.favorites, prefs.recent, favoriteSet, query]);
   const startNew = () => onPick(blankSource(railType));
   if (newRef) newRef.current = startNew;
 
   const pickType = (next: OfferedWorkoutType) => {
     setType(next);
+    setShowFavorites(false);
     setPick({});
     setLevel(null);
   };
@@ -161,7 +180,7 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
           key={one.type}
           type="button"
           className="g-rl-type"
-          aria-pressed={one.type === railType?.type}
+          aria-pressed={!showFavorites && one.type === railType?.type}
           title={one.label}
           onClick={() => pickType(one.type)}
           data-testid={`lr-type-${one.type}`}
@@ -176,9 +195,14 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
 
   const rowButton = (row: RailRow<WorkoutTemplate>) => {
     const active = pickedKey === row.key;
+    const saved = row.kind === 'saved' ? row.template : null;
+    const pickRow = () => {
+      if (saved) prefs.markUsed(saved.templateId);
+      onPick(sourceOfRow(row));
+    };
     return (
-      <li key={row.key}>
-        <button type="button" className="g-rl-row" aria-current={active || undefined} onClick={() => onPick(sourceOfRow(row))} data-testid="lr-row">
+      <li key={row.key} className={saved ? 'g-rl-li' : undefined}>
+        <button type="button" className="g-rl-row" aria-current={active || undefined} onClick={pickRow} data-testid="lr-row">
           <span className="g-rl-row-code" dir="ltr">{row.kind === 'saved' ? row.code : row.cell.code}</span>
           {row.kind === 'base' ? (
             <span className="g-rl-row-sub">
@@ -186,6 +210,36 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
             </span>
           ) : null}
         </button>
+        {saved ? (
+          <>
+            <button
+              type="button"
+              className="g-icon-btn g-rl-star"
+              aria-pressed={favoriteSet.has(saved.templateId)}
+              aria-label={favoriteSet.has(saved.templateId) ? t('Remove {name} from favorites', { name: saved.name }) : t('Add {name} to favorites', { name: saved.name })}
+              onClick={() => prefs.toggleFavorite(saved.templateId)}
+              data-testid="lr-row-star"
+            >
+              <Star className={cn('h-4 w-4', favoriteSet.has(saved.templateId) ? 'fill-current text-partial' : 'text-g-muted')} aria-hidden="true" />
+            </button>
+            {rowActions ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" className="g-icon-btn g-rl-more" title={t('More actions')} aria-label={t('More actions for {name}', { name: saved.name })} data-testid="lr-row-menu">
+                    <MoreHorizontal aria-hidden="true" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" sideOffset={8} className="z-[60] w-44">
+                  {isBlockWorkout(saved.steps) ? (
+                    <DropdownMenuItem onSelect={() => rowActions.onDuplicate(saved)} data-testid="lr-row-duplicate">{t('Duplicate')}</DropdownMenuItem>
+                  ) : null}
+                  <DropdownMenuItem onSelect={() => rowActions.onMove(saved)} data-testid="lr-row-move">{t('Move to folder')}</DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onSelect={() => rowActions.onDelete(saved)} data-testid="lr-row-delete">{t('Delete')}</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </>
+        ) : null}
       </li>
     );
   };
@@ -199,7 +253,16 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
     return runs;
   }, []);
 
-  const groupList = (list: RailGroup<WorkoutTemplate>[]) => (
+  const favoritesList = (
+    <div className="g-rl-groups" data-testid="lr-favorites">
+      <section className="g-rl-group" aria-label={t('Favorites · Recent')}>
+        <header className="g-rl-group-head"><span>{t('Favorites · Recent')}</span><span className="g-rl-type-count g-num">{favoriteRows.length}</span></header>
+        {favoriteRows.length ? <ul className="g-rl-rows">{favoriteRows.map(rowButton)}</ul> : <p className="g-small g-muted m-0 p-3">{t('No favorite or recent workouts yet.')}</p>}
+      </section>
+    </div>
+  );
+
+  const groupList = (list: RailGroup<WorkoutTemplate>[]) => showFavorites ? favoritesList : (
     <div className="g-rl-groups">
       {list.map((group) => (
         <section key={group.id} className="g-rl-group" aria-label={group.label}>
@@ -250,6 +313,14 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
     </div>
   );
 
+  const favoritesChip = (
+    <div className="g-rl-chips" role="group" aria-label={t('Favorites · Recent')}>
+      <button type="button" className="g-lf-chip" aria-pressed={showFavorites} onClick={() => setShowFavorites(!showFavorites)} data-testid="lr-favorites-chip">
+        <Star className="h-3.5 w-3.5" aria-hidden="true" /> {t('Favorites · Recent')}
+      </button>
+    </div>
+  );
+
   // The phone's filter: exact rep lengths for intervals, the groups for the other types.
   const chips = railType ? (railType.type === 'intervals'
     ? repChoices(railType).map((one) => ({ id: one.rep, label: one.label, on: pick.rep === one.rep, set: () => setPick(pick.rep === one.rep ? {} : { rep: one.rep }) }))
@@ -285,8 +356,9 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
         <div className="g-rl-phone-main">
           {actions}
           {outerQuery === undefined ? searchBox : null}
-          {chipRow}
-          {levelChips}
+          {favoritesChip}
+          {showFavorites ? null : chipRow}
+          {showFavorites ? null : levelChips}
           {groupList(groups)}
         </div>
       </div>
@@ -299,8 +371,9 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
       <section className="g-rl-col g-rl-col-list" aria-label={railType?.label}>
         {actions}
         {searchBox}
-        {chipRow}
-        {levelChips}
+        {favoritesChip}
+        {showFavorites ? null : chipRow}
+        {showFavorites ? null : levelChips}
         {groupList(groups)}
       </section>
       <FoldArrow className="g-rl-fold-rail" open={!railFolded} label={railFolded ? t('Open the rail') : t('Fold the rail')} onClick={() => setRailFolded(!railFolded)} />
