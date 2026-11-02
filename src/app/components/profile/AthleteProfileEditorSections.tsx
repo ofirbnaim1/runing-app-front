@@ -5,7 +5,6 @@ import { DateInputField } from '../DateRangeFields';
 import { DurationField } from '../DurationField';
 import { Button } from '../ui/button';
 import { CollapsibleCard, GlassCard, ToneBadge } from '../glass';
-import { Card } from '../ui/card';
 import { personalRecordApprovalLabel } from '../../utils/athleteMetrics';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -90,8 +89,6 @@ type AthleteProfileEditorSectionsProps = {
   showHeartRateTrainingFields?: boolean;
   /** Hide the image card when the screen renders its own photo controls. Default shown. */
   showImageSection?: boolean;
-  /** `glass` renders the cards with the Glass surface classes (Profile screen). Default `legacy`. */
-  surface?: 'legacy' | 'glass';
   /** Glass only: each card folds away (closed by default, the choice is remembered). Default off. */
   collapsibleCards?: boolean;
   /** Which cards to render (default: all). The "You" screen edits identity and running details in separate sheets. */
@@ -139,7 +136,6 @@ function EditorCard({ cardId, title, description, collapsible, hasError, classNa
 
 // Glass look for the shadcn Input (its own utilities beat the layered g-input class).
 const GLASS_INPUT_CLASS = 'h-[46px] rounded-g-sm border-g-hair bg-black/30 px-3.5 t-cell text-g-text shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]';
-const LEGACY_INPUT_CLASS = 'border-g-hair bg-white/[0.04]';
 
 function GlassSurfaceDiv(props: ComponentProps<'div'>) {
   return <div {...props} />;
@@ -184,7 +180,6 @@ export function AthleteProfileEditorSections({
   personalRecordStatuses,
   showHeartRateTrainingFields = false,
   showImageSection = true,
-  surface = 'legacy',
   collapsibleCards = false,
   sections,
   flat = false,
@@ -192,8 +187,7 @@ export function AthleteProfileEditorSections({
 }: AthleteProfileEditorSectionsProps) {
   const displayNamePreview = [values.firstName.trim(), values.lastName.trim()].filter(Boolean).join(' ').trim();
   const uid = useId();
-  const glass = surface === 'glass';
-  const collapsible = glass && collapsibleCards;
+  const collapsible = collapsibleCards;
   const errorKeys = Object.keys(fieldErrors ?? {});
   const runningErrorKeys = ['maxHr', 'restingHr', 'lthr'];
   const personalHasError = errorKeys.some((k) => !runningErrorKeys.includes(k) && k !== 'goalTargetTime');
@@ -201,12 +195,12 @@ export function AthleteProfileEditorSections({
   const bestsHasError = Object.keys(personalBestErrors ?? {}).length > 0;
   const goalHasError = Boolean(fieldErrors?.goalTargetTime);
   // Glass cards are plain divs: the shadcn Card utilities (bg-card, rounded-xl) would beat g-glass / g-card.
-  const Surface = glass ? GlassSurfaceDiv : Card;
-  const inputClass = glass ? GLASS_INPUT_CLASS : LEGACY_INPUT_CLASS;
-  const cardClass = (legacy: string) => (glass ? (flat ? 'g-tile g-pad-md flex min-w-0 flex-col gap-3' : 'g-glass g-card g-pad-md flex min-w-0 flex-col gap-3') : legacy);
+  const Surface = GlassSurfaceDiv;
+  const inputClass = GLASS_INPUT_CLASS;
+  const cardClass = flat ? 'g-tile g-pad-md flex min-w-0 flex-col gap-3' : 'g-glass g-card g-pad-md flex min-w-0 flex-col gap-3';
   const showSection = (section: EditorSection) => !sections || sections.includes(section);
-  const titleClass = glass ? 'g-h3' : 'text-sm font-semibold';
-  const errorClass = glass ? 'text-xs text-[var(--g-negative)]' : 'text-xs text-red-300';
+  const titleClass = 'g-h3';
+  const errorClass = 'text-xs text-[var(--g-negative)]';
   const fieldId = (key: string) => `${uid}-${key}`;
   // id + error wiring for an input; the error paragraph uses `${id}-error`.
   const isRequired = (key: string) => (requiredFields as ReadonlyArray<string>).includes(key);
@@ -281,7 +275,7 @@ export function AthleteProfileEditorSections({
       ) : null}
 
       {showDisplayNamePreview ? (
-        <Surface className={glass ? 'g-glass g-card g-pad-sm' : 'border-g-hair bg-white/[0.04] px-3 py-2'}>
+        <Surface className="g-glass g-card g-pad-sm">
           <p className="mb-1 text-xs uppercase tracking-wide text-g-muted">{displayNameLabel ?? t('Display name')}</p>
           <p className="text-sm text-g-text">
             {displayNamePreview || displayNameFallback || t('First name + Last name')}
@@ -290,7 +284,7 @@ export function AthleteProfileEditorSections({
       ) : null}
 
       {showSection('personal') ? (
-      <EditorCard cardId="personal" title={t('Personal Details')} collapsible={collapsible} hasError={personalHasError} className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')} Surface={Surface} titleClass={titleClass}>
+      <EditorCard cardId="personal" title={t('Personal Details')} collapsible={collapsible} hasError={personalHasError} className={cardClass} Surface={Surface} titleClass={titleClass}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor={fieldId('firstName')}>{t('First name')}{requiredMark('firstName')}</Label>
@@ -305,7 +299,7 @@ export function AthleteProfileEditorSections({
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor={fieldId('email')}>{t('Email')}{requiredMark('email')}</Label>
             <Input type="email" autoComplete="email" {...field('email', fieldErrors?.email)} value={values.email} onChange={(e) => onFieldChange('email', e.target.value)} className={inputClass} />
-            {emailNote ? <p className={glass ? 'text-xs text-[var(--g-warning)]' : 'text-xs text-red-300'}>{emailNote}</p> : null}
+            {emailNote ? <p className="text-xs text-[var(--g-warning)]">{emailNote}</p> : null}
             {errorText('email', fieldErrors?.email)}
           </div>
           <div className="space-y-1.5">
@@ -346,7 +340,7 @@ export function AthleteProfileEditorSections({
       {showAthleteFields ? (
         <>
           {showSection('running') ? (
-          <EditorCard cardId="running" title={t('Running Details')} collapsible={collapsible} hasError={runningHasError} className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-2')} anchorId={glass ? 'running-details' : undefined} Surface={Surface} titleClass={titleClass}>
+          <EditorCard cardId="running" title={t('Running Details')} collapsible={collapsible} hasError={runningHasError} className={cardClass} anchorId="running-details" Surface={Surface} titleClass={titleClass}>
             {runningDetailsNote ? <p className="text-xs text-g-muted">{runningDetailsNote}</p> : null}
             <Label htmlFor={fieldId('basePace')}>{t('Threshold pace')}{requiredMark('basePace')}</Label>
             {basePaceInputMode === 'text' ? (
@@ -410,7 +404,7 @@ export function AthleteProfileEditorSections({
           ) : null}
 
           {showSection('bests') ? (
-          <EditorCard cardId="bests" title={t('Personal Bests')} description={personalBestsNote ?? t('Use the format shown under each race. Leave optional results empty if unknown.')} collapsible={collapsible} hasError={bestsHasError} className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')} Surface={Surface} titleClass={titleClass}>
+          <EditorCard cardId="bests" title={t('Personal Bests')} description={personalBestsNote ?? t('Use the format shown under each race. Leave optional results empty if unknown.')} collapsible={collapsible} hasError={bestsHasError} className={cardClass} Surface={Surface} titleClass={titleClass}>
             <div className={flat ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 gap-3 sm:grid-cols-2'}>
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -465,7 +459,7 @@ export function AthleteProfileEditorSections({
           ) : null}
 
           {showGoalFields && showSection('goal') ? (
-            <EditorCard cardId="goal" title={t('Next Goal')} description={t('Set the race or target shown on your Dashboard.')} collapsible={collapsible} hasError={goalHasError} className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')} Surface={Surface} titleClass={titleClass}>
+            <EditorCard cardId="goal" title={t('Next Goal')} description={t('Set the race or target shown on your Dashboard.')} collapsible={collapsible} hasError={goalHasError} className={cardClass} Surface={Surface} titleClass={titleClass}>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5 sm:col-span-2">
                   <Label htmlFor={fieldId('goalName')}>{t('Goal name')}</Label>

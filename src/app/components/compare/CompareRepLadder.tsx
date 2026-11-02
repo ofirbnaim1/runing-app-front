@@ -88,7 +88,6 @@ export function CompareRepLadder({ rows, runs, referenceId, referenceDate, color
                   {present.map(({ run, pace }) => (
                     <span
                       key={run.activityId}
-                      title={`${run.date}: ${formatPaceClock(pace)}`}
                       className={cn(
                         'absolute top-1/2 h-3 w-3 -translate-y-1/2 translate-x-1/2 rounded-full border-2 border-[var(--g-bg)]',
                         run.activityId === referenceId && 'h-3.5 w-3.5 ring-2 ring-white/70',
@@ -131,6 +130,12 @@ export function CompareRepLadder({ rows, runs, referenceId, referenceDate, color
         </span>
         <span />
       </div>
+      {referenceId ? (
+        <p className="t-caption m-0 text-g-muted" data-testid="compare-rep-legend">
+          <span aria-hidden="true" className="me-1.5 inline-block h-2.5 w-2.5 rounded-full align-middle ring-2 ring-white/70" />
+          {t('Reference')}
+        </p>
+      ) : null}
     </div>
   );
 }

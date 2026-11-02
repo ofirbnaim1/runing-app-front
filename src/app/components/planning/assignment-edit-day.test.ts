@@ -11,7 +11,7 @@ test('the per-athlete editor also edits the workout day', () => {
   assert.match(editor, /date !== originalDate[\s\S]*rescheduleAssignment\(assignment\.assignedWorkoutId/);
 });
 
-test('the group workout preview links to the board to edit it', () => {
-  assert.match(athleteView, /data-testid="group-preview-edit"/);
-  assert.match(athleteView, /\/planning\/assignments\?week=\$\{getWeekStart/);
+test('the old group overview is gone: ?view=group goes to the Athletes groups tab', () => {
+  assert.doesNotMatch(athleteView, /group-preview-edit/);
+  assert.match(athleteView, /<Navigate to="\/planning\/athletes\?tab=groups" replace \/>/);
 });

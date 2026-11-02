@@ -1,8 +1,8 @@
 ﻿import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { t, tn } from '../i18n/i18n.ts';
-import { ChevronDown, ChevronUp, Pencil, Search } from 'lucide-react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { t } from '../i18n/i18n.ts';
+import { ChevronDown, ChevronUp, Search } from 'lucide-react';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import type { AthleteFeedbackDto, AthleteTrainingProfileDto, TrainingLoadResponseDto, WeeklyRunningTargetDto, WorkoutSummaryListItemDto, WorkoutThreadUnreadItemDto } from '../api/contracts';
 import {
   getAthleteWeeklyRunningTarget,
@@ -13,20 +13,16 @@ import {
   getPlanningAthletes,
   getPlanningGroups,
   listAthletePlannedWorkouts,
-  listCoachAssignments,
   updateAthleteWeeklyRunningTarget,
   markCoachWorkoutSeen,
 } from '../api/coach';
 import { toApiError } from '../api/client';
-import type { AssignedWorkout, Athlete, AthleteGroup, AthletePlannedWorkoutsQuery, AthleteWeeklySummaryResponse, CoachAssignmentsQuery, WorkoutStep } from '../api/planning-contracts';
+import type { AssignedWorkout, Athlete, AthleteGroup, AthletePlannedWorkoutsQuery, AthleteWeeklySummaryResponse } from '../api/planning-contracts';
 import { fetchWorkouts } from '../api/runcompare';
 import { fetchUnreadWorkoutThreads } from '../api/workout-threads';
 import { DateRangeFields } from '../components/DateRangeFields';
-import { buildWorkoutPreviewItems } from '../components/planning/workout-preview';
 import { AssignedWorkoutInlineDetails } from '../components/planning/AssignedWorkoutPresentation';
-import { SortableColumnHeader, parseDateSortValue, useSortableRows, type SortValue } from '../components/table/sorting';
 import { Button } from '../components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { WorkoutOverviewList } from '../components/workouts/WorkoutOverviewList';
 import { AthleteFeedbackDetails } from '../components/workouts/AthleteFeedback';
 import { HealthDeclarationCard } from '../components/health/HealthDeclarationCard';
@@ -55,7 +51,7 @@ import {
 } from '../components/coach/CoachAthleteInsights';
 import { getWeekStart, isEndpointUnavailable, toLocalIsoDay, type WeekWorkoutRow } from '../utils/coachGlass';
 import { getPlanningSession } from '../planning-session';
-import { formatAppDate, formatDistance, formatDuration, formatPaceText } from '../utils/formatters';
+import { formatDistance, formatDuration, formatPaceText } from '../utils/formatters';
 import {
   getRunOrigin,
   getRunOriginLabel,
@@ -99,8 +95,6 @@ type AthleteViewFilters = {
 };
 
 type OverviewStatus = 'completed' | 'scheduled' | 'cancelled';
-type OverviewMode = 'athlete' | 'group';
-type GroupSortKey = 'workout' | 'date';
 
 type AthleteWorkoutOverviewRow = {
   id: string;
@@ -123,14 +117,6 @@ type AthleteWorkoutOverviewRow = {
   code?: string;
   /** B14-lite: the athlete's feedback on the run (read-only for the coach). */
   athleteFeedback?: AthleteFeedbackDto | null;
-};
-
-type GroupWorkoutOverviewRow = {
-  id: string;
-  title: string;
-  date: string;
-  notes: string;
-  steps: WorkoutStep[];
 };
 
 const EMPTY_METRIC = '\u2014';
@@ -280,14 +266,6 @@ function formatRowPace(row: AthleteWorkoutOverviewRow) {
   return isActualCompletedRow(row) ? formatMetric(formatPaceText(row.avgPace)) : EMPTY_METRIC;
 }
 
-function getGroupSortValue(row: GroupWorkoutOverviewRow, key: GroupSortKey): SortValue {
-  if (key === 'date') {
-    return parseDateSortValue(row.date);
-  }
-
-  return row.title;
-}
-
 function buildOverviewRows(
   assignments: AssignedWorkout[],
   completedWorkouts: WorkoutSummaryListItemDto[],
@@ -326,38 +304,18 @@ function buildOverviewRows(
   return rows.sort((left, right) => compareDatesDescending(left.date, right.date));
 }
 
-function buildGroupOverviewRows(assignments: AssignedWorkout[]) {
-  const rowsByKey = new Map<string, GroupWorkoutOverviewRow>();
-
-  assignments.forEach((assignment) => {
-    const key = [
-      assignment.assignmentBatchId || assignment.assignedWorkoutId,
-      assignment.plannedWorkoutId,
-      assignment.scheduledDate,
-      assignment.name,
-    ].join('|');
-
-    if (rowsByKey.has(key)) {
-      return;
-    }
-
-    rowsByKey.set(key, {
-      id: key,
-      title: assignment.name,
-      date: assignment.scheduledDate,
-      notes: assignment.notes || '',
-      steps: assignment.resolvedSteps || [],
-    });
-  });
-
-  return Array.from(rowsByKey.values()).sort((left, right) => compareDatesDescending(left.date, right.date));
+/** The old group overview (?view=group) is gone: groups live in the Athletes screen. */
+export function PlanningAthleteView() {
+  const [searchParams] = useSearchParams();
+  if (searchParams.get('view') === 'group') return <Navigate to="/planning/athletes?tab=groups" replace />;
+  return <AthleteViewScreen />;
 }
 
-export function PlanningAthleteView() {
+function AthleteViewScreen() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { clubId, coachEmail } = getPlanningSession();
-  // Who and how the coach is viewing lives in the URL (athleteId, view, groupId, tab).
+  // Who and how the coach is viewing lives in the URL (athleteId, tab).
   const [initialView] = useState(() => readAthleteViewParams(searchParams.toString()));
   const [focusConversation] = useState(() => searchParams.get('focus') === 'conversation');
   // The inbox's "reply" names the thread itself (`thread=w:{id}` / `a:{id}`).
@@ -367,7 +325,6 @@ export function PlanningAthleteView() {
   const location = useLocation();
   const [focusRace] = useState(() => searchParams.get('focus') === 'race');
   const returnAfterRace = () => navigate(resolveBackNavigation(location.state, COACH_TODAY_ORIGIN).to);
-  const [overviewMode] = useState<OverviewMode>(initialView.view);
   const [tab, setTab] = useState<AthleteViewTab>(() => (
     // "Race to approve" opens the race in the events card, which lives on the profile tab.
     !searchParams.get('tab') && searchParams.get('focus') === 'conversation' ? 'conversations'
@@ -377,7 +334,6 @@ export function PlanningAthleteView() {
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
   const [selectedAthleteId, setSelectedAthleteId] = useState(initialView.athleteId);
-  const [selectedGroupId, setSelectedGroupId] = useState(initialView.groupId);
   const [searchQuery, setSearchQuery] = useState('');
   // Every run the athlete did, planned or not: an unplanned run hidden by a "coach workouts" default was
   // reported missing (Chen, 2026-10-31).
@@ -388,7 +344,6 @@ export function PlanningAthleteView() {
   const [loadingTargets, setLoadingTargets] = useState(false);
   const [loadingWorkouts, setLoadingWorkouts] = useState(false);
   const [error, setError] = useState('');
-  const [groupPreviewRow, setGroupPreviewRow] = useState<GroupWorkoutOverviewRow | null>(null);
   const [weeklyTarget, setWeeklyTarget] = useState<WeeklyRunningTargetDto | null>(null);
   const [targetInput, setTargetInput] = useState('');
   const [savingTarget, setSavingTarget] = useState(false);
@@ -416,7 +371,7 @@ export function PlanningAthleteView() {
     const nextSearch = athleteViewTabSearch(
       tab,
       athleteViewSearch(
-        { view: overviewMode, athleteId: selectedAthleteId, groupId: selectedGroupId },
+        { athleteId: selectedAthleteId },
         currentSearch,
       ),
     );
@@ -425,22 +380,17 @@ export function PlanningAthleteView() {
     }
     // Only a selection change writes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overviewMode, selectedAthleteId, selectedGroupId, tab]);
+  }, [selectedAthleteId, tab]);
 
   const selectedAthlete = useMemo(
     () => athletes.find((athlete) => athlete.athleteId === selectedAthleteId) ?? null,
     [athletes, selectedAthleteId],
   );
 
-  const selectedGroup = useMemo(
-    () => groups.find((group) => group.groupId === selectedGroupId) ?? null,
-    [groups, selectedGroupId],
-  );
-
   // Races, notes and unavailable spans of the next half year: the card below and "Next race" in the header.
   const eventsTo = useMemo(() => new Date(Date.parse(`${todayIso}T00:00:00Z`) + 180 * 86_400_000).toISOString().slice(0, 10), [todayIso]);
   const athleteEvents = useCalendarEvents(
-    overviewMode === 'athlete' && selectedAthlete ? { role: 'coach', clubId: getPlanningSession().clubId, athleteId: selectedAthlete.athleteId } : null,
+    selectedAthlete ? { role: 'coach', clubId: getPlanningSession().clubId, athleteId: selectedAthlete.athleteId } : null,
     // From the shown week too, so its days carry their away days and races.
     summaryWeekStart < todayIso ? summaryWeekStart : todayIso,
     eventsTo,
@@ -472,34 +422,11 @@ export function PlanningAthleteView() {
     setFocusPain(false);
   }, [focusPain, painReports.length]);
 
-  const groupOverviewRows = useMemo(
-    () => buildGroupOverviewRows(assignments),
-    [assignments],
-  );
   const normalizedSearchQuery = searchQuery.trim().toLowerCase();
   const filteredOverviewRows = useMemo(
     () => overviewRows.filter((row) => matchesWorkoutFilters(row.title, row.origin, workoutSource, normalizedSearchQuery)),
     [normalizedSearchQuery, overviewRows, workoutSource],
   );
-  const filteredGroupOverviewRows = useMemo(
-    () => groupOverviewRows.filter((row) => !normalizedSearchQuery || row.title.toLowerCase().includes(normalizedSearchQuery)),
-    [groupOverviewRows, normalizedSearchQuery],
-  );
-  const {
-    sortedRows: sortedGroupOverviewRows,
-    sortState: groupSortState,
-    setSort: setGroupSort,
-  } = useSortableRows({
-    rows: filteredGroupOverviewRows,
-    initialSort: { key: 'date', direction: 'desc' },
-    getValue: getGroupSortValue,
-    tieBreaker: (left, right) => left.title.localeCompare(right.title, undefined, { sensitivity: 'base' }),
-  });
-  const groupPreviewItems = useMemo(
-    () => (groupPreviewRow ? buildWorkoutPreviewItems(groupPreviewRow.steps) : []),
-    [groupPreviewRow],
-  );
-
   const completedSummary = useMemo(() => {
     const actualCompletedIds = new Set(
       completedWorkouts.map((workout) => workout.activityId).filter((activityId): activityId is string => Boolean(activityId)),
@@ -551,30 +478,18 @@ export function PlanningAthleteView() {
         setSelectedAthleteId('');
       }
 
-      if (!selectedGroupId && groupResponse.items.length > 0) {
-        setSelectedGroupId(groupResponse.items[0].groupId);
-      } else if (selectedGroupId && !groupResponse.items.some((group) => group.groupId === selectedGroupId)) {
-        setSelectedGroupId('');
-      }
     } catch (err) {
       setError(toApiError(err).message);
       setAthletes([]);
       setGroups([]);
       setSelectedAthleteId('');
-      setSelectedGroupId('');
     } finally {
       setLoadingTargets(false);
     }
-  }, [clubId, selectedAthleteId, selectedGroupId]);
+  }, [clubId, selectedAthleteId]);
 
   const loadWorkouts = useCallback(async () => {
-    if (overviewMode === 'athlete' && !selectedAthlete) {
-      setAssignments([]);
-      setCompletedWorkouts([]);
-      return;
-    }
-
-    if (overviewMode === 'group' && !selectedGroup) {
+    if (!selectedAthlete) {
       setAssignments([]);
       setCompletedWorkouts([]);
       return;
@@ -583,27 +498,6 @@ export function PlanningAthleteView() {
     try {
       setLoadingWorkouts(true);
       setError('');
-
-      if (overviewMode === 'group' && selectedGroup) {
-        const query: CoachAssignmentsQuery = {
-          clubId,
-          groupId: selectedGroup.groupId,
-        };
-
-        if (filters.dateFrom) query.dateFrom = filters.dateFrom;
-        if (filters.dateTo) query.dateTo = filters.dateTo;
-
-        const assignmentResponse = await listCoachAssignments(query);
-        setAssignments(assignmentResponse.items);
-        setCompletedWorkouts([]);
-        return;
-      }
-
-      if (!selectedAthlete) {
-        setAssignments([]);
-        setCompletedWorkouts([]);
-        return;
-      }
 
       const query: AthletePlannedWorkoutsQuery = {
         clubId,
@@ -631,7 +525,7 @@ export function PlanningAthleteView() {
     } finally {
       setLoadingWorkouts(false);
     }
-  }, [clubId, filters.dateFrom, filters.dateTo, overviewMode, selectedAthlete, selectedGroup]);
+  }, [clubId, filters.dateFrom, filters.dateTo, selectedAthlete]);
 
   useEffect(() => {
     void loadTargets();
@@ -644,7 +538,7 @@ export function PlanningAthleteView() {
   useEffect(() => {
     setExpandedWorkoutIds(new Set());
     setHistoryVisible(HISTORY_STEP);
-  }, [overviewMode, selectedAthleteId, selectedGroupId]);
+  }, [selectedAthleteId]);
 
   const toggleWorkoutDetails = (workoutId: string) => {
     setExpandedWorkoutIds((current) => {
@@ -656,7 +550,7 @@ export function PlanningAthleteView() {
   };
 
   useEffect(() => {
-    if (overviewMode !== 'athlete' || !selectedAthleteId) {
+    if (!selectedAthleteId) {
       setWeeklyTarget(null);
       setTargetInput('');
       return;
@@ -668,11 +562,11 @@ export function PlanningAthleteView() {
         setTargetError('');
       })
       .catch((err) => setTargetError(toApiError(err).message));
-  }, [overviewMode, selectedAthleteId]);
+  }, [selectedAthleteId]);
 
   // Glass athlete sections (D3 weekly summary, D5 training profile and load). Each one fails on its
   // own: 404 / 501 render "not available yet" and the rest of the screen keeps working.
-  const athleteInsightsId = overviewMode === 'athlete' ? selectedAthleteId : '';
+  const athleteInsightsId = selectedAthleteId;
 
   useEffect(() => {
     setSummaryWeekStart(currentWeekStart);
@@ -777,7 +671,7 @@ export function PlanningAthleteView() {
   // Unread messages from the athlete (one request per athlete); they feed the Conversations tab and its count.
   const selectedAthleteEmail = selectedAthlete?.email?.trim() || '';
   useEffect(() => {
-    if (overviewMode !== 'athlete' || !selectedAthleteEmail) {
+    if (!selectedAthleteEmail) {
       setUnreadItems([]);
       return undefined;
     }
@@ -794,7 +688,7 @@ export function PlanningAthleteView() {
       })
       .catch(() => { if (!cancelled) setUnreadItems([]); });
     return () => { cancelled = true; };
-  }, [overviewMode, selectedAthleteEmail, focusConversation, focusThread, unreadReloadKey]);
+  }, [selectedAthleteEmail, focusConversation, focusThread, unreadReloadKey]);
 
   const saveWeeklyTarget = async () => {
     const value = Number(targetInput);
@@ -826,9 +720,8 @@ export function PlanningAthleteView() {
     setFilters(emptyFilters());
   };
 
-  const showAthleteSummary = overviewMode === 'athlete' && selectedAthlete && !loadingWorkouts;
-  const hasSelectableTarget = overviewMode === 'athlete' ? Boolean(selectedAthlete) : Boolean(selectedGroup);
-  const activeRowsCount = overviewMode === 'athlete' ? filteredOverviewRows.length : filteredGroupOverviewRows.length;
+  const showAthleteSummary = selectedAthlete && !loadingWorkouts;
+  const activeRowsCount = filteredOverviewRows.length;
 
   const openRow = (row: AthleteWorkoutOverviewRow) => {
     const athleteEmail = selectedAthlete?.email?.trim() || '';
@@ -928,14 +821,14 @@ export function PlanningAthleteView() {
     });
   };
 
-  const isAthleteMode = overviewMode === 'athlete' && Boolean(selectedAthlete);
+  const isAthleteMode = Boolean(selectedAthlete);
   const garminConnected = trainingLoad.status === 'ready' ? trainingLoad.data.garminConnected : undefined;
   const selectedAthleteGroup = selectedAthlete
     ? sortedGroups.find((group) => group.status !== 'archived' && group.memberAthleteIds.includes(selectedAthlete.athleteId))
     : undefined;
   const headerSubtitle = isAthleteMode && selectedAthlete
     ? selectedAthlete.email
-    : t('Completed and scheduled workouts by athlete or group.');
+    : t('Completed and scheduled workouts of one athlete.');
   // "Schedule workout": the one assign flow with this athlete chosen; its close (or the end) comes back to this page.
   const hereBack = `${location.pathname}${location.search}`;
   const assignWorkoutPath = buildAssignWorkoutPath(isAthleteMode ? selectedAthleteId : '', null, null, hereBack);
@@ -951,118 +844,6 @@ export function PlanningAthleteView() {
       allowedOrigins={[{ to: '/planning', label: t('Today') }]}
     />
   );
-
-  const groupModeBody = overviewMode === 'group' ? (
-    <section aria-labelledby="athlete-all-workouts" className="flex min-w-0 flex-col gap-3">
-      <h2 className="g-label m-0" id="athlete-all-workouts">{t('Group workouts')}</h2>
-      <GlassCard padding="sm" className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-end">
-        <div className="g-field min-w-0 lg:w-96">
-          <label htmlFor="athlete-view-target">{t('Group')}</label>
-          <AppSelect
-            id="athlete-view-target"
-            value={selectedGroupId}
-            onChange={(selectedValue) => setSelectedGroupId(selectedValue)}
-            disabled={loadingTargets || sortedGroups.length === 0}
-          >
-            <option value="">{t('Select group')}</option>
-            {sortedGroups.map((group) => (
-              <option key={group.groupId} value={group.groupId}>
-                {groupDisplay(group)} ({tn(group.memberCount, '{count} athlete', '{count} athletes')})
-              </option>
-            ))}
-          </AppSelect>
-        </div>
-        <div className="g-field min-w-0 lg:flex-1">
-          <label htmlFor="athlete-workout-search">{t('Filter workouts')}</label>
-          <div className="relative min-w-0">
-            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-g-muted" aria-hidden="true" />
-            <input
-              id="athlete-workout-search"
-              type="search"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder={t('Search by workout name...')}
-              className="ps-10"
-            />
-          </div>
-        </div>
-      </GlassCard>
-      <GlassCard padding="sm" className="relative flex w-full min-w-0 max-w-full flex-col gap-3 overflow-visible">
-        <DateRangeFields
-          startDate={filters.dateFrom}
-          endDate={filters.dateTo}
-          onStartDateChange={(value) => setFilter('dateFrom', value)}
-          onEndDateChange={(value) => setFilter('dateTo', value)}
-          startLabel={t('Date from')}
-          endLabel={t('Date to')}
-          className="w-full min-w-0 max-w-full"
-        />
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="g-btn g-btn-sm" onClick={() => void loadWorkouts()}>
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('Refresh')}
-          </button>
-          <button type="button" className="g-btn g-btn-sm" onClick={resetFilters}>
-            {t('Reset filters')}
-          </button>
-        </div>
-      </GlassCard>
-
-      {loadingTargets ? (
-        <GlassLoadingState />
-      ) : sortedGroups.length === 0 ? (
-        <GlassEmptyState
-          title={t('No groups found for this club.')}
-          action={<Link to="/planning/groups" className="g-link g-small">{t('Go to Groups')}</Link>}
-        />
-      ) : !hasSelectableTarget ? (
-        <GlassEmptyState title={t('Select a group to view workouts.')} />
-      ) : loadingWorkouts ? (
-        <GlassLoadingState />
-      ) : activeRowsCount === 0 ? (
-        <GlassEmptyState title={searchQuery.trim() ? t('No workouts match the current filters.') : t('No workouts yet.')} />
-      ) : (
-        <GlassCard padding="none" className="w-full min-w-0 max-w-full overflow-hidden">
-          <div className="relative w-full min-w-0 max-w-full overflow-hidden">
-            <div
-              className="w-full max-w-full overflow-x-auto overflow-y-hidden overscroll-x-contain [touch-action:pan-x]"
-              role="region"
-              aria-label={t('Group workout table')}
-              tabIndex={0}
-            >
-              <table className="g-table min-w-[360px]">
-                <thead>
-                  <tr>
-                    <SortableColumnHeader sortKey="workout" sortState={groupSortState} onSort={setGroupSort}>{t('Workout')}</SortableColumnHeader>
-                    <SortableColumnHeader sortKey="date" sortState={groupSortState} onSort={setGroupSort}>{t('Date')}</SortableColumnHeader>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sortedGroupOverviewRows.map((row) => (
-                    <tr
-                      key={row.id}
-                      className="cursor-pointer transition-colors hover:bg-white/5"
-                      onClick={() => setGroupPreviewRow(row)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          setGroupPreviewRow(row);
-                        }
-                      }}
-                      tabIndex={0}
-                    >
-                      <td className="min-w-48 font-medium text-g-text">{row.title}</td>
-                      <td className="whitespace-nowrap g-sub" dir="ltr">{formatAppDate(row.date) || EMPTY_METRIC}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </GlassCard>
-      )}
-    </section>
-  ) : null;
 
   const boardPanel = selectedAthlete ? (
     <div className="g-page-stack flex min-w-0 flex-col">
@@ -1371,8 +1152,7 @@ export function PlanningAthleteView() {
       ) : (
         <PageHeader
           leading={backLink}
-          eyebrow={overviewMode === 'group' && selectedGroup ? t('Group') : undefined}
-          title={overviewMode === 'group' && selectedGroup ? groupDisplay(selectedGroup) : t('Athlete workouts')}
+          title={t('Athlete workouts')}
           subtitle={headerSubtitle}
         />
       )}
@@ -1381,7 +1161,7 @@ export function PlanningAthleteView() {
         <GlassCard padding="sm" role="alert" className="g-small text-missed">{error}</GlassCard>
       ) : null}
 
-      {overviewMode === 'group' ? groupModeBody : loadingTargets && !selectedAthlete ? (
+      {loadingTargets && !selectedAthlete ? (
         <GlassLoadingState />
       ) : !selectedAthlete ? (
         athletes.length === 0 ? (
@@ -1410,51 +1190,6 @@ export function PlanningAthleteView() {
           </div>
         </>
       )}
-
-      <Dialog open={Boolean(groupPreviewRow)} onOpenChange={(open) => (!open ? setGroupPreviewRow(null) : null)}>
-        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{t('Workout Preview')}</DialogTitle>
-            <DialogDescription className="sr-only">{t('Steps and notes of the selected group workout.')}</DialogDescription>
-          </DialogHeader>
-
-          {groupPreviewRow ? (
-            <div className="g-tile flex flex-col gap-3 p-3.5">
-              <div>
-                <p className="g-h3 m-0">{groupPreviewRow.title}</p>
-                <p className="g-small g-muted m-0 mt-1">{t('Date: {date}', { date: formatAppDate(groupPreviewRow.date) || EMPTY_METRIC })}</p>
-                {groupPreviewRow.notes.trim() ? (
-                  <p className="g-small g-sub m-0 mt-2 whitespace-pre-wrap">{groupPreviewRow.notes.trim()}</p>
-                ) : null}
-              </div>
-
-              <div className="flex flex-col gap-1.5 border-t border-g-hair pt-2">
-                {groupPreviewItems.length === 0 ? (
-                  <p className="g-small g-muted m-0">{t('No workout steps available.')}</p>
-                ) : (
-                  groupPreviewItems.map((item, index) => (
-                    <div key={`${item.label}-${index}`} className={item.nested ? 'ps-4' : ''}>
-                      <p className="m-0 text-sm font-medium leading-5 text-g-text">{item.label}</p>
-                      {item.details ? <p className="m-0 ps-3 text-sm leading-5 g-sub">{item.details}</p> : null}
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          ) : null}
-          {groupPreviewRow?.date ? (
-            /* Group rows merge several athletes, so each athlete's copy is edited on the board for that day. */
-            <Link
-              to={`/planning/assignments?week=${getWeekStart(groupPreviewRow.date.slice(0, 10))}&date=${groupPreviewRow.date.slice(0, 10)}`}
-              className="g-btn g-btn-sm self-start"
-              data-testid="group-preview-edit"
-            >
-              <Pencil aria-hidden="true" className="h-4 w-4" />
-              {t('Edit on the board')}
-            </Link>
-          ) : null}
-        </DialogContent>
-      </Dialog>
 
     </div>
   );

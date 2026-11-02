@@ -4,7 +4,7 @@
 // Desktop: a table; phone: one card per athlete. ?athleteId= opens that row. Coaches who may not open an
 // athlete's details (not their athlete) see the status and the dates only.
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Navigate, useLocation, useSearchParams } from 'react-router';
 import { ChevronDown, Download, FileCheck2, Paperclip, RefreshCw } from 'lucide-react';
 import {
   fetchAthleteHealthDeclaration,
@@ -19,8 +19,7 @@ import {
   type HealthDeclarationStatus,
 } from '../api/health-declaration';
 import { toApiError } from '../api/client';
-import { GlassCard, GlassEmptyState, GlassErrorState, GlassLoadingState, PageHeader } from '../components/glass';
-import { PageBackNavigation } from '../components/PageBackNavigation';
+import { GlassCard, GlassEmptyState, GlassErrorState, GlassLoadingState } from '../components/glass';
 import { HealthDeclarationChip } from '../components/health/HealthDeclarationChip';
 import { cn } from '../components/ui/utils';
 import { t, tn } from '../i18n/i18n.ts';
@@ -280,7 +279,16 @@ function Detail({
   );
 }
 
+/** The old page is now the "הצהרות" tab of the Athletes screen; links (Me, push, inbox) keep working through this redirect. */
 export function PlanningHealthDeclarations() {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  params.set('tab', 'health');
+  return <Navigate to={`/planning/athletes?${params.toString()}`} state={location.state} replace />;
+}
+
+/** The health declarations of the club: a panel of the Athletes screen (phone cards, computer table). */
+export function PlanningHealthDeclarationsPanel() {
   const [searchParams] = useSearchParams();
   const focusId = searchParams.get('athleteId') ?? '';
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
@@ -339,24 +347,18 @@ export function PlanningHealthDeclarations() {
   const dateCell = (value: string | null | undefined) => (value ? <span className="g-num" dir="ltr">{formatAppDate(value)}</span> : <span className="text-g-muted">—</span>);
 
   return (
-    <div className="app-screen flex min-w-0 flex-col gap-4 px-4 pb-24 pt-4 lg:gap-5 lg:px-0 lg:pb-6 lg:pt-0" data-testid="health-declarations-screen">
-      <PageHeader
-        leading={<PageBackNavigation fallback={{ to: '/planning/athletes', label: t('Athletes') }} />}
-        title={t('Health declarations')}
-        subtitle={subtitle || undefined}
-        actions={(
-          <>
-            {/* The phone gets the round button the Athletes screen uses; the computer keeps the labelled one. */}
-            <button type="button" className="g-icon-btn shrink-0 lg:hidden" onClick={() => void load()} disabled={state.kind === 'loading'} aria-label={t('Refresh')} title={t('Refresh')}>
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button type="button" className="g-btn g-btn-sm hidden lg:inline-flex" onClick={() => void load()} disabled={state.kind === 'loading'}>
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              {t('Refresh')}
-            </button>
-          </>
-        )}
-      />
+    <div className="flex min-w-0 flex-col gap-4 lg:gap-5" data-testid="health-declarations-screen">
+      <div className="flex min-w-0 items-center justify-between gap-3">
+        <p className="g-small g-muted m-0 min-w-0">{subtitle || t('Health declarations')}</p>
+        {/* The phone gets the round button the Athletes screen uses; the computer keeps the labelled one. */}
+        <button type="button" className="g-icon-btn shrink-0 lg:hidden" onClick={() => void load()} disabled={state.kind === 'loading'} aria-label={t('Refresh')} title={t('Refresh')}>
+          <RefreshCw className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button type="button" className="g-btn g-btn-sm hidden lg:inline-flex" onClick={() => void load()} disabled={state.kind === 'loading'}>
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          {t('Refresh')}
+        </button>
+      </div>
 
       {state.kind === 'loading' ? <GlassLoadingState label={t('Loading health declarations')} /> : null}
       {state.kind === 'error' ? <GlassErrorState title={t('Could not load the health declarations')} description={state.message} onRetry={() => void load()} /> : null}
@@ -409,8 +411,14 @@ export function PlanningHealthDeclarations() {
                               <tr id={`hd-row-${row.athleteId}`} className={cn(open && 'bg-[rgba(227,160,255,0.06)]')} data-athlete={row.athleteId} data-status={normalizeStatus(row.status)}>
                                 <td className="t-body font-semibold text-g-text">{row.athleteName}</td>
                                 <td><HealthDeclarationChip status={row.status} /></td>
-                                <td>{dateCell(row.signedAtUtc)}</td>
-                                <td>{dateCell(row.validUntil)}</td>
+                                {normalizeStatus(row.status) === 'missing' ? (
+                                  <td colSpan={2} className="text-[14px] text-g-muted" data-testid="health-missing-hint">{t('They fill it in the next time they sign in')}</td>
+                                ) : (
+                                  <>
+                                    <td>{dateCell(row.signedAtUtc)}</td>
+                                    <td>{dateCell(row.validUntil)}</td>
+                                  </>
+                                )}
                                 <td className={cn('g-num', yes ? 'font-bold text-[var(--g-partial)]' : 'text-g-text-2')}>{yesCountText(yes)}</td>
                                 <td className="text-end">
                                   <button type="button" className="g-link inline-flex min-h-11 items-center gap-1" aria-expanded={open} onClick={() => toggle(row.athleteId)}>
@@ -455,7 +463,7 @@ export function PlanningHealthDeclarations() {
                                 ? t('They fill it in the next time they sign in')
                                 : [
                                   row.signedAtUtc ? t('Signed {date}', { date: formatAppDate(row.signedAtUtc) }) : '',
-                                  row.validUntil && status !== 'expired' ? t('Until {date}', { date: formatAppDate(row.validUntil) }) : '',
+                                  row.validUntil ? t('Until {date}', { date: formatAppDate(row.validUntil) }) : '',
                                   yes ? tn(yes, '{count} "yes" answer', '{count} "yes" answers') : '',
                                 ].filter(Boolean).join(' · ')}
                             </span>

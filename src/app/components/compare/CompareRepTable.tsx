@@ -103,7 +103,7 @@ export function CompareRepTable({ rows, totals, runs, referenceId, referenceDate
                 <th key={run.activityId} scope="col" className="whitespace-nowrap px-2 pb-2 text-center t-caption font-semibold text-g-text-2">
                   <span aria-hidden="true" className="me-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ background: colorFor(run.activityId).color }} />
                   {run.date}
-                  {run.activityId === referenceId ? <span className="ms-1 text-g-accent" title={t('Reference')}>★</span> : null}
+                  {run.activityId === referenceId ? <span className="ms-1 text-g-accent">★</span> : null}
                 </th>
               ))}
             </tr>
@@ -114,6 +114,7 @@ export function CompareRepTable({ rows, totals, runs, referenceId, referenceDate
           </tbody>
         </table>
       </div>
+      {referenceId ? <p className="t-caption m-0 text-g-muted" data-testid="compare-rep-table-legend"><span className="text-g-accent" aria-hidden="true">★</span> {t('Reference')}</p> : null}
     </div>
   );
 }

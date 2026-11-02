@@ -19,6 +19,7 @@ test('the tab comes from ?tab= and falls back to the roster', () => {
   assert.equal(resolveAthletesTab(''), 'roster');
   assert.equal(resolveAthletesTab('?tab=groups'), 'groups');
   assert.equal(resolveAthletesTab('?month=2026-10&tab=payments'), 'payments');
+  assert.equal(resolveAthletesTab('?tab=health'), 'health');
   assert.equal(resolveAthletesTab('?tab=other'), 'roster');
 });
 

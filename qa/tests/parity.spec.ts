@@ -258,8 +258,27 @@ const FIXED: { gap: string; who: string; path: string; phone?: Reach; desktop?: 
     phone: { steps: [tap('[data-testid="mboard-cell"]'), tap('[data-testid="board-workout-card-move"]')], sees: (p) => p.getByTestId('board-workout-move') },
   },
   {
-    gap: 'P23 health declarations refresh', who: 'coach', path: '/planning/health-declarations',
+    gap: 'P23 health declarations refresh', who: 'coach', path: '/planning/athletes?tab=health',
     phone: { sees: (p) => p.getByRole('button', { name: 'רענון' }) }, desktop: { sees: (p) => p.getByRole('button', { name: 'רענון' }) },
+  },
+  {
+    // 2026-11-02: the history list groups by month on the computer table as the phone does, and the phone row carries duration and HR.
+    gap: 'P7 month rows in the history table', who: 'noa', path: '/workouts?view=list',
+    desktop: { sees: (p) => p.getByTestId('workouts-table-month') },
+    phone: { sees: (p) => p.getByTestId('workouts-months') },
+  },
+  {
+    gap: 'P8 history sort chip on the phone', who: 'noa', path: '/workouts?view=list',
+    phone: { steps: [tap('[data-testid="workouts-sort"]')], sees: (p) => p.getByRole('menuitemradio', { name: 'משך' }) },
+    desktop: { sees: (p) => p.getByRole('button', { name: /משך/ }) },
+  },
+  {
+    gap: 'health declarations tab in Athletes', who: 'coach', path: '/planning/athletes?tab=health',
+    phone: { sees: (p) => p.getByTestId('health-declarations-screen') }, desktop: { sees: (p) => p.getByTestId('health-declarations-screen') },
+  },
+  {
+    gap: 'old health declarations route redirects to the tab', who: 'coach', path: '/planning/health-declarations',
+    phone: { sees: (p) => p.getByTestId('health-declarations-screen') }, desktop: { sees: (p) => p.getByTestId('health-declarations-screen') },
   },
 ];
 
