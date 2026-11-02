@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link2, Plus, Unlink } from 'lucide-react';
-import { Link, useLocation } from 'react-router';
+import { Link2, Unlink } from 'lucide-react';
+import { useLocation } from 'react-router';
 import { withBackNavigation } from '../../navigation/backNavigation';
 import type { AthleteTrainingProfileDto, TrainingLoadResponseDto } from '../../api/contracts';
 import type { AthleteWeeklySummaryResponse } from '../../api/planning-contracts';
@@ -16,8 +16,6 @@ import { CardFooter, CardHeader, CardHeaderAction, GlassCard, ProgressBar, Ring,
 import { ADHERENCE_HINT, ADHERENCE_LABEL, EXECUTION_HINT, EXECUTION_LABEL, buildPlanScores } from '../../utils/planScores';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { FeedbackChips } from '../workouts/AthleteFeedback';
-import { CalendarEventChip } from '../calendar-events/CalendarEventChip';
-import { eventsOnDate } from '../calendar-events/calendar-events';
 import type { CalendarEvent } from '../../api/range-events-contracts.ts';
 import { describeVdotSource, formatVdotValue, mapPaceTableForDisplay, mapZonesForDisplay } from '../../utils/trainingProfile';
 import {
@@ -27,7 +25,6 @@ import {
   describeCoachZoneMethod,
   formatShortDay,
   getUnplannedRuns,
-  groupWeekRowsByDay,
   hasAnyTrainingLoad,
   toZoneEditorRows,
   updateZoneEditorRow,
@@ -37,6 +34,7 @@ import {
   type ZoneEditorRow,
 } from '../../utils/coachGlass';
 import { FitOneLine } from '../brand/FitOneLine';
+import { AthleteWeekDays, type WeekRowMeta } from './athlete-view/AthleteWeekDays';
 
 // Glass coach athlete view sections (backend docs/api-contract.md D1/D3/D5). Each card takes a
 // Loadable so a 404 / 501 (endpoint not deployed yet) renders a neutral "not available" line
@@ -210,6 +208,8 @@ type WeekWorkoutsCardProps = {
     addHref: (date: string) => string;
     /** The athlete's races, notes and away days: each day shows its own as a chip, like the board (QA R4). */
     events?: ReadonlyArray<CalendarEvent>;
+    /** Code and type of an assigned workout, for the row's type bar and code chip. */
+    metaOf?: (assignedWorkoutId: string) => WeekRowMeta | undefined;
   };
 };
 
@@ -309,41 +309,18 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
       {!data ? (
         <LoadableNote state={weekly} unavailable={t('The weekly planned-vs-actual view is not available yet. The full workout list below still works.')} />
       ) : dayList ? (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="athlete-week-days">
-          {groupWeekRowsByDay(dayList.weekStart, rows).map((day) => (
-            <li key={day.date} className={`g-tile flex min-w-0 items-stretch gap-3 p-3 ${day.date === todayIso ? 'ring-1 ring-[var(--g-hair-strong,var(--g-hair))]' : ''}`} data-today={day.date === todayIso ? 'true' : undefined}>
-              <span className="g-small g-sub w-14 shrink-0 pt-1 font-semibold">{formatShortDay(day.date)}</span>
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
-                {eventsOnDate(dayList.events ?? [], day.date).map((event) => (
-                  <CalendarEventChip key={event.eventId} event={event} today={todayIso} className="w-fit" />
-                ))}
-                {day.rows.length === 0 ? (
-                  <Link
-                    className="g-btn g-btn-sm w-fit"
-                    to={dayList.addHref(day.date)}
-                    aria-label={t('Schedule a workout on {day}', { day: formatShortDay(day.date) })}
-                    title={t('Schedule a workout on {day}', { day: formatShortDay(day.date) })}
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                ) : day.rows.map((row) => (
-                  <div key={row.assignedWorkoutId} className="flex min-w-0 flex-col gap-1.5">
-                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                      <span className="t-body min-w-0 break-words font-medium text-g-text">{row.name}</span>
-                      {row.status ? <StatusBadge status={row.status} /> : null}
-                    </div>
-                    <div className="g-small flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="g-sub g-num">{t('Plan {distance}', { distance: formatPlanned(row) })}</span>
-                      {row.actualDistanceKm !== null ? <span className="g-num">{formatActual(row)}</span> : null}
-                    </div>
-                    {row.athleteFeedback ? <FeedbackChips feedback={row.athleteFeedback} /> : null}
-                    {rowActions(row)}
-                  </div>
-                ))}
-              </div>
-            </li>
-          ))}
-        </ul>
+        <AthleteWeekDays
+          weekStart={dayList.weekStart}
+          todayIso={todayIso}
+          rows={rows}
+          data={data}
+          events={dayList.events ?? []}
+          addHref={dayList.addHref}
+          metaOf={dayList.metaOf}
+          onOpen={onOpen}
+          onUnlink={setUnlinkTarget}
+          onLink={setLinkTarget}
+        />
       ) : rows.length === 0 ? (
         <p className="g-small g-muted m-0 py-2">{t('No planned workouts this week.')}</p>
       ) : (

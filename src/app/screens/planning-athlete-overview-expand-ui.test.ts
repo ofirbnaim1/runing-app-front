@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
+const read = (path: string) => readFileSync(path, 'utf8');
 const source = readFileSync('src/app/screens/PlanningAthleteView.tsx', 'utf8');
 
 test('Athlete Workouts Overview wires an accessible chevron into the shared expandable list', () => {
-  assert.match(source, /<WorkoutOverviewList/);
+  assert.match(source, /<AthleteHistoryWeeks/);
   assert.match(source, /isRowExpanded=\{\(row\) => expandedWorkoutIds\.has\(row\.id\)\}/);
   assert.match(source, /aria-label=\{expanded \? t\('Collapse workout details'\) : t\('Expand workout details'\)\}/);
   assert.match(source, /aria-expanded=\{expanded\}/);
@@ -24,8 +25,8 @@ test('scheduled and completed coach rows retain assignments for inline steps and
 });
 
 test('Garmin-only coach rows keep their status label and explanatory expansion', () => {
-  assert.match(source, /statusLabel: row\.origin === 'garmin' \? getRunOriginLabel\(row\.origin\) : undefined/);
-  assert.match(source, /showOrigin: false/);
+  // An unplanned run is tagged by the by-week history rows.
+  assert.match(read('src/app/components/coach/athlete-view/AthleteHistoryWeeks.tsx'), /origin === 'garmin'\) return \{ label: t\('Unplanned'\)/);
   assert.match(source, /No planned workout details\. This run was imported from Garmin\./);
   assert.doesNotMatch(source, /statusLabel:.*Planned/);
 });
@@ -33,33 +34,27 @@ test('Garmin-only coach rows keep their status label and explanatory expansion',
 test('Weekly Running Target editor and existing overview summary remain alongside expansion', () => {
   assert.match(source, /Weekly Running Target/);
   assert.match(source, /updateAthleteWeeklyRunningTarget/);
-  assert.match(source, /completedSummary\.totalDistanceLabel/);
-  assert.match(source, /completedSummary\.totalTimeLabel/);
-  assert.match(source, /completedSummary\.runs/);
+  // The three all-time total tiles are gone: the weeks carry their own numbers.
+  assert.doesNotMatch(source, /completedSummary/);
 });
 
 test('coach Athlete Workouts Overview opts into authoritative actual Run pace', () => {
   assert.match(source, /actualRunAvgPaceSecondsPerKm: workout\.actualRunAvgPaceSecondsPerKm \?\? null/);
-  assert.match(source, /<WorkoutOverviewList\s+showRunAveragePace/);
+  assert.match(source, /<AthleteHistoryWeeks/);
   assert.doesNotMatch(source, /actualRunAvgPaceSecondsPerKm: workout\.avgPace/);
 });
 
 test('athlete overview defaults source to every run and exposes all options', () => {
   assert.match(source, /useState<WorkoutSourceFilter>\('all'\)/);
-  assert.match(source, /<option value=\"coach\">\{t\('Coach Workouts'\)\}<\/option>/);
-  assert.match(source, /<option value=\"all\">\{t\('All'\)\}<\/option>/);
-  assert.match(source, /<option value=\"garmin\">\{t\('Garmin Runs'\)\}<\/option>/);
+  assert.match(source, /<HistoryFilterChips value=\{workoutSource\}/);
 });
 
 test('source and workout-name filters compose without changing Run pace rendering', () => {
   assert.match(source, /matchesWorkoutFilters\(row\.title, row\.origin, workoutSource, normalizedSearchQuery\)/);
-  assert.match(source, /showRunAveragePace/);
   assert.match(source, /actualRunAvgPaceSecondsPerKm: workout\.actualRunAvgPaceSecondsPerKm/);
 });
 
 test('source controls remain bounded and stack before the small-screen breakpoint', () => {
-  assert.match(source, /grid min-w-0 gap-3/);
-  assert.match(source, /sm:grid-cols-\[minmax\(0,12rem\)_minmax\(0,1fr\)\]/);
-  assert.match(source, /id="athlete-workout-source"/);
+  assert.match(source, /relative min-w-0 lg:max-w-sm/);
   assert.match(source, /id="athlete-workout-search"/);
 });

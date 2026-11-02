@@ -2016,6 +2016,20 @@ input[type='date'] {
   border-block: 1px solid var(--g-hair);
 }
 
+/* The coach athlete page tabs stay under the top bar while the page scrolls (phones; static on the computer). */
+.g-athlete-tabs-sticky {
+  position: sticky;
+  top: var(--g-shell-bar-h, calc(48px + env(safe-area-inset-top)));
+  z-index: 20;
+  margin-inline: -16px;
+  padding: 6px 16px;
+  background: linear-gradient(180deg, rgb(22, 20, 28), rgb(17, 16, 22));
+  border-block: 1px solid var(--g-hair);
+}
+@media (min-width: 1024px) {
+  .g-athlete-tabs-sticky { position: static; margin-inline: 0; padding: 0; background: none; border: 0; }
+}
+
 .g-anchor {
   position: relative;
   display: inline-flex;
