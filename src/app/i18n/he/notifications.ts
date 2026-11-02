@@ -11,9 +11,7 @@ export const notificationsHe: Dictionary = {
   "Evening reminder for tomorrow's workout": "תזכורת ערב לאימון של מחר",
   "At 20:00, with the details of the workout.": "ב־20:00, עם פרטי האימון.",
   "A notification the moment a workout is synced.": "התראה ברגע שאימון מסתנכרן.",
-  "Daily evening report": "דו״ח ערב יומי",
-  "At 19:30: how many finished, how many partly and how many did not.": "ב־19:30: כמה ביצעו, כמה ביצעו חלקית וכמה לא ביצעו.",
   "Get a notification on this device when your coach changes your plan, and a reminder the evening before each workout.": "התראה במכשיר הזה כשהמאמן משנה את התוכנית שלך, ותזכורת בערב שלפני כל אימון.",
-  "Get a notification on this device when an athlete finishes a workout, plus a daily evening report.": "התראה במכשיר הזה כשספורטאי מסיים אימון, וגם דו״ח ערב יומי.",
+  "Get a notification on this device when an athlete finishes a workout or sends a message.": "התראה במכשיר הזה כשספורטאי מסיים אימון או שולח הודעה.",
   "Choose what to hear about": "אפשר לבחור על מה לקבל התראות",
 };

@@ -15,7 +15,7 @@ test('the notifications card renders each support state with the right controls'
     const noop = () => undefined;
     const render = (state: string, extra: Record<string, unknown> = {}) => renderToStaticMarkup(createElement(mod.PushNotificationsCardView as never, {
       state, audience: 'coach', busy: false, error: '', message: '',
-      preferences: { workoutCompleted: true, eveningReport: true, workoutChanges: true, tomorrowReminder: true },
+      preferences: { workoutCompleted: true, workoutChanges: true, tomorrowReminder: true, workoutComments: true },
       onEnable: noop, onDisable: noop, onTest: noop, onTogglePreference: noop, ...extra,
     } as never));
 
@@ -29,13 +29,14 @@ test('the notifications card renders each support state with the right controls'
     assert.match(on, /שליחת התראת בדיקה/);
     assert.match(on, /כיבוי במכשיר הזה/);
     assert.match(on, /כשספורטאי מסיים אימון משובץ/);
-    assert.match(on, /דו״ח ערב יומי/);
+    assert.doesNotMatch(on, /דו״ח ערב/);
     assert.match(on, /name="workoutCompleted"/);
-    assert.match(on, /name="eveningReport"/);
+    assert.match(on, /name="workoutComments"/);
+    assert.doesNotMatch(on, /name="eveningReport"/);
     assert.doesNotMatch(on, /name="workoutChanges"/);
     assert.doesNotMatch(on, /name="tomorrowReminder"/);
     assert.match(on, /role="switch"[^>]*checked=""/);
-    const allOff = { workoutCompleted: false, eveningReport: false, workoutChanges: false, tomorrowReminder: false };
+    const allOff = { workoutCompleted: false, workoutChanges: false, tomorrowReminder: false, workoutComments: false };
     const off = render('enabled', { preferences: allOff });
     assert.doesNotMatch(off, /checked=""/);
     // Every type off: the test cannot be sent, and the card says why.
@@ -46,9 +47,9 @@ test('the notifications card renders each support state with the right controls'
     // Only the other audience's types on still counts as all off.
     assert.match(render('enabled', { audience: 'athlete', preferences: { ...allOff, workoutCompleted: true } }), /כל סוגי ההתראות כבויים/);
     // Each switch follows its own preference.
-    const onlyReport = render('enabled', { preferences: { ...allOff, eveningReport: true } });
-    assert.match(onlyReport, /name="eveningReport"[^>]*checked=""|checked=""[^>]*name="eveningReport"/);
-    assert.doesNotMatch(onlyReport, /name="workoutCompleted"[^>]*checked=""|checked=""[^>]*name="workoutCompleted"/);
+    const onlyMessages = render('enabled', { preferences: { ...allOff, workoutComments: true } });
+    assert.match(onlyMessages, /name="workoutComments"[^>]*checked=""|checked=""[^>]*name="workoutComments"/);
+    assert.doesNotMatch(onlyMessages, /name="workoutCompleted"[^>]*checked=""|checked=""[^>]*name="workoutCompleted"/);
 
     // Athletes get their own toggles and copy.
     const athlete = render('enabled', { audience: 'athlete' });

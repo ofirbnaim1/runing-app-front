@@ -24,10 +24,10 @@ test('coach settings: no Units row, system management and sign out at the bottom
   assert.match(read('src/app/screens/Me.tsx'), /\{isAthlete && isGlobalOwner\(authContext\) \? \(/);
 });
 
-test('coach push settings are grouped: instant, summary, always sent', () => {
+test('coach push settings are grouped: instant, always sent (no evening report)', () => {
   const prefs = read('src/app/utils/pushPreferences.ts');
   assert.match(prefs, /label: t\('Messages from athletes'\),\s*hint: t\("Chat, a note after a run and a pain report\."\)|label: t\('Messages from athletes'\),\s*hint: t\('Chat, a note after a run and a pain report\.'\)/);
-  assert.match(prefs, /group: 'summary'/);
+  assert.doesNotMatch(prefs, /group: 'summary'|eveningReport/);
   assert.match(prefs, /export function pushAlwaysSentItems/);
 });
 

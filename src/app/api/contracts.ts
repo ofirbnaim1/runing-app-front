@@ -1239,12 +1239,11 @@ export interface PushTestResultDto {
 }
 
 /**
- * GET/PUT /api/notifications/preferences. Every toggle defaults to on. Coaches use workoutCompleted and
- * eveningReport; athletes use workoutChanges and tomorrowReminder. PUT takes any subset.
+ * GET/PUT /api/notifications/preferences. Every toggle defaults to on. Coaches use workoutCompleted;
+ * athletes use workoutChanges and tomorrowReminder. PUT takes any subset.
  */
 export interface NotificationPreferencesDto {
   workoutCompleted: boolean;
-  eveningReport: boolean;
   workoutChanges: boolean;
   tomorrowReminder: boolean;
   /** New comment on a workout thread. On by default; omitted by older backends. */
