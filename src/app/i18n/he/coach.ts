@@ -430,6 +430,7 @@ export const coachHe: Dictionary = {
   "Enter a target greater than 0 and no more than 300 km.": "יש להזין יעד גדול מ-0 ועד 300 ק\"מ.",
   "Select an athlete before opening workout details.": "יש לבחור ספורטאי/ת לפני פתיחת פרטי האימון.",
   "This workout cannot be opened yet because its details are not available.": "אי אפשר לפתוח את האימון עדיין כי הפרטים שלו לא זמינים.",
+  "No new proposals": "אין הצעות חדשות",
   "Completed and scheduled workouts of one athlete.": "אימונים שבוצעו ומשובצים של ספורטאי/ת.",
   "Athlete workouts": "אימוני ספורטאי/ת",
   "Garmin connected": "Garmin מחובר",

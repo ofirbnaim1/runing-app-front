@@ -14,9 +14,21 @@ export function WeekProposalCard() {
   return weekStart ? <WeekProposalSummary weekStart={weekStart} /> : null;
 }
 
+/** Nothing to approve yet: a quiet line that still leads to "שבוע מוצע", so the screen stays reachable. */
+function NoProposalsLine() {
+  return (
+    <Link to={WEEK_PROPOSAL_PATH} className="g-small g-muted flex min-w-0 items-center gap-2 px-1" data-section="week-proposal-empty">
+      <CalendarRange className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1">{t('No new proposals')}</span>
+      <CardChevron />
+    </Link>
+  );
+}
+
 function WeekProposalSummary({ weekStart }: { weekStart: string }) {
   const api = useWeekProposals(weekStart);
-  if (api.load.status !== 'ready' || api.proposals.length === 0) return null;
+  if (api.load.status !== 'ready') return null;
+  if (api.proposals.length === 0) return <NoProposalsLine />;
   const { counts, proposals } = api;
   const review = proposals.filter((row) => row.status === 'review').map((row) => row.name);
   const live = proposals.filter((row) => row.status === 'review' || row.status === 'ready');
@@ -53,7 +65,8 @@ export function WeekProposalRow() {
 
 function WeekProposalLine({ weekStart }: { weekStart: string }) {
   const api = useWeekProposals(weekStart);
-  if (api.load.status !== 'ready' || api.proposals.length === 0) return null;
+  if (api.load.status !== 'ready') return null;
+  if (api.proposals.length === 0) return <NoProposalsLine />;
   const { counts } = api;
   return (
     <Link to={WEEK_PROPOSAL_PATH} className="g-glass g-card flex min-w-0 items-center gap-2 text-g-text" data-section="week-proposal-row" style={{ paddingBlock: 10 }}>

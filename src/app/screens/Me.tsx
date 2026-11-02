@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { Calculator, ChevronRight, HeartPulse, Shield } from 'lucide-react';
+import { Calculator, ChevronRight, HeartPulse, Shield, Target } from 'lucide-react';
 import { fetchHealthDeclarationStatuses } from '../api/health-declaration';
 import { BottomSheet, CardHeaderAction, GlassCard, GlassErrorState, GlassLoadingState, PageHeader, ToneBadge } from '../components/glass';
 import { GoalsTimelineCard } from '../components/goals/GoalsTimelineCard';
@@ -178,6 +178,11 @@ export function Me() {
             <Link to="/planning/race-calculator" state={withBackNavigation({}, { to: '/me', label: t('You') })} className={`${coachRowClass} text-g-text hover:text-g-accent`} data-testid="me-race-calculator-row">
               <Calculator className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
               <span className="min-w-0 flex-1">{t('Race calculator')}</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
+            </Link>
+            <Link to="/planning/race-forecasts" state={withBackNavigation({}, { to: '/me', label: t('You') })} className={`${coachRowClass} text-g-text hover:text-g-accent`} data-testid="me-race-forecasts-row">
+              <Target className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+              <span className="min-w-0 flex-1">{t('Forecast accuracy')}</span>
               <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
             </Link>
             <Link to={COACH_HEALTH_DECLARATIONS_PATH} state={withBackNavigation({}, { to: '/me', label: t('You') })} className={`${coachRowClass} text-g-text hover:text-g-accent`} data-testid="me-health-declarations-row">
