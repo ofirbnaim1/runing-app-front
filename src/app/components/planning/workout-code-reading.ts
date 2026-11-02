@@ -202,7 +202,8 @@ export function describeWorkoutCode(code: string | null | undefined, workoutType
   const anchorPhrase = parts.anchor ? t(ANCHOR_PHRASES[parts.anchor]) : '';
   let line: string | null;
   if (parts.main.includes('›')) {
-    const segments = parts.main.split('›');
+    // A short progression's count (12K[3]:4K@E›…) is read from its steps.
+    const segments = parts.main.replace(/^[^:›]*\[\d+\]:/, '').split('›');
     const read = segments.map((segment, index) => readSegment(segment, index === segments.length - 1 ? anchorPhrase || t(ANCHOR_PHRASES.E) : t(ANCHOR_PHRASES.E)));
     line = read.some((segment) => !segment) ? null : read.join(' › ');
   } else {

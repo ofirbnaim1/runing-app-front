@@ -251,14 +251,16 @@ test('fartlek floats with /, hills jog down with the time and ↓; walks and res
   assert.equal(generateWorkoutCode('hills', [repeat(8, [seconds(10), walk])]), 'HILL·8×(10s+2mW)·~1.8KM');
 });
 
-test('a run whose pace changes is chained with ›; a short progression names every pace', () => {
+test('a run whose pace changes is chained with ›; a progression of 2-3 paces writes its count, then every pace (owner 2026-11-02)', () => {
   assert.equal(generateWorkoutCode('long', [paced(km(18), 'vdot_easy'), paced(km(6), 'vdot_marathon')]), 'LONG·18K›6K@M·24.0KM');
   assert.equal(generateWorkoutCode('long', [km(16), paced(km(5), 'vdot_half')]), 'LONG·16K›5K@HM·21.0KM');
   assert.equal(
     generateWorkoutCode('progression', [paced(km(6), 'vdot_easy'), paced(km(3), 'vdot_threshold'), paced(km(2), 'vdot_10k')]),
-    'PROG·6K@E›3K@T›2K@10K·11.0KM',
+    'PROG·11K[3]:6K@E›3K@T›2K@10K·11.0KM',
   );
-  assert.equal(generateWorkoutCode('progression', [paced(km(8), 'vdot_marathon'), paced(km(6), 'vdot_half')]), 'PROG·8K@M›6K@HM·14.0KM');
+  assert.equal(generateWorkoutCode('progression', [paced(km(8), 'vdot_marathon'), paced(km(6), 'vdot_half')]), 'PROG·14K[2]:8K@M›6K@HM·14.0KM');
+  // Two splits of the same distance never share a name.
+  assert.notEqual(generateWorkoutCode('progression', [paced(km(9), 'vdot_easy'), paced(km(5), 'vdot_marathon')]), generateWorkoutCode('progression', [paced(km(7), 'vdot_easy'), paced(km(7), 'vdot_marathon')]));
   // The same pace twice in a row is one segment.
   assert.equal(generateWorkoutCode('tempo', [km(2, 'warmup'), paced(km(3), 'vdot_threshold'), paced(km(3), 'vdot_threshold'), km(1, 'cooldown')]), 'TMPO·6K@T·9.0KM');
 });
@@ -319,7 +321,7 @@ test('a pace chosen by word is written in English after the @: @fast, @medium; e
   assert.match(generateWorkoutCode('fartlek', [repeat(7, [paced(minutes(3), 'fast'), rest])]), /^FRTK·7×\(3m@fast\/90s@medium\)/);
   assert.match(generateWorkoutCode('fartlek', [repeat(7, [paced(minutes(3), 'fast'), minutes(1.5, 'recover')])]), /^FRTK·7×\(3m@fast\/90s\)/);
   assert.match(generateWorkoutCode('fartlek', [repeat(6, [paced(minutes(2), 'medium'), minutes(1, 'recover')])]), /^FRTK·6×\(2m@medium\/1m\)/);
-  assert.match(generateWorkoutCode('progression', [paced(km(4), 'easy'), paced(km(4), 'medium'), paced(km(2), 'fast')]), /^PROG·4K@E›4K@medium›2K@fast/);
+  assert.match(generateWorkoutCode('progression', [paced(km(4), 'easy'), paced(km(4), 'medium'), paced(km(2), 'fast')]), /^PROG·10K\[3\]:4K@E›4K@medium›2K@fast/);
   // Easy is the E pace: an easy run leaves it bare, an older jog stays @E.
   assert.equal(generateWorkoutCode('easy', [paced(km(8), 'easy')]), 'EASY·8K');
   assert.match(generateWorkoutCode('intervals', [repeat(8, [paced(minutes(4), 'vdot_interval'), { ...minutes(3, 'recover'), plannedNotes: 'easy' }])]), /^INTV·8×\(4m@I\+3m@E\)/);
@@ -345,13 +347,15 @@ test('a progression stored before the range moves to it, a hand-written one stay
   ];
   const generated = generateWorkoutCode('progression', steps);
   assert.equal(liveWorkoutCode({ code: 'PROG·8K@T+15s›1K@T+10s›1K@T+5s›1K@T›1K@T-5s·~18.6KM', workoutType: 'progression', steps }), generated);
-  assert.equal(liveWorkoutCode({ code: 'PROG·8K@T›4K@10K', workoutType: 'progression', steps }), 'PROG·8K@T›4K@10K');
+  assert.equal(liveWorkoutCode({ code: 'PROG·12K steady to fast', workoutType: 'progression', steps }), 'PROG·12K steady to fast');
 });
 
-test('currentCodeForm reads a stored progression chain of 4+ paces as its range, leaves anything else', () => {
+test('currentCodeForm reads a stored progression chain of 4+ paces as its range, a shorter one gets its count, leaves anything else', () => {
   assert.equal(currentCodeForm('PROG·8K@T+15s›1K@T+10s›1K@T+5s›1K@T›1K@T-5s·~18.6KM'), 'PROG·12K[5]@T+15s→T-5s·~18.6KM');
   assert.equal(currentCodeForm('PROG·10m@E›10m@M›10m@HM›10m@T·~11.0KM'), 'PROG·40m[4]@E→T·~11.0KM');
-  assert.equal(currentCodeForm('PROG·6K@E›3K@T›2K@10K·11.0KM'), 'PROG·6K@E›3K@T›2K@10K·11.0KM');
+  assert.equal(currentCodeForm('PROG·6K@E›3K@T›2K@10K·11.0KM'), 'PROG·11K[3]:6K@E›3K@T›2K@10K·11.0KM');
+  assert.equal(currentCodeForm('PROG·4K@M›4K@T·~14.6KM'), 'PROG·8K[2]:4K@M›4K@T·~14.6KM');
+  assert.equal(currentCodeForm('PROG·8K[2]:4K@M›4K@T·~14.6KM'), 'PROG·8K[2]:4K@M›4K@T·~14.6KM');
   // A sequence with its rests is not a range.
   assert.equal(currentCodeForm('PROG·1K@M+60s›1K@HM+60s›1K@T+60s›1K@10K·~9.0KM'), 'PROG·1K@M+60s›1K@HM+60s›1K@T+60s›1K@10K·~9.0KM');
   assert.equal(currentCodeForm('LONG·4K›4K@M›4K›4K@M·~16.0KM'), 'LONG·4K›4K@M›4K›4K@M·~16.0KM');

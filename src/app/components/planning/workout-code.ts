@@ -8,6 +8,7 @@
 //   HILL·8×(60s+↓)                 hills: ↓ is the jog back down
 //   LONG·18K›6K@M·24.0KM           › chains segments: 18 km easy, then 6 km at marathon pace
 //   PROG·12K[5]@T+15s→T-5s         a progression of 4+ paces: its whole distance, how many paces, first pace to last
+//   PROG·14K[2]:9K@E›5K@M          a progression of 2–3 paces: its whole distance, how many paces, then each one
 //   EASY·8K+6 strides              easy, long and recovery runs finish with their strides
 //   LONG·18K                       long run (the total is left out when it repeats the block)
 //
@@ -525,7 +526,8 @@ function sizeOf(steps: ReadonlyArray<WorkoutStep>): BlockSize | null {
   return { text: formatCodeDuration(totals.seconds), meters: 0, exactDistance: false };
 }
 
-// A progression of this many paces or more reads as a range; a shorter one keeps every step (9K@E›3K@T).
+// A progression of this many paces or more reads as a range; a shorter one writes its count, then every step
+// (12K[3]:4K@E›4K@M›4K@T), so two splits of the same distance never share a name (owner 2026-11-02).
 const RANGE_MIN_SEGMENTS = 4;
 
 // Without a repeat block the main block is the running between the warm-up and the cool-down (all of it when
@@ -567,6 +569,8 @@ function mainBlockOfPlainRun(steps: ReadonlyArray<WorkoutStep>, type: WorkoutTyp
       return `${size}@${anchor}`;
     })
     .join('›');
+  // Every progression shows how many paces it has (owner 2026-11-02).
+  if (type === 'progression') return { ...whole, text: `${whole.text}[${segments.length}]:${text}`, chained: true };
   return { ...whole, text, chained: true };
 }
 
@@ -723,23 +727,27 @@ export function normalizeCodeText(value: string | null | undefined): string {
 /**
  * A stored code in today's form, for codes saved before the progression range (2026-11-01):
  * PROG·8K@T+15s›1K@T+10s›1K@T+5s›1K@T›1K@T-5s·~18.6KM reads PROG·12K[5]@T+15s→T-5s·~18.6KM, like generateWorkoutCode.
- * Any other code comes back as it is.
+ * A shorter chain gets its count: PROG·4K@M›4K@T reads PROG·8K[2]:4K@M›4K@T. Any other code comes back as it is.
  */
 export function currentCodeForm(code: string | null | undefined): string {
   const value = (code ?? '').trim();
   const parts = value.split('·');
   if (parts.length < 2 || parts[0].trim().toUpperCase() !== 'PROG') return value;
   const segments = parts[1].trim().split('›').map((part) => /^(\d+(?:\.\d+)?)(K|m)@([A-Za-z0-9]+(?:[+-]\d+s|\d+%)?)$/.exec(part));
-  if (segments.length < RANGE_MIN_SEGMENTS || segments.some((match) => !match)) return value;
+  if (segments.length < 2 || segments.some((match) => !match)) return value;
   const units = segments as RegExpExecArray[];
   if (units.some((match) => match[2] !== units[0][2])) return value;
+  const total = Math.round(units.reduce((sum, match) => sum + Number(match[1]), 0) * 10) / 10;
+  if (units.length < RANGE_MIN_SEGMENTS) {
+    parts[1] = `${total}${units[0][2]}[${units.length}]:${parts[1].trim()}`;
+    return parts.join('·');
+  }
   // A chain whose sets all carry the same +Ns but the last is a sequence with its rests (1K@M+60s›1K@HM+60s›…), not a range.
   const offsets = units.map((match) => /[+-]\d+s$/.exec(match[3])?.[0] ?? '');
   if (offsets[0] && offsets.slice(0, -1).every((offset) => offset === offsets[0]) && !offsets[offsets.length - 1]) return value;
   const first = units[0][3];
   const last = units[units.length - 1][3];
   if (first === last) return value;
-  const total = Math.round(units.reduce((sum, match) => sum + Number(match[1]), 0) * 10) / 10;
   parts[1] = `${total}${units[0][2]}[${units.length}]@${first}→${last}`;
   return parts.join('·');
 }
