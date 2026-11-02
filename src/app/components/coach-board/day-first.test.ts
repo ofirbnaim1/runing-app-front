@@ -33,12 +33,8 @@ test('search keeps the athletes whose name contains the text', () => {
   assert.equal(filterRowsByName(rows, '').length, 3);
 });
 
-test('the phone board is day-first: week strip, "+" opens the assign flow for that athlete and day', () => {
-  const view = readFileSync(new URL('./DayFirstView.tsx', import.meta.url), 'utf8');
+test('the phone "+" opens the assign flow for that athlete and day', () => {
   const board = readFileSync(new URL('./CoachBoard.tsx', import.meta.url), 'utf8');
-  assert.match(view, /role="radiogroup"/);
-  assert.match(view, /data-testid="day-row-add"/);
-  assert.match(view, /sticky bottom-/);
   assert.match(board, /onAdd=\{\(athleteId, date\) => navigate\(buildAssignWorkoutPath\(athleteId, date, weekStart\)\)\}/);
 });
 

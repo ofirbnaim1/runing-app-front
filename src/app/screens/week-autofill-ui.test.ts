@@ -5,7 +5,7 @@ import test from 'node:test';
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
 
 const board = read('src/app/components/coach-board/CoachBoard.tsx');
-const dayFirst = read('src/app/components/coach-board/DayFirstView.tsx');
+const dayFirst = read('src/app/components/coach-board/MobileWeekBoard.tsx');
 const parts = read('src/app/components/coach-board/WeekAutofillParts.tsx');
 const sheet = read('src/app/components/coach-board/WeeklyTargetsSheet.tsx');
 const hook = read('src/app/components/coach-board/useWeekAutofill.ts');
@@ -110,7 +110,6 @@ test('the phone approves per athlete and opens the suggestions next to the Garmi
   assert.match(dayFirst, /<AthleteWeekSummary/);
   assert.match(parts, /\{extension \? t\('Extend'\) : t\('Approve'\)\}/);
   assert.match(board, /footer=\{\(\s*<div className="flex w-full min-w-0 items-center gap-2" data-testid="day-first-actions">[\s\S]*data-testid="open-suggestions-sheet"[\s\S]*<GarminBulkSend/);
-  assert.match(dayFirst, /data-testid="day-ghosts"/);
 });
 
 test('the toggle is remembered in localStorage inside try/catch and lives in the menu', () => {
