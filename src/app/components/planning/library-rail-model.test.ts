@@ -43,3 +43,29 @@ test('a group is ordered easiest first: level, then fewer reps, the shorter rep 
   const order = orderGroupRows(rows, (one) => one.level, (one) => one.km).map((one) => one.key);
   assert.deepEqual(order, ['beg', 'int-5x400-short', 'int-5x400-long', 'int-5x800', 'int-6x400', 'adv', 'none']);
 });
+
+test('progressions are ordered by their steps, then the main part: PROG·12K[5] after the 3-step 12K (owner 2026-11-02)', () => {
+  const run = (km: number, pace: string) => ({ stepType: 'run', durationKind: 'distance', durationValue: km, durationUnit: 'km', plannedNotes: pace });
+  const ends = (main: object[]) => [
+    { stepType: 'warmup', durationValue: 20, durationUnit: 'minutes', plannedNotes: 'vdot_easy' },
+    { stepType: 'repeat', durationUnit: 'repeat', repeatCount: 4, children: [
+      { stepType: 'run', durationValue: 100, durationUnit: 'meters', plannedNotes: 'vdot_repetition' },
+      { stepType: 'recover', durationValue: 1, durationUnit: 'minutes', plannedNotes: '' },
+    ] },
+    ...main,
+    { stepType: 'cooldown', durationValue: 10, durationUnit: 'minutes', plannedNotes: 'vdot_easy' },
+  ];
+  const template = (templateId: string, main: object[]) => ({ templateId, name: templateId, code: templateId, workoutType: 'progression', steps: ends(main), folderId: '' });
+  const five = template('PROG·12K[5]', [run(8, 'vdot_threshold+15s'), run(1, 'vdot_threshold+10s'), run(1, 'vdot_threshold+5s'), run(1, 'vdot_threshold'), run(1, 'vdot_threshold-5s')]);
+  const threeLong = template('PROG·4K@E›4K@M›4K@T', [run(4, 'vdot_easy'), run(4, 'vdot_marathon'), run(4, 'vdot_threshold')]);
+  // 2 km steps at the same pace in a row are one step: 4K@E›6K@M›4K@T has 3.
+  const threeLonger = template('PROG·4K@E›6K@M›4K@T', [run(2, 'vdot_easy'), run(2, 'vdot_easy'), run(2, 'vdot_marathon'), run(2, 'vdot_marathon'), run(2, 'vdot_marathon'), run(2, 'vdot_threshold'), run(2, 'vdot_threshold')]);
+  const two = template('PROG·4K@M›4K@T', [run(4, 'vdot_marathon'), run(4, 'vdot_threshold')]);
+  const rows = buildRail([five, threeLonger, threeLong, two] as never).find((one) => one.type === 'progression')!
+    .groups.flatMap((group) => group.saved);
+  assert.deepEqual(Object.fromEntries(rows.map((row) => [row.template.templateId, row.cls.stages])),
+    { 'PROG·4K@M›4K@T': 2, 'PROG·4K@E›4K@M›4K@T': 3, 'PROG·4K@E›6K@M›4K@T': 3, 'PROG·12K[5]': 5 });
+  // Same level and the same total for all: steps first, then the main part, never the order they were saved in.
+  const order = orderGroupRows(rows, () => 'intermediate', () => 18.6).map((row) => row.template.templateId);
+  assert.deepEqual(order, ['PROG·4K@M›4K@T', 'PROG·4K@E›4K@M›4K@T', 'PROG·4K@E›6K@M›4K@T', 'PROG·12K[5]']);
+});

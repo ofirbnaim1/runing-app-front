@@ -46,9 +46,20 @@ export function filedPlace(cls: Pick<WorkoutClass, 'type' | 'group'>): string {
 /** The rep length as a number: distances (`d400`) before times (`t90`), shorter first; no single rep last. */
 const repOrder = (rep: string) => (rep ? (rep.startsWith('d') ? 0 : 1) * 1e7 + Number(rep.slice(1)) : 2e7);
 
-/** Library order: fewest repetitions first, then the shorter rep, then the shorter main part. */
-export function compareByReps(a: Pick<WorkoutClass, 'reps' | 'rep' | 'mainKm'>, b: Pick<WorkoutClass, 'reps' | 'rep' | 'mainKm'>): number {
-  return a.reps - b.reps || repOrder(a.rep) - repOrder(b.rep) || a.mainKm - b.mainKm;
+type OrderClass = Pick<WorkoutClass, 'reps' | 'rep'> & Partial<Pick<WorkoutClass, 'type' | 'stages' | 'mainKm'>>;
+
+/**
+ * Progressions among themselves (owner 2026-11-02): fewer steps first, then the shorter main part, whatever the
+ * warm-up adds to the total. 0 for any other pair.
+ */
+function compareProgression(a: OrderClass, b: OrderClass): number {
+  if (a.type !== 'progression' || b.type !== 'progression') return 0;
+  return (a.stages ?? 0) - (b.stages ?? 0) || (a.mainKm ?? 0) - (b.mainKm ?? 0);
+}
+
+/** Library order: fewest repetitions first (a progression: fewest steps), then the shorter rep, then the shorter main part. */
+export function compareByReps(a: OrderClass & { mainKm: number }, b: OrderClass & { mainKm: number }): number {
+  return a.reps - b.reps || compareProgression(a, b) || repOrder(a.rep) - repOrder(b.rep) || a.mainKm - b.mainKm;
 }
 
 /** A recovery in seconds for ordering: a jog distance (`d200`) at about 6:00/km, a time (`t90`, `w60`, `s60`) as it is. */
@@ -58,15 +69,16 @@ export type RowLevel = keyof typeof LEVEL_RANK | null | undefined;
 
 /**
  * A group's saved workouts and catalog shapes as one list, easiest on top: level (beginner first, none last), then
- * fewer repetitions, the shorter rep and the shorter workout (total estimated distance).
+ * fewer repetitions (a progression: fewer steps, then the shorter main part), the shorter rep and the shorter workout
+ * (total estimated distance).
  */
-export function orderGroupRows<R extends { cls: Pick<WorkoutClass, 'reps' | 'rep'> }>(
+export function orderGroupRows<R extends { cls: OrderClass }>(
   rows: ReadonlyArray<R>,
   levelOf: (row: R) => RowLevel,
   kmOf: (row: R) => number,
 ): R[] {
   const rank = (row: R) => { const level = levelOf(row); return level ? LEVEL_RANK[level] : 3; };
-  return [...rows].sort((a, b) => rank(a) - rank(b) || a.cls.reps - b.cls.reps || repOrder(a.cls.rep) - repOrder(b.cls.rep)
+  return [...rows].sort((a, b) => rank(a) - rank(b) || a.cls.reps - b.cls.reps || compareProgression(a.cls, b.cls) || repOrder(a.cls.rep) - repOrder(b.cls.rep)
     || kmOf(a) - kmOf(b));
 }
 

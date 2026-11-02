@@ -197,6 +197,8 @@ export type WorkoutClass = {
   /** The recovery of the main block (`t90`, `d200`, `w60` walk, `s60` stand), or ''. */
   rest: string;
   mainKm: number;
+  /** A progression's steps: its runs in a row at a new pace each (12K[5] = 5); 0 for every other type. */
+  stages: number;
   repsBucket: RepsBucket | null;
   volumeBucket: VolumeBucket;
 };
@@ -411,6 +413,12 @@ function groupOf(type: OfferedWorkoutType, main: ReadonlyArray<WorkoutStep>, nam
   }
 }
 
+/** A progression's steps, as its name counts them: runs in a row at the same pace (T+15s ≠ T) make one step. */
+function progressionStages(steps: ReadonlyArray<WorkoutStep>): number {
+  const anchors = runSteps(steps).map((step) => (step.plannedNotes || '').trim().toLowerCase());
+  return anchors.filter((anchor, index) => index === 0 || anchor !== anchors[index - 1]).length;
+}
+
 /**
  * Group, family and filter buckets of a workout of `type`, read off its steps, and its code or the catalog (named
  * sessions). A workout that fits no sub-group of its type lands in "Combined".
@@ -435,6 +443,7 @@ export function classifyWorkout(type: OfferedWorkoutType, steps: ReadonlyArray<W
     reps: count,
     rest: uniform?.rest ?? '',
     mainKm,
+    stages: type === 'progression' ? progressionStages(block ? block.children ?? [] : main) : 0,
     repsBucket: count > 0 ? repsBucket(count) : null,
     volumeBucket: volumeBucket(mainKm),
   };
