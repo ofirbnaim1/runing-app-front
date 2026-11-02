@@ -2010,12 +2010,10 @@ input[type='date'] {
   z-index: 20;
   margin-inline: -16px;
   padding: 6px 16px;
-  background: linear-gradient(180deg, rgba(22, 20, 28, 0.88), rgba(15, 14, 19, 0.8));
+  /* Opaque, no blur and no layer transform: on iOS a sticky bar with backdrop-filter (and translateZ) shakes while the
+     page scrolls (owner 2026-10-30 and again 2026-11-02). */
+  background: linear-gradient(180deg, rgb(22, 20, 28), rgb(17, 16, 22));
   border-block: 1px solid var(--g-hair);
-  -webkit-backdrop-filter: var(--g-blur);
-  backdrop-filter: var(--g-blur);
-  /* Its own layer: iOS otherwise repaints the blur on every scroll frame and the bar shakes. */
-  transform: translateZ(0);
 }
 
 .g-anchor {
@@ -2585,10 +2583,9 @@ input[type='date'] {
     min-height: 34px;
     margin-inline: -8px;
     padding: 0 12px;
-    background: linear-gradient(180deg, rgba(34, 31, 44, 0.92), rgba(26, 24, 34, 0.9));
+    /* Opaque, no blur: a blurred sticky strip shakes on iOS while scrolling, like the anchor bar above it. */
+    background: linear-gradient(180deg, rgb(34, 31, 44), rgb(26, 24, 34));
     border-bottom: 1px solid var(--g-hair);
-    -webkit-backdrop-filter: var(--g-blur);
-    backdrop-filter: var(--g-blur);
   }
   @media (min-width: 1024px) {
     .g-ladder-head { --g-ladder-head-top: 0px; border-radius: 0 0 12px 12px; }
