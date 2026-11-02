@@ -246,6 +246,12 @@ const FIXED: { gap: string; who: string; path: string; phone?: Reach; desktop?: 
     // A long press starts selecting; the selection bar offers "select all shown" (the header ⋯ is gone).
     phone: { steps: [longPressTile('noa')], sees: (p) => p.getByTestId('athletes-select-all') },
   },
+  // One Library (2026-11-02): every saved workout row has the ⋯ menu with duplicate, move and delete, on both sides.
+  ...(['שכפול', 'העברה לתיקייה', 'מחיקה'] as const).map((name) => ({
+    gap: `L1 Library row menu: ${name}`, who: 'coach', path: '/planning/templates',
+    phone: { steps: [tap('[data-testid="lr-row-menu"]')], sees: (p: Page) => p.getByRole('menuitem', { name }) },
+    desktop: { steps: [tap('[data-testid="lr-row-menu"]')], sees: (p: Page) => p.getByRole('menuitem', { name }) },
+  })),
   {
     gap: 'P23 health declarations refresh', who: 'coach', path: '/planning/health-declarations',
     phone: { sees: (p) => p.getByRole('button', { name: 'רענון' }) }, desktop: { sees: (p) => p.getByRole('button', { name: 'רענון' }) },
