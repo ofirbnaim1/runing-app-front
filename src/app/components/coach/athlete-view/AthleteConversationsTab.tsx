@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import type { CoachConversationDto, WorkoutThreadKind } from '../../../api/contracts';
 import { t } from '../../../i18n/i18n.ts';
-import { formatAppDate } from '../../../utils/formatters';
 import {
   announceConversationsChanged,
   conversationTitle,
@@ -13,7 +12,7 @@ import {
   workoutRouteFor,
   type ConversationRef,
 } from '../../../utils/conversations.ts';
-import { defaultThread, threadInitial, threadWorkoutType } from '../../../utils/athlete-conversations.ts';
+import { defaultThread, threadDayLabel, threadInitial, threadWorkoutType } from '../../../utils/athlete-conversations.ts';
 import { BottomSheet, GlassCard, GlassEmptyState, GlassErrorState, GlassLoadingState } from '../../glass';
 import { typeColor } from '../../coach-board/mobile-board.ts';
 import { cn } from '../../ui/utils';
@@ -63,7 +62,7 @@ function ThreadAvatar({ item }: { item: CoachConversationDto }) {
 
 function ThreadRow({ item, selected, onOpen }: { item: CoachConversationDto; selected: boolean; onOpen: () => void }) {
   const unread = item.unreadCount > 0;
-  const day = item.workoutDate ? formatAppDate(item.workoutDate) : '';
+  const day = threadDayLabel(item.workoutDate);
   return (
     <li>
       <button
@@ -81,7 +80,7 @@ function ThreadRow({ item, selected, onOpen }: { item: CoachConversationDto; sel
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-baseline gap-2">
             <span className={cn('t-body min-w-0 truncate text-g-text', unread ? 'font-bold' : 'font-semibold')} dir="ltr">{conversationTitle(item)}</span>
-            {day ? <span className="t-caption shrink-0 text-g-muted" dir="ltr">{day}</span> : null}
+            {day ? <span className="t-caption shrink-0 text-g-muted">{day}</span> : null}
             <time className={cn('t-caption ms-auto shrink-0', unread ? 'text-g-accent' : 'text-g-muted')} dateTime={item.lastActivityAt}>{formatChatTime(item.lastActivityAt)}</time>
           </span>
           <span className="flex min-w-0 items-center gap-2">
@@ -268,7 +267,7 @@ export function AthleteConversationsTab({ athleteEmail, athleteName = '', rows, 
                 onClick={() => { setStarted(asThread(row, athleteEmail, athleteName)); setChosen({ athleteEmail, kind: row.kind, id: row.id }); setPicking(false); }}
               >
                 <span className="t-body min-w-0 flex-1 truncate font-medium text-g-text" dir="ltr">{row.title}</span>
-                <span className="t-small shrink-0 text-g-muted" dir="ltr">{formatAppDate(row.date)}</span>
+                <span className="t-small shrink-0 text-g-muted">{threadDayLabel(row.date)}</span>
               </button>
             </li>
           ))}

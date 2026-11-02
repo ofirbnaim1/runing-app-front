@@ -31,3 +31,9 @@ test('workout type from the code prefix or the name', () => {
   assert.equal(threadWorkoutType('THR·3×2K@T'), 'tempo');
   assert.equal(threadWorkoutType(null), 'other');
 });
+
+test('thread day label is the short weekday form', async () => {
+  const { threadDayLabel } = await import('./athlete-conversations.ts');
+  assert.equal(threadDayLabel('2026-11-01'), 'א׳ 1.11');
+  assert.equal(threadDayLabel(null), '');
+});

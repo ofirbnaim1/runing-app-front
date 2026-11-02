@@ -45,3 +45,14 @@ export function threadInitial(item: Pick<CoachConversationDto, 'workoutTitle'>):
 }
 
 export { conversationTitle };
+
+const WEEKDAY_LETTERS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
+
+/** "2026-11-01" -> "א׳ 1.11": weekday letter and day.month, no year. */
+export function threadDayLabel(value: string | null | undefined): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? '');
+  if (!match) return '';
+  const [, year, month, day] = match;
+  const weekday = new Date(Number(year), Number(month) - 1, Number(day)).getDay();
+  return `${WEEKDAY_LETTERS[weekday]} ${Number(day)}.${Number(month)}`;
+}
