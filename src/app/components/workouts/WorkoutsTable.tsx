@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import type { ExecutionStatus } from '../../api/execution-status';
 import { ReviewedMark, StatusChip, getWorkoutRowName, shouldShowRowChip } from '../glass';
@@ -21,7 +22,12 @@ export type WorkoutTableRow = {
   canCompare: boolean;
   /** The coach marked it reviewed. */
   reviewed?: boolean;
+  /** YYYY-MM of the run: a month header row opens each month when the table is sorted by date. */
+  monthKey?: string;
 };
+
+/** Text of a month header row: "נובמבר 2026" and "5 ריצות · 40.2 ק\"מ". */
+export type WorkoutMonthHead = { label: string; summary: string };
 
 type WorkoutsTableProps = {
   rows: readonly WorkoutTableRow[];
@@ -32,6 +38,10 @@ type WorkoutsTableProps = {
   maxSelection: number;
   onOpen: (row: WorkoutTableRow) => void;
   onToggle: (row: WorkoutTableRow) => void;
+  /** The Status column: only where the list holds runs of different statuses (the history holds completed runs only). */
+  showStatus?: boolean;
+  /** Month header rows by month key; dropped whenever the table is sorted by anything but date. */
+  monthHeads?: Readonly<Record<string, WorkoutMonthHead>>;
 };
 
 const COLUMNS: ReadonlyArray<{ key: WorkoutSortKey; label: string; numeric?: boolean }> = [
@@ -45,7 +55,10 @@ const COLUMNS: ReadonlyArray<{ key: WorkoutSortKey; label: string; numeric?: boo
 ];
 
 /** Desktop view of the workouts: column headers sort, a checkbox for Compare shows on hover or focus. */
-export function WorkoutsTable({ rows, sort, onSort, selectMode, selectedIds, maxSelection, onOpen, onToggle }: WorkoutsTableProps) {
+export function WorkoutsTable({ rows, sort, onSort, selectMode, selectedIds, maxSelection, onOpen, onToggle, showStatus = true, monthHeads }: WorkoutsTableProps) {
+  const columns = showStatus ? COLUMNS : COLUMNS.filter((column) => column.key !== 'status');
+  const grouped = sort.key === 'date' && Boolean(monthHeads);
+  let lastMonth = '';
   return (
     <div className="g-table-scroll">
       <table className="g-table w-full" data-testid="workouts-table">
@@ -53,7 +66,7 @@ export function WorkoutsTable({ rows, sort, onSort, selectMode, selectedIds, max
         <thead>
           <tr>
             <th scope="col" className="w-12"><span className="sr-only">{t('Select for compare')}</span></th>
-            {COLUMNS.map((column) => {
+            {columns.map((column) => {
               const active = sort.key === column.key;
               const Icon = !active ? ArrowUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown;
               return (
@@ -75,9 +88,21 @@ export function WorkoutsTable({ rows, sort, onSort, selectMode, selectedIds, max
           {rows.map((row) => {
             const selected = Boolean(row.activityId) && selectedIds.includes(row.activityId!);
             const showChip = shouldShowRowChip(row.name, row.status);
+            const head = grouped && row.monthKey && row.monthKey !== lastMonth ? monthHeads?.[row.monthKey] : undefined;
+            if (row.monthKey) lastMonth = row.monthKey;
             return (
+              <Fragment key={row.id}>
+              {head ? (
+                <tr className="g-table-group" data-testid="workouts-table-month">
+                  <th scope="colgroup" colSpan={columns.length + 1} className="!normal-case !tracking-normal text-start">
+                    <span className="inline-flex flex-wrap items-baseline gap-x-3">
+                      <b className="text-[var(--g-text)]">{head.label}</b>
+                      <span className="g-num g-muted">{head.summary}</span>
+                    </span>
+                  </th>
+                </tr>
+              ) : null}
               <tr
-                key={row.id}
                 data-status={row.status}
                 data-selected={selected ? 'true' : undefined}
                 onClick={() => (selectMode && row.canCompare ? onToggle(row) : row.canOpen ? onOpen(row) : undefined)}
@@ -112,13 +137,16 @@ export function WorkoutsTable({ rows, sort, onSort, selectMode, selectedIds, max
                 <td className="g-num whitespace-nowrap">{row.durationText || EMPTY_METRIC}</td>
                 <td className="g-num whitespace-nowrap" style={{ unicodeBidi: 'isolate' }}>{row.paceText || EMPTY_METRIC}</td>
                 <td className="g-num whitespace-nowrap">{row.hrText || EMPTY_METRIC}</td>
-                <td className="whitespace-nowrap">
-                  <span className="inline-flex items-center gap-2">
-                    {showChip ? <StatusChip status={row.status} /> : <span className="g-muted">{EMPTY_METRIC}</span>}
-                    {row.reviewed ? <ReviewedMark /> : null}
-                  </span>
-                </td>
+                {showStatus ? (
+                  <td className="whitespace-nowrap">
+                    <span className="inline-flex items-center gap-2">
+                      {showChip ? <StatusChip status={row.status} /> : <span className="g-muted">{EMPTY_METRIC}</span>}
+                      {row.reviewed ? <ReviewedMark /> : null}
+                    </span>
+                  </td>
+                ) : null}
               </tr>
+              </Fragment>
             );
           })}
         </tbody>
