@@ -310,7 +310,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
               <div className="g-ladder-row g-ladder-lap g-ladder-rest" data-testid={`review-segment-${block.stepIndex}-rest`}>
                 <span className="g-ladder-chev" aria-hidden="true" />
                 <span className="g-ladder-num" />
-                <span className="g-ladder-label">{t('Rest')}</span>
+                <span className="g-ladder-label">{rest.floatFeel ? t(rest.floatFeel) : t('Rest')}</span>
                 <span className="g-ladder-rest-info">
                   {[
                     rest.actualTimeSeconds != null ? <bdi key="time" dir="ltr">{formatDuration(Math.round(rest.actualTimeSeconds))}</bdi> : null,

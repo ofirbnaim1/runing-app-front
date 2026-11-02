@@ -211,3 +211,14 @@ test('pace scale spans targets and paces run on round ticks, faster is taller', 
   assert.equal(paceHeightPercent(scale, 480), 4);
   assert.equal(buildPaceScale([block({ targetUnit: 'hr', status: 'not_run' })]), null);
 });
+
+test('a float recovery (1m@medium) carries its feel, a plain recovery none (Aviv FRTK, 2026-11-02)', () => {
+  const [run, float, rest] = buildStepBlocks([
+    group(0, 'active'),
+    group(1, 'recovery', { plannedNotes: 'medium' }),
+    group(2, 'recovery'),
+  ], new Map());
+  assert.equal(run.floatFeel, null);
+  assert.equal(float.floatFeel, 'Medium');
+  assert.equal(rest.floatFeel, null);
+});
