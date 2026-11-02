@@ -14,11 +14,10 @@ const tips = [
   { title: ' ', body: '' },
 ];
 
-test('coach tips render in the library preview and the editor, warn items marked, empty tips skipped', async () => {
+test('coach tips render in the editor, warn items marked, empty tips skipped', async () => {
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { CoachTipsPreview, CoachTipsPanel } = await server.ssrLoadModule('/src/app/components/planning/CoachTips.tsx');
-    const { TemplatePreviewContent } = await server.ssrLoadModule('/src/app/components/planning/TemplatePreview.tsx');
 
     const preview = renderToStaticMarkup(createElement(CoachTipsPreview, { tips }));
     assert.match(preview, /data-testid="template-coach-tips"/);
@@ -34,11 +33,6 @@ test('coach tips render in the library preview and the editor, warn items marked
 
     assert.equal(renderToStaticMarkup(createElement(CoachTipsPreview, { tips: [] })), '');
     assert.equal(renderToStaticMarkup(createElement(CoachTipsPanel, {})), '');
-
-    const template = {
-      templateId: 't1', name: 'Track Tue', notes: '', steps: [], coachTips: tips, updatedAt: '2026-10-01',
-    };
-    assert.match(renderToStaticMarkup(createElement(TemplatePreviewContent, { template })), /Volume cap/);
   } finally {
     await server.close();
   }

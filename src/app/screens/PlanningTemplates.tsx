@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { CalendarPlus, FolderTree, Info, Library, Plus, RefreshCw, Search, Sparkles, X } from 'lucide-react';
+import { CalendarPlus, FolderTree, Info, MoreHorizontal, Plus, RefreshCw, Search, Sparkles, X } from 'lucide-react';
 import {
-  GlassEmptyState,
   GlassLoadingState,
   PageHeader,
   SegmentedControl,
@@ -10,30 +9,21 @@ import {
 } from '../components/glass';
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import { PlanningNotice } from '../components/planning/WorkoutStructureBar';
-import { filterAndSortLibrary, type LibrarySort } from '../components/planning/library-filters';
 import {
-  ALL_FOLDERS_ID,
-  UNFILED_FOLDER_ID,
   WORKOUT_TYPE_LABELS,
   countByFolder,
 } from '../components/planning/library-folders';
 import { findDuplicateTemplateName } from '../components/planning/library-name-check';
 import { LibraryGuide } from '../components/planning/LibraryGuide';
-import { LibraryFolderRail } from '../components/planning/LibraryFolderRail';
-import { ALL_TYPES, LibraryRaceChips, LibraryTypeChips } from '../components/planning/LibraryTypeChips';
-import { raceTagOfCode, type RaceTag } from '../components/planning/workout-code-reading';
-import { LibraryWorkoutCard } from '../components/planning/LibraryWorkoutCard';
+import { LibraryFoldersSheet } from '../components/planning/LibraryFoldersSheet';
 import { LegacyPlannedSection } from '../components/planning/LegacyPlannedSection';
 import { TypePrefixesSheet } from '../components/planning/TypePrefixesSheet';
 import {
   applyStoredTypeSettings,
-  countByType,
   saveTypeSettings,
-  templateWorkoutType,
-  visibleWorkoutTypes,
   type WorkoutTypeSettings,
 } from '../components/planning/workout-type-settings';
-import { liveWorkoutCode, normalizeWorkoutType, type WorkoutTypeValue } from '../components/planning/workout-code';
+import { liveWorkoutCode, normalizeWorkoutType } from '../components/planning/workout-code';
 import {
   WorkoutBuilderDialog,
   folderSelectOptions,
@@ -62,15 +52,11 @@ import { countLibraryCleanup, LibraryCleanupSheet } from '../components/planning
 import { LibraryOrganizeSheet } from '../components/planning/LibraryOrganizeSheet';
 import { planLibraryOrganize, type OrganizeRow } from '../components/planning/library-organize';
 import { assignPathFromLibrary, findPreselectedAthlete, readAssignAthleteId, readAssignDate, readLibraryAction, wantsNewLibraryWorkout } from '../components/planning/assign-athlete-link';
-import { EMPTY_SELECTION, FamilyBrowser, type BrowserSelection } from '../components/planning/FamilyBrowser';
 import { LibraryRailBrowser } from '../components/planning/LibraryRailBrowser';
 import { useIsDesktopShell } from '../components/shell/ShellSlots';
 import { formatDayLabel } from '../components/planning/schedule-weeks';
 import { readLibraryDraft, writeLibraryDraft } from '../components/planning/library-draft';
-import type { CellChoice } from '../components/planning/FamilyMatrixPane';
-import { useLibraryPrefs } from '../components/coach-board/useLibraryPrefs';
 import { referencePace } from '../components/coach-board/assign-flow';
-import { templateUsage, type ScheduledHistoryItem } from '../components/coach-board/assign-families';
 import { createClientId } from '../utils/clientId';
 import {
   createWorkoutTemplate,
@@ -82,7 +68,6 @@ import {
   getPlanningGroups,
   getWorkoutTemplateFolders,
   getWorkoutTemplates,
-  getWorkoutTemplatesLastScheduled,
   renameWorkoutTemplateFolder,
   updateWorkoutTemplate,
 } from '../api/coach';
@@ -91,10 +76,10 @@ import { getPlanningSession } from '../planning-session';
 import { toApiError } from '../api/client';
 import { formatAppDateTime } from '../utils/formatters';
 import { createAsyncActionGate } from '../utils/asyncActionGate';
-import { hasPersistedWorkoutId, workoutActionRowKey } from '../components/planning/workout-library-actions';
 import { GLOSSARY } from '../copy/glossary';
 import { t, tn } from '../i18n/i18n.ts';
 import { AppSelect } from '../components/glass';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import { BottomSheet } from '../components/ui/bottom-sheet';
 
 // The Library is where coaches build workouts and schedule them: Library → Schedule → done,
@@ -103,11 +88,6 @@ import { BottomSheet } from '../components/ui/bottom-sheet';
 // Workouts are filed in the coach's own folders (created, renamed and deleted here); nothing is built in.
 
 const INPUT_CLASS = 'g-input h-11 text-base';
-
-const librarySortOptions = (): ReadonlyArray<SegmentOption<LibrarySort>> => [
-  { value: 'recent', label: t('Recent') },
-  { value: 'az', label: t('A–Z') },
-];
 
 type LibraryTab = 'workouts' | 'plans';
 
@@ -118,10 +98,6 @@ const libraryTabOptions = (): ReadonlyArray<SegmentOption<LibraryTab>> => [
 
 type FolderDialogState = { mode: 'create' } | { mode: 'rename'; folder: WorkoutTemplateFolder };
 
-// The type rail is how the Library is browsed; ?view=families and ?view=folders keep the older views reachable.
-type LibraryView = 'rail' | 'families' | 'folders';
-
-
 export function PlanningTemplates() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -130,21 +106,11 @@ export function PlanningTemplates() {
   const [tab, setTab] = useState<LibraryTab>(() => (new URLSearchParams(location.search).get('tab') === 'plans' ? 'plans' : 'workouts'));
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
   const [folders, setFolders] = useState<WorkoutTemplateFolder[]>([]);
-  const [view] = useState<LibraryView>(() => {
-    const asked = new URLSearchParams(location.search).get('view');
-    return asked === 'folders' || asked === 'families' ? asked : 'rail';
-  });
   const phone = !useIsDesktopShell();
   // Phone toolbar: tabs, search, refresh, guide and + in one row; the rail list reads the search and starts the new workout.
   const [railQuery, setRailQuery] = useState('');
   const [railSearchOpen, setRailSearchOpen] = useState(false);
   const railNewRef = useRef<(() => void) | null>(null);
-  const [browse, setBrowse] = useState<BrowserSelection>(EMPTY_SELECTION);
-  const [history, setHistory] = useState<ScheduledHistoryItem[]>([]);
-  const [cellBusy, setCellBusy] = useState(false);
-  const prefs = useLibraryPrefs();
-  const favoriteSet = useMemo(() => new Set(prefs.favorites), [prefs.favorites]);
-  const [selectedFolder, setSelectedFolder] = useState(ALL_FOLDERS_ID);
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const paceAthletes = useMemo(() => paceAthletesFrom(athletes, scheduleAthleteName), [athletes]);
   const familyAthletes = useMemo(() => paceAthletes.map((athlete) => ({ pace: athlete.context })), [paceAthletes]);
@@ -165,15 +131,16 @@ export function PlanningTemplates() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<WorkoutTemplate | null>(null);
   const [deleting, setDeleting] = useState(false);
-  // The coach's own type prefixes and the types they offer (this browser); the type chips filter by them.
+  // The coach's own type prefixes and the types they offer (this browser).
   const [typeSettings, setTypeSettings] = useState<WorkoutTypeSettings>(() => applyStoredTypeSettings());
   const [prefixesOpen, setPrefixesOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [cleanupOpen, setCleanupOpen] = useState(false);
   const [organizeOpen, setOrganizeOpen] = useState(false);
   const [organizing, setOrganizing] = useState(false);
-  const [typeFilter, setTypeFilter] = useState<WorkoutTypeValue | typeof ALL_TYPES>(ALL_TYPES);
-  const [raceFilter, setRaceFilter] = useState<RaceTag | typeof ALL_TYPES>(ALL_TYPES);
+  const [foldersOpen, setFoldersOpen] = useState(false);
+  // The folders sheet closes while a folder dialog is open and comes back after it (back = one step).
+  const [foldersBack, setFoldersBack] = useState(false);
   const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
   const [folderName, setFolderName] = useState('');
   const [folderBusy, setFolderBusy] = useState(false);
@@ -233,66 +200,19 @@ export function PlanningTemplates() {
     void loadFolders();
   }, [loadTemplates, loadFolders]);
 
-  const sortedTemplates = useMemo(
-    () => [...templates].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
-    [templates],
-  );
   const customFolderIds = useMemo(() => new Set(folders.map((folder) => folder.folderId)), [folders]);
   const cleanupCount = useMemo(() => countLibraryCleanup(templates), [templates]);
   const organizeCount = useMemo(() => planLibraryOrganize(templates, folders, (type) => t(WORKOUT_TYPE_LABELS[type])).length, [templates, folders]);
-  const folderCounts = useMemo(() => countByFolder(sortedTemplates, customFolderIds), [sortedTemplates, customFolderIds]);
-  // A deleted folder that was open falls back to "All".
-  const activeFolder = selectedFolder === ALL_FOLDERS_ID || selectedFolder === UNFILED_FOLDER_ID
-    || customFolderIds.has(selectedFolder)
-    ? selectedFolder
-    : ALL_FOLDERS_ID;
-  const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<LibrarySort>('recent');
-  // Type = an automatic filter by the code prefix, across every folder; the folder narrows it further.
-  const folderTemplates = useMemo(
-    () => filterAndSortLibrary(sortedTemplates, query, sort, { folderId: activeFolder, customFolderIds }),
-    [activeFolder, customFolderIds, query, sort, sortedTemplates],
-  );
-  const typeCounts = useMemo(() => countByType(folderTemplates), [folderTemplates]);
-  const typeTemplates = useMemo(
-    () => (typeFilter === ALL_TYPES ? folderTemplates : folderTemplates.filter((template) => templateWorkoutType(template) === typeFilter)),
-    [folderTemplates, typeFilter],
-  );
-  // Race = the race pace the code is aimed at (@10K, @15K, @HM, @M), on top of the type.
-  const raceCounts = useMemo(() => {
-    const counts: Partial<Record<RaceTag, number>> = {};
-    for (const template of typeTemplates) {
-      const race = raceTagOfCode(liveWorkoutCode(template));
-      if (race) counts[race] = (counts[race] ?? 0) + 1;
-    }
-    return counts;
-  }, [typeTemplates]);
-  const visibleTemplates = useMemo(
-    () => (raceFilter === ALL_TYPES ? typeTemplates : typeTemplates.filter((template) => raceTagOfCode(liveWorkoutCode(template)) === raceFilter)),
-    [raceFilter, typeTemplates],
-  );
-  const typeChipTypes = useMemo(() => visibleWorkoutTypes(typeSettings, typeFilter === ALL_TYPES ? null : typeFilter), [typeSettings, typeFilter]);
+  const folderCounts = useMemo(() => countByFolder(templates, customFolderIds), [templates, customFolderIds]);
   const saveTypeSetup = (next: WorkoutTypeSettings) => {
     saveTypeSettings(next);
     setTypeSettings(next);
-    // A type that was removed while it was the open filter falls back to everything.
-    if (typeFilter !== ALL_TYPES && next.hidden.includes(typeFilter)) setTypeFilter(ALL_TYPES);
   };
 
   const openCreate = () => {
     setEditing(null);
     createRequestIdRef.current = createClientId();
-    setForm(emptyBuilderValue(activeFolder === ALL_FOLDERS_ID || activeFolder === UNFILED_FOLDER_ID ? '' : activeFolder));
-    setFormError('');
-    setFormOpen(true);
-  };
-
-  // ✎ on a matrix cell nobody saved yet: the builder opens with the cell's workout, saved only when the coach saves it.
-  const openCreateFromCell = (choice: CellChoice) => {
-    if (!choice.family.form) return;
-    setEditing(null);
-    createRequestIdRef.current = createClientId();
-    setForm({ ...emptyBuilderValue(), workoutType: choice.family.form.type, steps: toPlanSteps(choice.cell.steps) });
+    setForm(emptyBuilderValue());
     setFormError('');
     setFormOpen(true);
   };
@@ -333,7 +253,7 @@ export function PlanningTemplates() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state]);
 
-  // "Edit" / "Duplicate" on a board Library card: once the workouts are loaded, act on that one.
+  // "Edit" / "Duplicate" / "Move" / "Delete" on a board Library row: once the workouts are loaded, act on that one.
   useEffect(() => {
     const action = readLibraryAction(location.state);
     if (!action) return;
@@ -341,6 +261,8 @@ export function PlanningTemplates() {
     if (!template) return;
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
     if (action.kind === 'edit') openEdit(template);
+    else if (action.kind === 'move') openMove(template);
+    else if (action.kind === 'delete') openDeleteDialog(template);
     else void handleDuplicate(template.templateId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state, templates]);
@@ -351,58 +273,7 @@ export function PlanningTemplates() {
     navigate(assignPathFromLibrary(location.search, { templateId: template.templateId }));
   };
 
-  // How often each workout was scheduled (90 days): the families' usage line, sort and "Recent".
-  useEffect(() => {
-    let cancelled = false;
-    getWorkoutTemplatesLastScheduled(clubId)
-      .then((response) => { if (!cancelled) setHistory(response.items ?? []); })
-      .catch(() => { /* The families still show; only the usage line stays empty. */ });
-    return () => { cancelled = true; };
-  }, [clubId]);
-  const usage = useMemo(() => templateUsage(history, new Map()), [history]);
   const familyTemplates = useMemo(() => templates.filter((template) => template.status !== 'archived'), [templates]);
-
-  // A cell nobody saved yet, created in its type's folder exactly as the matrix shows it.
-  const createFromCell = async (choice: CellChoice): Promise<WorkoutTemplate | null> => {
-    const form = choice.family.form;
-    if (!form) return null;
-    setCellBusy(true);
-    setError('');
-    try {
-      const saved = await createWorkoutTemplate({
-        clubId,
-        coachEmail,
-        clientRequestId: createClientId(),
-        name: choice.cell.code,
-        code: choice.cell.code,
-        notes: '',
-        workoutType: form.type,
-        folderId: await typeFolderIdFor(form.type),
-        steps: toPlanSteps(choice.cell.steps),
-      });
-      await loadTemplates();
-      return saved;
-    } catch (err) {
-      setError(t('Could not create the workout: {message}', { message: toApiError(err).message }));
-      return null;
-    } finally {
-      setCellBusy(false);
-    }
-  };
-
-  // "Assign to athletes" (entry ב): the שיבוץ tab opens on step 2 with this workout; an easy or recovery cell goes as a board run.
-  const assignFromFamily = async (choice: CellChoice) => {
-    if (choice.template) {
-      navigate(assignPathFromLibrary(location.search, { templateId: choice.template.templateId }));
-      return;
-    }
-    if (choice.family.form?.boardOnly) {
-      navigate(assignPathFromLibrary(location.search, { cellKey: choice.cell.key }));
-      return;
-    }
-    const saved = await createFromCell(choice);
-    if (saved) navigate(assignPathFromLibrary(location.search, { templateId: saved.templateId }));
-  };
 
   // A new workout with no folder chosen is filed in the folder of its type, created on first use.
   const typeFolderIdFor = async (workoutType: string) => {
@@ -522,6 +393,7 @@ export function PlanningTemplates() {
   };
 
   const openFolderDialog = (state: FolderDialogState) => {
+    if (foldersOpen) { setFoldersOpen(false); setFoldersBack(true); }
     setFolderDialog(state);
     setFolderName(state.mode === 'rename' ? state.folder.name : '');
     setFolderError('');
@@ -581,9 +453,8 @@ export function PlanningTemplates() {
       setFolderBusy(true);
       setFolderError('');
       if (folderDialog.mode === 'create') {
-        const created = await createWorkoutTemplateFolder({ clubId, coachEmail, name });
+        await createWorkoutTemplateFolder({ clubId, coachEmail, name });
         await loadFolders();
-        setSelectedFolder(created.folderId);
       } else {
         await renameWorkoutTemplateFolder(folderDialog.folder.folderId, { clubId, coachEmail, name });
         await loadFolders();
@@ -603,7 +474,6 @@ export function PlanningTemplates() {
       setError('');
       const result = await deleteWorkoutTemplateFolder(clubId, coachEmail, deleteFolderTarget.folderId);
       setDeleteFolderTarget(null);
-      setSelectedFolder(ALL_FOLDERS_ID);
       setSuccess(result.movedTemplateCount > 0
         ? tn(result.movedTemplateCount, 'Folder deleted. {count} workout moved to "No folder".', 'Folder deleted. {count} workouts moved to "No folder".')
         : t('Folder deleted.'));
@@ -615,6 +485,18 @@ export function PlanningTemplates() {
       setFolderBusy(false);
     }
   });
+
+  const askDeleteFolder = (folder: WorkoutTemplateFolder) => {
+    if (foldersOpen) { setFoldersOpen(false); setFoldersBack(true); }
+    setDeleteFolderTarget(folder);
+  };
+
+  useEffect(() => {
+    if (foldersBack && !folderDialog && !deleteFolderTarget) {
+      setFoldersBack(false);
+      setFoldersOpen(true);
+    }
+  }, [foldersBack, folderDialog, deleteFolderTarget]);
 
   const openMove = (template: WorkoutTemplate) => {
     setMoveTarget(template);
@@ -699,8 +581,22 @@ export function PlanningTemplates() {
       <RefreshCw aria-hidden="true" />
     </button>
   );
-  const headerActions = <>{guideButton}{tidyButtons}{refreshButton}</>;
-  const railTools = tab === 'workouts' && view === 'rail';
+  // The Library's ⋯: folders and the type prefixes (the same menu on the phone toolbar and the computer's header).
+  const libraryMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="g-icon-btn" title={t('More actions')} aria-label={t('Library menu')} data-testid="library-menu">
+          <MoreHorizontal aria-hidden="true" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={8} className="z-[60] w-48">
+        <DropdownMenuItem onSelect={() => setFoldersOpen(true)} data-testid="library-menu-folders">{t('Folders')}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setPrefixesOpen(true)} data-testid="library-menu-prefixes">{t('Prefixes by type')}</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+  const headerActions = <>{guideButton}{tidyButtons}{refreshButton}{libraryMenu}</>;
+  const railTools = tab === 'workouts';
   const phoneToolbar = (
     <>
       <div className="g-lib-tools" data-testid="library-phone-toolbar">
@@ -724,6 +620,7 @@ export function PlanningTemplates() {
           </button>
         ) : null}
         {tidyButtons}
+        {libraryMenu}
       </div>
       {railTools && railSearchOpen ? (
         <label className="g-search min-w-0">
@@ -791,140 +688,29 @@ export function PlanningTemplates() {
           groups={groups}
           onOpenWorkouts={() => setTab('workouts')}
         />
-      ) : view === 'rail' ? (
-        loading && templates.length === 0 ? (
-          <GlassLoadingState label={t('Loading library workouts...')} />
-        ) : (
-          <LibraryRailBrowser
-            templates={templates}
-            folders={folders}
-            phone={phone}
-            pace={familyReference}
-            query={phone ? railQuery : undefined}
-            newRef={railNewRef}
-            onPick={(source) => navigate(assignPathFromLibrary(location.search, source.template
-              ? { templateId: source.template.templateId }
-              : source.base ? { cellKey: source.base.cell.key } : { newType: source.type }))}
-            onEdit={openEdit}
-          />
-        )
-      ) : view === 'families' ? (
-        loading && templates.length === 0 ? (
-          <GlassLoadingState label={t('Loading library workouts...')} />
-        ) : (
-          <FamilyBrowser
-            templates={familyTemplates}
-            folders={folders}
-            usage={usage}
-            favorites={favoriteSet}
-            athletes={familyAthletes}
-            referencePace={familyReference}
-            selection={browse}
-            onSelectionChange={setBrowse}
-            assignLabel={t('Assign to athletes')}
-            onAssign={(choice) => void assignFromFamily(choice)}
-            onCreate={(choice) => void createFromCell(choice).then((saved) => {
-              if (saved) setSuccess(t('{name} was added to the Library', { name: saved.name }));
-            })}
-            onEditCell={openCreateFromCell}
-            onDetails={openEdit}
-            busy={cellBusy}
-            actions={(
-              <button type="button" className="g-lf-chip" onClick={openCreate} data-testid="library-new-workout">
-                <Plus size={14} /> {t('New workout')}
-              </button>
-            )}
-          />
-        )
       ) : (
         <>
-      <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-5 lg:gap-y-3">
-        <div className="flex min-w-0 flex-col gap-3 lg:col-start-2 lg:row-start-1">
-          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
-            <label className="g-search min-w-0 flex-1">
-              <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="sr-only">{t('Search library workouts')}</span>
-              <input
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t('Search name, code or description')}
-                className="text-base"
-              />
-            </label>
-            <SegmentedControl
-              ariaLabel={t('Sort library')}
-              value={sort}
-              onChange={setSort}
-              options={librarySortOptions()}
-              className="self-start sm:self-auto"
-            />
-          </div>
-          <LibraryTypeChips
-            types={typeChipTypes}
-            counts={typeCounts}
-            total={folderTemplates.length}
-            selected={typeFilter}
-            onSelect={setTypeFilter}
-            onManage={() => setPrefixesOpen(true)}
-          />
-          <LibraryRaceChips counts={raceCounts} selected={raceFilter} onSelect={setRaceFilter} />
-        </div>
-
-        <aside className="flex min-w-0 flex-col gap-2 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-start" aria-label={t('My folders')}>
-          <p className="g-label m-0">{t('My folders')}</p>
-          <LibraryFolderRail
-            folders={folders}
-            counts={folderCounts}
-            selected={activeFolder}
-            onSelect={setSelectedFolder}
-            onCreate={() => openFolderDialog({ mode: 'create' })}
-            onRename={(folder) => openFolderDialog({ mode: 'rename', folder })}
-            onDelete={setDeleteFolderTarget}
-          />
-        </aside>
-
-        <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-2">
-          {loading ? (
+          {loading && templates.length === 0 ? (
             <GlassLoadingState label={t('Loading library workouts...')} />
-          ) : sortedTemplates.length === 0 ? (
-            <GlassEmptyState
-              icon={<Library />}
-              title={t('No library workouts yet.')}
-              description={t('Build a workout once and reuse it for any athlete or group.')}
-              action={<button type="button" className="g-btn g-btn-accent" onClick={openCreate}>{t('Create workout')}</button>}
-            />
-          ) : visibleTemplates.length === 0 ? (
-            <GlassEmptyState
-              icon={<Search />}
-              title={query.trim() ? t('No workouts match your search.') : typeFilter !== ALL_TYPES || raceFilter !== ALL_TYPES ? t('No workouts of this type here.') : t('No workouts in this folder yet.')}
-              action={query.trim()
-                ? <button type="button" className="g-btn" onClick={() => setQuery('')}>{t('Clear search')}</button>
-                : typeFilter !== ALL_TYPES || raceFilter !== ALL_TYPES
-                  ? <button type="button" className="g-btn" onClick={() => { setTypeFilter(ALL_TYPES); setRaceFilter(ALL_TYPES); }}>{t('Show all types')}</button>
-                  : <button type="button" className="g-btn g-btn-accent" onClick={openCreate}>{t('Create workout')}</button>}
-            />
           ) : (
-            <ul className="m-0 grid min-w-0 list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:gap-4 2xl:grid-cols-3">
-              {visibleTemplates.map((template, index) => {
-                const rowKey = workoutActionRowKey('template', template.templateId, template.createdAt, index);
-                return (
-                  <LibraryWorkoutCard
-                    key={rowKey}
-                    template={template}
-                    typeLabel={t(WORKOUT_TYPE_LABELS[templateWorkoutType(template)])}
-                    actionsEnabled={hasPersistedWorkoutId(template.templateId)}
-                    onSchedule={openSchedule}
-                    onEdit={openEdit}
-                    onMove={openMove}
-                    onDuplicate={(item) => void handleDuplicate(item.templateId)}
-                    onDelete={openDeleteDialog}
-                  />
-                );
-              })}
-            </ul>
+            <LibraryRailBrowser
+              templates={templates}
+              folders={folders}
+              phone={phone}
+              pace={familyReference}
+              query={phone ? railQuery : undefined}
+              newRef={railNewRef}
+              onPick={(source) => navigate(assignPathFromLibrary(location.search, source.template
+                ? { templateId: source.template.templateId }
+                : source.base ? { cellKey: source.base.cell.key } : { newType: source.type }))}
+              onEdit={openEdit}
+              rowActions={{
+                onDuplicate: (template) => void handleDuplicate(template.templateId),
+                onMove: openMove,
+                onDelete: openDeleteDialog,
+              }}
+            />
           )}
-
           <LegacyPlannedSection
             clubId={clubId}
             coachEmail={coachEmail}
@@ -933,8 +719,6 @@ export function PlanningTemplates() {
               void loadTemplates();
             }}
           />
-        </div>
-      </div>
         </>
       )}
 
@@ -953,6 +737,15 @@ export function PlanningTemplates() {
         folders={folders}
         applying={organizing}
         onApply={(rows) => void applyOrganize(rows)}
+      />
+      <LibraryFoldersSheet
+        open={foldersOpen}
+        onOpenChange={setFoldersOpen}
+        folders={folders}
+        counts={folderCounts}
+        onCreate={() => openFolderDialog({ mode: 'create' })}
+        onRename={(folder) => openFolderDialog({ mode: 'rename', folder })}
+        onDelete={askDeleteFolder}
       />
       <TypePrefixesSheet open={prefixesOpen} onOpenChange={setPrefixesOpen} settings={typeSettings} onSave={saveTypeSetup} />
 

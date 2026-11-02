@@ -11,12 +11,10 @@ test('the board side panel: a families tab beside the Library, its content shown
     const base = {
       layout: { open: true, width: 320 },
       onLayoutChange: () => {},
-      targets: [],
       templates: [],
       folders: [],
-      favorites: [],
-      recent: [],
-      onToggleFavorite: () => {},
+      pace: { anchors: {} },
+      onPick: () => {},
       families: createElement('div', { 'data-testid': 'families-content' }),
     };
     const library = renderToStaticMarkup(createElement(BoardLibraryPanel, base));
