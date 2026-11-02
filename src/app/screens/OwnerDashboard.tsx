@@ -215,7 +215,7 @@ export function OwnerDashboard() {
         actions={(
           <>
             <ToneBadge tone="partial">{t('Only you can see this')}</ToneBadge>
-            {showCoachWorkspace ? <Link to="/coach" className="g-btn g-btn-sm hidden lg:inline-flex">{t('Open coach workspace')}</Link> : null}
+            {showCoachWorkspace ? <Link to="/planning" className="g-btn g-btn-sm hidden lg:inline-flex">{t('Open coach workspace')}</Link> : null}
             <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={() => setCreateClubOpen(true)} data-testid="owner-create-club">
               <Plus className="h-4 w-4" aria-hidden="true" />
               {t('Create club')}
@@ -275,7 +275,7 @@ export function OwnerDashboard() {
       )}
 
       {showCoachWorkspace ? (
-        <Link to="/coach" className="g-btn g-btn-block lg:hidden">{t('Open coach workspace')}</Link>
+        <Link to="/planning" className="g-btn g-btn-block lg:hidden">{t('Open coach workspace')}</Link>
       ) : null}
 
       <BottomSheet

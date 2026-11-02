@@ -4,7 +4,7 @@
 // Labels are shown under the icons, so each one is a short word (8 characters at most).
 //   Athlete: Home · Workouts · Progress · Messages · You   (Workouts holds the week, the month and the history;
 //            Messages sits next to You, as Chats does in WhatsApp)
-//   Coach:   Today · Athletes · Schedule · Assign · Library · You
+//   Coach:   Today · Athletes · Schedule · Library · You
 //   Owner:   You   (system management is a row inside You, not a nav item)
 
 import { GLOSSARY } from '../copy/glossary.ts';

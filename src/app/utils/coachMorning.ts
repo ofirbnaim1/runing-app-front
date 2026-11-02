@@ -3,7 +3,7 @@
 // Severity rules: the taxonomy of the coach-morning spec (urgent / important / info).
 
 import { getLang, t, tn } from '../i18n/i18n.ts';
-import type { CoachDashboardResponse, CoachNeedsAttentionItem, CoachPulse, CoachPulseAthlete, CoachPulseWorkout, CoachUpcomingDay } from '../api/planning-contracts';
+import type { CoachDashboardResponse, CoachNeedsAttentionItem, CoachPulse, CoachPulseAthlete, CoachPulseWorkout } from '../api/planning-contracts';
 import type { CoachDayAthlete } from '../api/day-report-contracts';
 import type { MetricProposalDto } from '../api/athlete-metrics';
 import { daysBetween, toLocalIsoDay } from './coachGlass.ts';
@@ -532,43 +532,3 @@ export function describeWeekTrend(data: Pick<CoachDashboardResponse, 'teamAdhere
 }
 
 // ---------------------------------------------------------------------------------------------
-// "What's next": 7 days from today, a count per day.
-
-export type StripDay = {
-  date: string;
-  weekday: string;
-  day: number;
-  count: number;
-  races: number;
-  away: number;
-  withoutPlan: number;
-  isToday: boolean;
-};
-
-function addIsoDays(iso: string, delta: number): string {
-  const date = new Date(`${iso}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + delta);
-  return date.toISOString().slice(0, 10);
-}
-
-export function buildUpcomingStrip(upcoming: readonly CoachUpcomingDay[] | null | undefined, today: string, days = 7): StripDay[] {
-  const byDate = new Map((upcoming ?? []).map((day) => [day.date, day]));
-  const hebrew = getLang() === 'he';
-  const weekday = new Intl.DateTimeFormat(hebrew ? 'he' : 'en', { weekday: hebrew ? 'narrow' : 'short', timeZone: 'UTC' });
-  return Array.from({ length: days }, (_, index) => {
-    const date = addIsoDays(today, index);
-    const entry = byDate.get(date);
-    const at = new Date(`${date}T00:00:00Z`);
-    return {
-      date,
-      // Hebrew "narrow" already carries the geresh ("א׳"), like the athlete's week.
-      weekday: weekday.format(at),
-      day: at.getUTCDate(),
-      count: entry?.items.length ?? 0,
-      races: entry?.races?.length ?? 0,
-      away: entry?.awayAthleteIds?.length ?? 0,
-      withoutPlan: entry?.athletesWithoutPlan ?? 0,
-      isToday: index === 0,
-    };
-  });
-}
