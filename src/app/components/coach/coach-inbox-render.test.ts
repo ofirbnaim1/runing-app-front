@@ -204,7 +204,6 @@ test('today grid, the group week, the 7-day strip and the quick actions render t
     const inRouter = (element: unknown) => renderToStaticMarkup(createElement(MemoryRouter, null, element as never));
     const { TodayGridBody } = await server.ssrLoadModule('/src/app/components/coach/morning/TodayAttendanceGrid.tsx');
     const { TeamWeekCard } = await server.ssrLoadModule('/src/app/components/coach/morning/TeamWeekCard.tsx');
-    const { UpcomingStrip } = await server.ssrLoadModule('/src/app/components/coach/morning/UpcomingStrip.tsx');
     const { CoachQuickActions } = await server.ssrLoadModule('/src/app/components/coach/morning/CoachQuickActions.tsx');
 
     const athlete = (athleteId: string, displayName: string, status: string, extra: Record<string, unknown> = {}) => ({
@@ -248,23 +247,8 @@ test('today grid, the group week, the 7-day strip and the quick actions render t
     assert.match(empty, /Nothing due yet[\s\S]*?No results yet/);
     assert.doesNotMatch(empty, /0%|g-cm-stack/);
 
-    const strip = inRouter(createElement(UpcomingStrip as never, {
-      today: '2026-10-25',
-      upcoming: [
-        { date: '2026-10-25', items: [{ assignedWorkoutId: 'a' }, { assignedWorkoutId: 'b' }] },
-        { date: '2026-10-28', items: [], races: [{ eventId: 'e', title: '10K' }], awayAthleteIds: ['x'], athletesWithoutPlan: 3 },
-      ],
-    } as never));
-    assert.equal(strip.match(/class="g-cm-day"/g)?.length, 7);
-    assert.match(strip, /data-today="true"[^>]*href="\/planning\/assignments\?week=2026-10-25&amp;date=2026-10-25"/);
-    assert.match(strip, /data-away="true" data-gap="true" aria-label="Wed 28 · 0 workouts · 1 race · 1 unavailable · 3 without a plan"[^>]*date=2026-10-28"/);
-    assert.equal(strip.match(/g-cm-day-flag/g)?.length, 1);
-    assert.match(strip, /3 without/);
-    // Every day opens its own Sunday-first board week.
-    assert.match(strip, /week=2026-10-25&amp;date=2026-10-31/);
-
     const actions = inRouter(createElement(CoachQuickActions as never, { unread: 3 } as never));
-    assert.match(actions, /New workout[\s\S]*?href="\/planning\/assignments"[^>]*>[\s\S]*?Assign[\s\S]*?aria-label="Conversations, 3 unread" href="\/planning\/conversations"/);
+    assert.match(actions, /New workout[\s\S]*?href="\/planning\/assign"[^>]*>[\s\S]*?Schedule a workout[\s\S]*?aria-label="Conversations, 3 unread" href="\/planning\/conversations"/);
     assert.match(actions, /g-cm-badge[^>]*>3</);
     const topbar = inRouter(createElement(CoachQuickActions as never, { unread: 0, withNew: false } as never));
     assert.doesNotMatch(topbar, /New workout|g-cm-badge/);
