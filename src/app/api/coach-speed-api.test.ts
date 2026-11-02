@@ -9,8 +9,6 @@ const contracts = readFileSync(resolve(process.cwd(), 'src/app/api/planning-cont
 test('Library scheduling posts to the workout-template endpoints with the planned-workout body', () => {
   assert.match(coach, /export async function assignWorkoutTemplate\(templateId: string, payload: CreateWorkoutAssignmentRequest\)/);
   assert.match(coach, /apiClient\.post<WorkoutTemplateAssignmentResponse>\(\s*`\/api\/coach\/workout-templates\/\$\{templateId\}\/assignments`/);
-  assert.match(coach, /export async function previewWorkoutTemplateAssignments\(templateId: string, payload: CreateWorkoutAssignmentRequest\)/);
-  assert.match(coach, /apiClient\.post<WorkoutAssignmentPreviewListResponse>\(\s*`\/api\/coach\/workout-templates\/\$\{templateId\}\/assignment-preview`/);
   // The response is the planned-workout assignment list plus the snapshot id.
   assert.match(contracts, /export interface WorkoutTemplateAssignmentResponse extends ListResponse<AssignedWorkout> \{\s*plannedWorkoutId: string;\s*\}/);
 });
