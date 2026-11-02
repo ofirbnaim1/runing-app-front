@@ -65,6 +65,11 @@ export type BottomSheetProps = {
   focusDialog?: boolean;
   /** Phone: a ✕ in the header as well as the handle, for a sheet people open and leave often (the athlete peek). */
   closeButton?: boolean;
+  /**
+   * Computer only: a full-height side drawer (inline-end) instead of a centred dialog. The page behind stays
+   * live (no overlay, clicks pass through), so the list can swap the drawer's content; it closes with its ✕ / Esc.
+   */
+  side?: boolean;
   className?: string;
   "data-testid"?: string;
 };
@@ -79,6 +84,7 @@ export function BottomSheet({
   size = "md",
   focusDialog = false,
   closeButton = false,
+  side = false,
   dismissible = true,
   className,
   "data-testid": testId,
@@ -86,7 +92,7 @@ export function BottomSheet({
   const isDesktop = useIsDesktopDialog();
 
   const header = (
-    <div className={cn("flex min-w-0 flex-col gap-1 text-start", closeButton && !isDesktop ? "pe-11" : "pe-8")}>
+    <div className={cn("flex min-w-0 flex-col gap-1 text-start", closeButton && !isDesktop ? "pe-11" : side ? "pe-14" : "pe-8")}>
       {isDesktop ? (
         <DialogPrimitive.Title className="g-h3 break-words">{title}</DialogPrimitive.Title>
       ) : (
@@ -113,6 +119,32 @@ export function BottomSheet({
       {footer ? <div className="g-sheet-footer">{footer}</div> : null}
     </>
   );
+
+  if (isDesktop && side) {
+    return (
+      <DialogPrimitive.Root open={open} onOpenChange={onOpenChange} modal={false}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Content
+            dir="rtl"
+            data-sheet="side"
+            data-testid={testId}
+            onInteractOutside={(event) => event.preventDefault()}
+            onFocusOutside={(event) => event.preventDefault()}
+            onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}
+            className={cn(
+              "g-sheet data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-y-0 end-0 z-[80] flex w-[440px] max-w-full min-w-0 flex-col overflow-hidden rounded-none border-y-0 border-e-0 p-6 outline-none",
+              className,
+            )}
+          >
+            {body}
+            <DialogPrimitive.Close className="g-icon-btn absolute end-3 top-3" aria-label={t("Close")} data-testid={testId ? `${testId}-close` : undefined}>
+              <XIcon aria-hidden="true" />
+            </DialogPrimitive.Close>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+    );
+  }
 
   if (isDesktop) {
     return (

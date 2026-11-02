@@ -15,7 +15,7 @@ function statusOfError(error: unknown): number | undefined {
   return (error as { response?: { status?: number } } | null)?.response?.status;
 }
 
-export function PaymentPlanCard({ athleteId }: { athleteId: string }) {
+export function PaymentPlanCard({ athleteId, bare = false }: { athleteId: string; bare?: boolean }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [values, setValues] = useState<PlanFormValues>({ monthlyFee: '', billingStartMonth: currentMonth(), paymentExempt: false });
   const [saving, setSaving] = useState(false);
@@ -66,9 +66,10 @@ export function PaymentPlanCard({ athleteId }: { athleteId: string }) {
     }
   };
 
+  const Shell = bare ? 'div' : GlassCard;
   return (
-    <GlassCard as="section" aria-labelledby="payment-plan-heading" className="flex min-w-0 flex-col gap-3" data-testid="payment-plan-card">
-      <h3 id="payment-plan-heading" className="g-h3 m-0">{t('Monthly subscription')}</h3>
+    <Shell {...(bare ? {} : { as: 'section', 'aria-labelledby': 'payment-plan-heading' })} className="flex min-w-0 flex-col gap-3" data-testid="payment-plan-card">
+      <h3 id="payment-plan-heading" className={bare ? 'g-label m-0' : 'g-h3 m-0'}>{t('Monthly subscription')}</h3>
       {state.kind === 'loading' ? <p className="g-small g-muted m-0">{t('Loading…')}</p> : null}
       {state.kind === 'error' ? <p role="alert" className="g-small m-0 text-missed">{state.message}</p> : null}
       {state.kind === 'ready' ? (
@@ -127,6 +128,6 @@ export function PaymentPlanCard({ athleteId }: { athleteId: string }) {
           </div>
         </form>
       ) : null}
-    </GlassCard>
+    </Shell>
   );
 }

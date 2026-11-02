@@ -150,6 +150,25 @@ export function lastRunLabel(lastRunDate: string | null | undefined, todayIso: s
   return { text: tn(days, 'Last run {count} day ago', 'Last run {count} days ago'), stale: days >= STALE_RUN_DAYS };
 }
 
+/** The value half of the peek's "done" tile: "3 of 5", or a dash without due workouts. */
+export function doneValue(row: RosterRow): string {
+  return finite(row.dueCount) && row.dueCount > 0 ? t('{done} of {due}', { done: row.doneCount ?? 0, due: row.dueCount }) : '—';
+}
+
+/** The value half of the peek's pace tile: "82%", or a dash without a scored run. */
+export function paceValue(row: RosterRow): string {
+  return finite(row.weekCompliance) ? `${Math.round(row.weekCompliance * 100)}%` : '—';
+}
+
+/** The value half of the last-run tile ("today" / "yesterday" / "3 days ago" / "No runs yet"); `stale` as lastRunLabel. */
+export function lastRunValue(lastRunDate: string | null | undefined, todayIso: string): { text: string; stale: boolean } {
+  const days = lastRunDate ? daysBetween(lastRunDate, todayIso) : null;
+  if (days === null) return { text: t('No runs yet'), stale: true };
+  if (days <= 0) return { text: t('today'), stale: false };
+  if (days === 1) return { text: t('yesterday'), stale: false };
+  return { text: tn(days, '{count} day ago', '{count} days ago'), stale: days >= STALE_RUN_DAYS };
+}
+
 /** "10K in 3 days" / "10K today" / "10K tomorrow"; null when no race is ahead. */
 export function raceLabel(race: CoachRosterNextRace | null | undefined, todayIso: string): string | null {
   const days = daysUntil(race?.date, todayIso);

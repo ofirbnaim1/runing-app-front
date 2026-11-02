@@ -27,7 +27,7 @@ function statusOfError(error: unknown): number | undefined {
   return (error as { response?: { status?: number } } | null)?.response?.status;
 }
 
-export function HealthDeclarationCard({ athleteId }: { athleteId: string }) {
+export function HealthDeclarationCard({ athleteId, bare = false }: { athleteId: string; bare?: boolean }) {
   const [state, setState] = useState<CardState>({ kind: 'loading' });
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
@@ -77,10 +77,11 @@ export function HealthDeclarationCard({ athleteId }: { athleteId: string }) {
     }
   };
 
+  const Shell = bare ? 'div' : GlassCard;
   return (
-    <GlassCard as="section" aria-labelledby="hd-card-heading" className="flex min-w-0 flex-col gap-3" data-testid="health-declaration-card">
+    <Shell {...(bare ? {} : { as: 'section', 'aria-labelledby': 'hd-card-heading' })} className="flex min-w-0 flex-col gap-3" data-testid="health-declaration-card">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <h3 id="hd-card-heading" className="g-h3 m-0">{t('Health declaration')}</h3>
+        <h3 id="hd-card-heading" className={bare ? 'g-label m-0' : 'g-h3 m-0'}>{t('Health declaration')}</h3>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {state.kind === 'ready' ? <HealthDeclarationChip status={state.status} /> : null}
           <Link className="g-link g-small" to={coachHealthDeclarationLink(athleteId)} data-testid="health-declarations-link">{t('All health declarations')}</Link>
@@ -117,6 +118,6 @@ export function HealthDeclarationCard({ athleteId }: { athleteId: string }) {
           {downloadError ? <p role="alert" className="g-small m-0 text-missed">{downloadError}</p> : null}
         </>
       ) : null}
-    </GlassCard>
+    </Shell>
   );
 }

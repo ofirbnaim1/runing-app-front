@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
   CalendarPlus,
@@ -15,11 +15,11 @@ import {
 } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
 import { cn } from '../ui/utils';
-import { BottomSheet } from '../ui/bottom-sheet';
+import { BottomSheet, useIsDesktopDialog } from '../ui/bottom-sheet';
 import { GlassAvatar } from '../glass';
 import { WeekStrip } from './WeekStrip';
-import { ReasonChipBadge, ReasonChipLink, useLongPress } from './AthleteRosterParts';
-import { getAttentionReasonInfo, getConversationLink } from '../../utils/needsAttention';
+import { ReasonChipBadge, useLongPress } from './AthleteRosterParts';
+import { getAttentionLink, getAttentionReasonInfo, getConversationLink } from '../../utils/needsAttention';
 import { pickReasonChip, reasonChipText } from '../../utils/athletesScreen.ts';
 import type { WeekStripDay } from '../../utils/weekStrip.ts';
 import { setRosterSettings } from '../../api/coach';
@@ -29,10 +29,10 @@ import { PlannedVsDonePeek } from './athlete-view/PlannedVsDoneCard';
 import {
   COACH_SETTABLE_STATUSES,
   addDaysIso,
-  buildTrend,
-  doneLabel,
+  doneValue,
   lastRunLabel,
-  paceLabel,
+  lastRunValue,
+  paceValue,
   pausedLabel,
   raceLabel,
   sectionLabel,
@@ -389,8 +389,10 @@ type PeekProps = {
   onIndexChange: (index: number | null) => void;
   todayIso: string;
   weekStart: string;
-  /** VDOT, nearest goal, payment, health declaration: the computer's table columns. */
-  facts?: ReactNode;
+  /** The athlete's VDOT (a tile of the peek). */
+  vdot?: number | null;
+  /** Payment and health-declaration chips, built by the screen that owns those lists. */
+  chips?: ReactNode;
   openPath: string;
   linkState?: unknown;
   onSchedule: () => void;
@@ -399,23 +401,34 @@ type PeekProps = {
   onForecast?: () => void;
 };
 
+const SWIPE_MIN_PX = 60;
+
 /**
- * The peek: one athlete's week at a glance (big ring, done / pace in range, trend against last week at the
- * same weekday + 4 weeks), the few actions a coach takes from the roster, and a way through to the athlete.
+ * The peek: one athlete's week at a glance (ring + four tiles, one chip row, the one thing to handle, 13 weeks of
+ * planned against done), the few actions a coach takes from the roster, and a way through to the athlete.
+ * Phone: the arrows flank the open button (a horizontal swipe moves too); the X sits alone in the corner.
+ * Computer: a side drawer, arrows in the header, the list behind stays clickable.
  */
-export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, facts, openPath, linkState, onSchedule, onStatus, onForecast }: PeekProps) {
+export function AthletePeek({ items, index, onIndexChange, todayIso, vdot, chips, openPath, linkState, onSchedule, onStatus, onForecast }: PeekProps) {
   const item = index !== null ? items[index] : undefined;
+  const isDesktop = useIsDesktopDialog();
   const [reminder, setReminder] = useState<{ state: 'idle' | 'sending' | 'sent' | 'failed'; message: string }>({ state: 'idle', message: '' });
+  const [swipeFrom, setSwipeFrom] = useState<{ x: number; y: number } | null>(null);
   useEffect(() => { setReminder({ state: 'idle', message: '' }); }, [item?.row.athleteId]);
 
   if (!item) return <BottomSheet open={false} onOpenChange={() => onIndexChange(null)} title="" />;
   const { row, ring } = item;
   const total = items.length;
   const go = (step: number) => onIndexChange(((index ?? 0) + step + total) % total);
-  const trend = buildTrend(row, weekStart);
-  const lastRun = lastRunLabel(row.lastRunDate, todayIso);
+  const lastRun = lastRunValue(row.lastRunDate, todayIso);
   const paused = pausedLabel(row.tile);
   const hideValue = notConnected(row) && ring.done === 0;
+  const race = raceLabel(row.tile.nextRace, todayIso);
+  const reason = row.flags.length > 0 && !paused ? pickReasonChip(row.flags) : null;
+  const reasonLink = reason ? getAttentionLink(reason.reason, row.athleteId) : null;
+  const reasonTone = reason ? reasonColor(row.flags) : undefined;
+  const noNext = !paused && !row.tile.nextWorkout;
+  const hasChips = Boolean(race || paused || ring.tone === 'taper' || noNext || chips);
 
   const sendReminder = async () => {
     setReminder({ state: 'sending', message: '' });
@@ -423,25 +436,46 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
     setReminder({ state: result.ok ? 'sent' : 'failed', message: result.message });
   };
 
+  const arrow = (step: -1 | 1, big: boolean) => (
+    <button
+      type="button"
+      className="g-icon-btn"
+      onClick={() => go(step)}
+      aria-label={step < 0 ? t('Previous athlete') : t('Next athlete')}
+      data-testid={step < 0 ? 'peek-prev' : 'peek-next-athlete'}
+    >
+      {step < 0
+        ? <ChevronRight className={big ? 'h-5 w-5' : 'h-4 w-4'} aria-hidden="true" />
+        : <ChevronLeft className={big ? 'h-5 w-5' : 'h-4 w-4'} aria-hidden="true" />}
+    </button>
+  );
+
+  const subtitle = [row.groupName || t('No group'), total > 1 ? t('{n} of {total}', { n: (index ?? 0) + 1, total }) : ''].filter(Boolean).join(' · ');
   const title = (
     <span className="flex min-w-0 items-center gap-3">
       <AvatarWithBadge row={row} imageUrl={item.imageUrl} size="md" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="break-words">{row.name}</span>
-        <span className="g-small g-sub flex flex-wrap items-center gap-x-2 font-normal">{row.groupName || t('No group')}</span>
+        <span className="g-small g-sub g-num font-normal" aria-live="polite">{subtitle}</span>
       </span>
-      {total > 1 ? (
-        <span className="g-peek-nav" role="group" aria-label={t('Browse athletes')}>
-          <button type="button" className="g-icon-btn" onClick={() => go(-1)} aria-label={t('Previous athlete')}>
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <span className="g-small g-sub g-num font-normal" dir="ltr" aria-live="polite">{(index ?? 0) + 1}/{total}</span>
-          <button type="button" className="g-icon-btn" onClick={() => go(1)} aria-label={t('Next athlete')}>
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </span>
+      {isDesktop && total > 1 ? (
+        <span className="g-peek-nav" role="group" aria-label={t('Browse athletes')}>{arrow(-1, false)}{arrow(1, false)}</span>
       ) : null}
     </span>
+  );
+
+  const cta = (
+    <Link to={openPath} state={linkState} className="g-btn g-btn-accent min-w-0 flex-1 justify-center" data-testid="peek-open">
+      <UserRound className="h-4 w-4" aria-hidden="true" />
+      {t('Open the athlete')}
+    </Link>
+  );
+
+  const tile = (label: string, value: ReactNode, muted = false) => (
+    <div className="g-peek-tile">
+      <span className="t-caption g-muted">{label}</span>
+      <span className={cn('g-small font-semibold', muted ? 'g-muted' : 'text-g-text')}>{value}</span>
+    </div>
   );
 
   return (
@@ -451,30 +485,52 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
       title={title}
       size="md"
       closeButton
+      side
       data-testid="athlete-peek"
-      footer={(
-        <Link to={openPath} state={linkState} className="g-btn g-btn-accent w-full justify-center">
-          <UserRound className="h-4 w-4" aria-hidden="true" />
-          {t('Open the athlete')}
-        </Link>
+      footer={isDesktop || total < 2 ? cta : (
+        <div className="flex w-full min-w-0 items-center gap-2" data-testid="peek-footer-nav">
+          {arrow(-1, true)}
+          {cta}
+          {arrow(1, true)}
+        </div>
       )}
     >
-      <div className="g-peek-body flex min-w-0 flex-col gap-3">
+      <div
+        className="g-peek-body flex min-w-0 flex-col gap-3"
+        onTouchStart={(event) => { const point = event.touches[0]; setSwipeFrom(point ? { x: point.clientX, y: point.clientY } : null); }}
+        onTouchEnd={(event) => {
+          const point = event.changedTouches[0];
+          const from = swipeFrom;
+          setSwipeFrom(null);
+          if (!from || !point || total < 2) return;
+          const dx = point.clientX - from.x;
+          // Swiping left moves to the next athlete (the left arrow), right to the previous one.
+          if (Math.abs(dx) >= SWIPE_MIN_PX && Math.abs(point.clientY - from.y) < Math.abs(dx) / 2) go(dx < 0 ? 1 : -1);
+        }}
+      >
         <div className="flex min-w-0 items-center gap-4">
           <TileRing ring={ring} size={92} hideValue={hideValue}>
             <span className="g-num text-[22px] font-semibold text-g-text" dir="ltr">{hideValue ? '—' : ring.valueText}</span>
             <span className="g-small g-sub mt-0.5" dir="auto">{hideValue ? '' : ring.targetText}</span>
             {ring.overText ? <span className="g-tile-over mt-0.5" dir="ltr">{ring.overText}</span> : null}
           </TileRing>
-          <dl className="g-peek-stats m-0 flex min-w-0 flex-1 flex-col gap-1.5">
-            <dd className="m-0 g-body">{doneLabel(row)}</dd>
-            <dd className="m-0 g-body">{paceLabel(row)}</dd>
-            <dd className={cn('m-0 g-small', lastRun.stale ? 'g-muted' : 'g-sub')}>{lastRun.text}</dd>
-          </dl>
+          <div className="g-peek-tiles" data-testid="peek-tiles">
+            {tile(t('Workouts done'), doneValue(row))}
+            {tile(t('In pace range'), paceValue(row))}
+            {tile(t('Last run'), lastRun.text, lastRun.stale)}
+            {tile(t('VDOT'), <span className="g-num">{vdot !== null && vdot !== undefined ? vdot.toFixed(1) : '—'}</span>)}
+          </div>
         </div>
 
-        <AthleteStatusNotes row={row} ring={ring} todayIso={todayIso} />
-        {facts}
+        {hasChips ? (
+          <div className="g-peek-chips" data-testid="peek-chips">
+            {paused ? <span className="g-peek-chip"><CirclePause className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{paused}{row.tile.coachStatusSource === 'athlete' ? ` · ${t('reported by the athlete')}` : ''}</span> : null}
+            {ring.tone === 'taper' ? <span className="g-peek-chip"><Flag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{t('Tapering before a race')}</span> : null}
+            {race ? <span className="g-peek-chip is-race"><Flag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{race}</span> : null}
+            {chips}
+            {noNext ? <span className="g-peek-chip is-muted">{t('No next workout')}</span> : null}
+          </div>
+        ) : null}
 
         {notConnected(row) ? (
           <div className="g-peek-note">
@@ -486,22 +542,28 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
           </div>
         ) : null}
 
-        {row.flags.length > 0 && !paused ? (
-          <div className="flex min-w-0 flex-col gap-1.5">
-            {/* The chip opens what needs handling, as in the computer's "Reason" column; back returns to this peek. */}
-            <ReasonChipLink flags={row.flags} athleteId={row.athleteId} backState={linkState as Record<string, unknown> | undefined} />
-            <Link to="/planning" className="g-small text-g-accent-soft self-start no-underline">{t('Handle on the home screen ›')}</Link>
-          </div>
+        {/* The one thing to handle: a single row that does it (opens the run / chat / board); back returns to this peek. */}
+        {reason && reasonLink ? (
+          <Link
+            to={reasonLink.to}
+            state={{ ...(reasonLink.state ?? {}), ...((linkState as Record<string, unknown> | undefined) ?? {}) }}
+            className="g-peek-reason"
+            style={reasonTone ? ({ '--peek-reason': reasonTone } as CSSProperties) : undefined}
+            data-testid="peek-reason"
+          >
+            <span className="min-w-0 flex-1 break-words font-semibold text-g-text">{reasonChipText(reason)}</span>
+            <span className="g-small inline-flex shrink-0 items-center gap-0.5 text-g-accent-soft">{reasonLink.label}<ChevronLeft className="h-4 w-4" aria-hidden="true" /></span>
+          </Link>
         ) : null}
 
-        {/* 13 weeks of planned against done (the athlete page's chart at the trend's height); the trend sentence stays. */}
-        <PlannedVsDonePeek key={row.athleteId} athleteId={row.athleteId} idleText={trend.text} />
+        {/* 13 weeks of planned against done (the athlete page's chart), with its legend and range. */}
+        <PlannedVsDonePeek key={row.athleteId} athleteId={row.athleteId} />
 
-        <div className={cn('grid gap-2', onForecast ? 'grid-cols-4' : 'grid-cols-3')}>
-          <Link to={getConversationLink(row.athleteId)} state={linkState} className="g-peek-action"><MessageCircle className="h-5 w-5" aria-hidden="true" />{t('Message')}</Link>
-          <button type="button" className="g-peek-action" onClick={onSchedule}><CalendarPlus className="h-5 w-5" aria-hidden="true" />{t('Schedule')}</button>
-          {onForecast ? <button type="button" className="g-peek-action" onClick={onForecast}><Timer className="h-5 w-5" aria-hidden="true" />{t('Forecast')}</button> : null}
-          <button type="button" className="g-peek-action" onClick={onStatus}><CirclePause className="h-5 w-5" aria-hidden="true" />{t('Status')}</button>
+        <div className="g-peek-acts" data-testid="peek-actions">
+          <Link to={getConversationLink(row.athleteId)} state={linkState} className="g-peek-act"><span className="g-peek-act-icon"><MessageCircle className="h-5 w-5" aria-hidden="true" /></span>{t('Message')}</Link>
+          <button type="button" className="g-peek-act" onClick={onSchedule}><span className="g-peek-act-icon"><CalendarPlus className="h-5 w-5" aria-hidden="true" /></span>{t('Schedule')}</button>
+          {onForecast ? <button type="button" className="g-peek-act" onClick={onForecast}><span className="g-peek-act-icon"><Timer className="h-5 w-5" aria-hidden="true" /></span>{t('Forecast')}</button> : null}
+          <button type="button" className="g-peek-act" onClick={onStatus}><span className="g-peek-act-icon"><CirclePause className="h-5 w-5" aria-hidden="true" /></span>{t('Status')}</button>
         </div>
       </div>
     </BottomSheet>

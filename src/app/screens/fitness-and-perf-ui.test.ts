@@ -20,7 +20,8 @@ test('Progress shows the athlete their own fitness and freshness (90 days) with 
 test('the coach athlete view shows the same card for the selected athlete', () => {
   const view = read('src/app/screens/PlanningAthleteView.tsx');
   assert.match(view, /getCoachAthleteFitness\(athleteInsightsId, 90\)/);
-  assert.match(view, /<FitnessCard\s+load=\{fitness\}\s+audience="athlete"/);
+  assert.match(view, /fitness=\{fitness\}/);
+  assert.match(read('src/app/components/coach/athlete-view/AthletePerformancePanel.tsx'), /<FitnessCard load=\{fitness\} audience="athlete"/);
 });
 
 test('the card has a legend, axes with units, a one-line explanation and the form as a word', () => {
@@ -54,6 +55,6 @@ test('glossary: the hub is "Today" and the athlete view is titled with the athle
   assert.match(hub, /const hubBack = \(\) => \(\{ to: '\/planning', label: t\('Today'\) \}\);/);
   assert.match(hub, /title=\{formatGreeting\(now, authContext\?\.user\?\.firstName\)\}/);
   assert.doesNotMatch(hub, /Coach Planning Hub/);
-  assert.match(view, /title=\{athleteDisplay\(selectedAthlete\)\}/);
+  assert.match(view, /name=\{athleteDisplay\(selectedAthlete\)\}/);
   assert.doesNotMatch(view, /Athlete Workouts Overview/);
 });

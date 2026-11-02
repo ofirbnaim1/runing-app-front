@@ -91,11 +91,11 @@ test('Schedule workout on an athlete page opens the Library with that athlete pr
 
   // Closing the flow (or finishing it) comes back to this athlete page, one step.
   assert.match(athleteView, /const assignWorkoutPath = buildAssignWorkoutPath\(isAthleteMode \? selectedAthleteId : '', null, null, hereBack\)/);
-  assert.equal(athleteView.split("to={assignWorkoutPath}>{t('Schedule workout')}</Link>").length - 1, 2);
+  assert.equal(athleteView.split("to={assignWorkoutPath}>{t('Schedule workout')}</Link>").length - 1, 1);
   assert.equal(athleteView.includes('Assign workout'), false);
   assert.equal(athleteView.includes('to="/planning/planned-workouts"'), false);
-  // The phone button is a full 44px button.
-  assert.match(athleteView, /<Link className="g-btn g-btn-accent lg:hidden" to=\{assignWorkoutPath\}>/);
+  // The header carries the same path: a small pill on the phone, the full button on the computer.
+  assert.match(athleteView, /assignPath=\{assignWorkoutPath\}/);
 
   // The Library reads ?athleteId= and hands it on to the assign flow.
   assert.match(library, /const requestedAthleteId = readAssignAthleteId\(location\.search\)/);

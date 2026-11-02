@@ -129,7 +129,7 @@ test('only coach-side modules import the payments API, helpers and components', 
     'src/app/utils/payments.test.ts',
     'src/app/screens/PlanningPayments.tsx',
     'src/app/screens/PlanningAthletes.tsx', // coach route: Payments tab and the coach-only payment dot
-    'src/app/screens/PlanningAthleteView.tsx', // coach route: payment plan section
+    'src/app/components/coach/athlete-view/AthleteDetailsCard.tsx', // coach route: payment plan section of the profile
     'src/app/components/payments/MarkPaymentDialog.tsx',
     'src/app/components/payments/PaymentHistoryDialog.tsx',
     'src/app/components/payments/PaymentPlanCard.tsx',
@@ -149,7 +149,7 @@ test('only coach-side modules import the payments API, helpers and components', 
     assert.doesNotMatch(text, /₪|monthlyFee|paymentExempt|api\/payments/, `${name} must not show payment data`);
   }
 
-  const planView = readFileSync('src/app/screens/PlanningAthleteView.tsx', 'utf8');
+  const planView = readFileSync('src/app/components/coach/athlete-view/AthleteDetailsCard.tsx', 'utf8');
   assert.match(planView, /<PaymentPlanCard athleteId=/);
 });
 

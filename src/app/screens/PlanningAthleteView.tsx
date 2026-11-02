@@ -23,29 +23,18 @@ import { fetchUnreadWorkoutThreads } from '../api/workout-threads';
 import { DateRangeFields } from '../components/DateRangeFields';
 import { AssignedWorkoutInlineDetails } from '../components/planning/AssignedWorkoutPresentation';
 import { Button } from '../components/ui/button';
-import { WorkoutOverviewList } from '../components/workouts/WorkoutOverviewList';
 import { AthleteFeedbackDetails } from '../components/workouts/AthleteFeedback';
-import { HealthDeclarationCard } from '../components/health/HealthDeclarationCard';
-import { PaymentPlanCard } from '../components/payments/PaymentPlanCard';
-import { AccountSwitchCard } from '../components/coach/athlete-view/AccountSwitchCard';
 import {
   CollapsibleCard,
-  GlassAvatar,
   GlassCard,
   GlassEmptyState,
   GlassLoadingState,
   PageHeader,
   StatTile,
-  ToneBadge,
 } from '../components/glass';
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import { WeekNavigator } from '../components/coach/WeekNavigator';
 import {
-  HrZonesCard,
-  TrainingLoadCard,
-  VdotPacesCard,
-  WeekComplianceCard,
-  WeekTargetCard,
   WeekWorkoutsCard,
   type Loadable,
 } from '../components/coach/CoachAthleteInsights';
@@ -70,21 +59,17 @@ import {
   type AthleteViewTab,
 } from '../navigation/athleteViewUrl.ts';
 import { AthleteActionsMenu } from '../components/coach/athlete-view/AthleteActionsMenu';
-import { AthleteBasicsCard } from '../components/coach/athlete-view/AthleteBasicsCard';
+import { AthletePerformancePanel } from '../components/coach/athlete-view/AthletePerformancePanel';
+import { AthleteProfilePanel } from '../components/coach/athlete-view/AthleteProfilePanel';
 import { AthleteConversationsTab, conversationKey, type ConversationRow } from '../components/coach/athlete-view/AthleteConversationsTab';
 import { parseThreadKey } from '../utils/needsAttention';
-import { AthleteSideColumn } from '../components/coach/athlete-view/AthleteSideColumn';
+import { AthleteHeader } from '../components/coach/athlete-view/AthleteHeader';
+import { AthleteHistoryWeeks, HistoryFilterChips } from '../components/coach/athlete-view/AthleteHistoryWeeks';
 import { AthleteViewTabs, athletePanelId, athleteTabId } from '../components/coach/athlete-view/AthleteViewTabs';
 import { AthletePainCard } from '../components/coach/athlete-view/AthletePainCard';
-import { PlannedVsDoneCard } from '../components/coach/athlete-view/PlannedVsDoneCard';
 import { recentPainReports } from '../utils/painReports';
-import { MeRunnerCard } from '../components/me/MeSections';
-import { AthleteGoalSummary } from '../components/planning/AthleteGoalSummary';
 import { buildAssignWorkoutPath } from '../components/planning/assign-athlete-link';
-import { FitnessCard, type FitnessLoad } from '../components/fitness/FitnessCard';
-import { GoalsTimelineCard } from '../components/goals/GoalsTimelineCard';
-import { AthleteEventsCard } from '../components/calendar-events/AthleteEventsCard';
-import { AthleteMetricsCard } from '../components/metrics/AthleteMetricsCard';
+import { type FitnessLoad } from '../components/fitness/FitnessCard';
 import { useCalendarEvents } from '../components/calendar-events/useCalendarEvents';
 import { describeNextRace, eventsForAthlete, nextRace } from '../components/calendar-events/calendar-events';
 import { AppSelect } from '../components/glass';
@@ -345,9 +330,6 @@ function AthleteViewScreen() {
   const [loadingWorkouts, setLoadingWorkouts] = useState(false);
   const [error, setError] = useState('');
   const [weeklyTarget, setWeeklyTarget] = useState<WeeklyRunningTargetDto | null>(null);
-  const [targetInput, setTargetInput] = useState('');
-  const [savingTarget, setSavingTarget] = useState(false);
-  const [targetError, setTargetError] = useState('');
   const [expandedWorkoutIds, setExpandedWorkoutIds] = useState<Set<string>>(() => new Set());
   const [historyVisible, setHistoryVisible] = useState(HISTORY_STEP);
   const todayIso = useMemo(() => toLocalIsoDay(), []);
@@ -427,38 +409,6 @@ function AthleteViewScreen() {
     () => overviewRows.filter((row) => matchesWorkoutFilters(row.title, row.origin, workoutSource, normalizedSearchQuery)),
     [normalizedSearchQuery, overviewRows, workoutSource],
   );
-  const completedSummary = useMemo(() => {
-    const actualCompletedIds = new Set(
-      completedWorkouts.map((workout) => workout.activityId).filter((activityId): activityId is string => Boolean(activityId)),
-    );
-    const countedActivityIds = new Set<string>();
-    let totalDistanceMeters = 0;
-    let totalTimeSeconds = 0;
-    let runs = 0;
-
-    filteredOverviewRows.forEach((row) => {
-      if (row.status !== 'completed' || !row.activityId || !actualCompletedIds.has(row.activityId) || countedActivityIds.has(row.activityId)) {
-        return;
-      }
-
-      countedActivityIds.add(row.activityId);
-      runs += 1;
-
-      if (Number.isFinite(row.distanceMeters) && (row.distanceMeters ?? 0) > 0) {
-        totalDistanceMeters += row.distanceMeters ?? 0;
-      }
-
-      if (Number.isFinite(row.durationSeconds) && (row.durationSeconds ?? 0) > 0) {
-        totalTimeSeconds += row.durationSeconds ?? 0;
-      }
-    });
-
-    return {
-      totalDistanceLabel: formatDistance(totalDistanceMeters / 1000),
-      totalTimeLabel: formatDuration(totalTimeSeconds),
-      runs,
-    };
-  }, [completedWorkouts, filteredOverviewRows]);
 
   const loadTargets = useCallback(async () => {
     try {
@@ -552,16 +502,11 @@ function AthleteViewScreen() {
   useEffect(() => {
     if (!selectedAthleteId) {
       setWeeklyTarget(null);
-      setTargetInput('');
       return;
     }
     void getAthleteWeeklyRunningTarget(selectedAthleteId)
-      .then((value) => {
-        setWeeklyTarget(value);
-        setTargetInput(value.targetKm?.toString() ?? '');
-        setTargetError('');
-      })
-      .catch((err) => setTargetError(toApiError(err).message));
+      .then((value) => setWeeklyTarget(value))
+      .catch(() => setWeeklyTarget(null));
   }, [selectedAthleteId]);
 
   // Glass athlete sections (D3 weekly summary, D5 training profile and load). Each one fails on its
@@ -690,23 +635,16 @@ function AthleteViewScreen() {
     return () => { cancelled = true; };
   }, [selectedAthleteEmail, focusConversation, focusThread, unreadReloadKey]);
 
-  const saveWeeklyTarget = async () => {
-    const value = Number(targetInput);
-    if (!Number.isFinite(value) || value <= 0 || value > 300) {
-      setTargetError(t('Enter a target greater than 0 and no more than 300 km.'));
-      return;
-    }
+  /** Saves the current week's running target; resolves with an error line, or '' when it was saved. */
+  const saveWeeklyTarget = async (value: number): Promise<string> => {
+    if (!Number.isFinite(value) || value <= 0 || value > 300) return t('Enter a target greater than 0 and no more than 300 km.');
     try {
-      setSavingTarget(true);
-      setTargetError('');
       const result = await updateAthleteWeeklyRunningTarget(selectedAthleteId, value);
       setWeeklyTarget(result);
-      setTargetInput(result.targetKm?.toString() ?? '');
-      setWeekReloadKey((value) => value + 1);
+      setWeekReloadKey((count) => count + 1);
+      return '';
     } catch (err) {
-      setTargetError(toApiError(err).message);
-    } finally {
-      setSavingTarget(false);
+      return toApiError(err).message;
     }
   };
 
@@ -716,11 +654,10 @@ function AthleteViewScreen() {
 
   const resetFilters = () => {
     setSearchQuery('');
-    setWorkoutSource('coach');
+    setWorkoutSource('all');
     setFilters(emptyFilters());
   };
 
-  const showAthleteSummary = selectedAthlete && !loadingWorkouts;
   const activeRowsCount = filteredOverviewRows.length;
 
   const openRow = (row: AthleteWorkoutOverviewRow) => {
@@ -826,17 +763,13 @@ function AthleteViewScreen() {
   const selectedAthleteGroup = selectedAthlete
     ? sortedGroups.find((group) => group.status !== 'archived' && group.memberAthleteIds.includes(selectedAthlete.athleteId))
     : undefined;
-  const headerSubtitle = isAthleteMode && selectedAthlete
-    ? selectedAthlete.email
-    : t('Completed and scheduled workouts of one athlete.');
+  const headerSubtitle = t('Completed and scheduled workouts of one athlete.');
   // "Schedule workout": the one assign flow with this athlete chosen; its close (or the end) comes back to this page.
   const hereBack = `${location.pathname}${location.search}`;
   const assignWorkoutPath = buildAssignWorkoutPath(isAthleteMode ? selectedAthleteId : '', null, null, hereBack);
-  const unreadRowTitle = unreadItems.length > 0
-    ? conversationRows.find((row) => row.key === conversationKey(unreadItems[0].kind, unreadItems[0].id))?.title
-    : undefined;
-  const currentWeekData = currentWeekSummary.status === 'ready' ? currentWeekSummary.data : null;
-  const visibleHistoryRows = filteredOverviewRows.slice(0, historyVisible);
+  // The current week lives in the week card above: this list is the weeks before it.
+  const pastOverviewRows = filteredOverviewRows.filter((row) => row.date.slice(0, 10) < currentWeekStart);
+  const visibleHistoryRows = pastOverviewRows.slice(0, historyVisible);
 
   const backLink = (
     <PageBackNavigation
@@ -861,6 +794,10 @@ function AthleteViewScreen() {
           weekStart: summaryWeekStart,
           addHref: (date) => buildAssignWorkoutPath(selectedAthleteId, date, null, hereBack),
           events: selectedAthlete ? eventsForAthlete(athleteEvents.events, selectedAthlete.athleteId, groups) : [],
+          metaOf: (id) => {
+            const found = assignments.find((item) => item.assignedWorkoutId === id);
+            return found ? { code: found.code, workoutType: found.workoutType } : undefined;
+          },
         }}
         navigator={(
           <WeekNavigator
@@ -875,64 +812,20 @@ function AthleteViewScreen() {
       <section aria-labelledby="athlete-all-workouts" className="flex min-w-0 flex-col gap-3">
         <h2 className="g-label m-0" id="athlete-all-workouts">{t('Previous weeks')}</h2>
 
-        {showAthleteSummary ? (
-          <div className="grid grid-cols-3 gap-2 md:gap-3">
-            <StatTile size="sm" variant="glass" label={t('Distance')} value={<span dir="ltr">{completedSummary.totalDistanceLabel}</span>} />
-            <StatTile size="sm" variant="glass" label={t('Duration')} value={<span dir="ltr">{completedSummary.totalTimeLabel}</span>} />
-            <StatTile size="sm" variant="glass" label={t('Runs')} value={<span dir="ltr">{completedSummary.runs}</span>} />
-          </div>
-        ) : null}
+        <HistoryFilterChips value={workoutSource} onChange={setWorkoutSource} />
 
-        <CollapsibleCard cardId="athlete-history-filters" title={t('Filter workouts')} className="relative overflow-visible">
-          <div className="flex min-w-0 flex-col gap-3">
-            <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
-              <div className="g-field min-w-0">
-                <label htmlFor="athlete-workout-source">{t('Source')}</label>
-                <AppSelect
-                  id="athlete-workout-source"
-                  value={workoutSource}
-                  onChange={(selectedValue) => setWorkoutSource(selectedValue as WorkoutSourceFilter)}
-                >
-                  <option value="coach">{t('Coach Workouts')}</option>
-                  <option value="all">{t('All')}</option>
-                  <option value="garmin">{t('Garmin Runs')}</option>
-                </AppSelect>
-              </div>
-              <div className="g-field min-w-0">
-                <label htmlFor="athlete-workout-search">{t('Search by workout name')}</label>
-                <div className="relative min-w-0">
-                  <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-g-muted" aria-hidden="true" />
-                  <input
-                    id="athlete-workout-search"
-                    type="search"
-                    value={searchQuery}
-                    onChange={(event) => setSearchQuery(event.target.value)}
-                    placeholder={t('Search by workout name...')}
-                    className="ps-10"
-                  />
-                </div>
-              </div>
-            </div>
-            <DateRangeFields
-              startDate={filters.dateFrom}
-              endDate={filters.dateTo}
-              onStartDateChange={(value) => setFilter('dateFrom', value)}
-              onEndDateChange={(value) => setFilter('dateTo', value)}
-              startLabel={t('Date from')}
-              endLabel={t('Date to')}
-              className="w-full min-w-0 max-w-full"
-            />
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className="g-btn g-btn-sm" onClick={() => void loadWorkouts()}>
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                {t('Refresh')}
-              </button>
-              <button type="button" className="g-btn g-btn-sm" onClick={resetFilters}>
-                {t('Reset filters')}
-              </button>
-            </div>
-          </div>
-        </CollapsibleCard>
+        <div className="relative min-w-0 lg:max-w-sm">
+          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-g-muted" aria-hidden="true" />
+          <input
+            id="athlete-workout-search"
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder={t('Search by workout name...')}
+            aria-label={t('Search by workout name')}
+            className="ps-10"
+          />
+        </div>
 
         {loadingTargets || loadingWorkouts ? (
           <GlassLoadingState />
@@ -940,14 +833,10 @@ function AthleteViewScreen() {
           <GlassEmptyState title={searchQuery.trim() ? t('No workouts match the current filters.') : t('No workouts yet.')} />
         ) : (
           <>
-            <WorkoutOverviewList
-              showRunAveragePace
+            <AthleteHistoryWeeks
               rows={visibleHistoryRows.map((row) => ({
                 ...row,
                 hasActualMetrics: isActualCompletedRow(row),
-                origin: row.origin,
-                showOrigin: false,
-                statusLabel: row.origin === 'garmin' ? getRunOriginLabel(row.origin) : undefined,
               }))}
               onRowClick={openRow}
               isRowExpanded={(row) => expandedWorkoutIds.has(row.id)}
@@ -990,7 +879,7 @@ function AthleteViewScreen() {
                 );
               }}
             />
-            {visibleHistoryRows.length < filteredOverviewRows.length ? (
+            {visibleHistoryRows.length < pastOverviewRows.length ? (
               <button type="button" className="g-btn w-fit self-center" onClick={() => setHistoryVisible((count) => count + HISTORY_STEP)}>{t('Show more')}</button>
             ) : null}
           </>
@@ -1000,52 +889,17 @@ function AthleteViewScreen() {
   ) : null;
 
   const performancePanel = selectedAthlete ? (
-    <div className="g-page-stack flex min-w-0 flex-col">
-      <PlannedVsDoneCard athleteId={selectedAthlete.athleteId} reloadKey={weekReloadKey} />
-
-      <GlassCard padding="sm" className="flex min-w-0 flex-col gap-3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="g-h3 m-0">{t('Weekly Running Target')}</p>
-            <p className="g-small g-muted m-0">{t('Current week · Sunday-Saturday')}</p>
-          </div>
-          <div className="flex items-end gap-2">
-            <div className="g-field">
-              <label htmlFor="weekly-running-target">{t('Target (km)')}</label>
-              <input id="weekly-running-target" type="number" min="0.01" max="300" step="0.1" value={targetInput} onChange={(event) => setTargetInput(event.target.value)} className="w-32" />
-            </div>
-            <button type="button" className="g-btn g-btn-accent" onClick={() => void saveWeeklyTarget()} disabled={savingTarget}>{savingTarget ? t('Saving…') : t('Save target')}</button>
-          </div>
-        </div>
-        {targetError ? <p className="g-small text-missed m-0">{targetError}</p> : null}
-        <div className="grid grid-cols-3 gap-2">
-          <StatTile size="sm" label={t('Target')} value={weeklyTarget?.hasTarget ? formatDistance(weeklyTarget.targetKm ?? 0) : t('Not set')} />
-          <StatTile size="sm" label={t('Completed')} value={formatDistance(weeklyTarget?.completedKm ?? 0)} />
-          <StatTile size="sm" label={t('Remaining')} value={weeklyTarget?.remainingKm == null ? '—' : formatDistance(weeklyTarget.remainingKm)} />
-        </div>
-      </GlassCard>
-
-      <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4">
-        <WeekTargetCard weekly={currentWeekSummary} />
-        <WeekComplianceCard weekly={currentWeekSummary} />
-      </div>
-
-      <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4">
-        <TrainingLoadCard load={trainingLoad} />
-        <HrZonesCard
-          athleteId={selectedAthlete.athleteId}
-          profile={trainingProfile}
-          onProfileChange={(data) => setTrainingProfile({ status: 'ready', data })}
-        />
-      </div>
-
-      <FitnessCard
-        load={fitness}
-        audience="athlete"
-        labelId="athlete-fitness"
-        onRetry={() => setFitnessReloadKey((value) => value + 1)}
-      />
-    </div>
+    <AthletePerformancePanel
+      athleteId={selectedAthlete.athleteId}
+      weekReloadKey={weekReloadKey}
+      todayIso={todayIso}
+      currentWeek={currentWeekSummary}
+      weeklyTarget={weeklyTarget}
+      onSaveTarget={saveWeeklyTarget}
+      trainingLoad={trainingLoad}
+      fitness={fitness}
+      onFitnessRetry={() => setFitnessReloadKey((value) => value + 1)}
+    />
   ) : null;
 
   const conversationsPanel = selectedAthlete ? (
@@ -1060,48 +914,19 @@ function AthleteViewScreen() {
   ) : null;
 
   const profilePanel = selectedAthlete ? (
-    <div className="g-page-stack flex min-w-0 flex-col">
-      <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4">
-        <AthleteGoalSummary athlete={selectedAthlete} />
-        {/* The athlete's own "Me and running" card: threshold, Easy/Medium/Fast, every training pace and the bests. */}
-        <MeRunnerCard
-          profile={selectedAthlete}
-          training={trainingProfile.status === 'ready' ? trainingProfile.data : null}
-          trainingLoading={trainingProfile.status === 'loading' || trainingProfile.status === 'idle'}
-          title={t('Paces and personal bests')}
-        />
-      </div>
-
-      <GoalsTimelineCard
-        source={{ role: 'coach', athleteId: selectedAthlete.athleteId }}
-        reloadKey={athleteEvents.events.map((event) => `${event.eventId}|${event.date}|${event.racePriority ?? ''}|${event.goalTime ?? ''}|${event.distanceKm ?? ''}|${event.status}`).join(',')}
-      />
-
-      <AthleteEventsCard
-        athlete={selectedAthlete}
-        groups={groups}
-        events={athleteEvents.events}
-        today={todayIso}
-        onSaved={athleteEvents.applySaved}
-        onDeleted={athleteEvents.applyDeleted}
-        openPendingRace={focusRace}
-        onPendingRaceConfirmed={returnAfterRace}
-      />
-
-      <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4">
-        <AthleteBasicsCard athlete={selectedAthlete} />
-        <VdotPacesCard profile={trainingProfile} athleteId={selectedAthlete.athleteId} />
-      </div>
-
-      <AthleteMetricsCard
-        athleteId={selectedAthlete.athleteId}
-        onApplied={() => setProfileReloadKey((value) => value + 1)}
-      />
-
-      <HealthDeclarationCard athleteId={selectedAthlete.athleteId} />
-      <PaymentPlanCard athleteId={selectedAthlete.athleteId} />
-      <AccountSwitchCard athleteId={selectedAthlete.athleteId} />
-    </div>
+    <AthleteProfilePanel
+      athlete={selectedAthlete}
+      groups={groups}
+      events={athleteEvents.events}
+      today={todayIso}
+      trainingProfile={trainingProfile}
+      onTrainingProfileChange={(data) => setTrainingProfile({ status: 'ready', data })}
+      onMetricsApplied={() => setProfileReloadKey((value) => value + 1)}
+      onEventSaved={athleteEvents.applySaved}
+      onEventDeleted={athleteEvents.applyDeleted}
+      openPendingRace={focusRace}
+      onPendingRaceConfirmed={returnAfterRace}
+    />
   ) : null;
 
   const panels: Record<AthleteViewTab, ReactNode> = {
@@ -1113,14 +938,24 @@ function AthleteViewScreen() {
 
   return (
     <div className="g-page-stack flex w-full min-w-0 flex-col overflow-x-hidden px-4 pb-24 pt-safe lg:px-0 lg:pb-4 lg:pt-0">
-      <ShellTopbarActions>
-        <Link className="g-btn g-btn-accent g-btn-sm" to={assignWorkoutPath}>{t('Schedule workout')}</Link>
-      </ShellTopbarActions>
+      {isAthleteMode && selectedAthlete ? null : (
+        <ShellTopbarActions>
+          <Link className="g-btn g-btn-accent g-btn-sm" to={assignWorkoutPath}>{t('Schedule workout')}</Link>
+        </ShellTopbarActions>
+      )}
 
       {isAthleteMode && selectedAthlete ? (
-        <>
-          <div className="flex min-w-0 items-center justify-between gap-2">
-            {backLink}
+        <AthleteHeader
+          name={athleteDisplay(selectedAthlete)}
+          email={selectedAthlete.email}
+          imageUrl={selectedAthlete.profileImageUrl}
+          groupName={selectedAthleteGroup ? groupDisplay(selectedAthleteGroup) : undefined}
+          garminConnected={garminConnected}
+          raceText={upcomingRace ? describeNextRace(upcomingRace) : undefined}
+          assignPath={assignWorkoutPath}
+          back={backLink}
+          onMessage={() => setTab('conversations')}
+          menu={(
             <AthleteActionsMenu
               athlete={selectedAthlete}
               clubId={clubId}
@@ -1129,26 +964,8 @@ function AthleteViewScreen() {
               onDeleted={() => navigate('/planning/athletes', { replace: true })}
               onGarminDisconnected={() => setTrainingLoad((prev) => (prev.status === 'ready' ? { ...prev, data: { ...prev.data, garminConnected: false } } : prev))}
             />
-          </div>
-          <div className="flex min-w-0 items-start gap-3">
-            <GlassAvatar name={athleteDisplay(selectedAthlete)} email={selectedAthlete.email} imageUrl={selectedAthlete.profileImageUrl} size="lg" className="shrink-0" />
-            <PageHeader
-              className="min-w-0 flex-1"
-              title={athleteDisplay(selectedAthlete)}
-              subtitle={headerSubtitle}
-              actions={(
-                <>
-                  {selectedAthleteGroup ? <ToneBadge tone="neutral">{groupDisplay(selectedAthleteGroup)}</ToneBadge> : null}
-                  {typeof garminConnected === 'boolean' ? (
-                    <ToneBadge tone={garminConnected ? 'actual' : 'neutral'}>{garminConnected ? t('Garmin connected') : t('No Garmin')}</ToneBadge>
-                  ) : null}
-                  {upcomingRace ? <ToneBadge tone="partial">{describeNextRace(upcomingRace)}</ToneBadge> : null}
-                  <Link className="g-btn g-btn-accent lg:hidden" to={assignWorkoutPath}>{t('Schedule workout')}</Link>
-                </>
-              )}
-            />
-          </div>
-        </>
+          )}
+        />
       ) : (
         <PageHeader
           leading={backLink}
@@ -1174,19 +991,11 @@ function AthleteViewScreen() {
         )
       ) : (
         <>
-          <AthleteViewTabs value={tab} onChange={setTab} unreadCount={unreadItems.length} />
-          <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_20rem]">
-            <div role="tabpanel" id={athletePanelId(tab)} aria-labelledby={athleteTabId(tab)} className="min-w-0" data-testid={`athlete-panel-${tab}`}>
-              {panels[tab]}
-            </div>
-            <AthleteSideColumn
-              unreadTitle={unreadRowTitle}
-              unreadCount={unreadItems.length}
-              onOpenConversations={() => setTab('conversations')}
-              goalText={upcomingRace ? describeNextRace(upcomingRace) : undefined}
-              weekDistanceText={currentWeekData ? `${(currentWeekData.distanceKm ?? 0).toFixed(1)} ${t('km')}` : '—'}
-              weekTargetText={currentWeekData?.targetKm ? t('of {target} km', { target: currentWeekData.targetKm.toFixed(0) }) : undefined}
-            />
+          <div className="g-athlete-tabs-sticky">
+            <AthleteViewTabs value={tab} onChange={setTab} unreadCount={unreadItems.length} />
+          </div>
+          <div role="tabpanel" id={athletePanelId(tab)} aria-labelledby={athleteTabId(tab)} className="min-w-0" data-testid={`athlete-panel-${tab}`}>
+            {panels[tab]}
           </div>
         </>
       )}
