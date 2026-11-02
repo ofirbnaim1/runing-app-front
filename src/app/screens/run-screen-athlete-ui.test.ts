@@ -58,3 +58,16 @@ test('the zones card is always open and shows each zone share', () => {
   assert.doesNotMatch(section, /zonesOpen|hr-zones-toggle|zones-body/);
   assert.match(section, /<HrZoneBar minutes=\{zoneMinutes\} ranges=\{.*formatZoneRange\(stream, zone\)\)\} showPercent \/>/);
 });
+
+test('the sticky anchor bar and segments header have no blur or layer transform, which shake on iOS (2026-11-02)', () => {
+  const css = read('../../styles/glass.css');
+  const rule = (selector: string) => {
+    const start = css.indexOf(`${selector} {\n`);
+    assert.ok(start >= 0, selector);
+    return css.slice(start, css.indexOf('}', start)).replace(/\/\*[\s\S]*?\*\//g, '');
+  };
+  for (const body of [rule('.g-anchor-bar'), rule('  .g-ladder-head')]) {
+    assert.match(body, /position: sticky/);
+    assert.doesNotMatch(body, /backdrop-filter|transform|rgba\(/);
+  }
+});

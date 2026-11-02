@@ -127,7 +127,7 @@ export function ladderBlocks(blocks: ReadonlyArray<StepBlock>): StepBlock[] {
  * The strides of the run, one row per group of consecutive strides (one repeat), listed under the ladder beside the
  * warm-up and cool-down (owner's rule 2026-10-31: strides are never segments, whatever the workout type).
  */
-export type StridesRow = { key: string; stepIndex: number; blocks: StepBlock[]; done: number };
+export type StridesRow = { key: string; stepIndex: number; blocks: StepBlock[]; done: number; distanceKm: number | null; timeSeconds: number | null };
 
 export function stridesRows(blocks: ReadonlyArray<StepBlock>): StridesRow[] {
   const rows: StridesRow[] = [];
@@ -137,9 +137,17 @@ export function stridesRows(blocks: ReadonlyArray<StepBlock>): StridesRow[] {
     const last = rows[rows.length - 1];
     const lastParent = last ? (last.blocks[0].repeat?.parentStepIndex ?? null) : undefined;
     if (last && lastParent === parent && (parent != null || last.blocks[last.blocks.length - 1].stepIndex === block.stepIndex - 1)) last.blocks.push(block);
-    else rows.push({ key: `strides-${block.stepIndex}`, stepIndex: block.stepIndex, blocks: [block], done: 0 });
+    else rows.push({ key: `strides-${block.stepIndex}`, stepIndex: block.stepIndex, blocks: [block], done: 0, distanceKm: null, timeSeconds: null });
   }
-  for (const row of rows) row.done = row.blocks.filter((block) => block.status !== 'not_run' && block.status !== 'none').length;
+  for (const row of rows) {
+    const run = row.blocks.filter((block) => block.status !== 'not_run' && block.status !== 'none');
+    row.done = run.length;
+    // What the strides added up to (owner 2026-11-02): total distance and time of the ones run, null when unknown.
+    const km = run.filter((block) => finite(block.actualDistanceKm) && block.actualDistanceKm > 0);
+    const timed = run.filter((block) => finite(block.actualTimeSeconds) && block.actualTimeSeconds > 0);
+    row.distanceKm = km.length > 0 ? Math.round(km.reduce((sum, block) => sum + (block.actualDistanceKm ?? 0), 0) * 100) / 100 : null;
+    row.timeSeconds = timed.length > 0 ? Math.round(timed.reduce((sum, block) => sum + (block.actualTimeSeconds ?? 0), 0)) : null;
+  }
   return rows;
 }
 
