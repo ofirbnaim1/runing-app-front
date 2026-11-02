@@ -106,6 +106,7 @@ export const healthHe: Dictionary = {
   'All health declarations': 'כל הצהרות הבריאות',
   'Did not fill in': 'לא מילאו',
   'Only the assigned coach and the club owner can open the answers, the certificate and the signed document.': 'רק המאמן המשויך ובעל המועדון יכולים לפתוח את התשובות, האישור הרפואי והמסמך החתום.',
+  'Declarations': 'הצהרות',
   'The athlete has not signed yet. They fill it in the next time they sign in.': 'הספורטאי עדיין לא חתם. ימלא בכניסה הבאה שלו.',
   'Questionnaire answers': 'תשובות לשאלון',
   'No medical certificate attached.': 'לא צורף אישור רפואי.',

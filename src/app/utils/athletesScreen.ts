@@ -7,10 +7,10 @@ import { getAttentionReasonInfo, sortReasonsByUrgency } from './needsAttention.t
 // ---------------------------------------------------------------------------------------------
 // Tabs
 
-export const ATHLETES_TABS = ['roster', 'groups', 'payments'] as const;
+export const ATHLETES_TABS = ['roster', 'groups', 'payments', 'health'] as const;
 export type AthletesTab = (typeof ATHLETES_TABS)[number];
 
-/** `?tab=groups` / `?tab=payments`; anything else (or nothing) is the roster. */
+/** `?tab=groups` / `?tab=payments` / `?tab=health`; anything else (or nothing) is the roster. */
 export function resolveAthletesTab(search: string): AthletesTab {
   const raw = new URLSearchParams(search).get('tab');
   return (ATHLETES_TABS as readonly string[]).includes(raw ?? '') ? (raw as AthletesTab) : 'roster';
