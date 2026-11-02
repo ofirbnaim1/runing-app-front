@@ -60,7 +60,7 @@ test('the zones card is always open and shows each zone share', () => {
 });
 
 test('the sticky anchor bar and segments header have no blur or layer transform, which shake on iOS (2026-11-02)', () => {
-  const css = read('../../styles/glass.css');
+  const css = read('../../styles/glass.css').replace(/\r\n/g, '\n');
   const rule = (selector: string) => {
     const start = css.indexOf(`${selector} {\n`);
     assert.ok(start >= 0, selector);
