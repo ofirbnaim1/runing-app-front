@@ -131,18 +131,16 @@ function WeekCard({ athleteId, todayIso, currentWeek, weeklyTarget, onSaveTarget
           </div>
 
           <div className="grid min-w-0 grid-cols-3 gap-2">
-            <div className="g-tile flex min-w-0 flex-col gap-1 px-3 py-2.5" data-testid="week-target-tile">
-              <span className="g-small g-sub">{t('Target')}</span>
-              {editing ? null : (
-                <span className="flex min-w-0 items-center justify-between gap-1">
-                  <span className="g-num text-[18px] font-semibold text-g-text">{target ? <Km value={target} /> : <span className="g-muted">{t('Not set')}</span>}</span>
-                  {isCurrent ? (
-                    <button type="button" className="g-icon-btn -my-2 shrink-0" aria-label={t('Edit weekly target')} onClick={openEdit} data-testid="week-target-edit">
-                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  ) : null}
-                </span>
-              )}
+                        <div className="g-tile flex min-w-0 flex-col gap-1 px-3 py-2.5" data-testid="week-target-tile">
+              <span className="g-small g-sub flex min-w-0 items-center gap-1">
+                {t('Target')}
+                {isCurrent && !editing ? (
+                  <button type="button" className="-my-2 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent p-0 text-g-muted hover:text-g-text" aria-label={t('Edit weekly target')} onClick={openEdit} data-testid="week-target-edit">
+                    <Pencil className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </span>
+              <span className="g-num text-[18px] font-semibold text-g-text">{target ? <Km value={target} /> : <span className="g-muted">{t('Not set')}</span>}</span>
             </div>
             <div className="g-tile flex min-w-0 flex-col gap-1 px-3 py-2.5">
               <span className="g-small g-sub"><span title={t(ADHERENCE_HINT)}>{t(ADHERENCE_LABEL)}</span></span>

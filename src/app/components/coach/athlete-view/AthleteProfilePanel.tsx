@@ -59,12 +59,12 @@ export function AthleteProfilePanel(props: Props) {
 
   return (
     <div className="g-page-stack flex min-w-0 flex-col" data-testid="athlete-profile">
-      <div className="g-chip-scroller sticky top-0 z-10 -mt-1 py-1.5" role="group" aria-label={t('Profile sections')} data-testid="profile-section-chips">
+      <div className="grid min-w-0 grid-cols-4 gap-1.5 lg:flex lg:flex-wrap lg:gap-2" role="group" aria-label={t('Profile sections')} data-testid="profile-section-chips">
         {ATHLETE_PROFILE_SECTIONS.map((key) => (
           <button
             key={key}
             type="button"
-            className="g-chip g-chip-sm g-glass"
+            className="g-chip g-chip-sm g-glass min-h-11 justify-center !px-1.5 text-center leading-tight lg:!px-4"
             aria-pressed={section === key}
             aria-controls={profileSectionId(key)}
             onClick={() => choose(key)}
@@ -95,7 +95,7 @@ export function AthleteProfilePanel(props: Props) {
         ) : null}
 
         {section === 'metrics' ? (
-          <div className="grid min-w-0 grid-cols-1 items-start gap-3 lg:grid-cols-2 lg:gap-4">
+          <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
             <AthleteMetricsCard athleteId={props.athlete.athleteId} onApplied={props.onMetricsApplied} />
             <GlassCard as="section" padding="md" aria-labelledby="athlete-hr-zones" className="flex min-w-0 flex-col gap-3" data-testid="athlete-zones-card">
               <h2 className="g-label m-0" id="athlete-hr-zones">{t('Heart-rate zones')}</h2>

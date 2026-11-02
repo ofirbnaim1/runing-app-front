@@ -24,6 +24,6 @@ test('the athlete You screen has no VDOT, shows goals as a timeline and keeps ma
 test('the race calculator is routed for coaches only and VDOT stays in coach screens', () => {
   const routes = read('src/app/routes.tsx');
   assert.match(routes, /path: "\/planning\/race-calculator",\s*element: <CoachRoute><PlanningRaceCalculator \/><\/CoachRoute>/);
-  assert.match(read('src/app/components/coach/CoachAthleteInsights.tsx'), /formatVdotValue/);
+  assert.match(read('src/app/components/coach/athlete-view/AthletePacesCard.tsx'), /formatVdotValue/);
   assert.match(read('src/app/api/race-calculator.ts'), /\/api\/coach\/tools\/race-calculator/);
 });
