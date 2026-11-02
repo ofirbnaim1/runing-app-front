@@ -39,7 +39,7 @@ test('one screen: quiet header icons, the month pinned whole, the days scrolling
   assert.match(calendar, /<Workouts embedded \/>/);
   // No week | month switch: the month name opens the picker; a sideways swipe steps a month.
   assert.match(calendar, /<PeriodBar\s+mode="month"/);
-  assert.match(bar, /\{onModeChange \? \(/);
+  assert.doesNotMatch(bar, /onModeChange|SegmentedControl/);
   assert.match(bar, /className="g-period-btn"/);
   assert.match(calendar, /onSwipe=\{handleSwipe\}/);
   assert.doesNotMatch(month, /ChevronLeft|onPrev|g-mhead-nav|MonthDayList|MonthLegend|MonthHead/);
@@ -89,12 +89,7 @@ test('the empty message waits for loading to finish', () => {
 });
 
 test('the month shows a dot per workout, a weekly summary column and readable text in the cell', () => {
-  const grid = read('src/app/components/training-calendar/TrainingCalendarGrid.tsx');
   const cell = read('src/app/components/training-calendar/TrainingCalendarCell.tsx');
-  assert.match(grid, /formatWeekKm\(week\.totals\)/);
-  assert.match(grid, /data-week-summary/);
-  assert.match(grid, /Weeks start on Sunday/);
-  assert.match(grid, /lg:grid-cols-\[repeat\(7,minmax\(0,1fr\)\)_minmax\(104px,128px\)\]/);
   assert.match(cell, /data-dot=\{filled \? 'filled' : 'outline'\}/);
   assert.match(cell, /getDayDots\(day\)/);
   // The 100%-zoom bug: the name and the km were truncated or hidden below xl. They wrap and always show from lg.

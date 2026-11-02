@@ -1,17 +1,12 @@
 import { useRef, useState, type TouchEvent } from 'react';
 import { ChevronDown, ChevronLeft } from 'lucide-react';
 import { getLocale, t } from '../../i18n/i18n.ts';
-import { BottomSheet, SegmentedControl } from '../glass';
+import { BottomSheet } from '../glass';
 import { dayKeyToDate } from './calendar-url-state';
 import { startOfWeek, toDayKey } from './calendar-utils';
 import { formatWeekLabel, landingDay, weeksOfMonth } from './period-picker';
 
 type GridMode = 'week' | 'month';
-
-const VIEW_OPTIONS: ReadonlyArray<{ value: GridMode; label: string }> = [
-  { value: 'week', label: 'Week' },
-  { value: 'month', label: 'Month' },
-];
 
 /**
  * A sideways swipe as a step in time: -1 = previous period, 1 = next. Time runs right to left in
@@ -41,15 +36,13 @@ type PeriodBarProps = {
   selectedDate: string;
   todayKey: string;
   onPick: (dateKey: string) => void;
-  /** The week | month switch; left out, the row is the period name alone. */
-  onModeChange?: (mode: GridMode) => void;
 };
 
 /**
  * The period row (M2): no arrows. The period name is a button that opens a month picker (and, for the
- * week, that month's weeks); a mini week | month switch sits opposite. A sideways swipe steps too.
+ * week, that month's weeks); A sideways swipe steps too.
  */
-export function PeriodBar({ mode, label, selectedDate, todayKey, onPick, onModeChange }: PeriodBarProps) {
+export function PeriodBar({ mode, label, selectedDate, todayKey, onPick }: PeriodBarProps) {
   const [open, setOpen] = useState(false);
   // A fresh picker on every open, starting at the selected day's year (and month, for a week).
   const [opened, setOpened] = useState(0);
@@ -67,14 +60,6 @@ export function PeriodBar({ mode, label, selectedDate, todayKey, onPick, onModeC
         <b aria-live="polite">{label}</b>
         <ChevronDown aria-hidden="true" />
       </button>
-      {onModeChange ? (
-        <SegmentedControl
-          ariaLabel={t('Calendar view')}
-          options={VIEW_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))}
-          value={mode}
-          onChange={onModeChange}
-        />
-      ) : null}
       <PeriodPickerSheet
         key={opened}
         open={open}
