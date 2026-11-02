@@ -33,7 +33,7 @@ test('the tabs render four tab buttons, mark the selected one and count unread c
   });
 });
 
-test('the conversations tab lists workouts with the unread ones first and a clear empty state', async () => {
+test('the conversations tab no longer lists every workout, it loads the thread list first', async () => {
   await withServer(async (server) => {
     const ui = await server.ssrLoadModule('/src/app/components/coach/athlete-view/AthleteConversationsTab.tsx');
     const rows = [
@@ -43,15 +43,9 @@ test('the conversations tab lists workouts with the unread ones first and a clea
     const html = renderToStaticMarkup(createElement(ui.AthleteConversationsTab as never, {
       athleteEmail: 'maya@example.com',
       rows,
-      unread: [{ kind: 'activity', id: 'r2', threadKey: 'activity:r2', unreadCount: 1 }],
-      onOpenWorkout: () => undefined,
       onUnreadChange: () => undefined,
     } as never));
-    assert.ok(html.indexOf('Long run') < html.indexOf('Tempo 6 km'), 'unread first');
-    assert.match(html, /data-unread="true"/);
-    assert.match(html, /aria-expanded="false"/);
-    const empty = renderToStaticMarkup(createElement(ui.AthleteConversationsTab as never, { athleteEmail: 'x@y.z', rows: [], unread: [], onOpenWorkout: () => undefined, onUnreadChange: () => undefined } as never));
-    assert.match(empty, /No workouts to talk about yet\./);
+    assert.doesNotMatch(html, /Tempo 6 km|Long run|aria-expanded/, 'workouts without messages are not listed');
   });
 });
 
