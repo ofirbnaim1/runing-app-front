@@ -30,6 +30,8 @@ type FitnessCardProps = {
   audience: 'you' | 'athlete';
   labelId: string;
   onRetry?: () => void;
+  /** Content only (no card, no title), to sit inside the merged load and fitness card. */
+  bare?: boolean;
 };
 
 function LegendSwatch({ color, dashed }: { color: string; dashed?: boolean }) {
@@ -183,7 +185,7 @@ function FitnessChart({ data }: { data: FitnessResponseDto }) {
 }
 
 /** "Fitness & form" card: fitness and fatigue lines, form bars, and today's form as a word and a colour. */
-export function FitnessCard({ load, audience, labelId, onRetry }: FitnessCardProps) {
+export function FitnessCard({ load, audience, labelId, onRetry, bare = false }: FitnessCardProps) {
   const data = load.status === 'ready' ? load.data : null;
   const days = useMemo(() => readFitnessDays(data), [data]);
   const isYou = audience === 'you';
@@ -210,6 +212,7 @@ export function FitnessCard({ load, audience, labelId, onRetry }: FitnessCardPro
     body = <FitnessChart data={data} />;
   }
 
+  if (bare) return <div className="flex min-w-0 flex-col gap-3" data-bare-card={labelId}>{body}</div>;
   return (
     <GlassCard as="section" aria-labelledby={labelId} className="flex min-w-0 flex-col gap-3">
       <h2 className="g-label m-0" id={labelId}>{t('Fitness & form')}</h2>

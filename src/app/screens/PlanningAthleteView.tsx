@@ -29,9 +29,6 @@ import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { WorkoutOverviewList } from '../components/workouts/WorkoutOverviewList';
 import { AthleteFeedbackDetails } from '../components/workouts/AthleteFeedback';
-import { HealthDeclarationCard } from '../components/health/HealthDeclarationCard';
-import { PaymentPlanCard } from '../components/payments/PaymentPlanCard';
-import { AccountSwitchCard } from '../components/coach/athlete-view/AccountSwitchCard';
 import {
   CollapsibleCard,
   GlassAvatar,
@@ -45,11 +42,6 @@ import {
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import { WeekNavigator } from '../components/coach/WeekNavigator';
 import {
-  HrZonesCard,
-  TrainingLoadCard,
-  VdotPacesCard,
-  WeekComplianceCard,
-  WeekTargetCard,
   WeekWorkoutsCard,
   type Loadable,
 } from '../components/coach/CoachAthleteInsights';
@@ -74,21 +66,16 @@ import {
   type AthleteViewTab,
 } from '../navigation/athleteViewUrl.ts';
 import { AthleteActionsMenu } from '../components/coach/athlete-view/AthleteActionsMenu';
-import { AthleteBasicsCard } from '../components/coach/athlete-view/AthleteBasicsCard';
+import { AthletePerformancePanel } from '../components/coach/athlete-view/AthletePerformancePanel';
+import { AthleteProfilePanel } from '../components/coach/athlete-view/AthleteProfilePanel';
 import { AthleteConversationsTab, conversationKey, type ConversationRow } from '../components/coach/athlete-view/AthleteConversationsTab';
 import { parseThreadKey } from '../utils/needsAttention';
 import { AthleteSideColumn } from '../components/coach/athlete-view/AthleteSideColumn';
 import { AthleteViewTabs, athletePanelId, athleteTabId } from '../components/coach/athlete-view/AthleteViewTabs';
 import { AthletePainCard } from '../components/coach/athlete-view/AthletePainCard';
-import { PlannedVsDoneCard } from '../components/coach/athlete-view/PlannedVsDoneCard';
 import { recentPainReports } from '../utils/painReports';
-import { MeRunnerCard } from '../components/me/MeSections';
-import { AthleteGoalSummary } from '../components/planning/AthleteGoalSummary';
 import { buildAssignWorkoutPath } from '../components/planning/assign-athlete-link';
-import { FitnessCard, type FitnessLoad } from '../components/fitness/FitnessCard';
-import { GoalsTimelineCard } from '../components/goals/GoalsTimelineCard';
-import { AthleteEventsCard } from '../components/calendar-events/AthleteEventsCard';
-import { AthleteMetricsCard } from '../components/metrics/AthleteMetricsCard';
+import { type FitnessLoad } from '../components/fitness/FitnessCard';
 import { useCalendarEvents } from '../components/calendar-events/useCalendarEvents';
 import { describeNextRace, eventsForAthlete, nextRace } from '../components/calendar-events/calendar-events';
 import { AppSelect } from '../components/glass';
@@ -390,9 +377,6 @@ export function PlanningAthleteView() {
   const [error, setError] = useState('');
   const [groupPreviewRow, setGroupPreviewRow] = useState<GroupWorkoutOverviewRow | null>(null);
   const [weeklyTarget, setWeeklyTarget] = useState<WeeklyRunningTargetDto | null>(null);
-  const [targetInput, setTargetInput] = useState('');
-  const [savingTarget, setSavingTarget] = useState(false);
-  const [targetError, setTargetError] = useState('');
   const [expandedWorkoutIds, setExpandedWorkoutIds] = useState<Set<string>>(() => new Set());
   const [historyVisible, setHistoryVisible] = useState(HISTORY_STEP);
   const todayIso = useMemo(() => toLocalIsoDay(), []);
@@ -658,16 +642,11 @@ export function PlanningAthleteView() {
   useEffect(() => {
     if (overviewMode !== 'athlete' || !selectedAthleteId) {
       setWeeklyTarget(null);
-      setTargetInput('');
       return;
     }
     void getAthleteWeeklyRunningTarget(selectedAthleteId)
-      .then((value) => {
-        setWeeklyTarget(value);
-        setTargetInput(value.targetKm?.toString() ?? '');
-        setTargetError('');
-      })
-      .catch((err) => setTargetError(toApiError(err).message));
+      .then((value) => setWeeklyTarget(value))
+      .catch(() => setWeeklyTarget(null));
   }, [overviewMode, selectedAthleteId]);
 
   // Glass athlete sections (D3 weekly summary, D5 training profile and load). Each one fails on its
@@ -796,23 +775,16 @@ export function PlanningAthleteView() {
     return () => { cancelled = true; };
   }, [overviewMode, selectedAthleteEmail, focusConversation, focusThread, unreadReloadKey]);
 
-  const saveWeeklyTarget = async () => {
-    const value = Number(targetInput);
-    if (!Number.isFinite(value) || value <= 0 || value > 300) {
-      setTargetError(t('Enter a target greater than 0 and no more than 300 km.'));
-      return;
-    }
+  /** Saves the current week's running target; resolves with an error line, or '' when it was saved. */
+  const saveWeeklyTarget = async (value: number): Promise<string> => {
+    if (!Number.isFinite(value) || value <= 0 || value > 300) return t('Enter a target greater than 0 and no more than 300 km.');
     try {
-      setSavingTarget(true);
-      setTargetError('');
       const result = await updateAthleteWeeklyRunningTarget(selectedAthleteId, value);
       setWeeklyTarget(result);
-      setTargetInput(result.targetKm?.toString() ?? '');
-      setWeekReloadKey((value) => value + 1);
+      setWeekReloadKey((count) => count + 1);
+      return '';
     } catch (err) {
-      setTargetError(toApiError(err).message);
-    } finally {
-      setSavingTarget(false);
+      return toApiError(err).message;
     }
   };
 
@@ -1219,52 +1191,17 @@ export function PlanningAthleteView() {
   ) : null;
 
   const performancePanel = selectedAthlete ? (
-    <div className="g-page-stack flex min-w-0 flex-col">
-      <PlannedVsDoneCard athleteId={selectedAthlete.athleteId} reloadKey={weekReloadKey} />
-
-      <GlassCard padding="sm" className="flex min-w-0 flex-col gap-3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="g-h3 m-0">{t('Weekly Running Target')}</p>
-            <p className="g-small g-muted m-0">{t('Current week · Sunday-Saturday')}</p>
-          </div>
-          <div className="flex items-end gap-2">
-            <div className="g-field">
-              <label htmlFor="weekly-running-target">{t('Target (km)')}</label>
-              <input id="weekly-running-target" type="number" min="0.01" max="300" step="0.1" value={targetInput} onChange={(event) => setTargetInput(event.target.value)} className="w-32" />
-            </div>
-            <button type="button" className="g-btn g-btn-accent" onClick={() => void saveWeeklyTarget()} disabled={savingTarget}>{savingTarget ? t('Saving…') : t('Save target')}</button>
-          </div>
-        </div>
-        {targetError ? <p className="g-small text-missed m-0">{targetError}</p> : null}
-        <div className="grid grid-cols-3 gap-2">
-          <StatTile size="sm" label={t('Target')} value={weeklyTarget?.hasTarget ? formatDistance(weeklyTarget.targetKm ?? 0) : t('Not set')} />
-          <StatTile size="sm" label={t('Completed')} value={formatDistance(weeklyTarget?.completedKm ?? 0)} />
-          <StatTile size="sm" label={t('Remaining')} value={weeklyTarget?.remainingKm == null ? '—' : formatDistance(weeklyTarget.remainingKm)} />
-        </div>
-      </GlassCard>
-
-      <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4">
-        <WeekTargetCard weekly={currentWeekSummary} />
-        <WeekComplianceCard weekly={currentWeekSummary} />
-      </div>
-
-      <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4">
-        <TrainingLoadCard load={trainingLoad} />
-        <HrZonesCard
-          athleteId={selectedAthlete.athleteId}
-          profile={trainingProfile}
-          onProfileChange={(data) => setTrainingProfile({ status: 'ready', data })}
-        />
-      </div>
-
-      <FitnessCard
-        load={fitness}
-        audience="athlete"
-        labelId="athlete-fitness"
-        onRetry={() => setFitnessReloadKey((value) => value + 1)}
-      />
-    </div>
+    <AthletePerformancePanel
+      athleteId={selectedAthlete.athleteId}
+      weekReloadKey={weekReloadKey}
+      todayIso={todayIso}
+      currentWeek={currentWeekSummary}
+      weeklyTarget={weeklyTarget}
+      onSaveTarget={saveWeeklyTarget}
+      trainingLoad={trainingLoad}
+      fitness={fitness}
+      onFitnessRetry={() => setFitnessReloadKey((value) => value + 1)}
+    />
   ) : null;
 
   const conversationsPanel = selectedAthlete ? (
@@ -1279,48 +1216,19 @@ export function PlanningAthleteView() {
   ) : null;
 
   const profilePanel = selectedAthlete ? (
-    <div className="g-page-stack flex min-w-0 flex-col">
-      <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4">
-        <AthleteGoalSummary athlete={selectedAthlete} />
-        {/* The athlete's own "Me and running" card: threshold, Easy/Medium/Fast, every training pace and the bests. */}
-        <MeRunnerCard
-          profile={selectedAthlete}
-          training={trainingProfile.status === 'ready' ? trainingProfile.data : null}
-          trainingLoading={trainingProfile.status === 'loading' || trainingProfile.status === 'idle'}
-          title={t('Paces and personal bests')}
-        />
-      </div>
-
-      <GoalsTimelineCard
-        source={{ role: 'coach', athleteId: selectedAthlete.athleteId }}
-        reloadKey={athleteEvents.events.map((event) => `${event.eventId}|${event.date}|${event.racePriority ?? ''}|${event.goalTime ?? ''}|${event.distanceKm ?? ''}|${event.status}`).join(',')}
-      />
-
-      <AthleteEventsCard
-        athlete={selectedAthlete}
-        groups={groups}
-        events={athleteEvents.events}
-        today={todayIso}
-        onSaved={athleteEvents.applySaved}
-        onDeleted={athleteEvents.applyDeleted}
-        openPendingRace={focusRace}
-        onPendingRaceConfirmed={returnAfterRace}
-      />
-
-      <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4">
-        <AthleteBasicsCard athlete={selectedAthlete} />
-        <VdotPacesCard profile={trainingProfile} athleteId={selectedAthlete.athleteId} />
-      </div>
-
-      <AthleteMetricsCard
-        athleteId={selectedAthlete.athleteId}
-        onApplied={() => setProfileReloadKey((value) => value + 1)}
-      />
-
-      <HealthDeclarationCard athleteId={selectedAthlete.athleteId} />
-      <PaymentPlanCard athleteId={selectedAthlete.athleteId} />
-      <AccountSwitchCard athleteId={selectedAthlete.athleteId} />
-    </div>
+    <AthleteProfilePanel
+      athlete={selectedAthlete}
+      groups={groups}
+      events={athleteEvents.events}
+      today={todayIso}
+      trainingProfile={trainingProfile}
+      onTrainingProfileChange={(data) => setTrainingProfile({ status: 'ready', data })}
+      onMetricsApplied={() => setProfileReloadKey((value) => value + 1)}
+      onEventSaved={athleteEvents.applySaved}
+      onEventDeleted={athleteEvents.applyDeleted}
+      openPendingRace={focusRace}
+      onPendingRaceConfirmed={returnAfterRace}
+    />
   ) : null;
 
   const panels: Record<AthleteViewTab, ReactNode> = {

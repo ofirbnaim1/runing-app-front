@@ -31,7 +31,6 @@ test('Garmin-only coach rows keep their status label and explanatory expansion',
 });
 
 test('Weekly Running Target editor and existing overview summary remain alongside expansion', () => {
-  assert.match(source, /Weekly Running Target/);
   assert.match(source, /updateAthleteWeeklyRunningTarget/);
   assert.match(source, /completedSummary\.totalDistanceLabel/);
   assert.match(source, /completedSummary\.totalTimeLabel/);

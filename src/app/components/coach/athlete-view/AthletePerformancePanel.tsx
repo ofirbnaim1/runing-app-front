@@ -1,0 +1,236 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { Pencil } from 'lucide-react';
+import type { TrainingLoadResponseDto, WeeklyRunningTargetDto } from '../../../api/contracts';
+import type { AthleteWeeklySummaryResponse } from '../../../api/planning-contracts';
+import { getCoachAthleteWeeklySummary } from '../../../api/coach';
+import { t } from '../../../i18n/i18n.ts';
+import { getWeekStart } from '../../../utils/coachGlass';
+import { ADHERENCE_HINT, ADHERENCE_LABEL, EXECUTION_HINT, EXECUTION_LABEL, buildPlanScores } from '../../../utils/planScores';
+import { FitnessCard, type FitnessLoad } from '../../fitness/FitnessCard';
+import { GlassCard, Ring, SegmentedControl } from '../../glass';
+import { TrainingLoadCard, type Loadable } from '../CoachAthleteInsights';
+import { WeekNavigator } from '../WeekNavigator';
+import { PlannedVsDoneCard } from './PlannedVsDoneCard';
+
+/** Whole kilometres, or one decimal at most ("45", "45.3"). */
+export function formatWholeOrTenth(km: number): string {
+  const rounded = Math.round(km * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
+/** "45 ק"מ": the unit never wraps away from the number. */
+function Km({ value }: { value: number }) {
+  return <span className="whitespace-nowrap g-num">{formatWholeOrTenth(value)} {t('km')}</span>;
+}
+
+type Props = {
+  athleteId: string;
+  /** Changes when a target is saved or a run is linked: the chart and the week reload. */
+  weekReloadKey: number;
+  todayIso: string;
+  /** The current week, loaded by the screen (the side column uses it too). */
+  currentWeek: Loadable<AthleteWeeklySummaryResponse>;
+  /** The current week's running target (null until loaded). */
+  weeklyTarget: WeeklyRunningTargetDto | null;
+  /** Saves the target in kilometres; resolves with an error line, or '' when it was saved. */
+  onSaveTarget: (km: number) => Promise<string>;
+  trainingLoad: Loadable<TrainingLoadResponseDto>;
+  fitness: FitnessLoad;
+  onFitnessRetry: () => void;
+};
+
+type ShownWeek = { status: 'loading' } | { status: 'ready'; data: AthleteWeeklySummaryResponse } | { status: 'unavailable' };
+
+/** "This week": range + navigation, the ring, and three tiles (target with an inline edit, workouts done, on target). */
+function WeekCard({ athleteId, todayIso, currentWeek, weeklyTarget, onSaveTarget, reloadKey }: Pick<Props, 'athleteId' | 'todayIso' | 'currentWeek' | 'weeklyTarget' | 'onSaveTarget'> & { reloadKey: number }) {
+  const currentWeekStart = getWeekStart(todayIso);
+  const [weekStart, setWeekStart] = useState(currentWeekStart);
+  const [other, setOther] = useState<ShownWeek>({ status: 'loading' });
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const isCurrent = weekStart === currentWeekStart;
+
+  useEffect(() => {
+    if (isCurrent) return;
+    let cancelled = false;
+    setOther({ status: 'loading' });
+    getCoachAthleteWeeklySummary(athleteId, weekStart)
+      .then((data) => { if (!cancelled) setOther({ status: 'ready', data }); })
+      .catch(() => { if (!cancelled) setOther({ status: 'unavailable' }); });
+    return () => { cancelled = true; };
+  }, [athleteId, weekStart, isCurrent, reloadKey]);
+
+  const shown: ShownWeek = isCurrent
+    ? currentWeek.status === 'ready' ? { status: 'ready', data: currentWeek.data } : currentWeek.status === 'loading' || currentWeek.status === 'idle' ? { status: 'loading' } : { status: 'unavailable' }
+    : other;
+  const data = shown.status === 'ready' ? shown.data : null;
+
+  const distance = typeof data?.distanceKm === 'number' ? data.distanceKm : 0;
+  const summaryTarget = typeof data?.targetKm === 'number' && data.targetKm > 0 ? data.targetKm : null;
+  const target = isCurrent ? (weeklyTarget?.hasTarget && (weeklyTarget.targetKm ?? 0) > 0 ? weeklyTarget.targetKm : summaryTarget) : summaryTarget;
+  const scores = buildPlanScores({
+    doneCount: data?.doneCount,
+    dueCount: data?.dueCount,
+    missedCount: data?.missedCount,
+    adherenceRate: data?.adherenceRate,
+    executionScore: data?.avgComplianceScore,
+  });
+
+  const openEdit = () => {
+    setDraft(target ? formatWholeOrTenth(target) : '');
+    setError('');
+    setEditing(true);
+  };
+  const save = async () => {
+    const value = Number(draft);
+    if (!Number.isFinite(value) || value <= 0 || value > 300) {
+      setError(t('Enter a target greater than 0 and no more than 300 km.'));
+      return;
+    }
+    setSaving(true);
+    const result = await onSaveTarget(value);
+    setSaving(false);
+    if (result) {
+      setError(result);
+      return;
+    }
+    setEditing(false);
+  };
+
+  return (
+    <GlassCard as="section" aria-labelledby="athlete-week-card" className="flex min-w-0 flex-col gap-3" data-testid="athlete-week-card">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 className="g-label m-0" id="athlete-week-card">{isCurrent ? t('This week') : t('Week')}</h2>
+        <WeekNavigator weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} label={t('Week')} compact />
+      </div>
+
+      {shown.status === 'loading' ? <p className="g-small g-muted m-0" role="status">{t('Loading...')}</p> : null}
+      {shown.status === 'unavailable' ? <p className="g-small g-muted m-0">{t('Weekly totals are not available yet.')}</p> : null}
+
+      {data ? (
+        <>
+          <div className="flex justify-center">
+            {target ? (
+              <Ring
+                value={distance}
+                max={target}
+                size={132}
+                strokeWidth={10}
+                label={formatWholeOrTenth(distance)}
+                sub={t('of {target} km', { target: formatWholeOrTenth(target) })}
+                ariaLabel={t('{distance} of {target} kilometres, {percent} percent', { distance: formatWholeOrTenth(distance), target: formatWholeOrTenth(target), percent: Math.round((distance / target) * 100) })}
+              />
+            ) : (
+              <div className="flex flex-col items-center gap-1">
+                <span className="g-mid"><Km value={distance} /></span>
+                <span className="g-small g-muted">{t('No weekly goal for this week.')}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="grid min-w-0 grid-cols-3 gap-2">
+            <div className="g-tile flex min-w-0 flex-col gap-1 px-3 py-2.5" data-testid="week-target-tile">
+              <span className="g-small g-sub">{t('Target')}</span>
+              {editing ? null : (
+                <span className="flex min-w-0 items-center justify-between gap-1">
+                  <span className="g-num text-[18px] font-semibold text-g-text">{target ? <Km value={target} /> : <span className="g-muted">{t('Not set')}</span>}</span>
+                  {isCurrent ? (
+                    <button type="button" className="g-icon-btn -my-2 shrink-0" aria-label={t('Edit weekly target')} onClick={openEdit} data-testid="week-target-edit">
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </span>
+              )}
+            </div>
+            <div className="g-tile flex min-w-0 flex-col gap-1 px-3 py-2.5">
+              <span className="g-small g-sub"><span title={t(ADHERENCE_HINT)}>{t(ADHERENCE_LABEL)}</span></span>
+              <span className="g-num text-[18px] font-semibold text-g-text">{scores.adherence ? scores.adherence.value : '—'}</span>
+            </div>
+            <div className="g-tile flex min-w-0 flex-col gap-1 px-3 py-2.5">
+              <span className="g-small g-sub"><span title={t(EXECUTION_HINT)}>{t(EXECUTION_LABEL)}</span></span>
+              <span className="g-num text-[18px] font-semibold text-g-text">{scores.execution ? scores.execution.value : '—'}</span>
+            </div>
+          </div>
+
+          {editing ? (
+            <form
+              className="flex min-w-0 flex-wrap items-end gap-2"
+              noValidate
+              onSubmit={(event) => { event.preventDefault(); void save(); }}
+              data-testid="week-target-form"
+            >
+              <div className="g-field">
+                <label htmlFor="weekly-running-target">{t('Target (km)')}</label>
+                <input id="weekly-running-target" type="number" inputMode="decimal" min="0.01" max="300" step="0.1" value={draft} onChange={(event) => setDraft(event.target.value)} className="w-28" autoFocus />
+              </div>
+              <button type="submit" className="g-btn g-btn-accent" disabled={saving}>{saving ? t('Saving…') : t('Save target')}</button>
+              <button type="button" className="g-btn" onClick={() => setEditing(false)} disabled={saving}>{t('Cancel')}</button>
+            </form>
+          ) : null}
+          {error ? <p className="g-small text-missed m-0" role="alert">{error}</p> : null}
+
+          {data.missedCount || data.unplannedRunCount || data.upcomingCount ? (
+            <p className="g-small g-muted m-0">
+              {[
+                data.missedCount ? `${data.missedCount} ${t('missed')}` : '',
+                data.upcomingCount ? `${data.upcomingCount} ${t('still to come')}` : '',
+                data.unplannedRunCount ? `${data.unplannedRunCount} ${t('Unplanned')}` : '',
+              ].filter(Boolean).join(' · ')}
+            </p>
+          ) : null}
+        </>
+      ) : null}
+    </GlassCard>
+  );
+}
+
+type LoadView = 'load' | 'fitness';
+
+/** Training load and fitness in one card: the same two charts as before, behind a segmented toggle. */
+function LoadFitnessCard({ trainingLoad, fitness, onFitnessRetry }: Pick<Props, 'trainingLoad' | 'fitness' | 'onFitnessRetry'>) {
+  const [view, setView] = useState<LoadView>('load');
+  const options: Array<{ value: LoadView; label: ReactNode }> = [
+    { value: 'load', label: t('Load') },
+    { value: 'fitness', label: t('Fitness') },
+  ];
+  return (
+    <GlassCard as="section" aria-labelledby="athlete-load-fitness" className="flex min-w-0 flex-col gap-3" data-testid="athlete-load-fitness">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <h2 className="g-label m-0" id="athlete-load-fitness">{view === 'load' ? t('Training load · TRIMP') : t('Fitness & form')}</h2>
+        <SegmentedControl<LoadView> ariaLabel={t('Load and fitness')} value={view} onChange={setView} options={options} />
+      </div>
+      {view === 'load'
+        ? <TrainingLoadCard load={trainingLoad} bare />
+        : <FitnessCard load={fitness} audience="athlete" labelId="athlete-fitness" onRetry={onFitnessRetry} bare />}
+    </GlassCard>
+  );
+}
+
+/** Coach athlete view, "Performance" tab: this week, the 13-week chart, and load / fitness. Heart-rate zones live in the profile. */
+export function AthletePerformancePanel(props: Props) {
+  // Phone: week, 13-week chart, load. Computer: week + load on one side, the chart beside them.
+  return (
+    <div className="g-page-stack flex min-w-0 flex-col" data-testid="athlete-performance">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-3 lg:grid-cols-2 lg:gap-4">
+        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+          <WeekCard
+            athleteId={props.athleteId}
+            todayIso={props.todayIso}
+            currentWeek={props.currentWeek}
+            weeklyTarget={props.weeklyTarget}
+            onSaveTarget={props.onSaveTarget}
+            reloadKey={props.weekReloadKey}
+          />
+        </div>
+        <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <PlannedVsDoneCard athleteId={props.athleteId} reloadKey={props.weekReloadKey} showTarget />
+        </div>
+        <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+          <LoadFitnessCard trainingLoad={props.trainingLoad} fitness={props.fitness} onFitnessRetry={props.onFitnessRetry} />
+        </div>
+      </div>
+    </div>
+  );
+}

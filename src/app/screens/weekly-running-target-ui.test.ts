@@ -16,8 +16,10 @@ test('athlete Home shows target, completed, and remaining without inventing a ta
 
 test('coach athlete overview edits only the current weekly target with bounded validation', () => {
   const source = read('src/app/screens/PlanningAthleteView.tsx');
-  assert.match(source, /Current week · Sunday-Saturday/);
   assert.match(source, /updateAthleteWeeklyRunningTarget/);
   assert.match(source, /value <= 0 \|\| value > 300/);
+  // One target tile with an inline edit, only on the current week.
+  const panel = read('src/app/components/coach/athlete-view/AthletePerformancePanel.tsx');
+  assert.match(panel, /isCurrent \? \(\s*<button[^>]*week-target-edit|data-testid="week-target-edit"/);
   assert.doesNotMatch(source, /weekly-target-date-picker/);
 });

@@ -49,7 +49,16 @@ export type Loadable<T> =
   | { status: 'unavailable' }
   | { status: 'error'; message: string };
 
-function CardShell({ title, labelId, children, className = '', action }: { title: ReactNode; labelId: string; children: ReactNode; className?: string; action?: ReactNode }) {
+function CardShell({ title, labelId, children, className = '', action, bare = false }: { title: ReactNode; labelId: string; children: ReactNode; className?: string; action?: ReactNode; bare?: boolean }) {
+  // `bare`: the content only, for a card that hosts it inside another card (a tab of the merged load card, a section).
+  if (bare) {
+    return (
+      <div className="flex min-w-0 flex-col gap-3" data-bare-card={labelId}>
+        {children}
+        {action ? <CardFooter>{action}</CardFooter> : null}
+      </div>
+    );
+  }
   return (
     <GlassCard as="section" aria-labelledby={labelId} className={`flex min-w-0 flex-col gap-3 ${className}`}>
       <CardHeader id={labelId} title={title} />
@@ -483,9 +492,11 @@ type HrZonesCardProps = {
   athleteId: string;
   profile: Loadable<AthleteTrainingProfileDto>;
   onProfileChange: (profile: AthleteTrainingProfileDto) => void;
+  /** Content only, to sit inside a section of the profile. */
+  bare?: boolean;
 };
 
-export function HrZonesCard({ athleteId, profile, onProfileChange }: HrZonesCardProps) {
+export function HrZonesCard({ athleteId, profile, onProfileChange, bare = false }: HrZonesCardProps) {
   const data = profile.status === 'ready' ? profile.data : null;
   const zones = mapZonesForDisplay(data);
   const hasCustom = Boolean(data?.customZones?.zones?.length);
@@ -534,6 +545,7 @@ export function HrZonesCard({ athleteId, profile, onProfileChange }: HrZonesCard
   return (
     <CardShell
       labelId="athlete-hr-zones"
+      bare={bare}
       title={t('Heart-rate zones')}
       action={data ? (
         <CardHeaderAction onClick={openEditor}>{t('Edit zones')}</CardHeaderAction>
@@ -629,14 +641,14 @@ export function HrZonesCard({ athleteId, profile, onProfileChange }: HrZonesCard
 // ---------------------------------------------------------------------------------------------
 // Training load (weekly TRIMP)
 
-export function TrainingLoadCard({ load }: { load: Loadable<TrainingLoadResponseDto> }) {
+export function TrainingLoadCard({ load, bare = false }: { load: Loadable<TrainingLoadResponseDto>; bare?: boolean }) {
   const data = load.status === 'ready' ? load.data : null;
   const bars = useMemo(() => buildTrainingLoadBars(data?.weeks), [data]);
   const withoutHr = bars.reduce((sum, bar) => sum + bar.activitiesWithoutHr, 0);
   const description = bars.map((bar) => (bar.isCurrentWeek ? t('Week of {label}: {value} (so far)', { label: bar.label, value: Math.round(bar.trimp) }) : t('Week of {label}: {value}', { label: bar.label, value: Math.round(bar.trimp) }))).join(', ');
 
   return (
-    <CardShell labelId="athlete-training-load" title={t('Training load · TRIMP')}>
+    <CardShell labelId="athlete-training-load" title={t('Training load · TRIMP')} bare={bare}>
       {!data ? (
         <LoadableNote state={load} unavailable={t('Training load is not available yet.')} />
       ) : data.garminConnected === false ? (

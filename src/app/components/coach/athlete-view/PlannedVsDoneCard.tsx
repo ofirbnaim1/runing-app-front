@@ -8,6 +8,7 @@ import {
   buildPlannedVsDoneWeeks,
   describePlannedVsDoneWeek,
   summarizePlannedVsDone,
+  summarizeTargetHits,
   type PlannedVsDoneWeek,
 } from '../../../utils/plannedVsDoneWeeks';
 import { GlassCard } from '../../glass';
@@ -16,6 +17,8 @@ type Props = {
   athleteId: string;
   /** Changes when the data behind the chart changes (a saved target, a linked run). */
   reloadKey?: number;
+  /** Performance tab: a dashed target mark per week, a "target" legend entry and the "met the target in N of M weeks" line. */
+  showTarget?: boolean;
 };
 
 type Load = { status: 'loading' } | { status: 'ready'; weeks: PlanVsActualWeekResponse[] } | { status: 'error' };
@@ -35,8 +38,8 @@ function usePlannedVsDone(athleteId: string, reloadKey: number) {
 }
 
 // Selection of one week; a new range lets go of it.
-function useWeeks(load: Load) {
-  const weeks = useMemo(() => buildPlannedVsDoneWeeks(load.status === 'ready' ? load.weeks : null), [load]);
+function useWeeks(load: Load, withTarget = false) {
+  const weeks = useMemo(() => buildPlannedVsDoneWeeks(load.status === 'ready' ? load.weeks : null, { withTarget }), [load, withTarget]);
   const [selected, setSelected] = useState<number | null>(null);
   useEffect(() => { setSelected(null); }, [weeks]);
   return { weeks, selected, setSelected, picked: selected !== null ? weeks[selected] : undefined };
@@ -45,16 +48,17 @@ function useWeeks(load: Load) {
 const PLANNED_FILL = 'color-mix(in srgb, var(--g-planned) 38%, transparent)';
 const PLANNED_EDGE = 'inset 0 0 0 1px color-mix(in srgb, var(--g-planned) 70%, transparent)';
 const DONE_FILL = 'color-mix(in srgb, var(--g-actual) 78%, transparent)';
+const TARGET_COLOR = 'var(--g-text-2)';
 
 /** The bar pairs. Hover (mouse) or tap a week to read it; tapping it again lets go. Time flows right to left. */
-function WeekBars({ weeks, selected, onSelect, className }: { weeks: PlannedVsDoneWeek[]; selected: number | null; onSelect: (index: number | null) => void; className: string }) {
+function WeekBars({ weeks, selected, onSelect, className, showTarget = false }: { weeks: PlannedVsDoneWeek[]; selected: number | null; onSelect: (index: number | null) => void; className: string; showTarget?: boolean }) {
   return (
     <div className={`flex min-w-0 items-end ${className}`} onPointerLeave={(event) => { if (event.pointerType === 'mouse') onSelect(null); }}>
       {weeks.map((week, index) => (
         <button
           key={week.weekStart}
           type="button"
-          className={`g-pvd-week flex h-full min-w-0 flex-1 items-end justify-center gap-[3px]${selected === index ? ' is-selected' : ''}`}
+          className={`g-pvd-week relative flex h-full min-w-0 flex-1 items-end justify-center gap-[3px]${selected === index ? ' is-selected' : ''}`}
           aria-label={describePlannedVsDoneWeek(week)}
           aria-pressed={selected === index}
           data-current={week.isCurrentWeek ? 'true' : undefined}
@@ -62,6 +66,9 @@ function WeekBars({ weeks, selected, onSelect, className }: { weeks: PlannedVsDo
           onPointerEnter={(event) => { if (event.pointerType === 'mouse') onSelect(index); }}
           onClick={() => onSelect(selected === index ? null : index)}
         >
+          {showTarget && week.targetHeight > 0 ? (
+            <span className="pointer-events-none absolute inset-x-0 border-t border-dashed" style={{ bottom: `${week.targetHeight}%`, borderColor: TARGET_COLOR }} data-testid="planned-vs-done-target" aria-hidden="true" />
+          ) : null}
           <span className="w-full max-w-[14px] rounded-t-[6px]" style={{ height: `${week.plannedHeight}%`, background: PLANNED_FILL, boxShadow: PLANNED_EDGE }} />
           <span className="w-full max-w-[14px] rounded-t-[6px]" style={{ height: `${week.doneHeight}%`, background: DONE_FILL, opacity: week.isCurrentWeek ? 0.75 : 1 }} />
         </button>
@@ -71,9 +78,10 @@ function WeekBars({ weeks, selected, onSelect, className }: { weeks: PlannedVsDo
 }
 
 /** Thirteen weeks of planned against done kilometres (athlete page, computer and phone). */
-export function PlannedVsDoneCard({ athleteId, reloadKey = 0 }: Props) {
+export function PlannedVsDoneCard({ athleteId, reloadKey = 0, showTarget = false }: Props) {
   const load = usePlannedVsDone(athleteId, reloadKey);
-  const { weeks, selected, setSelected, picked } = useWeeks(load);
+  const { weeks, selected, setSelected, picked } = useWeeks(load, showTarget);
+  const hits = useMemo(() => summarizeTargetHits(weeks), [weeks]);
   const totals = useMemo(() => summarizePlannedVsDone(weeks), [weeks]);
   const hasData = weeks.some((week) => !week.empty);
 
@@ -97,7 +105,7 @@ export function PlannedVsDoneCard({ athleteId, reloadKey = 0 }: Props) {
           <p className={`g-small g-num m-0 ${picked ? 'text-g-text' : 'g-muted'}`} aria-live="polite" data-testid="planned-vs-done-line">
             {picked ? describePlannedVsDoneWeek(picked) : t('Tap a week to see its kilometres.')}
           </p>
-          <WeekBars weeks={weeks} selected={selected} onSelect={setSelected} className="h-36 gap-1.5 md:h-44 md:gap-2" />
+          <WeekBars weeks={weeks} selected={selected} onSelect={setSelected} className="h-36 gap-1.5 md:h-44 md:gap-2" showTarget={showTarget} />
           <div className="flex min-w-0 gap-1.5 md:gap-2" aria-hidden="true">
             {weeks.map((week, index) => (
               <span key={week.weekStart} className="t-caption g-muted min-w-0 flex-1 text-center">
@@ -108,7 +116,13 @@ export function PlannedVsDoneCard({ athleteId, reloadKey = 0 }: Props) {
           <div className="g-small g-sub flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[3px]" style={{ background: PLANNED_FILL, boxShadow: 'inset 0 0 0 1px var(--g-planned)' }} aria-hidden="true" />{t('Planned')}</span>
             <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[3px]" style={{ background: DONE_FILL }} aria-hidden="true" />{t('Done')}</span>
+            {showTarget ? (
+              <span className="inline-flex items-center gap-1.5"><span className="inline-block w-3.5 border-t border-dashed" style={{ borderColor: TARGET_COLOR }} aria-hidden="true" />{t('Target')}</span>
+            ) : null}
           </div>
+          {showTarget && hits.of > 0 ? (
+            <p className="g-small g-sub g-num m-0" data-testid="planned-vs-done-hits">{t('Met the target in {hit} of the last {of} weeks', { hit: hits.hit, of: hits.of })}</p>
+          ) : null}
         </>
       )}
     </GlassCard>

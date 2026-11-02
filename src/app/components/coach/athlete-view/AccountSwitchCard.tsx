@@ -9,7 +9,7 @@ import { SegmentedControl } from '../../glass/SegmentedControl';
 
 type Choice = 'off' | 'on';
 
-export function AccountSwitchCard({ athleteId }: { athleteId: string }) {
+export function AccountSwitchCard({ athleteId, bare = false }: { athleteId: string; bare?: boolean }) {
   const [state, setState] = useState<AccountSwitchDto | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -40,10 +40,11 @@ export function AccountSwitchCard({ athleteId }: { athleteId: string }) {
     }
   };
 
+  const Shell = bare ? 'div' : GlassCard;
   return (
-    <GlassCard as="section" aria-labelledby="account-switch-heading" className="flex min-w-0 flex-col gap-3" data-testid="account-switch-card">
+    <Shell {...(bare ? {} : { as: 'section', 'aria-labelledby': 'account-switch-heading' })} className="flex min-w-0 flex-col gap-3" data-testid="account-switch-card">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <h3 id="account-switch-heading" className="g-h3 m-0">{t('Account switching')}</h3>
+        <h3 id="account-switch-heading" className={bare ? 'g-label m-0' : 'g-h3 m-0'}>{t('Account switching')}</h3>
         {state.hasAccount ? (
           <SegmentedControl<Choice>
             ariaLabel={t('Account switching')}
@@ -62,6 +63,6 @@ export function AccountSwitchCard({ athleteId }: { athleteId: string }) {
           : t('The athlete has not signed in yet, so there is nothing to turn on.')}
       </p>
       {error ? <p role="alert" className="g-small m-0 text-missed">{error}</p> : null}
-    </GlassCard>
+    </Shell>
   );
 }
