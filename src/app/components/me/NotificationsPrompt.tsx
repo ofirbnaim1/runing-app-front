@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { BottomSheet } from '../glass';
 import { fetchPushConfig } from '../../api/notifications';
 import { toApiError } from '../../api/client';
-import { canUsePush, currentPushSubscription, pushTurnedOffHere, readPushEnvironment, subscribeThisDevice } from '../../utils/pushDevice';
+import { canUsePush, currentPushSubscription, pushEndpointChanged, pushTurnedOffHere, readPushEnvironment, subscribeThisDevice } from '../../utils/pushDevice';
 import { useSession } from '../../session-provider';
 import { t } from '../../i18n/i18n.ts';
 
@@ -54,7 +54,11 @@ export function NotificationsPrompt() {
     void (async () => {
       try {
         const [config, subscription] = await Promise.all([fetchPushConfig(), currentPushSubscription()]);
-        if (!alive || !config.enabled || subscription) return;
+        if (!alive || !config.enabled) return;
+        if (subscription) {
+          if (env.permission === 'granted' && pushEndpointChanged(subscription)) await subscribeThisDevice(config.publicKey);
+          return;
+        }
         if (env.permission === 'granted') {
           await subscribeThisDevice(config.publicKey);
           return;
@@ -68,6 +72,30 @@ export function NotificationsPrompt() {
     return () => {
       alive = false;
     };
+  }, [signedIn, userKey]);
+
+  // The installed app is resumed far more often than it is reloaded: check the subscription again on the way back.
+  useEffect(() => {
+    if (!signedIn || !userKey) return undefined;
+    let lastCheck = 0;
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - lastCheck < 60_000 || pushTurnedOffHere()) return;
+      const env = readPushEnvironment();
+      if (!canUsePush(env) || env.permission !== 'granted') return;
+      lastCheck = Date.now();
+      void (async () => {
+        try {
+          const subscription = await currentPushSubscription();
+          if (subscription && !pushEndpointChanged(subscription)) return;
+          const config = await fetchPushConfig();
+          if (config.enabled) await subscribeThisDevice(config.publicKey);
+        } catch {
+          // Tried again on the next return to the app.
+        }
+      })();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [signedIn, userKey]);
 
   const later = () => {

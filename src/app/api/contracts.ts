@@ -1224,6 +1224,8 @@ export interface SavePushSubscriptionRequestDto {
   endpoint: string;
   keys: { p256dh: string; auth: string };
   deviceLabel?: string;
+  /** The endpoint this device saved before; the server removes it. */
+  replacesEndpoint?: string;
 }
 
 export interface PushSubscriptionStatusDto {

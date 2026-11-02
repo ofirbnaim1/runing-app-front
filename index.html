@@ -20,7 +20,8 @@
     </style>
     <script>
       // Boot guard: if the app script fails to load (e.g. a cached HTML page served in place of a
-      // hashed asset after a deploy), clear the service worker and caches and reload once.
+      // hashed asset after a deploy), clear the caches, refresh the service worker and reload once.
+      // The worker is never unregistered: on an iPhone that deletes the push subscription with it.
       (function () {
         var KEY = "rc-boot-heal";
         // Once per session per key; true when the reload is on its way.
@@ -28,7 +29,7 @@
           try { if (sessionStorage.getItem(key)) return false; sessionStorage.setItem(key, "1"); } catch (e) { return false; }
           var jobs = [];
           if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
-            jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+            jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.update(); })); }));
           }
           if (window.caches && caches.keys) {
             jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
