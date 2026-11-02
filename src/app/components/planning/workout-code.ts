@@ -23,6 +23,7 @@
 // The type prefixes are fixed identifiers (never translated), like the type values themselves.
 
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
+import { floatFeelOf } from './structure-motif.ts';
 
 /** The types offered for new workouts, in the order of the pickers and chips. */
 export const WORKOUT_TYPE_VALUES = [
@@ -366,7 +367,8 @@ function formatRepetition(measured: ReadonlyArray<WorkoutStep>, style: RecoveryS
     const running = isRecovery(step) && !isWalk(step) && (step.stepType || '').toLowerCase() !== 'rest';
     const joiner = index === 0 ? '' : '+';
     if (running && style === 'downhill') text += `${joiner}${formatWork(step)}↓`;
-    else if (running && style === 'float' && index > 0) text += `/${formatWork(step)}`;
+    else if (running && style === 'float' && index > 0) text += `/${formatWork(step)}${floatTag(step)}`;
+    else if (running && floatTag(step)) text += `${joiner}${formatWork(step)}${floatTag(step)}`;
     else text += `${joiner}${formatWork(step)}${paced && paceLabelOf(step.plannedNotes) ? `@${paceLabelOf(step.plannedNotes)}` : ''}`;
   });
   return measured.length === 1 ? text : `(${text})`;
@@ -376,8 +378,14 @@ function formatRepetition(measured: ReadonlyArray<WorkoutStep>, style: RecoveryS
 function recoveryText(step: WorkoutStep, style: RecoveryStyle): string {
   const running = !isWalk(step) && (step.stepType || '').toLowerCase() !== 'rest';
   if (running && style === 'downhill') return `+${formatWork(step)}↓`;
-  if (running && style === 'float') return `/${formatWork(step)}`;
-  return `+${formatWork(step)}`;
+  if (running && style === 'float') return `/${formatWork(step)}${floatTag(step)}`;
+  return `+${formatWork(step)}${running ? floatTag(step) : ''}`;
+}
+
+/** A recovery run at a feel above easy is a float, not a rest, so its code names the feel: 20×(1m@fast/1m@medium) (2026-11-02). */
+function floatTag(step: WorkoutStep): string {
+  const feel = floatFeelOf(step);
+  return feel ? `@${feel.toLowerCase()}` : '';
 }
 
 // Types whose main part is never a sequence of sets (their main block reads as one run).

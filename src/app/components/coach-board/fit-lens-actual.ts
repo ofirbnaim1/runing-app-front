@@ -15,7 +15,7 @@ function meaningful(group: WorkoutStepGroupDto): boolean {
 function label(block: StepBlock): string {
   if (block.kind === 'warmup') return t('Warm-up');
   if (block.kind === 'cooldown') return t('Cool-down');
-  if (block.kind === 'recovery') return t('Rest');
+  if (block.kind === 'recovery') return block.floatFeel ? t(block.floatFeel) : t('Rest');
   return block.repNumber != null ? t('Rep {n}', { n: block.repNumber }) : t('Run');
 }
 

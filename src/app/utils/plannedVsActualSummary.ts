@@ -25,6 +25,7 @@ import {
 } from './workoutDetailsPresentation.ts';
 import { labelEvery } from './planOverlay.ts';
 import { buildRepeatContextMap } from './workoutRepeatContext.ts';
+import { floatFeelOf } from '../components/planning/structure-motif.ts';
 
 export type StepBlockKind = 'work' | 'recovery' | 'warmup' | 'cooldown';
 export type StepBlockStatus = 'in_range' | 'slight' | 'big' | 'none' | 'not_run';
@@ -68,6 +69,8 @@ export type StepBlock = {
   repeat?: { parentStepIndex: number; iteration: number; count: number };
   /** The watch's own laps inside this step, as Garmin recorded them; absent when the step has none. */
   laps?: WorkoutLapDto[];
+  /** A recovery run at a feel above easy (a float, 1m@medium): "Medium" / "Fast"; it is running, never a rest. */
+  floatFeel?: string | null;
 };
 
 export type StepDirection = 'fast' | 'slow';
@@ -239,6 +242,7 @@ export function buildStepBlocks(
       stepIndex: group.stepIndex,
       kind,
       repNumber: kind === 'work' ? repNumber : null,
+      floatFeel: kind === 'recovery' ? floatFeelOf({ stepType: 'recover', plannedNotes: group.plannedNotes }) : null,
       status,
       splitLabel: formatWorkoutSplit(group),
       plannedDistanceKm: positive(group.plannedDistanceKm),
