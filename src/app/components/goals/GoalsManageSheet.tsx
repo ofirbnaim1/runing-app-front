@@ -103,7 +103,7 @@ function GoalManageRow({ item, busy, onOpen }: { item: GoalItemDto; busy: boolea
     <>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="g-glist-label">
-          <ToneBadge tone={goalPriorityTone(priority)} title={goalPriorityHint(priority)}>{priority}</ToneBadge>
+          <ToneBadge tone={goalPriorityTone(priority)}>{priority}</ToneBadge>
           <span className="min-w-0 break-words font-semibold">{item.name}</span>
         </span>
         <span className="g-small g-muted break-words">{facts}</span>

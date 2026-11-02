@@ -104,7 +104,7 @@ function GoalRow({ item, isGoalA, action }: { item: GoalItemDto; isGoalA: boolea
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <ToneBadge tone={goalPriorityTone(priority)} title={goalPriorityHint(priority)}>{priority}</ToneBadge>
+          <ToneBadge tone={goalPriorityTone(priority)}>{priority}</ToneBadge>
           <span className="min-w-0 break-words text-sm font-semibold text-g-text">{item.name}</span>
         </div>
         <span className="g-small g-muted break-words">{[goalPriorityHint(priority), ...facts].join(' · ')}</span>
