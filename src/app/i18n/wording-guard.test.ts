@@ -126,7 +126,6 @@ test('the Hebrew count of workouts follows the Hebrew plural rules', () => {
 // A literal attribute starting with a Latin letter is a violation unless it is on this list.
 const ATTRIBUTE_ALLOW: ReadonlyArray<{ file: string; reason: string }> = [
   { file: join('src', 'app', 'screens', 'DevTools.tsx'), reason: 'developer-only page, routed to / in production builds' },
-  { file: join('src', 'app', 'screens', 'WorkoutComparisonTablePoc.tsx'), reason: 'proof-of-concept page, routed to / outside DEV' },
 ];
 
 test('no hard-coded English in aria-label, placeholder, title or alt', () => {

@@ -17,7 +17,7 @@ import { CompareQuickAdd } from '../components/compare/CompareQuickAdd';
 import { mainSetStartKm, resampleRun } from '../utils/compareStreams.ts';
 import { BottomSheet, GlassCard, GlassErrorState, GlassLoadingState, GlassSkeleton, PageHeader, SegmentedControl } from '../components/glass';
 import { cn } from '../components/ui/utils';
-import type { Workout } from '../data/workouts';
+import type { Workout } from '../data/workoutTypes';
 import { useSession } from '../session-provider';
 import { compareSearchFor, parseCompareRef, resolveCompareIds, sameIds, suggestComparison, withoutLegacySelection } from '../navigation/compareSelection.ts';
 import { formatAppDateShortYear } from '../utils/formatters';
@@ -259,10 +259,6 @@ export function WorkoutComparison() {
     setSelectedWorkoutIds((current) => current.filter((workoutId) => workoutId !== id));
   };
 
-  const handleReorderWorkouts = (newIds: string[]) => {
-    setSelectedWorkoutIds(newIds);
-  };
-
   const colorFor = (id: string) => getCompareColor(colorSlots, id);
   const seriesLabels = useMemo(() => buildSeriesLabels(comparedItems), [comparedItems]);
   const series: CompareSeries[] = comparedItems.map((item, index) => ({
@@ -358,7 +354,6 @@ export function WorkoutComparison() {
         selectedIds={selectedWorkoutIds}
         onSelect={handleSelectWorkout}
         onRemove={handleRemoveWorkout}
-        onReorder={handleReorderWorkouts}
         maxSelections={MAX_COMPARED_RUNS}
         colorFor={(id) => getCompareColor(colorSlots, id)}
       />
@@ -386,7 +381,11 @@ export function WorkoutComparison() {
       : t('Pick two or more runs to compare them side by side');
 
   // Phone: one tab at a time under the verdict. Desktop: everything on one screen, the tabs are hidden.
-  const tabClass = (value: CompareTab) => cn('min-w-0', tab !== value && 'max-lg:hidden');
+  // The chart card renders nothing without streams and without a comparable structure: then its tab is hidden too.
+  const hasChart = streamRuns.length >= 2 || streamsLoading || structure.comparable;
+  const activeTab: CompareTab = tab === 'chart' && !hasChart ? 'reps' : tab;
+  const tabOptions = TAB_OPTIONS.filter((option) => option.value !== 'chart' || hasChart);
+  const tabClass = (value: CompareTab) => cn('min-w-0', activeTab !== value && 'max-lg:hidden');
 
   return (
     <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pb-8 lg:gap-5 lg:p-0" data-screen="workout-comparison">
@@ -506,8 +505,8 @@ export function WorkoutComparison() {
                 <SegmentedControl
                   ariaLabel={t('Comparison view')}
                   className="g-seg-touch g-seg-fill"
-                  options={TAB_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))}
-                  value={tab}
+                  options={tabOptions.map((option) => ({ value: option.value, label: t(option.label) }))}
+                  value={activeTab}
                   onChange={setTab}
                 />
               </div>
@@ -565,7 +564,7 @@ export function WorkoutComparison() {
                       as="section"
                       aria-label={t('Table')}
                       // Different structures have no ladder: the phone's "Reps" tab shows the totals table instead.
-                      className={cn('min-w-0', tab !== 'table' && (structure.comparable || tab !== 'reps') && 'max-lg:hidden')}
+                      className={cn('min-w-0', activeTab !== 'table' && (structure.comparable || activeTab !== 'reps') && 'max-lg:hidden')}
                     >
                       <CompareRepTable
                         rows={tableRows}

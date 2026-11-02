@@ -86,7 +86,7 @@ test('the run rail lists runs newest first; a chip sets the reference and the "+
 
 test('phone shows one tab at a time; desktop shows everything in a two-column grid', () => {
   assert.match(source, /<div className="lg:hidden">\s*<SegmentedControl\s+ariaLabel=\{t\('Comparison view'\)\}/);
-  assert.match(source, /tab !== value && 'max-lg:hidden'/);
+  assert.match(source, /activeTab !== value && 'max-lg:hidden'/);
   assert.match(source, /lg:grid-cols-\[minmax\(0,1fr\)_340px\]/);
   for (const name of ['reps', 'chart', 'trend', 'table']) {
     assert.match(source, new RegExp(`value: '${name}'`));
