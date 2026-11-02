@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowDown, ArrowDownUp, ArrowRight, ArrowUp, Check, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../api/contracts';
@@ -7,7 +7,8 @@ import { toApiError } from '../api/client';
 import { readExecutionStatus, type ExecutionStatus } from '../api/execution-status';
 import { GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, ReviewedMark, WorkoutRow } from '../components/glass';
 import { WorkoutsFilterSheet, type WorkoutsFilterValue } from '../components/workouts/WorkoutsFilterSheet';
-import { WorkoutsTable, type WorkoutTableRow } from '../components/workouts/WorkoutsTable';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
+import { WorkoutsTable, type WorkoutMonthHead, type WorkoutTableRow } from '../components/workouts/WorkoutsTable';
 import { formatAvgPace } from '../utils/paceMetrics';
 import { useSession } from '../session-provider';
 import { EMPTY_METRIC, formatDistanceValue, formatDuration } from '../utils/formatters';
@@ -540,7 +541,9 @@ export function Workouts({ embedded = false }: WorkoutsProps = {}) {
     // History holds only completed runs, so a run that was not on the plan is still a done one (✓).
     const kind = info.status === 'unplanned' ? 'done' : nodeKindFromStatus(info.status);
     const isSelected = Boolean(workout.activityId) && selectedWorkoutIds.includes(workout.activityId!);
-    const facts = [info.distanceText, info.paceText].filter(Boolean).join(' · ');
+    const seconds = info.showMetrics && (workout.durationSeconds ?? 0) > 0 ? workout.durationSeconds! : null;
+    const hr = workout.avgHr && workout.avgHr > 0 ? Math.round(workout.avgHr) : null;
+    const facts = [info.distanceText, info.paceText, seconds ? formatDuration(seconds) : '', hr ? `${hr} ${t('bpm (short)')}` : ''].filter(Boolean).join(' · ');
     return (
       <li
         key={workout.id}
@@ -583,6 +586,15 @@ export function Workouts({ embedded = false }: WorkoutsProps = {}) {
   const historyMonths = embedded
     ? groupByMonth(filteredWorkouts, getWorkoutDayKey, (workout) => (hasActualMetrics(workout) ? (workout.distanceMeters ?? 0) / 1000 : 0))
     : [];
+  // One text for a month's totals on both sides: the phone's month header and the computer table's group row.
+  const monthSummaryText = (group: { items: readonly unknown[]; km: number }) => [
+    tn(group.items.length, '{count} run', '{count} runs'),
+    group.km > 0 ? `${Math.round(group.km * 10) / 10} ${t('km')}` : '',
+  ].filter(Boolean).join(' · ');
+  const monthHeads: Record<string, WorkoutMonthHead> = Object.fromEntries(historyMonths.map((group) => [
+    group.monthKey,
+    { label: getMonthLabel(new Date(`${group.monthKey}-01T12:00:00`)), summary: monthSummaryText(group) },
+  ]));
 
   const statusOrder: Record<ExecutionStatus, number> = { completed: 0, partial: 1, missed: 2, planned: 3, unplanned: 4, cancelled: 5 };
   const tableRows = filteredWorkouts.map((workout) => {
@@ -612,11 +624,45 @@ export function Workouts({ embedded = false }: WorkoutsProps = {}) {
       canOpen: info.canOpen,
       canCompare: info.canCompare,
       reviewed: workout.reviewed,
+      monthKey: dayKey.slice(0, 7),
     };
     return { row, card: workout, sortValues };
   });
   const sortedTableRows = sortWorkoutRows(tableRows, sort, (item, key) => item.sortValues[key]);
   const cardByRowId = new Map(tableRows.map((item) => [item.row.id, item.card]));
+
+  // One sort for both sides: the computer's column headers and this chip use the same keys and the same function.
+  const SORT_CHIP_KEYS: ReadonlyArray<{ key: WorkoutSortKey; label: string }> = [
+    { key: 'date', label: 'Date' },
+    { key: 'distance', label: 'Distance' },
+    { key: 'duration', label: 'Duration' },
+    { key: 'pace', label: 'Avg pace' },
+    { key: 'hr', label: 'Heart rate' },
+  ];
+  const sortChipLabel = SORT_CHIP_KEYS.find((option) => option.key === sort.key)?.label ?? 'Date';
+  const sortMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="g-chip g-chip-sm g-glass" aria-label={t('Sort: {sort}', { sort: t(sortChipLabel) })} data-testid="workouts-sort">
+          <ArrowDownUp className="h-3.5 w-3.5" aria-hidden="true" />
+          {t(sortChipLabel)}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" sideOffset={6} className="z-[60] min-w-48">
+        <DropdownMenuLabel>{t('Sort')}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={sort.key} onValueChange={(value) => setSort((current) => (current.key === value ? current : nextWorkoutSort(current, value as WorkoutSortKey)))}>
+          {SORT_CHIP_KEYS.map((option) => (
+            <DropdownMenuRadioItem key={option.key} value={option.key}>{t(option.label)}</DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => setSort((current) => ({ ...current, dir: current.dir === 'asc' ? 'desc' : 'asc' }))} data-testid="workouts-sort-reverse">
+          {sort.dir === 'asc' ? <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" /> : <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />}
+          {t('Reverse order')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 
   const selectionBar = selectMode ? (
     <div className="g-glass sticky bottom-28 z-10 flex items-center justify-between gap-3 rounded-full py-2 ps-5 pe-2 lg:bottom-4" role="region" aria-label={t('Comparison selection')}>
@@ -748,7 +794,13 @@ export function Workouts({ embedded = false }: WorkoutsProps = {}) {
 
             {embedded ? (
               <div className="flex min-w-0 flex-col lg:hidden" data-testid="workouts-months">
-                {historyMonths.map((group) => (
+                <div className="flex min-w-0 items-center gap-2 pb-2">{sortMenu}</div>
+                {sort.key !== 'date' || sort.dir !== 'desc' ? (
+                  <ul className="g-lr-weekrows m-0 list-none p-0" aria-label={t('Workouts')} data-testid="workouts-sorted">
+                    {sortedTableRows.map((item) => renderQuietRow(item.card))}
+                  </ul>
+                ) : null}
+                {(sort.key === 'date' && sort.dir === 'desc' ? historyMonths : []).map((group) => (
                   <section
                     key={group.monthKey}
                     aria-label={getMonthLabel(new Date(`${group.monthKey}-01T12:00:00`))}
@@ -757,10 +809,7 @@ export function Workouts({ embedded = false }: WorkoutsProps = {}) {
                   >
                     <h2 className="g-lr-month">
                       <b>{getMonthLabel(new Date(`${group.monthKey}-01T12:00:00`))}</b>
-                      <span className="g-num">
-                        {tn(group.items.length, '{count} run', '{count} runs')}
-                        {group.km > 0 ? ` · ${Math.round(group.km * 10) / 10} ${t('km')}` : ''}
-                      </span>
+                      <span className="g-num">{monthSummaryText(group)}</span>
                     </h2>
                     {group.weeks.map((week) => (
                       <div key={week.weekStart} className="min-w-0">
@@ -809,6 +858,8 @@ export function Workouts({ embedded = false }: WorkoutsProps = {}) {
                 maxSelection={MAX_COMPARE_SELECTION}
                 onOpen={(row) => { const card = cardByRowId.get(row.id); if (card) handleOpenWorkout(card); }}
                 onToggle={(row) => (selectMode ? toggleCompare(row.activityId!) : updateUrl({ selection: [row.activityId!] }))}
+                showStatus={!embedded}
+                monthHeads={embedded ? monthHeads : undefined}
               />
             </GlassCard>
             {loadEarlierBlock}

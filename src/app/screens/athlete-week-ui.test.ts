@@ -35,7 +35,6 @@ test('the week never shows VDOT', () => {
     'src/app/screens/TrainingCalendar.tsx',
     'src/app/components/week/WeekEntryCard.tsx',
     'src/app/components/training-calendar/CalendarDayPanel.tsx',
-    'src/app/components/training-calendar/CalendarWeekList.tsx',
     'src/app/components/training-calendar/WorkoutsWeek.tsx',
     'src/app/components/training-calendar/WorkoutsMonth.tsx',
     'src/app/utils/athleteWeek.ts',
@@ -61,10 +60,9 @@ test('the cards show structure, paces, notes and the run; numbers are LTR-isolat
   assert.match(read('src/app/components/glass/CardHeaderAction.tsx'), /export function CardFooter[\s\S]*flex min-w-0 justify-end/);
 });
 
-test('Home keeps its link (the redirect carries it) and detail screens accept /week as a back origin', () => {
-  assert.match(read('src/app/components/home/ThisWeekCard.tsx'), /to="\/week"/);
-  assert.match(read('src/app/screens/ScheduledWorkoutDetails.tsx'), /to: '\/week'/);
-  assert.match(read('src/app/screens/WorkoutDetails.tsx'), /to: '\/week'/);
+test('detail screens no longer list the legacy /week and /calendar redirects as back origins', () => {
+  assert.doesNotMatch(read('src/app/screens/ScheduledWorkoutDetails.tsx'), /to: '\/(?:week|calendar)'/);
+  assert.doesNotMatch(read('src/app/screens/WorkoutDetails.tsx'), /to: '\/(?:week|calendar)'/);
 });
 
 test('a week row shows only the title and its summary line: no coach note, not even today', () => {

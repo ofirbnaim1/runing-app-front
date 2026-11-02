@@ -1,7 +1,7 @@
 import { t } from '../i18n/i18n.ts';
 import { useState } from 'react';
-import { Search, X, ChevronUp, ChevronDown } from 'lucide-react';
-import { Workout } from '../data/workouts';
+import { Search, X } from 'lucide-react';
+import { Workout } from '../data/workoutTypes';
 import { DateRangeFields } from './DateRangeFields';
 import { formatAppDate, formatDistance } from '../utils/formatters';
 import { getRunOriginLabel } from '../utils/runningActivities';
@@ -12,7 +12,6 @@ interface WorkoutSelectorProps {
   selectedIds: string[];
   onSelect: (id: string) => void;
   onRemove: (id: string) => void;
-  onReorder?: (ids: string[]) => void;
   maxSelections?: number;
   /** The run's comparison colour, shared with the chips and chart (utils/compareColors). */
   colorFor: (id: string) => CompareColorStyle;
@@ -23,7 +22,6 @@ export function WorkoutSelector({
   selectedIds,
   onSelect,
   onRemove,
-  onReorder,
   maxSelections = 8,
   colorFor,
 }: WorkoutSelectorProps) {
@@ -68,20 +66,6 @@ export function WorkoutSelector({
     return formatAppDate(dateStr);
   };
 
-  const moveUp = (index: number) => {
-    if (index === 0 || !onReorder) return;
-    const newIds = [...selectedIds];
-    [newIds[index - 1], newIds[index]] = [newIds[index], newIds[index - 1]];
-    onReorder(newIds);
-  };
-
-  const moveDown = (index: number) => {
-    if (index === selectedIds.length - 1 || !onReorder) return;
-    const newIds = [...selectedIds];
-    [newIds[index], newIds[index + 1]] = [newIds[index + 1], newIds[index]];
-    onReorder(newIds);
-  };
-
   return (
     <div className="w-full min-w-0 space-y-3">
       <div className="space-y-2">
@@ -89,14 +73,11 @@ export function WorkoutSelector({
           <div className="text-sm font-medium text-g-text-2">
             {t('Selected Workouts ({count}/{max})', { count: selectedWorkouts.length, max: maxSelections })}
           </div>
-          {onReorder && selectedWorkouts.length > 1 ? (
-            <div className="shrink-0 text-xs text-g-muted">{t('Use arrows to reorder')}</div>
-          ) : null}
         </div>
 
         {selectedWorkouts.length > 0 ? (
           <div className="space-y-2">
-            {selectedWorkouts.map((workout, idx) => {
+            {selectedWorkouts.map((workout) => {
               const color = colorFor(workout.id);
 
               return (
@@ -105,29 +86,6 @@ export function WorkoutSelector({
                   className="flex items-center gap-2 rounded-g-md border-2 bg-[var(--g-well)] px-3 py-2"
                   style={{ borderColor: color.color, borderStyle: color.dashed ? 'dashed' : 'solid' }}
                 >
-                  {onReorder && selectedWorkouts.length > 1 ? (
-                    <div className="flex flex-col gap-0.5">
-                      <button
-                        type="button"
-                        onClick={() => moveUp(idx)}
-                        disabled={idx === 0}
-                        aria-label={t('Move {title} up', { title: workout.title })}
-                        className={`grid h-6 w-11 place-items-center rounded-g-sm ${idx === 0 ? 'cursor-not-allowed text-g-muted/70' : 'text-g-muted hover:bg-white/[0.06] hover:text-g-text'}`}
-                      >
-                        <ChevronUp aria-hidden="true" className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => moveDown(idx)}
-                        disabled={idx === selectedWorkouts.length - 1}
-                        aria-label={t('Move {title} down', { title: workout.title })}
-                        className={`grid h-6 w-11 place-items-center rounded-g-sm ${idx === selectedWorkouts.length - 1 ? 'cursor-not-allowed text-g-muted/70' : 'text-g-muted hover:bg-white/[0.06] hover:text-g-text'}`}
-                      >
-                        <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ) : null}
-
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium text-g-text">
                       {workout.title}

@@ -78,13 +78,12 @@ function PushStatusChip({ state }: { state: PushSupportState }) {
     : <span className="shrink-0" data-push-chip="off"><ToneBadge tone="missed">{t('Off')}</ToneBadge></span>;
 }
 
-/** Coach toggles under "Instant" and "Summary"; athletes get one plain list. */
+/** Coach toggles under "Instant"; athletes get one plain list. */
 function toggleGroups(audience: PushAudience): Array<{ key: string; title: string; items: PushToggleItem[] }> {
   const items = pushToggleItems(audience);
   if (!items.some((item) => item.group)) return [{ key: 'all', title: '', items }];
   return [
     { key: 'instant', title: t('Instant'), items: items.filter((item) => item.group === 'instant') },
-    { key: 'summary', title: t('Summary'), items: items.filter((item) => item.group === 'summary') },
   ].filter((group) => group.items.length > 0);
 }
 
@@ -119,7 +118,7 @@ export function PushNotificationsCardView({
         <ol className="m-0 flex list-decimal flex-col gap-1 ps-9 text-sm text-g-text">
           <li>{t('Open this page in Safari.')}</li>
           <li>{t('Tap Share, then Add to Home Screen.')}</li>
-          <li>{t('Open the app from your Home Screen and return to Settings.')}</li>
+          <li>{t('Open the app from your Home Screen and return to the You screen.')}</li>
         </ol>
       ) : null}
 

@@ -4,7 +4,6 @@ import { NotificationsPrompt } from "./components/me/NotificationsPrompt";
 import { lazyScreen } from "./navigation/lazyScreen";
 import { prefetchScreens, preloadScreen, screenChunks, screenForPath, screensForRole } from "./navigation/routeChunks.ts";
 import { ONBOARDING_PATH } from "./utils/onboarding.ts";
-import { WorkoutComparisonTablePoc } from "./screens/WorkoutComparisonTablePoc";
 import { LoadingState } from "./components/LoadingState";
 import { GlassEmptyState } from "./components/glass";
 import { describeCoachAccessProblem } from "./navigation/coachAccessCopy.ts";
@@ -36,7 +35,6 @@ const Me = lazyScreen(screenChunks.me, "Me");
 const ChangePassword = lazyScreen(screenChunks.changePassword, "ChangePassword");
 const HealthDeclaration = lazyScreen(screenChunks.healthDeclaration, "HealthDeclaration");
 const Onboarding = lazyScreen(screenChunks.onboarding, "Onboarding");
-const Coach = lazyScreen(screenChunks.coach, "Coach");
 const PlanningDashboard = lazyScreen(screenChunks.planningDashboard, "PlanningDashboard");
 const PlanningConversations = lazyScreen(screenChunks.planningConversations, "PlanningConversations");
 const PlanningAthletes = lazyScreen(screenChunks.planningAthletes, "PlanningAthletes");
@@ -291,10 +289,6 @@ export const router = createBrowserRouter([
         path: "/dev",
         element: DevTools ? <Suspense fallback={<LoadingState />}><DevTools /></Suspense> : <Navigate to="/" replace />,
       },
-      {
-        path: "/dev/workout-comparison-table-poc",
-        element: import.meta.env.DEV ? <WorkoutComparisonTablePoc /> : <Navigate to="/" replace />,
-      },
       // Auth flow routes
       // Landing page for signed-out visitors (linked from the Login logo); "/" still goes to sign-in.
       {
@@ -333,10 +327,6 @@ export const router = createBrowserRouter([
       // Protected app routes
       {
         path: "/",
-        element: <ProtectedRoute><Home /></ProtectedRoute>,
-      },
-      {
-        path: "/dashboard",
         element: <ProtectedRoute><Home /></ProtectedRoute>,
       },
       {
@@ -383,11 +373,7 @@ export const router = createBrowserRouter([
         path: "/owner",
         element: <OwnerRoute><OwnerDashboard /></OwnerRoute>,
       },
-      {
-        path: "/coach",
-        element: <CoachRoute><Coach /></CoachRoute>,
-      },
-      // Old URLs that already have a new home (navigation/legacyRoutes.ts): /coach/athletes today.
+      // Old URLs that already have a new home (navigation/legacyRoutes.ts): /coach, /coach/athletes, /dashboard.
       // The redirect keeps the old link's query and hash.
       ...wiredLegacyRoutes().map((route) => ({ path: route.from, element: <LegacyRedirect to={route.to} /> })),
       {

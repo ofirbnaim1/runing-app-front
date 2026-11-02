@@ -83,7 +83,6 @@ test('converted screens and components use Glass tokens, not the legacy zinc / s
     'src/app/components/progress/FormCard.tsx',
     'src/app/components/progress/CompareCard.tsx',
     'src/app/screens/WorkoutComparison.tsx',
-    'src/app/screens/WorkoutComparisonTablePoc.tsx',
     'src/app/screens/DevTools.tsx',
   ]) {
     const source = read(file);
@@ -114,5 +113,4 @@ test('charts label axes with units and share the scale helper', () => {
   for (const file of ['src/app/components/progress/VolumeCard.tsx', 'src/app/components/progress/CumulativeCard.tsx']) {
     assert.match(read(file), /const axis = kmAxis\(top\);/, `${file} uses kmAxis`);
   }
-  assert.match(read('src/app/components/home/WeeklyMileageChart.tsx'), /Distance per day, km/);
 });

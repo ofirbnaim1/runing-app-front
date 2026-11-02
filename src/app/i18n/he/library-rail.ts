@@ -12,4 +12,9 @@ export const libraryRailHe: Dictionary = {
   'From scratch': 'מאפס',
   'Open the rail': 'פתיחת הסרגל',
   'Fold the rail': 'קיפול הסרגל',
+  'Favorites · Recent': 'מועדפים · אחרונים',
+  'No favorite or recent workouts yet.': 'עוד אין אימונים מועדפים או אחרונים.',
+  'Library menu': 'תפריט הספרייה',
+  Folders: 'תיקיות',
+  'Prefixes by type': 'תחיליות סוגים',
 };

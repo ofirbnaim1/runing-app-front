@@ -6,7 +6,6 @@ import { buildInboxRows } from './coachInbox.ts';
 import type { CoachDayAthlete } from '../api/day-report-contracts';
 import {
   buildPulseTiles,
-  buildUpcomingStrip,
   buildWeekSegments,
   describeAttendance,
   describeWeekTrend,
@@ -247,26 +246,6 @@ test('group week: segments skip empty parts; the trend is a sentence on ratios o
   );
   assert.match(describeWeekTrend({ teamAdherence: 0.7, teamCompliance: null, previousWeek }) ?? '', /^Adherence fell from 84% to 70%$/);
   assert.equal(describeWeekTrend({ teamAdherence: 0.9, teamCompliance: 0.8, previousWeek: null }), null);
-});
-
-test('next 7 days: from today, counts, races, unavailable and athletes without a plan', () => {
-  const strip = buildUpcomingStrip([
-    { date: '2026-10-25', items: [{ assignedWorkoutId: 'a', athleteId: 'x', name: 'E', scheduledDate: '2026-10-25' }] },
-    { date: '2026-10-28', items: [], races: [{ eventId: 'e', title: '10K' }], awayAthleteIds: ['x', 'y'], athletesWithoutPlan: 3 },
-  ], '2026-10-25');
-  assert.equal(strip.length, 7);
-  assert.deepEqual(strip.map((day) => day.date), ['2026-10-25', '2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29', '2026-10-30', '2026-10-31']);
-  assert.equal(strip[0].isToday, true);
-  assert.equal(strip[0].count, 1);
-  assert.equal(strip[0].weekday, 'Sun');
-  assert.deepEqual([strip[3].races, strip[3].away, strip[3].withoutPlan], [1, 2, 3]);
-  assert.equal(strip[1].count, 0);
-  setLang('he');
-  try {
-    assert.equal(buildUpcomingStrip([], '2026-10-25')[0].weekday, 'א׳');
-  } finally {
-    setLang('en');
-  }
 });
 
 test('severity reads the workout dates when the server sends them, not the English weekday', () => {

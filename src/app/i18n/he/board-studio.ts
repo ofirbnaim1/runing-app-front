@@ -33,8 +33,7 @@ export const boardStudioHe: Dictionary = {
     'בחרו ימים או ספורטאים ופתחו אימון בספרייה: הקצבים שלו לכל אחד מהם יופיעו כאן. או לחצו על יום או על אימון בלוח.',
   'Click a day or a cell to pick it, Ctrl/⌘-click to add more, Shift-click for a block; then “Assign to N”, or “Assign” on a Library workout.':
     'לחיצה על יום או על תא בוחרת אותו, Ctrl/⌘ מוסיף עוד, Shift בוחר גוש; אחר כך “שיבוץ ל־N”, או “שיבוץ” באימון מהספרייה.',
-  'Open a workout to see how it is built; “Assign” opens the assign flow with the picked athletes.':
-    'פתחו אימון כדי לראות את מבנהו; “שיבוץ” ממשיך לשיבוץ עם הספורטאים שנבחרו.',
+  'Pick a workout to open the assign flow with the picked athletes.': 'בחרו אימון כדי לפתוח את השיבוץ עם הספורטאים שנבחרו.',
   '{count} targets': { one: 'יעד אחד', two: '2 יעדים', other: '{count} יעדים' },
   '{count} will be skipped': { one: 'אחד ידולג', two: '2 ידולגו', other: '{count} ידולגו' },
   // Board studio 4: the command palette

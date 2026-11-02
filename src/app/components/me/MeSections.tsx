@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Check, ChevronRight, FileText, HeartPulse, KeyRound, Languages, LogOut, Ruler, Shield, ShieldCheck, Trophy, UserRoundCog } from 'lucide-react';
+import { Check, ChevronRight, FileText, HeartPulse, KeyRound, Languages, LogOut, Shield, ShieldCheck, Trophy, UserRoundCog } from 'lucide-react';
 import { Link } from 'react-router';
 import { BottomSheet, CardFooter, CardHeader, CardHeaderAction, CollapsibleCard, GlassAvatar, GlassCard, ToneBadge } from '../glass';
 import { useI18n } from '../../i18n/I18nProvider.tsx';
@@ -209,7 +209,7 @@ const LANGUAGES: ReadonlyArray<{ lang: Lang; label: string }> = [
   { lang: 'en', label: 'English' },
 ];
 
-/** Language as a settings row: the current language as plain value text (like Units) and a sheet to choose. */
+/** Language as a settings row: the current language as plain value text and a sheet to choose. */
 export function MeLanguageRow({ rowClass = meRowClass }: { rowClass?: string } = {}) {
   const { lang, setLang } = useI18n();
   const [open, setOpen] = useState(false);
@@ -259,11 +259,6 @@ export function MeAccountCard({
     <CollapsibleCard cardId="me-account" storageId="me.account" title={t('Account')}>
       <div className="g-list flex min-w-0 flex-col">
         {showGarmin ? <GarminSettingsCard /> : null}
-        <div className={`${meRowClass} text-g-text`}>
-          <Ruler className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
-          <span className="min-w-0 flex-1">{t('Units')}</span>
-          <span className="g-small g-sub shrink-0">{t('Kilometres · min/km')}</span>
-        </div>
         <MeLanguageRow />
         {healthDeclaration ? (
           <Link to={HEALTH_DECLARATION_PATH} state={withBackNavigation({}, { to: '/me', label: t('You') })} className={`${meRowClass} text-g-text hover:text-g-accent`} data-testid="me-health-declaration-row">

@@ -8,10 +8,7 @@ const read = (path: string) => readFileSync(path, 'utf8');
 
 test('a new athlete message leads the coach to the workout conversation', () => {
   const view = read('src/app/screens/PlanningAthleteView.tsx');
-  const card = read('src/app/components/coach/CoachUnreadThreads.tsx');
   const section = read('src/app/components/workouts/WorkoutThreadSection.tsx');
-  assert.match(card, /fetchUnreadWorkoutThreads\(athleteEmail\)/);
-  assert.match(card, /autoOpenSingle && next\.length === 1/);
   // The athlete view loads the unread threads itself (they feed the Conversations tab and its count).
   assert.match(view, /fetchUnreadWorkoutThreads\(selectedAthleteEmail\)/);
   assert.match(view, /focusConversation && items\.length === 1/);

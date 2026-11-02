@@ -28,8 +28,10 @@ export type RailType<T extends RailTemplate = RailTemplate> = {
   type: OfferedWorkoutType;
   label: string;
   groups: RailGroup<T>[];
-  /** Saved workouts in this type (the rail's count). */
+  /** Saved workouts in this type. */
   savedCount: number;
+  /** Every workout the type shows: saved ones and the catalog shapes not saved yet (the rail's count, owner 2026-11-02). */
+  totalCount: number;
   /** Old-structure workouts of this type, not filed automatically: rebuilt by hand. */
   old: T[];
 };
@@ -46,9 +48,20 @@ export function filedPlace(cls: Pick<WorkoutClass, 'type' | 'group'>): string {
 /** The rep length as a number: distances (`d400`) before times (`t90`), shorter first; no single rep last. */
 const repOrder = (rep: string) => (rep ? (rep.startsWith('d') ? 0 : 1) * 1e7 + Number(rep.slice(1)) : 2e7);
 
-/** Library order: fewest repetitions first, then the shorter rep, then the shorter main part. */
-export function compareByReps(a: Pick<WorkoutClass, 'reps' | 'rep' | 'mainKm'>, b: Pick<WorkoutClass, 'reps' | 'rep' | 'mainKm'>): number {
-  return a.reps - b.reps || repOrder(a.rep) - repOrder(b.rep) || a.mainKm - b.mainKm;
+type OrderClass = Pick<WorkoutClass, 'reps' | 'rep'> & Partial<Pick<WorkoutClass, 'type' | 'mainKm'>>;
+
+/**
+ * Progressions among themselves (owner 2026-11-02): the shorter main part first, whatever the warm-up adds to the
+ * total; how many steps or repeats they have does not count. 0 for any other pair.
+ */
+function compareProgression(a: OrderClass, b: OrderClass): number {
+  if (a.type !== 'progression' || b.type !== 'progression') return 0;
+  return (a.mainKm ?? 0) - (b.mainKm ?? 0);
+}
+
+/** Library order: fewest repetitions first, then the shorter rep, then the shorter main part (a progression: main part only). */
+export function compareByReps(a: OrderClass & { mainKm: number }, b: OrderClass & { mainKm: number }): number {
+  return compareProgression(a, b) || a.reps - b.reps || repOrder(a.rep) - repOrder(b.rep) || a.mainKm - b.mainKm;
 }
 
 /** A recovery in seconds for ordering: a jog distance (`d200`) at about 6:00/km, a time (`t90`, `w60`, `s60`) as it is. */
@@ -58,15 +71,16 @@ export type RowLevel = keyof typeof LEVEL_RANK | null | undefined;
 
 /**
  * A group's saved workouts and catalog shapes as one list, easiest on top: level (beginner first, none last), then
- * fewer repetitions, the shorter rep and the shorter workout (total estimated distance).
+ * fewer repetitions, the shorter rep and the shorter workout (total estimated distance). Progressions go by their main
+ * part's distance alone after the level, then the total.
  */
-export function orderGroupRows<R extends { cls: Pick<WorkoutClass, 'reps' | 'rep'> }>(
+export function orderGroupRows<R extends { cls: OrderClass }>(
   rows: ReadonlyArray<R>,
   levelOf: (row: R) => RowLevel,
   kmOf: (row: R) => number,
 ): R[] {
   const rank = (row: R) => { const level = levelOf(row); return level ? LEVEL_RANK[level] : 3; };
-  return [...rows].sort((a, b) => rank(a) - rank(b) || a.cls.reps - b.cls.reps || repOrder(a.cls.rep) - repOrder(b.cls.rep)
+  return [...rows].sort((a, b) => rank(a) - rank(b) || compareProgression(a.cls, b.cls) || a.cls.reps - b.cls.reps || repOrder(a.cls.rep) - repOrder(b.cls.rep)
     || kmOf(a) - kmOf(b));
 }
 
@@ -116,7 +130,7 @@ export function buildRail<T extends RailTemplate>(
     const kept = groups.filter((group) => group.saved.length || group.bases.length);
     const oldOfType = old.get(type) ?? [];
     if (!kept.length && !oldOfType.length) return [];
-    return [{ type, label: t(WORKOUT_TYPE_LABELS[type]), groups: kept, savedCount: rows.length, old: oldOfType }];
+    return [{ type, label: t(WORKOUT_TYPE_LABELS[type]), groups: kept, savedCount: rows.length, totalCount: kept.reduce((sum, group) => sum + group.saved.length + group.bases.length, 0), old: oldOfType }];
   });
 }
 

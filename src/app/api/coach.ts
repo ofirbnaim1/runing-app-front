@@ -71,7 +71,6 @@ import type {
   AthletePlanVsActualResponse,
   AthleteWeeklySummaryResponse,
   CoachDashboardResponse,
-  CoachPlanningSummaryResponse,
   CoachRosterQuery,
   CoachRosterResponse,
   RosterSettingsResponse,
@@ -129,13 +128,6 @@ export async function sendGarminHistoryReminder(athleteId: string) {
   return response.data;
 }
 
-export async function getPlanningAthlete(clubId: string, athleteId: string) {
-  const response = await apiClient.get<Athlete>(`/api/coach/athletes/${athleteId}`, {
-    params: { clubId },
-  });
-
-  return response.data;
-}
 
 export async function createPlanningAthlete(payload: CreatePlanningAthleteRequest) {
   const { clubId: _clubId, coachEmail: _coachEmail, ...requestBody } = payload;
@@ -173,13 +165,6 @@ export async function getPlanningGroups(clubId: string) {
   return response.data;
 }
 
-export async function getPlanningGroup(clubId: string, groupId: string) {
-  const response = await apiClient.get<AthleteGroup>(`/api/coach/groups/${groupId}`, {
-    params: { clubId },
-  });
-
-  return response.data;
-}
 
 export async function createPlanningGroup(payload: CreatePlanningGroupRequest) {
   const response = await apiClient.post<AthleteGroup>('/api/coach/groups', payload);
@@ -220,13 +205,6 @@ export async function getWorkoutTemplatesLastScheduled(clubId: string) {
   return response.data;
 }
 
-export async function getWorkoutTemplate(clubId: string, templateId: string) {
-  const response = await apiClient.get<WorkoutTemplate>(`/api/coach/workout-templates/${templateId}`, {
-    params: { clubId },
-  });
-
-  return response.data;
-}
 
 export async function createWorkoutTemplate(payload: CreateWorkoutTemplateRequest) {
   const response = await apiClient.post<WorkoutTemplate>('/api/coach/workout-templates', payload);
@@ -292,13 +270,6 @@ export async function assignWorkoutTemplate(templateId: string, payload: CreateW
   return response.data;
 }
 
-export async function previewWorkoutTemplateAssignments(templateId: string, payload: CreateWorkoutAssignmentRequest) {
-  const response = await apiClient.post<WorkoutAssignmentPreviewListResponse>(
-    `/api/coach/workout-templates/${templateId}/assignment-preview`,
-    payload,
-  );
-  return response.data;
-}
 
 /** Hidden Library-schedule snapshots are left out unless `includeHidden` is set. */
 export async function getPlannedWorkouts(clubId: string, options: PlannedWorkoutListOptions = {}) {
@@ -584,11 +555,6 @@ export async function getCoachAthleteFitness(athleteId: string, days?: number) {
   return response.data;
 }
 
-// Counts for the coach hub cards in one small request (instead of four full lists).
-export async function getCoachPlanningSummary() {
-  const response = await cachedGet<CoachPlanningSummaryResponse>('/api/coach/planning-summary');
-  return response.data;
-}
 
 // Coach "Training Day": every athlete's plan and run for one local day (yyyy-MM-dd; omitted = today).
 export async function getCoachDayReport(date?: string) {

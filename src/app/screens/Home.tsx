@@ -218,7 +218,7 @@ export function Home() {
           </div>
           <div className="flex flex-wrap gap-2.5">
             {canUseCoachWorkspace ? (
-              <Link to="/coach" className="g-btn g-btn-accent">
+              <Link to="/planning" className="g-btn g-btn-accent">
                 {t('Open Coach Workspace')}
               </Link>
             ) : null}
@@ -406,7 +406,7 @@ export function Home() {
         </GlassCard>
       ) : null}
 
-      {/* One column on a phone (Today, nearest goal, week, message, runs). From 1024px: main column (Today, runs) and a side column (week, message), 2:1. */}
+      {/* One column on a phone (Today, nearest goal, week, runs). From 1024px: main column (Today, runs) and a side column (nearest goal, week), 2:1. */}
       <div className="flex min-w-0 flex-col gap-[var(--g-space-section)] lg:grid lg:grid-cols-3 lg:items-start lg:gap-5" data-testid="home-layout">
         <div className="order-1 min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1">
           <TodayCard

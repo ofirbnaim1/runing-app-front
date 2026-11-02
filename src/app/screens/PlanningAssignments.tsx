@@ -788,8 +788,9 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
 
   const today = todayIsoDate();
   // C5: the board's actions live in its ⋯ menu; the header buttons stay on the list.
+  // "Schedule workout" is the desktop board header's button already; on a phone this entry is the only way in.
   const boardMenuActions: BoardMenuEntry[] = [
-    { key: 'schedule', label: t('Schedule workout'), icon: <Plus aria-hidden="true" />, onSelect: openCreateDialog },
+    ...(isDesktop ? [] : [{ key: 'schedule', label: t('Schedule workout'), icon: <Plus aria-hidden="true" />, onSelect: openCreateDialog }]),
     { key: 'copy', label: t('Copy week'), icon: <CopyPlus aria-hidden="true" />, onSelect: openCopyDialog },
     { key: 'select', label: t('Select days'), icon: <CalendarRange aria-hidden="true" />, onSelect: toggleSelectMode, pressed: selectMode },
     { key: 'event', label: t('Add event'), icon: <Flag aria-hidden="true" />, onSelect: () => openEventDialog(null, selectedDate) },

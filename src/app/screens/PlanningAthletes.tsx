@@ -27,6 +27,7 @@ import { sendGarminReminder } from '../components/coach/garminReminder';
 import { buildRing, buildTrend, groupTiles, type RingState } from '../utils/athleteTiles.ts';
 import { PlanningGroupsPanel } from './PlanningGroups';
 import { PlanningPaymentsPanel } from './PlanningPayments';
+import { PlanningHealthDeclarationsPanel } from './PlanningHealthDeclarations';
 import { GLOSSARY } from '../copy/glossary';
 import { fetchPaymentsMonth } from '../api/payments';
 import { currentMonth } from '../utils/payments.ts';
@@ -1323,6 +1324,7 @@ export function PlanningAthletes() {
     { value: 'groups' as const, label: t(GLOSSARY.groups) },
     // The unpaid count of this month beside the word, as the phone's header ⋯ once showed it.
     { value: 'payments' as const, label: unpaidCount > 0 ? `${t('Payments')} · ${unpaidCount}` : t('Payments') },
+    { value: 'health' as const, label: t('Declarations') },
   ];
 
   const renderEditor = (mode: 'create' | 'edit') => (
@@ -1389,6 +1391,7 @@ export function PlanningAthletes() {
 
       {tab === 'groups' ? <PlanningGroupsPanel /> : null}
       {tab === 'payments' ? <PlanningPaymentsPanel /> : null}
+      {tab === 'health' ? <PlanningHealthDeclarationsPanel /> : null}
 
       {tab === 'roster' ? (
         <>

@@ -17,8 +17,8 @@ test('role decides the audience: athletes are athletes, every staff role is coac
   }
 });
 
-test('coach toggles: finished workouts and the daily evening report', () => {
-  assert.deepEqual(pushToggleItems('coach').map((item) => item.key), ['workoutCompleted', 'eveningReport', 'workoutComments']);
+test('coach toggles: finished workouts and messages, no evening report', () => {
+  assert.deepEqual(pushToggleItems('coach').map((item) => item.key), ['workoutCompleted', 'workoutComments']);
 });
 
 test('athlete toggles: plan changes and the evening reminder', () => {
@@ -32,13 +32,14 @@ test('Hebrew copy of the toggles is natural and complete', () => {
     assert.equal(athlete[0].label, 'שינויים באימונים');
     assert.equal(athlete[1].label, 'תזכורת ערב לאימון של מחר');
     const coach = pushToggleItems('coach');
-    assert.equal(coach[1].label, 'דו״ח ערב יומי');
+    assert.equal(coach[1].label, 'הודעות מספורטאים');
     for (const item of [...athlete, ...coach]) {
       assert.match(item.hint, /[א-ת]/);
       assert.match(item.label, /[א-ת]/);
     }
     assert.match(pushIntroText('athlete'), /המאמן/);
-    assert.match(pushIntroText('coach'), /דו״ח ערב/);
+    assert.match(pushIntroText('coach'), /שולח הודעה/);
+    assert.doesNotMatch(pushIntroText('coach'), /דו״ח ערב/);
   } finally {
     setLang('en');
   }
@@ -47,10 +48,9 @@ test('Hebrew copy of the toggles is natural and complete', () => {
 test('an older backend that only returns workoutCompleted keeps the other toggles on', () => {
   assert.deepEqual(normalizePushPreferences({ workoutCompleted: false }), { ...DEFAULT_PUSH_PREFERENCES, workoutCompleted: false });
   assert.deepEqual(normalizePushPreferences(undefined), DEFAULT_PUSH_PREFERENCES);
-  assert.deepEqual(normalizePushPreferences({ eveningReport: false, tomorrowReminder: false }), {
+  assert.deepEqual(normalizePushPreferences({ workoutChanges: false, tomorrowReminder: false }), {
     workoutCompleted: true,
-    eveningReport: false,
-    workoutChanges: true,
+    workoutChanges: false,
     tomorrowReminder: false,
     workoutComments: true,
   });

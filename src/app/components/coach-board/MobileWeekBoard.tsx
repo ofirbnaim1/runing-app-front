@@ -15,7 +15,10 @@ import { cellSummary } from './board-cell';
 import { boardCellKey, type BoardChip, type BoardRow } from './board-grid';
 import type { WeekShadow } from './board-batch';
 import { GarminChipMark, LastWeekShadows, ReviewPendingMark, TONE_DOT } from './BoardChipParts';
-import type { DayFirstViewProps } from './DayFirstView';
+import type { CalendarEvent } from '../../api/range-events-contracts';
+import type { RangeSelection } from '../planning/range-ops';
+import type { BoardMenuAction } from './board-actions';
+import type { WeekAutofillApi } from './useWeekAutofill';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import { libraryItemType } from './library-search';
 import { dayFill, gridColumns, stepDay, swipeStep, typeColor, weekKmText } from './mobile-board';
@@ -30,7 +33,48 @@ import { FitOneLine } from '../brand/FitOneLine';
 // empty cell of the focused day is picked for "Assign to N", and a workout opens the board's one workout card
 // (the same as on desktop).
 
-export type MobileWeekBoardProps = Omit<DayFirstViewProps, 'openChipId' | 'onOpenChipChange' | 'onAction' | 'onShowInList' | 'onToggleKey'> & {
+type BoardPhoneBase = {
+  weekStart: string;
+  /** Group members, so a group's race or note shows on its athletes' rows. */
+  groups?: ReadonlyArray<{ groupId: string; memberAthleteIds?: ReadonlyArray<string> }>;
+  today: string;
+  rows: ReadonlyArray<BoardRow<AssignedWorkout>>;
+  selectedDate: string;
+  onSelectedDateChange: (date: string) => void;
+  rangeSelection: RangeSelection;
+  events: ReadonlyArray<CalendarEvent>;
+  onEventClick?: (event: CalendarEvent) => void;
+  weekNav: ReactNode;
+  moreMenu: ReactNode;
+  groupSelect: ReactNode;
+  athleteChip: ReactNode;
+  loading: boolean;
+  dayCount: { scheduled: number; total: number };
+  openChipId: string | null;
+  onOpenChipChange: (id: string | null) => void;
+  onAdd: (athleteId: string, date: string) => void;
+  onAction: (action: BoardMenuAction, assignment: AssignedWorkout) => void;
+  onShowInList: (assignment: AssignedWorkout) => void;
+  onToggleKey: (assignment: AssignedWorkout) => void;
+  /** The sticky bottom action: "Send to Garmin". */
+  footer: ReactNode;
+  /** Week autofill: ghost suggestions, the week summary of each athlete, rest days. */
+  autofill: WeekAutofillApi;
+  onEditGhost: (athleteId: string, date: string) => void;
+  /** Opens the race-day plan editor of that athlete and day. */
+  onEditRace?: (athleteId: string, date: string) => void;
+  /** Opens a race event (by id) to add its goal time or distance. */
+  onRaceEvent?: (eventId: string) => void;
+  onToggleRestDay: (athleteId: string, date: string, rest: boolean) => void;
+  /** Board studio 6, targets first: the athletes picked on the day (a day that has a workout is skipped). */
+  picked: ReadonlySet<string>;
+  onTogglePick: (athleteId: string) => void;
+  onPickAll: () => void;
+  /** Shown instead of the footer while athletes are picked: "Assign to N". */
+  pickBar: ReactNode;
+};
+
+export type MobileWeekBoardProps = Omit<BoardPhoneBase, 'openChipId' | 'onOpenChipChange' | 'onAction' | 'onShowInList' | 'onToggleKey'> & {
   /** The athlete's paces, for the cell's distance and main pace. */
   paceOf: (athleteId: string) => AthletePaceContext | undefined;
   /** Past the week's edge: the neighbouring week, focused on `date`. */
@@ -320,9 +364,9 @@ function FocusCell({
   date: string;
   today: string;
   chips: Array<BoardChip<AssignedWorkout>>;
-  events: DayFirstViewProps['events'];
-  onEventClick?: DayFirstViewProps['onEventClick'];
-  autofill: DayFirstViewProps['autofill'];
+  events: BoardPhoneBase['events'];
+  onEventClick?: BoardPhoneBase['onEventClick'];
+  autofill: BoardPhoneBase['autofill'];
   picked: boolean;
   onTogglePick: () => void;
   onOpen: (chip: BoardChip<AssignedWorkout>) => void;
@@ -413,7 +457,7 @@ function SlimCell({ row, date, chips, hasEvent, autofill, onFocus }: {
   date: string;
   chips: Array<BoardChip<AssignedWorkout>>;
   hasEvent: boolean;
-  autofill: DayFirstViewProps['autofill'];
+  autofill: BoardPhoneBase['autofill'];
   onFocus: () => void;
 }) {
   const ghosts = autofill.ghosts.get(boardCellKey(row.athleteId, date)) ?? [];
@@ -459,7 +503,7 @@ function SlimCell({ row, date, chips, hasEvent, autofill, onFocus }: {
 function AthleteSheet({ row, days, autofill, onClose, onOpenChip, onShowDay }: {
   row: BoardRow<AssignedWorkout> | null;
   days: string[];
-  autofill: DayFirstViewProps['autofill'];
+  autofill: BoardPhoneBase['autofill'];
   onClose: () => void;
   onOpenChip: (chip: BoardChip<AssignedWorkout>) => void;
   onShowDay: (date: string) => void;

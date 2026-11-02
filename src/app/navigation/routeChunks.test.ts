@@ -54,8 +54,8 @@ test('every route screen is lazy, through its one loader, named after its export
     assert.equal(existsSync(resolve(process.cwd(), file)), true, file);
     assert.match(read(file), new RegExp(`export (function|const) ${exportName}\\b`), `${file} exports ${exportName}`);
   }
-  // Only the dev-only table proof of concept is still imported statically (its route is dropped in production).
-  assert.deepEqual([...routes.matchAll(/^import \{ (\w+) \} from "\.\/screens\/[\w/]+";$/gm)].map((match) => match[1]), ['WorkoutComparisonTablePoc']);
+  // Every screen is lazy: no static screen imports remain.
+  assert.deepEqual([...routes.matchAll(/^import \{ (\w+) \} from "\.\/screens\/[\w/]+";$/gm)].map((match) => match[1]), []);
 });
 
 test('one Suspense around the screens keeps the shell; a stale chunk heals once, a failed prefetch never reloads', () => {

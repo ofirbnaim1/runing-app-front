@@ -4,7 +4,7 @@
 // Labels are shown under the icons, so each one is a short word (8 characters at most).
 //   Athlete: Home · Workouts · Progress · Messages · You   (Workouts holds the week, the month and the history;
 //            Messages sits next to You, as Chats does in WhatsApp)
-//   Coach:   Today · Athletes · Schedule · Assign · Library · You
+//   Coach:   Today · Athletes · Schedule · Library · You
 //   Owner:   You   (system management is a row inside You, not a nav item)
 
 import { GLOSSARY } from '../copy/glossary.ts';
@@ -100,13 +100,17 @@ export function isPrimaryNavItemActive(path: string, pathname: string, showWorko
       // Progress holds Weekly, Compare runs and Fitness.
       return pathname === path || pathname === '/compare' || pathname === '/weekly';
     case '/me':
-      return pathname === path || pathname === '/settings' || pathname === '/profile' || pathname === '/change-password' || pathname === '/owner' || pathname.startsWith('/owner/');
+      return pathname === path || pathname === '/settings' || pathname === '/profile' || pathname === '/change-password' || pathname === '/owner' || pathname.startsWith('/owner/')
+        // The coach tools of the Me screen.
+        || pathname === '/planning/race-calculator' || pathname === '/planning/race-forecasts';
     case '/planning':
       if (showWorkouts) {
         // The athlete's single "Coach" entry covers the whole coach workspace.
         return pathname === path || pathname.startsWith('/planning/') || pathname === '/coach' || pathname.startsWith('/coach/');
       }
-      return pathname === path || pathname === '/' || pathname === '/dashboard' || pathname === '/coach' || pathname === '/planning/day';
+      return pathname === path || pathname === '/' || pathname === '/dashboard' || pathname === '/coach' || pathname === '/planning/day'
+        // The inbox and next week's proposal are reached from Today.
+        || pathname === '/planning/conversations' || pathname === '/planning/proposal';
     case '/planning/athletes':
       return pathname === path
         || pathname === '/planning/athlete-view'

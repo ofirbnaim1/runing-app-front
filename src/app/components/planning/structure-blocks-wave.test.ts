@@ -17,7 +17,7 @@ test('planned step blocks use the Home wave colours and heights and rise in a wa
   assert.match(css, /\.g-step-fill\[data-intensity='recovery'\] \{ height: 18%;/);
   assert.match(css, /\.g-wave > span \{ animation: none; \}\s*\.g-step-fill \{ animation: none; \}/, 'no rise under reduced motion');
 
-  for (const file of ['src/app/components/planning/LegacyPlannedSection.tsx', 'src/app/components/planning/LibraryWorkoutCard.tsx', 'src/app/screens/ScheduledWorkoutDetails.tsx']) {
+  for (const file of ['src/app/components/planning/LegacyPlannedSection.tsx', 'src/app/screens/ScheduledWorkoutDetails.tsx']) {
     assert.doesNotMatch(read(file), /<\w*StructureBar\b[^>]*\sprofile[\s/>]/, file);
   }
 });

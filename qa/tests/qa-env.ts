@@ -46,7 +46,7 @@ export const PARITY_SCREENS = [
   { who: 'noa', name: 'athlete-me', path: '/me' },
   { who: 'coach', name: 'coach-me', path: '/me' },
   { who: 'coach', name: 'coach-athlete-view-noa', path: `/planning/athlete-view?athleteId=${athlete('noa').athleteId}` },
-  { who: 'coach', name: 'coach-health-declarations', path: '/planning/health-declarations' },
+  { who: 'coach', name: 'coach-health-declarations', path: '/planning/athletes?tab=health' },
 ];
 
 // Every test that writes on RUN_FOR_CHAT takes this lock: run side by side, one test's message becomes the

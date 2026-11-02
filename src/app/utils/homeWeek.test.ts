@@ -116,14 +116,11 @@ test('the week ring measures km against the target, else the planned km, else sh
 
 test('Home renders one week card: ring, day bars and the change row', () => {
   const home = readFileSync(resolve(import.meta.dirname, '../screens/Home.tsx'), 'utf8');
-  const card = readFileSync(resolve(import.meta.dirname, '../components/home/ThisWeekCard.tsx'), 'utf8');
   const strip = readFileSync(resolve(import.meta.dirname, '../components/home/HomeWeekStrip.tsx'), 'utf8');
 
   // Home (A1): one 7-day strip with one progress line; the old ring card stays in the repo, off Home.
-  assert.match(card, /<WeeklyMileageChart points=\{mileage\}/);
   assert.match(home, /<HomeWeekStrip /);
   assert.match(home, /buildWeekProgress\(\{ doneKm: weekRing\.value, totalKm: weekRing\.max, mileage: dashboard\.weeklyMileage, todayKey \}\)/);
-  assert.doesNotMatch(card, /text-(?:emerald|green|red|rose)-\d+/);
   assert.doesNotMatch(strip, /text-(?:emerald|green|red|rose)-\d+/);
   // The old cards that repeated the weekly volume are gone.
   assert.doesNotMatch(home, /Weekly distance|Weekly time|Weekly runs|This week by day|Last activity/);

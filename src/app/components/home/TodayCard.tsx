@@ -128,12 +128,15 @@ function TodayStructure({ segments, label, played }: { segments: StructureSegmen
             const room = (Math.max(chapter.weight, 1) / chapterTotal) * width;
             const narrow = width > 0 && chapter.label.length * NAME_CHAR_PX + 8 > room;
             return (
-              <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} title={chapter.label} style={{ flexGrow: Math.max(chapter.weight, 1), flexBasis: 0 }}>
+              <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} style={{ flexGrow: Math.max(chapter.weight, 1), flexBasis: 0 }}>
                 <span className="g-ruler-name">{narrow ? abbreviateChapter(chapter.label) : chapter.label}</span>
               </span>
             );
           })}
         </div>
+      ) : null}
+      {chapters.some((chapter) => width > 0 && chapter.label.length * NAME_CHAR_PX + 8 > (Math.max(chapter.weight, 1) / chapterTotal) * width) ? (
+        <p className="t-small g-muted m-0 mt-1" data-testid="today-step-names-full">{chapters.map((chapter) => chapter.label).join(' · ')}</p>
       ) : null}
     </div>
   );
@@ -275,7 +278,6 @@ function DeliveryNote({ delivery }: { delivery: DeliveryStatusUi }) {
     <span
       className={cn('g-today-watch', delivery.tone === 'missed' ? 'g-tone-bad' : delivery.tone === 'neutral' ? 'g-muted' : 'g-tone-planned')}
       data-delivery-state={delivery.state}
-      title={delivery.hint || undefined}
     >
       <Icon aria-hidden="true" className={cn('h-3.5 w-3.5 shrink-0', delivery.state === 'sending' && 'animate-spin')} />
       {delivery.title}
@@ -414,8 +416,8 @@ export function TodayCard({
       <div className="g-stretch-body flex min-w-0 flex-col gap-2.5">
         <Header chip={chip} />
         {/* Why the workout did not reach the watch: written out, since a phone has no hover for the title. */}
-        {kind === 'planned' && delivery?.state === 'failed' && delivery.hint ? (
-          <p className="t-small g-tone-bad m-0 min-w-0" data-testid="today-delivery-hint">{delivery.hint}</p>
+        {kind === 'planned' && delivery?.hint ? (
+          <p className={cn('t-small m-0 min-w-0', delivery.state === 'failed' ? 'g-tone-bad' : 'g-muted')} data-testid="today-delivery-hint">{delivery.hint}</p>
         ) : null}
 
         {kind === 'planned' ? (

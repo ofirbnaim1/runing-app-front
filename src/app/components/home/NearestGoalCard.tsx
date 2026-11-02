@@ -46,8 +46,8 @@ export function NearestGoalCard({ className }: { className?: string }) {
         <div className="flex min-w-0 items-center justify-between gap-3">
           <p className="g-goal-name">
             <span dir="auto">{goal.name}</span>
-            <ToneBadge tone={goalPriorityTone(priority)} title={goalPriorityHint(priority)}>{priority}</ToneBadge>
-            <span className="sr-only">{goalPriorityHint(priority)}</span>
+            <ToneBadge tone={goalPriorityTone(priority)}>{priority}</ToneBadge>
+            <span className="g-small g-muted ms-2 font-normal" data-testid="home-nearest-goal-priority-hint">{goalPriorityHint(priority)}</span>
           </p>
           <span className="flex shrink-0 items-center gap-2">
             <span className="g-goal-when g-num" data-testid="home-nearest-goal-when">{horizon.text}</span>

@@ -61,8 +61,6 @@ const PROFILE_OPTIONS = { warmupCooldownAsEasy: true } as const;
 const BACK_ORIGINS = [
   { to: '/', label: tk('Home') },
   { to: '/workouts', label: tk('Workouts') },
-  { to: '/calendar', label: tk('Calendar') },
-  { to: '/week', label: tk('My week') },
   { to: '/planning/athlete-view', label: GLOSSARY.athlete },
   { to: '/planning/assignments', label: GLOSSARY.calendar },
   COACH_TODAY_ORIGIN,
@@ -104,8 +102,7 @@ export function ScheduledWorkoutDetails() {
   const [linkError, setLinkError] = useState('');
   // Coach only: "Edit for this workout" opens the builder on this athlete's copy.
   const [editOpen, setEditOpen] = useState(false);
-  // The conversation starts folded on a phone (one tap away, with an unread badge on the row); it is open
-  // for a "new message" link. On desktop (lg) there is room, so it is always shown and the row is hidden.
+  // Unread messages in the (always open) conversation card, shown as a badge on its heading.
   const [threadUnread, setThreadUnread] = useState(0);
   const [editNotice, setEditNotice] = useState<{ message: string; warning: string } | null>(null);
   // A push link or a direct address carries no athlete name: the coach's roster gives it (the e-mail is the fallback).
@@ -417,11 +414,6 @@ export function ScheduledWorkoutDetails() {
               <h2 className="g-label m-0" id="workout-structure-title">
                 {t('Workout structure')}{stepCount > 0 ? ` · ${tn(stepCount, '{count} step', '{count} steps')}` : ''}
               </h2>
-              <span className="g-small g-muted">
-                {[distanceMeters && distanceMeters > 0 ? `${formatDistanceValue(distanceMeters / 1000)} ${t('km')}` : '', durationSeconds && durationSeconds > 0 ? `~${formatDuration(durationSeconds)}` : '']
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
             </div>
 
             {profileSegments.length > 0 ? (
@@ -481,10 +473,9 @@ export function ScheduledWorkoutDetails() {
                   <Link2 aria-hidden="true" className="h-4 w-4 text-g-accent" />
                   {formatMatchSource(workout.activityMatchSource)}
                 </p>
-                {compliance && (compliance.scorePercent != null || compliance.stepsTotal) ? (
+                {compliance?.stepsTotal ? (
                   <div className="grid grid-cols-2 gap-2.5">
-                    {compliance.scorePercent != null ? <StatTile size="sm" label={t('Compliance')} value={`${Math.round(compliance.scorePercent)}%`} /> : null}
-                    {compliance.stepsTotal ? <StatTile size="sm" label={t('Steps hit')} value={`${compliance.stepsHit ?? 0}/${compliance.stepsTotal}`} /> : null}
+                    <StatTile size="sm" label={t('Steps hit')} value={`${compliance.stepsHit ?? 0}/${compliance.stepsTotal}`} />
                   </div>
                 ) : null}
                 <div className="flex flex-wrap gap-2">
@@ -546,10 +537,12 @@ export function ScheduledWorkoutDetails() {
               <p className="g-small g-muted m-0">{t('No run is linked to this workout yet.')}</p>
             )}
             {linkError ? <p role="alert" className="m-0 t-small text-missed">{linkError}</p> : null}
-            <p className="g-small g-muted m-0 flex items-start gap-2">
-              <Watch aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{t('Run it from your Garmin watch when your coach has sent it there; the activity syncs back and links automatically.')}</span>
-            </p>
+            {!linkedActivityId ? (
+              <p className="g-small g-muted m-0 flex items-start gap-2">
+                <Watch aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{t('Run it from your Garmin watch when your coach has sent it there; the activity syncs back and links automatically.')}</span>
+              </p>
+            ) : null}
           </GlassCard>
         </div>
       </div>

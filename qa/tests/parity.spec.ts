@@ -246,9 +246,45 @@ const FIXED: { gap: string; who: string; path: string; phone?: Reach; desktop?: 
     // A long press starts selecting; the selection bar offers "select all shown" (the header ⋯ is gone).
     phone: { steps: [longPressTile('noa')], sees: (p) => p.getByTestId('athletes-select-all') },
   },
+  // One Library (2026-11-02): every saved workout row has the ⋯ menu with duplicate, move and delete, on both sides.
+  ...(['שכפול', 'העברה לתיקייה', 'מחיקה'] as const).map((name) => ({
+    gap: `L1 Library row menu: ${name}`, who: 'coach', path: '/planning/templates',
+    phone: { steps: [tap('[data-testid="lr-row-menu"]')], sees: (p: Page) => p.getByRole('menuitem', { name }) },
+    desktop: { steps: [tap('[data-testid="lr-row-menu"]')], sees: (p: Page) => p.getByRole('menuitem', { name }) },
+  })),
   {
-    gap: 'P23 health declarations refresh', who: 'coach', path: '/planning/health-declarations',
+    // Picking every free athlete of the focused day offers "the whole group" in the pick bar, as the computer's selection bar does.
+    gap: 'P2 the whole group in the selection bar', who: 'coach', path: '/planning/assignments',
+    phone: { steps: [tap('[data-testid="mboard-day"].is-focused')], sees: (p) => p.getByTestId('day-pick-group') },
+  },
+  {
+    // The workout card (phone and computer share it) moves a workout from a day picker; the sheet that shows the
+    // load warnings (move-load-warning, the drag tooltip's text) opens from it.
+    gap: 'P4 move sheet of the workout card', who: 'coach', path: '/planning/assignments',
+    phone: { steps: [tap('[data-testid="mboard-cell"]'), tap('[data-testid="board-workout-card-move"]')], sees: (p) => p.getByTestId('board-workout-move') },
+  },
+  {
+    gap: 'P23 health declarations refresh', who: 'coach', path: '/planning/athletes?tab=health',
     phone: { sees: (p) => p.getByRole('button', { name: 'רענון' }) }, desktop: { sees: (p) => p.getByRole('button', { name: 'רענון' }) },
+  },
+  {
+    // 2026-11-02: the history list groups by month on the computer table as the phone does, and the phone row carries duration and HR.
+    gap: 'P7 month rows in the history table', who: 'noa', path: '/workouts?view=list',
+    desktop: { sees: (p) => p.getByTestId('workouts-table-month') },
+    phone: { sees: (p) => p.getByTestId('workouts-months') },
+  },
+  {
+    gap: 'P8 history sort chip on the phone', who: 'noa', path: '/workouts?view=list',
+    phone: { steps: [tap('[data-testid="workouts-sort"]')], sees: (p) => p.getByRole('menuitemradio', { name: 'משך' }) },
+    desktop: { sees: (p) => p.getByRole('button', { name: /משך/ }) },
+  },
+  {
+    gap: 'health declarations tab in Athletes', who: 'coach', path: '/planning/athletes?tab=health',
+    phone: { sees: (p) => p.getByTestId('health-declarations-screen') }, desktop: { sees: (p) => p.getByTestId('health-declarations-screen') },
+  },
+  {
+    gap: 'old health declarations route redirects to the tab', who: 'coach', path: '/planning/health-declarations',
+    phone: { sees: (p) => p.getByTestId('health-declarations-screen') }, desktop: { sees: (p) => p.getByTestId('health-declarations-screen') },
   },
 ];
 

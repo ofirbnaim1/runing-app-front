@@ -588,7 +588,6 @@ export function ProfileEditor({ profile: initialProfile, scope, onSaved, onProfi
           showHeartRateTrainingFields={heartRateTraining}
           showImageSection={false}
           showDisplayNamePreview={false}
-          surface="glass"
           emailNote={athleteMode ? t('This email must be the same email connected to Garmin.') : undefined}
           basePaceNote={athleteMode ? `${t('The pace you can hold for about 60 minutes at a controlled effort.')} ${t('Use mm:ss per km, for example 05:30.')}` : undefined}
           personalBestsNote={t('A personal best with its date is the input. Your threshold pace and training paces are worked out from it.')}

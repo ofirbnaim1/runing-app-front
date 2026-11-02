@@ -1,6 +1,7 @@
 import type { WorkoutDetailsDto, WorkoutStepGroupDto } from '../../api/contracts.ts';
 import { t } from '../../i18n/i18n.ts';
 import { blockDirection, buildStepBlocks, type StepBlock } from '../../utils/plannedVsActualSummary.ts';
+import { floatName } from '../workouts/review/segment-ladder-filters.ts';
 import { indexComplianceSteps } from '../../utils/workoutCompliance.ts';
 
 // The fit lens on a workout already run: the actual pace of every step from the laps, coloured against its
@@ -15,7 +16,7 @@ function meaningful(group: WorkoutStepGroupDto): boolean {
 function label(block: StepBlock): string {
   if (block.kind === 'warmup') return t('Warm-up');
   if (block.kind === 'cooldown') return t('Cool-down');
-  if (block.kind === 'recovery') return block.floatFeel ? t(block.floatFeel) : t('Rest');
+  if (block.kind === 'recovery') return block.floatFeel ? floatName(block.floatFeel) : t('Rest');
   return block.repNumber != null ? t('Rep {n}', { n: block.repNumber }) : t('Run');
 }
 

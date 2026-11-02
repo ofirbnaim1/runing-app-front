@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { Calculator, ChevronRight, HeartPulse, Shield } from 'lucide-react';
+import { Calculator, ChevronRight, HeartPulse, Shield, Target } from 'lucide-react';
 import { fetchHealthDeclarationStatuses } from '../api/health-declaration';
 import { BottomSheet, CardHeaderAction, GlassCard, GlassErrorState, GlassLoadingState, PageHeader, ToneBadge } from '../components/glass';
 import { GoalsTimelineCard } from '../components/goals/GoalsTimelineCard';
@@ -32,8 +32,9 @@ type TrainingState = { status: 'loading' } | { status: 'ready'; data: AthleteTra
 
 /**
  * "אני": the profile and the settings in one screen. Identity, goals, the runner section (personal bests are the
- * input; the threshold pace and training paces are the result), then folded rows for heart-rate zones, Garmin,
- * notifications, app, account and the guide. Editing happens in sheets, one concern at a time.
+ * input; the threshold pace and training paces are the result), then the side column: heart-rate zones,
+ * notifications, saved accounts and the account card (Garmin, language, health declaration, sign out) for an
+ * athlete; the club, notifications and coach settings for a coach. Editing happens in sheets, one concern at a time.
  */
 export function Me() {
   const navigate = useNavigate();
@@ -178,6 +179,11 @@ export function Me() {
             <Link to="/planning/race-calculator" state={withBackNavigation({}, { to: '/me', label: t('You') })} className={`${coachRowClass} text-g-text hover:text-g-accent`} data-testid="me-race-calculator-row">
               <Calculator className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
               <span className="min-w-0 flex-1">{t('Race calculator')}</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
+            </Link>
+            <Link to="/planning/race-forecasts" state={withBackNavigation({}, { to: '/me', label: t('You') })} className={`${coachRowClass} text-g-text hover:text-g-accent`} data-testid="me-race-forecasts-row">
+              <Target className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+              <span className="min-w-0 flex-1">{t('Forecast accuracy')}</span>
               <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
             </Link>
             <Link to={COACH_HEALTH_DECLARATIONS_PATH} state={withBackNavigation({}, { to: '/me', label: t('You') })} className={`${coachRowClass} text-g-text hover:text-g-accent`} data-testid="me-health-declarations-row">
