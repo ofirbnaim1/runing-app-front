@@ -78,6 +78,6 @@ export function groupHistoryByWeek<T extends HistoryRowLike>(rows: ReadonlyArray
 
 /** "25.10–31.10" */
 export function formatWeekRange(weekStart: string, weekEnd: string): string {
-  const short = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
+  const short = (iso: string) => `${Number(iso.slice(8, 10))}.${Number(iso.slice(5, 7))}`;
   return `${short(weekStart)}–${short(weekEnd)}`;
 }

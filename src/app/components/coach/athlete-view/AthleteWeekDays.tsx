@@ -58,7 +58,7 @@ function RowMenu({ row, todayIso, onUnlink, onLink }: { row: WeekWorkoutRow; tod
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className="g-icon-btn shrink-0" aria-label={t('Workout actions')} title={t('Workout actions')}>
+        <button type="button" className="g-icon-btn shrink-0 !h-7 !w-7 !min-h-0 !min-w-0" aria-label={t('Workout actions')} title={t('Workout actions')}>
           <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
@@ -104,7 +104,7 @@ function WorkoutLine({ row, todayIso, meta, showDay, props, stacked = false }: {
           <span className="g-num" dir="ltr">{kmLine(row)}</span>
         </span>
       </button>
-      <span className={stacked ? 'flex shrink-0 items-center justify-between gap-1' : 'flex shrink-0 flex-col items-end justify-center gap-1'}>
+      <span className={stacked ? 'flex shrink-0 items-center justify-between gap-1' : 'flex shrink-0 items-center justify-end gap-1'}>
         {tag ? <span className={`g-badge ${tag.className}`}>{tag.label}</span> : null}
         <RowMenu row={row} todayIso={todayIso} onUnlink={props.onUnlink} onLink={props.onLink} />
       </span>
@@ -159,7 +159,7 @@ export function AthleteWeekDays(props: Props) {
           return (
             <li
               key={day.date}
-              className={`flex min-w-0 flex-col gap-2 rounded-g-md p-2 ${day.rows.length === 0 ? 'border border-dashed border-[var(--g-hair-strong,var(--g-hair))]' : 'g-tile'} ${isToday ? 'ring-1 ring-[var(--g-accent,var(--g-hair-strong))]' : ''}`}
+              className={`group flex min-w-0 flex-col gap-2 rounded-g-md p-2 ${day.rows.length === 0 ? 'border border-dashed border-[var(--g-hair-strong,var(--g-hair))]' : 'g-tile'} ${isToday ? 'ring-1 ring-[var(--g-accent,var(--g-hair-strong))]' : ''}`}
               data-today={isToday ? 'true' : undefined}
             >
               <span className={`g-small g-num font-semibold ${isToday ? 'text-g-text' : 'g-sub'}`}>{formatShortDay(day.date)}</span>
@@ -169,7 +169,7 @@ export function AthleteWeekDays(props: Props) {
               ))}
               <Link
                 to={props.addHref(day.date)}
-                className="g-small g-muted mt-auto flex items-center justify-center gap-1 no-underline"
+                className={`g-small g-muted mt-auto flex items-center justify-center gap-1 no-underline ${day.rows.length === 0 ? '' : 'opacity-0 transition-opacity group-hover:opacity-100 hover:opacity-100 focus-visible:opacity-100'}`}
                 aria-label={t('Schedule a workout on {day}', { day: formatShortDay(day.date) })}
                 title={t('Schedule a workout on {day}', { day: formatShortDay(day.date) })}
               >

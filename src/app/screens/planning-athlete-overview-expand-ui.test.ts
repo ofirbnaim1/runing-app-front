@@ -55,6 +55,6 @@ test('source and workout-name filters compose without changing Run pace renderin
 });
 
 test('source controls remain bounded and stack before the small-screen breakpoint', () => {
-  assert.match(source, /grid min-w-0 gap-3/);
+  assert.match(source, /relative min-w-0 lg:max-w-sm/);
   assert.match(source, /id="athlete-workout-search"/);
 });

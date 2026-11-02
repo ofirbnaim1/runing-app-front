@@ -901,7 +901,9 @@ export function PlanningAthleteView() {
   // "Schedule workout": the one assign flow with this athlete chosen; its close (or the end) comes back to this page.
   const hereBack = `${location.pathname}${location.search}`;
   const assignWorkoutPath = buildAssignWorkoutPath(isAthleteMode ? selectedAthleteId : '', null, null, hereBack);
-  const visibleHistoryRows = filteredOverviewRows.slice(0, historyVisible);
+  // The current week lives in the week card above: this list is the weeks before it.
+  const pastOverviewRows = filteredOverviewRows.filter((row) => row.date.slice(0, 10) < currentWeekStart);
+  const visibleHistoryRows = pastOverviewRows.slice(0, historyVisible);
 
   const backLink = (
     <PageBackNavigation
@@ -1058,44 +1060,18 @@ export function PlanningAthleteView() {
 
         <HistoryFilterChips value={workoutSource} onChange={setWorkoutSource} />
 
-        <CollapsibleCard cardId="athlete-history-filters" title={t('Filter workouts')} className="relative overflow-visible">
-          <div className="flex min-w-0 flex-col gap-3">
-            <div className="grid min-w-0 gap-3">
-              <div className="g-field min-w-0">
-                <label htmlFor="athlete-workout-search">{t('Search by workout name')}</label>
-                <div className="relative min-w-0">
-                  <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-g-muted" aria-hidden="true" />
-                  <input
-                    id="athlete-workout-search"
-                    type="search"
-                    value={searchQuery}
-                    onChange={(event) => setSearchQuery(event.target.value)}
-                    placeholder={t('Search by workout name...')}
-                    className="ps-10"
-                  />
-                </div>
-              </div>
-            </div>
-            <DateRangeFields
-              startDate={filters.dateFrom}
-              endDate={filters.dateTo}
-              onStartDateChange={(value) => setFilter('dateFrom', value)}
-              onEndDateChange={(value) => setFilter('dateTo', value)}
-              startLabel={t('Date from')}
-              endLabel={t('Date to')}
-              className="w-full min-w-0 max-w-full"
-            />
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className="g-btn g-btn-sm" onClick={() => void loadWorkouts()}>
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                {t('Refresh')}
-              </button>
-              <button type="button" className="g-btn g-btn-sm" onClick={resetFilters}>
-                {t('Reset filters')}
-              </button>
-            </div>
-          </div>
-        </CollapsibleCard>
+        <div className="relative min-w-0 lg:max-w-sm">
+          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-g-muted" aria-hidden="true" />
+          <input
+            id="athlete-workout-search"
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder={t('Search by workout name...')}
+            aria-label={t('Search by workout name')}
+            className="ps-10"
+          />
+        </div>
 
         {loadingTargets || loadingWorkouts ? (
           <GlassLoadingState />
@@ -1149,7 +1125,7 @@ export function PlanningAthleteView() {
                 );
               }}
             />
-            {visibleHistoryRows.length < filteredOverviewRows.length ? (
+            {visibleHistoryRows.length < pastOverviewRows.length ? (
               <button type="button" className="g-btn w-fit self-center" onClick={() => setHistoryVisible((count) => count + HISTORY_STEP)}>{t('Show more')}</button>
             ) : null}
           </>
@@ -1272,9 +1248,11 @@ export function PlanningAthleteView() {
 
   return (
     <div className="g-page-stack flex w-full min-w-0 flex-col overflow-x-hidden px-4 pb-24 pt-safe lg:px-0 lg:pb-4 lg:pt-0">
-      <ShellTopbarActions>
-        <Link className="g-btn g-btn-accent g-btn-sm" to={assignWorkoutPath}>{t('Schedule workout')}</Link>
-      </ShellTopbarActions>
+      {isAthleteMode && selectedAthlete ? null : (
+        <ShellTopbarActions>
+          <Link className="g-btn g-btn-accent g-btn-sm" to={assignWorkoutPath}>{t('Schedule workout')}</Link>
+        </ShellTopbarActions>
+      )}
 
       {isAthleteMode && selectedAthlete ? (
         <AthleteHeader
