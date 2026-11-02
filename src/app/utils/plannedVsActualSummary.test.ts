@@ -222,3 +222,25 @@ test('a float recovery (1m@medium) carries its feel, a plain recovery none (Aviv
   assert.equal(float.floatFeel, 'Medium');
   assert.equal(rest.floatFeel, null);
 });
+
+test('a recovery that stands still is a rest, any other a recovery; work has neither (segments filter, 2026-11-02)', () => {
+  const [run, recover, rest] = buildStepBlocks([
+    group(0, 'active'),
+    group(1, 'recovery'),
+    group(2, 'rest'),
+  ], new Map());
+  assert.equal(run.restKind, null);
+  assert.equal(recover.restKind, 'recover');
+  assert.equal(rest.restKind, 'rest');
+});
+
+test('a recovery run to a pace is a float named by its pace; an easy jog stays a recovery (2026-11-02)', () => {
+  const [anchored, typed, jog] = buildStepBlocks([
+    group(0, 'recovery', { plannedNotes: 'vdot_marathon' }),
+    group(1, 'recovery', { plannedNotes: '4:30' }),
+    group(2, 'recovery', { plannedNotes: 'easy' }),
+  ], new Map());
+  assert.equal(anchored.floatFeel, 'M');
+  assert.equal(typed.floatFeel, '4:30');
+  assert.equal(jog.floatFeel, null);
+});
