@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { buildRail, filedPlace, narrowRail, orderGroupRows, repChoices, searchRail } from './library-rail-model.ts';
 import { catalogCell } from './workout-catalog.ts';
@@ -44,7 +45,7 @@ test('a group is ordered easiest first: level, then fewer reps, the shorter rep 
   assert.deepEqual(order, ['beg', 'int-5x400-short', 'int-5x400-long', 'int-5x800', 'int-6x400', 'adv', 'none']);
 });
 
-test('progressions are ordered by their steps, then the main part: PROG·12K[5] after the 3-step 12K (owner 2026-11-02)', () => {
+test('progressions are ordered by their main part alone, steps do not count (owner 2026-11-02)', () => {
   const run = (km: number, pace: string) => ({ stepType: 'run', durationKind: 'distance', durationValue: km, durationUnit: 'km', plannedNotes: pace });
   const ends = (main: object[]) => [
     { stepType: 'warmup', durationValue: 20, durationUnit: 'minutes', plannedNotes: 'vdot_easy' },
@@ -57,15 +58,26 @@ test('progressions are ordered by their steps, then the main part: PROG·12K[5] 
   ];
   const template = (templateId: string, main: object[]) => ({ templateId, name: templateId, code: templateId, workoutType: 'progression', steps: ends(main), folderId: '' });
   const five = template('PROG·12K[5]', [run(8, 'vdot_threshold+15s'), run(1, 'vdot_threshold+10s'), run(1, 'vdot_threshold+5s'), run(1, 'vdot_threshold'), run(1, 'vdot_threshold-5s')]);
-  const threeLong = template('PROG·4K@E›4K@M›4K@T', [run(4, 'vdot_easy'), run(4, 'vdot_marathon'), run(4, 'vdot_threshold')]);
-  // 2 km steps at the same pace in a row are one step: 4K@E›6K@M›4K@T has 3.
-  const threeLonger = template('PROG·4K@E›6K@M›4K@T', [run(2, 'vdot_easy'), run(2, 'vdot_easy'), run(2, 'vdot_marathon'), run(2, 'vdot_marathon'), run(2, 'vdot_marathon'), run(2, 'vdot_threshold'), run(2, 'vdot_threshold')]);
-  const two = template('PROG·4K@M›4K@T', [run(4, 'vdot_marathon'), run(4, 'vdot_threshold')]);
-  const rows = buildRail([five, threeLonger, threeLong, two] as never).find((one) => one.type === 'progression')!
+  const twelve = template('PROG·4K@E›4K@M›4K@T', [run(4, 'vdot_easy'), run(4, 'vdot_marathon'), run(4, 'vdot_threshold')]);
+  const fourteen = template('PROG·4K@E›6K@M›4K@T', [run(4, 'vdot_easy'), run(6, 'vdot_marathon'), run(4, 'vdot_threshold')]);
+  const eight = template('PROG·4K@M›4K@T', [run(4, 'vdot_marathon'), run(4, 'vdot_threshold')]);
+  // A repeated progression: 2 × 6 km = 12 km of main part, it sits with the other 12 km ones, not after them all.
+  const repeated = template('PROG·2×(2K@M+2K@HM+2K@T+3m)', [{ stepType: 'repeat', durationUnit: 'repeat', repeatCount: 2, children: [
+    run(2, 'vdot_marathon'), run(2, 'vdot_half_marathon'), run(2, 'vdot_threshold'), { stepType: 'recover', durationKind: 'time', durationValue: 3, durationUnit: 'minutes', plannedNotes: '' },
+  ] }]);
+  const rows = buildRail([fourteen, five, repeated, twelve, eight] as never).find((one) => one.type === 'progression')!
     .groups.flatMap((group) => group.saved);
-  assert.deepEqual(Object.fromEntries(rows.map((row) => [row.template.templateId, row.cls.stages])),
-    { 'PROG·4K@M›4K@T': 2, 'PROG·4K@E›4K@M›4K@T': 3, 'PROG·4K@E›6K@M›4K@T': 3, 'PROG·12K[5]': 5 });
-  // Same level and the same total for all: steps first, then the main part, never the order they were saved in.
-  const order = orderGroupRows(rows, () => 'intermediate', () => 18.6).map((row) => row.template.templateId);
-  assert.deepEqual(order, ['PROG·4K@M›4K@T', 'PROG·4K@E›4K@M›4K@T', 'PROG·4K@E›6K@M›4K@T', 'PROG·12K[5]']);
+  const total: Record<string, number> = { 'PROG·4K@M›4K@T': 16, 'PROG·12K[5]': 18.6, 'PROG·4K@E›4K@M›4K@T': 18.7, 'PROG·2×(2K@M+2K@HM+2K@T+3m)': 19.7, 'PROG·4K@E›6K@M›4K@T': 20.6 };
+  const order = orderGroupRows(rows, () => 'intermediate', (row) => total[row.template.templateId]).map((row) => row.template.templateId);
+  assert.deepEqual(order, ['PROG·4K@M›4K@T', 'PROG·12K[5]', 'PROG·4K@E›4K@M›4K@T', 'PROG·2×(2K@M+2K@HM+2K@T+3m)', 'PROG·4K@E›6K@M›4K@T']);
+});
+
+test('the rail counts every workout a type shows: saved and the catalog shapes not saved yet (owner 2026-11-02)', () => {
+  const intervals = buildRail([saved] as never).find((one) => one.type === 'intervals')!;
+  const shown = intervals.groups.reduce((sum, group) => sum + group.saved.length + group.bases.length, 0);
+  assert.equal(intervals.savedCount, 1);
+  assert.equal(intervals.totalCount, shown);
+  assert.ok(intervals.totalCount > 1);
+  const browser = readFileSync(new URL('./LibraryRailBrowser.tsx', import.meta.url), 'utf8');
+  assert.match(browser, /g-rl-type-count g-num">\{one\.totalCount\}/);
 });

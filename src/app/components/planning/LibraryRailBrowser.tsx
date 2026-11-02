@@ -168,7 +168,7 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
         >
           <TypeIcon type={one.type} />
           <span className="g-rl-type-name">{one.label}</span>
-          {one.savedCount ? <span className="g-rl-type-count g-num">{one.savedCount}</span> : null}
+          {one.totalCount ? <span className="g-rl-type-count g-num">{one.totalCount}</span> : null}
         </button>
       ))}
     </nav>
