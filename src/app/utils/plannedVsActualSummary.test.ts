@@ -222,3 +222,14 @@ test('a float recovery (1m@medium) carries its feel, a plain recovery none (Aviv
   assert.equal(float.floatFeel, 'Medium');
   assert.equal(rest.floatFeel, null);
 });
+
+test('a recovery that stands still is a rest, any other a recovery; work has neither (segments filter, 2026-11-02)', () => {
+  const [run, recover, rest] = buildStepBlocks([
+    group(0, 'active'),
+    group(1, 'recovery'),
+    group(2, 'rest'),
+  ], new Map());
+  assert.equal(run.restKind, null);
+  assert.equal(recover.restKind, 'recover');
+  assert.equal(rest.restKind, 'rest');
+});

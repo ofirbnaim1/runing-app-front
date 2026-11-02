@@ -54,3 +54,42 @@ test('the run page segments ladder calls a float by its feel, never a rest', asy
   }
   await page.screenshot({ path: `test-results/float-ladder-${test.info().project.name}.png`, fullPage: true });
 });
+
+// 2026-11-02: the segments card filters by step type like Garmin and opens every row at once. "בינוני" lists only the
+// floats, "ריצה" only the segments (no float opens under them), "פתיחת הכול" opens and closes every chevron.
+test('the segments card filters by step type and opens every row at once', async ({ page }) => {
+  await page.route(new RegExp(`/api/workouts/${RUN_WITH_PLAN}(\\?|$)`), async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    (body.plannedVsActual?.groups ?? []).forEach((group: { intensity: string; plannedNotes: string }, index: number) => {
+      if (index % 2 === 1) Object.assign(group, { intensity: 'Recovery', plannedNotes: 'medium' });
+    });
+    await route.fulfill({ response, json: body });
+  });
+  await page.goto(`/workout/${RUN_WITH_PLAN}`);
+  const chips = page.getByTestId('review-segments-type-filter');
+  await expect(chips).toBeVisible();
+  const chevrons = page.locator('[data-testid^="review-segment-"] .g-ladder-chev[aria-expanded]');
+  const rests = page.locator('[data-testid$="-rest"]');
+
+  const openAll = page.getByTestId('review-segments-open-all');
+  await openAll.click();
+  for (const chevron of await chevrons.all()) await expect(chevron).toHaveAttribute('aria-expanded', 'true');
+  await expect(rests.first()).toBeVisible();
+  await openAll.click();
+  for (const chevron of await chevrons.all()) await expect(chevron).toHaveAttribute('aria-expanded', 'false');
+
+  await chips.getByRole('button', { name: /בינוני/ }).click();
+  await expect(rests.first()).toBeVisible();
+  const rows = page.locator('[data-testid^="review-segment-"]');
+  for (const row of await rows.all()) {
+    await expect(row).toHaveAttribute('data-testid', /-rest$/);
+    await expect(row).toContainText('בינוני');
+  }
+
+  await chips.getByRole('button', { name: /^ריצה/ }).click();
+  await expect(chevrons.first()).toBeAttached();
+  for (const chevron of await chevrons.all()) if ((await chevron.getAttribute('aria-expanded')) === 'false') await chevron.click();
+  await expect(rests).toHaveCount(0);
+  await page.screenshot({ path: `test-results/segments-filter-${test.info().project.name}.png`, fullPage: true });
+});

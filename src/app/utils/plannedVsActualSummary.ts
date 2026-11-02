@@ -26,6 +26,7 @@ import {
 import { labelEvery } from './planOverlay.ts';
 import { buildRepeatContextMap } from './workoutRepeatContext.ts';
 import { floatFeelOf } from '../components/planning/structure-motif.ts';
+import { paceLabelOf } from '../components/planning/workout-code.ts';
 
 export type StepBlockKind = 'work' | 'recovery' | 'warmup' | 'cooldown';
 export type StepBlockStatus = 'in_range' | 'slight' | 'big' | 'none' | 'not_run';
@@ -71,6 +72,10 @@ export type StepBlock = {
   laps?: WorkoutLapDto[];
   /** A recovery run at a feel above easy (a float, 1m@medium): "Medium" / "Fast"; it is running, never a rest. */
   floatFeel?: string | null;
+  /** A recovery's Garmin type: 'rest' when the plan stands still, 'recover' when it keeps moving; null for other kinds. */
+  restKind?: 'recover' | 'rest' | null;
+  /** What a work step is run at, as a code writes it after `@`: "T", "T-5s", "fast", "3:50"; null when unknown. */
+  targetLabel?: string | null;
 };
 
 export type StepDirection = 'fast' | 'slow';
@@ -243,6 +248,8 @@ export function buildStepBlocks(
       kind,
       repNumber: kind === 'work' ? repNumber : null,
       floatFeel: kind === 'recovery' ? floatFeelOf({ stepType: 'recover', plannedNotes: group.plannedNotes }) : null,
+      restKind: kind === 'recovery' ? (normalizeWorkoutStepType(group.intensity) === 'Rest' ? 'rest' : 'recover') : null,
+      targetLabel: kind === 'work' ? paceLabelOf(group.plannedNotes) : null,
       status,
       splitLabel: formatWorkoutSplit(group),
       plannedDistanceKm: positive(group.plannedDistanceKm),

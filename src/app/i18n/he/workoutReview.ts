@@ -153,4 +153,7 @@ export const workoutReviewHe: Dictionary = {
   'Target {value}': 'יעד {value}',
   'Target HR {value}': 'יעד דופק {value}',
   'range {value}': 'טווח {value}',
+  'Open all': 'פתיחת הכול',
+  'Close all': 'סגירת הכול',
+  'Show segments': 'הצגת מקטעים',
 };
