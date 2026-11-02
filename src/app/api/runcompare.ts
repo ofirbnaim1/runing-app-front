@@ -20,17 +20,12 @@ import type {
   ProfileImageUploadUrlResponseDto,
   GarminAuthorizationStartResponseDto,
   GarminConnectionStatusDto,
-  GarminHistoryNotice,
   HomeDashboardDto,
-  MyGoalDto,
   OwnerClubDetailDto,
   OwnerClubListItemDto,
   SessionBootstrapDto,
-  UpdateMyGoalRequestDto,
   UpdateMyProfileRequestDto,
   AthleteWorkoutListResponseDto,
-  WeeklyComparisonPeriodRequestDto,
-  WeeklyComparisonResponseDto,
   WorkoutComparisonResponseDto,
   WorkoutDetailsDto,
   WorkoutStreamDto,
@@ -41,12 +36,11 @@ import type {
   AthleteWorkoutsQuery,
   AthleteTrainingProfileDto,
   LinkPlannedWorkoutActivityRequestDto,
-  TrainingLoadResponseDto,
   FitnessResponseDto,
   AthleteFeedbackDto,
   SaveAthleteFeedbackRequestDto,
 } from './contracts';
-import type { AssignedWorkout, AthleteWeeklySummaryResponse } from './planning-contracts';
+import type { AssignedWorkout } from './planning-contracts';
 
 export async function fetchHomeDashboard(athleteEmail: string, range: DashboardRange) {
   const response = await cachedGet<HomeDashboardDto>('/api/dashboard/home', {
@@ -93,11 +87,6 @@ export async function fetchSimilarWorkouts(athleteEmail: string, activityId: str
   return response.data;
 }
 
-// B11: the signed-in athlete's week (zoneMinutes feeds the Weekly Zones chip).
-export async function fetchMyWeeklySummary(weekStart?: string) {
-  const response = await cachedGet<AthleteWeeklySummaryResponse>('/api/athlete/weekly-summary', weekStart ? { params: { weekStart } } : undefined);
-  return response.data;
-}
 
 export async function fetchWorkoutDetails(athleteEmail: string, activityId: string) {
   const response = await cachedGet<WorkoutDetailsDto>(`/api/workouts/${activityId}`, {
@@ -125,14 +114,6 @@ export async function compareWorkouts(athleteEmail: string, activityIds: string[
   return response.data;
 }
 
-export async function compareWeekly(athleteEmail: string, periods: WeeklyComparisonPeriodRequestDto[]) {
-  const response = await apiClient.post<WeeklyComparisonResponseDto>('/api/comparisons/weekly', {
-    athleteEmail,
-    periods,
-  });
-
-  return response.data;
-}
 
 export async function fetchGarminConnectionStatus(athleteEmail: string) {
   const response = await apiClient.get<GarminConnectionStatusDto>('/api/garmin/connection-status', {
@@ -184,15 +165,7 @@ export async function updateMyProfile(payload: Partial<UpdateMyProfileRequestDto
   return response.data;
 }
 
-export async function fetchMyGoal() {
-  const response = await apiClient.get<MyGoalDto>('/api/profile/me/goal');
-  return response.data;
-}
 
-export async function updateMyGoal(payload: UpdateMyGoalRequestDto) {
-  const response = await apiClient.put<MyGoalDto>('/api/profile/me/goal', payload);
-  return response.data;
-}
 
 export async function createMyProfileImageUploadUrl(payload: CreateProfileImageUploadUrlRequestDto) {
   const response = await apiClient.post<ProfileImageUploadUrlResponseDto>('/api/profile/image/upload-url', payload);
@@ -274,10 +247,6 @@ export async function disconnectGarmin(athleteEmail: string) {
   });
 }
 
-/** Permanent, server-side: the athlete does not want this Home notice again. */
-export async function dismissGarminHistoryNotice(notice: GarminHistoryNotice) {
-  await apiClient.post('/api/garmin/history-notice/dismiss', { notice });
-}
 
 /** The last onboarding step: the latest result, or how the coach should set the paces without one. */
 export async function completeOnboarding(request: CompleteOnboardingRequestDto) {
@@ -313,14 +282,6 @@ export async function unlinkMyPlannedWorkoutActivity(assignedWorkoutId: string) 
   return response.data;
 }
 
-// D5: weekly TRIMP load; `weeks` = full weeks before the current one (1–26, default 8 on the server).
-export async function fetchMyTrainingLoad(weeks?: number) {
-  const response = await apiClient.get<TrainingLoadResponseDto>(
-    '/api/athlete/training-load',
-    weeks ? { params: { weeks } } : undefined,
-  );
-  return response.data;
-}
 
 // D5: HR zones, VDOT and pace table for the signed-in athlete.
 export async function fetchMyTrainingProfile() {

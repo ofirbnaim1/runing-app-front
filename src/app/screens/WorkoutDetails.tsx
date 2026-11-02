@@ -182,7 +182,7 @@ export function WorkoutDetails() {
     if (routeState?.focusFeedback || location.hash === `#${FEEDBACK_CARD_ID}`) document.getElementById(FEEDBACK_CARD_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [location.hash, routeState?.focusFeedback, workout?.activityId]);
 
-  const backNavigation = <PageBackNavigation fallback={backFallback} allowedOrigins={[COACH_TODAY_ORIGIN, { to: '/', label: t('Home') }, { to: '/workouts', label: t('Workouts') }, { to: '/calendar', label: t('Calendar') }, { to: '/week', label: t('My week') }, { to: '/planning/athlete-view', label: t('Athlete') }, { to: '/planning/assignments', label: t('Calendar') }]} className="self-start" />;
+  const backNavigation = <PageBackNavigation fallback={backFallback} allowedOrigins={[COACH_TODAY_ORIGIN, { to: '/', label: t('Home') }, { to: '/workouts', label: t('Workouts') }, { to: '/planning/athlete-view', label: t('Athlete') }, { to: '/planning/assignments', label: t('Calendar') }]} className="self-start" />;
 
   if (!athleteEmail) return <div className="app-screen flex flex-col gap-4 px-4 pt-safe lg:px-0 lg:pt-0">{backNavigation}<GlassEmptyState title={t('Missing athlete context.')} className="mx-auto w-full max-w-md" /></div>;
   if (loading) return <GlassLoadingState label={t('Loading workout...')} />;

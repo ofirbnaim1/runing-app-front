@@ -46,7 +46,7 @@ test('You is one screen: identity, goals timeline, the runner section, then fold
   const sections = read('src/app/components/me/MeSections.tsx');
   assert.ok(!sections.includes('export function MeAppCard'));
   const account = sections.slice(sections.indexOf('export function MeAccountCard'));
-  for (const part of ['<GarminSettingsCard />', '<MeLanguageRow />', "t('Units')", 'data-testid="me-health-declaration-row"']) assert.ok(account.includes(part), part);
+  for (const part of ['<GarminSettingsCard />', '<MeLanguageRow />', 'data-testid="me-health-declaration-row"']) assert.ok(account.includes(part), part);
   // Every edit-type action is the shared corner link; on identity and goals it sits at the end of the card's last line.
   // Goals: "Edit" opens the list of goals; each one opens its edit sheet, and adding stays at the end.
   assert.match(me, /<CardHeaderAction onClick=\{\(\) => setGoalsManageOpen\(true\)\} data-testid="me-edit-goals">\{t\('Edit'\)\}/);

@@ -7,12 +7,6 @@ const read = (relativePath: string) => readFileSync(resolve(process.cwd(), relat
 
 // VDOT is a coach concept. The athlete Profile shows training paces only.
 
-test('the athlete training section never reads or prints VDOT', () => {
-  const section = read('src/app/components/profile/TrainingProfileSection.tsx');
-  assert.doesNotMatch(section, /vdot/i);
-  assert.match(section, /mapPaceTableForDisplay/);
-});
-
 test('the athlete You screen has no VDOT, shows goals as a timeline and keeps max HR editable', () => {
   for (const file of ['src/app/screens/Me.tsx', 'src/app/components/me/MeSections.tsx', 'src/app/components/me/ProfileEditor.tsx', 'src/app/utils/me.ts']) {
     assert.doesNotMatch(read(file), /vdot/i, file);

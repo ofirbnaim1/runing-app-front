@@ -18,11 +18,11 @@ test('athlete workout entry points retain Workouts and Calendar origins', () => 
   assert.match(calendar, /to: '\/workouts', label: t\('Workouts'\)/);
 });
 
-test('workout details use a Workouts direct-entry fallback and allow Calendar origin', () => {
+test('workout details use a Workouts direct-entry fallback and no longer list the legacy Calendar origin', () => {
   const details = read('src/app/screens/WorkoutDetails.tsx');
 
   assert.match(details, /isAthlete[\s\S]*?to: '\/workouts', label: t\('Workouts'\)/);
-  assert.match(details, /allowedOrigins=[\s\S]*?to: '\/calendar', label: t\('Calendar'\)/);
+  assert.doesNotMatch(details, /to: '\/calendar'/);
 });
 
 test('coach detail origins retain the selected athlete and overview restores it', () => {

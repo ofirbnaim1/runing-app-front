@@ -119,7 +119,7 @@ export function PushNotificationsCardView({
         <ol className="m-0 flex list-decimal flex-col gap-1 ps-9 text-sm text-g-text">
           <li>{t('Open this page in Safari.')}</li>
           <li>{t('Tap Share, then Add to Home Screen.')}</li>
-          <li>{t('Open the app from your Home Screen and return to Settings.')}</li>
+          <li>{t('Open the app from your Home Screen and return to the You screen.')}</li>
         </ol>
       ) : null}
 

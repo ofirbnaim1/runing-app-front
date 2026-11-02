@@ -43,7 +43,6 @@ test('the coach hub loads the dashboard and the pending proposals, and no longer
   assert.match(hub, /fetchCoachMetricProposals\(\{ status: 'pending' \}\)/);
   assert.doesNotMatch(hub, /getPlanningAthletes|getPlanningGroups|getWorkoutTemplates|listCoachAssignments|getCoachPlanningSummary/);
   const coach = read('src/app/api/coach.ts');
-  assert.match(coach, /cachedGet<CoachPlanningSummaryResponse>\('\/api\/coach\/planning-summary'\)/);
   assert.match(coach, /`\/api\/coach\/athletes\/\$\{encodeURIComponent\(athleteId\)\}\/fitness`/);
   assert.match(read('src/app/api/runcompare.ts'), /cachedGet<FitnessResponseDto>\('\/api\/athlete\/fitness'/);
 });

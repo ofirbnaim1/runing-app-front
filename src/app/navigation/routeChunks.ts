@@ -20,7 +20,6 @@ export const screenChunks = {
   healthDeclaration: () => import('../screens/HealthDeclaration'),
   onboarding: () => import('../screens/Onboarding'),
   // Coach
-  coach: () => import('../screens/Coach'),
   planningDashboard: () => import('../screens/PlanningDashboard'),
   planningConversations: () => import('../screens/PlanningConversations'),
   planningAthletes: () => import('../screens/PlanningAthletes'),

@@ -92,9 +92,6 @@ export const workoutsHe: Dictionary = {
 
   // Workout selector
   'Selected Workouts ({count}/{max})': 'אימונים שנבחרו ({count}/{max})',
-  'Use arrows to reorder': 'אפשר לשנות סדר בעזרת החצים',
-  'Move {title} up': 'הזזת {title} מעלה',
-  'Move {title} down': 'הזזת {title} מטה',
   'Remove {title}': 'הסרת {title}',
   'No workouts selected yet.': 'עדיין לא נבחרו אימונים.',
   'Available Workouts': 'אימונים זמינים',

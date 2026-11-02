@@ -8,7 +8,7 @@ const routes = readFileSync('src/app/routes.tsx', 'utf8');
 test('the table lists every legacy route from the approved IA, with a complete shape', () => {
   const expected = [
     '/week', '/profile', '/settings', '/planning/day', '/planning/groups', '/planning/members',
-    '/planning/payments', '/planning/planned-workouts', '/planning/race-calculator',
+    '/planning/payments', '/planning/planned-workouts', '/dashboard', '/coach',
   ];
   for (const from of expected) assert.ok(LEGACY_ROUTES.some((route) => route.from === from), from);
   const seen = new Set<string>();
@@ -44,7 +44,7 @@ test('only wired rows are mounted in routes.tsx; a wired path has no screen rout
 });
 
 test('the old athletes list keeps redirecting into Planning', () => {
-  assert.deepEqual(wiredLegacyRoutes().map((route) => [route.from, route.to]), [['/week', '/workouts'], ['/calendar', '/workouts'], ['/weekly', '/progress'], ['/profile', '/me'], ['/settings', '/me'], ['/planning/day', '/planning?tab=day'], ['/planning/groups', '/planning/athletes?tab=groups'], ['/planning/members', '/me?section=club'], ['/planning/payments', '/planning/athletes?tab=payments'], ['/planning/planned-workouts', '/planning/templates'], ['/coach/athletes', '/planning/athletes']]);
+  assert.deepEqual(wiredLegacyRoutes().map((route) => [route.from, route.to]), [['/week', '/workouts'], ['/calendar', '/workouts'], ['/weekly', '/progress'], ['/profile', '/me'], ['/settings', '/me'], ['/planning/day', '/planning?tab=day'], ['/planning/groups', '/planning/athletes?tab=groups'], ['/planning/members', '/me?section=club'], ['/planning/payments', '/planning/athletes?tab=payments'], ['/planning/planned-workouts', '/planning/templates'], ['/dashboard', '/'], ['/coach', '/planning'], ['/coach/athletes', '/planning/athletes']]);
 });
 
 test('resolveLegacyTarget keeps the old link query and hash', () => {

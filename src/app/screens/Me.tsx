@@ -32,8 +32,9 @@ type TrainingState = { status: 'loading' } | { status: 'ready'; data: AthleteTra
 
 /**
  * "אני": the profile and the settings in one screen. Identity, goals, the runner section (personal bests are the
- * input; the threshold pace and training paces are the result), then folded rows for heart-rate zones, Garmin,
- * notifications, app, account and the guide. Editing happens in sheets, one concern at a time.
+ * input; the threshold pace and training paces are the result), then the side column: heart-rate zones,
+ * notifications, saved accounts and the account card (Garmin, language, health declaration, sign out) for an
+ * athlete; the club, notifications and coach settings for a coach. Editing happens in sheets, one concern at a time.
  */
 export function Me() {
   const navigate = useNavigate();
