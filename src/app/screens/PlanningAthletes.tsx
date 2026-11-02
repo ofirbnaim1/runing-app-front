@@ -1183,6 +1183,7 @@ export function PlanningAthletes() {
     const athlete = athleteById.get(row.athleteId);
     const backState = withBackNavigation({}, rosterBack(searchParams.toString()));
     const actions: AthleteMenuAction[] = [
+      { key: 'peek', label: t('Quick look'), onSelect: () => setPeekId(row.athleteId) },
       { key: 'message', label: t('Message'), to: getConversationLink(row.athleteId), state: backState },
       { key: 'schedule', label: t('Schedule'), onSelect: () => openScheduleFor(row.athleteId) },
       { key: 'status', label: t('Status'), onSelect: () => setStatusAthleteId(row.athleteId) },
@@ -1280,31 +1281,14 @@ export function PlanningAthletes() {
     }
   };
 
-  const nextText = (row: RosterRow) => {
-    const next = formatNextWorkout(row.tile.nextWorkout, todayIso);
-    return next
-      ? <span className="break-words" data-testid="peek-next"><span dir="auto">{next.label}</span> <span className="g-sub g-num">· {next.when}</span></span>
-      : <span className="g-muted" data-testid="peek-next">{t('Unplanned')}</span>;
-  };
-
-  // The peek on the phone: the table's other columns (next, VDOT, nearest goal, payment, health declaration).
-  const peekFacts = (row: RosterRow) => {
-    const athlete = athleteById.get(row.athleteId);
-    const goal = formatNearestGoal(athlete?.nearestGoal, todayIso);
-    const fact = (label: string, value: ReactNode) => (
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <dt className="t-caption g-muted">{label}</dt>
-        <dd className="m-0 min-w-0 g-small text-g-text">{value}</dd>
-      </div>
-    );
+  // The peek's chips beside the race: payment (only when something is owed) and the health declaration.
+  const peekChips = (row: RosterRow) => {
+    const payment = paymentStatus.get(row.athleteId);
     return (
-      <dl className="g-peek-facts m-0 grid min-w-0 grid-cols-2 gap-x-3 gap-y-2.5" data-testid="peek-facts">
-        {fact(t('Next'), nextText(row))}
-        {fact(t('VDOT'), <span className="g-num">{row.vdot !== null ? row.vdot.toFixed(1) : '—'}</span>)}
-        {fact(t('Nearest goal'), <span className="break-words">{goal || '—'}</span>)}
-        {fact(t('Payment'), <PaymentDotMark status={paymentStatus.get(row.athleteId)} withLabel />)}
-        {fact(t('Health declaration'), declarationStatus.has(row.athleteId) ? <HealthDeclarationChip status={declarationStatus.get(row.athleteId)} /> : '—')}
-      </dl>
+      <>
+        {payment === 'unpaid' || payment === 'partial' ? <span className="g-peek-chip" data-testid="peek-payment"><PaymentDotMark status={payment} withLabel /></span> : null}
+        {declarationStatus.has(row.athleteId) ? <HealthDeclarationChip status={declarationStatus.get(row.athleteId)} /> : null}
+      </>
     );
   };
 
@@ -1607,6 +1591,8 @@ export function PlanningAthletes() {
                             data-athlete-row={row.athleteId}
                             onClick={(event) => {
                               if ((event.target as HTMLElement).closest('a,button,input,label,[role="menu"],[role="menuitem"]')) return;
+                              // With the side peek open the list stays live: a click swaps the drawer to this athlete.
+                              if (peekItem) { setPeekId(row.athleteId); return; }
                               navigate(athleteViewPath(row.athleteId), { state: withBackNavigation({}, rosterBack(searchParams.toString())) });
                             }}
                           >
@@ -1724,7 +1710,8 @@ export function PlanningAthletes() {
         onIndexChange={(index) => setPeekId(index === null ? null : tileItems[index]?.row.athleteId ?? null)}
         todayIso={todayIso}
         weekStart={weekStart}
-        facts={peekItem ? peekFacts(peekItem.row) : undefined}
+        vdot={peekItem?.row.vdot ?? null}
+        chips={peekItem ? peekChips(peekItem.row) : undefined}
         openPath={peekItem ? athleteViewPath(peekItem.row.athleteId) : ''}
         linkState={withBackNavigation({}, rosterBack(searchParams.toString()))}
         onSchedule={() => { if (peekItem) openScheduleFor(peekItem.row.athleteId); }}

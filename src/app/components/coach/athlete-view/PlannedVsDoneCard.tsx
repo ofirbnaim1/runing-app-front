@@ -116,21 +116,33 @@ export function PlannedVsDoneCard({ athleteId, reloadKey = 0 }: Props) {
 }
 
 /**
- * The phone peek: the same 13 bar pairs at the trend's height, so the sheet still opens without scrolling.
- * The line above reads `idleText` (the trend sentence) until a week is tapped.
+ * The peek's 13 bar pairs: title + legend (planned / done) above, the range under. A tapped (or hovered) week
+ * reads in place of the legend, so the card never changes height.
  */
-export function PlannedVsDonePeek({ athleteId, idleText }: { athleteId: string; idleText: string }) {
+export function PlannedVsDonePeek({ athleteId }: { athleteId: string }) {
   const load = usePlannedVsDone(athleteId, 0);
   const { weeks, selected, setSelected, picked } = useWeeks(load);
   return (
     <section className="g-peek-trend" aria-label={t('Planned vs done · 13 weeks')} data-testid="peek-planned-vs-done">
-      <p className="g-small g-num m-0 text-g-text" aria-live="polite" data-testid="planned-vs-done-line">{picked ? describePlannedVsDoneWeek(picked) : idleText}</p>
+      <div className="g-peek-trend-head g-small g-sub flex min-w-0 items-center justify-between gap-3">
+        {picked ? (
+          <p className="g-num m-0 min-w-0 text-g-text" aria-live="polite" data-testid="planned-vs-done-line">{describePlannedVsDoneWeek(picked)}</p>
+        ) : (
+          <>
+            <span>{t('13 weeks')}</span>
+            <span className="flex items-center gap-3" data-testid="peek-legend">
+              <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[3px]" style={{ background: PLANNED_FILL, boxShadow: 'inset 0 0 0 1px var(--g-planned)' }} aria-hidden="true" />{t('Planned')}</span>
+              <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[3px]" style={{ background: DONE_FILL }} aria-hidden="true" />{t('Done')}</span>
+            </span>
+          </>
+        )}
+      </div>
       {weeks.length > 0 ? (
         <WeekBars weeks={weeks} selected={selected} onSelect={setSelected} className="g-peek-bars !gap-1" />
       ) : (
         <div className="g-peek-bars" aria-hidden="true" />
       )}
-      <div className="g-peek-trend-axis flex justify-between g-small g-muted" aria-hidden="true">
+      <div className="g-peek-trend-axis flex justify-between t-caption g-muted" aria-hidden="true">
         <span>{t('13 weeks ago')}</span>
         <span>{t('This week')}</span>
       </div>
