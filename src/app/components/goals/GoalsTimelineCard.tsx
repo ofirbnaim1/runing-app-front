@@ -20,7 +20,8 @@ type State =
  * the paces: its pace table is shown as information and never replaces the athlete's real paces.
  * The card action (Edit) sits at the end of the card's last line, not on a row of its own.
  */
-export function GoalsTimelineCard({ source, reloadKey = 0, action, titleClassName = 'g-label' }: { source: GoalsSource; reloadKey?: number | string; action?: ReactNode; titleClassName?: string }) {
+/** The goals of one athlete (or of the signed-in athlete), loaded once; shared by the timeline cards. */
+export function useGoalsState(source: GoalsSource, reloadKey: number | string = 0): State {
   const [state, setState] = useState<State>({ status: 'loading' });
   const role = source.role;
   const athleteId = source.role === 'coach' ? source.athleteId : '';
@@ -37,6 +38,13 @@ export function GoalsTimelineCard({ source, reloadKey = 0, action, titleClassNam
       });
     return () => { cancelled = true; };
   }, [role, athleteId, reloadKey]);
+  return state;
+}
+
+export type GoalsState = State;
+
+export function GoalsTimelineCard({ source, reloadKey = 0, action, titleClassName = 'g-label' }: { source: GoalsSource; reloadKey?: number | string; action?: ReactNode; titleClassName?: string }) {
+  const state = useGoalsState(source, reloadKey);
 
   if (state.status === 'unavailable') return null;
   const items = state.status === 'ready' ? sortGoalsForTimeline(state.data.items) : [];
@@ -91,7 +99,7 @@ function InlineAction({ action, children }: { action?: ReactNode; children: Reac
   );
 }
 
-function GoalRow({ item, isGoalA, action }: { item: GoalItemDto; isGoalA: boolean; action?: ReactNode }) {
+export function GoalRow({ item, isGoalA, action, onOpen }: { item: GoalItemDto; isGoalA: boolean; action?: ReactNode; onOpen?: (item: GoalItemDto) => void }) {
   const priority = normalizeGoalPriority(item.priority);
   const facts = describeGoalFacts(item);
   return (
@@ -105,7 +113,11 @@ function GoalRow({ item, isGoalA, action }: { item: GoalItemDto; isGoalA: boolea
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <ToneBadge tone={goalPriorityTone(priority)}>{priority}</ToneBadge>
-          <span className="min-w-0 break-words text-sm font-semibold text-g-text">{item.name}</span>
+          {onOpen ? (
+            <button type="button" className="min-w-0 break-words border-0 bg-transparent p-0 text-start text-sm font-semibold text-g-text underline-offset-2 hover:underline" onClick={() => onOpen(item)} data-testid="goal-row-open">{item.name}</button>
+          ) : (
+            <span className="min-w-0 break-words text-sm font-semibold text-g-text">{item.name}</span>
+          )}
         </div>
         <span className="g-small g-muted break-words">{[goalPriorityHint(priority), ...facts].join(' · ')}</span>
         <InlineAction action={action}>

@@ -30,7 +30,7 @@ test('roster has separate Done and On target columns and group numbers', () => {
 });
 
 test('coach athlete view shows the week as done and on target', () => {
-  const insights = read('src/app/components/coach/CoachAthleteInsights.tsx');
+  const insights = read('src/app/components/coach/athlete-view/AthletePerformancePanel.tsx');
   assert.match(insights, /adherenceRate: data\?\.adherenceRate,\s*executionScore: data\?\.avgComplianceScore,/);
   assert.doesNotMatch(insights, /toCompliancePercent\(data\?\.avgComplianceScore\)/);
 });

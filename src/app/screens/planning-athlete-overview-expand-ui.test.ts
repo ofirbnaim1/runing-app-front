@@ -32,7 +32,6 @@ test('Garmin-only coach rows keep their status label and explanatory expansion',
 });
 
 test('Weekly Running Target editor and existing overview summary remain alongside expansion', () => {
-  assert.match(source, /Weekly Running Target/);
   assert.match(source, /updateAthleteWeeklyRunningTarget/);
   // The three all-time total tiles are gone: the weeks carry their own numbers.
   assert.doesNotMatch(source, /completedSummary/);

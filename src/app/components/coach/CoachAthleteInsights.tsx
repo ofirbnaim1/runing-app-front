@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link2, Unlink } from 'lucide-react';
-import { useLocation } from 'react-router';
-import { withBackNavigation } from '../../navigation/backNavigation';
 import type { AthleteTrainingProfileDto, TrainingLoadResponseDto } from '../../api/contracts';
 import type { AthleteWeeklySummaryResponse } from '../../api/planning-contracts';
 import {
@@ -12,12 +10,11 @@ import {
 } from '../../api/coach';
 import { toApiError } from '../../api/client';
 import { t, tn } from '../../i18n/i18n.ts';
-import { CardFooter, CardHeader, CardHeaderAction, GlassCard, ProgressBar, Ring, StatTile, StatusBadge, ToneBadge } from '../glass';
-import { ADHERENCE_HINT, ADHERENCE_LABEL, EXECUTION_HINT, EXECUTION_LABEL, buildPlanScores } from '../../utils/planScores';
+import { CardFooter, CardHeader, CardHeaderAction, GlassCard, ProgressBar, StatusBadge, ToneBadge } from '../glass';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { FeedbackChips } from '../workouts/AthleteFeedback';
 import type { CalendarEvent } from '../../api/range-events-contracts.ts';
-import { describeVdotSource, formatVdotValue, mapPaceTableForDisplay, mapZonesForDisplay } from '../../utils/trainingProfile';
+import { mapZonesForDisplay } from '../../utils/trainingProfile';
 import {
   buildTrainingLoadBars,
   buildWeekWorkoutRows,
@@ -33,7 +30,6 @@ import {
   type WeekWorkoutRow,
   type ZoneEditorRow,
 } from '../../utils/coachGlass';
-import { FitOneLine } from '../brand/FitOneLine';
 import { AthleteWeekDays, type WeekRowMeta } from './athlete-view/AthleteWeekDays';
 
 // Glass coach athlete view sections (backend docs/api-contract.md D1/D3/D5). Each card takes a
@@ -47,7 +43,16 @@ export type Loadable<T> =
   | { status: 'unavailable' }
   | { status: 'error'; message: string };
 
-function CardShell({ title, labelId, children, className = '', action }: { title: ReactNode; labelId: string; children: ReactNode; className?: string; action?: ReactNode }) {
+function CardShell({ title, labelId, children, className = '', action, bare = false }: { title: ReactNode; labelId: string; children: ReactNode; className?: string; action?: ReactNode; bare?: boolean }) {
+  // `bare`: the content only, for a card that hosts it inside another card (a tab of the merged load card, a section).
+  if (bare) {
+    return (
+      <div className="flex min-w-0 flex-col gap-3" data-bare-card={labelId}>
+        {children}
+        {action ? <CardFooter>{action}</CardFooter> : null}
+      </div>
+    );
+  }
   return (
     <GlassCard as="section" aria-labelledby={labelId} className={`flex min-w-0 flex-col gap-3 ${className}`}>
       <CardHeader id={labelId} title={title} />
@@ -62,131 +67,6 @@ function LoadableNote({ state, unavailable }: { state: Loadable<unknown>; unavai
   if (state.status === 'unavailable') return <p className="g-small g-muted m-0">{unavailable}</p>;
   if (state.status === 'error') return <p className="g-small g-warn m-0" role="alert">{state.message}</p>;
   return null;
-}
-
-// ---------------------------------------------------------------------------------------------
-// VDOT pace table
-
-export function VdotPacesCard({ profile, athleteId }: { profile: Loadable<AthleteTrainingProfileDto>; athleteId?: string }) {
-  const location = useLocation();
-  const data = profile.status === 'ready' ? profile.data : null;
-  const vdot = formatVdotValue(data?.vdot);
-  const rows = mapPaceTableForDisplay(data);
-  const vdotSource = describeVdotSource(data?.vdot);
-  return (
-    <CardShell
-      labelId="athlete-vdot"
-      action={athleteId ? (
-        <CardHeaderAction to={`/planning/race-calculator?athleteId=${encodeURIComponent(athleteId)}`} state={withBackNavigation({}, { to: `${location.pathname}${location.search}`, label: t('Athlete') })}>{t('Race calculator')}</CardHeaderAction>
-      ) : undefined}
-      title={vdot ? (data?.vdot?.isProvisional ? t('VDOT paces · {vdot} (estimate)', { vdot }) : t('VDOT paces · {vdot}', { vdot })) : t('VDOT paces')}
-    >
-      {data ? (
-        rows.length === 0 ? (
-          <p className="g-small g-muted m-0">{t('No VDOT yet. Add a recent race or a threshold pace to the athlete profile.')}</p>
-        ) : (
-          <>
-          {vdotSource ? <p className="g-small g-muted m-0 mb-2" data-testid="vdot-source">{vdotSource}</p> : null}
-          <ul className="g-small m-0 flex list-none flex-col gap-2 p-0">
-            {rows.map((row) => (
-              <li key={row.code} className="flex min-w-0 items-center justify-between gap-3">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className={`g-dot ${row.zoneColorClass ?? ''}`} aria-hidden="true" />
-                  <FitOneLine>{row.name}</FitOneLine>
-                </span>
-                <span dir="ltr" className="g-num shrink-0 [unicode-bidi:isolate]">{row.pace}</span>
-              </li>
-            ))}
-          </ul>
-          </>
-        )
-      ) : (
-        <LoadableNote state={profile} unavailable={t('VDOT paces are not available yet.')} />
-      )}
-    </CardShell>
-  );
-}
-
-// ---------------------------------------------------------------------------------------------
-// Week target and compliance
-
-export function WeekTargetCard({ weekly }: { weekly: Loadable<AthleteWeeklySummaryResponse> }) {
-  const data = weekly.status === 'ready' ? weekly.data : null;
-  const distance = typeof data?.distanceKm === 'number' ? data.distanceKm : null;
-  const target = typeof data?.targetKm === 'number' && data.targetKm > 0 ? data.targetKm : null;
-  return (
-    <CardShell labelId="athlete-week-target" title={t('Week target')} className="items-stretch">
-      {data ? (
-        target !== null ? (
-          <div className="flex justify-center">
-            <Ring
-              value={distance ?? 0}
-              max={target}
-              size={132}
-              strokeWidth={10}
-              label={(distance ?? 0).toFixed(1)}
-              sub={t('of {target} km', { target: target.toFixed(0) })}
-              ariaLabel={t('{distance} of {target} kilometres, {percent} percent', { distance: (distance ?? 0).toFixed(1), target: target.toFixed(0), percent: Math.round(((distance ?? 0) / target) * 100) })}
-            />
-          </div>
-        ) : (
-          <div className="flex flex-col gap-1">
-            <span className="g-mid g-num">{(distance ?? 0).toFixed(1)}<span className="g-unit"> {t('km')}</span></span>
-            <span className="g-small g-muted">{t('No weekly goal for this week.')}</span>
-          </div>
-        )
-      ) : (
-        <LoadableNote state={weekly} unavailable={t('Weekly totals are not available yet.')} />
-      )}
-    </CardShell>
-  );
-}
-
-/** The week's plan as two numbers: adherence (done of due) and execution (on target), never blended. */
-export function WeekComplianceCard({ weekly }: { weekly: Loadable<AthleteWeeklySummaryResponse> }) {
-  const data = weekly.status === 'ready' ? weekly.data : null;
-  const scores = buildPlanScores({
-    doneCount: data?.doneCount,
-    dueCount: data?.dueCount,
-    missedCount: data?.missedCount,
-    adherenceRate: data?.adherenceRate,
-    executionScore: data?.avgComplianceScore,
-  });
-  const scored = typeof data?.scoredCount === 'number' ? data.scoredCount : null;
-  return (
-    <CardShell labelId="athlete-week-plan" title={t("This week's plan")}>
-      {data ? (
-        <div className="flex min-w-0 flex-col gap-3">
-          {scores.adherence || scores.execution ? (
-            <div className="grid min-w-0 grid-cols-2 gap-3">
-              {scores.adherence ? (
-                <StatTile variant="none" label={<span title={t(ADHERENCE_HINT)}>{t(ADHERENCE_LABEL)}</span>} value={scores.adherence.value} tone={scores.adherence.tone} />
-              ) : null}
-              {scores.execution ? (
-                <StatTile
-                  variant="none"
-                  label={<span title={t(EXECUTION_HINT)}>{t(EXECUTION_LABEL)}</span>}
-                  value={scores.execution.value}
-                  tone={scores.execution.tone}
-                  sub={scored ? tn(scored, 'across {count} run', 'across {count} runs') : undefined}
-                />
-              ) : null}
-            </div>
-          ) : (
-            <span className="g-small g-muted">{t('Nothing due yet this week.')}</span>
-          )}
-          <ul className="g-small m-0 flex list-none flex-col gap-1 p-0">
-            <li className="g-sub"><span className="g-num text-g-text">{data.plannedCount ?? 0}</span> {t('planned')}</li>
-            {data.missedCount ? <li className="text-missed"><span className="g-num">{data.missedCount}</span> {t('missed')}</li> : null}
-            {data.upcomingCount ? <li className="g-sub"><span className="g-num">{data.upcomingCount}</span> {t('still to come')}</li> : null}
-            {data.unplannedRunCount ? <li className="g-sub"><span className="g-num">{data.unplannedRunCount}</span> {tn(data.unplannedRunCount, 'extra run', 'extra runs')}</li> : null}
-          </ul>
-        </div>
-      ) : (
-        <LoadableNote state={weekly} unavailable={t('The weekly plan is not available yet.')} />
-      )}
-    </CardShell>
-  );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -460,9 +340,11 @@ type HrZonesCardProps = {
   athleteId: string;
   profile: Loadable<AthleteTrainingProfileDto>;
   onProfileChange: (profile: AthleteTrainingProfileDto) => void;
+  /** Content only, to sit inside a section of the profile. */
+  bare?: boolean;
 };
 
-export function HrZonesCard({ athleteId, profile, onProfileChange }: HrZonesCardProps) {
+export function HrZonesCard({ athleteId, profile, onProfileChange, bare = false }: HrZonesCardProps) {
   const data = profile.status === 'ready' ? profile.data : null;
   const zones = mapZonesForDisplay(data);
   const hasCustom = Boolean(data?.customZones?.zones?.length);
@@ -511,6 +393,7 @@ export function HrZonesCard({ athleteId, profile, onProfileChange }: HrZonesCard
   return (
     <CardShell
       labelId="athlete-hr-zones"
+      bare={bare}
       title={t('Heart-rate zones')}
       action={data ? (
         <CardHeaderAction onClick={openEditor}>{t('Edit zones')}</CardHeaderAction>
@@ -606,14 +489,14 @@ export function HrZonesCard({ athleteId, profile, onProfileChange }: HrZonesCard
 // ---------------------------------------------------------------------------------------------
 // Training load (weekly TRIMP)
 
-export function TrainingLoadCard({ load }: { load: Loadable<TrainingLoadResponseDto> }) {
+export function TrainingLoadCard({ load, bare = false }: { load: Loadable<TrainingLoadResponseDto>; bare?: boolean }) {
   const data = load.status === 'ready' ? load.data : null;
   const bars = useMemo(() => buildTrainingLoadBars(data?.weeks), [data]);
   const withoutHr = bars.reduce((sum, bar) => sum + bar.activitiesWithoutHr, 0);
   const description = bars.map((bar) => (bar.isCurrentWeek ? t('Week of {label}: {value} (so far)', { label: bar.label, value: Math.round(bar.trimp) }) : t('Week of {label}: {value}', { label: bar.label, value: Math.round(bar.trimp) }))).join(', ');
 
   return (
-    <CardShell labelId="athlete-training-load" title={t('Training load · TRIMP')}>
+    <CardShell labelId="athlete-training-load" title={t('Training load · TRIMP')} bare={bare}>
       {!data ? (
         <LoadableNote state={load} unavailable={t('Training load is not available yet.')} />
       ) : data.garminConnected === false ? (
