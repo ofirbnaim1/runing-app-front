@@ -86,5 +86,5 @@ test('goal card stays above workout performance and supports long names on mobil
   assert.match(component, /min-w-0/);
   assert.match(component, /sm:grid-cols/);
   assert.doesNotMatch(component, /overflow-x-auto|min-w-\[/);
-  assert.match(screen, /WorkoutOverviewList/);
+  assert.match(screen, /AthleteHistoryWeeks/);
 });

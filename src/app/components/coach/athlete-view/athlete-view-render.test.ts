@@ -76,27 +76,63 @@ test('the week renders day by day and an empty day offers "+" into the assign fl
       onChanged: () => undefined,
       dayList: { weekStart: '2026-10-18', addHref: (date: string) => buildAssignWorkoutPath('a1', date) },
     } as never)));
-    assert.equal(html.match(/<li class="g-tile/g)?.length, 7);
+    // Seven days on the phone list and seven columns on the computer.
+    assert.equal(html.match(/aria-label="Schedule a workout on/g)?.length, 13);
     assert.match(html, /Easy 8 km/);
     assert.match(html, /href="\/planning\/assign\?athleteId=a1&amp;date=2026-10-19"/);
     assert.match(html, /data-today="true"/);
-    // The open-workout button uses the one app-wide caption.
-    assert.match(html, /Workout details/);
+    // The whole row opens the workout: no separate details button, and an empty day is a dashed rest row.
+    assert.match(html, /aria-label="Open Easy 8 km"/);
+    assert.doesNotMatch(html, /Workout details/);
+    assert.match(html, /border-dashed/);
   });
 });
 
-test('the side column shows the conversation, the next goal and the week in numbers', async () => {
+test('the athlete page has no side column and the header carries no email', async () => {
+  const view = read('src/app/screens/PlanningAthleteView.tsx');
+  assert.doesNotMatch(view, /AthleteSideColumn|athlete-side-column/);
+  assert.match(view, /<AthleteHeader/);
+  assert.match(view, /g-athlete-tabs-sticky/);
   await withServer(async (server) => {
-    const ui = await server.ssrLoadModule('/src/app/components/coach/athlete-view/AthleteSideColumn.tsx');
-    const html = renderToStaticMarkup(createElement(ui.AthleteSideColumn as never, {
-      unreadTitle: 'Tempo 6 km', unreadCount: 1, onOpenConversations: () => undefined, goalText: 'Half marathon', weekDistanceText: '32.0 km', weekTargetText: 'of 48 km',
-    } as never));
-    assert.match(html, /Tempo 6 km/);
-    assert.match(html, /Half marathon/);
-    assert.match(html, /32\.0 km/);
-    // On every screen: under the content on the phone, a side column on the computer.
-    assert.doesNotMatch(html, /class="hidden/);
-    assert.match(html, /lg:flex/);
+    const ui = await server.ssrLoadModule('/src/app/components/coach/athlete-view/AthleteHeader.tsx');
+    const { MemoryRouter } = await server.ssrLoadModule('react-router');
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(ui.AthleteHeader as never, {
+      name: 'Yuval Cohen', email: 'yuval@example.com', groupName: 'Group A', garminConnected: true, raceText: '10K Raanana',
+      assignPath: '/planning/assign?athleteId=a2', back: null, menu: null, onMessage: () => undefined,
+    } as never)));
+    assert.doesNotMatch(html, /yuval@example\.com/);
+    assert.match(html, /Group A/);
+    assert.match(html, /10K Raanana/);
+  });
+});
+
+test('the history is grouped by week, defaults to all and tags unplanned runs', async () => {
+  const view = read('src/app/screens/PlanningAthleteView.tsx');
+  assert.match(view, /useState<WorkoutSourceFilter>\('all'\)/);
+  assert.match(view, /setWorkoutSource\('all'\)/);
+  assert.doesNotMatch(view, /<StatTile size="sm" variant="glass" label=\{t\('Distance'\)\}/);
+  await withServer(async (server) => {
+    const util = await server.ssrLoadModule('/src/app/utils/athleteHistory.ts');
+    const rows = [
+      { id: 'a', date: '2026-10-26', status: 'completed', origin: 'planned', distanceMeters: 10000, code: 'INT', plannedDetails: { isKeySession: true, estimatedDistanceMeters: 10000 } },
+      { id: 'b', date: '2026-10-28', status: 'completed', origin: 'garmin', distanceMeters: 5000 },
+      { id: 'c', date: '2026-10-21', status: 'completed', origin: 'planned', distanceMeters: 8000, plannedDetails: { estimatedDistanceMeters: 9000 } },
+    ];
+    const weeks = util.groupHistoryByWeek(rows);
+    assert.deepEqual(weeks.map((week: { weekStart: string }) => week.weekStart), ['2026-10-25', '2026-10-18']);
+    assert.equal(weeks[0].rows.length, 2);
+    assert.equal(weeks[0].unplannedCount, 1);
+    assert.equal(weeks[0].qualityCode, 'INT');
+    assert.equal(weeks[0].doneKm, 15);
+    assert.equal(weeks[0].plannedKm, 10);
+    assert.equal(util.formatWeekRange('2026-10-25', '2026-10-31'), '25.10–31.10');
+
+    const ui = await server.ssrLoadModule('/src/app/components/coach/athlete-view/AthleteHistoryWeeks.tsx');
+    const tag = ui.historyRowTag({ origin: 'garmin', status: 'completed', date: '2026-10-28' });
+    assert.equal(tag.label, 'Unplanned');
+    assert.equal(ui.historyRowTag({ origin: 'planned', status: 'completed', date: '2026-10-26' }).label, 'Completed');
+    assert.equal(ui.historyRowTag({ origin: 'planned', status: 'scheduled', date: '2026-10-26' }, '2026-11-02').label, 'Not done');
+    assert.deepEqual(ui.HISTORY_FILTERS.map((item: { value: string }) => item.value), ['all', 'coach', 'garmin']);
   });
 });
 
@@ -170,11 +206,10 @@ test('away days and races show on their own days of the athlete week, like the b
       onChanged: () => undefined,
       dayList: { weekStart: '2026-10-18', addHref: (date: string) => buildAssignWorkoutPath('a1', date), events },
     } as never)));
-    const days = html.split('<li class="g-tile').slice(1);
-    assert.equal(days.length, 7);
-    assert.deepEqual(days.map((day) => (day.match(/data-event-chip="unavailable"/g) ?? []).length), [0, 0, 0, 0, 1, 1, 0]);
-    assert.match(days[6], /data-event-chip="race"/);
-    assert.match(days[4], /חופשה/);
+    // Each day shows its own chips, on the phone list and again in the computer columns.
+    assert.equal((html.match(/data-event-chip="unavailable"/g) ?? []).length, 4);
+    assert.equal((html.match(/data-event-chip="race"/g) ?? []).length, 2);
+    assert.match(html, /חופשה/);
   });
   const screen = read('src/app/screens/PlanningAthleteView.tsx');
   assert.match(screen, /events: selectedAthlete \? eventsForAthlete\(athleteEvents\.events/);

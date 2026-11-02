@@ -17,7 +17,7 @@ test('the coach athlete view shows feedback on runs and never offers to edit it'
 
   const week = read('src/app/components/coach/CoachAthleteInsights.tsx');
   assert.match(read('src/app/api/planning-contracts.ts'), /athleteFeedback\?: AthleteFeedbackDto \| null;/);
-  assert.equal((week.match(/<FeedbackChips feedback=\{row\.athleteFeedback\}/g) || []).length, 3);
+  assert.equal((week.match(/<FeedbackChips feedback=\{row\.athleteFeedback\}/g) || []).length, 2);
   assert.doesNotMatch(week, /AthleteFeedbackCard|saveMyWorkoutFeedback/);
 });
 

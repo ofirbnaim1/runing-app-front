@@ -55,6 +55,6 @@ test('glossary: the hub is "Today" and the athlete view is titled with the athle
   assert.match(hub, /const hubBack = \(\) => \(\{ to: '\/planning', label: t\('Today'\) \}\);/);
   assert.match(hub, /title=\{formatGreeting\(now, authContext\?\.user\?\.firstName\)\}/);
   assert.doesNotMatch(hub, /Coach Planning Hub/);
-  assert.match(view, /title=\{athleteDisplay\(selectedAthlete\)\}/);
+  assert.match(view, /name=\{athleteDisplay\(selectedAthlete\)\}/);
   assert.doesNotMatch(view, /Athlete Workouts Overview/);
 });
