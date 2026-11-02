@@ -250,9 +250,15 @@ test('strides never appear in the segments ladder (owner rule 2026-10-31)', () =
   assert.equal(rows[0].blocks.length, 4);
   assert.equal(rows[0].done, 3);
   assert.equal(rows[0].stepIndex, 3);
-  // The row reads only "strides": no count, distance, pace or heart rate beside it (owner 2026-11-01).
+  // The row reads "strides" with the total distance and time of the ones run (owner 2026-11-02); no count, pace or HR.
+  const timed = (stepIndex: number, iteration: number) => ({ ...stride(stepIndex, iteration), actualDistanceKm: 0.1, actualTimeSeconds: 21 });
+  const totals = stridesRows([timed(3, 1), timed(5, 2), timed(7, 3), { ...timed(9, 4), status: 'not_run' as const }]);
+  assert.equal(totals[0].distanceKm, 0.3);
+  assert.equal(totals[0].timeSeconds, 63);
   const source = readFileSync(new URL('./ReviewCards.tsx', import.meta.url), 'utf8');
   const stridesLi = source.slice(source.indexOf('data-testid={`review-strides-'), source.indexOf('</li>', source.indexOf('data-testid={`review-strides-')));
-  assert.doesNotMatch(stridesLi, /g-ladder-pace|g-ladder-hr|g-ladder-end-dist|×/);
+  assert.doesNotMatch(stridesLi, /paceClock|avgHr|×/);
   assert.match(stridesLi, /<bdi>\{t\('strides'\)\}<\/bdi><\/span>/);
+  assert.match(stridesLi, /row\.distanceKm/);
+  assert.match(stridesLi, /formatDurationUnits\(row\.timeSeconds\)/);
 });

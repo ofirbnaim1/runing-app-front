@@ -17,7 +17,7 @@ import {
   type ReviewInsight,
   type ReviewInsights,
 } from '../../../utils/workoutReview';
-import { formatAppDate, formatDistanceValue, formatDuration } from '../../../utils/formatters';
+import { formatAppDate, formatDistanceValue, formatDuration, formatDurationUnits } from '../../../utils/formatters';
 import { GlassCard, ToneBadge } from '../../glass';
 import { cn } from '../../ui/utils';
 import { blockName, describePartial } from './ExecutionProfile';
@@ -310,7 +310,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
               <div className="g-ladder-row g-ladder-lap g-ladder-rest" data-testid={`review-segment-${block.stepIndex}-rest`}>
                 <span className="g-ladder-chev" aria-hidden="true" />
                 <span className="g-ladder-num" />
-                <span className="g-ladder-label">{t('Rest')}</span>
+                <span className="g-ladder-label">{rest.floatFeel ? t(rest.floatFeel) : t('Rest')}</span>
                 <span className="g-ladder-rest-info">
                   {[
                     rest.actualTimeSeconds != null ? <bdi key="time" dir="ltr">{formatDuration(Math.round(rest.actualTimeSeconds))}</bdi> : null,
@@ -412,12 +412,15 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
             <ul className="m-0 flex list-none flex-col p-0" data-testid="review-segments-ends">
               {endRows.map((entry) => entry.kind === 'strides' ? (() => {
                 const { row } = entry;
-                // Only the word "strides": they are judged on completion, so no count, distance, pace or heart rate.
+                // The word "strides" with their total distance and time (owner 2026-11-02); no count, pace or heart rate.
                 return (
                   <li key={row.key} className="g-ladder-row g-ladder-end" data-testid={`review-strides-${row.stepIndex}`}>
                     <span className="g-ladder-chev" aria-hidden="true" />
                     <span className="g-ladder-num" aria-hidden="true"><i className="g-ladder-end-dot" /></span>
                     <span className="min-w-0 flex-1 truncate text-base font-semibold text-g-text"><bdi>{t('strides')}</bdi></span>
+                    <bdi className="g-ladder-end-dist t-cell tabular-nums text-g-text-2" data-testid={`review-strides-distance-${row.stepIndex}`}>{row.distanceKm != null ? t('{value} km', { value: formatDistanceValue(row.distanceKm) }) : '—'}</bdi>
+                    <bdi dir="ltr" className="g-ladder-pace text-g-text-2" data-testid={`review-strides-time-${row.stepIndex}`}>{row.timeSeconds != null ? formatDurationUnits(row.timeSeconds) : '—'}</bdi>
+                    <span className="g-ladder-hr" aria-hidden="true" />
                   </li>
                 );
               })() : (() => { const { block } = entry; return (

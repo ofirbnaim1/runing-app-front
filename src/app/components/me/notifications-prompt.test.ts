@@ -23,3 +23,16 @@ test('coaches get the prompt too (new address = new device), and a device turned
   assert.match(read('src/app/utils/pushDevice.ts'), /rememberPushTurnedOff\(false\);\s*await savePushSubscription/);
   assert.match(read('src/app/i18n/he/me.ts'), /התראות על הספורטאים/);
 });
+
+test('a changed push endpoint is re-saved on open and on return to the app, naming the endpoint it replaces', () => {
+  const prompt = read('src/app/components/me/NotificationsPrompt.tsx');
+  const device = read('src/app/utils/pushDevice.ts');
+  assert.match(prompt, /pushEndpointChanged\(subscription\)\) await subscribeThisDevice\(config\.publicKey\)/);
+  assert.match(prompt, /addEventListener\('visibilitychange', onVisible\)/);
+  assert.match(device, /replacesEndpoint: endpointToReplace\(readSavedEndpoint\(\), json\.endpoint\)/);
+  assert.match(device, /rememberSavedEndpoint\(json\.endpoint\)/);
+  // Unregistering the service worker deletes an iPhone's push subscription.
+  const html = read('index.html');
+  assert.match(html, /r\.update\(\)/);
+  assert.doesNotMatch(html, /unregister\(\)/);
+});
