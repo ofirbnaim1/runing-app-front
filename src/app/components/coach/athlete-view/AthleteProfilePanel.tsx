@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useSearchParams } from 'react-router';
 import type { AthleteTrainingProfileDto } from '../../../api/contracts';
 import type { Athlete, AthleteGroup } from '../../../api/planning-contracts';
@@ -51,6 +51,10 @@ export function AthleteProfilePanel(props: Props) {
   const choose = useCallback((next: AthleteProfileSection) => {
     setSearchParams((current) => new URLSearchParams(athleteProfileSectionSearch(next, current.toString())), { replace: true });
   }, [setSearchParams]);
+  // On a phone the chosen chip may sit outside the scroller: bring it into view.
+  useEffect(() => {
+    document.querySelector<HTMLElement>(`[data-testid="profile-section-chips"] [data-section="${section}"]`)?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
+  }, [section]);
   const vdot = props.trainingProfile.status === 'ready' ? formatVdotValue(props.trainingProfile.data.vdot) : null;
 
   return (
