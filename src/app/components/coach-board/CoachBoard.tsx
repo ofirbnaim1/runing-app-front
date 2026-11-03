@@ -76,8 +76,9 @@ import { cellSummary } from './board-cell';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import type { AthletePaceContext } from './athlete-estimate';
 import { groupLensRows, lensColumns, lensFooter, lensRow, type LensRow } from './fit-lens';
-import { actualLens, runSummary, type ActualLensCell, type BoardRunSummary } from './fit-lens-actual';
+import { actualLens, type ActualLensCell } from './fit-lens-actual';
 import { fetchWorkoutDetails } from '../../api/runcompare';
+import { resolveAssignmentRowLink } from '../planning/assignment-row-link';
 import type { WorkoutStep } from '../../api/planning-contracts';
 import { estimateWorkoutForAthlete } from './athlete-estimate';
 import { weekEffect } from './library-focus';
@@ -249,8 +250,6 @@ export function CoachBoard({
   const [hoverTemplate, setHoverTemplate] = useState<WorkoutTemplate | null>(null);
   const [lensPick, setLensPick] = useState<{ kind: 'day'; date: string } | { kind: 'assignment'; id: string } | null>(null);
   const [actuals, setActuals] = useState<ReadonlyMap<string, 'loading' | 'none' | { columns: string[]; cells: ActualLensCell[] }>>(new Map());
-  // The run of each done workout fetched above: its day (maybe not the planned one), distance, time, pace.
-  const [runs, setRuns] = useState<ReadonlyMap<string, BoardRunSummary>>(new Map());
   const lensSize = useLensSize();
   // The athletes column keeps the width the coach dragged it to; the lines under a name wrap inside it.
   const nameColumn = useNameColumnWidth();
@@ -492,7 +491,13 @@ export function CoachBoard({
   // "Assign to athletes" from the families tab: the flow opens at "עריכה" with this workout (this week); a catalog
   // shape reaches the Library only on "שיבוץ".
   // S7-06: the menu of a workout on the board.
+  // "פרטי האימון": a done workout opens its run (planned vs actual, whatever day it was run), anything else its plan.
   const openAssignment = useCallback((assignment: AssignedWorkout) => {
+    const result = resolveAssignmentRowLink(assignment, clubId, { to: '/planning/assignments?view=athletes', label: t('Calendar') });
+    if (result?.kind === 'result') {
+      navigate(result.to, { state: result.state });
+      return;
+    }
     navigate(`/workouts/scheduled/${assignment.assignedWorkoutId}`, {
       state: withBackNavigation(
         { clubId, athleteEmail: assignment.athleteEmail, source: 'coach-board', workoutTitle: assignment.name },
@@ -893,11 +898,7 @@ export function CoachBoard({
     setActuals((current) => new Map([...current, ...missing.map((item) => [item.assignedWorkoutId, 'loading'] as const)]));
     missing.forEach((item) => {
       fetchWorkoutDetails(item.athleteEmail, item.garminActivityId as string)
-        .then((details) => {
-          const run = runSummary(details);
-          if (run) setRuns((current) => new Map(current).set(item.assignedWorkoutId, run));
-          return actualLens(details);
-        })
+        .then((details) => actualLens(details))
         .catch(() => null)
         .then((value) => setActuals((current) => new Map(current).set(item.assignedWorkoutId, value ?? 'none')));
     });
@@ -1585,7 +1586,6 @@ export function CoachBoard({
         pace={cardChip ? athleteById.get(cardChip.athleteId)?.pace : undefined}
         today={today}
         planTable={cardChip ? planTableFor(cardChip) : null}
-        run={cardChip?.assignment.garminActivityId ? runs.get(cardChip.id) ?? null : null}
         moveWarnings={moveLoadWarnings}
         onClose={() => setCardId(null)}
         onAction={(action, assignment) => {

@@ -39,18 +39,3 @@ export function actualLens(details: Pick<WorkoutDetailsDto, 'plannedVsActual' | 
     })),
   };
 }
-
-// The run itself on the workout card: the day it was run (it may differ from the planned day), its distance, time and
-// average pace.
-export type BoardRunSummary = { date: string; km: number | null; seconds: number | null; pace: number | null };
-
-export function runSummary(
-  details: Pick<WorkoutDetailsDto, 'localDate' | 'activityDate' | 'date' | 'totalDistanceKm' | 'totalTimeSeconds'> | null | undefined,
-): BoardRunSummary | null {
-  if (!details) return null;
-  const date = (details.localDate || details.activityDate || details.date || '').slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
-  const km = details.totalDistanceKm > 0 ? details.totalDistanceKm : null;
-  const seconds = details.totalTimeSeconds > 0 ? details.totalTimeSeconds : null;
-  return { date, km, seconds, pace: km != null && seconds != null ? seconds / km : null };
-}

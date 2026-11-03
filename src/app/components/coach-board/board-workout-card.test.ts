@@ -42,7 +42,7 @@ test('the card: עריכה and שליחה ל-Garmin, then one list in a logical 
   // 2026-11-01: one list (details · day · workout · marks), no הצגה ברשימה, no second list; only rows that open
   // something carry the chevron.
   const rows = card.slice(card.indexOf('data-testid="board-workout-card-actions"'), card.indexOf('data-testid="board-workout-card-danger"'));
-  const keys = ['Planned workout details', '<RunRow', 'Move to a different day', 'Replace workout', 'Duplicate', 'Add another workout on this day', 'getKeySessionMenuLabel', 'Back to draft (off Garmin)'];
+  const keys = ['Workout details', 'Move to a different day', 'Replace workout', 'Duplicate', 'Add another workout on this day', 'getKeySessionMenuLabel', 'Back to draft (off Garmin)'];
   const order = keys.map((key) => rows.indexOf(key));
   assert.ok(order.every((index) => index > 0));
   assert.deepEqual([...order].sort((a, b) => a - b), order);
@@ -198,25 +198,11 @@ test('the card speaks the approved words', () => {
   assert.doesNotMatch(card, /תזמון|Schedule now/);
 });
 
-test('a done workout shows its run on the card: the day it was run, km · time · pace, and when not on the planned day', async () => {
-  const { runSummary } = await import('./fit-lens-actual.ts');
-  const { formatDayLabel } = await import('../planning/schedule-weeks.ts');
-  // Chananel, 2026-11-02: REPS planned for Wednesday 4/11, run on Monday 2/11.
-  const run = runSummary({ localDate: '2026-11-02', activityDate: '2026-11-02T16:20:00Z', date: '2026-11-02', totalDistanceKm: 9.1, totalTimeSeconds: 2730 });
-  assert.deepEqual(run, { date: '2026-11-02', km: 9.1, seconds: 2730, pace: 300 });
-  assert.equal(runSummary({ localDate: '', activityDate: '', date: '', totalDistanceKm: 5, totalTimeSeconds: 1500 }), null);
-  const { setLang, t } = await import('../../i18n/i18n.ts');
-  setLang('he');
-  assert.equal(t('Done on {day}', { day: formatDayLabel('2026-11-02') }), 'בוצע ביום ב׳, 2 נוב׳');
-  setLang('en');
-  assert.ok(he['Not on the planned day']);
-  // 2026-11-03: the run is a row of the list right under "פרטי האימון המתוכנן", named "פרטי האימון", fed from the
-  // same details fetch as the laps.
-  assert.equal(he['Planned workout details'], 'פרטי האימון המתוכנן');
-  assert.match(card, /label=\{t\('Planned workout details'\)\}[^\n]*\n\s*\{run \? <RunRow run=\{run\} plannedDate=\{chip\.date\} onOpen=\{\(\) => onAction\('open', assignment\)\} \/> : null\}/);
-  assert.doesNotMatch(card.slice(0, card.indexOf('data-testid="board-workout-card-actions"')), /<RunRow/);
-  assert.match(card, /<span>\{t\('Workout details'\)\}<\/span>/);
-  assert.match(card, /const otherDay = run\.date !== plannedDate;/);
-  assert.match(board, /const run = runSummary\(details\);/);
-  assert.match(board, /run=\{cardChip\?\.assignment\.garminActivityId \? runs\.get\(cardChip\.id\) \?\? null : null\}/);
+test('"פרטי האימון" opens the run when the workout was done (any day), otherwise the plan', async () => {
+  const { resolveAssignmentRowLink } = await import('../planning/assignment-row-link.ts');
+  const base = { assignedWorkoutId: 'aw-1', athleteEmail: 'c@x.com', name: 'REPS' };
+  assert.equal(resolveAssignmentRowLink({ ...base, garminActivityId: '22981' }, 'club-1')?.to, '/workout/22981');
+  assert.equal(resolveAssignmentRowLink(base, 'club-1')?.kind, 'planned');
+  assert.match(board, /const result = resolveAssignmentRowLink\(assignment, clubId,[^\n]*\n\s*if \(result\?\.kind === 'result'\) \{\n\s*navigate\(result\.to, \{ state: result\.state \}\);/);
+  assert.doesNotMatch(card, /RunRow|Planned workout details/);
 });
