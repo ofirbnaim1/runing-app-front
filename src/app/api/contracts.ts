@@ -1097,6 +1097,8 @@ export interface VdotPaceRowDto {
   paceLowSecondsPerKm?: number | null;
   paceHighSecondsPerKm?: number | null;
   display?: string | null;
+  /** E only: paceSecondsPerKm is the coach-approved pace from the athlete's easy runs, not the slow end of the range. */
+  fromRuns?: boolean | null;
 }
 
 export interface AthleteTrainingProfileDto {
