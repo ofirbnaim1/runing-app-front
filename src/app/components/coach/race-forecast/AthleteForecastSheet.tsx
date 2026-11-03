@@ -174,11 +174,17 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
                 <span className="g-small g-muted">{t('Pace {pace} per km', { pace: racePace(rangeTileSeconds(forecast, tile), state.result.distanceKm) })}</span>
               </div>
               <span className="g-small g-muted">
-                {t('Based on 12 weeks · {runs} steady runs · {blocks} key blocks · readiness {percent}%', {
-                  runs: String(forecast.steadyRuns),
-                  blocks: String(forecast.blocks.length),
-                  percent: String(readinessPercent(forecast)),
-                })}
+                {forecast.mainParts
+                  ? t('Based on 12 weeks · {runs} steady runs · {sessions} sessions with main parts · readiness {percent}%', {
+                    runs: String(forecast.steadyRuns),
+                    sessions: String(forecast.mainParts.length),
+                    percent: String(readinessPercent(forecast)),
+                  })
+                  : t('Based on 12 weeks · {runs} steady runs · {blocks} key blocks · readiness {percent}%', {
+                    runs: String(forecast.steadyRuns),
+                    blocks: String(forecast.blocks.length),
+                    percent: String(readinessPercent(forecast)),
+                  })}
               </span>
             </div>
 

@@ -6,6 +6,7 @@
 .g-rf-forecast { font-size: 2rem; font-weight: 700; line-height: 1.1; color: var(--g-text); letter-spacing: -0.01em; }
 .g-tile[data-main] { border-color: color-mix(in srgb, var(--g-accent) 45%, transparent); }
 .g-rf-table th, .g-rf-table td { padding: 9px 10px; white-space: nowrap; vertical-align: middle; }
+.g-rf-table td.g-rf-wrap { white-space: normal; min-width: 7.5rem; }
 .g-rf-chart { width: 100%; height: auto; max-width: 100%; display: block; }
 .g-rf-chart-blend { stroke: color-mix(in srgb, var(--g-accent) 70%, transparent); stroke-width: 1.5; stroke-dasharray: 4 4; }
 .g-rf-chart-block { fill: color-mix(in srgb, var(--g-t-thr) 80%, transparent); }
@@ -30,3 +31,32 @@
 .g-rf-cal { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.75rem; border-radius: 999px; width: fit-content; max-width: 100%;
   background: color-mix(in srgb, var(--g-accent, #a78bfa) 14%, transparent); color: var(--g-text); }
 .g-rf-cal-dot { width: 0.5rem; height: 0.5rem; border-radius: 999px; flex-shrink: 0; background: var(--g-accent, #a78bfa); }
+@media (max-width: 480px) {
+  .g-rf-table th, .g-rf-table td { padding: 8px 6px; }
+  .g-rf-table td.g-rf-wrap { min-width: 0; }
+  .g-rf-table td:first-child { white-space: normal; }
+}
+
+/* Free race plan (RacePlanFree) */
+.g-rplan-pad { display: flex; min-width: 0; flex-direction: column; gap: 10px; padding: 14px 16px; }
+.g-rplan-step { display: inline-flex; align-items: center; gap: 10px; }
+.g-rplan-step > button { display: inline-flex; width: 34px; height: 34px; align-items: center; justify-content: center; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; background: rgba(255, 255, 255, 0.06); color: var(--g-text); cursor: pointer; }
+.g-rplan-step > button:hover { background: rgba(255, 255, 255, 0.1); }
+.g-rplan-step > .g-num { min-width: 1.6em; text-align: center; font-size: 17px; font-weight: 600; }
+.g-rplan-hero { display: flex; min-width: 0; flex-direction: column; gap: 16px; padding: 18px; }
+.g-rplan-goal { font-size: 2.6rem; font-weight: 700; line-height: 1; letter-spacing: -0.02em; color: var(--g-text); }
+.g-rplan-pace { font-size: 1.35rem; font-weight: 600; color: var(--g-text); }
+.g-rplan-halves { display: flex; min-width: 0; gap: 6px; }
+.g-rplan-half { display: flex; min-width: 0; flex-basis: 0; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); }
+.g-rplan-half.is-second { background: linear-gradient(180deg, rgba(214, 190, 255, 0.16), rgba(196, 160, 255, 0.07)); border-color: rgba(208, 186, 255, 0.35); }
+.g-rplan-half-time { font-size: 1.2rem; font-weight: 600; color: var(--g-text); }
+.g-rplan-split { display: grid; width: 100%; min-width: 0; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr) 32px; align-items: center; gap: 8px; min-height: 48px; padding: 6px 12px 6px 16px; border: 0; background: transparent; color: var(--g-text); font: inherit; font-size: 15px; text-align: start; }
+.g-rplan-split > :nth-child(4) { text-align: end; justify-self: end; }
+.g-rplan-cell { width: 100%; min-width: 0; height: 36px; padding: 0 6px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px; background: rgba(255, 255, 255, 0.05); color: var(--g-text); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; text-align: center; }
+.g-rplan-cell:focus { outline: none; border-color: color-mix(in srgb, var(--g-accent) 60%, transparent); background: rgba(255, 255, 255, 0.08); }
+.g-rplan-remove { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: transparent; color: var(--g-muted); cursor: pointer; }
+.g-rplan-remove:hover { background: rgba(255, 255, 255, 0.06); color: var(--g-text); }
+.g-rplan-remove:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 0; }
+.g-rplan-foot { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px; }
+.g-rplan-split-head { min-height: 38px; color: var(--g-muted); font-size: 12.5px; font-weight: 600; }
+.g-rplan-note { display: block; margin-top: 2px; color: var(--g-accent-soft); font-size: 12px; line-height: 1.35; }
