@@ -93,9 +93,14 @@ export function RaceForecastAccuracy() {
   return (
     <div className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-10 pt-safe lg:px-0 lg:pb-0 lg:pt-0">
       <PageHeader
-        leading={<PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} />}
+        // Back and ⓘ share one row: the coach top bar shows the title, so a separate actions row would stay empty.
+        leading={(
+          <div className="flex min-w-0 items-center justify-between gap-3">
+            <PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} />
+            {infoButton}
+          </div>
+        )}
         title={t('Forecast accuracy')}
-        actions={infoButton}
       />
 
       {state.status === 'loading' ? (
