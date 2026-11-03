@@ -3727,6 +3727,12 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
   .g-ss-cap { font-size: var(--t-caption); line-height: 1.3; color: var(--g-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
   .g-ss-ch.is-main .g-ss-cap { color: var(--g-text-2); }
   .g-ss-ch.is-main .g-ss-cap b { color: var(--g-text); font-weight: 600; }
+  /* A narrow card (a Library family card, a phone chip): the main set keeps the width, the captions step aside. */
+  .g-ss-wrap { container-type: inline-size; min-width: 0; width: 100%; }
+  @container (max-width: 260px) {
+    .g-ss-ch.is-side, .g-ss.is-both .g-ss-ch.is-side { flex-basis: 15%; }
+    .g-ss-cap { display: none; }
+  }
   .g-ss [data-tip]:hover::after, .g-ss [data-tip]:focus::after {
     content: attr(data-tip); position: absolute; z-index: 30; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
     padding: 4px 9px; border-radius: 8px; border: 1px solid var(--g-hair-strong); background: #2a2633; color: var(--g-text);

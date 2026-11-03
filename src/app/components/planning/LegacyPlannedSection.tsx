@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router';
 import { CalendarPlus, ChevronDown, ChevronUp } from 'lucide-react';
 import { GlassCard } from '../glass';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
-import { PlanningNotice, StepsStructureBar, formatWorkoutMeta } from './WorkoutStructureBar';
+import { PlanningNotice, formatWorkoutMeta } from './WorkoutStructureBar';
+import { StructureStrip } from '../coach-board/StructureStrip';
 import { buildAssignFlowPath } from './assign-athlete-link';
 import { toPlanSteps } from './workout-builder-state';
 import { isBlockWorkout } from './workout-blocks';
@@ -109,7 +110,7 @@ export function LegacyPlannedSection({ clubId, coachEmail, onSavedToLibrary }: L
           {items.map((planned) => (
             <li key={planned.plannedWorkoutId} className="g-tile flex min-w-0 flex-col gap-2 p-3">
               <h3 className="g-h3 m-0 break-words">{planned.name}</h3>
-              <StepsStructureBar steps={planned.steps} height={28} />
+              <StructureStrip steps={planned.steps} />
               <p className="g-small g-sub g-num m-0">{formatWorkoutMeta(planned.steps, { withSteps: false })}</p>
               <div className="flex min-w-0 flex-wrap gap-2">
                 {isBlockWorkout(planned.steps) ? (
