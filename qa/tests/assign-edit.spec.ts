@@ -123,6 +123,19 @@ test('assign: whole code, own version with more reps, day for all + one moved, s
   // Each tile shows its athlete's own version: 3×2K for the long-named athlete, 4×2K for Itay.
   await expect(longRow.getByTestId('assign-flow-new-chip')).toContainText('3×2K');
   await expect(page.getByTestId('assign-flow-date-row').filter({ hasText: itay.name.split(' ')[0] }).getByTestId('assign-flow-new-chip')).toContainText('4×2K');
+  // 2026-11-03 owner bug: before "שיבוץ" the board showed no athlete's paces. A tile opens them, Itay's own version too,
+  // above the day picker; "עריכה רק ל־" there opens his own editor at ספורטאים.
+  await page.getByTestId('assign-flow-date-row').filter({ hasText: itay.name.split(' ')[0] }).getByTestId('assign-flow-new-chip').click();
+  const sheet = page.getByTestId('assign-flow-move');
+  await expect(sheet.getByTestId('assign-flow-move-paces')).toContainText('חלק עיקרי');
+  await expect(sheet).toContainText(`הקצבים של ${itay.name}`);
+  await sheet.getByTestId('assign-flow-move-edit').click();
+  await expect(page.getByTestId('assign-edit-layer')).toBeVisible();
+  await page.getByTestId('assign-edit-layer-save').click();
+  await page.getByTestId('assign-flow-continue-date').click();
+  await expect(page.getByTestId('assign-flow-date')).toBeVisible();
+  await expect(page.getByTestId('assign-flow-date-row').filter({ hasText: itay.name.split(' ')[0] }).getByTestId('assign-flow-new-chip')).toContainText('4×2K');
+
   await longRow.getByTestId('assign-flow-new-chip').click();
   await page.locator(`[data-testid="assign-flow-move-day"][data-date="${THU}"]`).click();
   await expect(page.locator(`[data-testid="assign-flow-move-day"][data-date="${THU}"]`)).toHaveCount(0);
