@@ -181,7 +181,7 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
 
   return (
     <GlassCard as="section" aria-labelledby="athlete-week-workouts" className="flex min-w-0 flex-col gap-3">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="g-label m-0" id="athlete-week-workouts">{t('Workouts · planned vs actual')}</h2>
         {navigator}
       </div>

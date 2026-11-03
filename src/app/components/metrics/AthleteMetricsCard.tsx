@@ -67,7 +67,8 @@ export function AthleteMetricsCard({ athleteId, onApplied }: AthleteMetricsCardP
   if (state.status === 'unavailable') return null;
 
   const data = state.status === 'ready' ? state.data : null;
-  const pending = data ? sortPendingProposals(data.pending ?? []) : [];
+  // The easy pace from the runs waits in the paces section, not here.
+  const pending = data ? sortPendingProposals((data.pending ?? []).filter((item) => item.reason !== 'easy_runs')) : [];
   const pendingMap = pendingByMetric(pending);
   const history = data ? buildMetricHistoryLines(data.history ?? []) : [];
   const garmin = data?.garmin ?? null;

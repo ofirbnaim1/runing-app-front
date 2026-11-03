@@ -1,7 +1,7 @@
 import type { AthleteFeedbackDto } from '../api/contracts';
 
-/** How far back the coach's pain card looks, in local days (today included). */
-export const PAIN_REPORT_DAYS = 14;
+/** How far back the coach's pain card looks, in local days (today included): the inbox's pain_reported window (TrainingRules.PainReportedDays). */
+export const PAIN_REPORT_DAYS = 7;
 
 export type PainReportRow = { date: string; athleteFeedback?: AthleteFeedbackDto | null };
 

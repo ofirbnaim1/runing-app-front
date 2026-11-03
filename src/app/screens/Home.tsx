@@ -33,6 +33,7 @@ import { GARMIN_HEALTH_PERMISSION_WARNING, isGarminHealthExportBlocked, isGarmin
 import { OldDomainNotice } from '../components/OldDomainNotice';
 import { BoardToast, type BoardToastState } from '../components/coach-board/BoardToast';
 import { PlanReadyHomeCard } from '../components/home/PlanReadyHomeCard';
+import { NewRecordCelebration } from '../components/home/NewRecordCelebration';
 import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
 import { buildThisWeekRing } from '../utils/homeWeek';
 import { buildStepBarSegments, sumWeekPlannedKm } from '../utils/homeGlass';
@@ -391,6 +392,7 @@ export function Home() {
 
       <OldDomainNotice />
       <BoardToast toast={garminToast} onDismiss={dismissGarminToast} />
+      {isAthlete ? <NewRecordCelebration /> : null}
 
       <PlanReadyHomeCard
         weekStart={weeklyTotals.startDate}

@@ -5,10 +5,10 @@ import { apiClient } from './client';
 // from Garmin, the calculator or the athlete reaches the profile without the coach's approval.
 // Values are whole numbers: bpm, or whole seconds per km for the threshold pace.
 
-export type AthleteMetricKey = 'maxHr' | 'restingHr' | 'lthr' | 'thresholdPaceSeconds';
+export type AthleteMetricKey = 'maxHr' | 'restingHr' | 'lthr' | 'thresholdPaceSeconds' | 'easyPaceSeconds';
 export type AthleteMetricSource = 'coach' | 'garmin' | 'derived' | 'athlete';
 export type MetricProposalStatus = 'pending' | 'approved' | 'rejected' | 'superseded';
-export type MetricProposalReason = 'garmin_resting_hr' | 'garmin_vo2max' | 'activity_max_hr' | 'athlete_edit' | 'race_result' | 'onboarding_result';
+export type MetricProposalReason = 'garmin_resting_hr' | 'garmin_vo2max' | 'activity_max_hr' | 'athlete_edit' | 'race_result' | 'onboarding_result' | 'easy_runs';
 export type AthleteMetricUnit = 'bpm' | 'sec_per_km';
 
 // Numbers come from DynamoDB as whole numbers or doubles; utils/athleteMetrics reads them defensively.
@@ -35,6 +35,15 @@ export interface MetricProposalEvidenceDto {
   /** athlete_edit from the onboarding without a result: the easy pace the threshold pace was derived from (via vdot). */
   easyPaceSeconds?: number | null;
   assignedWorkoutId?: string | null;
+  /** easy_runs: the easy runs behind the suggestion. */
+  runCount?: number | null;
+  medianPaceSeconds?: number | null;
+  rangeFastSeconds?: number | null;
+  rangeSlowSeconds?: number | null;
+  /** easy_runs: the runs were faster than the fast end of the range, so the VDOT looks too low. */
+  vdotLow?: boolean | null;
+  /** race_result from an activity (coach list): approving writes it as the distance's new personal record. */
+  newPersonalRecord?: boolean | null;
 }
 
 export interface MetricProposalDto {
@@ -95,6 +104,17 @@ export interface AthleteMetricsDto {
   pending: MetricProposalDto[];
   /** Newest first, at most 50. */
   history: AthleteMetricHistoryEntryDto[];
+  /** The newest race the coach approved as a personal record (last 30 days); Home celebrates it once. */
+  newPersonalRecord?: NewPersonalRecordDto | null;
+}
+
+export interface NewPersonalRecordDto {
+  proposalId: string;
+  /** 5 / 10 / 21.0975 / 42.195. */
+  distanceKm: number;
+  timeSeconds: number;
+  date: string;
+  approvedAt: string;
 }
 
 export interface CoachMetricProposalsDto {

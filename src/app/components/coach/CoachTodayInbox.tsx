@@ -18,7 +18,7 @@ import {
   type InboxRow,
 } from '../../utils/coachInbox';
 import { countCards, groupMorningInbox, type MorningCard, type MorningGroups, type MorningItem, type Severity } from '../../utils/coachMorning';
-import { describeDecision, describeProposalReason, formatMetricValue, metricLabel, type MetricProposalDecision } from '../../utils/athleteMetrics';
+import { describeDecision, describeProposalReason, formatMetricValue, metricLabel, newRecordTag, type MetricProposalDecision } from '../../utils/athleteMetrics';
 import { getAttentionShortAction } from '../../utils/needsAttention';
 import { getProposalKind } from '../../utils/todayList';
 import { GlassAvatar, GlassCard, ToneBadge } from '../glass';
@@ -304,20 +304,24 @@ export function CoachTodayInbox({
     );
   };
 
-  const renderProposal = (item: Extract<MorningItem, { kind: 'proposal' }>, primary: boolean) => {
+  const renderProposal = (item: Extract<MorningItem, { kind: 'proposal' }>, primary: boolean, email: string) => {
     const { proposal } = item;
     const busy = busyProposal === proposal.proposalId;
     const reasonText = describeProposalReason(proposal);
+    const recordTag = newRecordTag(proposal);
+    const runId = proposal.reason === 'race_result' ? proposal.evidence?.activityId?.trim() : '';
     return (
       <div key={item.key} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-kind="proposal" aria-busy={busy || undefined}>
         <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-1">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <ToneBadge tone="partial" plain>{getProposalKind(proposal) === 'race' ? t('Race to approve') : t('Metric to approve')}</ToneBadge>
+            {recordTag
+              ? <ToneBadge tone="brand" plain><span data-new-record>🏆 {recordTag}</span></ToneBadge>
+              : <ToneBadge tone="partial" plain>{getProposalKind(proposal) === 'race' ? t('Race to approve') : getProposalKind(proposal) === 'easy' ? t('Pace to approve') : t('Metric to approve')}</ToneBadge>}
             <span className="g-small g-sub flex min-w-0 items-center gap-1.5">
               <span>{metricLabel(proposal.metric)}</span>
-              <span className="g-num" dir="ltr">{formatMetricValue(proposal.metric, proposal.currentValue)}</span>
+              <span className="g-num" dir="auto">{formatMetricValue(proposal.metric, proposal.currentValue)}</span>
               <ArrowRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" />
-              <span className="g-num text-g-text" dir="ltr">{formatMetricValue(proposal.metric, proposal.proposedValue)}</span>
+              <span className="g-num text-g-text" dir="auto">{formatMetricValue(proposal.metric, proposal.proposedValue)}</span>
             </span>
           </div>
           {primary && reasonText ? <span className="g-small g-muted min-w-0 break-words">{reasonText}</span> : null}
@@ -341,8 +345,19 @@ export function CoachTodayInbox({
             onClick={() => void rejectProposal(proposal)}
             aria-label={t('Reject {metric} {value}', { metric: metricLabel(proposal.metric), value: formatMetricValue(proposal.metric, proposal.proposedValue) })}
           >
-            {t('Reject')}
+            {getProposalKind(proposal) === 'easy' ? t('Not now') : t('Reject')}
           </button>
+          {runId ? (
+            <Link
+              className="g-btn g-btn-sm"
+              data-today-run
+              to={`/workout/${encodeURIComponent(runId)}`}
+              state={withBackNavigation({ athleteEmail: email || undefined, source: 'coach-inbox' }, back)}
+              aria-label={t('Open the race of {name}', { name: proposal.athleteName ?? '' })}
+            >
+              {t('To the run')}
+            </Link>
+          ) : null}
         </div>
       </div>
     );
@@ -414,8 +429,8 @@ export function CoachTodayInbox({
             ) : null}
           </div>
         </div>
-        {first.kind === 'proposal' ? renderProposal(first, true) : null}
-        {restProposals.map((item) => renderProposal(item, false))}
+        {first.kind === 'proposal' ? renderProposal(first, true, email) : null}
+        {restProposals.map((item) => renderProposal(item, false, email))}
         {reply ? <QuickReply threadKey={reply.threadKey} athleteEmail={email} name={card.name} onSent={() => markHandled([reply.row])} /> : null}
         {errors.map((error) => <p key={error} className="g-small m-0 break-words text-missed" role="alert">{error}</p>)}
       </SwipeCard>

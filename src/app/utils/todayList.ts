@@ -5,7 +5,7 @@ import type { MetricProposalDto } from '../api/athlete-metrics.ts';
 import { getReasonUrgency } from './needsAttention.ts';
 import type { InboxRow } from './coachInbox.ts';
 
-export type ProposalKind = 'metric' | 'race';
+export type ProposalKind = 'metric' | 'race' | 'easy';
 
 export type TodayEntry =
   | { kind: 'attention'; key: string; row: InboxRow }
@@ -13,7 +13,7 @@ export type TodayEntry =
 
 /** A race result waits as "race to approve"; every other proposal is a "metric to approve". */
 export function getProposalKind(proposal: Pick<MetricProposalDto, 'reason'>): ProposalKind {
-  return proposal.reason === 'race_result' ? 'race' : 'metric';
+  return proposal.reason === 'race_result' ? 'race' : proposal.reason === 'easy_runs' ? 'easy' : 'metric';
 }
 
 /**

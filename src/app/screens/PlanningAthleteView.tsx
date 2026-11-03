@@ -805,6 +805,7 @@ function AthleteViewScreen() {
             weekStart={summaryWeekStart}
             currentWeekStart={currentWeekStart}
             onChange={setSummaryWeekStart}
+            fill
           />
         )}
       />
