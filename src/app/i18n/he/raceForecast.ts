@@ -179,5 +179,5 @@ export const raceForecastHe: Dictionary = {
   'Dots: main parts of key sessions': 'נקודות: חלקים מרכזיים באימוני מפתח',
   'Based on 12 weeks · {runs} steady runs · {sessions} sessions with main parts · readiness {percent}%': 'מבוסס על 12 שבועות · {runs} ריצות יציבות · {sessions} אימונים עם חלקים מרכזיים · מוכנות {percent}%',
   'Reference result': 'תוצאת ייחוס',
-  'Free race calculator: a goal time and a split plan in blocks of 5 km, for anyone.': 'מחשבון חופשי לכל אחד/ת: זמן מטרה ותכנון ספליטים במקטעים של 5 ק"מ.',
+  'Free race calculator: a goal time and a split plan in blocks of 5 km, for anyone.': 'מחשבון חופשי לכל אחד/ת: זמן מטרה ותכנון ספליטים לפי בחירה.',
 };

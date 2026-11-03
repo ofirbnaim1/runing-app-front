@@ -141,10 +141,8 @@ export const racecalcHe: Dictionary = {
   'Gel notes every {minutes}m': "תזכורת ג'ל כל {minutes}m",
   'Average pace': 'קצב ממוצע',
   'Halves': 'מחציות',
-  'Pace per kilometre': 'קצב לכל ק"מ',
   'Keep each kilometre within ±{seconds}s of its pace': 'טווח מותר: ±{seconds}s מהקצב בכל ק"מ',
-  'Splits by kilometre': 'ספליטים לפי ק"מ',
-  'Splits · every 5 km': 'ספליטים · כל 5 ק"מ',
-  'Tap a block to see each kilometre.': 'לחיצה על מקטע פותחת את הק"מ שבו.',
-  'Pick a distance and a goal time to see the plan in blocks of 5 km.': 'בוחרים מרחק וזמן מטרה, והתכנון מופיע במקטעים של 5 ק"מ.',
+  'Pick a distance and a goal time to see the plan in splits you can change.': 'בוחרים מרחק וזמן מטרה, והתכנון מופיע בספליטים שאפשר לשנות.',
+  'Splits': 'ספליטים',
+  'Change the km or the pace of any split, add or remove splits.': 'אפשר לשנות מרחק וקצב בכל ספליט, להוסיף ולהסיר.',
 };

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, ChevronDown, Copy, Minus, Plus } from 'lucide-react';
+import { Check, Copy, Minus, Plus, RotateCcw, X } from 'lucide-react';
 import { t } from '../../../i18n/i18n.ts';
 import { ChoiceChips, GlassEmptyState, GroupedSection } from '../../glass';
 import { DurationField } from '../../DurationField';
@@ -17,6 +17,19 @@ import {
 } from '../../../utils/raceCalculator.ts';
 import { groupPlanRows, runnerPlanToText, type PlanGroup } from '../../../utils/raceGroup';
 import { Num, distanceLabel, targetKm, type DistanceChoice, type TargetKey } from './shared';
+import {
+  MAX_RACE_SEGMENTS,
+  addSegment,
+  canAddSegment,
+  cumulativeSeconds,
+  describeGoalGap,
+  formatPace,
+  removeSegment,
+  segmentRanges,
+  type RaceSegment,
+} from '../../coach-board/race-plan.ts';
+import { parsePaceInput } from '../../coach-board/week-autofill.ts';
+import { parseKmInput } from '../../coach-board/week-autofill-view.ts';
 
 const DISTANCES: TargetKey[] = ['5k', '10k', 'half', 'marathon'];
 
@@ -139,12 +152,11 @@ export function RacePlanFree() {
         {built.plan ? (
           <>
             <PlanHero plan={built.plan} distanceText={distanceText} />
-            <PlanSplits groups={built.groups} />
-            <CopyPlan plan={built.plan} groups={built.groups} distanceText={distanceText} />
+            <PlanSplits key={String(distanceKm)} plan={built.plan} groups={built.groups} distanceText={distanceText} />
           </>
         ) : built.error ? null : (
           <div className="g-milky p-5">
-            <GlassEmptyState variant="none" title={t('Enter a goal time')} description={t('Pick a distance and a goal time to see the plan in blocks of 5 km.')} />
+            <GlassEmptyState variant="none" title={t('Enter a goal time')} description={t('Pick a distance and a goal time to see the plan in splits you can change.')} />
           </div>
         )}
       </section>
@@ -180,8 +192,6 @@ function PlanHero({ plan, distanceText }: { plan: RacePlan; distanceText: string
         </div>
       </div>
 
-      <PaceProfile plan={plan} />
-
       <span className="g-small g-muted">
         {t('Keep each kilometre within ±{seconds}s of its pace', { seconds: String(plan.bandSeconds) })}
       </span>
@@ -189,73 +199,128 @@ function PlanHero({ plan, distanceText }: { plan: RacePlan; distanceText: string
   );
 }
 
-/** One bar per kilometre, km 1 on the right (RTL timeline); a taller bar is a faster kilometre. */
-function PaceProfile({ plan }: { plan: RacePlan }) {
-  const rows = plan.rows;
-  const paces = rows.map((row) => row.paceSecondsPerKm);
-  const fastest = Math.min(...paces);
-  const slowest = Math.max(...paces);
-  const width = 300;
-  const height = 40;
-  const gap = rows.length > 30 ? 2 : 4;
-  const barWidth = (width - gap * (rows.length - 1)) / rows.length;
-  const heightOf = (pace: number) => (slowest === fastest ? 0.8 : 0.62 + 0.38 * ((slowest - pace) / (slowest - fastest))) * height;
-  return (
-    <svg className="g-rplan-profile" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label={t('Pace per kilometre')}>
-      {rows.map((row, index) => {
-        const h = heightOf(row.paceSecondsPerKm);
-        const x = width - (index + 1) * barWidth - index * gap;
-        return <rect key={row.endKm} x={x} y={height - h} width={barWidth} height={h} rx={Math.min(3, barWidth / 2)} className={row.half === 2 ? 'is-second' : undefined} />;
-      })}
-    </svg>
-  );
+type Row = { km: string; pace: string };
+
+const toRows = (segments: readonly RaceSegment[]): Row[] => segments.map((item) => ({ km: formatKm(item.distanceKm), pace: formatPace(item.paceSeconds) }));
+
+function parseRows(rows: readonly Row[]): RaceSegment[] | null {
+  const segments: RaceSegment[] = [];
+  for (const row of rows) {
+    const km = parseKmInput(row.km, 43);
+    const pace = parsePaceInput(row.pace);
+    if (km == null || km < 0.1 || pace == null) return null;
+    segments.push({ distanceKm: Math.round(km * 1000) / 1000, paceSeconds: pace });
+  }
+  return segments.length > 0 ? segments : null;
 }
 
-function PlanSplits({ groups }: { groups: PlanGroup[] }) {
-  const [open, setOpen] = useState<Record<number, boolean>>({});
-  const flat = groups.length === 1;
-  const head = (
-    <div className="g-rplan-split g-rplan-split-head" aria-hidden="true">
-      <span>{flat ? t('km') : t('Distance')}</span><span>{t('Pace')}</span><span>{t('Split')}</span><span>{t('Cumulative')}</span>
-    </div>
-  );
-  const kmRow = (row: PlanGroup['rows'][number], nested: boolean) => (
-    <div key={`km-${row.endKm}`} className={`g-rplan-split${nested ? ' is-nested' : ''}`} role="row">
-      <span role="rowheader">
-        <Num>{formatKm(row.endKm)}</Num>
-        {row.notes.length > 0 ? <span className="g-rplan-note">{row.notes.map((note) => noteText(note)).join(' · ')}</span> : null}
-      </span>
-      <Num>{formatPaceClock(row.paceSecondsPerKm)}</Num>
-      <Num>{formatClock(row.segmentSeconds)}</Num>
-      <Num>{formatClock(row.cumulativeSeconds)}</Num>
-    </div>
-  );
+/** The strategy's 5 km blocks as the starting splits. */
+function autoSegments(groups: readonly PlanGroup[]): RaceSegment[] {
+  return groups.map((group) => ({ distanceKm: Math.round((group.endKm - group.startKm) * 1000) / 1000, paceSeconds: Math.round(group.paceSecondsPerKm) }));
+}
+
+/**
+ * The splits of the plan (2026-11-03): the strategy's 5 km blocks until the runner changes one. Any number of splits
+ * (up to the race-day limit): "Add segment" halves the finish, ✕ joins a split into its neighbour, km and pace are typed.
+ */
+function PlanSplits({ plan, groups, distanceText }: { plan: RacePlan; groups: PlanGroup[]; distanceText: string }) {
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const manual = rows != null;
+  const shown = rows ?? toRows(autoSegments(groups));
+  const segments = rows ? parseRows(rows) : autoSegments(groups);
+  // Until a change the times are the strategy's own (not the rounded paces), so the finish is the goal.
+  const cumulative = rows ? (segments ? cumulativeSeconds(segments) : []) : groups.map((group) => group.cumulativeSeconds);
+  const total = cumulative[cumulative.length - 1];
+  const diff = manual && segments && total != null ? Math.round(total - plan.goalSeconds) : null;
+  const ranges = segments ? segmentRanges(segments) : shown.map((_, index) => String(index + 1));
+  const notesOf = (index: number) =>
+    manual ? '' : (groups[index]?.rows ?? []).flatMap((row) => row.notes).filter((note) => note.kind !== 'start').map(noteText).join(' · ');
+
+  const edit = (index: number, patch: Partial<Row>) => setRows(shown.map((row, at) => (at === index ? { ...row, ...patch } : row)));
+  const add = () => {
+    if (segments && canAddSegment(segments)) setRows(toRows(addSegment(segments)));
+  };
+  const remove = (index: number) => {
+    const parsed = parseRows(shown);
+    setRows(parsed ? toRows(removeSegment(parsed, index)) : shown.filter((_, at) => at !== index));
+  };
+
+  let endKm = 0;
+  const textGroups: PlanGroup[] = (segments ?? []).map((segment, index) => {
+    const startKm = endKm;
+    endKm += segment.distanceKm;
+    return {
+      startKm,
+      endKm,
+      segmentSeconds: segment.distanceKm * segment.paceSeconds,
+      paceSecondsPerKm: manual ? segment.paceSeconds : groups[index]?.paceSecondsPerKm ?? segment.paceSeconds,
+      cumulativeSeconds: cumulative[index] ?? 0,
+      rows: manual ? [] : groups[index]?.rows ?? [],
+    };
+  });
+
   return (
-    <GroupedSection title={flat ? t('Splits by kilometre') : t('Splits · every 5 km')} note={flat ? undefined : t('Tap a block to see each kilometre.')}>
-      <div className="g-glist-item">{head}</div>
-      {flat ? groups[0].rows.map((row) => <div key={row.endKm} className="g-glist-item">{kmRow(row, false)}</div>) : groups.map((group, index) => {
-        const isOpen = Boolean(open[index]);
-        return (
-          <div key={group.startKm} className="g-glist-item" data-open={isOpen}>
+    <>
+      <GroupedSection title={t('Splits')} note={t('Change the km or the pace of any split, add or remove splits.')}>
+        <div className="g-glist-item">
+          <div className="g-rplan-split g-rplan-split-head" aria-hidden="true">
+            <span>{t('Distance')}</span><span>{t('Km')}</span><span>{t('Pace')}</span><span>{t('Cumulative')}</span><span />
+          </div>
+        </div>
+        {shown.map((row, index) => {
+          const label = ranges[index] ?? String(index + 1);
+          const notes = notesOf(index);
+          return (
+            <div key={index} className="g-glist-item">
+              <div className="g-rplan-split" data-testid="free-plan-split">
+                <span className="min-w-0">
+                  <Num>{label}</Num>
+                  {notes ? <span className="g-rplan-note">{notes}</span> : null}
+                </span>
+                <input className="g-rplan-cell" dir="ltr" inputMode="decimal" value={row.km} onChange={(event) => edit(index, { km: event.target.value })} aria-label={t('{segment} distance (km)', { segment: label })} />
+                <input className="g-rplan-cell" dir="ltr" inputMode="numeric" value={row.pace} onChange={(event) => edit(index, { pace: event.target.value })} aria-label={t('{segment} pace per km', { segment: label })} />
+                <Num>{cumulative[index] != null ? formatClock(cumulative[index]) : '—'}</Num>
+                {shown.length > 1 ? (
+                  <button type="button" className="g-rplan-remove" onClick={() => remove(index)} aria-label={t('Remove {segment}', { segment: label })}>
+                    <X aria-hidden="true" className="h-4 w-4" />
+                  </button>
+                ) : <span aria-hidden="true" />}
+              </div>
+            </div>
+          );
+        })}
+        <div className="g-glist-item">
+          <div className="g-rplan-foot">
             <button
               type="button"
-              className="g-rplan-split is-block"
-              aria-expanded={isOpen}
-              onClick={() => setOpen((current) => ({ ...current, [index]: !current[index] }))}
+              className="g-btn g-btn-sm"
+              onClick={add}
+              disabled={!segments || !canAddSegment(segments)}
+              title={shown.length >= MAX_RACE_SEGMENTS ? t('Up to {count} segments', { count: MAX_RACE_SEGMENTS }) : undefined}
+              data-testid="free-plan-add"
             >
-              <span className="inline-flex min-w-0 items-center gap-1.5">
-                <ChevronDown aria-hidden="true" className="g-glist-chev" />
-                <Num>{formatKm(group.startKm)}–{formatKm(group.endKm)}</Num>
-              </span>
-              <Num>{formatPaceClock(group.paceSecondsPerKm)}</Num>
-              <Num>{formatClock(group.segmentSeconds)}</Num>
-              <Num className="text-g-text">{formatClock(group.cumulativeSeconds)}</Num>
+              <Plus aria-hidden="true" className="h-4 w-4" />
+              {t('Add segment')}
             </button>
-            {isOpen ? <div className="pb-2">{group.rows.map((row) => kmRow(row, true))}</div> : null}
+            {!manual ? null : !segments ? (
+              <span className="g-small text-missed" role="alert">{t('Every segment needs a distance (at least 0.1 km) and a pace such as 4:25')}</span>
+            ) : diff != null && Math.abs(diff) <= 1 ? (
+              <span className="g-small font-semibold text-actual">{t('Meets the goal')}</span>
+            ) : diff != null ? (
+              <span className="g-small font-semibold text-partial">{describeGoalGap(diff)}</span>
+            ) : null}
           </div>
-        );
-      })}
-    </GroupedSection>
+        </div>
+        {manual ? (
+          <div className="g-glist-item">
+            <button type="button" className="g-glist-row" onClick={() => setRows(null)}>
+              <span className="g-glist-label inline-flex items-center gap-2"><RotateCcw aria-hidden="true" className="h-4 w-4" />{t('Re-plan from the goal')}</span>
+            </button>
+          </div>
+        ) : null}
+      </GroupedSection>
+      <CopyPlan plan={plan} groups={textGroups} distanceText={distanceText} />
+    </>
   );
 }
 

@@ -50,16 +50,13 @@
 .g-rplan-half { display: flex; min-width: 0; flex-basis: 0; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); }
 .g-rplan-half.is-second { background: linear-gradient(180deg, rgba(214, 190, 255, 0.16), rgba(196, 160, 255, 0.07)); border-color: rgba(208, 186, 255, 0.35); }
 .g-rplan-half-time { font-size: 1.2rem; font-weight: 600; color: var(--g-text); }
-.g-rplan-profile { display: block; width: 100%; height: 40px; }
-.g-rplan-profile rect { fill: rgba(255, 255, 255, 0.16); }
-.g-rplan-profile rect.is-second { fill: color-mix(in srgb, var(--g-accent) 48%, transparent); }
-.g-rplan-split { display: grid; width: 100%; min-width: 0; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); align-items: center; gap: 8px; min-height: 48px; padding: 8px 16px; border: 0; background: transparent; color: var(--g-text-2); font: inherit; font-size: 15px; text-align: start; }
-.g-rplan-split > :not(:first-child) { text-align: end; justify-self: end; }
+.g-rplan-split { display: grid; width: 100%; min-width: 0; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr) 32px; align-items: center; gap: 8px; min-height: 48px; padding: 6px 12px 6px 16px; border: 0; background: transparent; color: var(--g-text); font: inherit; font-size: 15px; text-align: start; }
+.g-rplan-split > :nth-child(4) { text-align: end; justify-self: end; }
+.g-rplan-cell { width: 100%; min-width: 0; height: 36px; padding: 0 6px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px; background: rgba(255, 255, 255, 0.05); color: var(--g-text); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; text-align: center; }
+.g-rplan-cell:focus { outline: none; border-color: color-mix(in srgb, var(--g-accent) 60%, transparent); background: rgba(255, 255, 255, 0.08); }
+.g-rplan-remove { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: transparent; color: var(--g-muted); cursor: pointer; }
+.g-rplan-remove:hover { background: rgba(255, 255, 255, 0.06); color: var(--g-text); }
+.g-rplan-remove:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 0; }
+.g-rplan-foot { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px; }
 .g-rplan-split-head { min-height: 38px; color: var(--g-muted); font-size: 12.5px; font-weight: 600; }
-.g-rplan-split.is-block { cursor: pointer; color: var(--g-text); font-weight: 500; border-radius: inherit; }
-.g-rplan-split.is-block:hover { background: rgba(255, 255, 255, 0.035); }
-.g-rplan-split.is-block:focus-visible { outline: 2px solid var(--g-accent); outline-offset: -2px; }
-.g-rplan-split.is-nested { min-height: 40px; padding-inline-start: 38px; font-size: 14px; }
 .g-rplan-note { display: block; margin-top: 2px; color: var(--g-accent-soft); font-size: 12px; line-height: 1.35; }
-.g-rplan-split .g-glist-chev { transform: rotate(90deg); }
-.g-glist-item[data-open='true'] .g-rplan-split .g-glist-chev { transform: none; }
