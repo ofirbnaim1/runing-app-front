@@ -242,7 +242,7 @@ test('group week: segments skip empty parts; the trend is a sentence on ratios o
   const previousWeek = { weekStart: '2026-10-11', doneCount: 40, dueCount: 48, distanceKm: 700, teamAdherence: 0.84, teamCompliance: 0.81 };
   assert.equal(
     describeWeekTrend({ teamAdherence: 0.9, teamCompliance: 0.82, previousWeek }),
-    'Adherence rose from 84% to 90%; Execution quality similar to last week (82%)',
+    'Adherence rose from 84% to 90%',
   );
   assert.match(describeWeekTrend({ teamAdherence: 0.7, teamCompliance: null, previousWeek }) ?? '', /^Adherence fell from 84% to 70%$/);
   assert.equal(describeWeekTrend({ teamAdherence: 0.9, teamCompliance: 0.8, previousWeek: null }), null);

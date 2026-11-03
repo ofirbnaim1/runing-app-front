@@ -1,12 +1,15 @@
 import type { CoachDashboardResponse } from '../../../api/planning-contracts';
 import { t } from '../../../i18n/i18n.ts';
 import { buildWeekSegments, describeWeekTrend } from '../../../utils/coachMorning';
+import { PulseRow } from './PulseRow';
+
+type BackTarget = { to: string; label: string };
 
 const pct = (value: number) => `${Math.round(value * 100)}%`;
 
 function Meter({ label, value, hint }: { label: string; value: number | null | undefined; hint: string }) {
   return (
-    <div className="g-tile g-cm-tile min-w-0">
+    <div className="g-tile g-cm-tile h-full min-w-0">
       <span className="g-label">{label}</span>
       {value != null ? (
         <>
@@ -23,10 +26,11 @@ function Meter({ label, value, hint }: { label: string; value: number | null | u
 }
 
 /**
- * The group's week (A+ part D): adherence and execution quality as meters, one stacked bar of done /
- * done / missed / expected with direct labels, and the change from last week in words.
+ * The group's week: one card with 4 stats in a 2×2 grid (adherence, then the pulse: main-part pace, key
+ * sessions, too fast), one stacked bar of done / missed / expected with direct labels, and the change from
+ * last week in words. Execution quality is not here: the main-part pace already says how the work went.
  */
-export function TeamWeekCard({ data }: { data: CoachDashboardResponse }) {
+export function TeamWeekCard({ data, back }: { data: CoachDashboardResponse; back: BackTarget }) {
   const segments = buildWeekSegments(data);
   const total = segments.reduce((sum, segment) => sum + segment.count, 0);
   const trend = describeWeekTrend(data);
@@ -39,10 +43,11 @@ export function TeamWeekCard({ data }: { data: CoachDashboardResponse }) {
         <span className="g-small g-muted g-num" dir="auto">{t('{km} km', { km: km.toLocaleString() })}</span>
       </div>
 
-      <div className="grid min-w-0 grid-cols-2 gap-2">
-        <Meter label={t('Adherence')} value={data.teamAdherence} hint={t('Nothing due yet')} />
-        <Meter label={t('Execution quality')} value={data.teamCompliance} hint={t('No results yet')} />
-      </div>
+      <PulseRow
+        pulse={data.pulse}
+        back={back}
+        leading={<Meter label={t('Adherence')} value={data.teamAdherence} hint={t('Nothing due yet')} />}
+      />
 
       {total > 0 ? (
         <div className="flex min-w-0 flex-col gap-2">
