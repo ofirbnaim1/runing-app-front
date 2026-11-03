@@ -49,6 +49,28 @@ export interface RaceForecastBlock {
   vdot: number;
 }
 
+/** One planned run step of a key session: all its reps, without the rests. */
+export interface RaceForecastMainPart {
+  /** Daniels anchor of the step: threshold, interval, 5k, 10k, half, marathon. */
+  kind: string;
+  reps: number;
+  km: number;
+  /** Seconds per km slower than the anchor (progressions: M+15s); 0 when on the anchor. */
+  offsetSeconds: number;
+  actualPaceSeconds: number;
+  targetPaceSeconds: number;
+  vdot: number;
+}
+
+/** A key session of the last 6 weeks and the VDOT its main parts show. */
+export interface RaceForecastMainSession {
+  date: string;
+  activityId?: string | null;
+  name: string;
+  vdot: number;
+  parts: RaceForecastMainPart[];
+}
+
 export interface RaceForecast {
   modelVersion: number;
   asOf: string;
@@ -69,6 +91,8 @@ export interface RaceForecast {
   steadyRuns: number;
   efforts: RaceForecastEffort[];
   blocks: RaceForecastBlock[];
+  /** Key sessions behind the "key" signal; when present they replace the heart-rate blocks. */
+  mainParts?: RaceForecastMainSession[] | null;
   /** The model time before the personal calibration (null on forecasts from before it). */
   uncalibratedSeconds?: number | null;
   /** Personal calibration from the athlete's own race results; null until the first result. */

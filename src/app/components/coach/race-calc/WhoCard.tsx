@@ -9,6 +9,8 @@ export type Source = 'athletes' | 'result';
 
 type Props = {
   source: Source;
+  /** Free calculator: a typed result only, no athletes picker. */
+  resultOnly?: boolean;
   onSourceChange: (source: Source) => void;
   athletes: Athlete[] | null;
   groups: AthleteGroup[];
@@ -31,8 +33,8 @@ export function WhoCard(props: Props) {
   return (
     <GlassCard as="section" aria-labelledby="rc-who" className="flex min-w-0 flex-col gap-3">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <h2 className="g-h3 m-0" id="rc-who">{t('Who runs')}</h2>
-        <SegmentedControl
+        <h2 className="g-h3 m-0" id="rc-who">{props.resultOnly ? t('Reference result') : t('Who runs')}</h2>
+        {props.resultOnly ? null : <SegmentedControl
           ariaLabel={t('Prediction source')}
           value={source}
           onChange={props.onSourceChange}
@@ -40,7 +42,7 @@ export function WhoCard(props: Props) {
             { value: 'athletes', label: t('Athletes') },
             { value: 'result', label: t('Recent result') },
           ]}
-        />
+        />}
       </div>
       {source === 'athletes' ? (
         props.athletes ? (
