@@ -47,13 +47,14 @@ test('a Library workout with an 8-step sequence code longer than 80 characters s
   expect((await made.json() as { code: string }).code).toBe(code);
 });
 
-test('a name over 120 characters is refused, so the builder never offers one', async () => {
+// The server takes names as long as codes (200, back #156); the builder still keeps its own suggestions to 120.
+test('a name over 200 characters is refused', async () => {
   const coach = session('coach');
   const made = await fetch(`${API_URL}/api/coach/workout-templates`, {
     method: 'POST',
     headers: coach.headers,
     body: JSON.stringify({
-      clubId: coach.clubId, coachEmail: coach.coachEmail, name: `${NAME} ${'x'.repeat(120)}`, notes: '', workoutType: 'fartlek', code: 'FRTK·16.0KM',
+      clubId: coach.clubId, coachEmail: coach.coachEmail, name: 'x'.repeat(201), notes: '', workoutType: 'fartlek', code: 'FRTK·16.0KM',
       steps: [{ stepKey: 'run', stepType: 'run', advancementType: 'automatic', durationKind: 'distance', durationValue: 16, durationUnit: 'km', plannedNotes: '', children: [] }],
     }),
   });
