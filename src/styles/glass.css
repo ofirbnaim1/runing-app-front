@@ -1457,6 +1457,21 @@ body::after {
   .g-bubble-mine .g-bubble-quote-name { color: #5b2d86; }
   .g-bubble-theirs .g-bubble-quote-name { color: var(--g-accent); }
   .g-bubble-meta-on-image { background: rgba(0, 0, 0, 0.45); color: #fff !important; }
+  /* The athlete's run feedback card: milky glass with a lilac edge on both sides, so its RPE and pain tags read. */
+  .g-bubble-feedback.g-bubble-mine {
+    background: rgba(255, 255, 255, 0.11);
+    border: 1px solid rgba(227, 160, 255, 0.45);
+    color: var(--g-text);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .g-bubble-feedback.g-bubble-theirs { border-color: rgba(227, 160, 255, 0.45); }
+  .g-bubble-feedback.g-bubble-mine .g-bubble-meta { color: rgba(246, 243, 250, 0.7); }
+  .g-bubble-feedback.g-bubble-mine.g-bubble-tail::before { background: rgba(255, 255, 255, 0.13); top: -1px; }
+  .g-bubble-feedback .g-tick-read { color: var(--g-accent); }
+  .g-bubble-feedback-head { color: var(--g-accent); }
+  .g-bubble-run { background: rgba(255, 255, 255, 0.08); border: 1px solid var(--g-hair-soft); color: var(--g-text); }
+  a.g-bubble-run:hover { background: rgba(255, 255, 255, 0.13); }
   .g-bubble-flash { animation: g-bubble-flash 1.2s ease; }
   @keyframes g-bubble-flash { 0%, 60% { filter: brightness(1.25); } 100% { filter: none; } }
   .g-reaction-chip {

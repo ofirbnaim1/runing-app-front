@@ -221,6 +221,8 @@ export function AthleteFeedbackForm({ draft, onChange, onSave, onCancel, saving 
 
       {error ? <p role="alert" className="g-small m-0 text-missed">{error}</p> : null}
 
+      <p className="g-small g-muted m-0" data-testid="athlete-feedback-chat-hint">{t('Also shown in the conversation with your coach')}</p>
+
       <div className="flex flex-wrap items-center gap-2.5">
         <button type="submit" className="g-btn g-btn-accent" disabled={saving || !canSave || !isValidRpe(draft.rpe)}>
           {saving ? t('Saving…') : (saveLabel ?? t('Save'))}
@@ -338,9 +340,13 @@ export function AthleteFeedbackCard({ activityId, feedback, onSaved, bare = fals
  * feedback form in a bottom sheet. The element carries the #how-did-it-feel anchor that notifications link to.
  */
 /** `variant="link"`: a purple text action inside the run's date row (approved 2026-10-19) instead of a button. */
-export function AthleteFeedbackChip({ activityId, feedback, onSaved, autoOpen = false, variant = 'button' }: AthleteFeedbackCardProps & { autoOpen?: boolean; variant?: 'button' | 'link' }) {
+export function AthleteFeedbackChip({ activityId, feedback, onSaved, autoOpen = false, variant = 'button', openRequest = 0 }: AthleteFeedbackCardProps & { autoOpen?: boolean; variant?: 'button' | 'link'; /** Bump to open the form (the chat card's "Edit feedback"). */ openRequest?: number }) {
   const [open, setOpen] = useState(false);
   const hasFeedback = Boolean(feedback && isValidRpe(feedback.rpe));
+
+  useEffect(() => {
+    if (openRequest > 0) setOpen(true);
+  }, [openRequest]);
 
   // Arriving from the Home prompt or a notification link opens the form once per run.
   useEffect(() => {

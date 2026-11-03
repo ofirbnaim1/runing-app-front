@@ -6,7 +6,8 @@
 import { t, tn } from '../../i18n/i18n.ts';
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, Camera, Check, ChevronDown, Clock3, Copy, ImageOff, MessageCircle, Paperclip, Pencil, Reply, RotateCw, Send, Smile, Trash2, X } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { AlertCircle, Camera, Check, ChevronDown, ChevronLeft, Gauge, Clock3, Copy, ImageOff, MessageCircle, Paperclip, Pencil, Reply, RotateCw, Send, Smile, Trash2, X } from 'lucide-react';
 import type { WorkoutCommentReplyDto, WorkoutThreadDto, WorkoutThreadKind } from '../../api/contracts';
 import {
   deleteWorkoutComment,
@@ -19,6 +20,11 @@ import {
 } from '../../api/workout-threads';
 import { toApiError } from '../../api/client';
 import { GlassCard } from '../glass/GlassCard';
+import { ToneBadge } from '../glass/StatusBadge';
+import { PainPointChips } from '../body/PainPointChips';
+import { withBackNavigation } from '../../navigation/backNavigation.ts';
+import { describeRpe, formatRpeLabel } from '../../utils/athleteFeedback.ts';
+import { PainFlag } from './AthleteFeedback';
 import { cn } from '../ui/utils';
 import { AthleteScreenCapture, type CapturedScreenshot } from './AthleteScreenCapture';
 import {
@@ -74,6 +80,10 @@ export type WorkoutThreadProps = {
   fullScreen?: boolean;
   /** The other side's name once a message of theirs is known (for the conversation header). */
   onOtherSideName?: (name: string) => void;
+  /** The athlete's own feedback card "Edit feedback"; without it the menu opens the run with its form. */
+  onEditFeedback?: () => void;
+  /** Bump to reload the thread (the feedback card changed outside it). */
+  reloadKey?: number;
 };
 
 /** Full-screen view of a message's screenshot; tap anywhere or Esc closes it. */
@@ -188,6 +198,72 @@ function BubbleMeta({ message, read }: { message: ThreadMessage; read: boolean }
   );
 }
 
+/** "15.10" from the run's local yyyy-MM-dd. */
+function formatRunDay(value: string | null | undefined): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? '');
+  return match ? `${Number(match[3])}.${Number(match[2])}` : '';
+}
+
+/**
+ * The athlete's "How did it feel?" as a message: which run (a link to it), the RPE, pain and the note. The coach
+ * replies to it like to any message; it is never edited or deleted here (the athlete edits it on the run).
+ */
+function FeedbackCardContent({ message, read, athleteEmail }: { message: ThreadMessage; read: boolean; athleteEmail?: string | null }) {
+  const feedback = message.feedback!;
+  const location = useLocation();
+  const to = `/workout/${encodeURIComponent(feedback.activityId)}`;
+  const runText = [feedback.runTitle?.trim() || t('Unplanned'), formatRunDay(feedback.runDate)].filter(Boolean).join(' · ');
+  const onRunPage = location.pathname === to;
+  const state = withBackNavigation(athleteEmail ? { athleteEmail } : {}, { to: `${location.pathname}${location.search}`, label: t('Conversation') });
+  return (
+    <span className="flex min-w-0 flex-col gap-1.5" data-testid="feedback-card">
+      <span className="g-bubble-feedback-head t-caption inline-flex min-w-0 items-center gap-1 font-bold">
+        <Gauge aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+        {t('Run feedback')}
+      </span>
+      {onRunPage ? (
+        <span className="g-bubble-run t-small min-w-0 self-start truncate rounded-[8px] px-2 py-1" data-testid="feedback-card-run">{runText}</span>
+      ) : (
+        <Link
+          to={to}
+          state={state}
+          className="g-bubble-run t-small inline-flex min-w-0 max-w-full items-center gap-0.5 self-start rounded-[8px] px-2 py-1 no-underline"
+          onClick={(event) => event.stopPropagation()}
+          onPointerDown={(event) => event.stopPropagation()}
+          data-testid="feedback-card-run"
+        >
+          <span className="min-w-0 truncate">{runText}</span>
+          <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5 shrink-0 ltr:-scale-x-100" />
+        </Link>
+      )}
+      <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
+        <ToneBadge tone="neutral" plain>
+          <span aria-hidden="true">{formatRpeLabel(feedback.rpe)}</span>
+          <span className="sr-only">{describeRpe(feedback.rpe)}</span>
+        </ToneBadge>
+        {feedback.pain ? <PainFlag /> : null}
+      </span>
+      {feedback.pain && feedback.painPoints?.length ? <PainPointChips points={feedback.painPoints} /> : null}
+      {feedback.pain && feedback.painNote ? (
+        <span className="t-small block min-w-0 whitespace-pre-wrap break-words text-missed"><span className="font-semibold">{t('Pain:')}</span> {feedback.painNote}</span>
+      ) : null}
+      <span className="block min-w-0 whitespace-pre-wrap break-words">
+        {message.text}
+        <span className="g-bubble-meta-space t-caption invisible inline-flex items-center gap-1 ps-2 leading-none" aria-hidden="true">
+          <BubbleMeta message={message} read={read} />
+        </span>
+      </span>
+    </span>
+  );
+}
+
+/** A quote's line: the feedback card reads "משוב על הריצה · RPE 7 · <note>". */
+function quoteText(quote: WorkoutCommentReplyDto): string {
+  return quote.feedbackRpe != null
+    ? [t('Run feedback'), formatRpeLabel(quote.feedbackRpe), quote.text].filter(Boolean).join(' · ')
+    : quote.text || (quote.hasImage ? t('Photo') : '');
+}
+
 function quoteAuthor(quote: WorkoutCommentReplyDto): string {
   return quote.isMine ? t('You (reply quote)') : quote.authorName || (quote.authorRole === 'coach' ? t('Coach') : t('Athlete'));
 }
@@ -203,6 +279,7 @@ function BubbleBody({
   onMore,
   bubbleRef,
   pressHandlers,
+  athleteEmail,
 }: {
   message: ThreadMessage;
   named: boolean;
@@ -213,6 +290,8 @@ function BubbleBody({
   onMore?: (anchor: HTMLElement) => void;
   bubbleRef?: (element: HTMLDivElement | null) => void;
   pressHandlers?: Record<string, unknown>;
+  /** The coach's run link carries whose run it is. */
+  athleteEmail?: string | null;
 }) {
   const mine = message.isMine;
   const hasImage = Boolean(message.image || message.localImageUrl);
@@ -225,6 +304,7 @@ function BubbleBody({
       className={cn(
         'g-bubble group relative min-w-0 rounded-[12px] text-[15px] leading-[1.42]',
         mine ? 'g-bubble-mine' : 'g-bubble-theirs',
+        Boolean(message.feedback) && 'g-bubble-feedback',
         tail && 'g-bubble-tail',
         thumbnail ? 'p-1' : 'px-2.5 pb-1.5 pt-1.5',
         message.status === 'sending' && 'opacity-75',
@@ -257,7 +337,7 @@ function BubbleBody({
         >
           <span className="g-bubble-quote-name t-caption truncate font-bold">{quoteAuthor(quote)}</span>
           <span className="t-small truncate leading-tight opacity-85">
-            {quote.text || (quote.hasImage ? t('Photo') : '')}
+            {quoteText(quote)}
           </span>
         </button>
       ) : null}
@@ -266,7 +346,9 @@ function BubbleBody({
           <CommentImage message={message} now={now} />
         </span>
       ) : null}
-      {message.text || !thumbnail ? (
+      {message.feedback ? (
+        <FeedbackCardContent message={message} read={read} athleteEmail={athleteEmail} />
+      ) : message.text || !thumbnail ? (
         <span className={cn('block min-w-0 whitespace-pre-wrap break-words', thumbnail && 'px-1.5 pb-1')}>
           {message.text}
           <span className="g-bubble-meta-space t-caption invisible inline-flex items-center gap-1 ps-2 leading-none" aria-hidden="true">
@@ -302,6 +384,7 @@ export function CommentBubble({
   onOpenMenu,
   onQuote,
   onToggleReaction,
+  athleteEmail,
 }: {
   message: ThreadMessage;
   /** The first bubble of a group (a new author or a gap): tail and the larger gap above. */
@@ -319,6 +402,8 @@ export function CommentBubble({
   onQuote?: (id: string) => void;
   /** A reaction chip under the bubble was tapped. */
   onToggleReaction?: (emoji: string) => void;
+  /** The coach's view: whose run a feedback card links to. */
+  athleteEmail?: string | null;
 }) {
   const mine = message.isMine;
   const failed = message.status === 'failed';
@@ -380,6 +465,7 @@ export function CommentBubble({
         onMore={menuEnabled ? (anchor) => onOpenMenu?.(bubbleRef.current ?? anchor) : undefined}
         bubbleRef={(element) => { bubbleRef.current = element; }}
         pressHandlers={pressHandlers}
+        athleteEmail={athleteEmail}
       />
       {reactions.length > 0 ? (
         // Opposite the time (which sits at the bubble's end corner).
@@ -426,6 +512,7 @@ type MenuState = { message: ThreadMessage; rect: DOMRect; listRect: DOMRect; nam
 function MessageMenu({
   state,
   now,
+  athleteEmail,
   reactionOrder,
   onClose,
   onReact,
@@ -433,9 +520,11 @@ function MessageMenu({
   onCopy,
   onEdit,
   onDelete,
+  onEditFeedback,
 }: {
   state: MenuState;
   now: Date;
+  athleteEmail?: string | null;
   reactionOrder: readonly string[];
   onClose: () => void;
   onReact: (emoji: string) => void;
@@ -443,6 +532,8 @@ function MessageMenu({
   onCopy: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  /** The athlete's own feedback card: edit it in the "How did it feel?" form. */
+  onEditFeedback?: () => void;
 }) {
   const { message, rect, listRect } = state;
   const blockRef = useRef<HTMLDivElement | null>(null);
@@ -496,7 +587,7 @@ function MessageMenu({
         </div>
         <div className="pointer-events-none flex max-h-[42dvh] w-full min-w-0 flex-col overflow-hidden" style={{ alignItems: message.isMine ? 'flex-start' : 'flex-end' }}>
           <div className="g-bubble-lifted min-w-0 max-w-full" style={{ width: rect.width }}>
-            <BubbleBody message={message} named={state.named} tail={state.tail} now={now} read={state.read} />
+            <BubbleBody message={message} named={state.named} tail={state.tail} now={now} read={state.read} athleteEmail={athleteEmail} />
           </div>
         </div>
         <div className="g-menu-surface w-[220px] max-w-full overflow-hidden rounded-[14px]" role="menu" aria-label={t('Message options')}>
@@ -508,6 +599,12 @@ function MessageMenu({
             <button type="button" role="menuitem" className={item} onClick={onCopy}>
               {t('Copy')}
               <Copy aria-hidden="true" className="h-4 w-4 text-g-text-2" />
+            </button>
+          ) : null}
+          {message.feedback && message.isMine && onEditFeedback ? (
+            <button type="button" role="menuitem" className={item} onClick={onEditFeedback} data-testid="message-menu-edit-feedback">
+              {t('Edit feedback')}
+              <Pencil aria-hidden="true" className="h-4 w-4 text-g-text-2" />
             </button>
           ) : null}
           {editable && message.text ? (
@@ -592,8 +689,9 @@ function EmojiPicker({ onPick, onClose }: { onPick: (emoji: string) => void; onC
 const prefersEnterToSend = () =>
   typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, embedded = false, onSent, athleteName, fullScreen = false, onOtherSideName }: WorkoutThreadProps) {
+export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, embedded = false, onSent, athleteName, fullScreen = false, onOtherSideName, onEditFeedback, reloadKey = 0 }: WorkoutThreadProps) {
   const isAthlete = viewer.role === 'athlete';
+  const navigate = useNavigate();
   const headingId = useId();
   const composerId = useId();
   const [loading, setLoading] = useState(true);
@@ -678,6 +776,10 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
     stickToBottomRef.current = true;
     void load(false);
   }, [activeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (reloadKey > 0) void load(true);
+  }, [reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fresh when the tab comes back; the clock also ticks so the edit window stays true.
   useEffect(() => {
@@ -976,6 +1078,7 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
                           setMessages((current) => discardOptimistic(current, message.clientId as string));
                         }}
                         onOpenMenu={(bubble) => openMenu({ message, showAuthor }, bubble)}
+                        athleteEmail={isAthlete ? null : athleteEmail}
                         onQuote={scrollToMessage}
                         onToggleReaction={(emoji) => void react(message, emoji)}
                       />
@@ -1020,7 +1123,7 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
               <div className="g-reply-banner flex min-w-0 items-center gap-2 rounded-[12px] py-1.5 pe-1 ps-2.5" data-testid="composer-reply">
                 <div className="flex min-w-0 flex-1 flex-col leading-tight">
                   <span className="t-caption truncate font-bold text-g-accent">{quoteAuthor(replyTo)}</span>
-                  <span className="t-small truncate text-g-text-2">{replyTo.text || (replyTo.hasImage ? t('Photo') : '')}</span>
+                  <span className="t-small truncate text-g-text-2">{quoteText(replyTo)}</span>
                 </div>
                 <button type="button" className="grid h-8 w-8 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 text-g-text-2 hover:bg-white/[0.08]" aria-label={t('Cancel the reply')} onClick={() => setReplyTo(null)}>
                   <X aria-hidden="true" className="h-4 w-4" />
@@ -1125,6 +1228,13 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
             <MessageMenu
               state={menu}
               now={now}
+              athleteEmail={isAthlete ? null : athleteEmail}
+              onEditFeedback={() => {
+                const feedback = menu.message.feedback;
+                setMenu(null);
+                if (onEditFeedback) onEditFeedback();
+                else if (feedback) navigate(`/workout/${encodeURIComponent(feedback.activityId)}`, { state: { editFeedback: true } });
+              }}
               reactionOrder={reactionOrder}
               onClose={() => setMenu(null)}
               onReact={(emoji) => {

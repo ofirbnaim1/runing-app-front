@@ -1,6 +1,6 @@
 // The completed-workout review page body (approved sketch v2, 2026-10-19). Replaces the planned-vs-actual
 // layout of WorkoutDetails for a planned run with steps. Desktop: two columns (1.45fr / 1fr); phone: summary first.
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import type { WorkoutDetailsDto, WorkoutComplianceStepDto, WorkoutStepGroupDto } from '../../../api/contracts';
 import type { StreamState } from '../useWorkoutStream';
 import { buildStepBlocks } from '../../../utils/plannedVsActualSummary';
@@ -28,7 +28,8 @@ type Props = {
   isAthlete: boolean;
   progression: boolean;
   /** Feedback chip (athlete) or read-only feedback card (coach). */
-  feedbackSlot: ReactNode;
+  onEditFeedback?: () => void;
+  threadReloadKey?: number;
   onUnreadChange: (count: number) => void;
   /** A coach sent the recommendation: the run counts as reviewed. */
   onRecommendationSent: () => void;
@@ -39,7 +40,7 @@ function positiveSum(values: Array<number | null | undefined>) {
   return total > 0 ? total : null;
 }
 
-export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpans, streamState, onRetryStream, athleteEmail, isAthlete, progression, feedbackSlot, onUnreadChange, onRecommendationSent }: Props) {
+export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpans, streamState, onRetryStream, athleteEmail, isAthlete, progression, onEditFeedback, threadReloadKey, onUnreadChange, onRecommendationSent }: Props) {
   const stream = streamState.status === 'ready' ? streamState.stream : null;
   const blocks = useMemo(() => buildStepBlocks(groups, complianceSteps), [groups, complianceSteps]);
   const extra = useMemo(() => extraAfterWorkout(workout.plannedVsActual), [workout.plannedVsActual]);
@@ -91,10 +92,9 @@ export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpan
               onSent={() => { setThreadVersion((value) => value + 1); onRecommendationSent(); }}
             />
           )}
-          {feedbackSlot}
         </section>
         <div className="order-4 min-w-0">
-          <WorkoutThreadSection key={threadVersion} kind="activity" id={workout.activityId} athleteEmail={athleteEmail} onUnreadChange={onUnreadChange} />
+          <WorkoutThreadSection key={threadVersion} kind="activity" id={workout.activityId} athleteEmail={athleteEmail} onUnreadChange={onUnreadChange} onEditFeedback={onEditFeedback} reloadKey={threadReloadKey} />
         </div>
       </div>
 

@@ -15,16 +15,18 @@ test('the feedback wrapper PUTs the run feedback for the signed-in athlete only'
   assert.match(contracts, /sessionLoad\?: number \| null;/);
 });
 
-test('workout details lets the athlete rate their run and shows coaches a read-only card', () => {
+test('workout details lets the athlete rate their run; coaches read it in the chat card, tagged in the header', () => {
   const details = read('src/app/screens/WorkoutDetails.tsx');
   assert.match(details, /const canGiveFeedback = canEditFeedback\(authContext\?\.role\);/);
   // The athlete rates through the "How did it feel?" link in the date row, which opens the form in a bottom sheet;
   // "Share" sits next to it and the compare button is gone for the athlete.
-  assert.match(details, /const feedbackSlot = canGiveFeedback \? null : <AthleteFeedbackReadOnlyCard/);
+  // 2026-11-03: the feedback is a card in the run chat; the coach's header RPE tag jumps to it.
+  assert.doesNotMatch(details, /AthleteFeedbackReadOnlyCard/);
+  assert.match(details, /data-testid="run-feedback-tag"/);
+  assert.match(details, /\[data-comment-id="feedback"\]/);
   assert.match(details, /const metaActions = canGiveFeedback \? \([\s\S]*?<AthleteFeedbackChip\s+variant="link"\s+activityId=\{workout\.activityId\}\s+feedback=\{workout\.athleteFeedback\}[\s\S]*?<ShareRunButton variant="link"/);
   assert.match(details, /actions=\{canGiveFeedback \? undefined : \(/);
-  assert.match(details, /onSaved=\{\(saved\) => setWorkout\(\(current\) => \(current \? \{ \.\.\.current, athleteFeedback: saved \} : current\)\)\}/);
-  assert.match(details, /<AthleteFeedbackReadOnlyCard feedback=\{workout\.athleteFeedback\} \/>/);
+  assert.match(details, /setWorkout\(\(current\) => \(current \? \{ \.\.\.current, athleteFeedback: saved \} : current\)\);\s*setThreadReload/);
   // The Home prompt lands on the card.
   assert.match(details, /routeState\?\.focusFeedback \|\| location\.hash === `#\$\{FEEDBACK_CARD_ID\}`/);
   assert.match(details, /\[location\.hash, routeState\?\.focusFeedback, workout\?\.activityId\]/);

@@ -31,12 +31,12 @@ import { buildAltitudeProfile, formatGrade, lapGrades } from '../utils/streamAna
 import { buildPlanSpans } from '../utils/planOverlay';
 import { WorkoutThreadSection } from '../components/workouts/WorkoutThreadSection';
 import { RaceForecastResultCard } from '../components/coach/race-forecast/RaceForecastResultCard';
-import { AthleteFeedbackChip, AthleteFeedbackReadOnlyCard, FEEDBACK_CARD_ID } from '../components/workouts/AthleteFeedback';
+import { AthleteFeedbackChip, FEEDBACK_CARD_ID, PainFlag } from '../components/workouts/AthleteFeedback';
 import { useSession } from '../session-provider';
 import { formatAppDate, formatDistance, formatDistanceValue as formatKm, formatDuration, formatPace } from '../utils/formatters';
 import { AVG_PACE_LABEL, formatAvgPace } from '../utils/paceMetrics';
 
-import { canEditFeedback } from '../utils/athleteFeedback';
+import { canEditFeedback, describeRpe, formatRpeLabel, isValidRpe } from '../utils/athleteFeedback';
 import {
   buildComplianceSummaryView,
   buildPaceChartInputs,
@@ -93,7 +93,7 @@ export function WorkoutDetails() {
   const { id } = useParams();
   const location = useLocation();
   const { athleteEmail: sessionAthleteEmail, authContext } = useSession();
-  const routeState = location.state as { athleteEmail?: string | null; workoutTitle?: string | null; comparisonAvailable?: boolean; plannedWorkoutKey?: string | null; focusPlannedVsActual?: boolean; focusFeedback?: boolean } | null;
+  const routeState = location.state as { athleteEmail?: string | null; workoutTitle?: string | null; comparisonAvailable?: boolean; plannedWorkoutKey?: string | null; focusPlannedVsActual?: boolean; focusFeedback?: boolean; editFeedback?: boolean } | null;
   // A push or a shared link opens a coach on /workout/<id>?athleteEmail=…, without the navigation state.
   const queryAthleteEmail = new URLSearchParams(location.search).get('athleteEmail')?.trim() || '';
   const coachViewEmail = routeState?.athleteEmail?.trim() || queryAthleteEmail;
@@ -110,6 +110,9 @@ export function WorkoutDetails() {
   // When a coach marked the run as reviewed (null = not yet); the coach toggles it from the header.
   const [reviewedAt, setReviewedAt] = useState<string | null>(null);
   const [reviewSaving, setReviewSaving] = useState(false);
+  // The chat card's "Edit feedback" opens the form; a save reloads the chat so its card shows the change. A link from another chat arrives with editFeedback.
+  const [feedbackEditRequest, setFeedbackEditRequest] = useState(() => (routeState?.editFeedback ? 1 : 0));
+  const [threadReload, setThreadReload] = useState(0);
   useEffect(() => { setReviewedAt(workout?.coachReviewedAtUtc ?? null); }, [workout?.coachReviewedAtUtc]);
 
   useEffect(() => {
@@ -235,8 +238,21 @@ export function WorkoutDetails() {
   const reviewChip = isAthlete
     ? (reviewedAt ? <ReviewedMark /> : null)
     : !reviewMode ? null : <ToneBadge tone={reviewedAt ? 'good' : 'partial'} className="self-start">{reviewedAt ? t('Reviewed') : t('Waiting for review')}</ToneBadge>;
-  // The athlete's "How did it feel?" and "Share" are links in the date row (approved 2026-10-19); the coach reads the feedback card.
-  const feedbackSlot = canGiveFeedback ? null : <AthleteFeedbackReadOnlyCard feedback={workout.athleteFeedback} />;
+  // The feedback lives in the run's chat as a card (2026-11-03); the coach's header tag jumps to it.
+  const coachFeedback = !canGiveFeedback && workout.athleteFeedback && isValidRpe(workout.athleteFeedback.rpe) ? workout.athleteFeedback : null;
+  const feedbackTag = coachFeedback ? (
+    <button
+      type="button"
+      className="inline-flex items-center gap-1.5 border-0 bg-transparent p-0"
+      onClick={() => (document.querySelector('[data-comment-id="feedback"]') ?? document.getElementById(ACTIVITY_SECTION_IDS.chat))?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+      aria-label={t('Athlete feedback: {rpe}', { rpe: describeRpe(coachFeedback.rpe) })}
+      data-testid="run-feedback-tag"
+    >
+      <ToneBadge tone="neutral" plain>{formatRpeLabel(coachFeedback.rpe)}</ToneBadge>
+      {coachFeedback.pain ? <PainFlag /> : null}
+    </button>
+  ) : null;
+  const editFeedbackInChat = canGiveFeedback ? () => setFeedbackEditRequest((value) => value + 1) : undefined;
   // Spaced, not dot-separated: when the pair wraps to its own line no separator is left hanging at a line end.
   const metaActions = canGiveFeedback ? (
     <span className="t-small flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2" data-testid="run-meta-actions">
@@ -245,7 +261,11 @@ export function WorkoutDetails() {
         activityId={workout.activityId}
         feedback={workout.athleteFeedback}
         autoOpen={Boolean(routeState?.focusFeedback) || location.hash === `#${FEEDBACK_CARD_ID}`}
-        onSaved={(saved) => setWorkout((current) => (current ? { ...current, athleteFeedback: saved } : current))}
+        openRequest={feedbackEditRequest}
+        onSaved={(saved) => {
+          setWorkout((current) => (current ? { ...current, athleteFeedback: saved } : current));
+          setThreadReload((value) => value + 1);
+        }}
       />
       <ShareRunButton variant="link" workout={workout} athleteEmail={athleteEmail} title={heading.title} dateText={dateText} />
       {workout.activityId ? <CompareWithPastLink athleteEmail={athleteEmail} activityId={workout.activityId} /> : null}
@@ -279,7 +299,7 @@ export function WorkoutDetails() {
               {/* Two fixed rows under the name: date · time with the status tags, then "How was it?", Share and Compare. */}
               <span className="t-small g-sub flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2" data-testid="run-date">
                 <span className="inline-flex shrink-0 items-center gap-1.5"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{dateText}{startTime ? ` · ${startTime}` : ''}</span>
-                {statusTag || reviewChip ? <span className="inline-flex flex-wrap items-center gap-2" data-testid="run-date-status">{statusTag}{reviewChip}</span> : null}
+                {statusTag || reviewChip || feedbackTag ? <span className="inline-flex flex-wrap items-center gap-2" data-testid="run-date-status">{statusTag}{reviewChip}{feedbackTag}</span> : null}
               </span>
               {metaActions}
               <span className="t-small g-sub flex flex-wrap items-center gap-x-2.5 gap-y-1 empty:hidden">{sport ? <span>{sport}</span> : null}{sport && matchSourceLabel && !canGiveFeedback ? <span aria-hidden="true" className="g-dot h-1 w-1" /> : null}{matchSourceLabel && !canGiveFeedback ? <span>{matchSourceLabel}</span> : null}</span>
@@ -312,7 +332,8 @@ export function WorkoutDetails() {
             athleteEmail={athleteEmail}
             isAthlete={isAthlete}
             progression={inferWorkoutTypeFromName(heading.title) === 'progression'}
-            feedbackSlot={feedbackSlot}
+            onEditFeedback={editFeedbackInChat}
+            threadReloadKey={threadReload}
             onUnreadChange={setUnreadMessages}
             onRecommendationSent={() => { if (!reviewedAt) toggleReviewed(true); }}
           />
@@ -351,11 +372,10 @@ export function WorkoutDetails() {
                 <section ref={plannedVsActualRef} id="planned-vs-actual" className="g-glass g-card g-pad-md min-w-0"><p className="g-small g-muted m-0">{t(NO_PLANNED_STEPS_MESSAGE)}</p></section>
               )}
 
-              {feedbackSlot}
             </section>
 
             <div className="order-3 min-w-0">
-              <WorkoutThreadSection kind="activity" id={workout.activityId} athleteEmail={athleteEmail} onUnreadChange={setUnreadMessages} />
+              <WorkoutThreadSection kind="activity" id={workout.activityId} athleteEmail={athleteEmail} onUnreadChange={setUnreadMessages} onEditFeedback={editFeedbackInChat} reloadKey={threadReload} />
             </div>
           </div>
 
