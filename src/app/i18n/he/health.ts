@@ -4,6 +4,7 @@ import type { Dictionary } from '../i18n.ts';
 // S10-02: health declaration. Keys are the English source strings.
 export const healthHe: Dictionary = {
   'Health declaration': 'הצהרת בריאות',
+  'Health declaration · {status}': 'הצהרת בריאות · {status}',
   'Before you start, please read and sign the declaration.': 'לפני שמתחילים, יש לקרוא ולחתום על ההצהרה.',
   'Could not load the declaration': 'לא הצלחנו לטעון את ההצהרה',
   'Loading the declaration': 'טוענים את ההצהרה',

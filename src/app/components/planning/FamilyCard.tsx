@@ -2,7 +2,7 @@ import { memo, useRef } from 'react';
 import { t, tn } from '../../i18n/i18n.ts';
 import type { WorkoutTemplate } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
-import { StepsStructureBar } from './WorkoutStructureBar';
+import { StructureStrip } from '../coach-board/StructureStrip';
 import { anchorBadge, anchorTone, familyFacts, familySteps, miniDots, usageLine } from './family-browser-model';
 import { versions, type FamilyCellState, type LibraryFamily } from './library-families';
 import { tokenText } from './workout-catalog';
@@ -72,7 +72,7 @@ export const FamilyCard = memo(function FamilyCard({ family, cells, selected, on
       <span className="g-lf-card-count">
         {family.catalogOnly ? t('From the catalog') : tn(count, '{count} version', '{count} versions')}
       </span>
-      <StepsStructureBar steps={familySteps(family)} height={20} className="g-lf-card-bar" still />
+      <StructureStrip steps={familySteps(family)} still />
       <span className="g-lf-card-body">
         <span className="g-lf-card-facts g-num">
           {facts.map((fact, index) => <span key={index}>{fact}</span>)}

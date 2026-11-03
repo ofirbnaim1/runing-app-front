@@ -142,3 +142,14 @@ test('the Messages tab counts messages, and a thread without a count still count
   assert.equal(countUnreadMessages([]), 0);
   assert.equal(countUnreadMessages([{ unreadCount: 3 }, { unreadCount: 0 }, { unreadCount: 2 }]), 6);
 });
+
+test('a feedback card as the last message reads "Feedback:" with the note, or the RPE without one', async () => {
+  const { lastMessageText: coachText, athleteLastMessageText } = await import('./conversations.ts');
+  const last = (preview: string, extra: Record<string, unknown>) => ({ lastMessage: { preview, authorRole: 'athlete', authorName: 'R', createdAt: '', ...extra } });
+  assert.match(coachText(last('Heavy legs', { feedbackRpe: 7 })), /^(Feedback|משוב): Heavy legs$/);
+  assert.match(coachText(last('', { feedbackRpe: 4 })), /^(Feedback|משוב): RPE 4/);
+  assert.match(coachText(last('Knee', { feedbackRpe: 6, feedbackPain: true })), /⚠️ Knee/);
+  // The athlete's own card keeps the "you wrote" prefix.
+  assert.notEqual(athleteLastMessageText(last('Heavy legs', { feedbackRpe: 7 })), coachText(last('Heavy legs', { feedbackRpe: 7 })));
+  assert.match(athleteLastMessageText(last('Heavy legs', { feedbackRpe: 7 })), /(Feedback|משוב): Heavy legs/);
+});

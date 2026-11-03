@@ -78,6 +78,7 @@ import type { AthletePaceContext } from './athlete-estimate';
 import { groupLensRows, lensColumns, lensFooter, lensRow, type LensRow } from './fit-lens';
 import { actualLens, type ActualLensCell } from './fit-lens-actual';
 import { fetchWorkoutDetails } from '../../api/runcompare';
+import { resolveAssignmentRowLink } from '../planning/assignment-row-link';
 import type { WorkoutStep } from '../../api/planning-contracts';
 import { estimateWorkoutForAthlete } from './athlete-estimate';
 import { weekEffect } from './library-focus';
@@ -490,7 +491,13 @@ export function CoachBoard({
   // "Assign to athletes" from the families tab: the flow opens at "עריכה" with this workout (this week); a catalog
   // shape reaches the Library only on "שיבוץ".
   // S7-06: the menu of a workout on the board.
+  // "פרטי האימון": a done workout opens its run (planned vs actual, whatever day it was run), anything else its plan.
   const openAssignment = useCallback((assignment: AssignedWorkout) => {
+    const result = resolveAssignmentRowLink(assignment, clubId, { to: '/planning/assignments?view=athletes', label: t('Calendar') });
+    if (result?.kind === 'result') {
+      navigate(result.to, { state: result.state });
+      return;
+    }
     navigate(`/workouts/scheduled/${assignment.assignedWorkoutId}`, {
       state: withBackNavigation(
         { clubId, athleteEmail: assignment.athleteEmail, source: 'coach-board', workoutTitle: assignment.name },

@@ -3,7 +3,8 @@ import { t } from '../../i18n/i18n.ts';
 import { formatDuration, formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { liveWorkoutCode } from '../planning/workout-code';
-import { StepsStructureBar, formatWorkoutMeta } from '../planning/WorkoutStructureBar';
+import { formatWorkoutMeta } from '../planning/WorkoutStructureBar';
+import { StructureStrip } from './StructureStrip';
 import { extentLine, paceLine } from './BoardFitLens';
 import { lensColumns, type LensColumn, type LensRow } from './fit-lens';
 import { RECIPE_PART_LABELS } from './workout-recipe';
@@ -43,7 +44,7 @@ export function BoardChipPreview({ assignment, athleteRow, titled = false }: {
           {showCode ? <WorkoutCodeChip code={code} /> : null}
         </div>
       ) : null}
-      {steps.length > 0 ? <StepsStructureBar steps={steps} height={40} /> : <p className="g-small g-muted m-0">{t('No steps yet')}</p>}
+      {steps.length > 0 ? <StructureStrip steps={steps} /> : <p className="g-small g-muted m-0">{t('No steps yet')}</p>}
       <span className="g-num text-sm text-g-text-2">{totals || formatWorkoutMeta(steps)}</span>
       {athleteRow && columns.length > 0 ? (
         <table className="g-lens-table g-chip-parts" data-testid="board-chip-parts">

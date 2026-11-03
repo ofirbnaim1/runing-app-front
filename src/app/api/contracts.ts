@@ -1272,6 +1272,20 @@ export interface WorkoutCommentDto {
   replyTo?: WorkoutCommentReplyDto | null;
   /** Emoji reactions with counts, in the fixed reaction order; only the ones in use. */
   reactions?: WorkoutCommentReactionDto[] | null;
+  /** Set on the athlete's run feedback card (id "feedback"): the note is `text`, never edited or deleted from the chat. */
+  feedback?: WorkoutCommentFeedbackDto | null;
+}
+
+export interface WorkoutCommentFeedbackDto {
+  activityId: string;
+  /** The run's name and local yyyy-MM-dd; null when unknown. */
+  runTitle?: string | null;
+  runDate?: string | null;
+  rpe: number;
+  pain: boolean;
+  /** Null and empty for a coach without access to the athlete's sensitive data. */
+  painNote?: string | null;
+  painPoints?: AthletePainPointDto[] | null;
 }
 
 export interface WorkoutCommentReplyDto {
@@ -1281,6 +1295,8 @@ export interface WorkoutCommentReplyDto {
   text: string;
   hasImage: boolean;
   isMine: boolean;
+  /** Quoting the feedback card: its RPE. */
+  feedbackRpe?: number | null;
 }
 
 export interface WorkoutCommentReactionDto {
@@ -1343,6 +1359,9 @@ export interface CoachConversationLastMessageDto {
   authorRole: 'athlete' | 'coach' | string;
   authorName: string;
   createdAt: string;
+  /** The last message is the athlete's run feedback card. */
+  feedbackRpe?: number | null;
+  feedbackPain?: boolean | null;
 }
 
 /** One workout comment thread of one of the coach's athletes. Open it with /api/workout-threads/{kind}/{workoutId}. */

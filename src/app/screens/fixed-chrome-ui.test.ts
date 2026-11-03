@@ -63,8 +63,8 @@ test('structure bars condense and clip so a many-step workout never widens the p
   assert.match(card, /condenseStructureSegments\(/);
   assert.match(card, /overflow-hidden/);
   assert.doesNotMatch(card, /min-w-\[6px\]/);
-  // The scheduled screen draws the interactive profile: blocks shrink to 2px with a tighter gap past 24 blocks.
-  assert.match(read('src/app/screens/ScheduledWorkoutDetails.tsx'), /<WorkoutStructureBar/);
+  // The scheduled screen draws the Library's one-row strip (2026-11-03); the old profile still shrinks past 24 blocks.
+  assert.match(read('src/app/screens/ScheduledWorkoutDetails.tsx'), /<StructureStrip steps=\{steps\} \/>/);
   const bar = read('src/app/components/planning/WorkoutStructureBar.tsx');
   assert.match(bar, /blockCount > 24/);
   assert.doesNotMatch(bar, /min-w-\[6px\]/);

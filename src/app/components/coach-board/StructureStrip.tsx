@@ -17,13 +17,38 @@ const HEIGHT: Record<Tone, number> = { e: 9, m: 14, t: 17, k: 18, i: 20, r: 22, 
 const kindOf = (step: WorkoutStep) => (step.stepType || '').trim().toLowerCase();
 const isRest = (step: WorkoutStep) => ['rest', 'recover', 'recovery'].includes(kindOf(step));
 const repeatsOf = (step: WorkoutStep) => Math.max(1, Math.round(Number(step.repeatCount) || 1));
-const extentOf = (list: ReadonlyArray<WorkoutStep>) => list.map((step) => compactExtent(step as never)).filter(Boolean).join(' + ');
+/** "1.5 ק״מ", "400 m", "90s": a distance in km with no trailing zeros (never "1.50"). */
+const extentText = (step: WorkoutStep) => {
+  const value = Number(step.durationValue);
+  const meters = step.durationUnit === 'km' ? value * 1000 : step.durationUnit === 'meters' ? value : 0;
+  if (step.advancementType !== 'lap_button_press' && meters >= 1000) return `${ltr(String(Math.round(meters / 10) / 100))} ${t('km')}`;
+  return compactExtent(step as never);
+};
+const extentOf = (list: ReadonlyArray<WorkoutStep>) => list.map(extentText).filter(Boolean).join(' + ');
+/** The estimate at the athlete's paces; a step resolved by the server (a scheduled workout) brings its own pace. */
+function leafOf(step: WorkoutStep, pace: AthletePaceContext) {
+  const estimate = estimateLeaf(step, pace);
+  const resolved = (step as { resolvedPaceSecondsPerKm?: number | null }).resolvedPaceSecondsPerKm;
+  if (estimate.pace != null || !resolved || resolved <= 0) return estimate;
+  const seconds = estimate.seconds ?? (estimate.meters != null ? Math.round((estimate.meters / 1000) * resolved) : null);
+  const meters = estimate.meters ?? (estimate.seconds != null ? Math.round((estimate.seconds / resolved) * 1000) : null);
+  return { ...estimate, seconds, meters, pace: resolved };
+}
+const NO_PACE: AthletePaceContext = { anchors: null };
+/** "5×1.5 ק״מ", "8×400 מ׳", "6×90s": the count and the number read as one left-to-right run, the Hebrew unit after it. */
+function countedExtent(reps: number, step: WorkoutStep) {
+  const extent = extentText(step).replace(/[⁦-⁩]/g, '');
+  const count = reps > 1 ? `${reps}×` : '';
+  if (!/[֐-׿]/.test(extent)) return ltr(`${count}${extent}`);
+  const number = extent.match(/^[\d.:]+/)?.[0] ?? '';
+  return `${ltr(`${count}${number}`)}${extent.slice(number.length)}`;
+}
 const perKm = (pace: number | null | undefined) => (pace ? t('pace {pace}/km', { pace: formatPaceClock(pace) }) : '');
 /** "pace 3:50/km", or the effort word of a step run by feel ("מהיר"): its estimated pace is not a target. */
 const targetOf = (step: WorkoutStep | undefined, pace: AthletePaceContext) => {
   if (!step) return '';
   const feel = feelWordOf(step.plannedNotes);
-  return feel ? t(FEEL_LABELS[feel]) : perKm(estimateLeaf(step, pace).pace);
+  return feel ? t(FEEL_LABELS[feel]) : perKm(leafOf(step, pace).pace);
 };
 const clock = (seconds: number | null | undefined) => {
   if (!seconds) return '';
@@ -33,7 +58,7 @@ const clock = (seconds: number | null | undefined) => {
 
 /** Seconds a step takes, also without a pace for it (a distance at about 5:30/km), so every bar has a length. */
 function secondsOf(step: WorkoutStep, pace: AthletePaceContext): number {
-  const estimate = estimateStep(step, pace);
+  const estimate = kindOf(step) === 'repeat' ? estimateStep(step, pace) : leafOf(step, pace);
   return Math.max(1, estimate.seconds ?? (estimate.meters ? estimate.meters * 0.33 : 60));
 }
 
@@ -54,14 +79,14 @@ function mainBars(main: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext): B
   const runs = leaves.filter((step) => !isRest(step)).length;
   let run = 0;
   return leaves.map((step, index) => {
-    const extent = compactExtent(step as never);
+    const extent = extentText(step);
     if (isRest(step)) {
       const feel = feelWordOf(step.plannedNotes);
       const tip = kindOf(step) === 'rest' ? t('Rest {extent}', { extent }) : feel && feel !== 'easy' ? `${extent} · ${t(FEEL_LABELS[feel])}` : t('Jog {extent}', { extent });
       return { key: `r${index}`, rest: true, grow: secondsOf(step, pace), tone: 'x', tip };
     }
     run += 1;
-    const value = estimateLeaf(step, pace);
+    const value = leafOf(step, pace);
     const anchor = anchorOf(step);
     return {
       key: `w${index}`,
@@ -73,18 +98,19 @@ function mainBars(main: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext): B
   });
 }
 
-/** The main part's caption: "5×1.5km@I · 3:52/ק״מ · ג׳וג 90s" for one set, the sets joined for more. */
-export function mainCaption(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext) {
+/** The main part's caption: "5×1.5 ק״מ @I · 3:52/ק״מ · ג׳וג 90s" for one set, the sets joined for more. */
+export function mainCaption(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext = NO_PACE) {
   const sets = mainSets(steps);
   const labels = sets.map((set) => {
     const anchor = set.anchor || (isEasyRun(set.work) ? 'E' : '');
-    return ltr(`${set.reps > 1 ? `${set.reps}×` : ''}${set.work ? compactExtent(set.work as never) : ''}${anchor ? `@${anchor}` : ''}`);
+    // The count and the anchor stay left-to-right on their own, so a Hebrew unit between them keeps its place.
+    return [set.work ? countedExtent(set.reps, set.work) : ltr(set.reps > 1 ? `${set.reps}×` : ''), anchor ? ltr(`@${anchor}`) : ''].filter(Boolean).join(' ');
   });
   if (sets.length !== 1) return { label: labels.join(' + '), pace: '', rest: '' };
   const [set] = sets;
   // A set run by feel has no target pace: its "@fast" already says it.
-  const value = set.work && !feelWordOf(set.work.plannedNotes) ? estimateLeaf(set.work, pace).pace : null;
-  const rest = set.rest ? compactExtent(set.rest as never) : '';
+  const value = set.work && !feelWordOf(set.work.plannedNotes) ? leafOf(set.work, pace).pace : null;
+  const rest = set.rest ? extentText(set.rest) : '';
   return {
     label: labels[0],
     pace: value ? formatPaceClock(value) : '',
@@ -92,7 +118,12 @@ export function mainCaption(steps: ReadonlyArray<WorkoutStep>, pace: AthletePace
   };
 }
 
-export function StructureStrip({ steps, pace, className }: { steps: ReadonlyArray<WorkoutStep>; pace: AthletePaceContext; className?: string }) {
+/**
+ * `pace` is the athlete's (the assign flow); without it a Library or scheduled workout shows its own fixed and resolved paces.
+ * `still`: inside a card that is itself a button, the bars take no focus and show no tips.
+ */
+export function StructureStrip({ steps, pace = NO_PACE, className, still = false }: { steps: ReadonlyArray<WorkoutStep>; pace?: AthletePaceContext; className?: string; still?: boolean }) {
+  const tip = (text: string) => (still ? {} : { tabIndex: 0, 'data-tip': text });
   const parts = assignParts(steps);
   const bars = mainBars(parts.main, pace);
   const strides = parts.strides.reduce((sum, set) => sum + repeatsOf(set), 0);
@@ -104,19 +135,20 @@ export function StructureStrip({ steps, pace, className }: { steps: ReadonlyArra
   const bookendTip = (text: string, list: ReadonlyArray<WorkoutStep>) => [text, targetOf(list[0], pace)].filter(Boolean).join(' · ');
   const stridesTip = parts.strides.map((set) => {
     const run = (set.children ?? []).find((child) => !isRest(child));
-    return ltr(`${repeatsOf(set)}×${run ? compactExtent(run as never) : ''}`);
+    return run ? countedExtent(repeatsOf(set), run) : ltr(`${repeatsOf(set)}×`);
   }).join(' + ');
   const label = [warmupText, strides && warmup ? `${t('Strides')} ${stridesTip}` : '', [caption.label, caption.pace ? t('pace {pace}/km', { pace: caption.pace }) : '', caption.rest].filter(Boolean).join(' · '), cooldownText]
     .filter(Boolean).join(' · ');
 
   return (
-    <div className={cn('g-ss', warmupText && cooldownText && 'is-both', className)} role="img" aria-label={label} data-testid="structure-strip">
+    <div className={cn('g-ss-wrap', className)}>
+    <div className={cn('g-ss', warmupText && cooldownText && 'is-both')} role="img" aria-label={label} data-testid="structure-strip">
       {warmupText ? (
         <div className="g-ss-ch is-side is-first">
           <div className="g-ss-bars">
-            {warmup ? <i className="g-ss-easy" tabIndex={0} data-tip={bookendTip(warmupText, parts.warmup)} /> : null}
+            {warmup ? <i className="g-ss-easy" {...tip(bookendTip(warmupText, parts.warmup))} /> : null}
             {strides ? (
-              <span className="g-ss-strides" tabIndex={0} data-tip={`${t('Strides')} ${stridesTip}`}>
+              <span className="g-ss-strides" {...tip(`${t('Strides')} ${stridesTip}`)}>
                 {Array.from({ length: Math.min(strides, 10) }, (_, index) => <i key={index} />)}
               </span>
             ) : null}
@@ -132,8 +164,7 @@ export function StructureStrip({ steps, pace, className }: { steps: ReadonlyArra
               className={bar.rest ? 'g-ss-rest' : 'g-ss-rep'}
               data-tone={bar.rest ? undefined : bar.tone}
               style={{ flexGrow: bar.grow, height: bar.rest ? undefined : HEIGHT[bar.tone] }}
-              tabIndex={0}
-              data-tip={bar.tip}
+              {...tip(bar.tip)}
             />
           ))}
         </div>
@@ -145,10 +176,11 @@ export function StructureStrip({ steps, pace, className }: { steps: ReadonlyArra
       </div>
       {cooldownText ? (
         <div className="g-ss-ch is-side is-last">
-          <div className="g-ss-bars"><i className="g-ss-easy" tabIndex={0} data-tip={bookendTip(cooldownText, parts.cooldown)} /></div>
+          <div className="g-ss-bars"><i className="g-ss-easy" {...tip(bookendTip(cooldownText, parts.cooldown))} /></div>
           <span className="g-ss-cap">{cooldownText}</span>
         </div>
       ) : null}
+    </div>
     </div>
   );
 }

@@ -302,5 +302,6 @@ export function replySnapshot(message: ThreadMessage): WorkoutCommentReplyDto {
     text: message.text.length > 160 ? `${message.text.slice(0, 160)}…` : message.text,
     hasImage: Boolean(message.image || message.localImageUrl),
     isMine: message.isMine,
+    feedbackRpe: message.feedback?.rpe ?? null,
   };
 }

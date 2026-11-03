@@ -2,6 +2,7 @@
 import type { CoachConversationDto, WorkoutThreadKind } from '../api/contracts';
 import { withBackNavigation } from '../navigation/backNavigation.ts';
 import { t } from '../i18n/i18n.ts';
+import { formatRpeLabel } from './athleteFeedback.ts';
 
 /** The one screen of the inbox; the top-bar icon and every "new message" link open it. */
 export const CONVERSATIONS_PATH = '/planning/conversations';
@@ -67,8 +68,17 @@ export function conversationTitle(item: Pick<CoachConversationDto, 'workoutTitle
   return item.workoutTitle?.trim() || t('Unplanned');
 }
 
+/** The run feedback card as a row line: "משוב: ⚠️ <note>", or the RPE when there is no note. */
+function feedbackPreview(last: NonNullable<CoachConversationDto['lastMessage']>): string | null {
+  if (last.feedbackRpe == null) return null;
+  const text = last.preview?.trim() || formatRpeLabel(last.feedbackRpe);
+  return t('Feedback: {text}', { text: last.feedbackPain ? `⚠️ ${text}` : text });
+}
+
 /** What a row shows after the last message: "את/ה: " when the coach wrote it. */
 export function lastMessageText(item: Pick<CoachConversationDto, 'lastMessage'>): string {
+  const feedback = item.lastMessage ? feedbackPreview(item.lastMessage) : null;
+  if (feedback) return feedback;
   const preview = item.lastMessage?.preview?.trim() || '';
   return item.lastMessage?.authorRole === 'coach' ? t('You wrote: {text}', { text: preview }) : preview;
 }
@@ -104,6 +114,8 @@ const IMAGE_PREVIEWS = new Set(['תמונה', 'צילום מסך']);
 
 /** The athlete's row text: "📷 תמונה" for an image, "את/ה: " before the athlete's own last message. */
 export function athleteLastMessageText(item: Pick<CoachConversationDto, 'lastMessage'>): string {
+  const feedback = item.lastMessage ? feedbackPreview(item.lastMessage) : null;
+  if (feedback) return t('You wrote: {text}', { text: feedback });
   const raw = item.lastMessage?.preview?.trim() || '';
   const preview = IMAGE_PREVIEWS.has(raw) ? `📷 ${t('A photo')}` : raw;
   return item.lastMessage?.authorRole === 'athlete' ? t('You wrote: {text}', { text: preview }) : preview;

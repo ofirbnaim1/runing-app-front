@@ -197,3 +197,12 @@ test('the card speaks the approved words', () => {
   assert.equal(he['The workout was replaced'], 'האימון הוחלף');
   assert.doesNotMatch(card, /תזמון|Schedule now/);
 });
+
+test('"פרטי האימון" opens the run when the workout was done (any day), otherwise the plan', async () => {
+  const { resolveAssignmentRowLink } = await import('../planning/assignment-row-link.ts');
+  const base = { assignedWorkoutId: 'aw-1', athleteEmail: 'c@x.com', name: 'REPS' };
+  assert.equal(resolveAssignmentRowLink({ ...base, garminActivityId: '22981' }, 'club-1')?.to, '/workout/22981');
+  assert.equal(resolveAssignmentRowLink(base, 'club-1')?.kind, 'planned');
+  assert.match(board, /const result = resolveAssignmentRowLink\(assignment, clubId,[^\n]*\n\s*if \(result\?\.kind === 'result'\) \{\n\s*navigate\(result\.to, \{ state: result\.state \}\);/);
+  assert.doesNotMatch(card, /RunRow|Planned workout details/);
+});

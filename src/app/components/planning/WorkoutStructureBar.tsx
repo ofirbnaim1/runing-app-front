@@ -5,6 +5,7 @@ import { t, tn } from '../../i18n/i18n.ts';
 import { describeSegment, segmentSummaryLine } from './segment-details';
 import { formatDuration } from './workout-step-utils';
 import { nominalWorkoutMeters } from './workout-code';
+import { StructureStrip } from '../coach-board/StructureStrip';
 import { MAIN_REST_MIN_PX, MAIN_STEP_MIN_PX, MAIN_WORK_MIN_PX, STRIP_PX, abbreviateChapter, buildStructureChapters, compactExtent, isRestSegment, layoutStructure, type StructureChapter } from './structure-motif';
 import { formatPaceClock, formatPlannedDistance } from '../../utils/formatters';
 import {
@@ -367,7 +368,7 @@ export function WorkoutSummaryPanel({ steps, children, className }: WorkoutSumma
   return (
     <section className={cn('g-card g-glass flex min-w-0 flex-col gap-4 p-[18px] lg:p-[22px]', className)} aria-label={t('Workout summary')}>
       <span className="g-label">{t('Summary')}</span>
-      <WorkoutStructureBar segments={summary.segments} height={30} />
+      <StructureStrip steps={steps} />
       <div className="grid grid-cols-2 gap-3">
         <SummaryStat
           label={t('Distance')}
