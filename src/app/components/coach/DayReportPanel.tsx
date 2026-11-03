@@ -4,11 +4,13 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { getCoachDayReport, markCoachWorkoutSeen } from '../../api/coach';
 import { toApiError } from '../../api/client';
 import type { CoachDayReportResponse } from '../../api/day-report-contracts';
-import { DayAthleteCard, type DayCardAction } from './DayAthleteCard';
+import { DayAthleteRows, type DayCardAction } from './DayAthleteRows';
+import { PageBackNavigation } from '../PageBackNavigation';
 import {
   GlassCard,
   GlassEmptyState,
   GlassLoadingState,
+  PageHeader,
   ProgressBar,
   Ring,
   StatusGlyph,
@@ -78,12 +80,11 @@ function CountRow({ label, value, tone }: { label: string; value: number; tone: 
   );
 }
 
-/** The "Today's workouts" part of the coach Today screen: who runs on a day, what was planned, what was done. */
-export function DayReportPanel({ onCountChange, onTodaySummary }: {
-  onCountChange?: (count: number | null) => void;
-  /** Today's athletes who ran of those with a workout (the morning summary line). */
-  onTodaySummary?: (ran: { done: number; total: number } | null) => void;
-}) {
+/**
+ * The "Today's workouts" page (/planning?tab=day): who runs on a day, what was planned, what was done.
+ * It owns its page title (it flips to "Day summary" in the evening) and the back link to Today.
+ */
+export function DayReportPanel() {
   const navigate = useNavigate();
   const { clubId } = getPlanningSession();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -139,14 +140,6 @@ export function DayReportPanel({ onCountChange, onTodaySummary }: {
   const summary = data?.summary;
   const completionPercent = summary ? getCompletionPercent(summary) : null;
   const here = buildDayPath(date, todayIso);
-  const plannedWorkouts = isToday ? (summary?.workoutsPlanned ?? null) : null;
-  useEffect(() => { onCountChange?.(plannedWorkouts); }, [plannedWorkouts, onCountChange]);
-  const ranDone = isToday && summary ? summary.completed + summary.partial : null;
-  const ranTotal = isToday && summary ? summary.athletesPlanned : null;
-  useEffect(() => {
-    if (ranDone == null || ranTotal == null) return;
-    onTodaySummary?.({ done: ranDone, total: ranTotal });
-  }, [ranDone, ranTotal, onTodaySummary]);
 
   // Opening a finished workout clears its dot at once; the server call is idempotent and best-effort.
   const markSeen = (action: DayCardAction) => {
@@ -208,15 +201,12 @@ export function DayReportPanel({ onCountChange, onTodaySummary }: {
   const hasGroups = (data?.groups.length ?? 0) > 0;
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <div className="flex min-w-0 flex-col">
-          <h2 className="g-h3 m-0">{evening ? t('Day summary') : t("Today's workouts")}</h2>
-          <p className="g-small g-sub m-0">
-            {formatFullDay(date)}
-            {data ? ` · ${describeDayHeadline(data.summary, data.isFuture)}` : ''}
-          </p>
-        </div>
+    <div className="flex min-w-0 flex-col gap-4">
+      <PageHeader
+        leading={<PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} />}
+        title={evening ? t('Day summary') : t("Today's workouts")}
+        subtitle={`${formatFullDay(date)}${data ? ` · ${describeDayHeadline(data.summary, data.isFuture)}` : ''}`}
+        actions={(
         <div className="flex min-w-0 items-center gap-2" role="group" aria-label={`${t('Day')}: ${formatFullDay(date)}`}>
           <div className="g-seg flex-1 items-center justify-between sm:flex-none">
             <button type="button" className="g-seg-option h-9 px-2.5" aria-label={t('Previous day')} onClick={() => goToDate(shiftDay(date, -1))}>
@@ -242,7 +232,8 @@ export function DayReportPanel({ onCountChange, onTodaySummary }: {
             <RefreshCw className={`h-4 w-4 ${state.status === 'loading' ? 'animate-spin' : ''}`} aria-hidden="true" />
           </button>
         </div>
-      </div>
+        )}
+      />
 
       {state.status === 'loading' ? (
         <GlassLoadingState label={t('Loading the training day...')} />
@@ -324,7 +315,7 @@ export function DayReportPanel({ onCountChange, onTodaySummary }: {
 
           {rows.length > 0 ? (
             <section className="flex min-w-0 flex-col gap-3" aria-label={t('Athletes')}>
-              {/* Status chips scroll in one pill instead of wrapping into a ragged block. */}
+              {/* Status, group and sort share one scrolling chip row, split by a hairline: no stacked filter blocks. */}
               <div className="g-glass g-chips max-w-full" role="group" aria-label={t('Filter by status')}>
                 {DAY_FILTERS.map((key) => (
                   <button
@@ -338,39 +329,41 @@ export function DayReportPanel({ onCountChange, onTodaySummary }: {
                     <span className="g-num opacity-70" dir="ltr">{counts[key]}</span>
                   </button>
                 ))}
-              </div>
-
-              {/* Group and sort are chip rows, like the status filter: no dropdowns on the hub. */}
-              {hasGroups ? (
-                <div className="g-glass g-chips max-w-full" role="group" aria-label={t('Group')}>
-                  <button type="button" className="g-chip g-chip-sm" aria-pressed={groupId === ''} onClick={() => setGroupId('')}>
-                    {t('All groups')}
-                  </button>
-                  {data.groups.map((group) => (
+                {hasGroups ? (
+                  <>
+                    <span className="g-chips-sep" aria-hidden="true" />
+                    <span className="contents" role="group" aria-label={t('Group')}>
+                      <button type="button" className="g-chip g-chip-sm" aria-pressed={groupId === ''} onClick={() => setGroupId('')}>
+                        {t('All groups')}
+                      </button>
+                      {data.groups.map((group) => (
+                        <button
+                          key={group.groupId}
+                          type="button"
+                          className="g-chip g-chip-sm"
+                          aria-pressed={groupId === group.groupId}
+                          onClick={() => setGroupId(group.groupId)}
+                        >
+                          {group.name}
+                        </button>
+                      ))}
+                    </span>
+                  </>
+                ) : null}
+                <span className="g-chips-sep" aria-hidden="true" />
+                <span className="contents" role="group" aria-label={t('Sort')}>
+                  {DAY_SORTS.map((option) => (
                     <button
-                      key={group.groupId}
+                      key={option.value}
                       type="button"
                       className="g-chip g-chip-sm"
-                      aria-pressed={groupId === group.groupId}
-                      onClick={() => setGroupId(group.groupId)}
+                      aria-pressed={sort === option.value}
+                      onClick={() => setSort(option.value)}
                     >
-                      {group.name}
+                      {t(option.label)}
                     </button>
                   ))}
-                </div>
-              ) : null}
-              <div className="g-chips max-w-full" role="group" aria-label={t('Sort')}>
-                {DAY_SORTS.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    className="g-chip g-chip-sm"
-                    aria-pressed={sort === option.value}
-                    onClick={() => setSort(option.value)}
-                  >
-                    {t(option.label)}
-                  </button>
-                ))}
+                </span>
               </div>
 
               {visible.length === 0 ? (
@@ -379,11 +372,9 @@ export function DayReportPanel({ onCountChange, onTodaySummary }: {
                   action={<button type="button" className="g-btn g-btn-sm" onClick={() => { setFilter('all'); setGroupId(''); }}>{t('Show everyone')}</button>}
                 />
               ) : (
-                <ul className="m-0 grid min-w-0 list-none grid-cols-1 gap-3 p-0">
-                  {visible.map((athlete) => (
-                    <DayAthleteCard key={athlete.athleteId} athlete={athlete} athleteLink={athleteLink(athlete.athleteId)} onOpen={openAction} />
-                  ))}
-                </ul>
+                <GlassCard variant="tile" padding="none" className="min-w-0 overflow-hidden">
+                  <DayAthleteRows athletes={visible} athleteLink={athleteLink} onOpen={openAction} />
+                </GlassCard>
               )}
             </section>
           ) : (
