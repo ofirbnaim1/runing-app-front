@@ -11,3 +11,12 @@ test('Forecast accuracy: back and the info button share one row, no separate act
   assert.match(header, /leading=\{\(\s*<div className="flex min-w-0 items-center justify-between gap-3">\s*<PageBackNavigation[^>]*\/>\s*\{infoButton\}\s*<\/div>/);
   assert.doesNotMatch(header, /actions=/);
 });
+
+test('Forecast accuracy: times align under their labels, a missing result is a muted note, the athlete goal shows once', () => {
+  const screen = read('src/app/screens/RaceForecastAccuracy.tsx');
+  // dir="ltr" on the cell pushed the time to the far edge, away from its RTL label/header.
+  assert.doesNotMatch(screen, /className="g-rf-time g-num" dir="ltr"/);
+  assert.doesNotMatch(screen, /<td className="g-num" dir="ltr">/);
+  assert.match(screen, /<span className="g-small g-muted font-normal">\{item\.forecastFrozen \? t\('No result found'\) : t\('After the race'\)\}/);
+  assert.match(screen, /item\.athleteGoalSeconds && item\.athleteGoalSeconds !== item\.approvedGoalSeconds/);
+});
