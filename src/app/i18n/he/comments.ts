@@ -57,6 +57,13 @@ export const commentsHe: Dictionary = {
   'The conversation opens here, next to the list.': 'השיחה נפתחת כאן, לצד הרשימה.',
   'To the workout': 'לאימון',
   'You wrote: {text}': 'את/ה: {text}',
+  // The athlete's run feedback as a card in the run's chat (2026-11-03)
+  'Run feedback': 'משוב על הריצה',
+  'Feedback: {text}': 'משוב: {text}',
+  'Edit feedback': 'עריכת המשוב',
+  'Conversation': 'שיחה',
+  'Also shown in the conversation with your coach': 'יופיע גם בשיחה עם המאמן/ת',
+  'Athlete feedback: {rpe}': 'משוב הספורטאי/ת: {rpe}',
   // Coach screenshot of the athlete's screen (attached to a conversation message for 24 hours)
   "Capture the athlete's screen": 'צילום המסך של הספורטאי/ת',
   "{name}'s screen": 'המסך של {name}',

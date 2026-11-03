@@ -74,3 +74,45 @@ test('thread bubbles are WhatsApp-style: tail on the first, time and ticks insid
     await server.close();
   }
 });
+
+test('the run feedback card: which run (a link to it), RPE, pain and the note; quoting it names the feedback', async () => {
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', ssr: { noExternal: ['react-router'] } });
+  try {
+    const ui = await server.ssrLoadModule('/src/app/components/workouts/WorkoutThread.tsx');
+    const router = await server.ssrLoadModule('react-router');
+    const render = (component: unknown, props: Record<string, unknown>, path = '/planning/conversations') =>
+      renderToStaticMarkup(createElement(router.MemoryRouter, { initialEntries: [path] }, createElement(component as never, props as never)));
+
+    const card = {
+      ...base,
+      id: 'feedback', authorRole: 'athlete', authorName: 'Runner', text: 'Legs felt heavy', isMine: false,
+      feedback: { activityId: 'act-1', runTitle: 'Morning Run', runDate: '2026-10-15', rpe: 7, pain: true, painNote: 'left knee', painPoints: [] },
+    };
+    const html = render(ui.CommentBubble, { message: card, showAuthor: true, now: NOW, onOpenMenu: () => undefined, athleteEmail: 'runner@example.com' });
+    assert.match(html, /data-comment-id="feedback"/);
+    assert.match(html, /g-bubble-feedback/);
+    assert.match(html, /data-testid="feedback-card"/);
+    assert.match(html, /Run feedback|משוב על הריצה/);
+    // Always linked to its run: name · day, opening the run page.
+    assert.match(html, /href="\/workout\/act-1"/);
+    assert.match(html, /Morning Run · 15\.10/);
+    assert.match(html, /RPE 7/);
+    assert.match(html, /left knee/);
+    assert.match(html, /Legs felt heavy/);
+
+    // An unnamed run is "לא מתוכנן"; on the run page itself the line is plain text, not a link.
+    const unnamed = render(ui.CommentBubble, { message: { ...card, feedback: { ...card.feedback, runTitle: null, pain: false } }, showAuthor: true, now: NOW }, '/workout/act-1');
+    assert.match(unnamed, /Unplanned · 15\.10|לא מתוכנן · 15\.10/);
+    assert.doesNotMatch(unnamed, /href="\/workout\/act-1"/);
+    assert.doesNotMatch(unnamed, /left knee/);
+
+    const reply = render(ui.CommentBubble, {
+      message: { ...base, id: 'c9', isMine: true, replyTo: { id: 'feedback', authorRole: 'athlete', authorName: 'Runner', text: 'Legs felt heavy', hasImage: false, isMine: false, feedbackRpe: 7 } },
+      showAuthor: true,
+      now: NOW,
+    });
+    assert.match(reply, /(Run feedback|משוב על הריצה) · RPE 7/);
+  } finally {
+    await server.close();
+  }
+});
