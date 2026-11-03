@@ -123,3 +123,21 @@ test('the phone stepper fits every step on a narrow phone', async ({ browser }, 
     await context.close();
   }
 });
+
+// 2026-11-03 owner bug: from a board day of one athlete (Ofir) the flow skips "ספורטאים", so the coach saw the
+// athlete's own paces only after "שיבוץ". עריכה now shows that athlete's paces for the workout as edited.
+test('a board day of one athlete: עריכה shows that athlete\'s paces before "שיבוץ"', async ({ page }) => {
+  test.setTimeout(120_000);
+  const [noa] = seeded;
+  const day = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+  await page.goto(`/planning/assign?athleteId=${noa.athleteId}&date=${day}&from=board`);
+  await expectAtPick(page);
+  const rows = page.getByTestId('lr-row').filter({ visible: true });
+  await rows.first().waitFor({ timeout: 20_000 });
+  await rows.first().click();
+  await expect(page.getByTestId('assign-flow-step-2')).toHaveAttribute('aria-current', 'step', { timeout: 20_000 });
+  const paces = page.getByTestId('assign-flow-edit-paces');
+  await expect(paces).toBeVisible();
+  await expect(paces).toContainText(`הקצבים של ${noa.name}`);
+  await expect(paces.getByTestId('assign-flow-edit-paces-row')).toHaveCount(1);
+});

@@ -200,6 +200,8 @@ export const assignFlowHe: Dictionary = {
   // Step 3: each athlete's paces and "עריכה רק ל…" (approved 2026-10-31)
   'Each athlete gets their own paces. Tap an athlete to see them.': 'כל ספורטאי/ת מקבל/ת את הקצבים שלו/ה. לחיצה על ספורטאי/ת מראה אותם.',
   'Paces of {name}': 'הקצבים של {name}',
+  'Paces per athlete': 'הקצבים לכל ספורטאי/ת',
+  'Athlete paces': 'קצבי הספורטאים',
   'after the edit': 'אחרי העריכה',
   'Edit only for {name}': 'עריכה רק ל־{name}',
   'Edit workout': 'עריכת אימון',

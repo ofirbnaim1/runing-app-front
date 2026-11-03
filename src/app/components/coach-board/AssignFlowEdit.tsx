@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { ltr, t } from '../../i18n/i18n.ts';
 import type { WorkoutStep, WorkoutTemplateCoachTip } from '../../api/planning-contracts';
 import { BlockBuilder } from '../planning/BlockBuilder';
@@ -38,9 +38,11 @@ export type AssignFlowEditProps = {
   suggestedNotes?: string;
   /** The Library workout's professional tips, under the notes. */
   tips?: ReadonlyArray<WorkoutTemplateCoachTip>;
+  /** The chosen athletes' own paces for the workout as edited, before "שיבוץ" (2026-11-03). */
+  athletePaces?: ReactNode;
 };
 
-export function AssignFlowEdit({ scope, code, workoutType, steps, blocks, onBlocksChange, duplicateName, pace, paceName, notes, onNotesChange, suggestedNotes, tips }: AssignFlowEditProps) {
+export function AssignFlowEdit({ scope, code, workoutType, steps, blocks, onBlocksChange, duplicateName, pace, paceName, notes, onNotesChange, suggestedNotes, tips, athletePaces }: AssignFlowEditProps) {
   const type = normalizeWorkoutType(workoutType);
   const seconds = useMemo(() => estimateWorkoutForAthlete(steps, pace).seconds, [steps, pace]);
   const meta = [type ? t(WORKOUT_TYPE_LABELS[type]) : '', seconds ? t('About {time}', { time: ltr(formatDurationUnits(Math.round(seconds / 60) * 60)) }) : '']
@@ -73,6 +75,7 @@ export function AssignFlowEdit({ scope, code, workoutType, steps, blocks, onBloc
         </div>
         <StructureStrip steps={steps} pace={pace} />
       </section>
+      {athletePaces}
       {canConvert ? (
         <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-g-md border border-partial/40 bg-partial/10 px-3 py-2" data-testid="builder-convert-relative">
           <span className="g-badge g-badge-partial">{t('Fixed')}</span>
