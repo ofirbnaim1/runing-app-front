@@ -100,6 +100,20 @@ function formatEvidenceNumber(value: number): string {
   return (Math.round(value * 10) / 10).toString();
 }
 
+/** A personal record's standard distance: "10 km", "Half marathon", "Marathon". */
+export function recordDistanceLabel(km: number): string {
+  if (Math.abs(km - 21.0975) < 0.5) return t('Half marathon');
+  if (Math.abs(km - 42.195) < 0.5) return t('Marathon');
+  return t('{km} km', { km: formatEvidenceNumber(km) });
+}
+
+/** Coach inbox tag "Personal record · 10 km" when approving the race writes a new personal record; else null. */
+export function newRecordTag(proposal: Pick<MetricProposalDto, 'reason' | 'evidence'>): string | null {
+  const km = evidenceNumber(proposal.evidence?.distanceKm);
+  if (proposal.reason !== 'race_result' || proposal.evidence?.newPersonalRecord !== true || km == null) return null;
+  return `${t('Personal record')} · ${recordDistanceLabel(km)}`;
+}
+
 /** "12.10" from "2026-10-12"; empty when the date is missing or malformed. */
 function describeRaceDate(value: unknown): string {
   const match = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})/.exec(value) : null;

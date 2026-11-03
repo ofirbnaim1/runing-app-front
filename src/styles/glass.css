@@ -3766,3 +3766,42 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
   position: absolute; inset-block-start: -2px; inset-inline-end: -2px; width: 10px; height: 10px; border-radius: 999px;
   background: var(--g-missed, #e5484d); box-shadow: 0 0 0 2px #17151d;
 }
+
+/* "New personal record!": once, on the athlete's Home after the coach approves the record. The confetti falls behind the card. */
+.g-record-overlay {
+  position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px;
+  background: rgba(10, 6, 16, 0.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  animation: g-record-fade 0.25s ease-out;
+}
+.g-record-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.g-record-confetti > i {
+  position: absolute; inset-block-start: -16px; width: 8px; height: 14px; border-radius: 2px; opacity: 0.95;
+  animation-name: g-record-fall; animation-timing-function: cubic-bezier(0.25, 0.6, 0.5, 1); animation-iteration-count: 2; animation-fill-mode: both;
+}
+.g-record-confetti > i.is-round { width: 9px; height: 9px; border-radius: 999px; }
+.g-record-card {
+  position: relative; width: min(100%, 340px); padding: 28px 22px 20px; border-radius: 28px; text-align: center;
+  background: linear-gradient(160deg, rgba(247, 203, 255, 0.2), rgba(193, 119, 255, 0.12) 55%, rgba(30, 22, 40, 0.9));
+  border: 1px solid rgba(247, 203, 255, 0.28); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  animation: g-record-pop 0.4s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.g-record-trophy { font-size: 54px; line-height: 1; margin-block-end: 10px; }
+.g-record-title { margin: 0; font-size: 24px; font-weight: 800; color: #fff; }
+.g-record-line { margin: 12px 0 0; display: flex; justify-content: center; align-items: baseline; gap: 8px; }
+.g-record-time { font-size: 30px; font-weight: 800; color: #f7cbff; }
+.g-record-distance { font-size: 15px; color: rgba(255, 255, 255, 0.7); }
+.g-record-note { margin: 10px 0 18px; font-size: 15px; color: rgba(255, 255, 255, 0.82); }
+.g-record-ok {
+  width: 100%; min-height: 46px; border: 0; border-radius: 999px; font-size: 16px; font-weight: 700; cursor: pointer;
+  color: #1d1424; background: linear-gradient(135deg, #f7cbff, #c177ff);
+}
+@keyframes g-record-fall {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  to { transform: translate3d(var(--drift, 0px), 105vh, 0) rotate(var(--spin, 360deg)); }
+}
+@keyframes g-record-pop { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes g-record-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .g-record-overlay, .g-record-card { animation: none; }
+  .g-record-confetti { display: none; }
+}

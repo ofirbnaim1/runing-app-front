@@ -42,6 +42,12 @@ export const metricsHe: Dictionary = {
   "Measured in a run": "נמדד בריצה",
   "From a race": "מתחרות",
   "Personal record": "שיא אישי",
+  "Half marathon": "חצי מרתון",
+  "To the run": "לריצה",
+  "Open the race of {name}": "פתיחת המרוץ של {name}",
+  "New personal record!": "שיא אישי חדש!",
+  "Your personal record was updated in your profile": "השיא עודכן בפרופיל שלך",
+  "Nice!": "יופי!",
   "The athlete updated the profile": "הספורטאי/ת עדכן/ה את הפרופיל",
 
   // Validation

@@ -6,6 +6,8 @@ import {
   describeDecision,
   describeMetricChange,
   describeProposalReason,
+  newRecordTag,
+  recordDistanceLabel,
   personalRecordApprovalLabel,
   personalRecordStatuses,
   formatMetricValue,
@@ -172,4 +174,16 @@ test('personal record approval status: pending and rejected get a label, confirm
   assert.equal(personalRecordApprovalLabel(undefined), null);
   assert.deepEqual(personalRecordStatuses({ fiveKm: { approvalStatus: 'pending' }, tenKm: {} }), { pb5k: 'pending', pb10k: '', pbHalf: '', pbMarathon: '' });
   assert.deepEqual(personalRecordStatuses(null), { pb5k: '', pb10k: '', pbHalf: '', pbMarathon: '' });
+});
+
+test('a race that beats the record gets the personal-record tag with its distance; other proposals do not', () => {
+  const race = proposal({ reason: 'race_result', evidence: { origin: 'activity', activityId: 'r1', distanceKm: 10, timeSeconds: 2480, newPersonalRecord: true } });
+  assert.equal(newRecordTag(race), 'Personal record · 10 km');
+  const half = proposal({ reason: 'race_result', evidence: { origin: 'activity', distanceKm: 21.0975, newPersonalRecord: true } });
+  assert.equal(newRecordTag(half), 'Personal record · Half marathon');
+  assert.equal(newRecordTag(proposal({ reason: 'race_result', evidence: { origin: 'activity', distanceKm: 10, newPersonalRecord: false } })), null);
+  assert.equal(newRecordTag(proposal({ reason: 'race_result', evidence: { origin: 'activity', distanceKm: 10 } })), null);
+  assert.equal(newRecordTag(proposal({ reason: 'garmin_resting_hr', evidence: { newPersonalRecord: true, distanceKm: 10 } })), null);
+  assert.equal(recordDistanceLabel(42.195), 'Marathon');
+  assert.equal(recordDistanceLabel(5), '5 km');
 });
