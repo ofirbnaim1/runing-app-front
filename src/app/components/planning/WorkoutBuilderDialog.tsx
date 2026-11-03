@@ -267,7 +267,7 @@ export function WorkoutBuilderDialog({
                   value={shownCode}
                   onChange={(event) => onChange(applyCodeInput(value, event.target.value))}
                   placeholder={suggestedCode}
-                  maxLength={80}
+                  maxLength={200}
                   className={`${INPUT_CLASS} min-w-0 flex-1 g-num`}
                 />
                 {value.codeManual ? (

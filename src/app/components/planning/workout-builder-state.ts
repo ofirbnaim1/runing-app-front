@@ -138,8 +138,13 @@ export function resolveBuilderName(value: Pick<WorkoutBuilderValue, 'name' | 'wo
   return value.name.trim() || suggestWorkoutName(value);
 }
 
+/** The server's limit on a workout name (the name also goes to the watch); the code is internal and allows 200. */
+export const WORKOUT_NAME_MAX_LENGTH = 120;
+
 export function validateBuilderValue(value: Pick<WorkoutBuilderValue, 'name' | 'steps'> & { workoutType?: string }): string | null {
-  if (!resolveBuilderName({ workoutType: '', ...value })) return t('Workout name is required.');
+  const name = resolveBuilderName({ workoutType: '', ...value });
+  if (!name) return t('Workout name is required.');
+  if (name.length > WORKOUT_NAME_MAX_LENGTH) return t('The workout name is too long: {count} characters, up to {max}.', { count: name.length, max: WORKOUT_NAME_MAX_LENGTH });
   if (!value.steps || value.steps.length === 0) return t('At least one step is required.');
   return null;
 }

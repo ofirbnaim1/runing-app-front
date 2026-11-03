@@ -115,6 +115,9 @@ test('validation and the library copy name', () => {
   assert.equal(validateBuilderValue({ name: ' ', workoutType: 'intervals', steps: [rep] }), null);
   assert.equal(validateBuilderValue({ name: 'x', steps: [] }), 'At least one step is required.');
   assert.equal(validateBuilderValue({ name: 'x', steps: [rep] }), null);
+  // 2026-11-03: a long name is caught here in words, not by the server's English 400 (the name also goes to the watch).
+  assert.equal(validateBuilderValue({ name: 'x'.repeat(120), steps: [rep] }), null);
+  assert.equal(validateBuilderValue({ name: 'x'.repeat(121), steps: [rep] }), 'The workout name is too long: 121 characters, up to 120.');
   assert.equal(suggestLibraryCopyName(' Track '), 'Track (customized)');
   assert.equal(suggestLibraryCopyName(' '), '');
 });
