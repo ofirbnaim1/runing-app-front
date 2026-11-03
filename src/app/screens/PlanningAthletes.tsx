@@ -1287,7 +1287,7 @@ export function PlanningAthletes() {
     return (
       <>
         {payment === 'unpaid' || payment === 'partial' ? <span className="g-peek-chip" data-testid="peek-payment"><PaymentDotMark status={payment} withLabel /></span> : null}
-        {declarationStatus.has(row.athleteId) ? <HealthDeclarationChip status={declarationStatus.get(row.athleteId)} /> : null}
+        {declarationStatus.has(row.athleteId) ? <HealthDeclarationChip status={declarationStatus.get(row.athleteId)} withLabel /> : null}
       </>
     );
   };
