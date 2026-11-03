@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { AssignedWorkout, WorkoutStep, WorkoutTemplate } from '../../api/planning-contracts.ts';
 import {
   applyCodeInput,
+  applyTypedBlockCode,
   applyFolderChange,
   applyTypeChange,
   builderValueFromAssignment,
@@ -136,4 +137,24 @@ test('an empty name is suggested from the type and the main block, never from wa
   assert.equal(resolveBuilderCode({ workoutType: 'intervals', steps, code: '', codeManual: false }), 'INTV·5×(1.5K+90s)·~11.9KM');
   assert.equal(resolveBuilderName({ name: '  Track Tuesday ', workoutType: 'intervals', steps }), 'Track Tuesday');
   assert.equal(resolveBuilderName({ name: '', workoutType: 'intervals', steps }), 'INTV·5×(1.5K+90s)·~11.9KM');
+});
+
+// 2026-11-03: a 16 km fartlek would not save from the board: its code, offered as the name, passed the server's
+// 120-character name limit. A too-long code offers `TYPE·total`; a typed code names it.
+test('a code longer than a name offers TYPE·total, and a typed code is the name', () => {
+  const steps: WorkoutStep[] = Array.from({ length: 16 }, (_, index) => ({
+    stepKey: `k${index}`, stepType: 'run', advancementType: 'automatic', durationKind: 'distance', durationValue: 1, durationUnit: 'km',
+    plannedNotes: `4:${String(10 + index * 3).padStart(2, '0')}`, repeatCount: null, children: [],
+  }));
+  const value = { ...emptyBuilderValue(), workoutType: 'fartlek', steps };
+  assert.ok(resolveBuilderCode(value).length > 120);
+  assert.equal(suggestWorkoutName(value), 'FRTK·16.0KM');
+  assert.equal(validateBuilderValue(value), null);
+
+  const typed = applyTypedBlockCode(value, 'FRTK·16×1K');
+  assert.equal(typed.codeTyped, true);
+  assert.equal(resolveBuilderName(typed), 'FRTK·16×1K');
+  assert.equal(resolveBuilderCode(typed), 'FRTK·16×1K');
+  // Emptied, the code follows the blocks again.
+  assert.equal(applyTypedBlockCode(typed, '').codeTyped, false);
 });

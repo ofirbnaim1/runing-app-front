@@ -453,7 +453,17 @@ function sequenceBlock(steps: ReadonlyArray<WorkoutStep>, style: RecoveryStyle):
     if (last && last.leaf && unit.leaf && (last.text === text || closing)) last.count += 1;
     else merged.push({ work: unit.work, text, count: 1, leaf: Boolean(unit.leaf) });
   });
-  return merged.map((part) => (part.count > 1 ? `${part.count}×(${part.text})` : part.text)).join('›');
+  return chainSets(merged.map((part) => (part.count > 1 ? `${part.count}×(${part.text})` : part.text)));
+}
+
+/** Sets in a row; a repeating run of different sets is counted: 1K@fast›1K@medium eight times reads 8×(1K@fast›1K@medium). */
+function chainSets(texts: ReadonlyArray<string>): string {
+  for (let period = 2; period <= texts.length / 2; period += 1) {
+    if (texts.length % period !== 0) continue;
+    const head = texts.slice(0, period);
+    if (texts.every((text, index) => text === head[index % period])) return `${texts.length / period}×(${head.join('›')})`;
+  }
+  return texts.join('›');
 }
 
 /**
@@ -561,14 +571,13 @@ function mainBlockOfPlainRun(steps: ReadonlyArray<WorkoutStep>, type: WorkoutTyp
     const last = segments[segments.length - 1].anchor ?? 'E';
     if (first !== last) return { ...whole, text: `${whole.text}[${segments.length}]@${first}→${last}`, chained: true };
   }
-  const text = segments
+  const text = chainSets(segments
     .map((segment, index) => {
       const size = sizeOf(segment.steps)?.text ?? '';
       const anchor = segment.anchor ?? (named ? 'E' : null);
       if (!anchor || (anchor === 'E' && !named)) return size;
       return `${size}@${anchor}`;
-    })
-    .join('›');
+    }));
   // Every progression shows how many paces it has (owner 2026-11-02).
   if (type === 'progression') return { ...whole, text: `${whole.text}[${segments.length}]:${text}`, chained: true };
   return { ...whole, text, chained: true };

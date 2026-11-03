@@ -51,8 +51,10 @@ import {
 type BlockBuilderProps = {
   blocks: ReadonlyArray<WorkoutBlock>;
   onChange: (blocks: WorkoutBlock[]) => void;
-  /** The locked code derived from the blocks. */
+  /** The code: derived from the blocks, or the one the coach typed. */
   code: string;
+  /** False when the coach typed the code (no lock then). */
+  locked?: boolean;
   /** A library workout with the same code, when there is one. */
   duplicateName?: string | null;
 };
@@ -341,7 +343,7 @@ function BlockEditor({ block, index, count, canMove, onChange, onMove, onDuplica
 
 const ADDABLE: ReadonlyArray<BlockKind> = ['work', 'ladder', 'rest', 'warmup', 'cooldown'];
 
-export function BlockBuilder({ blocks, onChange, code, duplicateName }: BlockBuilderProps) {
+export function BlockBuilder({ blocks, onChange, code, locked = true, duplicateName }: BlockBuilderProps) {
   const [selected, setSelected] = useState(() => Math.max(0, blocks.findIndex((block) => block.kind === 'work' || block.kind === 'ladder')));
   // -1: every block folded.
   const open = selected < 0 ? -1 : Math.min(selected, blocks.length - 1);
@@ -387,8 +389,8 @@ export function BlockBuilder({ blocks, onChange, code, duplicateName }: BlockBui
   return (
     <section className="g-lf g-bb" aria-label={t('Blocks')} data-testid="block-builder">
       <div className="g-bb-status">
-        <span className="g-bb-code" dir="ltr" data-testid="bb-code" title={t('Code from the structure')}>
-          <Lock size={13} aria-hidden="true" />
+        <span className="g-bb-code" dir="ltr" data-testid="bb-code" title={locked ? t('Code from the structure') : undefined}>
+          {locked ? <Lock size={13} aria-hidden="true" /> : null}
           {code}
         </span>
       </div>

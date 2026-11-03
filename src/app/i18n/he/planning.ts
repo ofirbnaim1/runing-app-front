@@ -324,6 +324,8 @@ export const planningHe: Dictionary = {
   'Use suggestion': 'שימוש בהצעה',
   'Custom code. It no longer follows the steps.': 'קוד מותאם אישית. הוא כבר לא מתעדכן לפי השלבים.',
   'Suggested from the type and steps. Type to override.': 'מוצע לפי הסוג והשלבים. אפשר להקליד כדי לשנות.',
+  'Left empty, the code follows the blocks.': 'אם משאירים ריק, הקוד נגזר מהבלוקים.',
+  'Custom code. Empty it to follow the blocks again.': 'קוד מותאם אישית. מוחקים אותו כדי לחזור לקוד מהבלוקים.',
   Description: 'תיאור',
   'What this workout is for, in a sentence or two. The athlete sees it.': 'למה האימון הזה נועד, במשפט או שניים. הספורטאי/ת רואים את זה.',
   'Instructions for running it.': 'הנחיות לביצוע האימון.',

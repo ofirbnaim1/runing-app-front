@@ -13,12 +13,13 @@ export function useBuilderSync(value: WorkoutBuilderValue, onChange: (value: Wor
   const suggestion = blocks ? describeWorkout(value.workoutType, blocks) : '';
   const lastSuggestion = useRef(suggestion);
   useEffect(() => {
-    const codeStale = blocks && (value.code !== lockedCode || !value.codeManual);
+    // A code the coach typed stays; otherwise the code follows the blocks.
+    const codeStale = blocks && !value.codeTyped && (value.code !== lockedCode || !value.codeManual);
     const describe = blocks && suggestion !== value.description && isSuggestedDescription(value.description, lastSuggestion.current);
     lastSuggestion.current = suggestion;
     if (codeStale || describe) {
       onChange({ ...value, ...(codeStale ? { code: lockedCode, codeManual: true } : {}), ...(describe ? { description: suggestion } : {}) });
     }
-  }, [blocks !== null, lockedCode, value.code, value.codeManual, suggestion]);
+  }, [blocks !== null, lockedCode, value.code, value.codeManual, value.codeTyped, suggestion]);
   return { blocks, lockedCode, suggestion };
 }
