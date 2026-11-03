@@ -8,7 +8,7 @@ test('week proposal: coach route, Home card from Thursday, nothing changes the m
   const routes = read('../routes.tsx');
   assert.match(routes, /path: "\/planning\/proposal",\s*element: <CoachRoute><WeekProposal \/><\/CoachRoute>/);
   const dashboard = read('./PlanningDashboard.tsx');
-  assert.match(dashboard, /<WeekProposalCard \/>\s*<RaceGoalSuggestions \/>/);
+  assert.match(dashboard, /lead=\{<><WeekProposalCard \/><RaceGoalSuggestions embedded \/><\/>\}/);
   const card = read('../components/coach-board/WeekProposalCard.tsx');
   assert.match(card, /proposalWeekStart\(todayIsoDate\(\)\)/);
   assert.match(card, /<Link to=\{WEEK_PROPOSAL_PATH\}/);
