@@ -16,7 +16,7 @@ import { useBuilderSync } from './use-builder-sync';
 import { WORKOUT_TYPE_LABELS } from './library-folders';
 import { nominalWorkoutKm, nominalWorkoutSeconds, workoutTypePrefix, type WorkoutTypeValue } from './workout-code';
 import { applyStoredTypeSettings, visibleWorkoutTypes } from './workout-type-settings';
-import { applyFolderChange, applyTypeChange, suggestWorkoutName, type WorkoutBuilderValue } from './workout-builder-state';
+import { applyFolderChange, applyTypeChange, applyTypedBlockCode, suggestWorkoutName, type WorkoutBuilderValue } from './workout-builder-state';
 import type { WorkoutTemplateFolder } from '../../api/planning-contracts';
 
 // The phone builder (assign screen 2, option B): a sticky summary, then the workout as a fixed skeleton of milky
@@ -99,7 +99,7 @@ function BlockRow({ label, block, open, onToggle, onActions, children }: {
 }
 
 export function PhoneWorkoutBuilder({ title, value, onChange, folders, defaultFolderId, duplicateName, error, saving, saveLabel, onSave, onOnce, onClose, paceAthletes = [] }: PhoneWorkoutBuilderProps) {
-  const { blocks, suggestion } = useBuilderSync(value, onChange);
+  const { blocks, lockedCode, suggestion } = useBuilderSync(value, onChange);
   const list = blocks ?? [];
   const [open, setOpen] = useState<string | null>(() => {
     const main = list.findIndex(isMain);
@@ -205,7 +205,7 @@ export function PhoneWorkoutBuilder({ title, value, onChange, folders, defaultFo
       <div className="g-lf g-pb">
         <div className="g-pb-head" data-testid="pb-summary">
           <div className="g-pb-head-top">
-            <span className="g-pb-code" dir="ltr" data-testid="pb-code"><Lock size={12} aria-hidden="true" /><span>{value.code}</span></span>
+            <span className="g-pb-code" dir="ltr" data-testid="pb-code">{value.codeTyped ? null : <Lock size={12} aria-hidden="true" />}<span>{value.code}</span></span>
             <span className={cn('g-pb-garmin g-num', garmin > GARMIN_STEP_LIMIT && 'is-over')} data-testid="pb-garmin">
               {t('Garmin steps')} {garmin}/{GARMIN_STEP_LIMIT}
             </span>
@@ -308,6 +308,17 @@ export function PhoneWorkoutBuilder({ title, value, onChange, folders, defaultFo
               placeholder={suggestedName}
               className="g-glist-input-wide"
               data-testid="pb-name"
+            />
+            <GroupedInputRow
+              label={t('Workout code')}
+              value={value.codeTyped ? value.code : ''}
+              onChange={(code) => onChange(applyTypedBlockCode(value, code))}
+              placeholder={lockedCode}
+              dir="ltr"
+              maxLength={200}
+              className="g-glist-input-wide g-num"
+              note={value.codeTyped ? t('Custom code. Empty it to follow the blocks again.') : null}
+              data-testid="pb-code-input"
             />
             <GroupedRow label={t('Workout type')} value={typeLabel} placeholder={t('Not set')} open={open === 'type'} onToggle={() => toggle('type')} data-testid="pb-type">
               <ChoiceChips ariaLabel={t('Workout type')} variant="cards" value={value.workoutType} options={typeOptions} onChange={(type) => onChange(applyTypeChange(value, type))} />

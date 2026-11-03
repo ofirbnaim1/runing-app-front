@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type TouchEvent } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Loader2, Send, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from 'react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Loader2, Pencil, Send, X } from 'lucide-react';
 import { ltr, t, tn } from '../../i18n/i18n.ts';
 import type { AssignedWorkout, WorkoutStep } from '../../api/planning-contracts';
 import type { CalendarEvent } from '../../api/range-events-contracts';
@@ -19,8 +19,8 @@ import { useIsDesktopShell } from '../shell/ShellSlots';
 import { FitOneLine } from '../brand/FitOneLine';
 
 // Assign flow, step 3 (phone and desktop): the board itself. The chosen day is the wide column and shows the new workout
-// as a dashed tile per athlete; a swipe moves the day (into the next week at the edges); a tap on a tile moves only
-// that athlete. Saving opens the summary of what waits for Garmin.
+// as a dashed tile per athlete; a swipe moves the day (into the next week at the edges); a tap on a tile shows that
+// athlete's paces, moves only that athlete or edits the workout only for them. Saving opens the summary of what waits for Garmin.
 
 /** What the new workout comes to for one athlete (their adjustment and paces): code, km and main pace. */
 export type AssignTile = { code: string; km: string; pace: string };
@@ -52,13 +52,17 @@ export type AssignFlowDatePhoneProps = {
   tiles: ReadonlyMap<string, AssignTile>;
   /** "15/45 km" per athlete, as on the board. */
   weekKm: ReadonlyMap<string, string>;
+  /** The athlete's own paces for the new workout, on top of the sheet a tile opens (2026-11-03). */
+  paces?: (athleteId: string) => ReactNode;
+  /** "עריכה רק ל{name}" in that sheet. */
+  onEditOnly?: (athleteId: string) => void;
 };
 
 const typeOf = (item: AssignedWorkout) => libraryItemType({ name: item.name, workoutType: item.workoutType, steps: (item.resolvedSteps ?? []) as WorkoutStep[] });
 
 export function AssignFlowDatePhone({
   weekStart, today, athletes, assignments, events, ghosts, groups, workoutType, chipLabel, dayForAll, onDayForAll, overrides, onOverride,
-  saving, onSave, saveLabel, onBack, onWeekChange, tiles, weekKm,
+  saving, onSave, saveLabel, onBack, onWeekChange, tiles, weekKm, paces, onEditOnly,
 }: AssignFlowDatePhoneProps) {
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDaysIso(weekStart, index)), [weekStart]);
   const [moving, setMoving] = useState<string | null>(null);
@@ -200,7 +204,7 @@ export function AssignFlowDatePhone({
                           className={cn('g-af-ptile', check.tone === 'warn' && 'is-warn')}
                           style={{ '--type': typeColor(newType) } as CSSProperties}
                           onClick={() => setMoving(athlete.athleteId)}
-                          aria-label={t('Move {name}', { name: athlete.name })}
+                          aria-label={paces ? t('Paces of {name}', { name: athlete.name }) : t('Move {name}', { name: athlete.name })}
                           data-testid="assign-flow-new-chip"
                         >
                           <span className="g-af-ptile-code">{ltr(tile?.code || chipLabel)}</span>
@@ -239,12 +243,18 @@ export function AssignFlowDatePhone({
       <BottomSheet
         open={movingAthlete !== null}
         onOpenChange={(open) => { if (!open) setMoving(null); }}
-        title={movingAthlete ? t('Move {name}', { name: movingAthlete.name }) : ''}
+        title={movingAthlete ? (paces ? t('Paces of {name}', { name: movingAthlete.name }) : t('Move {name}', { name: movingAthlete.name })) : ''}
         description={t('Only this athlete moves; the others stay on {day}', { day: dayForAll ? formatDayLabel(dayForAll) : '—' })}
         data-testid="assign-flow-move"
       >
         {movingAthlete ? (
           <div className="g-af-pmove">
+            {paces ? (
+              <>
+                <div data-testid="assign-flow-move-paces">{paces(movingAthlete.athleteId)}</div>
+                <b className="t-small text-g-text">{t('Another day for {name}', { name: movingAthlete.name })}</b>
+              </>
+            ) : null}
             <div className="g-af-pmove-days">
               {days.map((day) => {
                 const check = checkFor(movingAthlete.athleteId, day);
@@ -279,6 +289,11 @@ export function AssignFlowDatePhone({
             {overrides.has(movingAthlete.athleteId) ? (
               <button type="button" className="g-btn w-full" onClick={() => { onOverride(movingAthlete.athleteId, null); setMoving(null); }}>
                 {t('Same day as everyone')}
+              </button>
+            ) : null}
+            {onEditOnly ? (
+              <button type="button" className="g-btn w-full" onClick={() => { const id = movingAthlete.athleteId; setMoving(null); onEditOnly(id); }} data-testid="assign-flow-move-edit">
+                <Pencil size={14} /> {t('Edit only for {name}', { name: movingAthlete.name })}
               </button>
             ) : null}
           </div>

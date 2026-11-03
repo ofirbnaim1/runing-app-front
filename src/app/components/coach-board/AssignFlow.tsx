@@ -24,7 +24,7 @@ import { buildAssignFlowPath, type AssignFlowPreset } from '../planning/assign-a
 import { isOnAthleteWatch, replaceAssignment as mergeAssignment } from '../planning/assignment-edit';
 import { describeReplaced, duplicateSource, templateContentPayload } from './board-actions';
 import { AssignFlowEdit } from './AssignFlowEdit';
-import { AssignFlowReview, type ReviewAthlete } from './AssignFlowReview';
+import { AssignFlowReview, AssignPartsTable, type ReviewAthlete } from './AssignFlowReview';
 import { AssignFlowDatePhone, AssignPendingSheet, type AssignTile } from './AssignFlowDatePhone';
 import { estimateLeaf, estimateWorkoutForAthlete, FEEL_LABELS, feelWordOf, runsByFeel, type AthletePaceContext } from './athlete-estimate';
 import { formatApproxTotal } from '../planning/builder-structure';
@@ -294,6 +294,10 @@ export function AssignFlow({
 
   const chosen = athletes.filter((athlete) => checked.has(athlete.athleteId));
   // The board day's athlete's own paces in the editor and the rail; the club's otherwise.
+  // Step 2 shows the paces of whoever it is for: the board day's athlete, or up to 3 already checked (before "שיבוץ").
+  const pacesTargets = fixed
+    ? athletes.filter((athlete) => athlete.athleteId === presetAthlete)
+    : chosen.length <= 3 ? chosen : [];
   const editPace = (fixed && athletes.find((athlete) => athlete.athleteId === presetAthlete)?.pace) || pace;
 
   // The date step: each chosen athlete's own version of the workout (code, km, main pace) and week km.
@@ -334,6 +338,11 @@ export function AssignFlow({
   };
 
   // Steps: every one reached can be opened again; "חזרה" retraces them, and from the first one it leaves the flow.
+  // The date step's "עריכה רק ל{name}" opens it at ספורטאים, once.
+  const [layerFor, setLayerFor] = useState('');
+  useEffect(() => {
+    if (step === 3 && layerFor) setLayerFor('');
+  }, [layerFor, step]);
   const goStep = (n: Step) => {
     if (n === step) return;
     const at = hist.indexOf(n);
@@ -737,6 +746,19 @@ export function AssignFlow({
               onNotesChange={setNotes}
               suggestedNotes={suggestedNotes}
               tips={workout.template.coachTips}
+              athletePaces={pacesTargets.length ? (
+                <section className="g-af-edit-paces" aria-label={t('Athlete paces')} data-testid="assign-flow-edit-paces">
+                  <b className="g-af-peek-title">
+                    {pacesTargets.length === 1 ? t('Paces of {name}', { name: pacesTargets[0].name }) : t('Paces per athlete')}
+                  </b>
+                  <AssignPartsTable
+                    steps={template.steps}
+                    sections={[{ key: 'targets', name: '', members: pacesTargets.map((athlete) => ({ athleteId: athlete.athleteId, name: pacesTargets.length > 1 ? athlete.name : '', steps: template.steps, pace: athlete.pace })) }]}
+                    cards
+                    testIds={{ row: 'assign-flow-edit-paces-row' }}
+                  />
+                </section>
+              ) : null}
             />
             {footer(
               <button type="button" className="g-btn g-btn-accent" disabled={saving} onClick={next} data-testid="assign-flow-next">
@@ -783,6 +805,7 @@ export function AssignFlow({
             continueLabel={fixed ? finalLabel : undefined}
             onBack={back}
             busy={saving}
+            openLayerFor={layerFor || undefined}
           />
         ) : null}
         {step === 4 && template ? (
@@ -817,6 +840,18 @@ export function AssignFlow({
             onWeekChange={onWeekChange}
             tiles={phoneTiles}
             weekKm={phoneWeekKm}
+            paces={(athleteId) => {
+              const athlete = chosen.find((item) => item.athleteId === athleteId);
+              const own = adjustments.get(athleteId);
+              return (
+                <AssignPartsTable
+                  steps={template.steps}
+                  sections={[{ key: 'one', name: '', members: [{ athleteId, name: '', steps: own ? blocksToSteps(own) : template.steps, pace: athlete?.pace }] }]}
+                  cards
+                />
+              );
+            }}
+            onEditOnly={edit.blocks ? (athleteId) => { setLayerFor(athleteId); goStep(3); } : undefined}
           />
         ) : null}
       </main>

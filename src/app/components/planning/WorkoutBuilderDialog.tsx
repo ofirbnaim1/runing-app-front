@@ -25,6 +25,7 @@ import {
   applyCodeInput,
   applyFolderChange,
   applyTypeChange,
+  applyTypedBlockCode,
   suggestWorkoutName,
   type WorkoutBuilderValue,
 } from './workout-builder-state';
@@ -183,7 +184,7 @@ export function WorkoutBuilderDialog({
   // The description is suggested from the structure until the coach writes their own text.
   const { blocks, lockedCode } = useBuilderSync(value, onChange);
   const setBlocks = (next: WorkoutBlock[]) => {
-    onChange({ ...value, steps: blocksToSteps(next), code: blocksCode(value.workoutType, next), codeManual: true });
+    onChange({ ...value, steps: blocksToSteps(next), code: value.codeTyped ? value.code : blocksCode(value.workoutType, next), codeManual: true });
   };
 
   return (
@@ -258,7 +259,31 @@ export function WorkoutBuilderDialog({
               ) : null}
             </div>
 
-            {blocks ? null : <div className="g-field min-w-0">
+            {blocks ? (
+              <div className="g-field min-w-0">
+                <label className="g-field-label" htmlFor="builder-code">{t('Workout code')}</label>
+                <div className="flex min-w-0 items-center gap-2">
+                  <input
+                    id="builder-code"
+                    dir="ltr"
+                    value={value.codeTyped ? value.code : ''}
+                    onChange={(event) => onChange(applyTypedBlockCode(value, event.target.value))}
+                    placeholder={lockedCode}
+                    maxLength={200}
+                    className={`${INPUT_CLASS} min-w-0 flex-1 g-num`}
+                    data-testid="builder-code"
+                  />
+                  {value.codeTyped ? (
+                    <button type="button" className="g-btn shrink-0" onClick={() => onChange(applyTypedBlockCode(value, ''))}>
+                      {t('Use suggestion')}
+                    </button>
+                  ) : null}
+                </div>
+                <span className="g-small g-muted">
+                  {value.codeTyped ? t('Custom code. It no longer follows the steps.') : t('Left empty, the code follows the blocks.')}
+                </span>
+              </div>
+            ) : <div className="g-field min-w-0">
               <label className="g-field-label" htmlFor="builder-code">{t('Workout code')}</label>
               <div className="flex min-w-0 items-center gap-2">
                 <input
@@ -267,7 +292,7 @@ export function WorkoutBuilderDialog({
                   value={shownCode}
                   onChange={(event) => onChange(applyCodeInput(value, event.target.value))}
                   placeholder={suggestedCode}
-                  maxLength={80}
+                  maxLength={200}
                   className={`${INPUT_CLASS} min-w-0 flex-1 g-num`}
                 />
                 {value.codeManual ? (
@@ -291,7 +316,7 @@ export function WorkoutBuilderDialog({
 
             <BuilderPaceTools paceAthletes={paceAthletes} value={value} onChange={onChange} />
             {blocks ? (
-              <BlockBuilder blocks={blocks} onChange={setBlocks} code={lockedCode} duplicateName={findDuplicate?.(lockedCode) ?? null} />
+              <BlockBuilder blocks={blocks} onChange={setBlocks} code={value.codeTyped ? value.code : lockedCode} locked={!value.codeTyped} duplicateName={findDuplicate?.(lockedCode) ?? null} />
             ) : (
               <>
                 <div className="g-bb-note g-bb-old" data-testid="builder-old-structure">

@@ -10,7 +10,7 @@ test.use({ storageState: authFile('coach') });
 test('free plan: 10K at 33:00, add and remove splits, a slower pace shows the goal gap', async ({ page }) => {
   await page.goto('/planning/race-calculator');
   await page.waitForLoadState('networkidle');
-  await page.getByRole('radio', { name: 'תכנון ריצה' }).first().click();
+  await page.getByRole('tab', { name: 'תכנון ריצה' }).first().click();
   await expect(page.getByText('מי רץ')).toHaveCount(0);
   await page.getByRole('radio', { name: '10 ק"מ' }).first().click();
   await page.getByLabel('זמן מטרה').first().click();
