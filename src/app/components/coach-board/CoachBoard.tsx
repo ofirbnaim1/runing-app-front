@@ -76,7 +76,7 @@ import { cellSummary } from './board-cell';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import type { AthletePaceContext } from './athlete-estimate';
 import { groupLensRows, lensColumns, lensFooter, lensRow, type LensRow } from './fit-lens';
-import { actualLens, type ActualLensCell } from './fit-lens-actual';
+import { actualLens, runSummary, type ActualLensCell, type BoardRunSummary } from './fit-lens-actual';
 import { fetchWorkoutDetails } from '../../api/runcompare';
 import type { WorkoutStep } from '../../api/planning-contracts';
 import { estimateWorkoutForAthlete } from './athlete-estimate';
@@ -249,6 +249,8 @@ export function CoachBoard({
   const [hoverTemplate, setHoverTemplate] = useState<WorkoutTemplate | null>(null);
   const [lensPick, setLensPick] = useState<{ kind: 'day'; date: string } | { kind: 'assignment'; id: string } | null>(null);
   const [actuals, setActuals] = useState<ReadonlyMap<string, 'loading' | 'none' | { columns: string[]; cells: ActualLensCell[] }>>(new Map());
+  // The run of each done workout fetched above: its day (maybe not the planned one), distance, time, pace.
+  const [runs, setRuns] = useState<ReadonlyMap<string, BoardRunSummary>>(new Map());
   const lensSize = useLensSize();
   // The athletes column keeps the width the coach dragged it to; the lines under a name wrap inside it.
   const nameColumn = useNameColumnWidth();
@@ -891,7 +893,11 @@ export function CoachBoard({
     setActuals((current) => new Map([...current, ...missing.map((item) => [item.assignedWorkoutId, 'loading'] as const)]));
     missing.forEach((item) => {
       fetchWorkoutDetails(item.athleteEmail, item.garminActivityId as string)
-        .then((details) => actualLens(details))
+        .then((details) => {
+          const run = runSummary(details);
+          if (run) setRuns((current) => new Map(current).set(item.assignedWorkoutId, run));
+          return actualLens(details);
+        })
         .catch(() => null)
         .then((value) => setActuals((current) => new Map(current).set(item.assignedWorkoutId, value ?? 'none')));
     });
@@ -1579,6 +1585,7 @@ export function CoachBoard({
         pace={cardChip ? athleteById.get(cardChip.athleteId)?.pace : undefined}
         today={today}
         planTable={cardChip ? planTableFor(cardChip) : null}
+        run={cardChip?.assignment.garminActivityId ? runs.get(cardChip.id) ?? null : null}
         moveWarnings={moveLoadWarnings}
         onClose={() => setCardId(null)}
         onAction={(action, assignment) => {

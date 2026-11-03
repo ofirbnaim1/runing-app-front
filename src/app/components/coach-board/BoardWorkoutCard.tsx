@@ -2,7 +2,7 @@ import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowLeftRight, Check, ChevronLeft, Copy, FileText, Loader2, Pencil, Plus, RefreshCw, Send, Star, Trash2, Undo2, X } from 'lucide-react';
 import type { AssignedWorkout, WorkoutStep } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
-import { formatPace, formatPlannedDistance } from '../../utils/formatters';
+import { formatDuration, formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { BottomSheet } from '../glass';
 import { canEditAssignmentContent, isOnAthleteWatch } from '../planning/assignment-edit';
 import { DayPicker } from '../planning/DayPicker';
@@ -19,6 +19,7 @@ import { cellSummary } from './board-cell';
 import type { BoardChip } from './board-grid';
 import { GarminChipMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
 import { ActualTable, PlanTable, type LensPlanTable, type LensTable } from './BoardFitLens';
+import type { BoardRunSummary } from './fit-lens-actual';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import { libraryItemType } from './library-search';
 import { typeColor } from './mobile-board';
@@ -37,6 +38,8 @@ export type BoardWorkoutCardProps = {
   today: string;
   /** The board lens's table for this workout: its parts at the athlete's paces, or a done run's laps. */
   planTable: LensTable | null;
+  /** The linked run of a done workout: the day it was run (maybe another day), distance, time and pace. */
+  run?: BoardRunSummary | null;
   onClose: () => void;
   /** Details, replace, duplicate, back to draft, remove. */
   onAction: (action: Exclude<BoardMenuAction, 'move'>, assignment: AssignedWorkout) => void;
@@ -53,7 +56,7 @@ export type BoardWorkoutCardProps = {
 };
 
 export function BoardWorkoutCard({
-  chip, athleteName, pace, today, planTable, onClose, onAction, onMove, moveWarnings, onSaveEdit, onSaveNotes, onSend, onToggleKey, onAddAnother,
+  chip, athleteName, pace, today, planTable, run = null, onClose, onAction, onMove, moveWarnings, onSaveEdit, onSaveNotes, onSend, onToggleKey, onAddAnother,
 }: BoardWorkoutCardProps) {
   // The layers keep what they show while they close, so they leave as they were.
   const [editing, setEditing] = useState(false);
@@ -132,6 +135,8 @@ export function BoardWorkoutCard({
             {summary.meters != null ? <span className="g-num t-small text-g-text-2">{formatPlannedDistance(summary.meters / 1000)}</span> : null}
             {summary.mainPace != null ? <span className="g-num t-small text-g-muted">{formatPace(summary.mainPace)}</span> : null}
           </div>
+
+          {run ? <RunRow run={run} plannedDate={chip.date} onOpen={() => onAction('open', assignment)} /> : null}
 
           {/* A run already done shows its laps against the target, as the computer's lens does. */}
           {planTable?.kind === 'actual' ? <ActualTable table={planTable} /> : planTable && !chip.pending ? (
@@ -473,6 +478,28 @@ function CardNotes({ assignment, editable, onSave }: {
 }
 
 /** `toggle` and `danger` rows act in place, so they carry no chevron. */
+// The run of a done workout, one tap from its page. Run on a day other than the planned one, it says so.
+function RunRow({ run, plannedDate, onOpen }: { run: BoardRunSummary; plannedDate: string; onOpen: () => void }) {
+  const otherDay = run.date !== plannedDate;
+  const numbers = [
+    run.km != null ? formatPlannedDistance(run.km) : '',
+    run.seconds != null ? formatDuration(run.seconds) : '',
+    run.pace != null ? formatPace(run.pace) : '',
+  ].filter(Boolean);
+  return (
+    <button type="button" className="g-workout-card-run" onClick={onOpen} data-testid="board-workout-card-run">
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-start">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="t-small font-semibold text-g-text">{t('Done on {day}', { day: formatDayLabel(run.date) })}</span>
+          {otherDay ? <span className="g-workout-card-run-day t-small font-medium" data-testid="board-workout-card-run-other-day">{t('Not on the planned day')}</span> : null}
+        </span>
+        {numbers.length > 0 ? <span className="g-num t-small text-g-text-2">{numbers.join(' · ')}</span> : null}
+      </span>
+      <ChevronLeft className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-0 ltr:rotate-180" aria-hidden="true" />
+    </button>
+  );
+}
+
 function CardRow({ label, icon, danger = false, toggle = false, disabled = false, onClick, testId }: { label: string; icon: ReactNode; danger?: boolean; toggle?: boolean; disabled?: boolean; onClick: () => void; testId?: string }) {
   return (
     <li>

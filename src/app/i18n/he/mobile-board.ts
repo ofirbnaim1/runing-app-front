@@ -2,6 +2,8 @@ import type { Dictionary } from '../i18n.ts';
 
 // Hebrew strings for the phone's coach board (board spec option B) and its workout and athlete sheets.
 export const mobileBoardHe: Dictionary = {
+  'Done on {day}': 'בוצע ביום {day}',
+  'Not on the planned day': 'לא ביום המתוכנן',
   '{planned}/{target} km': '{planned}/{target} ק״מ',
   '{planned} km': '{planned} ק״מ',
   'scheduled {km}': 'משובץ {km}',

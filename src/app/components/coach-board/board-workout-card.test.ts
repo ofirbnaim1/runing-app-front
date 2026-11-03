@@ -197,3 +197,22 @@ test('the card speaks the approved words', () => {
   assert.equal(he['The workout was replaced'], 'האימון הוחלף');
   assert.doesNotMatch(card, /תזמון|Schedule now/);
 });
+
+test('a done workout shows its run on the card: the day it was run, km · time · pace, and when not on the planned day', async () => {
+  const { runSummary } = await import('./fit-lens-actual.ts');
+  const { formatDayLabel } = await import('../planning/schedule-weeks.ts');
+  // Chananel, 2026-11-02: REPS planned for Wednesday 4/11, run on Monday 2/11.
+  const run = runSummary({ localDate: '2026-11-02', activityDate: '2026-11-02T16:20:00Z', date: '2026-11-02', totalDistanceKm: 9.1, totalTimeSeconds: 2730 });
+  assert.deepEqual(run, { date: '2026-11-02', km: 9.1, seconds: 2730, pace: 300 });
+  assert.equal(runSummary({ localDate: '', activityDate: '', date: '', totalDistanceKm: 5, totalTimeSeconds: 1500 }), null);
+  const { setLang, t } = await import('../../i18n/i18n.ts');
+  setLang('he');
+  assert.equal(t('Done on {day}', { day: formatDayLabel('2026-11-02') }), 'בוצע ביום ב׳, 2 נוב׳');
+  setLang('en');
+  assert.ok(he['Not on the planned day']);
+  // The row sits above the laps, opens the workout page, and is fed from the same details fetch as the laps.
+  assert.match(card, /\{run \? <RunRow run=\{run\} plannedDate=\{chip\.date\} onOpen=\{\(\) => onAction\('open', assignment\)\} \/> : null\}/);
+  assert.match(card, /const otherDay = run\.date !== plannedDate;/);
+  assert.match(board, /const run = runSummary\(details\);/);
+  assert.match(board, /run=\{cardChip\?\.assignment\.garminActivityId \? runs\.get\(cardChip\.id\) \?\? null : null\}/);
+});
