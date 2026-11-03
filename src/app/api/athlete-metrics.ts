@@ -35,6 +35,8 @@ export interface MetricProposalEvidenceDto {
   /** athlete_edit from the onboarding without a result: the easy pace the threshold pace was derived from (via vdot). */
   easyPaceSeconds?: number | null;
   assignedWorkoutId?: string | null;
+  /** race_result from an activity (coach list): approving writes it as the distance's new personal record. */
+  newPersonalRecord?: boolean | null;
 }
 
 export interface MetricProposalDto {
@@ -95,6 +97,17 @@ export interface AthleteMetricsDto {
   pending: MetricProposalDto[];
   /** Newest first, at most 50. */
   history: AthleteMetricHistoryEntryDto[];
+  /** The newest race the coach approved as a personal record (last 30 days); Home celebrates it once. */
+  newPersonalRecord?: NewPersonalRecordDto | null;
+}
+
+export interface NewPersonalRecordDto {
+  proposalId: string;
+  /** 5 / 10 / 21.0975 / 42.195. */
+  distanceKm: number;
+  timeSeconds: number;
+  date: string;
+  approvedAt: string;
 }
 
 export interface CoachMetricProposalsDto {
