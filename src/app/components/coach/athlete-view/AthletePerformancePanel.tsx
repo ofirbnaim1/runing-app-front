@@ -103,7 +103,7 @@ function WeekCard({ athleteId, todayIso, currentWeek, weeklyTarget, onSaveTarget
     <GlassCard as="section" aria-labelledby="athlete-week-card" className="flex min-w-0 flex-col gap-3" data-testid="athlete-week-card">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="g-label m-0" id="athlete-week-card">{isCurrent ? t('This week') : t('Week')}</h2>
-        <WeekNavigator weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} label={t('Week')} compact />
+        <WeekNavigator weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} label={t('Week')} fill />
       </div>
 
       {shown.status === 'loading' ? <p className="g-small g-muted m-0" role="status">{t('Loading...')}</p> : null}
