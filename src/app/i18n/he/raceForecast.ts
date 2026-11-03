@@ -174,4 +174,12 @@ export const raceForecastHe: Dictionary = {
   'This race does not calibrate the next forecasts.': 'המירוץ הזה לא משמש לכיול החיזויים הבאים.',
   'forecasts slower': 'איטיים',
   'forecasts faster': 'מהירים',
+  'Main parts': 'חלקים מרכזיים',
+  '{count} sessions · 6 weeks': '{count} אימונים · 6 שבועות',
+  'Main parts · last 6 weeks': 'חלקים מרכזיים · 6 שבועות אחרונים',
+  'Actual / target pace of the reps, without the rests': 'קצב החזרות בפועל / יעד, בלי המנוחות',
+  'Dots: main parts of key sessions': 'נקודות: חלקים מרכזיים באימוני מפתח',
+  'Based on 12 weeks · {runs} steady runs · {sessions} sessions with main parts · readiness {percent}%': 'מבוסס על 12 שבועות · {runs} ריצות יציבות · {sessions} אימונים עם חלקים מרכזיים · מוכנות {percent}%',
+  'Reference result': 'תוצאת ייחוס',
+  'Free race calculator: a goal time and a split plan in blocks of 5 km, for anyone.': 'מחשבון חופשי לכל אחד/ת: זמן מטרה ותכנון ספליטים במקטעים של 5 ק"מ.',
 };

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { RaceForecast, RaceForecastItem } from '../../../api/race-forecasts';
+import type { RaceForecast, RaceForecastItem, RaceForecastMainPart } from '../../../api/race-forecasts';
 import { t } from '../../../i18n/i18n.ts';
 import { DurationField } from '../../DurationField';
 import { ToneBadge } from '../../glass';
@@ -95,21 +95,21 @@ export function ForecastBreakdown({ forecast }: { forecast: RaceForecast }) {
         <tbody>
           {forecast.signals.map((signal) => (
             <tr key={signal.key}>
-              <td>{signalLabel(signal.key)}</td>
-              <td className="g-muted">{signalSource(signal.key, signal.count)}</td>
+              <td>{signal.key === 'key' && forecast.mainParts ? t('Main parts') : signalLabel(signal.key)}</td>
+              <td className="g-muted g-rf-wrap">{signalSource(signal.key, signal.count, Boolean(forecast.mainParts))}</td>
               <td className="g-num" dir="ltr">{Math.round(signal.weight * 100)}%</td>
               <td className="g-num" dir="ltr">{signal.count > 0 ? formatDuration(signal.timeSeconds) : '—'}</td>
             </tr>
           ))}
           <tr>
             <td>{t('Readiness')}</td>
-            <td className="g-muted">{t('{percent}% of what the distance needs', { percent: String(readiness) })}</td>
+            <td className="g-muted g-rf-wrap">{t('{percent}% of what the distance needs', { percent: String(readiness) })}</td>
             <td>—</td>
             <td className="g-num" dir="ltr">{signedDuration(impacts[0].seconds)}</td>
           </tr>
           <tr>
             <td>{t('Continuity')}</td>
-            <td className="g-muted">{forecast.readiness.missedWeeks > 0
+            <td className="g-muted g-rf-wrap">{forecast.readiness.missedWeeks > 0
               ? t('{count} missed weeks', { count: String(forecast.readiness.missedWeeks) })
               : t('No missed weeks')}</td>
             <td>—</td>
@@ -117,7 +117,7 @@ export function ForecastBreakdown({ forecast }: { forecast: RaceForecast }) {
           </tr>
           <tr>
             <td>{t('Calibration')}</td>
-            <td className="g-muted">{forecast.calibration
+            <td className="g-muted g-rf-wrap">{forecast.calibration
               ? t('{count} past races · {percent}', { count: String(forecast.calibration.races.length), percent: formatPercent(forecast.calibration.percent) })
               : t('No past race results yet')}</td>
             <td>—</td>
@@ -129,10 +129,53 @@ export function ForecastBreakdown({ forecast }: { forecast: RaceForecast }) {
   );
 }
 
-function signalSource(key: string, count: number) {
+const ANCHOR_LETTER: Record<string, string> = { threshold: 'T', interval: 'I', '5k': '5K', '10k': '10K', half: 'HM', marathon: 'M' };
+
+/** "15×400@I", "9K@M", "2K@M+15s": reps × one rep's extent, @ right after it. */
+function mainPartText(part: RaceForecastMainPart) {
+  const each = part.km / Math.max(1, part.reps);
+  const extent = each < 1 ? String(Math.round(each * 1000)) : `${Math.round(each * 10) / 10}K`;
+  const anchor = `${ANCHOR_LETTER[part.kind] ?? part.kind}${part.offsetSeconds > 0 ? `+${part.offsetSeconds}s` : ''}`;
+  return `${part.reps > 1 ? `${part.reps}×${extent}` : extent}@${anchor}`;
+}
+
+const paceText = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
+
+/** The key sessions behind "חלקים מרכזיים": each main part's actual pace against its target, and the session VDOT. */
+export function MainPartsList({ forecast }: { forecast: RaceForecast }) {
+  const sessions = [...(forecast.mainParts ?? [])].sort((a, b) => b.date.localeCompare(a.date));
+  if (sessions.length === 0) return null;
+  return (
+    <section className="flex min-w-0 flex-col gap-1" data-testid="forecast-main-parts">
+      <h3 className="g-label m-0">{t('Main parts · last 6 weeks')}</h3>
+      <span className="g-small g-muted">{t('Actual / target pace of the reps, without the rests')}</span>
+      <ul className="g-rf-main">
+        {sessions.map((session) => (
+          <li key={`${session.date}-${session.name}`} className="g-rf-main-row">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="t-body min-w-0">
+                <span className="g-muted g-num">{session.date.slice(8, 10)}.{session.date.slice(5, 7)}</span>
+                {' · '}
+                <span dir="ltr">{session.name.replace(/·~[\d.]+KM$/i, '')}</span>
+              </span>
+              <span className="g-small g-muted flex min-w-0 flex-wrap gap-x-3">
+                {session.parts.map((part, index) => (
+                  <span key={index} className="g-num" dir="ltr">{mainPartText(part)} · {paceText(part.actualPaceSeconds)}/{paceText(part.targetPaceSeconds)}</span>
+                ))}
+              </span>
+            </div>
+            <span className="g-num g-rf-main-vdot" dir="ltr">{session.vdot.toFixed(1)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function signalSource(key: string, count: number, mainParts = false) {
   if (count === 0) return t('No data');
   if (key === 'pr') return t('{count} records and race efforts', { count: String(count) });
-  if (key === 'key') return t('{count} fast blocks of 8m and more', { count: String(count) });
+  if (key === 'key') return mainParts ? t('{count} sessions · 6 weeks', { count: String(count) }) : t('{count} fast blocks of 8m and more', { count: String(count) });
   return t('{count} steady runs with heart rate', { count: String(count) });
 }
 
@@ -192,7 +235,7 @@ export function ReadinessLine({ forecast }: { forecast: RaceForecast }) {
 export function VdotChart({ forecast }: { forecast: RaceForecast }) {
   const asOf = Date.parse(`${forecast.asOf.slice(0, 10)}T12:00:00`);
   const dayOf = (date?: string | null) => (date ? Math.round((asOf - Date.parse(`${date.slice(0, 10)}T12:00:00`)) / 86_400_000) : null);
-  const blocks = forecast.blocks.map((block) => ({ days: dayOf(block.date), vdot: block.vdot })).filter((p) => p.days != null && p.days <= 84);
+  const blocks = (forecast.mainParts ?? forecast.blocks).map((block) => ({ days: dayOf(block.date), vdot: block.vdot })).filter((p) => p.days != null && p.days <= 84);
   const efforts = forecast.efforts.map((effort) => ({ days: dayOf(effort.date), vdot: effort.vdot })).filter((p) => p.days != null && p.days <= 84);
   const olderEfforts = forecast.efforts.length - efforts.length;
   const all = [...blocks, ...efforts].map((p) => p.vdot).concat(forecast.vdot);
@@ -222,7 +265,7 @@ export function VdotChart({ forecast }: { forecast: RaceForecast }) {
       </div>
       <figcaption className="g-small g-muted">
         {[
-          blocks.length > 0 ? t('Dots: key sessions') : null,
+          blocks.length > 0 ? t(forecast.mainParts ? 'Dots: main parts of key sessions' : 'Dots: key sessions') : null,
           efforts.length > 0 ? t('rings: records and race efforts') : null,
           t('dashed line: the blended VDOT'),
         ].filter(Boolean).join(' · ')}

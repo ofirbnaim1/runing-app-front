@@ -7,7 +7,7 @@ import { BottomSheet, GlassLoadingState } from '../../glass';
 import { formatDuration } from '../../coach-board/race-plan.ts';
 import { FORECAST_DISTANCES, parseForecastKm, raceDistanceLabel, racePace, readinessPercent } from '../../../utils/raceForecast.ts';
 import { approveRaceGoal } from '../../../api/race-forecasts';
-import { CalibrationLine, ConfidenceBadge, ForecastBreakdown, GoalAdjuster, RangeTiles, rangeTileSeconds, type RangeTileKey, ReadinessLine, VdotChart } from './RaceForecastParts';
+import { CalibrationLine, ConfidenceBadge, ForecastBreakdown, GoalAdjuster, MainPartsList, RangeTiles, rangeTileSeconds, type RangeTileKey, ReadinessLine, VdotChart } from './RaceForecastParts';
 
 type Props = {
   clubId: string;
@@ -174,11 +174,17 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
                 <span className="g-small g-muted">{t('Pace {pace} per km', { pace: racePace(rangeTileSeconds(forecast, tile), state.result.distanceKm) })}</span>
               </div>
               <span className="g-small g-muted">
-                {t('Based on 12 weeks · {runs} steady runs · {blocks} key blocks · readiness {percent}%', {
-                  runs: String(forecast.steadyRuns),
-                  blocks: String(forecast.blocks.length),
-                  percent: String(readinessPercent(forecast)),
-                })}
+                {forecast.mainParts
+                  ? t('Based on 12 weeks · {runs} steady runs · {sessions} sessions with main parts · readiness {percent}%', {
+                    runs: String(forecast.steadyRuns),
+                    sessions: String(forecast.mainParts.length),
+                    percent: String(readinessPercent(forecast)),
+                  })
+                  : t('Based on 12 weeks · {runs} steady runs · {blocks} key blocks · readiness {percent}%', {
+                    runs: String(forecast.steadyRuns),
+                    blocks: String(forecast.blocks.length),
+                    percent: String(readinessPercent(forecast)),
+                  })}
               </span>
             </div>
 
@@ -195,6 +201,8 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
               <h3 className="g-label m-0">{t('Breakdown')}</h3>
               <ForecastBreakdown forecast={forecast} />
             </section>
+
+            <MainPartsList forecast={forecast} />
 
             {customGoal && upcomingRace ? (
               <section ref={customRef} className="flex min-w-0 flex-col gap-2" data-testid="forecast-custom-goal">

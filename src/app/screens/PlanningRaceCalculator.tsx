@@ -38,7 +38,8 @@ export function PlanningRaceCalculator() {
     return TABS.includes(requested as Tab) ? (requested as Tab) : 'predict';
   });
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const [source, setSource] = useState<Source>('athletes');
+  // Free calculator (2026-11-03): anyone, also a friend outside the app; athletes get the forecast instead.
+  const [source, setSource] = useState<Source>('result');
   const [target, setTarget] = useState<TargetKey>('half');
 
   // ---- Athletes and groups ----------------------------------------------------------------
@@ -105,6 +106,7 @@ export function PlanningRaceCalculator() {
   const who = (
     <WhoCard
       source={source}
+      resultOnly
       onSourceChange={setSource}
       athletes={athletes}
       groups={groups}
@@ -135,7 +137,7 @@ export function PlanningRaceCalculator() {
       <PageHeader
         leading={<PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} />}
         title={t('Race calculator')}
-        subtitle={t('Predict race times for one athlete or a whole group, then plan the race in blocks of 5 km.')}
+        subtitle={t('Free race calculator: a goal time and a split plan in blocks of 5 km, for anyone.')}
       />
 
       <div role="tablist" aria-label={t('Race calculator sections')} className="g-seg g-seg-fill g-seg-touch">
@@ -167,9 +169,9 @@ export function PlanningRaceCalculator() {
         ) : null}
         {tab === 'plan' ? (
           <PlanTab
-            who={who}
-            runners={runners}
-            manual={source === 'result'}
+            who={null}
+            runners={[]}
+            manual
             target={target}
             onTargetChange={setTarget}
             athleteGoal={singleAthlete?.goalTargetTime?.trim() ?? ''}

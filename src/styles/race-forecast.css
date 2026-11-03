@@ -6,6 +6,11 @@
 .g-rf-forecast { font-size: 2rem; font-weight: 700; line-height: 1.1; color: var(--g-text); letter-spacing: -0.01em; }
 .g-tile[data-main] { border-color: color-mix(in srgb, var(--g-accent) 45%, transparent); }
 .g-rf-table th, .g-rf-table td { padding: 9px 10px; white-space: nowrap; vertical-align: middle; }
+.g-rf-table td.g-rf-wrap { white-space: normal; min-width: 7.5rem; }
+.g-rf-main { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.g-rf-main-row { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.g-rf-main-row:last-child { border-bottom: 0; }
+.g-rf-main-vdot { flex-shrink: 0; font-size: 1.05rem; font-weight: 600; color: var(--g-text); }
 .g-rf-chart { width: 100%; height: auto; max-width: 100%; display: block; }
 .g-rf-chart-blend { stroke: color-mix(in srgb, var(--g-accent) 70%, transparent); stroke-width: 1.5; stroke-dasharray: 4 4; }
 .g-rf-chart-block { fill: color-mix(in srgb, var(--g-t-thr) 80%, transparent); }
@@ -30,3 +35,8 @@
 .g-rf-cal { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.75rem; border-radius: 999px; width: fit-content; max-width: 100%;
   background: color-mix(in srgb, var(--g-accent, #a78bfa) 14%, transparent); color: var(--g-text); }
 .g-rf-cal-dot { width: 0.5rem; height: 0.5rem; border-radius: 999px; flex-shrink: 0; background: var(--g-accent, #a78bfa); }
+@media (max-width: 480px) {
+  .g-rf-table th, .g-rf-table td { padding: 8px 6px; }
+  .g-rf-table td.g-rf-wrap { min-width: 0; }
+  .g-rf-table td:first-child { white-space: normal; }
+}

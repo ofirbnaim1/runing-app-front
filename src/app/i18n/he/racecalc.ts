@@ -127,5 +127,5 @@ export const racecalcHe: Dictionary = {
   'Choose a recent result, or one or more athletes: each gets a prediction from their own VDOT.': 'אפשר לבחור תוצאה אחרונה, או ספורטאי/ת אחד/ת או יותר: כל אחד/ת מקבל/ת חיזוי לפי ה-VDOT שלו/ה.',
   'Copy table for WhatsApp': 'העתקת הטבלה לוואטסאפ',
   'Race structure': 'מבנה המרוץ',
-  'Choose who runs and the race structure to see the plan in blocks of 5 km.': 'צריך לבחור מי רץ ומבנה מרוץ כדי לראות את התכנון במקטעים של 5 ק"מ.',
+  'Choose who runs and the race structure to see the plan in blocks of 5 km.': 'צריך לבחור מרחק וזמן מטרה כדי לראות את התכנון במקטעים של 5 ק"מ.',
 };
