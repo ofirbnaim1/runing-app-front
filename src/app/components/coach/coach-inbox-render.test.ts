@@ -46,9 +46,11 @@ test('the morning inbox renders one card per athlete in severity tiers, with its
     const monday = new Date(2026, 9, 12, 8, 0);
 
     const html = render({ needsAttention, canMarkHandled: true, back, now: thursday });
-    assert.match(html, />To handle</);
-    // Two athletes, two cards.
-    assert.match(html, /g-badge-bad[^"]*">2</);
+    assert.match(html, />Needs you now</);
+    assert.match(html, /g-cm-swipe-hint[^>]*>Swipe a row to mark it handled</);
+    // Two athletes, two rows; the severity is a dot on the avatar.
+    assert.match(html, /id="hub-attention"[^>]*>Needs you now<\/h2><span class="g-small g-muted g-num" dir="ltr">2</);
+    assert.match(html, /<span class="g-cm-sev" data-severity="urgent">/);
     assert.equal(html.match(/class="g-cm-card"/g)?.length, 2);
     // Pain is urgent; nothing planned is important from Thursday.
     const urgent = html.indexOf('id="hub-tier-urgent"');
@@ -85,7 +87,7 @@ test('the morning inbox renders one card per athlete in severity tiers, with its
     // Next week's drafts wait as one important card that opens the board.
     const drafts = render({ needsAttention, canMarkHandled: true, back, now: thursday, draftsNextWeek: { workoutCount: 5, athleteCount: 3 }, draftsLink: '/planning/assignments?week=2026-10-18' });
     assert.match(drafts, /data-kind="drafts"[\s\S]*?5 drafts not sent[\s\S]*?href="\/planning\/assignments\?week=2026-10-18"[^>]*>Send drafts<\/a>/);
-    assert.match(drafts, /g-badge-bad[^"]*">3</);
+    assert.match(drafts, /id="hub-attention"[^>]*>Needs you now<\/h2><span class="g-small g-muted g-num" dir="ltr">3</);
 
     // Nothing open: the green check, and how many already ran.
     const cleared = [needsAttention[0]].map((item) => ({ ...item, reasons: [], attentionItems: item.attentionItems.map((entry) => ({ ...entry, handled: true })) }));
@@ -106,7 +108,7 @@ test('the morning inbox renders one card per athlete in severity tiers, with its
     assert.match(withProposals, /Race to approve/);
     assert.equal(withProposals.match(/<div class="[^"]*" data-kind="proposal"/g)?.length, 2);
     assert.equal(withProposals.match(/class="g-cm-card"/g)?.length, 2);
-    assert.match(withProposals, /g-badge-bad[^"]*">2</);
+    assert.match(withProposals, /id="hub-attention"[^>]*>Needs you now<\/h2><span class="g-small g-muted g-num" dir="ltr">2</);
     // A past week never offers approvals.
     assert.doesNotMatch(render({ needsAttention, proposals: [proposal('p1', 'garmin_vo2max')], canMarkHandled: false, back, now: thursday }), /Metric to approve/);
 
@@ -238,13 +240,15 @@ test('today grid, the group week, the 7-day strip and the quick actions render t
     };
     const week = renderToStaticMarkup(createElement(TeamWeekCard as never, { data: dashboard } as never));
     assert.match(week, /The group&#x27;s week[\s\S]*?742 km/);
-    assert.match(week, /Adherence[\s\S]*?90%[\s\S]*?Execution quality[\s\S]*?82%/);
+    // One 2x2 block: adherence beside the pulse tiles; execution quality is gone (the pace of the main part says it).
+    assert.match(week, /data-cols="2"><li class="min-w-0" data-pulse="adherence">[\s\S]*?Adherence[\s\S]*?90%/);
+    assert.doesNotMatch(week, /Execution quality/);
     assert.equal(week.match(/data-seg=/g)?.length, 6);
     assert.match(week, /role="img" aria-label="78 completed, 9 missed, 25 expected"/);
     assert.match(week, /Adherence rose from 84% to 90%/);
     assert.doesNotMatch(week, /ProgressBar|workouts<\//);
     const empty = renderToStaticMarkup(createElement(TeamWeekCard as never, { data: { weekStart: '2026-10-25', teamAdherence: null, teamCompliance: null } } as never));
-    assert.match(empty, /Nothing due yet[\s\S]*?No results yet/);
+    assert.match(empty, /Adherence[\s\S]*?Nothing due yet/);
     assert.doesNotMatch(empty, /0%|g-cm-stack/);
 
     const actions = inRouter(createElement(CoachQuickActions as never, { unread: 3 } as never));
@@ -252,6 +256,20 @@ test('today grid, the group week, the 7-day strip and the quick actions render t
     assert.match(actions, /g-cm-badge[^>]*>3</);
     const topbar = inRouter(createElement(CoachQuickActions as never, { unread: 0, withNew: false } as never));
     assert.doesNotMatch(topbar, /New workout|g-cm-badge/);
+
+    // Phone header (re-spec 2026-11-03): a chat icon with its badge and one "+" that opens the create sheet.
+    const { CoachTodayActions } = await server.ssrLoadModule('/src/app/components/coach/morning/CoachQuickActions.tsx');
+    const head = inRouter(createElement(CoachTodayActions as never, { unread: 2, className: 'lg:hidden' } as never));
+    assert.match(head, /class="flex shrink-0 items-center gap-2 lg:hidden"/);
+    assert.match(head, /aria-label="Conversations, 2 unread" data-testid="today-conversations"[^>]*href="\/planning\/conversations"|href="\/planning\/conversations"[^>]*data-testid="today-conversations"/);
+    assert.match(head, /g-cm-head-badge[^>]*>2</);
+    assert.match(head, /aria-haspopup="dialog" aria-label="Create" data-testid="today-create"/);
+    // The sheet stays closed until "+" is tapped; the old row of three buttons is gone.
+    assert.doesNotMatch(head, /today-create-sheet|Schedule a workout|g-cm-actions/);
+
+    // Today card: one big "1/2 ran as planned" and a bar of done / missed / still to come.
+    assert.match(grid, /<span class="g-cm-big g-num" dir="ltr">1\/2<\/span><span class="g-small g-sub">ran as planned/);
+    assert.match(grid, /class="g-cm-stack"[^>]*role="img"/);
   } finally {
     await server.close();
   }

@@ -63,7 +63,7 @@ test('an athlete name is never cut with an ellipsis either: one line that shrink
     ['src/app/components/coach-board/LibraryFocusParts.tsx', /<FitOneLine[^>]*>\{athlete\.name\}/],
     ['src/app/components/coach/CoachTodayInbox.tsx', /<FitOneLine[^>]*>\{row\.name\}/],
     ['src/app/components/coach/morning/PulseRow.tsx', /<FitOneLine[^>]*>\{athlete\.displayName\}/],
-    ['src/app/components/coach/DayAthleteCard.tsx', /<FitOneLine[^>]*>\{athlete\.displayName\}/],
+    ['src/app/components/coach/DayAthleteRows.tsx', /<FitOneLine[^>]*>\{entry\.athlete\.displayName\}/],
     ['src/app/screens/PlanningConversations.tsx', /<FitOneLine[^>]*>\{item\.athleteName\}/],
     ['src/app/components/coach/morning/TodayAttendanceGrid.tsx', /<FitOneLine lines=\{2\}[^>]*>\{firstName\(athlete\.displayName\)\}/],
   ];

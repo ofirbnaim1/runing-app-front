@@ -36,7 +36,7 @@ function pastStatsByAthlete(items: RaceForecastItem[]): Map<string, PastStats> {
  * Approving the suggestion, the athlete's goal or a changed time saves the approved goal, the only source
  * of the race pacing. Renders nothing when no race waits.
  */
-export function RaceGoalSuggestions() {
+export function RaceGoalSuggestions({ embedded = false }: { embedded?: boolean } = {}) {
   const { clubId } = getPlanningSession();
   const navigate = useNavigate();
   const [items, setItems] = useState<RaceForecastItem[]>([]);
@@ -90,7 +90,7 @@ export function RaceGoalSuggestions() {
   };
 
   return (
-    <section aria-labelledby="hub-race-goals" className="g-glass g-card flex min-w-0 flex-col gap-3" data-section="race-goals">
+    <section aria-labelledby="hub-race-goals" className={embedded ? 'g-cm-lead-block flex min-w-0 flex-col gap-3' : 'g-glass g-card flex min-w-0 flex-col gap-3'} data-section="race-goals">
       <div className="flex min-w-0 items-baseline justify-between gap-3">
         <h2 className="g-label m-0" id="hub-race-goals">
           <Link to={RACE_FORECASTS_PATH} className="text-g-text">{t('Goal time suggestions')}</Link>

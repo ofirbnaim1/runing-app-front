@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { CoachPulse, CoachPulseAthlete } from '../../../api/planning-contracts';
 import { t } from '../../../i18n/i18n.ts';
@@ -109,24 +109,24 @@ function PulseAthleteRow({ athlete, back }: { athlete: CoachPulseAthlete; back: 
 }
 
 /**
- * Team pulse (A+): how the main part of this week's key sessions went. Phone: 3 tiles; desktop adds
- * "on track" and names the athletes. A tile with athletes below target opens the sheet of those athletes.
- * Embedded in the Today card it shows a visible "This week" label, since the card around it is about today,
- * and keeps the 3 phone tiles on every screen.
+ * Team pulse (A+): how the main part of this week's key sessions went, as 3 tiles. A tile with athletes
+ * below target opens the sheet of those athletes. Inside "The group's week" card (`leading` given) it is a
+ * 2×2 grid: the card's own tile first, no heading of its own; on its own a desktop adds "on track".
  */
-export function PulseRow({ pulse, back, embedded = false }: { pulse: CoachPulse | null | undefined; back: BackTarget; embedded?: boolean }) {
+export function PulseRow({ pulse, back, leading }: { pulse: CoachPulse | null | undefined; back: BackTarget; leading?: ReactNode }) {
   const desktop = useIsDesktopShell();
-  const wide = desktop && !embedded;
+  const wide = desktop && !leading;
   const [openKey, setOpenKey] = useState<PulseTileKey | null>(null);
-  if (!pulse) return null;
-  const tiles = buildPulseTiles(pulse, { wide });
+  const tiles = pulse ? buildPulseTiles(pulse, { wide }) : [];
   const openTile = tiles.find((tile) => tile.key === openKey) ?? null;
-  const athletes = openKey ? getPulseAthletes(pulse, openKey) : [];
+  const athletes = pulse && openKey ? getPulseAthletes(pulse, openKey) : [];
+  if (!pulse && !leading) return null;
 
   return (
-    <section aria-labelledby="cm-pulse" className={embedded ? 'g-cm-pulse-embedded flex min-w-0 flex-col gap-2' : 'min-w-0'}>
-      <h2 id="cm-pulse" className={embedded ? 'g-label m-0' : 'sr-only'}>{embedded ? t('This week') : t('Team pulse')}</h2>
-      <ul className="g-cm-pulse" data-wide={wide}>
+    <section aria-labelledby={leading ? undefined : 'cm-pulse'} aria-label={leading ? t('Team pulse') : undefined} className="min-w-0">
+      {leading ? null : <h2 id="cm-pulse" className="sr-only">{t('Team pulse')}</h2>}
+      <ul className="g-cm-pulse" data-wide={wide} data-cols={leading ? '2' : undefined}>
+        {leading ? <li className="min-w-0" data-pulse="adherence">{leading}</li> : null}
         {tiles.map((tile) => (
           <li key={tile.key} className="min-w-0" data-pulse={tile.key}>
             {tile.canOpen ? (
@@ -146,7 +146,7 @@ export function PulseRow({ pulse, back, embedded = false }: { pulse: CoachPulse 
         open={openTile != null}
         onOpenChange={(open) => { if (!open) setOpenKey(null); }}
         title={openTile?.label ?? ''}
-        description={openKey ? sheetDescription(openKey, pulse) : undefined}
+        description={openKey && pulse ? sheetDescription(openKey, pulse) : undefined}
         data-testid="pulse-sheet"
       >
         <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 pb-1" aria-hidden="true">

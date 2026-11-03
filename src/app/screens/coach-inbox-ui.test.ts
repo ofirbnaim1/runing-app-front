@@ -29,16 +29,24 @@ test('attention handled and key session wrappers follow the B5 contract', () => 
   assert.equal(contracts.match(/attentionItems\?: CoachAttentionItem\[\] \| null;/g)?.length, 2);
   assert.equal(contracts.match(/handledReasons\?: CoachAttentionReason\[\] \| null;/g)?.length, 2);
 });
-test('the hub opens on the morning: inbox, then today with the pulse inside, then the week; the full day list is the second tab', () => {
+test('the hub is one page with three surfaces: today, what needs you, the week; the day list is its own page', () => {
   const hub = read('src/app/screens/PlanningDashboard.tsx');
   assert.match(hub, /canMarkHandled=\{data\.isCurrentWeek !== false\}/);
-  assert.match(hub, /<SegmentedControl<TodayTab>/);
-  assert.match(hub, /<CoachQuickActions unread=\{unread\} className="lg:hidden" \/>/);
-  assert.match(hub, /sm:grid-cols-2 sm:items-start xl:grid-cols-\[minmax\(0,5fr\)_minmax\(0,7fr\)\]/);
-  assert.match(hub, /tab === 'day' \? \(/);
-  assert.ok(hub.indexOf('<CoachTodayInbox') < hub.indexOf('<TodayAttendanceGrid'));
-  assert.ok(hub.indexOf('<TodayAttendanceGrid') < hub.indexOf('<TeamWeekCard'));
-  assert.match(hub, /<TodayAttendanceGrid [^>]*pulse=\{data\?\.pulse\}/);
+  // Re-spec 2026-11-03: no tabs, the phone header holds a chat icon and "+", the desktop top bar keeps its buttons.
+  assert.doesNotMatch(hub, /SegmentedControl|TodayTab|setTab|withCount/);
+  assert.match(hub, /actions=\{<CoachTodayActions unread=\{unread\} className="lg:hidden" \/>\}/);
+  assert.match(hub, /<CoachQuickActions unread=\{unread\} withNew=\{false\} \/>/);
+  // Phone order: today first, then what needs you, then the week. Desktop: what needs you wide on the start column.
+  assert.match(hub, /lg:grid-cols-\[minmax\(0,7fr\)_minmax\(0,5fr\)\]/);
+  assert.ok(hub.indexOf('<TodayAttendanceGrid') < hub.indexOf('{inbox}'));
+  assert.ok(hub.indexOf('{inbox}') < hub.indexOf('<TeamWeekCard'));
+  assert.match(hub, /lg:col-start-2 lg:row-start-1">\s*<TodayAttendanceGrid/);
+  assert.match(hub, /lg:col-start-1 lg:row-span-2 lg:row-start-1">\s*\{inbox\}/);
+  assert.match(hub, /<TeamWeekCard data=\{data\} back=\{hubBack\(\)\} \/>/);
+  assert.doesNotMatch(hub, /<TodayAttendanceGrid [^>]*pulse=/);
+  // The week proposal and race goals open the "needs you" list instead of stacking as their own cards.
+  assert.match(hub, /lead=\{<><WeekProposalCard \/><RaceGoalSuggestions embedded \/><\/>\}/);
+  assert.match(hub, /if \(dayPage\) \{[\s\S]*?<DayReportPanel \/>/);
   assert.doesNotMatch(hub, /<PulseRow|<UpcomingStrip|eyebrow=|subtitle=/);
   assert.doesNotMatch(hub, /hub-tools|hub-actions|hub-devices|QUICK_ACTIONS|baseCards/);
   assert.doesNotMatch(hub, /Nobody needs attention this week/);

@@ -518,17 +518,13 @@ function trendPart(label: string, current: number | null | undefined, previous: 
 }
 
 /**
- * "Adherence rose from 84% to 90%; execution quality similar to last week (82%)". Ratios only: the km of
+ * "Adherence rose from 84% to 90%". Ratios only: the km of
  * a week in progress cannot be compared with a whole week.
  */
-export function describeWeekTrend(data: Pick<CoachDashboardResponse, 'teamAdherence' | 'teamCompliance' | 'previousWeek'>): string | null {
+export function describeWeekTrend(data: Pick<CoachDashboardResponse, 'teamAdherence' | 'previousWeek'>): string | null {
   const previous = data.previousWeek;
   if (!previous) return null;
-  const parts = [
-    trendPart(t('Adherence'), data.teamAdherence, previous.teamAdherence),
-    trendPart(t('Execution quality'), data.teamCompliance, previous.teamCompliance),
-  ].filter((part): part is string => part != null);
-  return parts.length ? parts.join('; ') : null;
+  return trendPart(t('Adherence'), data.teamAdherence, previous.teamAdherence);
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -3,14 +3,12 @@ import { Link } from 'react-router';
 import { getCoachDayReport } from '../../../api/coach';
 import { toApiError } from '../../../api/client';
 import type { CoachDayAthlete, CoachDayReportResponse } from '../../../api/day-report-contracts';
-import type { CoachPulse } from '../../../api/planning-contracts';
 import { t, tn } from '../../../i18n/i18n.ts';
 import { withBackNavigation } from '../../../navigation/backNavigation';
 import { isEndpointUnavailable } from '../../../utils/coachGlass';
 import { describeAttendance, getAttendanceState, sortAttendance, type AttendanceState } from '../../../utils/coachMorning';
 import { FitOneLine } from '../../brand/FitOneLine';
 import { GlassAvatar, GlassErrorState, GlassSkeleton } from '../../glass';
-import { PulseRow } from './PulseRow';
 
 type BackTarget = { to: string; label: string };
 
@@ -60,16 +58,14 @@ function GridSkeleton() {
 }
 
 /**
- * "Today" (A+ part C): one avatar per athlete with a ring in the status colour, the compliance or km
- * under it, problems first, then this week's pulse tiles. The full list of today's workouts stays on ?tab=day.
+ * "Today": done of planned in large type, one bar of done / missed / still to run, one avatar per athlete
+ * with a ring in the status colour (problems first), and the way into the day page (?tab=day).
  */
-export function TodayAttendanceGrid({ back, allLink, onReport, pulse }: {
+export function TodayAttendanceGrid({ back, allLink, onReport }: {
   back: BackTarget;
-  /** The full list (DayReportPanel), e.g. "?tab=day". */
+  /** The day page (DayReportPanel), e.g. "?tab=day". */
   allLink: string;
   onReport?: (report: CoachDayReportResponse | null) => void;
-  /** This week's key sessions (fast reps, key sessions, main-part pace), under the avatars. */
-  pulse?: CoachPulse | null;
 }) {
   const [state, setState] = useState<GridState>({ status: 'loading' });
   const [reloadKey, setReloadKey] = useState(0);
@@ -111,7 +107,6 @@ export function TodayAttendanceGrid({ back, allLink, onReport, pulse }: {
       ) : (
         <TodayGridBody data={state.data} back={back} allLink={allLink} />
       )}
-      {pulse ? <PulseRow pulse={pulse} back={back} embedded /> : null}
     </section>
   );
 }
@@ -122,15 +117,33 @@ export function TodayGridBody({ data, back, allLink }: { data: CoachDayReportRes
   const done = summary.completed + summary.partial;
   const unplanned = data.athletes.filter((athlete) => getAttendanceState(athlete) === 'unplanned').length;
 
+  const pending = Math.max(0, summary.athletesPlanned - done - summary.missed);
+  const bar = [
+    { key: 'completed', count: done, label: t('{count} completed', { count: done }) },
+    { key: 'missed', count: summary.missed, label: t('{count} missed', { count: summary.missed }) },
+    { key: 'upcoming', count: pending, label: t('{count} expected', { count: pending }) },
+  ].filter((segment) => segment.count > 0);
+
   return (
     <>
       <div className="flex min-w-0 items-baseline justify-between gap-3">
-        <h2 id="cm-today" className="g-label m-0">
-          {t('Today')}{' '}
-          <span className="g-num text-g-text" dir="ltr">{done}/{summary.athletesPlanned}</span>
-          {unplanned ? <span className="g-muted"> · {tn(unplanned, '{count} unplanned', '{count} unplanned')}</span> : null}
-        </h2>
+        <h2 id="cm-today" className="g-label m-0">{t('Today')}</h2>
         <Link className="g-small g-link shrink-0" to={allLink}>{t("All of today's workouts")}</Link>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2">
+        <p className="m-0 flex min-w-0 flex-wrap items-baseline gap-x-2">
+          <span className="g-cm-big g-num" dir="ltr">{done}/{summary.athletesPlanned}</span>
+          <span className="g-small g-sub">
+            {t('ran as planned')}
+            {unplanned ? <span className="g-muted"> · {tn(unplanned, '{count} unplanned', '{count} unplanned')}</span> : null}
+          </span>
+        </p>
+        {bar.length ? (
+          <div className="g-cm-stack" role="img" aria-label={bar.map((segment) => segment.label).join(', ')}>
+            {bar.map((segment) => <span key={segment.key} data-seg={segment.key} style={{ flexGrow: segment.count }} />)}
+          </div>
+        ) : null}
       </div>
 
       {athletes.length ? (

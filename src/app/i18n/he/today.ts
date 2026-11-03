@@ -31,4 +31,11 @@ export const todayHe: Dictionary = {
   "Choose a view": "בחירת תצוגה",
   "No workouts planned for this day.": "אין אימונים מתוכננים ליום הזה.",
   "Only unplanned runs on this day": "ביום הזה יש רק ריצות שלא תוכננו",
+  // Today re-spec (2026-11-03): one look for today, what needs you and the week.
+  "ran as planned": "ביצעו",
+  "Needs you now": "דורש אותך",
+  "Swipe a row to mark it handled": "החלקה על שורה מסמנת כטופל",
+  "Create": "יצירה",
+  "Build a workout in the Library": "בניית אימון בספרייה",
+  "For an athlete or a group": "לספורטאי או לקבוצה",
 };

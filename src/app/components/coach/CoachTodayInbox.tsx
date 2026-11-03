@@ -50,6 +50,8 @@ type CoachTodayInboxProps = {
   back: BackTarget;
   /** The clock the tiers are read against (tests). */
   now?: Date;
+  /** Rows above the tiers inside the same card: next week's proposal and the race goal suggestions. */
+  lead?: ReactNode;
 };
 
 type Toast = { rows: InboxRow[]; text: string };
@@ -127,10 +129,10 @@ function SwipeCard({ enabled, onSwipe, className, children, ...rest }: {
 }
 
 /**
- * Coach morning inbox (A+): one card per athlete, in three tiers (urgent, important, for your
- * information), the most severe reason first with one action. ✓ / swipe / E marks the card handled
- * at once and offers Undo; a failed request brings it back with an error. "For your information"
- * is always open and its rows are plain lines, without the card.
+ * "Needs you": one card, one row per athlete in three tiers (urgent, important, for your information),
+ * a severity dot on the avatar, the most severe reason first with one action. Swipe (phone), ✓ on hover
+ * or focus (computer) or E marks the row handled at once and offers Undo; a failed request brings it
+ * back with an error. Reasons that close only by review or approval have no ✓ and no swipe.
  */
 export function CoachTodayInbox({
   needsAttention,
@@ -145,6 +147,7 @@ export function CoachTodayInbox({
   canMarkHandled,
   back,
   now: fixedNow,
+  lead,
 }: CoachTodayInboxProps) {
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
@@ -388,7 +391,9 @@ export function CoachTodayInbox({
         data-row-key={first.key}
       >
         <div className={rowShell}>
-          <GlassAvatar name={card.name} size="sm" />
+          <span className="g-cm-sev" data-severity={card.severity}>
+            <GlassAvatar name={card.name} size="sm" />
+          </span>
           <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-1">
             {/* The name row carries the small actions; on a phone the time goes under the name so the full name fits. */}
             <div className="flex min-w-0 items-start gap-2">
@@ -418,13 +423,13 @@ export function CoachTodayInbox({
             </div>
             {row ? (
               <>
-                <AttentionReasonBadge reason={row.reason} label={row.label} className="self-start" />
+                <AttentionReasonBadge reason={row.reason} label={row.label} className="g-cm-reason self-start" />
                 {row.detail ? <p className="g-small g-sub g-cm-detail m-0 break-words">{row.detail}</p> : null}
               </>
             ) : null}
             {restAttention.length ? (
               <div className="flex min-w-0 flex-wrap gap-1">
-                {restAttention.map((item) => <AttentionReasonBadge key={item.key} reason={item.row.reason} label={item.row.label} muted />)}
+                {restAttention.map((item) => <AttentionReasonBadge key={item.key} reason={item.row.reason} label={item.row.label} className="g-cm-reason" muted />)}
               </div>
             ) : null}
           </div>
@@ -464,7 +469,7 @@ export function CoachTodayInbox({
           {t(TIER_LABEL[severity])}
           <span className="g-num opacity-70" dir="ltr">{count}</span>
         </h3>
-        <ul className={cn('m-0 flex min-w-0 list-none flex-col p-0', severity === 'info' ? 'gap-0' : 'gap-2')}>
+        <ul className="g-cm-rows m-0 flex min-w-0 list-none flex-col p-0">
           {extra}
           {cards.map(renderCard)}
         </ul>
@@ -491,12 +496,15 @@ export function CoachTodayInbox({
 
   return (
     <GlassCard as="section" aria-labelledby="hub-attention" className="flex min-w-0 flex-col gap-2">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 max-lg:contents">
-        <h2 className="g-h3 m-0 outline-none max-lg:sr-only" id="hub-attention" ref={headingRef} tabIndex={-1}>
-          {canMarkHandled ? t('To handle') : t('Needs attention that week')}
+      <div className="flex min-w-0 items-baseline gap-2">
+        <h2 className="g-label m-0 outline-none" id="hub-attention" ref={headingRef} tabIndex={-1}>
+          {canMarkHandled ? t('Needs you now') : t('Needs attention that week')}
         </h2>
-        {cardCount > 0 ? <ToneBadge tone="missed" className="max-lg:hidden">{cardCount}</ToneBadge> : null}
+        {cardCount > 0 ? <span className="g-small g-muted g-num" dir="ltr">{cardCount}</span> : null}
+        {cardCount > 0 && canMarkHandled ? <span className="g-cm-swipe-hint g-small g-muted ms-auto">{t('Swipe a row to mark it handled')}</span> : null}
       </div>
+
+      {lead ? <div className="g-cm-lead flex min-w-0 flex-col">{lead}</div> : null}
 
       {notice ? <p className="g-small m-0 text-missed" role="alert">{notice}</p> : null}
       {approvedNotice ? <p className="g-small m-0 text-g-accent" role="status">{approvedNotice}</p> : null}

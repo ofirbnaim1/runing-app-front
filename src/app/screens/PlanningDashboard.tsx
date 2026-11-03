@@ -10,18 +10,16 @@ import { CoachTodayInbox } from '../components/coach/CoachTodayInbox';
 import { RaceGoalSuggestions } from '../components/coach/race-forecast/RaceGoalSuggestions';
 import { WeekProposalCard } from '../components/coach-board/WeekProposalCard';
 import { DayReportPanel } from '../components/coach/DayReportPanel';
-import { CoachQuickActions } from '../components/coach/morning/CoachQuickActions';
+import { CoachQuickActions, CoachTodayActions } from '../components/coach/morning/CoachQuickActions';
 import { TeamWeekCard } from '../components/coach/morning/TeamWeekCard';
 import { TodayAttendanceGrid } from '../components/coach/morning/TodayAttendanceGrid';
 import type { CoachDayReportResponse } from '../api/day-report-contracts';
 import { fetchCoachConversationUnreadCount } from '../api/workout-threads';
 import {
-  GlassCard,
   GlassEmptyState,
   GlassLoadingState,
   GlassSkeleton,
   PageHeader,
-  SegmentedControl,
 } from '../components/glass';
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import { isEndpointUnavailable } from '../utils/coachGlass';
@@ -36,25 +34,21 @@ type DashboardState =
   | { status: 'unavailable' }
   | { status: 'error'; message: string };
 
-type TodayTab = 'attention' | 'day';
-
 const hubBack = () => ({ to: '/planning', label: t('Today') });
 
 /**
- * Coach "Today" (morning A+): greeting with the date and what waits, quick actions, the team pulse, then
- * the inbox by severity (one card per athlete), today's avatar grid, the group's week and the next 7 days.
- * Phone: one column. Tablet (640px+): inbox | today, week, next. Desktop (1280px+): three columns.
- * The second tab (?tab=day) is the full list of today's workouts; /planning/day redirects there.
+ * Coach "Today": the greeting, then three surfaces with one look - today (who ran, the avatars), what needs
+ * you (one grouped list: week proposal and race goals first, then the athlete rows by severity) and the
+ * group's week. Phone: one column, today first. Desktop (1024px+): what needs you wide | today and week.
+ * "?tab=day" is its own page: the full list of today's workouts with a back link; /planning/day redirects there.
  */
 export function PlanningDashboard() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const tab: TodayTab = searchParams.get('tab') === 'day' ? 'day' : 'attention';
+  const [searchParams] = useSearchParams();
+  const dayPage = searchParams.get('tab') === 'day';
   const [reloadKey, setReloadKey] = useState(0);
   const [dashboard, setDashboard] = useState<DashboardState>({ status: 'loading' });
   const [proposals, setProposals] = useState<MetricProposalDto[]>([]);
   const [proposalsError, setProposalsError] = useState(false);
-  const [attentionCount, setAttentionCount] = useState<number | null>(null);
-  const [dayCount, setDayCount] = useState<number | null>(null);
   const [ranToday, setRanToday] = useState<{ done: number; total: number } | null>(null);
   const [unread, setUnread] = useState<number | null>(null);
   const { authContext } = useSession();
@@ -110,111 +104,89 @@ export function PlanningDashboard() {
     };
   }, [reloadKey]);
 
-  // The grid loads today's report once; the header and the tab count read it.
+  // The today card loads the day report once; the inbox's "all clear" line reads who ran from it.
   const onTodayReport = useCallback((report: CoachDayReportResponse | null) => {
     if (!report) return;
     setRanToday({ done: report.summary.completed + report.summary.partial, total: report.summary.athletesPlanned });
-    setDayCount(report.summary.workoutsPlanned);
   }, []);
 
   const onProposalDecided = useCallback((decision: MetricProposalDecision) => {
     setProposals((current) => current.filter((item) => item.proposalId !== decision.proposal.proposalId));
   }, []);
 
-  const setTab = (next: TodayTab) => {
-    setSearchParams((current) => {
-      const params = new URLSearchParams(current);
-      if (next === 'day') params.set('tab', 'day');
-      else params.delete('tab');
-      return params;
-    }, { replace: true });
-  };
-
   const data = dashboard.status === 'ready' ? dashboard.data : null;
   const draftsLink = data?.weekStart ? `/planning/assignments?week=${addDaysToKey(data.weekStart, 7)}` : undefined;
 
-  const withCount = (label: string, count: number | null) => (
-    <>
-      {label}
-      {count != null ? <span className="g-num opacity-70" dir="ltr">{count}</span> : null}
-    </>
+  const inbox = dashboard.status === 'loading' ? (
+    <GlassLoadingState label={t('Loading team overview...')} />
+  ) : dashboard.status === 'unavailable' ? (
+    <GlassEmptyState
+      title={t('Team overview is not available yet')}
+      description={t('Weekly team totals will appear here once the coach dashboard is enabled. Your planning tools below still work.')}
+    />
+  ) : dashboard.status === 'error' ? (
+    <GlassEmptyState
+      title={t('Could not load the team overview')}
+      description={dashboard.message}
+      action={<button type="button" className="g-btn g-btn-sm" onClick={() => setReloadKey((value) => value + 1)}>{t('Try again')}</button>}
+    />
+  ) : data ? (
+    <CoachTodayInbox
+      needsAttention={data.needsAttention}
+      proposals={proposals}
+      proposalsError={proposalsError}
+      onProposalDecided={onProposalDecided}
+      draftsNextWeek={data.draftsNextWeek}
+      draftsLink={draftsLink}
+      ranToday={ranToday}
+      canMarkHandled={data.isCurrentWeek !== false}
+      back={hubBack()}
+      lead={<><WeekProposalCard /><RaceGoalSuggestions embedded /></>}
+    />
+  ) : null;
+
+  const topbar = (
+    <ShellTopbarActions>
+      <Link className="g-btn g-btn-accent g-btn-sm" to="/planning/templates" state={NEW_LIBRARY_WORKOUT_STATE}>{t('New workout')}</Link>
+      <CoachQuickActions unread={unread} withNew={false} />
+    </ShellTopbarActions>
   );
+
+  if (dayPage) {
+    return (
+      <div className="app-screen flex min-w-0 flex-col gap-4 px-4 pb-6 pt-4 lg:gap-5 lg:px-0 lg:pb-2 lg:pt-0">
+        {topbar}
+        <DayReportPanel />
+      </div>
+    );
+  }
 
   return (
     <div className="app-screen flex min-w-0 flex-col gap-4 px-4 pb-6 pt-4 lg:gap-5 lg:px-0 lg:pb-2 lg:pt-0">
-      <ShellTopbarActions>
-        <Link className="g-btn g-btn-accent g-btn-sm" to="/planning/templates" state={NEW_LIBRARY_WORKOUT_STATE}>{t('New workout')}</Link>
-        <CoachQuickActions unread={unread} withNew={false} />
-      </ShellTopbarActions>
+      {topbar}
 
+      {/* On a desktop the top bar holds the actions; on a phone a chat icon and "+" sit beside the greeting. */}
       <PageHeader
         title={formatGreeting(now, authContext?.user?.firstName)}
+        actions={<CoachTodayActions unread={unread} className="lg:hidden" />}
       />
 
-      {/* On a desktop the top bar holds the actions. */}
-      <CoachQuickActions unread={unread} className="lg:hidden" />
-
-      <SegmentedControl<TodayTab>
-        ariaLabel={t('Choose a view')}
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: 'attention', label: withCount(t('To handle'), attentionCount) },
-          { value: 'day', label: withCount(t("Today's workouts"), dayCount) },
-        ]}
-      />
-
-      {tab === 'day' ? (
-        <GlassCard as="section" aria-label={t("Today's workouts")} className="min-w-0">
-          <DayReportPanel onCountChange={setDayCount} onTodaySummary={setRanToday} />
-        </GlassCard>
-      ) : (
-        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 sm:items-start xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <div className="flex min-w-0 flex-col gap-3">
-            <WeekProposalCard />
-            <RaceGoalSuggestions />
-            {dashboard.status === 'loading' ? (
-              <GlassLoadingState label={t('Loading team overview...')} />
-            ) : dashboard.status === 'unavailable' ? (
-              <GlassEmptyState
-                title={t('Team overview is not available yet')}
-                description={t('Weekly team totals will appear here once the coach dashboard is enabled. Your planning tools below still work.')}
-              />
-            ) : dashboard.status === 'error' ? (
-              <GlassEmptyState
-                title={t('Could not load the team overview')}
-                description={dashboard.message}
-                action={<button type="button" className="g-btn g-btn-sm" onClick={() => setReloadKey((value) => value + 1)}>{t('Try again')}</button>}
-              />
-            ) : data ? (
-              <CoachTodayInbox
-                needsAttention={data.needsAttention}
-                proposals={proposals}
-                proposalsError={proposalsError}
-                onProposalDecided={onProposalDecided}
-                onCountChange={setAttentionCount}
-                draftsNextWeek={data.draftsNextWeek}
-                draftsLink={draftsLink}
-                ranToday={ranToday}
-                canMarkHandled={data.isCurrentWeek !== false}
-                back={hubBack()}
-              />
-            ) : null}
-          </div>
-
-          {/* Tablet: one column of today, week and next. Desktop: today | week and next. */}
-          <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,4fr)_minmax(0,3fr)] xl:items-start">
-            <TodayAttendanceGrid back={hubBack()} allLink="/planning?tab=day" onReport={onTodayReport} pulse={data?.pulse} />
-            <div className="flex min-w-0 flex-col gap-4">
-              {data ? (
-                <TeamWeekCard data={data} />
-              ) : dashboard.status === 'loading' ? (
-                <GlassSkeleton height={212} style={{ borderRadius: 'var(--g-card-radius)' }} />
-              ) : null}
-            </div>
-          </div>
+      {/* Phone: today, what needs you, the week. Desktop: what needs you on the wide start column, today and the week beside it. */}
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-[auto_1fr] lg:items-start">
+        <div className="min-w-0 lg:col-start-2 lg:row-start-1">
+          <TodayAttendanceGrid back={hubBack()} allLink="/planning?tab=day" onReport={onTodayReport} />
         </div>
-      )}
+        <div className="flex min-w-0 flex-col gap-3 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          {inbox}
+        </div>
+        <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-2">
+          {data ? (
+            <TeamWeekCard data={data} back={hubBack()} />
+          ) : dashboard.status === 'loading' ? (
+            <GlassSkeleton height={212} style={{ borderRadius: 'var(--g-card-radius)' }} />
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }

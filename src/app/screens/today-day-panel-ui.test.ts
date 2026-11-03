@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-// Coach "Today's workouts" (the old /planning/day, now the second tab of /planning): redirect, API wrapper, panel states, navigation.
+// Coach "Today's workouts" (the old /planning/day, now its own page at /planning?tab=day): redirect, API wrapper, panel states, navigation.
 
 const read = (path: string) => readFileSync(path, 'utf8');
 
@@ -52,22 +52,33 @@ test('filters, group filter and sort are wired; a run opens through the existing
   assert.match(screen, /withBackNavigation\(/);
 });
 
-test('cards colour the deviation chip and expose pace accuracy, RPE and pain', () => {
-  const card = read('src/app/components/coach/DayAthleteCard.tsx');
-  assert.match(card, /getDeviationTone\(percent, status\)/);
-  assert.match(card, /t\('Pace accuracy'\)/);
-  assert.match(card, /formatRpeLabel\(feedback\.rpe\)/);
-  assert.match(card, /feedback\?\.pain/);
-  assert.match(card, /dir="ltr"/);
+test('the day list is one row per workout or unplanned run: a list on a phone, a table with headings on a computer', () => {
+  const rows = read('src/app/components/coach/DayAthleteRows.tsx');
+  assert.match(rows, /role="table"/);
+  assert.match(rows, /<div className="g-day-head" role="row">/);
+  assert.match(rows, /t\('Athlete'\)[\s\S]*?t\('km'\)[\s\S]*?t\('Pace'\)[\s\S]*?t\('Compliance'\)[\s\S]*?t\('Status'\)/);
+  assert.match(rows, /athlete\.unplannedRuns\.map/);
+  assert.match(rows, /onClick=\{\(\) => onOpen\(entry\.action!\)\}/);
+  assert.match(rows, /workout\.feedback\?\.pain/);
+  assert.match(rows, /getDayStatusLabel\(entry\.status\)/);
+  assert.match(rows, /dir="ltr"/);
+  const css = read('src/styles/glass.css');
+  assert.match(css, /\.g-day-head \{ display: none; \}/);
+  assert.match(css, /@media \(min-width: 768px\) \{\s*\.g-day-head, \.g-day-row \{ grid-template-columns:/);
 });
 
-test('the hub shows the panel as the second tab and keeps one entry to the day', () => {
+test('the day page has its own title and back link, and one chip row for status, group and sort', () => {
+  const panel = read('src/app/components/coach/DayReportPanel.tsx');
+  assert.match(panel, /<PageHeader[\s\S]*?leading=\{<PageBackNavigation fallback=\{\{ to: '\/planning', label: t\('Today'\) \}\} \/>\}/);
+  assert.equal(panel.match(/className="g-glass g-chips/g)?.length, 1);
+  assert.match(panel, /<span className="g-chips-sep" aria-hidden="true" \/>/);
+  assert.match(panel, /<DayAthleteRows athletes=\{visible\} athleteLink=\{athleteLink\} onOpen=\{openAction\} \/>/);
+  const hub = read('src/app/screens/PlanningDashboard.tsx');
+  assert.match(hub, /searchParams\.get\('tab'\) === 'day'/);
+  assert.match(hub, /<DayReportPanel \/>/);
+  assert.doesNotMatch(hub, /Training day|Open the training day|summarizeTodayFromUpcoming/);
   const nav = read('src/app/navigation/primaryNavigation.ts');
   assert.doesNotMatch(nav, /planning\/day'\s*\}/);
-  const hub = read('src/app/screens/PlanningDashboard.tsx');
-  assert.match(hub, /<DayReportPanel onCountChange=\{setDayCount\} onTodaySummary=\{setRanToday\} \/>/);
-  assert.match(hub, /searchParams\.get\('tab'\) === 'day'/);
-  assert.doesNotMatch(hub, /Training day|Open the training day|summarizeTodayFromUpcoming/);
 });
 
 test('the unseen dot, the seen call and the Hebrew label are wired', () => {
@@ -75,6 +86,6 @@ test('the unseen dot, the seen call and the Hebrew label are wired', () => {
   assert.match(coach, /'\/api\/coach\/workout-seen'/);
   assert.match(read('src/app/components/coach/DayReportPanel.tsx'), /markCoachWorkoutSeen\(/);
   assert.match(read('src/app/screens/WorkoutDetails.tsx'), /markCoachWorkoutSeen\(/);
-  assert.match(read('src/app/components/coach/DayAthleteCard.tsx'), /aria-label=\{t\('Not seen'\)\}/);
+  assert.match(read('src/app/components/coach/DayAthleteRows.tsx'), /aria-label=\{t\('Not seen'\)\}/);
   assert.match(read('src/app/i18n/he/day.ts'), /'Not seen': 'לא נצפה'/);
 });

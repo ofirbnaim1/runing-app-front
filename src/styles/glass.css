@@ -3419,11 +3419,32 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-cm-tier-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--g-bad); flex-shrink: 0; }
 .g-cm-tier[data-tier="important"] .g-cm-tier-dot { background: var(--g-partial); }
 .g-cm-tier[data-tier="info"] .g-cm-tier-dot { background: var(--g-planned); }
-.g-cm-card { position: relative; display: flex; min-width: 0; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--g-tile-radius); background: var(--g-tile-bg); border: var(--g-tile-border); touch-action: pan-y; transition: transform 0.2s ease, opacity 0.2s ease; }
-.g-cm-card[data-severity="urgent"] { border-inline-start: 3px solid color-mix(in srgb, var(--g-bad) 80%, transparent); }
-.g-cm-card[data-severity="important"] { border-inline-start: 3px solid color-mix(in srgb, var(--g-partial) 70%, transparent); }
+/* "Needs you" rows: one look for every tier - plain lines with a hairline between them; the severity is a dot on the avatar. */
+.g-cm-card { position: relative; display: flex; min-width: 0; flex-direction: column; gap: 6px; padding: 10px 2px; background: none; touch-action: pan-y; transition: transform 0.2s ease, opacity 0.2s ease; }
+.g-cm-rows > li + li { border-top: 1px solid var(--g-hair); }
 .g-cm-card[data-swiping="true"] { transition: none; }
-.g-cm-card:focus-within { border-color: color-mix(in srgb, var(--g-accent) 50%, transparent); }
+.g-cm-card:focus-within { border-radius: 10px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--g-accent) 45%, transparent); }
+.g-cm-sev { position: relative; display: inline-grid; flex-shrink: 0; }
+.g-cm-sev::after { content: ""; position: absolute; inset-block-end: -1px; inset-inline-end: -1px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--g-bg, #14121a); background: var(--sev, transparent); }
+.g-cm-sev[data-severity="urgent"] { --sev: var(--g-bad); }
+.g-cm-sev[data-severity="important"] { --sev: var(--g-partial); }
+.g-cm-sev[data-severity="info"] { --sev: var(--g-planned); }
+.g-cm-reason.g-badge { padding: 0; border: 0; background: none; }
+/* "Handled": a swipe on a touch screen, a check that shows on hover or focus with a mouse. */
+.g-cm-swipe-hint { display: none; }
+@media (hover: none) {
+  .g-cm-card [data-today-handle] { display: none; }
+  .g-cm-swipe-hint { display: inline; }
+}
+@media (hover: hover) {
+  .g-cm-card [data-today-handle] { opacity: 0; transition: opacity 0.15s ease; }
+  .g-cm-card:hover [data-today-handle], .g-cm-card:focus-within [data-today-handle] { opacity: 1; }
+}
+/* The week proposal and race goals open the list as rows of the same card. */
+.g-cm-lead:empty { display: none; }
+.g-cm-lead-row, .g-cm-lead-block { padding: 10px 2px; border-bottom: 1px solid var(--g-hair); text-decoration: none; }
+.g-cm-lead-row:hover { color: var(--g-text); }
+.g-cm-lead-row:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; border-radius: 10px; }
 /* The card's actions sit small on the athlete's name row; the touch area stays 44px. */
 .g-cm-mini { position: relative; height: 26px; min-height: 26px; padding: 0 9px; font-size: 12px; }
 .g-cm-mini.g-icon-btn { width: 26px; min-width: 26px; padding: 0; }
@@ -3514,6 +3535,45 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-cm-badge { display: inline-grid; min-width: 18px; height: 18px; place-items: center; padding: 0 5px; border-radius: 999px; background: var(--g-accent); color: #17151d; font-size: 0.6875rem; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) {
   .g-cm-att-ring { transition: none; }
+}
+
+/* Coach Today re-spec: the big count, the week card's 2x2 numbers, the header icons and the "+" sheet. */
+.g-cm-big { font-size: 2rem; line-height: 1; font-weight: 650; letter-spacing: -0.01em; color: var(--g-text); }
+.g-cm-pulse[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.g-cm-head-btn { position: relative; width: 40px; height: 40px; }
+.g-cm-head-btn svg { width: 20px; height: 20px; }
+.g-cm-head-plus { background: var(--g-accent); border-color: transparent; color: #17151d; }
+.g-cm-head-plus:hover { background: color-mix(in srgb, var(--g-accent) 88%, #fff); }
+.g-cm-head-badge { position: absolute; inset-block-start: -4px; inset-inline-end: -4px; }
+.g-cm-create { display: flex; min-width: 0; align-items: center; gap: 12px; padding: 12px 4px; color: inherit; text-decoration: none; border-radius: 12px; }
+.g-cm-create:hover { background: rgba(255, 255, 255, 0.04); }
+.g-cm-create:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
+li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; }
+.g-cm-create-icon { display: grid; flex-shrink: 0; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: var(--g-accent); background: color-mix(in srgb, var(--g-accent) 14%, transparent); }
+.g-cm-create-icon svg { width: 20px; height: 20px; }
+/* One chip row on the day page: status | group | sort, split by a hairline. */
+.g-chips-sep { flex: none; align-self: center; width: 1px; height: 18px; margin-inline: 4px; background: var(--g-hair-strong); }
+
+/* The day page list (components/coach/DayAthleteRows): rows on a phone, a table with headings from 768px. */
+.g-day-head { display: none; }
+.g-day-table ul > li + li { border-top: 1px solid var(--g-hair); }
+.g-day-row { display: grid; width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "who km go" "who status go"; align-items: center; gap: 2px 10px; padding: 10px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: none; cursor: pointer; }
+.g-day-row:hover { background: rgba(255, 255, 255, 0.035); }
+.g-day-row:focus-visible { outline: 2px solid var(--g-accent); outline-offset: -2px; }
+.g-day-row[data-rest="true"] { opacity: 0.55; }
+.g-day-who { grid-area: who; display: flex; min-width: 0; align-items: center; gap: 10px; }
+.g-day-km { grid-area: km; justify-self: end; font-size: 0.875rem; white-space: nowrap; }
+.g-day-status { grid-area: status; justify-self: end; }
+.g-day-pace, .g-day-score { display: none; }
+.g-day-go { grid-area: go; }
+.g-day-score[data-tone="good"] { color: var(--g-good); }
+.g-day-score[data-tone="partial"] { color: var(--g-partial); }
+.g-day-score[data-tone="bad"] { color: var(--g-bad); }
+@media (min-width: 768px) {
+  .g-day-head, .g-day-row { grid-template-columns: minmax(0, 2.6fr) minmax(88px, 1fr) minmax(64px, 0.8fr) minmax(64px, 0.8fr) minmax(96px, 1fr) 16px; grid-template-areas: none; gap: 12px; }
+  .g-day-head { display: grid; padding: 10px 14px; border-bottom: 1px solid var(--g-hair); font-size: 0.75rem; font-weight: 600; color: var(--g-muted); }
+  .g-day-row > *, .g-day-head > * { grid-area: auto; justify-self: start; }
+  .g-day-pace, .g-day-score { display: block; font-size: 0.875rem; }
 }
 
 /* Coach Athletes screen on the phone: sticky search + chips, tiles / list, peek (components/coach/AthletesMobile). */
