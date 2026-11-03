@@ -204,6 +204,7 @@ export const assignFlowHe: Dictionary = {
   'Athlete paces': 'קצבי הספורטאים',
   'after the edit': 'אחרי העריכה',
   'Edit only for {name}': 'עריכה רק ל־{name}',
+  'Another day for {name}': 'יום אחר ל־{name}',
   'Edit workout': 'עריכת אימון',
   'Only for {name} · the other athletes do not change': 'רק ל־{name} · שאר הספורטאים לא משתנים',
   'Saved only for {name}': 'נשמר רק ל־{name}',

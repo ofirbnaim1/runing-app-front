@@ -338,6 +338,11 @@ export function AssignFlow({
   };
 
   // Steps: every one reached can be opened again; "חזרה" retraces them, and from the first one it leaves the flow.
+  // The date step's "עריכה רק ל{name}" opens it at ספורטאים, once.
+  const [layerFor, setLayerFor] = useState('');
+  useEffect(() => {
+    if (step === 3 && layerFor) setLayerFor('');
+  }, [layerFor, step]);
   const goStep = (n: Step) => {
     if (n === step) return;
     const at = hist.indexOf(n);
@@ -800,6 +805,7 @@ export function AssignFlow({
             continueLabel={fixed ? finalLabel : undefined}
             onBack={back}
             busy={saving}
+            openLayerFor={layerFor || undefined}
           />
         ) : null}
         {step === 4 && template ? (
@@ -834,6 +840,18 @@ export function AssignFlow({
             onWeekChange={onWeekChange}
             tiles={phoneTiles}
             weekKm={phoneWeekKm}
+            paces={(athleteId) => {
+              const athlete = chosen.find((item) => item.athleteId === athleteId);
+              const own = adjustments.get(athleteId);
+              return (
+                <AssignPartsTable
+                  steps={template.steps}
+                  sections={[{ key: 'one', name: '', members: [{ athleteId, name: '', steps: own ? blocksToSteps(own) : template.steps, pace: athlete?.pace }] }]}
+                  cards
+                />
+              );
+            }}
+            onEditOnly={edit.blocks ? (athleteId) => { setLayerFor(athleteId); goStep(3); } : undefined}
           />
         ) : null}
       </main>
