@@ -176,8 +176,6 @@ export const raceForecastHe: Dictionary = {
   'forecasts faster': 'מהירים',
   'Main parts': 'חלקים מרכזיים',
   '{count} sessions · 6 weeks': '{count} אימונים · 6 שבועות',
-  'Main parts · last 6 weeks': 'חלקים מרכזיים · 6 שבועות אחרונים',
-  'Actual / target pace of the reps, without the rests': 'קצב החזרות בפועל / יעד, בלי המנוחות',
   'Dots: main parts of key sessions': 'נקודות: חלקים מרכזיים באימוני מפתח',
   'Based on 12 weeks · {runs} steady runs · {sessions} sessions with main parts · readiness {percent}%': 'מבוסס על 12 שבועות · {runs} ריצות יציבות · {sessions} אימונים עם חלקים מרכזיים · מוכנות {percent}%',
   'Reference result': 'תוצאת ייחוס',

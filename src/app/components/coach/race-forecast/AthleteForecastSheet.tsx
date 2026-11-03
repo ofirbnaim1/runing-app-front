@@ -7,7 +7,7 @@ import { BottomSheet, GlassLoadingState } from '../../glass';
 import { formatDuration } from '../../coach-board/race-plan.ts';
 import { FORECAST_DISTANCES, parseForecastKm, raceDistanceLabel, racePace, readinessPercent } from '../../../utils/raceForecast.ts';
 import { approveRaceGoal } from '../../../api/race-forecasts';
-import { CalibrationLine, ConfidenceBadge, ForecastBreakdown, GoalAdjuster, MainPartsList, RangeTiles, rangeTileSeconds, type RangeTileKey, ReadinessLine, VdotChart } from './RaceForecastParts';
+import { CalibrationLine, ConfidenceBadge, ForecastBreakdown, GoalAdjuster, RangeTiles, rangeTileSeconds, type RangeTileKey, ReadinessLine, VdotChart } from './RaceForecastParts';
 
 type Props = {
   clubId: string;
@@ -201,8 +201,6 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
               <h3 className="g-label m-0">{t('Breakdown')}</h3>
               <ForecastBreakdown forecast={forecast} />
             </section>
-
-            <MainPartsList forecast={forecast} />
 
             {customGoal && upcomingRace ? (
               <section ref={customRef} className="flex min-w-0 flex-col gap-2" data-testid="forecast-custom-goal">

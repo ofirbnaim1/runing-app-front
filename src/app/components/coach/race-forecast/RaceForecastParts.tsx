@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { RaceForecast, RaceForecastItem, RaceForecastMainPart } from '../../../api/race-forecasts';
+import type { RaceForecast, RaceForecastItem } from '../../../api/race-forecasts';
 import { t } from '../../../i18n/i18n.ts';
 import { DurationField } from '../../DurationField';
 import { ToneBadge } from '../../glass';
@@ -126,49 +126,6 @@ export function ForecastBreakdown({ forecast }: { forecast: RaceForecast }) {
         </tbody>
       </table>
     </div>
-  );
-}
-
-const ANCHOR_LETTER: Record<string, string> = { threshold: 'T', interval: 'I', '5k': '5K', '10k': '10K', half: 'HM', marathon: 'M' };
-
-/** "15×400@I", "9K@M", "2K@M+15s": reps × one rep's extent, @ right after it. */
-function mainPartText(part: RaceForecastMainPart) {
-  const each = part.km / Math.max(1, part.reps);
-  const extent = each < 1 ? String(Math.round(each * 1000)) : `${Math.round(each * 10) / 10}K`;
-  const anchor = `${ANCHOR_LETTER[part.kind] ?? part.kind}${part.offsetSeconds > 0 ? `+${part.offsetSeconds}s` : ''}`;
-  return `${part.reps > 1 ? `${part.reps}×${extent}` : extent}@${anchor}`;
-}
-
-const paceText = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
-
-/** The key sessions behind "חלקים מרכזיים": each main part's actual pace against its target, and the session VDOT. */
-export function MainPartsList({ forecast }: { forecast: RaceForecast }) {
-  const sessions = [...(forecast.mainParts ?? [])].sort((a, b) => b.date.localeCompare(a.date));
-  if (sessions.length === 0) return null;
-  return (
-    <section className="flex min-w-0 flex-col gap-1" data-testid="forecast-main-parts">
-      <h3 className="g-label m-0">{t('Main parts · last 6 weeks')}</h3>
-      <span className="g-small g-muted">{t('Actual / target pace of the reps, without the rests')}</span>
-      <ul className="g-rf-main">
-        {sessions.map((session) => (
-          <li key={`${session.date}-${session.name}`} className="g-rf-main-row">
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="t-body min-w-0">
-                <span className="g-muted g-num">{session.date.slice(8, 10)}.{session.date.slice(5, 7)}</span>
-                {' · '}
-                <span dir="ltr">{session.name.replace(/·~[\d.]+KM$/i, '')}</span>
-              </span>
-              <span className="g-small g-muted flex min-w-0 flex-wrap gap-x-3">
-                {session.parts.map((part, index) => (
-                  <span key={index} className="g-num" dir="ltr">{mainPartText(part)} · {paceText(part.actualPaceSeconds)}/{paceText(part.targetPaceSeconds)}</span>
-                ))}
-              </span>
-            </div>
-            <span className="g-num g-rf-main-vdot" dir="ltr">{session.vdot.toFixed(1)}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

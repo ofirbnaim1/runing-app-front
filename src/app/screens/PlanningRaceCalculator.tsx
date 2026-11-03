@@ -13,8 +13,8 @@ import { RACE_DISTANCES, parseClock, parseDistanceKm, type RaceDistanceKey } fro
 import { useRunnerPredictions, type RunnerState } from '../components/coach/race-calc/useRunnerPredictions';
 import { athleteName } from '../components/coach/race-calc/RunnerPicker';
 import { WhoCard, type Source } from '../components/coach/race-calc/WhoCard';
+import { RacePlanFree } from '../components/coach/race-calc/RacePlanFree';
 import { PredictResults } from '../components/coach/race-calc/PredictTab';
-import { PlanTab } from '../components/coach/race-calc/PlanTab';
 import { ConvertTab } from '../components/coach/race-calc/ConvertTab';
 import type { Runner, TargetKey } from '../components/coach/race-calc/shared';
 
@@ -168,14 +168,7 @@ export function PlanningRaceCalculator() {
           </div>
         ) : null}
         {tab === 'plan' ? (
-          <PlanTab
-            who={null}
-            runners={[]}
-            manual
-            target={target}
-            onTargetChange={setTarget}
-            athleteGoal={singleAthlete?.goalTargetTime?.trim() ?? ''}
-          />
+          <RacePlanFree />
         ) : null}
         {tab === 'convert' ? <ConvertTab /> : null}
       </div>
