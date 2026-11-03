@@ -1,5 +1,5 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowLeftRight, Check, ChevronLeft, Copy, FileText, Loader2, Pencil, Plus, RefreshCw, Send, Star, Trash2, Undo2, X } from 'lucide-react';
+import { Activity, ArrowLeftRight, Check, ChevronLeft, Copy, FileText, Loader2, Pencil, Plus, RefreshCw, Send, Star, Trash2, Undo2, X } from 'lucide-react';
 import type { AssignedWorkout, WorkoutStep } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
 import { formatDuration, formatPace, formatPlannedDistance } from '../../utils/formatters';
@@ -136,8 +136,6 @@ export function BoardWorkoutCard({
             {summary.mainPace != null ? <span className="g-num t-small text-g-muted">{formatPace(summary.mainPace)}</span> : null}
           </div>
 
-          {run ? <RunRow run={run} plannedDate={chip.date} onOpen={() => onAction('open', assignment)} /> : null}
-
           {/* A run already done shows its laps against the target, as the computer's lens does. */}
           {planTable?.kind === 'actual' ? <ActualTable table={planTable} /> : planTable && !chip.pending ? (
             <section className="flex min-w-0 flex-col gap-2" aria-label={t('Paces of {name}', { name: athleteName })}>
@@ -169,7 +167,8 @@ export function BoardWorkoutCard({
           {/* One list in the order a coach thinks: the details, the day, the workout itself, then its marks. Remove sits
               alone at the end. Only rows that open something carry the chevron. */}
           <ul className="g-mboard-list m-0 list-none p-0" data-testid="board-workout-card-actions">
-            {actions.includes('open') ? <CardRow icon={<FileText size={16} />} label={t('Workout details')} onClick={() => onAction('open', assignment)} testId="board-workout-card-details" /> : null}
+            {actions.includes('open') ? <CardRow icon={<FileText size={16} />} label={t('Planned workout details')} onClick={() => onAction('open', assignment)} testId="board-workout-card-details" /> : null}
+            {run ? <RunRow run={run} plannedDate={chip.date} onOpen={() => onAction('open', assignment)} /> : null}
             {actions.includes('move') ? <CardRow icon={<ArrowLeftRight size={16} />} label={t('Move to a different day')} onClick={openMove} testId="board-workout-card-move" /> : null}
             {actions.includes('replace') ? <CardRow icon={<RefreshCw size={16} />} label={t('Replace workout')} onClick={() => onAction('replace', assignment)} testId="board-workout-card-replace" /> : null}
             {actions.includes('duplicate') ? <CardRow icon={<Copy size={16} />} label={t('Duplicate')} onClick={() => onAction('duplicate', assignment)} testId="board-workout-card-duplicate" /> : null}
@@ -477,8 +476,8 @@ function CardNotes({ assignment, editable, onSave }: {
   );
 }
 
-/** `toggle` and `danger` rows act in place, so they carry no chevron. */
-// The run of a done workout, one tap from its page. Run on a day other than the planned one, it says so.
+// The run of a done workout, right under the planned details: the day it was run (flagged when not the planned one)
+// and km · time · pace.
 function RunRow({ run, plannedDate, onOpen }: { run: BoardRunSummary; plannedDate: string; onOpen: () => void }) {
   const otherDay = run.date !== plannedDate;
   const numbers = [
@@ -487,19 +486,24 @@ function RunRow({ run, plannedDate, onOpen }: { run: BoardRunSummary; plannedDat
     run.pace != null ? formatPace(run.pace) : '',
   ].filter(Boolean);
   return (
-    <button type="button" className="g-workout-card-run" onClick={onOpen} data-testid="board-workout-card-run">
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-start">
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="t-small font-semibold text-g-text">{t('Done on {day}', { day: formatDayLabel(run.date) })}</span>
-          {otherDay ? <span className="g-workout-card-run-day t-small font-medium" data-testid="board-workout-card-run-other-day">{t('Not on the planned day')}</span> : null}
+    <li>
+      <button type="button" className="g-mboard-action flex min-h-12 w-full items-center gap-3 px-3.5 py-2.5 text-start t-small font-medium text-g-text" onClick={onOpen} data-testid="board-workout-card-run">
+        <span className="inline-flex text-g-muted" aria-hidden="true"><Activity size={16} /></span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span>{t('Workout details')}</span>
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-normal text-g-text-2">
+            <span>{t('Done on {day}', { day: formatDayLabel(run.date) })}</span>
+            {otherDay ? <span className="g-workout-card-run-day font-medium" data-testid="board-workout-card-run-other-day">{t('Not on the planned day')}</span> : null}
+          </span>
+          {numbers.length > 0 ? <span className="g-num font-normal text-g-text-2">{numbers.join(' · ')}</span> : null}
         </span>
-        {numbers.length > 0 ? <span className="g-num t-small text-g-text-2">{numbers.join(' · ')}</span> : null}
-      </span>
-      <ChevronLeft className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-0 ltr:rotate-180" aria-hidden="true" />
-    </button>
+        <ChevronLeft className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-0 ltr:rotate-180" aria-hidden="true" />
+      </button>
+    </li>
   );
 }
 
+/** `toggle` and `danger` rows act in place, so they carry no chevron. */
 function CardRow({ label, icon, danger = false, toggle = false, disabled = false, onClick, testId }: { label: string; icon: ReactNode; danger?: boolean; toggle?: boolean; disabled?: boolean; onClick: () => void; testId?: string }) {
   return (
     <li>

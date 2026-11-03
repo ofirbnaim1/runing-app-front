@@ -42,7 +42,7 @@ test('the card: עריכה and שליחה ל-Garmin, then one list in a logical 
   // 2026-11-01: one list (details · day · workout · marks), no הצגה ברשימה, no second list; only rows that open
   // something carry the chevron.
   const rows = card.slice(card.indexOf('data-testid="board-workout-card-actions"'), card.indexOf('data-testid="board-workout-card-danger"'));
-  const keys = ['Workout details', 'Move to a different day', 'Replace workout', 'Duplicate', 'Add another workout on this day', 'getKeySessionMenuLabel', 'Back to draft (off Garmin)'];
+  const keys = ['Planned workout details', '<RunRow', 'Move to a different day', 'Replace workout', 'Duplicate', 'Add another workout on this day', 'getKeySessionMenuLabel', 'Back to draft (off Garmin)'];
   const order = keys.map((key) => rows.indexOf(key));
   assert.ok(order.every((index) => index > 0));
   assert.deepEqual([...order].sort((a, b) => a - b), order);
@@ -210,8 +210,12 @@ test('a done workout shows its run on the card: the day it was run, km · time �
   assert.equal(t('Done on {day}', { day: formatDayLabel('2026-11-02') }), 'בוצע ביום ב׳, 2 נוב׳');
   setLang('en');
   assert.ok(he['Not on the planned day']);
-  // The row sits above the laps, opens the workout page, and is fed from the same details fetch as the laps.
-  assert.match(card, /\{run \? <RunRow run=\{run\} plannedDate=\{chip\.date\} onOpen=\{\(\) => onAction\('open', assignment\)\} \/> : null\}/);
+  // 2026-11-03: the run is a row of the list right under "פרטי האימון המתוכנן", named "פרטי האימון", fed from the
+  // same details fetch as the laps.
+  assert.equal(he['Planned workout details'], 'פרטי האימון המתוכנן');
+  assert.match(card, /label=\{t\('Planned workout details'\)\}[^\n]*\n\s*\{run \? <RunRow run=\{run\} plannedDate=\{chip\.date\} onOpen=\{\(\) => onAction\('open', assignment\)\} \/> : null\}/);
+  assert.doesNotMatch(card.slice(0, card.indexOf('data-testid="board-workout-card-actions"')), /<RunRow/);
+  assert.match(card, /<span>\{t\('Workout details'\)\}<\/span>/);
   assert.match(card, /const otherDay = run\.date !== plannedDate;/);
   assert.match(board, /const run = runSummary\(details\);/);
   assert.match(board, /run=\{cardChip\?\.assignment\.garminActivityId \? runs\.get\(cardChip\.id\) \?\? null : null\}/);
