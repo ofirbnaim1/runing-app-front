@@ -261,7 +261,7 @@ function PlanSplits({ plan, groups, distanceText }: { plan: RacePlan; groups: Pl
 
   return (
     <>
-      <GroupedSection title={t('Splits')} note={t('Change the km or the pace of any split, add or remove splits.')}>
+      <GroupedSection title={t('Race splits')} note={t('Change the km or the pace of any split, add or remove splits.')}>
         <div className="g-glist-item">
           <div className="g-rplan-split g-rplan-split-head" aria-hidden="true">
             <span>{t('Distance')}</span><span>{t('Km')}</span><span>{t('Pace')}</span><span>{t('Cumulative')}</span><span />

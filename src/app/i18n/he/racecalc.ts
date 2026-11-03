@@ -143,6 +143,6 @@ export const racecalcHe: Dictionary = {
   'Halves': 'מחציות',
   'Keep each kilometre within ±{seconds}s of its pace': 'טווח מותר: ±{seconds}s מהקצב בכל ק"מ',
   'Pick a distance and a goal time to see the plan in splits you can change.': 'בוחרים מרחק וזמן מטרה, והתכנון מופיע בספליטים שאפשר לשנות.',
-  'Splits': 'ספליטים',
+  'Race splits': 'ספליטים',
   'Change the km or the pace of any split, add or remove splits.': 'אפשר לשנות מרחק וקצב בכל ספליט, להוסיף ולהסיר.',
 };
