@@ -40,11 +40,12 @@ function whoIsCloser(data: Accuracy): string {
 }
 
 function resultText(item: RaceForecastItem) {
-  if (!item.actualSeconds) return item.forecastFrozen ? t('No result found') : t('After the race');
+  // No result yet is a muted note, not a time.
+  if (!item.actualSeconds) return <span className="g-small g-muted font-normal">{item.forecastFrozen ? t('No result found') : t('After the race')}</span>;
   const note = shortCourseNote(item);
   return (
     <>
-      <span dir="ltr">{time(comparableResultSeconds(item))}</span>
+      <bdi dir="ltr">{time(comparableResultSeconds(item))}</bdi>
       {note ? <span className="g-small g-muted block font-normal">{note}</span> : null}
     </>
   );
@@ -93,9 +94,14 @@ export function RaceForecastAccuracy() {
   return (
     <div className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-10 pt-safe lg:px-0 lg:pb-0 lg:pt-0">
       <PageHeader
-        leading={<PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} />}
+        // Back and ⓘ share one row: the coach top bar shows the title, so a separate actions row would stay empty.
+        leading={(
+          <div className="flex min-w-0 items-center justify-between gap-3">
+            <PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} />
+            {infoButton}
+          </div>
+        )}
         title={t('Forecast accuracy')}
-        actions={infoButton}
       />
 
       {state.status === 'loading' ? (
@@ -147,10 +153,10 @@ export function RaceForecastAccuracy() {
                           <td>{item.athleteName}</td>
                           <td>{raceDistanceLabel(item.distanceKm)} · {raceDayText(item.date)}</td>
                           <td>{item.forecast ? <ConfidenceBadge confidence={item.forecast.confidence} /> : '—'}</td>
-                          <td className="g-num" dir="ltr">{time(item.forecast?.forecastSeconds)}</td>
-                          <td className="g-num" dir="ltr">{item.forecast ? `${time(item.forecast.ambitiousSeconds)}–${time(item.forecast.conservativeSeconds)}` : '—'}</td>
-                          <td className="g-num" dir="ltr">{time(item.athleteGoalSeconds)}</td>
-                          <td className="g-num" dir="ltr">{time(item.approvedGoalSeconds)}</td>
+                          <td className="g-num"><bdi dir="ltr">{time(item.forecast?.forecastSeconds)}</bdi></td>
+                          <td className="g-num"><bdi dir="ltr">{item.forecast ? `${time(item.forecast.ambitiousSeconds)}–${time(item.forecast.conservativeSeconds)}` : '—'}</bdi></td>
+                          <td className="g-num"><bdi dir="ltr">{time(item.athleteGoalSeconds)}</bdi></td>
+                          <td className="g-num"><bdi dir="ltr">{time(item.approvedGoalSeconds)}</bdi></td>
                           <td className="g-num">{resultText(item)}</td>
                           <td>{gapText(item) || '—'}</td>
                         </tr>
@@ -172,13 +178,13 @@ export function RaceForecastAccuracy() {
                         {item.forecast ? <ConfidenceBadge confidence={item.forecast.confidence} /> : null}
                       </div>
                       <div className="g-rf-compare">
-                        <div className="flex min-w-0 flex-col"><span className="g-label">{t('Forecast')}</span><span className="g-rf-time g-num" dir="ltr">{time(item.forecast?.forecastSeconds)}</span></div>
-                        <div className="flex min-w-0 flex-col"><span className="g-label">{t('Approved goal')}</span><span className="g-rf-time g-num" dir="ltr">{time(item.approvedGoalSeconds)}</span></div>
+                        <div className="flex min-w-0 flex-col"><span className="g-label">{t('Forecast')}</span><span className="g-rf-time g-num"><bdi dir="ltr">{time(item.forecast?.forecastSeconds)}</bdi></span></div>
+                        <div className="flex min-w-0 flex-col"><span className="g-label">{t('Approved goal')}</span><span className="g-rf-time g-num"><bdi dir="ltr">{time(item.approvedGoalSeconds)}</bdi></span></div>
                         <div className="flex min-w-0 flex-col"><span className="g-label">{t('Actual')}</span><span className="g-rf-time g-num">{resultText(item)}</span></div>
                       </div>
                       <span className="g-small g-muted">
                         {item.forecast ? <>{t('Range')} <span dir="ltr">{time(item.forecast.ambitiousSeconds)}–{time(item.forecast.conservativeSeconds)}</span></> : null}
-                        {item.athleteGoalSeconds ? <> · {t("Athlete's goal")} <span dir="ltr">{time(item.athleteGoalSeconds)}</span></> : null}
+                        {item.athleteGoalSeconds && item.athleteGoalSeconds !== item.approvedGoalSeconds ? <> · {t("Athlete's goal")} <span dir="ltr">{time(item.athleteGoalSeconds)}</span></> : null}
                         {gapText(item) ? <> · {gapText(item)}</> : null}
                       </span>
                     </div>
