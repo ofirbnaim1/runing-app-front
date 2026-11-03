@@ -312,12 +312,12 @@ export function CoachTodayInbox({
       <div key={item.key} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-kind="proposal" aria-busy={busy || undefined}>
         <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-1">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <ToneBadge tone="partial" plain>{getProposalKind(proposal) === 'race' ? t('Race to approve') : t('Metric to approve')}</ToneBadge>
+            <ToneBadge tone="partial" plain>{getProposalKind(proposal) === 'race' ? t('Race to approve') : getProposalKind(proposal) === 'easy' ? t('Pace to approve') : t('Metric to approve')}</ToneBadge>
             <span className="g-small g-sub flex min-w-0 items-center gap-1.5">
               <span>{metricLabel(proposal.metric)}</span>
-              <span className="g-num" dir="ltr">{formatMetricValue(proposal.metric, proposal.currentValue)}</span>
+              <span className="g-num" dir="auto">{formatMetricValue(proposal.metric, proposal.currentValue)}</span>
               <ArrowRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" />
-              <span className="g-num text-g-text" dir="ltr">{formatMetricValue(proposal.metric, proposal.proposedValue)}</span>
+              <span className="g-num text-g-text" dir="auto">{formatMetricValue(proposal.metric, proposal.proposedValue)}</span>
             </span>
           </div>
           {primary && reasonText ? <span className="g-small g-muted min-w-0 break-words">{reasonText}</span> : null}
@@ -341,7 +341,7 @@ export function CoachTodayInbox({
             onClick={() => void rejectProposal(proposal)}
             aria-label={t('Reject {metric} {value}', { metric: metricLabel(proposal.metric), value: formatMetricValue(proposal.metric, proposal.proposedValue) })}
           >
-            {t('Reject')}
+            {getProposalKind(proposal) === 'easy' ? t('Not now') : t('Reject')}
           </button>
         </div>
       </div>

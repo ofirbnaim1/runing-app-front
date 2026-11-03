@@ -91,7 +91,7 @@ export function AthleteProfilePanel(props: Props) {
         ) : null}
 
         {section === 'paces' ? (
-          <AthletePacesCard athleteId={props.athlete.athleteId} profile={props.athlete} training={props.trainingProfile} />
+          <AthletePacesCard athleteId={props.athlete.athleteId} profile={props.athlete} training={props.trainingProfile} onApplied={props.onMetricsApplied} onUpdateVdot={() => choose('metrics')} />
         ) : null}
 
         {section === 'metrics' ? (

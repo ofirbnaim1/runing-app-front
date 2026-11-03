@@ -17,6 +17,7 @@ export const ATHLETE_METRIC_KEYS: readonly AthleteMetricKey[] = ['thresholdPaceS
 
 const METRIC_LABELS: Readonly<Record<AthleteMetricKey, string>> = {
   thresholdPaceSeconds: tk('Threshold pace'),
+  easyPaceSeconds: tk('Easy pace'),
   maxHr: tk('Max HR'),
   restingHr: tk('Resting HR'),
   lthr: tk('LTHR'),
@@ -57,7 +58,7 @@ export function metricSourceTone(source: AthleteMetricSource | null | undefined)
 }
 
 export function isPaceMetric(metric: AthleteMetricKey): boolean {
-  return metric === 'thresholdPaceSeconds';
+  return metric === 'thresholdPaceSeconds' || metric === 'easyPaceSeconds';
 }
 
 /** "172 bpm" / "4:35 /km"; an empty value is an em dash. */
@@ -136,6 +137,13 @@ export function describeProposalReason(proposal: MetricProposalDto): string {
       return date
         ? t('Measured in a run on {date}', { date })
         : t('Measured in a run');
+    case 'easy_runs': {
+      const runs = evidenceNumber(evidence.runCount);
+      const median = evidenceNumber(evidence.medianPaceSeconds);
+      return runs && median
+        ? t('{count} easy runs in the last 8 weeks · median {pace}', { count: Math.round(runs), pace: formatPaceSeconds(median) })
+        : t('From the easy runs of the last 8 weeks');
+    }
     case 'race_result': {
       if (evidence.origin === 'personal_record' && evidence.athleteEntered === true) {
         const seconds = evidenceNumber(evidence.timeSeconds);
@@ -340,5 +348,21 @@ export function personalRecordStatuses(
     pb10k: records?.tenKm?.approvalStatus || '',
     pbHalf: records?.halfMarathon?.approvalStatus || '',
     pbMarathon: records?.marathon?.approvalStatus || '',
+  };
+}
+
+/** An easy_runs proposal as the paces card shows it; the range reads fast–slow ("5:20–5:50"). */
+export function readEasyPaceProposal(proposal: MetricProposalDto) {
+  const evidence = proposal.evidence ?? {};
+  const fast = evidenceNumber(evidence.rangeFastSeconds);
+  const slow = evidenceNumber(evidence.rangeSlowSeconds);
+  const runs = evidenceNumber(evidence.runCount);
+  return {
+    paceSeconds: proposal.proposedValue,
+    currentSeconds: proposal.currentValue,
+    runCount: runs ? Math.round(runs) : null,
+    medianSeconds: evidenceNumber(evidence.medianPaceSeconds),
+    range: fast && slow ? `${formatPaceSeconds(fast)}–${formatPaceSeconds(slow)}` : null,
+    vdotLow: evidence.vdotLow === true,
   };
 }
