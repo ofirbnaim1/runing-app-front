@@ -8,7 +8,7 @@ import { recipeCard, stridesLine } from '../coach-board/assign-flow';
 import { estimateWorkoutForAthlete, type AthletePaceContext } from '../coach-board/athlete-estimate';
 import { liveWorkoutCode } from './workout-code';
 import { WorkoutCodeChip } from './WorkoutCodeChip';
-import { StepsStructureBar } from './WorkoutStructureBar';
+import { StructureStrip } from '../coach-board/StructureStrip';
 import { OtherChip } from './OtherChip';
 import { anchorBadge, anchorTone, clubPaceRange, usageLine } from './family-browser-model';
 import { memberOffset, versions, type FamilyCellState, type LibraryFamily, type TemplateUse } from './library-families';
@@ -296,7 +296,7 @@ function CellRecipe({
           </span>
         </div>
       ) : null}
-      <StepsStructureBar steps={steps} height={30} className="g-lf-recipe-bar" />
+      <StructureStrip steps={steps} />
       <div className="g-af-recipe">
         {recipe.warmup ? <div className="g-af-recipe-row"><span>{t('Warm-up')}</span><b>{recipe.warmup}</b></div> : null}
         {recipe.strides.length ? <div className="g-af-recipe-row"><span>{t('Strides')}</span><b>{stridesLine(recipe.strides)}</b></div> : null}

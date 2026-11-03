@@ -9,7 +9,6 @@ import { fetchWorkouts, linkMyPlannedWorkoutActivity, unlinkMyPlannedWorkoutActi
 import { toApiError } from '../api/client';
 import { readExecutionStatus } from '../api/execution-status';
 import {
-  buildWorkoutStructureSegments,
   countExpandedSteps,
   findMainTargetPace,
 } from '../components/planning/workout-structure';
@@ -28,11 +27,12 @@ import { WORKOUT_THREAD_ID } from '../components/workouts/WorkoutThread';
 import { useSession } from '../session-provider';
 import { COACH_TODAY_ORIGIN } from '../navigation/backNavigation';
 import { PageBackNavigation } from '../components/PageBackNavigation';
-import { PlanningNotice, WorkoutStructureBar } from '../components/planning/WorkoutStructureBar';
+import { PlanningNotice } from '../components/planning/WorkoutStructureBar';
+import { StructureStrip } from '../components/coach-board/StructureStrip';
 import { ScheduledStepList } from '../components/planning/ScheduledStepList';
 import { WatchStateChip } from '../components/planning/WatchStateChip';
 import { findMainPartPace, resolveWatchState } from '../components/planning/scheduled-step-rows';
-import { buildStructureSegments, summarizeIntensityShares, type StepIntensity } from '../components/planning/builder-structure';
+import { summarizeIntensityShares, type StepIntensity } from '../components/planning/builder-structure';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { formatAppDate, formatDistanceValue, formatDuration, formatPace, formatPaceClock } from '../utils/formatters';
 import { isRunningWorkoutSummary } from '../utils/runningActivities';
@@ -188,10 +188,7 @@ export function ScheduledWorkoutDetails() {
   }, [athleteEmail, pickerOpen, scheduledDate]);
 
   const steps = workout?.resolvedSteps ?? [];
-  const segments = useMemo(() => buildWorkoutStructureSegments(steps), [steps]);
-  // The interactive profile: hover or tap a block for its time or distance and target pace.
-  const profileSegments = useMemo(() => buildStructureSegments(steps, PROFILE_OPTIONS), [steps]);
-  // The step lit in both the chart and the step timeline (tap either one).
+  // The step lit in the step timeline (tap a row).
   const [linkedStep, setLinkedStep] = useState<string | null>(null);
   const shares = useMemo(() => summarizeIntensityShares(steps, PROFILE_OPTIONS), [steps]);
   // Quality workouts only: the average pace of the whole main part, rests left out.
@@ -416,17 +413,7 @@ export function ScheduledWorkoutDetails() {
               </h2>
             </div>
 
-            {profileSegments.length > 0 ? (
-              <>
-                <WorkoutStructureBar
-                  segments={profileSegments}
-                  height={56}
-                  linkedKey={linkedStep}
-                  onLinkChange={setLinkedStep}
-                  ariaLabel={t('Structure: {steps}', { steps: segments.map((segment) => segment.label).join(', ') })}
-                />
-              </>
-            ) : null}
+            {steps.length > 0 ? <StructureStrip steps={steps} /> : null}
 
             {steps.length > 0 ? (
               <ScheduledStepList steps={steps} activeKey={linkedStep} onSelect={setLinkedStep} />
