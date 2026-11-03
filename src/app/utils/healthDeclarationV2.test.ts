@@ -151,6 +151,8 @@ test('inbox: a health declaration to approve links to the coach screen with the 
     assert.equal(getAttentionLink('health_review', 'a-1').to, coachHealthDeclarationLink('a-1'));
     assert.equal(canMarkReasonHandled('health_review'), false);
     assert.equal(canMarkReasonHandled('workout_to_review'), false);
+    // 2026-11-03: a "handled" swipe hid two races the athlete was still waiting on.
+    assert.equal(canMarkReasonHandled('race_to_approve'), false);
     assert.equal(canMarkReasonHandled('pain_reported'), true);
     // The same tier as pain: right after it and before everything else.
     assert.equal(getReasonUrgency('health_review'), getReasonUrgency('pain_reported') + 1);
