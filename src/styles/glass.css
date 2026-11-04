@@ -1855,6 +1855,15 @@ input[type='date'] {
     overscroll-behavior: contain;
   }
 
+  /* The sheet's tray: a keypad docked under the scrolling body (DurationField on the phone). Empty = no height. */
+  .g-sheet-tray { flex: none; min-width: 0; }
+  .g-sheet-tray:empty { display: none; }
+  .g-duration-pad-docked {
+    margin-top: 10px;
+    padding: 10px 2px 2px;
+    border-top: 1px solid var(--g-hair);
+  }
+
   .g-sheet-footer {
     display: flex;
     flex-wrap: wrap;

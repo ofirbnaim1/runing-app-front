@@ -42,7 +42,7 @@ test('2026-11-01: the goal-time wheels are gone; a timer keypad takes their plac
   assert.match(field, /KEYPAD_KEYS = \['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', 'back'\]/);
   assert.match(field, /data-vaul-no-drag=""/);
   assert.match(field, /data-testid="duration-picker"/);
-  assert.match(field, /panelRef\.current\?\.scrollIntoView\(\{ block: 'nearest'/);
+  assert.match(field, /panelRef\.current\?\.scrollIntoView\(\{ block: 'nearest' \}\)/);
   // 0:75:00 cannot be confirmed and says why.
   assert.match(field, /disabled=\{outOfRange\}/);
   assert.match(field, /t\('Minutes and seconds go up to 59'\)/);
@@ -63,4 +63,26 @@ test('2026-11-01: the goal-time wheels are gone; a timer keypad takes their plac
   } finally {
     setLang('en');
   }
+});
+
+test('2026-11-04: a tap outside the keypad closes it only once the tap is complete, and on the phone it docks in the sheet tray', () => {
+  const field = read('src/app/components/DurationField.tsx');
+  // Closing on pointerdown collapsed the list under the finger (rows moved 160–240px before pointerup), so the
+  // tap landed on the dialog or on another row: "the button does not respond / something else got pressed".
+  assert.doesNotMatch(field, /addEventListener\('pointerdown'/);
+  assert.match(field, /document\.addEventListener\('click', onClick\)/);
+  assert.match(field, /panelRef\.current\?\.contains\(target\)/);
+  // No smooth scroll: the keys travelled 181px for a quarter second after they could be tapped.
+  assert.doesNotMatch(field, /behavior: 'smooth'/);
+  // Phone: the keypad renders in the sheet tray (outside the scrolling body), so the list keeps its height.
+  assert.match(field, /useContext\(SheetTrayContext\)/);
+  assert.match(field, /createPortal\(panel, tray\)/);
+  assert.match(field, /if \(open && !tray\) panelRef\.current\?\.scrollIntoView/);
+  // Clear only clears; closing as well collapsed the keypad under the finger.
+  assert.match(field, /className="g-btn" onClick=\{\(\) => onChange\(''\)\}>\{t\('Clear'\)\}/);
+  const sheet = read('src/app/components/ui/bottom-sheet.tsx');
+  assert.match(sheet, /export const SheetTrayContext = React\.createContext<HTMLDivElement \| null>\(null\)/);
+  assert.match(sheet, /<div ref=\{setTray\} className="g-sheet-tray" data-vaul-no-drag="" \/>/);
+  const css = read('src/styles/glass.css');
+  assert.match(css, /\.g-sheet-tray:empty \{ display: none; \}/);
 });

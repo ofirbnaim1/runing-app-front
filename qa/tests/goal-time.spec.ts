@@ -57,3 +57,41 @@ test('computer: typing 14500 reads 1:45:00 and the arrows change the minutes', a
   await expect(field).toHaveValue('1:36:00');
   await page.screenshot({ path: 'test-results/goal-time-keypad-desktop.png' });
 });
+
+// 2026-11-04 (recurring owner bug): with the keypad open, a tap on another row "did not respond" or "pressed
+// something else". Closing on pointerdown collapsed the list under the finger before pointerup. A real finger
+// tap has a gap between touchstart and touchend; Playwright's tap() has none, so this test holds the finger.
+test('phone: a held finger tap on another row while the keypad is open reaches that row, and the keys sit still', async ({ page, context }, info) => {
+  test.skip(info.project.name !== 'phone', 'touch only');
+  const { sheet, field } = await openGoalTime(page);
+  const cdp = await context.newCDPSession(page);
+  const fingerTap = async (box: { x: number; y: number; width: number; height: number }) => {
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await page.waitForTimeout(90);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  await fingerTap((await field.boundingBox())!);
+  const pad = sheet.getByTestId('duration-picker');
+  await expect(pad).toBeVisible();
+  // The keys do not travel after opening (no smooth scroll, docked in the sheet tray).
+  const key1 = pad.getByRole('button', { name: '1', exact: true });
+  const first = await key1.boundingBox();
+  await page.waitForTimeout(400);
+  expect((await key1.boundingBox())?.y).toBe(first?.y);
+  expect(await pad.getAttribute('data-docked')).toBe('true');
+  for (const key of ['4', '5', '3', '0']) await fingerTap((await pad.getByRole('button', { name: key, exact: true }).boundingBox())!);
+  await expect(field).toHaveValue('0:45:30');
+  // A held tap on the distance row (above the field, inside the scrolling body) opens that row.
+  await sheet.locator('.g-sheet-body').evaluate((el) => { el.scrollTop = 0; });
+  const distance = sheet.getByTestId('calendar-event-distance').getByRole('button').first();
+  const before = await distance.boundingBox();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: before!.x + before!.width / 2, y: before!.y + before!.height / 2 }] });
+  await page.waitForTimeout(90);
+  expect((await distance.boundingBox())?.y).toBe(before?.y);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(sheet.getByTestId('calendar-event-distance')).toHaveAttribute('data-open', 'true');
+  await expect(pad).toBeHidden();
+  // The goal-time row folded (another row opened) and kept its value.
+  await expect(sheet.getByRole('button', { name: /זמן מטרה/ }).first()).toContainText('0:45:30');
+});
