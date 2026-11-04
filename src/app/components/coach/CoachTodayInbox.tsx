@@ -427,11 +427,24 @@ export function CoachTodayInbox({
                 {row.detail ? <p className="g-small g-sub g-cm-detail m-0 break-words">{row.detail}</p> : null}
               </>
             ) : null}
-            {restAttention.length ? (
-              <div className="flex min-w-0 flex-wrap gap-1">
-                {restAttention.map((item) => <AttentionReasonBadge key={item.key} reason={item.row.reason} label={item.row.label} className="g-cm-reason" muted />)}
+            {/* Every reason has its own way in: a race to approve behind a pain report was a tag that led nowhere (owner 2026-11-04). */}
+            {restAttention.map((item) => (
+              <div key={item.key} className="flex min-w-0 items-start gap-2" data-today-more={item.row.reason}>
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <AttentionReasonBadge reason={item.row.reason} label={item.row.label} className="g-cm-reason self-start" />
+                  {item.row.detail ? <p className="g-small g-sub g-cm-detail m-0 break-words">{item.row.detail}</p> : null}
+                </div>
+                <Link
+                  className="g-btn g-btn-sm g-cm-mini shrink-0"
+                  to={item.row.link.to}
+                  state={withBackNavigation(item.row.link.state ?? {}, back)}
+                  title={item.row.info.action}
+                  aria-label={t('{action} ({name})', { action: item.row.info.action, name: item.row.name })}
+                >
+                  {getAttentionShortAction(item.row.reason)}
+                </Link>
               </div>
-            ) : null}
+            ))}
           </div>
         </div>
         {first.kind === 'proposal' ? renderProposal(first, true, email) : null}
