@@ -456,7 +456,8 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
         ) : null}
       </div>
       {typeOptions.length > 0 ? (
-        <div className="-mx-1 flex flex-nowrap gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none]" role="group" aria-label={t('Show segments')} data-testid="review-segments-type-filter">
+        // The chips wrap and never scroll (owner 2026-11-04): a scrolling row also dragged up and down, its tap areas stand taller than the row.
+        <div className="flex flex-wrap gap-x-1.5 gap-y-2" role="group" aria-label={t('Show segments')} data-testid="review-segments-type-filter">
           <button type="button" className="g-ladder-chip shrink-0" aria-pressed={typeFilter == null} onClick={() => setTypeFilter(null)}>{t('All')}</button>
           {typeOptions.map((chip) => (
             <button key={chip.key} type="button" className="g-ladder-chip shrink-0" aria-pressed={typeFilter === chip.key} onClick={() => setTypeFilter(typeFilter === chip.key ? null : chip.key)}>
