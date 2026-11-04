@@ -1,7 +1,9 @@
 import { Check, Delete, Timer, X } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 
 import { getIconSemanticClass } from '../design/iconSemantics';
+import { SheetTrayContext } from './ui/bottom-sheet';
 import { t } from '../i18n/i18n.ts';
 import {
   durationDigits,
@@ -98,6 +100,9 @@ export function DurationField({
   const panelId = useId();
   const errorId = useId();
   const coarse = useCoarsePointer();
+  // Inside a phone sheet the keypad docks in the sheet's tray (under the scrolling body, like a keyboard), so
+  // opening and closing it never changes the list's height and nothing moves under a finger.
+  const tray = useContext(SheetTrayContext);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -111,19 +116,25 @@ export function DurationField({
   // 0:75:00 is kept as typed (the next digit may fix it) but cannot be confirmed.
   const outOfRange = Boolean(digits) && parseDurationText(text) == null;
 
+  // A tap outside closes the keypad only once that tap is complete (click), never on pointerdown: closing
+  // early collapsed the list under the finger, so the row or button being tapped moved 160–240px before
+  // pointerup and the tap landed on nothing or on something else (2026-11-04 recurring owner bug).
   useEffect(() => {
     if (!open) return undefined;
-    const onPointer = (event: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setOpen(false);
     };
-    document.addEventListener('pointerdown', onPointer);
-    return () => document.removeEventListener('pointerdown', onPointer);
+    document.addEventListener('click', onClick);
+    return () => document.removeEventListener('click', onClick);
   }, [open]);
 
-  // The keypad opens under the field, often below the fold of a sheet: bring all of it into view.
-  useEffect(() => {
-    if (open) panelRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [open]);
+  // Under the field (computer) the keypad can open below the fold of a dialog: bring it into view before
+  // paint, in one step. A smooth scroll moved the keys for a quarter of a second after they could be tapped.
+  useLayoutEffect(() => {
+    if (open && !tray) panelRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [open, tray]);
 
   useLayoutEffect(() => {
     const part = selectPartRef.current;
@@ -272,7 +283,7 @@ export function DurationField({
 
       {outOfRange && !open ? <p id={errorId} className="g-small text-g-bad">{t('Minutes and seconds go up to 59')}</p> : null}
 
-      {open ? (
+      {open ? renderPanel(
         <div
           ref={panelRef}
           id={panelId}
@@ -280,7 +291,8 @@ export function DurationField({
           aria-label={label}
           // A drag that starts on the keypad must not move the sheet.
           data-vaul-no-drag=""
-          className="g-glass flex w-full min-w-0 flex-col gap-3 rounded-g-lg p-3 md:max-w-[18rem]"
+          data-docked={tray ? 'true' : undefined}
+          className={`g-duration-pad flex w-full min-w-0 flex-col gap-3 ${tray ? 'g-duration-pad-docked' : 'g-glass rounded-g-lg p-3 md:max-w-[18rem]'}`}
           data-testid="duration-picker"
         >
           <KeypadDisplay digits={digits} />
@@ -302,14 +314,19 @@ export function DurationField({
             ))}
           </div>
           <div className="flex min-w-0 items-center justify-between gap-2">
-            <button type="button" className="g-btn" onClick={() => { onChange(''); setOpen(false); }}>{t('Clear')}</button>
+            {/* Clear only clears: closing as well collapsed the keypad under the finger. */}
+            <button type="button" className="g-btn" onClick={() => onChange('')}>{t('Clear')}</button>
             <button type="button" className="g-btn g-btn-accent" disabled={outOfRange} onClick={() => setOpen(false)}>
               <Check aria-hidden="true" />
               {t('Confirm')}
             </button>
           </div>
-        </div>
+        </div>,
       ) : null}
     </div>
   );
+
+  function renderPanel(panel: ReactElement) {
+    return tray ? createPortal(panel, tray) : panel;
+  }
 }

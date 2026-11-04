@@ -46,6 +46,14 @@ function isKeptLayer(target: EventTarget | null): boolean {
   return target instanceof Element && Boolean(target.closest(`[${SHEET_KEEP_ATTR}]`));
 }
 
+/**
+ * The phone sheet's tray: a slot between the scrolling body and the footer where a field docks its own
+ * keypad (DurationField), like a keyboard. Docking there keeps the list's height fixed, so opening or
+ * closing the keypad never moves a row under the finger. null outside a phone sheet (the keypad then
+ * opens under its field).
+ */
+export const SheetTrayContext = React.createContext<HTMLDivElement | null>(null);
+
 export function useIsDesktopDialog(): boolean {
   return React.useSyncExternalStore(subscribe, getSnapshot, () => false);
 }
@@ -90,6 +98,7 @@ export function BottomSheet({
   "data-testid": testId,
 }: BottomSheetProps) {
   const isDesktop = useIsDesktopDialog();
+  const [tray, setTray] = React.useState<HTMLDivElement | null>(null);
 
   const header = (
     <div className={cn("flex min-w-0 flex-col gap-1 text-start", closeButton && !isDesktop ? "pe-11" : side ? "pe-14" : "pe-8")}>
@@ -200,7 +209,13 @@ export function BottomSheet({
         >
           {/* preventCycle: a tap on the handle does nothing (vaul would close a non-dismissible sheet). */}
           <Drawer.Handle aria-hidden="true" preventCycle className="g-sheet-handle" />
-          {body}
+          <SheetTrayContext.Provider value={tray}>
+            {header}
+            {children ? <div className="g-sheet-body mt-3 min-w-0">{children}</div> : null}
+            {/* The tray: a docked keypad renders here, outside the scrolling body, so the list never jumps. */}
+            <div ref={setTray} className="g-sheet-tray" data-vaul-no-drag="" />
+            {footer ? <div className="g-sheet-footer">{footer}</div> : null}
+          </SheetTrayContext.Provider>
           {closeButton && dismissible ? (
             <Drawer.Close className="g-icon-btn g-sheet-close" aria-label={t("Close")} data-testid={testId ? `${testId}-close` : undefined}>
               <XIcon aria-hidden="true" />
