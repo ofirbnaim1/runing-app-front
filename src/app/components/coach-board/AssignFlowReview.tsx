@@ -72,6 +72,8 @@ export type AssignFlowReviewProps = {
   sourceId?: string;
   /** The group / whole-club pills; off in החלפת אימון, which changes one athlete's workout. */
   quickPick?: boolean;
+  /** Opens "עריכה רק ל{name}" for this athlete on arrival (from the date step's paces sheet). */
+  openLayerFor?: string;
 };
 
 const kindOf = (step: WorkoutStep) => (step.stepType || '').toLowerCase();
@@ -436,11 +438,11 @@ export function AssignPartsTable({
 
 export function AssignFlowReview({
   template, workoutType, blocks, athletes, groups, checked, onCheckedChange, adjustments, onAdjust, onContinue, continueLabel, onBack, busy = false,
-  hint, sourceId, quickPick = true,
+  hint, sourceId, quickPick = true, openLayerFor,
 }: AssignFlowReviewProps) {
-  const [peek, setPeek] = useState('');
+  const [peek, setPeek] = useState(openLayerFor ?? '');
   // The layer keeps its athlete while it closes, so it leaves as it was.
-  const [layer, setLayer] = useState<{ athleteId: string; open: boolean }>({ athleteId: '', open: false });
+  const [layer, setLayer] = useState<{ athleteId: string; open: boolean }>({ athleteId: openLayerFor ?? '', open: Boolean(openLayerFor) });
   const sections = useMemo(() => {
     const seen = new Set<string>();
     const byId = new Map(athletes.map((athlete) => [athlete.athleteId, athlete]));

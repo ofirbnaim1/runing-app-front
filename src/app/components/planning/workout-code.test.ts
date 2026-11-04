@@ -361,3 +361,12 @@ test('currentCodeForm reads a stored progression chain of 4+ paces as its range,
   assert.equal(currentCodeForm('LONG·4K›4K@M›4K›4K@M·~16.0KM'), 'LONG·4K›4K@M›4K›4K@M·~16.0KM');
   assert.equal(currentCodeForm(null), '');
 });
+
+// 2026-11-03: 1K fast / 1K medium eight times wrote every km (148 characters, longer than a name may be).
+test('a repeating run of different sets is counted, plain or with recoveries', () => {
+  const km = (key: string, notes: string) => ({ stepKey: key, stepType: 'run', advancementType: 'automatic', durationKind: 'distance', durationValue: 1, durationUnit: 'km', plannedNotes: notes, repeatCount: null, children: [] });
+  const plain = Array.from({ length: 16 }, (_, index) => km(`k${index}`, index % 2 ? 'medium' : 'fast'));
+  assert.equal(generateWorkoutCode('fartlek', plain as never), 'FRTK·8×(1K@fast›1K@medium)·16.0KM');
+  // Not a whole number of repeats: written out.
+  assert.equal(generateWorkoutCode('fartlek', plain.slice(0, 3) as never), 'FRTK·1K@fast›1K@medium›1K@fast·3.0KM');
+});

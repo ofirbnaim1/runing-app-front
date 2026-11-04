@@ -4,8 +4,8 @@
 import type { AssignedWorkout, WorkoutStep, WorkoutTemplate } from '../../api/planning-contracts.ts';
 import { t } from '../../i18n/i18n.ts';
 import { generateStepKey } from './workout-step-utils.ts';
-import { blocksToSteps, defaultBlocks } from './workout-blocks.ts';
-import { generateWorkoutCode, liveWorkoutCode, normalizeWorkoutType, resolveCodeType, workoutTypePrefix } from './workout-code.ts';
+import { blocksCode, blocksToSteps, defaultBlocks, stepsToBlocks } from './workout-blocks.ts';
+import { formatCodeTotal, generateWorkoutCode, liveWorkoutCode, nominalWorkoutMeters, normalizeWorkoutType, resolveCodeType, workoutTypePrefix } from './workout-code.ts';
 
 export type WorkoutBuilderValue = {
   name: string;
@@ -17,6 +17,8 @@ export type WorkoutBuilderValue = {
   code: string;
   /** True once the coach overrides the suggestion; the code then stops following the steps. */
   codeManual: boolean;
+  /** True when the coach typed the code of a block-built workout; it then stays put while the blocks change. */
+  codeTyped?: boolean;
   description: string;
   notes: string;
   steps: WorkoutStep[];
@@ -79,13 +81,18 @@ function fromContent(source: Contentful): WorkoutBuilderValue {
   // A merged type (threshold) opens as its new one (tempo).
   const workoutType = normalizeWorkoutType(source.workoutType);
   const code = (source.code ?? '').trim();
+  // A stored code that differs from what the steps would suggest was typed by the coach: keep it.
+  const blocks = stepsToBlocks(source.steps);
+  const typed = code !== ''
+    && liveWorkoutCode({ ...source, code }) !== generateWorkoutCode(workoutType, source.steps, source.name)
+    && (!blocks || code !== blocksCode(workoutType, blocks));
   return {
     name: source.name,
     workoutType,
     folderId: source.folderId ?? '',
     code,
-    // A stored code that differs from what the steps would suggest was typed by the coach: keep it.
-    codeManual: code !== '' && liveWorkoutCode({ ...source, code }) !== generateWorkoutCode(workoutType, source.steps, source.name),
+    codeManual: typed,
+    codeTyped: typed,
     description: source.description ?? '',
     notes: source.notes ?? '',
     steps: toPlanSteps(source.steps),
@@ -121,25 +128,42 @@ export function applyCodeInput(value: WorkoutBuilderValue, code: string): Workou
   return { ...value, code, codeManual: code.trim() !== '' };
 }
 
+/** The code typed in the block builder; emptied, the code follows the blocks again. */
+export function applyTypedBlockCode(value: WorkoutBuilderValue, code: string): WorkoutBuilderValue {
+  return { ...value, code, codeManual: true, codeTyped: code.trim() !== '' };
+}
+
+function hasTimedStep(steps: ReadonlyArray<WorkoutStep>): boolean {
+  return steps.some((step) => step.durationKind === 'time' || hasTimedStep(step.children ?? []));
+}
+
 /**
  * Name offered while the name is empty: the code itself, `TYPE·main block·total`, e.g. "INTV·5×(1.5K+90s)·~8.9KM".
- * Empty when the type or the main block is unknown (then the coach names it).
+ * A code the coach typed is the name too. A code longer than a name may be (a fartlek of 8 different steps) offers
+ * `TYPE·total` instead, e.g. "FRTK·~16.0KM". Empty when the type or the main block is unknown (then the coach names it).
  */
-export function suggestWorkoutName(value: Pick<WorkoutBuilderValue, 'workoutType' | 'steps'> & { name?: string }): string {
+export function suggestWorkoutName(value: Pick<WorkoutBuilderValue, 'workoutType' | 'steps'> & { name?: string; code?: string; codeTyped?: boolean }): string {
+  if (value.codeTyped && value.code?.trim()) return value.code.trim();
   const type = resolveCodeType(value.workoutType, value.name, value.steps);
   const code = generateWorkoutCode(value.workoutType, value.steps, value.name);
   // Without a known type, or with nothing after the prefix, there is nothing to name it by.
   if (type === 'other' || code === workoutTypePrefix(type)) return '';
-  return code;
+  if (code.length <= WORKOUT_NAME_MAX_LENGTH) return code;
+  return `${workoutTypePrefix(type)}·${formatCodeTotal(nominalWorkoutMeters(value.steps), hasTimedStep(value.steps))}`;
 }
 
 /** The typed name, else the suggestion from the main block. */
-export function resolveBuilderName(value: Pick<WorkoutBuilderValue, 'name' | 'workoutType' | 'steps'>): string {
+export function resolveBuilderName(value: Pick<WorkoutBuilderValue, 'name' | 'workoutType' | 'steps'> & { code?: string; codeTyped?: boolean }): string {
   return value.name.trim() || suggestWorkoutName(value);
 }
 
-export function validateBuilderValue(value: Pick<WorkoutBuilderValue, 'name' | 'steps'> & { workoutType?: string }): string | null {
-  if (!resolveBuilderName({ workoutType: '', ...value })) return t('Workout name is required.');
+/** The server's limit on a workout name (the name also goes to the watch); the code is internal and allows 200. */
+export const WORKOUT_NAME_MAX_LENGTH = 120;
+
+export function validateBuilderValue(value: Pick<WorkoutBuilderValue, 'name' | 'steps'> & { workoutType?: string; code?: string; codeTyped?: boolean }): string | null {
+  const name = resolveBuilderName({ workoutType: '', ...value });
+  if (!name) return t('Workout name is required.');
+  if (name.length > WORKOUT_NAME_MAX_LENGTH) return t('The workout name is too long: {count} characters, up to {max}.', { count: name.length, max: WORKOUT_NAME_MAX_LENGTH });
   if (!value.steps || value.steps.length === 0) return t('At least one step is required.');
   return null;
 }
