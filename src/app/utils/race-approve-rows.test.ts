@@ -45,3 +45,8 @@ test('several waiting races never open one by themselves on the athlete page', (
   const section = readFileSync('src/app/components/coach/athlete-view/AthleteGoalsRacesSection.tsx', 'utf8');
   assert.match(section, /pendingRaces\.length === 1 \? pendingRaces\[0\] : null/);
 });
+
+test('a race waiting for approval closes with "not now": it keeps waiting, nothing is cancelled', () => {
+  const dialog = readFileSync('src/app/components/calendar-events/CalendarEventDialog.tsx', 'utf8');
+  assert.match(dialog, /suggested \? t\('Not now'\) : t\('Cancel'\)/);
+});

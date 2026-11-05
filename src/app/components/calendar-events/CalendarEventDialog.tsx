@@ -217,7 +217,7 @@ export function CalendarEventDialog({
       ) : missing.length ? (
         <SheetFooterStatus tone="warn">{t('Missing: {field}', { field: missing.join(', ') })}</SheetFooterStatus>
       ) : null}
-      <button type="button" className="g-btn" onClick={() => onOpenChange(false)} disabled={saving}>{t('Cancel')}</button>
+      <button type="button" className="g-btn" onClick={() => onOpenChange(false)} disabled={saving}>{suggested ? t('Not now') : t('Cancel')}</button>
       {suggested ? (
         <button type="button" className="g-btn g-btn-accent" onClick={() => void save('confirmed')} disabled={saving}>
           {saving ? t('Saving...') : t('Confirm race')}
