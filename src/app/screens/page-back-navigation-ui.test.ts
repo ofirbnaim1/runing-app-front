@@ -54,6 +54,9 @@ test('Back returns to the screen that sent the user: the workout, the athlete pa
   const details = read('src/app/screens/WorkoutDetails.tsx');
   const scheduled = read('src/app/screens/ScheduledWorkoutDetails.tsx');
   const calculator = read('src/app/screens/PlanningRaceCalculator.tsx');
+  const forecasts = read('src/app/screens/RaceForecastAccuracy.tsx');
+
+  assert.ok(forecasts.includes("allowedOrigins={[{ to: '/me', label: t('You') }]}"));
 
   assert.ok(details.includes("state={withBackNavigation({}, { to: `${location.pathname}${location.search}`, label: t('Workout') })} className={cls} data-testid=\"coach-athlete-identity\""));
   assert.ok(details.includes("{ to: '/messages', label: t('Messages') }"));

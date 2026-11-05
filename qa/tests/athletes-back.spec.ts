@@ -124,6 +124,27 @@ test('the race calculator opened from an athlete goes back to that athlete, not 
   expect(new URL(page.url()).searchParams.get('athleteId')).toBe(noa.athleteId);
 });
 
+test('forecast accuracy opened from You goes back to You, not to Today', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('/me');
+  await page.getByTestId('me-race-forecasts-row').click();
+  await expect.poll(pathOf(page), { timeout: 15_000 }).toBe('/planning/race-forecasts');
+  await expect(page.getByTestId('me-tools')).toHaveCount(0, { timeout: 20_000 });
+  await back(page);
+  await expect.poll(pathOf(page), { timeout: 15_000 }).toBe('/me');
+});
+
+test('an athlete opened from the Payments tab goes back to the Payments tab', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('/planning/athletes?tab=payments');
+  await page.getByTestId('payment-row').first().getByRole('link').first().click();
+  await expect.poll(pathOf(page), { timeout: 15_000 }).toBe('/planning/athlete-view');
+  await expect(page.getByTestId('payment-row')).toHaveCount(0, { timeout: 20_000 });
+  await back(page);
+  await expect.poll(pathOf(page), { timeout: 15_000 }).toBe('/planning/athletes');
+  expect(new URL(page.url()).searchParams.get('tab')).toBe('payments');
+});
+
 test.describe('athlete', () => {
   test.use({ storageState: authFile('noa') });
 
