@@ -5,7 +5,6 @@ import { t } from '../../i18n/i18n.ts';
 import { formatDayLabel } from '../planning/schedule-weeks';
 import {
   MAX_RACE_SEGMENTS,
-  RACE_DISTANCES,
   addSegment,
   buildNegativeSplit,
   canAddSegment,
@@ -16,6 +15,7 @@ import {
   formatPace,
   parseGoalTime,
   planTotals,
+  raceDistanceSpec,
   removeSegment,
   segmentLabel,
   segmentRanges,
@@ -52,7 +52,7 @@ function PaceChain({ segments }: { segments: readonly RaceSegment[] }) {
 
 /** The name of each split: the default plan's names, or the km of the coach's own splits. */
 function splitLabels(plan: RaceDayPlan, ranges: readonly string[]): string[] {
-  const spec = plan.distance ? RACE_DISTANCES[plan.distance] : null;
+  const spec = plan.distance ? raceDistanceSpec(plan.distance) : null;
   return plan.segments.map((_, index) =>
     plan.distance && spec && plan.segments.length === spec.segments.length ? segmentLabel(plan.distance, index, plan.segments.length) : ranges[index] ?? String(index + 1));
 }
@@ -232,7 +232,7 @@ export function RaceDayEditor({ plan, edit, athleteName, inSheet = false, busy =
   const totals = segments ? planTotals(segments) : null;
   const cumulative = segments ? cumulativeSeconds(segments) : [];
   const diff = totals && goalSeconds ? Math.round(totals.seconds - goalSeconds) : null;
-  const spec = distance ? RACE_DISTANCES[distance] : null;
+  const spec = distance ? raceDistanceSpec(distance) : null;
 
   const changeGoal = (value: string) => {
     setGoal(value);

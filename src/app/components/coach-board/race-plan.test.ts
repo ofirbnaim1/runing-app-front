@@ -17,7 +17,9 @@ import {
   planTotals,
   raceCode,
   raceDayKm,
+  racePlanDistance,
   removeSegment,
+  segmentLabel,
   segmentRanges,
   toRaceApplyRuns,
   warmupCode,
@@ -55,12 +57,38 @@ test('every distance: the paces get faster and the total meets the goal', () => 
   });
 });
 
-test('distances within 150 m are standard; others get no plan', () => {
+test('distances within 150 m are standard; any other race plans by its own km', () => {
   assert.equal(classifyRaceDistance(10.1), '10K');
   assert.equal(classifyRaceDistance(21.1), 'HM');
   assert.equal(classifyRaceDistance(42.195), 'M');
   assert.equal(classifyRaceDistance(15), null);
-  assert.equal(plans({ distanceKm: 15 }).length, 0);
+  assert.equal(racePlanDistance(21.1), 'HM');
+  assert.equal(racePlanDistance(15), '15K');
+  assert.equal(racePlanDistance(7.53), '7.5K');
+  assert.equal(racePlanDistance(null), null);
+});
+
+test('a 15 km race in 1:10:00: the same negative split, its own split points, ends on the goal', () => {
+  const [plan] = plans({ distanceKm: 15, goalTime: '1:10:00', goalTimeSeconds: 4200 });
+  assert.equal(plan.status, 'ok');
+  assert.equal(plan.distance, '15K');
+  assert.equal(plan.planKm, 15.25);
+  assert.equal(plan.warmup.km, 3);
+  assert.deepEqual(plan.segments.map((item) => item.distanceKm), [8, 5, 2.25]);
+  assert.deepEqual(plan.segments.map((item) => item.paceSeconds), [279, 273, 268]);
+  assert.ok(meetsGoal(plan.segments, 4200));
+  assert.equal(raceCode(plan), 'RACE · 15K · 1:10:00');
+  assert.equal(segmentLabel('15K', 2, 3), segmentLabel('10K', 2, 3));
+});
+
+test('other distances keep a negative split that ends on the goal', () => {
+  for (const [km, goal] of [[3, 700], [7, 1800], [8, 2100], [12, 3000], [30, 8400], [50, 18000]] as const) {
+    const distance = racePlanDistance(km)!;
+    const segments = buildNegativeSplit(distance, goal);
+    assert.equal(planTotals(segments).km, planDistanceKm(distance), distance);
+    assert.ok(meetsGoal(segments, goal), `${distance} ${planTotals(segments).seconds}`);
+    segments.slice(1).forEach((item, index) => assert.ok(item.paceSeconds < segments[index].paceSeconds, `${distance} segment ${index + 1}`));
+  }
 });
 
 test('goal times parse as m:ss or h:mm:ss', () => {
