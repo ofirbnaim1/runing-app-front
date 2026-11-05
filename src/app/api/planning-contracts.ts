@@ -1356,6 +1356,8 @@ export interface WeekProposalHistory {
   nextRace: { date: string; title?: string | null; distanceKm?: number | null; priority?: string | null; weeksOut: number } | null;
   /** Latest confirmed race of the 14 days before the week start. */
   lastRaceDate?: string | null;
+  /** Confirmed races of the 3 days just after the week: no long run on its last days (missing on an older server). */
+  raceDatesAhead?: string[];
 }
 
 export interface WeekAutofillContextResponse {

@@ -30,6 +30,7 @@ import {
   toProposalTemplates,
   workoutLevel,
   maintenanceQuality,
+  withWeekRace,
   type ProposalTemplate,
 } from './week-proposal.ts';
 
@@ -219,6 +220,36 @@ test('reported pain or no runs puts the athlete under review: not in approve-all
   const empty = propose({ athlete: { history: history({ recentWeeksKm: [0, 0, 0], lastLongKm: null }) } });
   assert.ok((empty.proposal?.review.length ?? 0) > 0);
   assert.equal(empty.proposal?.volumeKm, 25);
+});
+
+test('a B race this week is the race week, even with a later A race ahead', () => {
+  const later = { ...race(14, 42.2), date: day(100) };
+  const block = { date: day(6), reason: 'race', racePriority: 'B', title: 'מירוץ אייל', distanceKm: 15 } as WeekAutofillAthleteContext['blockedDates'][number];
+  const result = propose({ athlete: { blockedDates: [block], history: history({ nextRace: later }) } });
+  assert.equal(result.suggestions.some((item) => item.kind === 'long'), false);
+  assert.match(result.proposal!.notes.join(' '), /ללא ארוכה השבוע: המירוץ הוא האימון המרכזי/);
+  assert.equal(result.proposal!.notes.some((note) => /מירוץ C/.test(note)), false);
+  assert.equal(result.proposal!.phase, propose({ athlete: { history: history({ nextRace: race(0) }) } }).proposal!.phase);
+  assert.equal(result.proposal!.whyLines.some((line) => /ארוכה \d/.test(line)), false);
+  // The volume is the race week's, not the full build.
+  assert.ok(result.proposal!.volumeKm < propose({ athlete: { history: history({ nextRace: later }) } }).proposal!.volumeKm);
+  const shown = withWeekRace(history({ nextRace: later }), [block], WEEK, WEEK);
+  assert.equal(shown?.nextRace?.title, 'מירוץ אייל');
+  assert.equal(shown?.nextRace?.weeksOut, 0);
+});
+
+test('a race already run, a C race or one without a priority does not turn the week into a race week', () => {
+  const later = history({ nextRace: race(14) });
+  const block = (index: number, racePriority: string | null) => [{ date: day(index), reason: 'race', racePriority }] as WeekAutofillAthleteContext['blockedDates'];
+  assert.equal(withWeekRace(later, block(1, 'B'), WEEK, day(3)), later);
+  assert.equal(withWeekRace(later, block(4, 'C'), WEEK, WEEK), later);
+  assert.equal(withWeekRace(later, block(4, null), WEEK, WEEK), later);
+});
+
+test('a C race on Saturday: no long run the day before, and the note says why', () => {
+  const result = propose({ athlete: { restDays: [], blockedDates: [{ date: day(6), reason: 'race', racePriority: 'C' }] as WeekAutofillAthleteContext['blockedDates'] } });
+  assert.equal(result.suggestions.some((item) => item.kind === 'long'), false);
+  assert.match(result.proposal!.notes.join(' '), /ללא ארוכה השבוע: המירוץ קרוב מדי/);
 });
 
 test('race week has no quality session', () => {
