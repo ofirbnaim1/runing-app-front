@@ -947,6 +947,16 @@ export function isProposalReady(result: AutofillResult | undefined): boolean {
   return Boolean(result?.proposal && result.proposal.review.length === 0 && result.suggestions.length > 0);
 }
 
+/**
+ * A run step written as "pace -50s". Those offsets were measured from a comfortable pace; since 2026-10 the same field is
+ * the threshold pace, so "-50s" now reads 50 s under threshold (3:00/km on a 3:50 threshold). Floats are not affected.
+ */
+function hasOutdatedRunPace(steps: ReadonlyArray<WorkoutStep> | null | undefined): boolean {
+  return (steps ?? []).some((step) => (step.stepType === 'run' && OUTDATED_RUN_PACE.test((step.plannedNotes ?? '').trim())) || hasOutdatedRunPace(step.children));
+}
+
+const OUTDATED_RUN_PACE = /^pace\s*[+-]\s*\d+\s*s$/i;
+
 /** Library workouts as the engine reads them, sized for one athlete's paces (time-only parts at 5:00/km). */
 export function toProposalTemplates(
   templates: ReadonlyArray<{ templateId: string; name: string; code?: string | null; workoutType?: string | null; steps?: ReadonlyArray<WorkoutStep> | null }>,
@@ -954,6 +964,7 @@ export function toProposalTemplates(
 ): ProposalTemplate[] {
   return templates
     .filter((template) => QUALITY_TYPES.has(normalizeWorkoutType(template.workoutType ?? '')) || normalizeWorkoutType(template.workoutType ?? '') === RUNWALK)
+    .filter((template) => !hasOutdatedRunPace(template.steps))
     .map((template) => {
       const estimate = estimateWorkoutForAthlete(template.steps ?? [], pace);
       const seconds = estimate.seconds ?? 0;
