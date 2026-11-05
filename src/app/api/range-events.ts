@@ -49,6 +49,12 @@ export async function listCoachCalendarEvents(clubId: string, query: CalendarEve
   return response.data.items;
 }
 
+/** One athlete's event, read fresh: the race may have changed since the list that named it. */
+export async function findCoachCalendarEvent(clubId: string, athleteId: string, date: string, eventId: string) {
+  const response = await apiClient.get<CalendarEventListResponse>('/api/coach/calendar-events', { params: { clubId, athleteId, from: date, to: date } });
+  return response.data.items.find((item) => item.eventId === eventId) ?? null;
+}
+
 export async function createCoachCalendarEvent(clubId: string, input: CalendarEventInput) {
   const response = await apiClient.post<CalendarEvent>('/api/coach/calendar-events', { clubId, ...input });
   return response.data;

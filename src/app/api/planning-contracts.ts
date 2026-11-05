@@ -841,6 +841,17 @@ export interface CoachAttentionItem {
   note?: string | null;
   /** race_soon: the race's day (yyyy-MM-dd), so the link opens its race-day plan on the board. */
   date?: string | null;
+  /** race_to_approve: every race waiting for the coach, soonest first. Absent on older backends. */
+  races?: ReadonlyArray<CoachAttentionRace> | null;
+}
+
+export interface CoachAttentionRace {
+  eventId: string;
+  title: string;
+  /** The race's day (yyyy-MM-dd). */
+  date: string;
+  distanceKm?: number | null;
+  goalTime?: string | null;
 }
 
 export interface CoachAttentionWorkout {
