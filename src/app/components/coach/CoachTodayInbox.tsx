@@ -5,7 +5,9 @@ import { Link } from 'react-router';
 import { markAttentionHandled } from '../../api/coach';
 import { approveMetricProposal, rejectMetricProposal, type MetricProposalDto } from '../../api/athlete-metrics';
 import { toApiError } from '../../api/client';
-import type { CoachNeedsAttentionItem } from '../../api/planning-contracts';
+import type { Athlete, CoachAttentionRace, CoachNeedsAttentionItem } from '../../api/planning-contracts';
+import { findCoachCalendarEvent } from '../../api/range-events';
+import type { CalendarEvent } from '../../api/range-events-contracts';
 import { t, tn } from '../../i18n/i18n.ts';
 import { getPlanningSession } from '../../planning-session';
 import { withBackNavigation } from '../../navigation/backNavigation';
@@ -15,6 +17,7 @@ import {
   describeHandledToast,
   formatRelativeTime,
   splitInbox,
+  withoutRace,
   type InboxRow,
 } from '../../utils/coachInbox';
 import { countCards, groupMorningInbox, type MorningCard, type MorningGroups, type MorningItem, type Severity } from '../../utils/coachMorning';
@@ -25,6 +28,8 @@ import { GlassAvatar, GlassCard, ToneBadge } from '../glass';
 import { cn } from '../ui/utils';
 import { AttentionReasonBadge } from './AttentionReasonBadge';
 import { QuickReply } from './morning/QuickReply';
+import { RaceRows } from './morning/RaceRows';
+import { CalendarEventDialog } from '../calendar-events/CalendarEventDialog';
 import { FitOneLine } from '../brand/FitOneLine';
 
 type BackTarget = { to: string; label: string };
@@ -135,7 +140,7 @@ function SwipeCard({ enabled, onSwipe, className, children, ...rest }: {
  * back with an error. Reasons that close only by review or approval have no ✓ and no swipe.
  */
 export function CoachTodayInbox({
-  needsAttention,
+  needsAttention: serverAttention,
   proposals = [],
   proposalsError = false,
   onProposalDecided,
@@ -160,13 +165,22 @@ export function CoachTodayInbox({
   // Requests for one row run in order (mark, then undo), and only the latest action may roll back.
   const queues = useRef<Record<string, Promise<unknown>>>({});
   const versions = useRef<Record<string, number>>({});
+  // Races decided here leave at once; the next load of the screen agrees.
+  const [decidedRaces, setDecidedRaces] = useState<ReadonlyArray<{ athleteId: string; eventId: string }>>([]);
+  const [raceSheet, setRaceSheet] = useState<{ event: CalendarEvent; athleteId: string; name: string } | null>(null);
+  const [raceSheetOpen, setRaceSheetOpen] = useState(false);
+  const [busyRace, setBusyRace] = useState<string | null>(null);
+  const needsAttention = useMemo(
+    () => decidedRaces.reduce((list, race) => withoutRace(list, race.athleteId, race.eventId), serverAttention ?? []),
+    [serverAttention, decidedRaces],
+  );
 
   // New data (another week, a reload) is the truth again.
   useEffect(() => {
     setOverrides({});
     setRowErrors({});
     setNotice('');
-  }, [needsAttention]);
+  }, [serverAttention]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const now = useMemo(() => fixedNow ?? new Date(), [fixedNow, needsAttention, overrides]);
@@ -248,6 +262,31 @@ export function CoachTodayInbox({
     changeHandled(row, false, (message) => {
       setRowError(row.key, t("Couldn't reopen this. {message}", { message }));
     });
+  };
+
+  const decideRace = (athleteId: string, eventId: string) => {
+    setDecidedRaces((current) => [...current, { athleteId, eventId }]);
+  };
+
+  /** Opens the approval sheet over Today; a race that stopped waiting leaves the card. */
+  const openRace = async (row: InboxRow, race: CoachAttentionRace) => {
+    setBusyRace(race.eventId);
+    setRowError(row.key, '');
+    setNotice('');
+    try {
+      const event = await findCoachCalendarEvent(getPlanningSession().clubId, row.athleteId, race.date, race.eventId);
+      if (event?.status === 'suggested') {
+        setRaceSheet({ event, athleteId: row.athleteId, name: row.name });
+        setRaceSheetOpen(true);
+      } else {
+        decideRace(row.athleteId, race.eventId);
+        setNotice(t('This race is no longer waiting for approval.'));
+      }
+    } catch (error) {
+      setRowError(row.key, toApiError(error).message || t('Check your connection and try again.'));
+    } finally {
+      setBusyRace(null);
+    }
   };
 
   const approveProposal = async (proposal: MetricProposalDto) => {
@@ -378,6 +417,11 @@ export function CoachTodayInbox({
       : null;
     const restAttention = others.filter((item): item is Extract<MorningItem, { kind: 'attention' }> => item.kind === 'attention');
     const restProposals = others.filter((item): item is Extract<MorningItem, { kind: 'proposal' }> => item.kind === 'proposal');
+    const raceRow = row?.reason === 'race_to_approve' ? row : null;
+    const firstRace = raceRow?.races.length === 1 ? raceRow.races[0] : null;
+    const raceList = raceRow && raceRow.races.length > 1 ? raceRow : null;
+    // Races behind a more urgent reason keep their own rows, so they never wait for that reason to close.
+    const laterRaces = restAttention.find((item) => item.row.reason === 'race_to_approve' && item.row.races.length)?.row ?? null;
     return (
       <SwipeCard
         key={card.key}
@@ -401,18 +445,32 @@ export function CoachTodayInbox({
                 <Link className="t-body min-w-0 truncate text-g-text no-underline hover:underline" to={athleteViewLink(card.athleteId)} state={withBackNavigation({}, back)}>{card.name}</Link>
                 {time && row?.occurredAt ? <time className="g-small g-muted whitespace-nowrap" dateTime={row.occurredAt}>{time}</time> : null}
               </div>
-              {row ? (
+              {row && (!raceList || closable.length) ? (
                 <div className="flex shrink-0 items-center gap-1">
-                  <Link
-                    className="g-btn g-btn-sm g-cm-mini"
-                    data-today-action
-                    to={row.link.to}
-                    state={withBackNavigation(row.link.state ?? {}, back)}
-                    title={row.info.action}
-                    aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
-                  >
-                    {getAttentionShortAction(row.reason)}
-                  </Link>
+                  {raceList ? null : firstRace ? (
+                    <button
+                      type="button"
+                      className="g-btn g-btn-sm g-cm-mini"
+                      data-today-action
+                      disabled={busyRace === firstRace.eventId}
+                      onClick={() => void openRace(row, firstRace)}
+                      title={row.info.action}
+                      aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
+                    >
+                      {getAttentionShortAction(row.reason)}
+                    </button>
+                  ) : (
+                    <Link
+                      className="g-btn g-btn-sm g-cm-mini"
+                      data-today-action
+                      to={row.link.to}
+                      state={withBackNavigation(row.link.state ?? {}, back)}
+                      title={row.info.action}
+                      aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
+                    >
+                      {getAttentionShortAction(row.reason)}
+                    </Link>
+                  )}
                   {closable.length ? (
                     <button type="button" className="g-icon-btn g-cm-mini" data-today-handle onClick={() => markHandled(closable)} title={t('Mark handled')} aria-label={t('Mark handled: {name}, {label}', { name: row.name, label: row.label })}>
                       <Check aria-hidden="true" />
@@ -424,7 +482,8 @@ export function CoachTodayInbox({
             {row ? (
               <>
                 <AttentionReasonBadge reason={row.reason} label={row.label} className="g-cm-reason self-start" />
-                {row.detail ? <p className="g-small g-sub g-cm-detail m-0 break-words">{row.detail}</p> : null}
+                {raceList ? <RaceRows races={raceList.races} busyEventId={busyRace} onOpen={(race) => void openRace(raceList, race)} />
+                  : row.detail ? <p className="g-small g-sub g-cm-detail m-0 break-words">{row.detail}</p> : null}
               </>
             ) : null}
             {restAttention.length ? (
@@ -432,6 +491,7 @@ export function CoachTodayInbox({
                 {restAttention.map((item) => <AttentionReasonBadge key={item.key} reason={item.row.reason} label={item.row.label} className="g-cm-reason" muted />)}
               </div>
             ) : null}
+            {laterRaces ? <RaceRows races={laterRaces.races} busyEventId={busyRace} onOpen={(race) => void openRace(laterRaces, race)} /> : null}
           </div>
         </div>
         {first.kind === 'proposal' ? renderProposal(first, true, email) : null}
@@ -549,6 +609,19 @@ export function CoachTodayInbox({
           ) : null}
         </div>
       ) : null}
+
+      <CalendarEventDialog
+        open={raceSheetOpen}
+        onOpenChange={setRaceSheetOpen}
+        mode="coach"
+        event={raceSheet?.event ?? null}
+        initialDate={raceSheet?.event.date ?? ''}
+        initialAthleteId={raceSheet?.athleteId}
+        athletes={raceSheet ? [{ athleteId: raceSheet.athleteId, displayName: raceSheet.name, status: 'active' } as Athlete] : []}
+        groups={[]}
+        onSaved={(saved) => { if (raceSheet && saved.status !== 'suggested') decideRace(raceSheet.athleteId, saved.eventId); }}
+        onDeleted={(eventId) => { if (raceSheet) decideRace(raceSheet.athleteId, eventId); }}
+      />
 
       {/* Portal: a fixed toast inside the blurred card would be positioned against the card. */}
       {toast ? createPortal(
