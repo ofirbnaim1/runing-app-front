@@ -955,7 +955,7 @@ function hasOutdatedRunPace(steps: ReadonlyArray<WorkoutStep> | null | undefined
   return (steps ?? []).some((step) => (step.stepType === 'run' && OUTDATED_RUN_PACE.test((step.plannedNotes ?? '').trim())) || hasOutdatedRunPace(step.children));
 }
 
-const OUTDATED_RUN_PACE = /^paces*[+-]s*d+s*s$/i;
+const OUTDATED_RUN_PACE = /^pace\s*[+-]\s*\d+\s*s$/i;
 
 /** Library workouts as the engine reads them, sized for one athlete's paces (time-only parts at 5:00/km). */
 export function toProposalTemplates(
