@@ -35,7 +35,7 @@ const ltrIsolate = { unicodeBidi: 'isolate' as const };
 const CHAIN_MAX = 4;
 
 /** The paces from the opening to the finish, in reading order (right to left); many splits show first → last. */
-function PaceChain({ segments }: { segments: readonly RaceSegment[] }) {
+export function PaceChain({ segments }: { segments: readonly RaceSegment[] }) {
   const shown = segments.length > CHAIN_MAX ? [segments[0]!, segments[segments.length - 1]!] : segments;
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-0.5 t-caption text-g-text-2" data-testid="race-pace-chain">

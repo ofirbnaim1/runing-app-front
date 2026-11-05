@@ -103,3 +103,11 @@ test('the proposal shows from Thursday, for next week', () => {
   assert.equal(weekRangeText(WEEK), '1–7.11');
   assert.equal(weekRangeText('2026-11-29'), '29.11–5.12');
 });
+
+test('a race plan is the cell of its day: the race and its warm-up count in the week', () => {
+  const plan = { date: '2026-11-07', status: 'ok', planKm: 15.25, segments: [{ distanceKm: 15.25, paceSeconds: 275 }], warmup: { enabled: true, km: 3, strides: 4 } } as unknown as AutofillResult['racePlans'][number];
+  const cells = proposedCells(WEEK, [], { suggestions: [], racePlans: [plan] } as unknown as AutofillResult);
+  assert.equal(cells[6]?.type, 'race');
+  assert.ok((cells[6]?.km ?? 0) >= 18);
+  assert.equal(qualityCount(cells), 0);
+});
