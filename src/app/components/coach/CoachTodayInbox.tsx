@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, Check, ChevronDown, RotateCcw, Send, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Lock, RotateCcw, Send, X } from 'lucide-react';
 import { Link } from 'react-router';
 import { markAttentionHandled } from '../../api/coach';
 import { approveMetricProposal, rejectMetricProposal, type MetricProposalDto } from '../../api/athlete-metrics';
@@ -24,6 +24,7 @@ import { countCards, groupMorningInbox, type MorningCard, type MorningGroups, ty
 import { describeDecision, describeProposalReason, formatMetricValue, metricLabel, newRecordTag, type MetricProposalDecision } from '../../utils/athleteMetrics';
 import { getAttentionShortAction } from '../../utils/needsAttention';
 import { getProposalKind } from '../../utils/todayList';
+import { markSwipePeekSeen, swipeCloses, swipeOffset, swipePeekSeen, SWIPE_PEEK_PX, type SwipeTone } from '../../utils/todaySwipe';
 import { GlassAvatar, GlassCard, ToneBadge } from '../glass';
 import { cn } from '../ui/utils';
 import { AttentionReasonBadge } from './AttentionReasonBadge';
@@ -60,9 +61,9 @@ type CoachTodayInboxProps = {
 };
 
 type Toast = { rows: InboxRow[]; text: string };
+type SwipeReveal = { tone: SwipeTone; label: string };
 
 const TOAST_MS = 8000;
-const SWIPE_PX = 88;
 
 const TIER_LABEL: Record<Severity, string> = {
   urgent: 'Urgent',
@@ -79,20 +80,69 @@ function handleableRows(card: MorningCard): InboxRow[] {
   return card.items.flatMap((item) => (item.kind === 'attention' && canMarkReasonHandled(item.row.reason) ? [item.row] : []));
 }
 
-/** A card that a horizontal swipe (touch) marks handled; vertical scrolling stays with the page. */
-function SwipeCard({ enabled, onSwipe, className, children, ...rest }: {
-  enabled: boolean;
+/** What a left swipe shows on this card; null when the card does not react to a swipe. */
+function swipeRevealFor(card: MorningCard, closable: InboxRow[], canMarkHandled: boolean): SwipeReveal | null {
+  if (!canMarkHandled) return null;
+  if (closable.length > 1) return { tone: 'handled', label: t('Handled · {count}', { count: closable.length }) };
+  if (closable.length === 1) return { tone: 'handled', label: t('Handled') };
+  const first = card.items[0];
+  if (first?.kind !== 'attention') return null;
+  return { tone: 'locked', label: first.row.reason === 'workout_to_review' ? t('Closes only on review') : t('Closes only on approval') };
+}
+
+/**
+ * A row with one swipe, to the left: what it does shows behind the row and strengthens past the line, and only then
+ * does letting go close it. A right swipe does nothing. A row that closes only by review or approval says so and
+ * springs back. Vertical scrolling stays with the page.
+ */
+function SwipeCard({ reveal, peek = false, onSwipe, className, children, ...rest }: {
+  reveal: SwipeReveal | null;
+  /** Once per device on a touch screen, this row opens a little by itself to teach the swipe. */
+  peek?: boolean;
   onSwipe: () => void;
   className: string;
   children: ReactNode;
 } & Record<`data-${string}`, string | undefined>) {
   const start = useRef<{ x: number; y: number; id: number } | null>(null);
+  const rowRef = useRef<HTMLLIElement | null>(null);
   const [dx, setDx] = useState(0);
+  const [peekOffset, setPeekOffset] = useState(0);
+  // The layer stays after the first move, so it closes along with the row instead of vanishing.
+  const [revealed, setRevealed] = useState(false);
   // A swipe ends over a link or button: that click is not a tap.
   const swiped = useRef(false);
+  const tone = reveal?.tone ?? 'handled';
+  const offset = dx ? swipeOffset(dx, tone) : peekOffset;
+  const armed = swipeCloses(dx, tone);
+
+  useEffect(() => {
+    if (!armed) return;
+    try { navigator.vibrate?.(8); } catch { /* A device without it just shows the color. */ }
+  }, [armed]);
+
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!peek || !row || swipePeekSeen() || typeof IntersectionObserver === 'undefined') return undefined;
+    if (!window.matchMedia('(hover: none)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const timers: number[] = [];
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      markSwipePeekSeen();
+      timers.push(window.setTimeout(() => { setRevealed(true); setPeekOffset(-SWIPE_PEEK_PX); }, 500));
+      timers.push(window.setTimeout(() => setPeekOffset(0), 1400));
+    }, { threshold: 0.6 });
+    observer.observe(row);
+    return () => {
+      observer.disconnect();
+      timers.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, [peek]);
+
   const onPointerDown = (event: ReactPointerEvent<HTMLLIElement>) => {
     swiped.current = false;
-    if (!enabled || event.pointerType === 'mouse') return;
+    if (!reveal || event.pointerType === 'mouse') return;
+    setPeekOffset(0);
     start.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
   };
   const onPointerMove = (event: ReactPointerEvent<HTMLLIElement>) => {
@@ -103,24 +153,30 @@ function SwipeCard({ enabled, onSwipe, className, children, ...rest }: {
       start.current = null;
       return;
     }
+    setRevealed(true);
     setDx(moveX);
   };
-  const end = () => {
-    swiped.current = Math.abs(dx) >= SWIPE_PX;
+  const reset = () => {
+    swiped.current = Math.abs(dx) > 10;
     start.current = null;
     setDx(0);
-    if (swiped.current) onSwipe();
   };
+  const end = () => {
+    const closes = armed;
+    reset();
+    if (closes) onSwipe();
+  };
+  const Icon = tone === 'handled' ? Check : Lock;
   return (
     <li
       {...rest}
+      ref={rowRef}
       className={className}
       data-swiping={dx !== 0 || undefined}
-      style={dx ? { transform: `translateX(${dx}px)`, opacity: Math.max(0.35, 1 - Math.abs(dx) / 240) } : undefined}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={end}
-      onPointerCancel={end}
+      onPointerCancel={reset}
       onClickCapture={(event) => {
         if (!swiped.current) return;
         swiped.current = false;
@@ -128,16 +184,22 @@ function SwipeCard({ enabled, onSwipe, className, children, ...rest }: {
         event.stopPropagation();
       }}
     >
-      {children}
+      {reveal && revealed ? (
+        <div className="g-cm-swipe-reveal" data-tone={tone} data-armed={armed || undefined} style={{ width: Math.max(0, -offset) }} aria-hidden="true">
+          <Icon />
+          <span>{reveal.label}</span>
+        </div>
+      ) : null}
+      <div className="g-cm-slide" style={offset ? { transform: `translateX(${offset}px)` } : undefined}>{children}</div>
     </li>
   );
 }
 
 /**
  * "Needs you": one card, one row per athlete in three tiers (urgent, important, for your information),
- * a severity dot on the avatar, the most severe reason first with one action. Swipe (phone), ✓ on hover
- * or focus (computer) or E marks the row handled at once and offers Undo; a failed request brings it
- * back with an error. Reasons that close only by review or approval have no ✓ and no swipe.
+ * a severity dot on the avatar, the most severe reason first with one action. A left swipe (phone), the ✓
+ * on the row or E marks the row handled at once and offers Undo; a failed request brings it back with an
+ * error. Reasons that close only by review or approval have no ✓, and a swipe only says why.
  */
 export function CoachTodayInbox({
   needsAttention: serverAttention,
@@ -405,6 +467,10 @@ export function CoachTodayInbox({
     );
   };
 
+  const peekCardKey = canMarkHandled
+    ? [...groups.urgent, ...groups.important, ...groups.info].find((card) => handleableRows(card).length > 0)?.key
+    : undefined;
+
   const renderCard = (card: MorningCard) => {
     const [first, ...others] = card.items;
     const closable = canMarkHandled ? handleableRows(card) : [];
@@ -423,7 +489,8 @@ export function CoachTodayInbox({
     return (
       <SwipeCard
         key={card.key}
-        enabled={closable.length > 0}
+        reveal={swipeRevealFor(card, closable, canMarkHandled)}
+        peek={card.key === peekCardKey}
         onSwipe={() => markHandled(closable)}
         className={card.severity === 'info' ? 'g-cm-card g-cm-plain' : 'g-cm-card'}
         data-today-row=""
@@ -440,7 +507,7 @@ export function CoachTodayInbox({
             {/* The name row carries the small actions; on a phone the time goes under the name so the full name fits. */}
             <div className="flex min-w-0 items-start gap-2">
               <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2">
-                <Link className="t-body min-w-0 truncate text-g-text no-underline hover:underline" to={athleteViewLink(card.athleteId)} state={withBackNavigation({}, back)}>{card.name}</Link>
+                <Link className="t-body min-w-0 text-g-text no-underline hover:underline" to={athleteViewLink(card.athleteId)} state={withBackNavigation({}, back)}><FitOneLine>{card.name}</FitOneLine></Link>
                 {time && row?.occurredAt ? <time className="g-small g-muted whitespace-nowrap" dateTime={row.occurredAt}>{time}</time> : null}
               </div>
               {row && (!raceList || closable.length) ? (
@@ -577,7 +644,6 @@ export function CoachTodayInbox({
           {canMarkHandled ? t('Needs you now') : t('Needs attention that week')}
         </h2>
         {cardCount > 0 ? <span className="g-small g-muted g-num" dir="ltr">{cardCount}</span> : null}
-        {cardCount > 0 && canMarkHandled ? <span className="g-cm-swipe-hint g-small g-muted ms-auto">{t('Swipe a row to mark it handled')}</span> : null}
       </div>
 
       {lead ? <div className="g-cm-lead flex min-w-0 flex-col">{lead}</div> : null}
