@@ -12,7 +12,7 @@ for (const screen of SCREENS) {
       await audit.settle();
       // Login, onboarding or a health-declaration gate in front of the screen means nothing behind it was audited.
       const landed = new URL(page.url()).pathname;
-      if (landed !== screen.path) audit.add('fail', 'redirect', `opened ${screen.path} but landed on ${landed}`);
+      if (landed !== screen.path.split('?')[0]) audit.add('fail', 'redirect', `opened ${screen.path} but landed on ${landed}`);
       await audit.run();
       await audit.compareBaseline();
       const failures = await audit.finish();

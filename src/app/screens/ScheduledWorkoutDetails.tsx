@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { CalendarDays, Link2, Link2Off, MessageCircle, Pencil, Watch } from 'lucide-react';
-import type { AssignedWorkout } from '../api/planning-contracts';
+import type { AssignedWorkout, Athlete } from '../api/planning-contracts';
 import type { WorkoutSummaryListItemDto } from '../api/contracts';
 import type { UnifiedWorkoutPreviewState } from './scheduledWorkoutTypes';
 import { getAthletePlannedWorkoutDetail, getPlanningAthletes } from '../api/coach';
@@ -25,7 +25,7 @@ import { cn } from '../components/ui/utils';
 import { WorkoutThreadSection } from '../components/workouts/WorkoutThreadSection';
 import { WORKOUT_THREAD_ID } from '../components/workouts/WorkoutThread';
 import { useSession } from '../session-provider';
-import { COACH_TODAY_ORIGIN } from '../navigation/backNavigation';
+import { COACH_CONVERSATIONS_ORIGIN, COACH_ROSTER_ORIGIN, COACH_TODAY_ORIGIN, coachWorkoutBackFallback } from '../navigation/backNavigation';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { PlanningNotice } from '../components/planning/WorkoutStructureBar';
 import { StructureStrip } from '../components/coach-board/StructureStrip';
@@ -61,9 +61,12 @@ const PROFILE_OPTIONS = { warmupCooldownAsEasy: true } as const;
 const BACK_ORIGINS = [
   { to: '/', label: tk('Home') },
   { to: '/workouts', label: tk('Workouts') },
+  { to: '/messages', label: tk('Messages') },
   { to: '/planning/athlete-view', label: GLOSSARY.athlete },
   { to: '/planning/assignments', label: GLOSSARY.calendar },
   COACH_TODAY_ORIGIN,
+  COACH_ROSTER_ORIGIN,
+  COACH_CONVERSATIONS_ORIGIN,
 ];
 
 function normalizeBlockText(value: string | null | undefined) {
@@ -88,9 +91,6 @@ export function ScheduledWorkoutDetails() {
   const queryAthleteEmail = new URLSearchParams(location.search).get('athleteEmail')?.trim() || '';
   const athleteEmail = routeState?.athleteEmail?.trim() || queryAthleteEmail || sessionAthleteEmail;
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
-  const backFallback = isAthlete
-    ? { to: '/workouts', label: tk('Workouts') }
-    : { to: '/planning/athlete-view', label: GLOSSARY.athlete };
   const preview = routeState?.preview ?? null;
   const [workout, setWorkout] = useState<AssignedWorkout | null>(null);
   const [loading, setLoading] = useState(true);
@@ -105,20 +105,23 @@ export function ScheduledWorkoutDetails() {
   // Unread messages in the (always open) conversation card, shown as a badge on its heading.
   const [threadUnread, setThreadUnread] = useState(0);
   const [editNotice, setEditNotice] = useState<{ message: string; warning: string } | null>(null);
-  // A push link or a direct address carries no athlete name: the coach's roster gives it (the e-mail is the fallback).
-  const [rosterName, setRosterName] = useState('');
+  // A push link or a direct address carries no athlete name or origin: the coach's roster gives the name (the e-mail is
+  // the fallback) and the athlete Back returns to.
+  const [rosterAthlete, setRosterAthlete] = useState<Athlete | null>(null);
+  const rosterName = rosterAthlete ? athleteDisplayName(rosterAthlete) : '';
+  const backFallback = isAthlete ? { to: '/workouts', label: tk('Workouts') } : coachWorkoutBackFallback(rosterAthlete?.athleteId);
   useEffect(() => {
-    setRosterName('');
-    if (isAthlete || routeState?.athleteName?.trim() || !athleteEmail || !clubId) return;
+    setRosterAthlete(null);
+    if (isAthlete || (routeState?.athleteName?.trim() && routeState?.backNavigation) || !athleteEmail || !clubId) return;
     let cancelled = false;
     getPlanningAthletes(clubId)
       .then((res) => {
         const athlete = res.items.find((item) => item.email?.trim().toLowerCase() === athleteEmail.trim().toLowerCase());
-        if (!cancelled && athlete) setRosterName(athleteDisplayName(athlete));
+        if (!cancelled && athlete) setRosterAthlete(athlete);
       })
       .catch(() => undefined);
     return () => { cancelled = true; };
-  }, [isAthlete, routeState?.athleteName, athleteEmail, clubId]);
+  }, [isAthlete, routeState?.athleteName, routeState?.backNavigation, athleteEmail, clubId]);
 
   useEffect(() => {
     if (!assignedWorkoutId || !athleteEmail || !clubId) {

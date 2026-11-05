@@ -97,7 +97,7 @@ export function RaceForecastAccuracy() {
         // Back and ⓘ share one row: the coach top bar shows the title, so a separate actions row would stay empty.
         leading={(
           <div className="flex min-w-0 items-center justify-between gap-3">
-            <PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} />
+            <PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} allowedOrigins={[{ to: '/me', label: t('You') }]} />
             {infoButton}
           </div>
         )}
