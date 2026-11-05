@@ -2,6 +2,7 @@ import type { WeekAutofillAthleteContext } from '../../api/planning-contracts.ts
 import { t } from '../../i18n/i18n.ts';
 import type { GlassTone } from '../glass/glass-utils';
 import { normalizeWorkoutType } from '../planning/workout-code.ts';
+import { raceDayKm } from './race-plan.ts';
 import { addDays, dayIndex, isAutofillOrigin, isLiveAssignment, isLongAssignment, weekDates, type AutofillAssignment, type AutofillResult, type AutofillSuggestion } from './week-autofill.ts';
 import { hasApprovable } from './week-autofill-view.ts';
 
@@ -120,6 +121,11 @@ export function proposedCells(weekStart: string, assignments: readonly AutofillA
   return weekDates(weekStart).map((date, index) => {
     const own = planned[index];
     const runs = (result?.suggestions ?? []).filter((item) => item.date === date);
+    const race = (result?.racePlans ?? []).find((plan) => plan.date === date);
+    if (race) {
+      const km = round(raceDayKm(race, true) + runs.reduce((sum, item) => sum + item.km, 0) + (own?.km ?? 0));
+      return { type: 'race', label: t('Race'), km, fixed: false };
+    }
     if (runs.length === 0) return own;
     const lead = runs.find((item) => item.kind === 'quality') ?? runs.find((item) => item.kind === 'long') ?? runs[0];
     const km = round(runs.reduce((sum, item) => sum + item.km, 0) + (own?.km ?? 0));

@@ -22,6 +22,7 @@ import {
   toApplyRun,
   type AutofillAssignment,
   type AutofillResult,
+  longRunAllowed,
 } from './week-autofill.ts';
 
 setLang('he');
@@ -408,6 +409,35 @@ test('a rejected day drops only its run: the other runs stay as they were and it
 
 const raceBlock = (index: number, extra: Record<string, unknown> = {}) => ({
   date: day(index), reason: 'race', eventId: 'r1', title: 'מרוץ', distanceKm: 10, goalTime: '45:00', ...extra,
+});
+
+test('a long run keeps away from a race: never the 3 days before it or the day after', () => {
+  const races = new Set([day(6)]);
+  assert.equal(longRunAllowed(day(5), races), false);
+  assert.equal(longRunAllowed(day(3), races), false);
+  assert.equal(longRunAllowed(day(2), races), true);
+  assert.equal(longRunAllowed(addDays(day(6), 1), races), false);
+  assert.equal(longRunAllowed(addDays(day(6), 2), races), true);
+  const longOf = (extra: Partial<WeekAutofillAthleteContext>) => run({ athlete: { targetKm: 60, restDays: [], ...extra } }).suggestions.find((item) => item.kind === 'long');
+  assert.equal(longOf({ blockedDates: [raceBlock(6)] }), undefined); // Saturday race: Friday is the day before
+  assert.equal(longOf({ blockedDates: [raceBlock(5)] }), undefined); // Friday race: Saturday is the day after
+  assert.equal(longOf({ blockedDates: [raceBlock(1)] })?.date, day(6)); // far enough from a Monday race
+});
+
+test('a race just after the week moves the long run off the days before it', () => {
+  const longOf = (raceDatesAhead: string[]) => run({
+    athlete: { targetKm: 60, restDays: [], history: { recentWeeksKm: [], lastLongKm: null, recentQuality: [], painDates: [], nextRace: null, raceDatesAhead } },
+  }).suggestions.find((item) => item.kind === 'long');
+  assert.equal(longOf([addDays(day(6), 1)]), undefined); // Sunday race: both Friday and Saturday are too close
+  assert.equal(longOf([addDays(day(6), 3)])?.date, day(5)); // Tuesday race: Saturday is too close, Friday is not
+});
+
+test('the runs next to a race are the short ones of the week', () => {
+  const result = run({ athlete: { targetKm: 60, restDays: [], blockedDates: [raceBlock(6)] } });
+  const dayBefore = result.suggestions.find((item) => item.date === day(5));
+  const others = result.suggestions.filter((item) => item.date !== day(5));
+  assert.ok(others.length > 0);
+  if (dayBefore) others.forEach((item) => assert.ok(dayBefore.km < item.km, `${dayBefore.km} ${item.km}`));
 });
 
 test('race day: the race and its warm-up count toward the weekly target, and nothing else is suggested that day', () => {

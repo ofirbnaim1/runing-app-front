@@ -12,6 +12,8 @@ import {
   isAutofillOrigin,
   isLiveAssignment,
   longRunCapKm,
+  pickLongDate,
+  raceDatesOf,
   MIN_RUN_KM,
   type AutofillAssignment,
   type AutofillInput,
@@ -123,6 +125,29 @@ const PHASE_WEEKS: Record<RaceClass, { taper: number; specific: number; build: n
 /** A C race is run through: it takes one quality session's place in its week but no taper and no phases. */
 export function isGoalRace(race: WeekProposalHistory['nextRace'] | undefined): boolean {
   return Boolean(race) && (race!.priority ?? '').trim().toUpperCase() !== 'C';
+}
+
+/**
+ * A race the coach marked A or B is this week's goal race, even when the season's next goal is a later A race.
+ * A race already run, or one without a priority, changes nothing.
+ */
+export function withWeekRace(
+  history: WeekProposalHistory | undefined,
+  blockedDates: WeekAutofillAthleteContext['blockedDates'] | undefined,
+  weekStart: string,
+  today: string,
+): WeekProposalHistory | undefined {
+  if (!history || (isGoalRace(history.nextRace) && history.nextRace!.weeksOut <= 0)) return history;
+  const from = today > weekStart ? today : weekStart;
+  const race = (blockedDates ?? [])
+    .filter((item) => item.reason === 'race' && ['A', 'B'].includes((item.racePriority ?? '').trim().toUpperCase()))
+    .filter((item) => sameDate(item.date) >= from && sameDate(item.date) <= addDays(weekStart, 6))
+    .sort((a, b) => sameDate(a.date).localeCompare(sameDate(b.date)))[0];
+  if (!race) return history;
+  return {
+    ...history,
+    nextRace: { date: sameDate(race.date), title: race.title, distanceKm: race.distanceKm, priority: race.racePriority, weeksOut: 0 },
+  };
 }
 
 export function proposalPhase(history: WeekProposalHistory | undefined): ProposalPhase {
@@ -613,12 +638,6 @@ export function runwalkPick(input: { templates: readonly ProposalTemplate[]; rec
   return { template: ladder[next], why: next > at ? t('Run/walk ladder: one step up') : t('Run/walk ladder: the top step') };
 }
 
-function predictedLongDate(free: readonly string[], athlete: WeekAutofillAthleteContext): string | null {
-  const preferred = athlete.longRunDay === 5 ? 5 : 6;
-  const other = preferred === 6 ? 5 : 6;
-  return free.find((date) => dayIndex(date) === preferred) ?? free.find((date) => dayIndex(date) === other) ?? null;
-}
-
 function reasonText(input: { phase: ProposalPhase; history: WeekProposalHistory | undefined; volumeKm: number; averageKm: number | null; deload: boolean }): string {
   const race = input.history?.nextRace;
   const parts: string[] = [];
@@ -748,7 +767,7 @@ const sameDate = (value: string) => (value || '').slice(0, 10);
 export function computeWeekProposal(input: ProposalInput): AutofillResult {
   const { athlete, assignments, weekStart, today } = input;
   const mode = input.mode ?? 'normal';
-  const history = readableHistory(athlete.history, input.templates);
+  const history = withWeekRace(readableHistory(athlete.history, input.templates), athlete.blockedDates, weekStart, today);
   const phase = proposalPhase(history);
   const volume = proposalVolume({ history, targetKm: athlete.targetKm != null && athlete.targetKm > 0 ? athlete.targetKm : null, phase, mode });
   const review: string[] = [];
@@ -792,8 +811,14 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   const skip = new Set(input.locks?.skipDates ?? []);
   const free = eligibleDates({ athlete, assignments, weekStart, today, ignore: new Set(input.removableIds ? Array.from(input.removableIds) : []) })
     .filter((date) => !rejected.has(date) && !skip.has(date) && !(input.locks?.runs ?? []).some((run) => run.date === date));
-  const longDate = live.some((item) => (item.workoutType ?? '').toLowerCase() === 'long') ? null : predictedLongDate(free, athlete);
-  const raceDates = (athlete.blockedDates ?? []).filter((item) => item.reason === 'race').map((item) => sameDate(item.date));
+  const liveLong = live.some((item) => (item.workoutType ?? '').toLowerCase() === 'long');
+  const hasLong = liveLong || (input.locks?.runs ?? []).some((run) => run.kind === 'long');
+  // The race is the key session of its week: no long run, and none on a day too close to any race.
+  const noLong = phase === 'race';
+  const longDate = liveLong || noLong ? null : pickLongDate(free, athlete);
+  if (!hasLong && noLong) notes.push(t('No long run this week: the race is the key session'));
+  else if (!hasLong && !longDate && !noLong && free.some((date) => [5, 6].includes(dayIndex(date)))) notes.push(t('No long run this week: a race is too close'));
+  const raceDates = Array.from(raceDatesOf(athlete));
   const lighter = volume.deload || phase === 'taper' || mode === 'light' || review.length > 0;
   // The real reason the week is lighter, never just "a lighter week".
   const lighterCause = pain?.counts ? painText(pain.report)
@@ -893,6 +918,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     assignments: [...assignments, ...asAssignments],
     longKm,
     runCaps,
+    noLong,
   });
   // The long run is a key session: always a Library (or catalog) workout with its tag, code and paces, never one
   // of the easy runs. Most weeks it finishes faster (progression): not in a lighter week, the taper or the race
@@ -931,7 +957,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     status: suggestions.length > 0 ? 'ok' : result.status,
     suggestions,
     suggestedKm: result.suggestedKm + pickedKm,
-    proposal: info(result.suggestions.find((item) => item.kind === 'long')?.km ?? longKm, picks.length + coachQuality.length),
+    proposal: info(result.suggestions.find((item) => item.kind === 'long')?.km ?? (hasLong ? longKm : undefined), picks.length + coachQuality.length),
   };
 }
 

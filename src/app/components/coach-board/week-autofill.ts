@@ -21,6 +21,10 @@ export const DOUBLES_MIN_TARGET_KM = 100;
 export const QUALITY_WARN_SHARE = 0.3;
 export const TARGET_JUMP_WARN_RATIO = 1.1;
 export const AFTER_HARD_WEIGHT = 0.7;
+/** The easy run on the day before or after a race is short. */
+export const NEXT_TO_RACE_WEIGHT = 0.5;
+/** No long run this many days before a race. */
+export const LONG_CLEAR_DAYS = 3;
 export const BALANCE_TOLERANCE_KM = 1;
 
 export type AutofillKind = 'easy' | 'long' | 'quality';
@@ -285,7 +289,31 @@ export type AutofillInput = {
    * (never piled onto the free days).
    */
   runCaps?: { easyKm: number; longKm: number };
+  /** Week proposal: the race is the week's key session, so no long run is suggested. */
+  noLong?: boolean;
 };
+
+/** Every race the week's runs must keep clear of: this week's, and the ones just after it. */
+export function raceDatesOf(athlete: WeekAutofillAthleteContext): Set<string> {
+  const dates = (athlete.blockedDates ?? []).filter((item) => item.reason === 'race').map((item) => dateOf(item.date));
+  const next = athlete.history?.nextRace?.date;
+  return new Set([...dates, ...(athlete.history?.raceDatesAhead ?? []).map(dateOf), ...(next ? [dateOf(next)] : [])]);
+}
+
+/** A long run stays out of the days before a race and the day after it. */
+export function longRunAllowed(date: string, races: ReadonlySet<string>): boolean {
+  if (races.has(addDays(date, -1))) return false;
+  return !Array.from({ length: LONG_CLEAR_DAYS }, (_, index) => addDays(date, index + 1)).some((day) => races.has(day));
+}
+
+/** The long run's day: the athlete's own, else the other weekend day; none when a race is too close to both. */
+export function pickLongDate(free: readonly string[], athlete: WeekAutofillAthleteContext): string | null {
+  const races = raceDatesOf(athlete);
+  const allowed = free.filter((date) => longRunAllowed(date, races));
+  const preferred = athlete.longRunDay === 5 ? 5 : 6;
+  const other = preferred === 6 ? 5 : 6;
+  return allowed.find((date) => dayIndex(date) === preferred) ?? allowed.find((date) => dayIndex(date) === other) ?? null;
+}
 
 /** Free days of the week for new runs (R2): not past, not rest, not blocked, nothing live planned. */
 export function eligibleDates(input: Pick<AutofillInput, 'athlete' | 'assignments' | 'weekStart' | 'today'> & { ignore?: ReadonlySet<string> }): string[] {
@@ -400,7 +428,7 @@ export function computeWeekAutofill(input: AutofillInput): AutofillResult {
         ...kept.filter(isLongAssignment).map((item) => dateOf(item.scheduledDate)),
         ...locked.filter((run) => run.kind === 'long').map((run) => run.date),
       ]),
-      longPresent: kept.some(isLongAssignment) || locked.some((run) => run.kind === 'long'),
+      longPresent: input.noLong || kept.some(isLongAssignment) || locked.some((run) => run.kind === 'long'),
       longKm: input.longKm,
       runCaps: input.runCaps,
       today,
@@ -522,9 +550,7 @@ function generate(input: GenerateInput): AutofillSuggestion[] {
   let longKm = 0;
   const longCap = Math.min(longRunCapKm(athlete.easyTarget.easySlowPaceSeconds), input.runCaps?.longKm ?? Infinity);
   if (!input.longPresent) {
-    const preferred = athlete.longRunDay === 5 ? 5 : 6;
-    const other = preferred === 6 ? 5 : 6;
-    longDate = days.find((date) => dayIndex(date) === preferred) ?? days.find((date) => dayIndex(date) === other) ?? null;
+    longDate = pickLongDate(days, athlete);
     if (longDate) {
       const wanted = Math.max(MIN_RUN_KM, Math.min(longCap, Math.round(input.longKm ?? LONG_RUN_SHARE * targetKm)));
       longKm = Math.min(wanted, remaining);
@@ -548,7 +574,10 @@ function generate(input: GenerateInput): AutofillSuggestion[] {
   // The days a long run (existing or suggested) makes lighter.
   const hardDates = new Set<string>([...qualityDates, ...input.longDates]);
   if (longDate) hardDates.add(longDate);
-  const weightOf = (date: string) => (hardDates.has(addDays(date, -1)) ? AFTER_HARD_WEIGHT : 1);
+  const races = raceDatesOf(athlete);
+  const weightOf = (date: string) => (races.has(addDays(date, 1)) || races.has(addDays(date, -1))
+    ? NEXT_TO_RACE_WEIGHT
+    : hardDates.has(addDays(date, -1)) ? AFTER_HARD_WEIGHT : 1);
   const canDouble = (date: string) => doubles && !qualityDates.has(addDays(date, 1));
 
   const placed = new Map<string, number>(); // date -> km
