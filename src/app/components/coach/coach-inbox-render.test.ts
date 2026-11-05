@@ -47,7 +47,7 @@ test('the morning inbox renders one card per athlete in severity tiers, with its
 
     const html = render({ needsAttention, canMarkHandled: true, back, now: thursday });
     assert.match(html, />Needs you now</);
-    assert.match(html, /g-cm-swipe-hint[^>]*>Swipe a row to mark it handled</);
+    assert.doesNotMatch(html, /g-cm-swipe-hint/);
     // Two athletes, two rows; the severity is a dot on the avatar.
     assert.match(html, /id="hub-attention"[^>]*>Needs you now<\/h2><span class="g-small g-muted g-num" dir="ltr">2</);
     assert.match(html, /<span class="g-cm-sev" data-severity="urgent">/);

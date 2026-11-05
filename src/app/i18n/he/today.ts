@@ -34,7 +34,9 @@ export const todayHe: Dictionary = {
   // Today re-spec (2026-11-03): one look for today, what needs you and the week.
   "ran as planned": "ביצעו",
   "Needs you now": "דורש אותך",
-  "Swipe a row to mark it handled": "החלקה על שורה מסמנת כטופל",
+  "Handled · {count}": "טופל · {count}",
+  "Closes only on review": "נסגר רק בבדיקה",
+  "Closes only on approval": "נסגר רק באישור",
   "Create": "יצירה",
   "Build a workout in the Library": "בניית אימון בספרייה",
   "For an athlete or a group": "לספורטאי או לקבוצה",

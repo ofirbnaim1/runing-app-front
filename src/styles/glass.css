@@ -3429,9 +3429,17 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-cm-tier[data-tier="important"] .g-cm-tier-dot { background: var(--g-partial); }
 .g-cm-tier[data-tier="info"] .g-cm-tier-dot { background: var(--g-planned); }
 /* "Needs you" rows: one look for every tier - plain lines with a hairline between them; the severity is a dot on the avatar. */
-.g-cm-card { position: relative; display: flex; min-width: 0; flex-direction: column; gap: 6px; padding: 10px 2px; background: none; touch-action: pan-y; transition: transform 0.2s ease, opacity 0.2s ease; }
+.g-cm-card { position: relative; display: flex; min-width: 0; flex-direction: column; gap: 6px; padding: 10px 2px; background: none; touch-action: pan-y; overflow-x: clip; }
 .g-cm-rows > li + li { border-top: 1px solid var(--g-hair); }
-.g-cm-card[data-swiping="true"] { transition: none; }
+.g-cm-slide { display: flex; min-width: 0; flex-direction: column; gap: 6px; transition: transform 0.2s ease; }
+.g-cm-card[data-swiping="true"] .g-cm-slide, .g-cm-card[data-swiping="true"] .g-cm-swipe-reveal { transition: none; }
+/* What a left swipe does, uncovered on the right edge as the row moves away. */
+.g-cm-swipe-reveal { position: absolute; inset-block: 2px; right: 0; display: flex; align-items: center; gap: 8px; overflow: hidden; border-radius: 12px; white-space: nowrap; font-size: 14px; font-weight: 600; transition: width 0.2s ease, background-color 0.12s ease, color 0.12s ease; }
+.g-cm-swipe-reveal svg { flex: none; width: 20px; height: 20px; margin-inline-start: 14px; transition: transform 0.12s ease; }
+.g-cm-swipe-reveal[data-tone="handled"] { background: color-mix(in srgb, var(--g-good) 16%, transparent); color: var(--g-good); }
+.g-cm-swipe-reveal[data-tone="handled"][data-armed="true"] { background: color-mix(in srgb, var(--g-good) 38%, transparent); color: var(--g-text); }
+.g-cm-swipe-reveal[data-armed="true"] svg { transform: scale(1.2); }
+.g-cm-swipe-reveal[data-tone="locked"] { background: color-mix(in srgb, var(--g-text) 7%, transparent); color: var(--g-text-2, var(--g-muted)); font-weight: 500; }
 .g-cm-card:focus-within { border-radius: 10px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--g-accent) 45%, transparent); }
 .g-cm-sev { position: relative; display: inline-grid; flex-shrink: 0; }
 .g-cm-sev::after { content: ""; position: absolute; inset-block-end: -1px; inset-inline-end: -1px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--g-bg, #14121a); background: var(--sev, transparent); }
@@ -3439,16 +3447,6 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-cm-sev[data-severity="important"] { --sev: var(--g-partial); }
 .g-cm-sev[data-severity="info"] { --sev: var(--g-planned); }
 .g-cm-reason.g-badge { padding: 0; border: 0; background: none; }
-/* "Handled": a swipe on a touch screen, a check that shows on hover or focus with a mouse. */
-.g-cm-swipe-hint { display: none; }
-@media (hover: none) {
-  .g-cm-card [data-today-handle] { display: none; }
-  .g-cm-swipe-hint { display: inline; }
-}
-@media (hover: hover) {
-  .g-cm-card [data-today-handle] { opacity: 0; transition: opacity 0.15s ease; }
-  .g-cm-card:hover [data-today-handle], .g-cm-card:focus-within [data-today-handle] { opacity: 1; }
-}
 /* The week proposal and race goals open the list as rows of the same card. */
 .g-cm-lead:empty { display: none; }
 .g-cm-lead-row, .g-cm-lead-block { padding: 10px 2px; border-bottom: 1px solid var(--g-hair); text-decoration: none; }
@@ -3476,7 +3474,7 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 @keyframes g-cm-pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .g-cm-clear-mark { animation: none; }
-  .g-cm-card, button.g-cm-tile { transition: none; }
+  .g-cm-slide, .g-cm-swipe-reveal, .g-cm-swipe-reveal svg, button.g-cm-tile { transition: none; }
 }
 @media (max-width: 380px) {
   .g-cm-tile { padding: 10px; }
