@@ -49,9 +49,11 @@ test('the coach approves the second race and the first stays waiting', async ({ 
 
   await expect(page).toHaveURL(/\/planning/);
   await expect(second).toHaveCount(0);
-  // One race left: it is the card's own line and button, still waiting.
+  // The first race is still waiting, and still opens by itself.
   const card = page.locator('[data-today-row]').filter({ hasText: FIRST });
   await expect(card).toBeVisible();
-  await card.locator('[data-today-action]').click();
+  // A more urgent reason keeps the race in its row; alone, it uses the card's button.
+  const row = page.locator('[data-race-row]').filter({ hasText: FIRST });
+  await ((await row.count()) ? row.getByRole('button') : card.locator('button[data-today-action]')).click();
   await expect(page.getByTestId('calendar-event-name').locator('input')).toHaveValue(FIRST);
 });
