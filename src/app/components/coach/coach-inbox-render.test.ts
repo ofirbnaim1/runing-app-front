@@ -61,10 +61,11 @@ test('the morning inbox renders one card per athlete in severity tiers, with its
     assert.ok(urgent > -1 && urgent < pain && pain < missed && missed < important && important < noPlan, 'tier and card order');
     assert.match(html, /data-severity="urgent" data-kind="attention" data-reason="pain_reported"/);
     assert.match(html, /Left knee sore after the tempo/);
-    // The second reason of Dana's card is a muted badge, without its own action.
-    assert.doesNotMatch(html, /Tempo 6 km/);
+    // The second reason of Dana's card keeps its detail and its own action.
+    assert.match(html, /data-today-more="missed_workouts"/);
+    assert.match(html, /Tempo 6 km/);
     assert.match(html, /Check in about the pain/);
-    assert.doesNotMatch(html, /Check in about the missed runs/);
+    assert.match(html, /Check in about the missed runs/);
     // One short action per card; the long wording stays in the title.
     assert.match(html, /href="\/planning\/assignments\?athleteId=a-ben"[^>]*>Schedule<\/a>/);
     assert.match(html, /title="Schedule workouts"/);
