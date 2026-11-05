@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { athlete, authFile } from './qa-env';
+import { athlete, authFile, RUN_WITH_PLAN } from './qa-env';
 
 // Back = one step (2026-11-01 owner bug): the athlete's peek was hard to close on the phone (only the handle), and
 // every sheet or page opened from it (חיזוי, סטטוס, שיבוץ, the athlete page) came back to the bare list instead of
@@ -54,6 +54,29 @@ test('phone: the peek closes with its ✕ and every sheet or page opened from it
   await expect(page).toHaveURL(/\/planning\/athlete-view\?/);
   await page.goBack();
   await expectPeekBack(page);
+});
+
+// Back landed on the club's first athlete (2026-11-05 owner bug, יניב קריספל): a workout opened from the conversations,
+// the roster or a push had no athlete to return to, and the athlete page opened the first of the club when it had none.
+test('a run opened from a push goes back to its own athlete, not to the first of the club', async ({ page }) => {
+  await page.goto(`/workout/${RUN_WITH_PLAN}?athleteEmail=${encodeURIComponent(noa.email)}`);
+  await expect(page.getByTestId('coach-athlete-identity')).toContainText(noa.name, { timeout: 20_000 });
+  await page.getByRole('button', { name: /^חזרה/ }).filter({ visible: true }).first().click();
+  await expect(page).toHaveURL(new RegExp(`/planning/athlete-view\\?athleteId=${noa.athleteId}`), { timeout: 15_000 });
+});
+
+test('the athlete page with no athlete in the link opens the roster, never a chosen athlete', async ({ page }) => {
+  await page.goto('/planning/athlete-view');
+  await expect(page).toHaveURL(/\/planning\/athletes(\?|$)/, { timeout: 15_000 });
+});
+
+test('a failed load keeps the athlete in the link instead of moving to the first of the club', async ({ page }) => {
+  await page.route(/\/api\/coach\/athletes\?/, (route) => route.abort());
+  await page.goto(`/planning/athlete-view?athleteId=${encodeURIComponent(noa.athleteId)}`);
+  await expect(page.getByRole('alert').first()).toBeVisible({ timeout: 20_000 });
+  await page.unroute(/\/api\/coach\/athletes\?/);
+  await page.waitForTimeout(1_500);
+  await expect(page).toHaveURL(new RegExp(`athleteId=${noa.athleteId}`));
 });
 
 test('the athlete page: "שיבוץ אימון" opens the flow, and "חזרה" returns to the same athlete page', async ({ page }) => {

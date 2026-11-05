@@ -12,7 +12,7 @@ import { toApiError } from '../api/client';
 import { readExecutionStatus } from '../api/execution-status';
 import { GlassAvatar, GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, ReviewedMark, StatusBadge, ToneBadge } from '../components/glass';
 import { WorkoutReviewLayout } from '../components/workouts/review/WorkoutReviewLayout';
-import { COACH_TODAY_ORIGIN } from '../navigation/backNavigation';
+import { COACH_CONVERSATIONS_ORIGIN, COACH_ROSTER_ORIGIN, COACH_TODAY_ORIGIN, coachWorkoutBackFallback } from '../navigation/backNavigation';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { ShareRunButton } from '../components/share/ShareComposer';
 import { ScreenCardsHeading } from '../components/share/ShareScreenCards';
@@ -101,7 +101,6 @@ export function WorkoutDetails() {
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
   // Only the athlete who ran gives feedback (athletes only ever load their own runs); coaches read it.
   const canGiveFeedback = canEditFeedback(authContext?.role);
-  const backFallback = isAthlete ? { to: '/workouts', label: t('Workouts') } : { to: '/planning/athlete-view', label: t('Athlete') };
   const [workout, setWorkout] = useState<WorkoutDetailsDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -185,7 +184,8 @@ export function WorkoutDetails() {
     if (routeState?.focusFeedback || location.hash === `#${FEEDBACK_CARD_ID}`) document.getElementById(FEEDBACK_CARD_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [location.hash, routeState?.focusFeedback, workout?.activityId]);
 
-  const backNavigation = <PageBackNavigation fallback={backFallback} allowedOrigins={[COACH_TODAY_ORIGIN, { to: '/', label: t('Home') }, { to: '/workouts', label: t('Workouts') }, { to: '/planning/athlete-view', label: t('Athlete') }, { to: '/planning/assignments', label: t('Calendar') }]} className="self-start" />;
+  const backFallback = isAthlete ? { to: '/workouts', label: t('Workouts') } : coachWorkoutBackFallback(coachAthlete?.athleteId);
+  const backNavigation = <PageBackNavigation fallback={backFallback} allowedOrigins={[COACH_TODAY_ORIGIN, COACH_ROSTER_ORIGIN, COACH_CONVERSATIONS_ORIGIN, { to: '/', label: t('Home') }, { to: '/workouts', label: t('Workouts') }, { to: '/planning/athlete-view', label: t('Athlete') }, { to: '/planning/assignments', label: t('Calendar') }]} className="self-start" />;
 
   if (!athleteEmail) return <div className="app-screen flex flex-col gap-4 px-4 pt-safe lg:px-0 lg:pt-0">{backNavigation}<GlassEmptyState title={t('Missing athlete context.')} className="mx-auto w-full max-w-md" /></div>;
   if (loading) return <GlassLoadingState label={t('Loading workout...')} />;

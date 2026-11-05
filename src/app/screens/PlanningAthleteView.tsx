@@ -289,10 +289,14 @@ function buildOverviewRows(
   return rows.sort((left, right) => compareDatesDescending(left.date, right.date));
 }
 
-/** The old group overview (?view=group) is gone: groups live in the Athletes screen. */
+/**
+ * The old group overview (?view=group) is gone: groups live in the Athletes screen. Without an athlete in the link the
+ * coach chooses one in the roster: the page never picks one itself (it used to open the first athlete of the club).
+ */
 export function PlanningAthleteView() {
   const [searchParams] = useSearchParams();
   if (searchParams.get('view') === 'group') return <Navigate to="/planning/athletes?tab=groups" replace />;
+  if (!readAthleteViewParams(searchParams.toString()).athleteId) return <Navigate to="/planning/athletes" replace />;
   return <AthleteViewScreen />;
 }
 
@@ -318,7 +322,7 @@ function AthleteViewScreen() {
   ));
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
-  const [selectedAthleteId, setSelectedAthleteId] = useState(initialView.athleteId);
+  const selectedAthleteId = initialView.athleteId;
   const [searchQuery, setSearchQuery] = useState('');
   // Every run the athlete did, planned or not: an unplanned run hidden by a "coach workouts" default was
   // reported missing (Chen, 2026-10-31).
@@ -422,21 +426,19 @@ function AthleteViewScreen() {
       setAthletes(athleteResponse.items);
       setGroups(groupResponse.items);
 
-      if (!selectedAthleteId && athleteResponse.items.length > 0) {
-        setSelectedAthleteId(athleteResponse.items[0].athleteId);
-      } else if (selectedAthleteId && !athleteResponse.items.some((athlete) => athlete.athleteId === selectedAthleteId)) {
-        setSelectedAthleteId('');
+      if (!athleteResponse.items.some((athlete) => athlete.athleteId === selectedAthleteId)) {
+        navigate('/planning/athletes', { replace: true });
       }
 
     } catch (err) {
+      // The link keeps its athlete: a failed load shows the error, it does not move the coach to someone else.
       setError(toApiError(err).message);
       setAthletes([]);
       setGroups([]);
-      setSelectedAthleteId('');
     } finally {
       setLoadingTargets(false);
     }
-  }, [clubId, selectedAthleteId]);
+  }, [clubId, selectedAthleteId, navigate]);
 
   const loadWorkouts = useCallback(async () => {
     if (!selectedAthlete) {
@@ -982,7 +984,7 @@ function AthleteViewScreen() {
       {loadingTargets && !selectedAthlete ? (
         <GlassLoadingState />
       ) : !selectedAthlete ? (
-        athletes.length === 0 ? (
+        error ? null : athletes.length === 0 ? (
           <GlassEmptyState
             title={t('No athletes found for this club.')}
             action={<Link to="/planning/athletes" className="g-link g-small">{t('Go to Athletes')}</Link>}

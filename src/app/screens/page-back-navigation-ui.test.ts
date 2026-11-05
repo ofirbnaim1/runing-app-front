@@ -35,6 +35,21 @@ test('coach detail origins retain the selected athlete and overview restores it'
   assert.match(details, /to: '\/planning\/athlete-view', label: t\('Athlete'\)/);
 });
 
+test('the athlete page never picks an athlete itself, and coach workouts never fall back to it without one', () => {
+  const athleteView = read('src/app/screens/PlanningAthleteView.tsx');
+  const details = read('src/app/screens/WorkoutDetails.tsx');
+  const scheduled = read('src/app/screens/ScheduledWorkoutDetails.tsx');
+
+  assert.doesNotMatch(athleteView, /items\[0\]\.athleteId/);
+  assert.doesNotMatch(athleteView, /setSelectedAthleteId/);
+  assert.match(athleteView, /athleteId\) return <Navigate to="\/planning\/athletes" replace \/>/);
+  for (const screen of [details, scheduled]) {
+    assert.match(screen, /coachWorkoutBackFallback\(/);
+    assert.match(screen, /COACH_ROSTER_ORIGIN/);
+    assert.match(screen, /COACH_CONVERSATIONS_ORIGIN/);
+  }
+});
+
 test('planning hub origin is retained for the coach athlete overview', () => {
   const dashboard = read('src/app/screens/PlanningDashboard.tsx');
   const athleteView = read('src/app/screens/PlanningAthleteView.tsx');
