@@ -80,6 +80,10 @@ test('the card offers the type chips and "open all" only when there is something
     ];
     const html = renderToStaticMarkup(createElement(SegmentsTable, { blocks }));
     assert.match(html, /data-testid="review-segments-type-filter"/);
+    // The row stays put under a finger: chips wrap, nothing scrolls.
+    const chipRow = html.match(/<div class="([^"]*)" role="group"[^>]*review-segments-type-filter/)?.[1] ?? '';
+    assert.match(chipRow, /flex-wrap/);
+    assert.doesNotMatch(chipRow, /overflow/);
     assert.equal((html.match(/class="g-ladder-chip shrink-0"/g) ?? []).length, 4);
     assert.match(html, /aria-pressed="true"/);
     assert.match(html, /data-testid="review-segments-open-all"/);

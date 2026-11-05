@@ -47,7 +47,7 @@ test('the morning inbox renders one card per athlete in severity tiers, with its
 
     const html = render({ needsAttention, canMarkHandled: true, back, now: thursday });
     assert.match(html, />Needs you now</);
-    assert.match(html, /g-cm-swipe-hint[^>]*>Swipe a row to mark it handled</);
+    assert.doesNotMatch(html, /g-cm-swipe-hint/);
     // Two athletes, two rows; the severity is a dot on the avatar.
     assert.match(html, /id="hub-attention"[^>]*>Needs you now<\/h2><span class="g-small g-muted g-num" dir="ltr">2</);
     assert.match(html, /<span class="g-cm-sev" data-severity="urgent">/);
@@ -61,10 +61,11 @@ test('the morning inbox renders one card per athlete in severity tiers, with its
     assert.ok(urgent > -1 && urgent < pain && pain < missed && missed < important && important < noPlan, 'tier and card order');
     assert.match(html, /data-severity="urgent" data-kind="attention" data-reason="pain_reported"/);
     assert.match(html, /Left knee sore after the tempo/);
-    // The second reason of Dana's card is a muted badge, without its own action.
-    assert.doesNotMatch(html, /Tempo 6 km/);
+    // The second reason of Dana's card keeps its detail and its own action.
+    assert.match(html, /data-today-more="missed_workouts"/);
+    assert.match(html, /Tempo 6 km/);
     assert.match(html, /Check in about the pain/);
-    assert.doesNotMatch(html, /Check in about the missed runs/);
+    assert.match(html, /Check in about the missed runs/);
     // One short action per card; the long wording stays in the title.
     assert.match(html, /href="\/planning\/assignments\?athleteId=a-ben"[^>]*>Schedule<\/a>/);
     assert.match(html, /title="Schedule workouts"/);
@@ -270,6 +271,52 @@ test('today grid, the group week, the 7-day strip and the quick actions render t
     // Today card: one big "1/2 ran as planned" and a bar of done / missed / still to come.
     assert.match(grid, /<span class="g-cm-big g-num" dir="ltr">1\/2<\/span><span class="g-small g-sub">ran as planned/);
     assert.match(grid, /class="g-cm-stack"[^>]*role="img"/);
+  } finally {
+    await server.close();
+  }
+});
+
+test('each race waiting for approval has its own row and approval; a single race stays one line', async () => {
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', ssr: { noExternal: ['react-router'] } });
+  try {
+    const ui = await server.ssrLoadModule('/src/app/components/coach/CoachTodayInbox.tsx');
+    const { MemoryRouter } = await server.ssrLoadModule('react-router');
+    const render = (props: Record<string, unknown>) =>
+      renderToStaticMarkup(createElement(MemoryRouter, null, createElement(ui.CoachTodayInbox as never, props as never)));
+    const race = (id: string, date: string) => ({ eventId: id, title: `Race ${id}`, date, distanceKm: 21.1, goalTime: '1:45:00' });
+    const withRaces = (races: ReturnType<typeof race>[]) => [{
+      athleteId: 'a-noa',
+      displayName: 'Noa Bar',
+      reasons: ['race_to_approve'],
+      attentionItems: [{ reason: 'race_to_approve', occurredAt: null, detail: 'old line', handled: false, races }],
+    }];
+    const now = new Date(2026, 10, 5, 8, 0);
+
+    const four = render({ needsAttention: withRaces([race('r1', '2026-12-04'), race('r2', '2027-01-08'), race('r3', '2027-02-12'), race('r4', '2027-03-19')]), canMarkHandled: true, back, now });
+    assert.equal(four.match(/data-race-row=/g)?.length, 3);
+    assert.match(four, /4 races to approve/);
+    assert.match(four, /1 more race/);
+    assert.ok(four.indexOf('Race r1') < four.indexOf('Race r2'));
+
+    const one = render({ needsAttention: withRaces([race('r1', '2026-12-04')]), canMarkHandled: true, back, now });
+    assert.doesNotMatch(one, /data-race-rows/);
+    assert.match(one, /Race r1/);
+
+    // Behind a more urgent reason the races keep their rows, and no link opens only the soonest one.
+    const [noa] = withRaces([race('r1', '2026-12-04'), race('r2', '2027-01-08')]);
+    const behindPain = render({
+      needsAttention: [{
+        ...noa,
+        reasons: ['pain_reported', 'race_to_approve'],
+        attentionItems: [{ reason: 'pain_reported', occurredAt: null, detail: 'Sore knee', handled: false, races: [] }, ...noa.attentionItems],
+      }],
+      canMarkHandled: true,
+      back,
+      now,
+    });
+    assert.match(behindPain, /data-today-more="race_to_approve"/);
+    assert.equal(behindPain.match(/data-race-row=/g)?.length, 2);
+    assert.doesNotMatch(behindPain, /<a [^>]*>To approve<\/a>/);
   } finally {
     await server.close();
   }

@@ -8,8 +8,19 @@ export type BackNavigationState = {
 };
 
 // The coach Today screen (/planning, day tab = ?tab=day). Detail screens a coach opens from it must list it
-// as an allowed origin, or Back falls to their fallback (the remembered athlete's page) instead.
+// as an allowed origin, or Back falls to their fallback instead.
 export const COACH_TODAY_ORIGIN: BackNavigationTarget = { to: '/planning', label: 'Today' };
+export const COACH_ROSTER_ORIGIN: BackNavigationTarget = { to: '/planning/athletes', label: 'Athletes' };
+export const COACH_CONVERSATIONS_ORIGIN: BackNavigationTarget = { to: '/planning/conversations', label: 'Conversations' };
+
+/**
+ * Back from a workout a coach reached with no known origin (a push, a shared link): the page of the athlete it belongs
+ * to, or the roster until that athlete is known. Never the bare athlete page: it has no athlete to show.
+ */
+export function coachWorkoutBackFallback(athleteId: string | null | undefined): BackNavigationTarget {
+  const id = athleteId?.trim() || '';
+  return id ? { to: `/planning/athlete-view?athleteId=${encodeURIComponent(id)}`, label: 'Athlete' } : COACH_ROSTER_ORIGIN;
+}
 
 const APP_ORIGIN = 'https://runcompare.local';
 
@@ -38,6 +49,15 @@ function readBackNavigation(state: unknown): BackNavigationTarget | null {
   }
 
   return candidate;
+}
+
+/**
+ * The workout that sent the coach to its athlete, as an allowed origin of the athlete page. Workout routes carry an id,
+ * so a fixed origin list cannot name them: only a real workout route passes, whichever workout it is.
+ */
+export function workoutBackOrigin(state: unknown): BackNavigationTarget[] {
+  const to = readBackNavigation(state)?.to ?? '';
+  return /^[/](workout|workouts[/]scheduled)[/][^/]+$/.test(routePath(to) ?? '') ? [{ to, label: 'Workout' }] : [];
 }
 
 export function withBackNavigation<T extends Record<string, unknown>>(

@@ -841,6 +841,17 @@ export interface CoachAttentionItem {
   note?: string | null;
   /** race_soon: the race's day (yyyy-MM-dd), so the link opens its race-day plan on the board. */
   date?: string | null;
+  /** race_to_approve: every race waiting for the coach, soonest first. Absent on older backends. */
+  races?: ReadonlyArray<CoachAttentionRace> | null;
+}
+
+export interface CoachAttentionRace {
+  eventId: string;
+  title: string;
+  /** The race's day (yyyy-MM-dd). */
+  date: string;
+  distanceKm?: number | null;
+  goalTime?: string | null;
 }
 
 export interface CoachAttentionWorkout {
@@ -1356,6 +1367,8 @@ export interface WeekProposalHistory {
   nextRace: { date: string; title?: string | null; distanceKm?: number | null; priority?: string | null; weeksOut: number } | null;
   /** Latest confirmed race of the 14 days before the week start. */
   lastRaceDate?: string | null;
+  /** Confirmed races of the 3 days just after the week: no long run on its last days (missing on an older server). */
+  raceDatesAhead?: string[];
 }
 
 export interface WeekAutofillContextResponse {

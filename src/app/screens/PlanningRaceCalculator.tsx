@@ -135,7 +135,7 @@ export function PlanningRaceCalculator() {
   return (
     <div className="g-page-stack flex min-w-0 flex-col px-4 pb-24 pt-safe lg:px-0 lg:pb-0 lg:pt-0">
       <PageHeader
-        leading={<PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} />}
+        leading={<PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} allowedOrigins={[{ to: '/planning/athlete-view', label: t('Athlete') }, { to: '/me', label: t('You') }]} />}
         title={t('Race calculator')}
         subtitle={t('Free race calculator: a goal time and a split plan in blocks of 5 km, for anyone.')}
       />

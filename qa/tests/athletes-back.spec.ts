@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { athlete, authFile } from './qa-env';
+import { athlete, authFile, RUN_WITH_PLAN } from './qa-env';
 
 // Back = one step (2026-11-01 owner bug): the athlete's peek was hard to close on the phone (only the handle), and
 // every sheet or page opened from it (חיזוי, סטטוס, שיבוץ, the athlete page) came back to the bare list instead of
@@ -54,6 +54,112 @@ test('phone: the peek closes with its ✕ and every sheet or page opened from it
   await expect(page).toHaveURL(/\/planning\/athlete-view\?/);
   await page.goBack();
   await expectPeekBack(page);
+});
+
+// Back landed on the club's first athlete (2026-11-05 owner bug, יניב קריספל): a workout opened from the conversations,
+// the roster or a push had no athlete to return to, and the athlete page opened the first of the club when it had none.
+test('a run opened from a push goes back to its own athlete, not to the first of the club', async ({ page }) => {
+  await page.goto(`/workout/${RUN_WITH_PLAN}?athleteEmail=${encodeURIComponent(noa.email)}`);
+  await expect(page.getByTestId('coach-athlete-identity')).toContainText(noa.name, { timeout: 20_000 });
+  await page.getByRole('button', { name: /^חזרה/ }).filter({ visible: true }).first().click();
+  await expect(page).toHaveURL(new RegExp(`/planning/athlete-view\\?athleteId=${noa.athleteId}`), { timeout: 15_000 });
+});
+
+test('the athlete page with no athlete in the link opens the roster, never a chosen athlete', async ({ page }) => {
+  await page.goto('/planning/athlete-view');
+  await expect(page).toHaveURL(/\/planning\/athletes(\?|$)/, { timeout: 15_000 });
+});
+
+test('a failed load keeps the athlete in the link instead of moving to the first of the club', async ({ page }) => {
+  await page.route(/\/api\/coach\/athletes\?/, (route) => route.abort());
+  await page.goto(`/planning/athlete-view?athleteId=${encodeURIComponent(noa.athleteId)}`);
+  await expect(page.getByRole('alert').first()).toBeVisible({ timeout: 20_000 });
+  await page.unroute(/\/api\/coach\/athletes\?/);
+  await page.waitForTimeout(1_500);
+  await expect(page).toHaveURL(new RegExp(`athleteId=${noa.athleteId}`));
+});
+
+// Back = one step, three more ways in (2026-11-05): the conversation list is mocked so the thread is there whatever
+// ran before; the run behind it is the real seeded one. Only opens screens: nothing is saved.
+const back = (page: Page) => page.getByRole('button', { name: /^חזרה/ }).filter({ visible: true }).first().click();
+const pathOf = (page: Page) => () => new URL(page.url()).pathname;
+const threadsBody = JSON.stringify({
+  items: [{
+    threadKey: `activity:${RUN_WITH_PLAN}`, kind: 'activity', workoutId: RUN_WITH_PLAN, athleteId: noa.athleteId, athleteEmail: noa.email,
+    athleteName: noa.name, workoutTitle: 'INT', workoutDate: '2026-11-01', activityId: RUN_WITH_PLAN,
+    lastMessage: { preview: 'שלום', authorRole: 'athlete', authorName: noa.name, createdAt: '2026-11-01T08:00:00Z' },
+    lastActivityAt: '2026-11-01T08:00:00Z', commentCount: 1, unreadCount: 0,
+  }],
+});
+const mockThreads = (page: Page, path: string) =>
+  page.route((url) => url.pathname === path, (route) => route.fulfill({ contentType: 'application/json', body: threadsBody }));
+
+test('a conversation → its run → the athlete: "חזרה" walks back one step at a time to the conversation', async ({ page }) => {
+  test.setTimeout(90_000);
+  await mockThreads(page, '/api/coach/conversations');
+  await page.goto('/planning/conversations');
+  await page.getByTestId('conversation-row').first().click();
+  await page.locator('[data-testid="message-open-workout"], [data-testid="conversation-open-workout"]').filter({ visible: true }).first().click();
+  await expect(page.getByTestId('coach-athlete-identity')).toContainText(noa.name, { timeout: 20_000 });
+
+  await page.getByTestId('coach-athlete-identity').click();
+  await expect.poll(pathOf(page), { timeout: 15_000 }).toBe('/planning/athlete-view');
+  await back(page);
+  await expect.poll(pathOf(page), { timeout: 15_000 }).toBe(`/workout/${RUN_WITH_PLAN}`);
+  await expect(page.getByTestId('coach-athlete-identity')).toContainText(noa.name, { timeout: 20_000 });
+  await back(page);
+  await expect.poll(pathOf(page), { timeout: 15_000 }).toBe('/planning/conversations');
+});
+
+test('the race calculator opened from an athlete goes back to that athlete, not to Today', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto(`/planning/athlete-view?athleteId=${encodeURIComponent(noa.athleteId)}&tab=profile`);
+  await page.locator('[data-testid="profile-section-chips"] [data-section="paces"]').click();
+  await page.getByRole('link', { name: 'מחשבון תחרות' }).filter({ visible: true }).first().click();
+  await expect.poll(pathOf(page), { timeout: 15_000 }).toBe('/planning/race-calculator');
+  // The route loads on demand: until its heading shows, the Back on screen is still the athlete page's own.
+  await expect(page.getByRole('heading', { name: 'מחשבון תחרות' }).filter({ visible: true }).first()).toBeVisible({ timeout: 20_000 });
+  await back(page);
+  await expect.poll(pathOf(page), { timeout: 15_000 }).toBe('/planning/athlete-view');
+  expect(new URL(page.url()).searchParams.get('athleteId')).toBe(noa.athleteId);
+});
+
+test('forecast accuracy opened from You goes back to You, not to Today', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('/me');
+  await page.getByTestId('me-race-forecasts-row').click();
+  await expect.poll(pathOf(page), { timeout: 15_000 }).toBe('/planning/race-forecasts');
+  await expect(page.getByTestId('me-tools')).toHaveCount(0, { timeout: 20_000 });
+  await back(page);
+  await expect.poll(pathOf(page), { timeout: 15_000 }).toBe('/me');
+});
+
+test('an athlete opened from the Payments tab goes back to the Payments tab', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('/planning/athletes?tab=payments');
+  await page.getByTestId('payment-row').first().getByRole('link').first().click();
+  await expect.poll(pathOf(page), { timeout: 15_000 }).toBe('/planning/athlete-view');
+  await expect(page.getByTestId('payment-row')).toHaveCount(0, { timeout: 20_000 });
+  await back(page);
+  await expect.poll(pathOf(page), { timeout: 15_000 }).toBe('/planning/athletes');
+  expect(new URL(page.url()).searchParams.get('tab')).toBe('payments');
+});
+
+test.describe('athlete', () => {
+  test.use({ storageState: authFile('noa') });
+
+  test('a run opened from Messages goes back to that conversation, not to Workouts', async ({ page }) => {
+    test.setTimeout(90_000);
+    await mockThreads(page, '/api/workout-threads/conversations');
+    await page.goto('/messages');
+    await page.getByTestId('message-row').first().click();
+    await page.getByTestId('message-open-workout').filter({ visible: true }).first().click();
+    await expect.poll(pathOf(page), { timeout: 15_000 }).toBe(`/workout/${RUN_WITH_PLAN}`);
+    await expect(page.getByTestId('message-conversation')).toHaveCount(0, { timeout: 20_000 });
+    await back(page);
+    await expect.poll(pathOf(page), { timeout: 15_000 }).toBe('/messages');
+    expect(new URL(page.url()).searchParams.get('thread')).toBe(`activity:${RUN_WITH_PLAN}`);
+  });
 });
 
 test('the athlete page: "שיבוץ אימון" opens the flow, and "חזרה" returns to the same athlete page', async ({ page }) => {

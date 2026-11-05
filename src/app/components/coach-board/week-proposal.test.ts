@@ -30,6 +30,7 @@ import {
   toProposalTemplates,
   workoutLevel,
   maintenanceQuality,
+  withWeekRace,
   type ProposalTemplate,
 } from './week-proposal.ts';
 
@@ -219,6 +220,36 @@ test('reported pain or no runs puts the athlete under review: not in approve-all
   const empty = propose({ athlete: { history: history({ recentWeeksKm: [0, 0, 0], lastLongKm: null }) } });
   assert.ok((empty.proposal?.review.length ?? 0) > 0);
   assert.equal(empty.proposal?.volumeKm, 25);
+});
+
+test('a B race this week is the race week, even with a later A race ahead', () => {
+  const later = { ...race(14, 42.2), date: day(100) };
+  const block = { date: day(6), reason: 'race', racePriority: 'B', title: 'מירוץ אייל', distanceKm: 15 } as WeekAutofillAthleteContext['blockedDates'][number];
+  const result = propose({ athlete: { blockedDates: [block], history: history({ nextRace: later }) } });
+  assert.equal(result.suggestions.some((item) => item.kind === 'long'), false);
+  assert.match(result.proposal!.notes.join(' '), /ללא ארוכה השבוע: המירוץ הוא האימון המרכזי/);
+  assert.equal(result.proposal!.notes.some((note) => /מירוץ C/.test(note)), false);
+  assert.equal(result.proposal!.phase, propose({ athlete: { history: history({ nextRace: race(0) }) } }).proposal!.phase);
+  assert.equal(result.proposal!.whyLines.some((line) => /ארוכה \d/.test(line)), false);
+  // The volume is the race week's, not the full build.
+  assert.ok(result.proposal!.volumeKm < propose({ athlete: { history: history({ nextRace: later }) } }).proposal!.volumeKm);
+  const shown = withWeekRace(history({ nextRace: later }), [block], WEEK, WEEK);
+  assert.equal(shown?.nextRace?.title, 'מירוץ אייל');
+  assert.equal(shown?.nextRace?.weeksOut, 0);
+});
+
+test('a race already run, a C race or one without a priority does not turn the week into a race week', () => {
+  const later = history({ nextRace: race(14) });
+  const block = (index: number, racePriority: string | null) => [{ date: day(index), reason: 'race', racePriority }] as WeekAutofillAthleteContext['blockedDates'];
+  assert.equal(withWeekRace(later, block(1, 'B'), WEEK, day(3)), later);
+  assert.equal(withWeekRace(later, block(4, 'C'), WEEK, WEEK), later);
+  assert.equal(withWeekRace(later, block(4, null), WEEK, WEEK), later);
+});
+
+test('a C race on Saturday: no long run the day before, and the note says why', () => {
+  const result = propose({ athlete: { restDays: [], blockedDates: [{ date: day(6), reason: 'race', racePriority: 'C' }] as WeekAutofillAthleteContext['blockedDates'] } });
+  assert.equal(result.suggestions.some((item) => item.kind === 'long'), false);
+  assert.match(result.proposal!.notes.join(' '), /ללא ארוכה השבוע: המירוץ קרוב מדי/);
 });
 
 test('race week has no quality session', () => {
@@ -626,4 +657,17 @@ test('a new athlete the context sends with no history at all still gets the firs
   assert.ok(runs.length > 0);
   assert.ok(runs.reduce((sum, run) => sum + run.km, 0) <= 25, runs.map((run) => run.km).join(','));
   assert.ok(runs.every((run) => run.km <= 16), runs.map((run) => run.km).join(','));
+});
+
+test('a run written as an offset from the old comfortable pace is never proposed, a float at T+40s still is', () => {
+  const run = (plannedNotes: string, durationValue = 15) => ({ stepType: 'run', durationKind: 'time', durationValue, durationUnit: 'minutes', plannedNotes });
+  const set = (work: ReturnType<typeof run>, recovery: object) => [{ stepType: 'repeat', repeatCount: 2, children: [work, recovery] }] as never;
+  const stand = { stepType: 'rest', durationKind: 'time', durationValue: 3, durationUnit: 'minutes', plannedNotes: 'walk' };
+  const float = { stepType: 'recover', durationKind: 'time', durationValue: 3, durationUnit: 'minutes', plannedNotes: 'pace +40s' };
+  const pool = toProposalTemplates([
+    { templateId: 'old', name: 'TMPO·2×(15m+3mS)·~11.8KM', workoutType: 'tempo', steps: set(run('pace -50s'), stand) },
+    { templateId: 'anchor', name: 'TMPO·2×(15m@T+3mS)', workoutType: 'tempo', steps: set(run('vdot_threshold'), stand) },
+    { templateId: 'float', name: 'TMPO·2×(15m@T+3m)', workoutType: 'tempo', steps: set(run('vdot_threshold'), float) },
+  ], { thresholdPaceSeconds: 230 });
+  assert.deepEqual(pool.map((item) => item.templateId), ['anchor', 'float']);
 });

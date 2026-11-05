@@ -3,7 +3,7 @@
 // under `node --test`. Backend rules: docs/api-contract.md (B5) in the backend repo.
 
 import { t, tn } from '../i18n/i18n.ts';
-import type { CoachAttentionItem, CoachUpcomingDay, CoachUpcomingItem } from '../api/planning-contracts';
+import type { CoachAttentionItem, CoachAttentionRace, CoachUpcomingDay, CoachUpcomingItem } from '../api/planning-contracts';
 import { daysBetween, formatMonthDay, toLocalIsoDay } from './coachGlass.ts';
 import {
   formatAttentionReason,
@@ -54,6 +54,13 @@ export function localizeAttentionDetail(detail: string | null): string | null {
     return day && DAY_KEYS.includes(day[1]) ? `${dayWord(day[1])} · ${day[2]}` : part;
   });
   return listed.join(', ') + more;
+}
+
+/** A race's day as the app writes it: "יום ו׳ 4.12". */
+export function formatRaceDay(date: string): string {
+  const day = new Date(`${date}T12:00:00`);
+  if (Number.isNaN(day.getTime())) return date;
+  return `${dayWord(DAY_KEYS[day.getDay()])} ${day.getDate()}.${day.getMonth() + 1}`;
 }
 
 const MAX_LISTED_WORKOUTS = 3;
@@ -133,6 +140,8 @@ export type AttentionEntry = {
   activityId?: string | null;
   /** new_comment: the latest unread thread, so "reply" opens it. */
   threadKey?: string | null;
+  /** race_to_approve: the races themselves, soonest first. */
+  races?: ReadonlyArray<CoachAttentionRace>;
 };
 
 /** What the dashboard (`needsAttention[]`) and the roster (`athletes[]`, with `flags` as reasons) send. */
@@ -171,15 +180,19 @@ export function readAttentionEntries(source: AttentionSource | null | undefined,
     const activityId = textOrNull(item.activityId);
     const threadKey = textOrNull(item.threadKey);
     const reason = normalizeKey(item.reason);
+    const races = Array.isArray(item.races) ? item.races.filter((race) => race?.eventId) : [];
     add({
       reason,
       occurredAt: textOrNull(item.occurredAt),
-      detail: describeAttentionWorkouts(reason, item, now) ?? localizeAttentionDetail(textOrNull(item.detail)),
+      detail: races.length
+        ? `${races[0].title} · ${formatRaceDay(races[0].date)}`
+        : describeAttentionWorkouts(reason, item, now) ?? localizeAttentionDetail(textOrNull(item.detail)),
       handled: item.handled === true,
       // Only "workout to review" carries one: the latest workout waiting for the coach.
       ...(workoutId ? { workoutId } : {}),
       ...(activityId ? { activityId } : {}),
       ...(threadKey ? { threadKey } : {}),
+      ...(races.length ? { races } : {}),
     });
   });
   (Array.isArray(source?.reasons) ? source.reasons : []).forEach((reason) => {
@@ -223,6 +236,8 @@ export type InboxRow = {
   handled: boolean;
   /** Where the primary action goes (the action text is `info.action`). */
   link: AttentionLink;
+  /** race_to_approve: each race on its own, soonest first; empty on an older backend. */
+  races: ReadonlyArray<CoachAttentionRace>;
 };
 
 /** Local handled state by row key, applied on top of the server's (optimistic updates and undo). */
@@ -276,9 +291,10 @@ export function buildInboxRows(athletes: ReadonlyArray<InboxAthlete> | null | un
         athleteId: athlete.athleteId,
         name,
         reason: entry.reason,
-        label: formatAttentionReason(entry.reason, athlete),
+        label: (entry.races?.length ?? 0) > 1 ? t('{count} races to approve', { count: entry.races!.length }) : formatAttentionReason(entry.reason, athlete),
         info: getAttentionReasonInfo(entry.reason),
         detail: entry.detail ?? defaultDetail(entry.reason),
+        races: entry.races ?? [],
         occurredAt: entry.occurredAt,
         handled: typeof overrides[key] === 'boolean' ? overrides[key] : entry.handled,
         link: getAttentionLink(entry.reason, athlete.athleteId, { workoutId: entry.workoutId, activityId: entry.activityId, athleteEmail: athlete.email, threadKey: entry.threadKey, raceDate: entry.date }),
@@ -286,6 +302,21 @@ export function buildInboxRows(athletes: ReadonlyArray<InboxAthlete> | null | un
     });
   });
   return rows.sort(compareInboxRows);
+}
+
+/** The list without a race the coach just approved or deleted; with its last race the reason goes too. */
+export function withoutRace<T extends InboxAthlete>(athletes: ReadonlyArray<T>, athleteId: string, eventId: string): T[] {
+  return athletes.flatMap((athlete) => {
+    if (athlete.athleteId !== athleteId) return [athlete];
+    const items = (athlete.attentionItems ?? []).flatMap((item) => {
+      if (item.reason !== 'race_to_approve') return [item];
+      const races = (item.races ?? []).filter((race) => race.eventId !== eventId);
+      return races.length ? [{ ...item, races }] : [];
+    });
+    const raceLeft = items.some((item) => item.reason === 'race_to_approve');
+    const reasons = (athlete.reasons ?? []).filter((reason) => raceLeft || reason !== 'race_to_approve');
+    return items.length || reasons.length ? [{ ...athlete, attentionItems: items, reasons }] : [];
+  });
 }
 
 export function splitInbox(rows: ReadonlyArray<InboxRow>): { open: InboxRow[]; handled: InboxRow[] } {

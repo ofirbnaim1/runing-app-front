@@ -91,16 +91,22 @@ export function AthleteGoalsRacesSection({ athlete, groups, events, today, vdot,
   const [dialog, setDialog] = useState<{ event: CalendarEvent | null; pending?: boolean } | null>(null);
   const openedPending = useRef(false);
 
-  const pendingRace = openPendingRace
-    ? [...events]
-      .filter((event) => event.type === 'race' && event.status === 'suggested' && event.date >= today)
-      .sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
-    : null;
+  // One waiting race opens by itself; with several the coach picks from the list, so none is forced first.
+  const pendingRaces = openPendingRace
+    ? events.filter((event) => event.type === 'race' && event.status === 'suggested' && event.date >= today)
+    : [];
+  const pendingRace = pendingRaces.length === 1 ? pendingRaces[0] : null;
   useEffect(() => {
     if (!pendingRace || openedPending.current) return;
     openedPending.current = true;
     setDialog({ event: pendingRace, pending: true });
   }, [pendingRace]);
+  const severalPending = pendingRaces.length > 1;
+  useEffect(() => {
+    if (!severalPending || openedPending.current) return;
+    openedPending.current = true;
+    document.querySelector('[data-testid="athlete-goals-races"]')?.scrollIntoView({ block: 'center' });
+  }, [severalPending]);
 
   const all = state.status === 'ready' ? sortGoalsForTimeline(state.data.items) : [];
   const ahead = all.filter((item) => !item.isPast);

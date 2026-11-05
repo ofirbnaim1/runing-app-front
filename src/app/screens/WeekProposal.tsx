@@ -1,5 +1,5 @@
-import { useMemo, useState, type SyntheticEvent } from 'react';
-import { useSearchParams } from 'react-router';
+import { Fragment, useEffect, useMemo, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 import { Check, Eye, Info, Lock, Minus, Plus, Undo2, X } from 'lucide-react';
 import { t } from '../i18n/i18n.ts';
 import { BottomSheet, CardChevron, GlassCard, GlassEmptyState, GlassErrorState, GlassLoadingState, PageHeader, ToneBadge } from '../components/glass';
@@ -9,10 +9,13 @@ import { BoardToast } from '../components/coach-board/BoardToast';
 import { AssignPartsTable } from '../components/coach-board/AssignFlowReview';
 import { WorkoutTypeTag } from '../components/coach-board/LibraryRecipeCard';
 import { typeColor } from '../components/coach-board/mobile-board.ts';
+import { PaceChain, RaceDayEditor } from '../components/coach-board/RaceDayParts';
+import { formatDuration, formatKm, planTotals, raceCode, raceDayKm, raceName, warmupCode, warmupKm, type RaceDayPlan } from '../components/coach-board/race-plan.ts';
+import { RaceForecastDetailSheet } from '../components/coach/race-forecast/RaceForecastDetailSheet';
 import { useWeekProposals, type ProposalRow, type WeekProposalsApi } from '../components/coach-board/useWeekProposals';
 import { isAutofillOrigin, isLiveAssignment, weekDates, type AutofillSuggestion } from '../components/coach-board/week-autofill.ts';
 import { warningText } from '../components/coach-board/week-autofill-view.ts';
-import { PROPOSAL_MODES, PROPOSAL_MODE_LABELS, ladderFor, levelLabel, templateLevel } from '../components/coach-board/week-proposal.ts';
+import { PROPOSAL_MODES, PROPOSAL_MODE_LABELS, ladderFor, levelLabel, templateLevel, withWeekRace } from '../components/coach-board/week-proposal.ts';
 import { isCatalogPick } from '../components/coach-board/week-proposal-catalog.ts';
 import { deltaText, proposalWeekStart, shortDate, statusLabel, statusTone, weekRangeText, type ProposalStatus, type StripCell } from '../components/coach-board/week-proposal-view.ts';
 import { describeBoardDay, todayIsoDate } from '../components/planning/assignment-board';
@@ -20,6 +23,9 @@ import { shiftWeeks } from '../components/planning/schedule-weeks';
 import { normalizeWorkoutType } from '../components/planning/workout-code.ts';
 import { workoutTypeLabel } from '../utils/athleteWeek';
 import type { AssignedWorkout } from '../api/planning-contracts';
+import { getRaceForecastDetail, type RaceForecastItem } from '../api/race-forecasts';
+import { getPlanningSession } from '../planning-session';
+import { RACE_FORECASTS_PATH } from '../utils/raceForecast.ts';
 import { FitOneLine } from '../components/brand/FitOneLine';
 
 // "שבוע מוצע" (coach only, from the Home card, the athletes tab and the board): every athlete's proposed week
@@ -143,7 +149,8 @@ function ProposalList({ api, selectedId, onOpen }: { api: WeekProposalsApi; sele
 }
 
 function goalLine(api: WeekProposalsApi, athleteId: string): string {
-  const race = api.autofill.contextByAthlete.get(athleteId)?.history?.nextRace;
+  const context = api.autofill.contextByAthlete.get(athleteId);
+  const race = withWeekRace(context?.history, context?.blockedDates, api.weekStart, todayIsoDate())?.nextRace;
   if (!race) return t('No race ahead');
   const name = race.title || (race.distanceKm ? t('{km} km', { km: race.distanceKm }) : t('Race'));
   return race.weeksOut <= 0 ? t('{race} · this week', { race: name }) : t('{race} · in {weeks} weeks', { race: name, weeks: race.weeksOut });
@@ -176,14 +183,93 @@ function Km({ km, locked }: { km: number; locked?: boolean }) {
   );
 }
 
+/** The race of the week: the plan from the approved goal beside the forecast; a goal still to approve opens the forecast. */
+function RaceDayRow({ api, row, plan, name }: { api: WeekProposalsApi; row: ProposalRow; plan: RaceDayPlan; name: ReactNode }) {
+  const { clubId } = getPlanningSession();
+  const navigate = useNavigate();
+  const [detail, setDetail] = useState<RaceForecastItem | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setDetail(null);
+    // The forecast only adds a line: the row stands without it.
+    getRaceForecastDetail(clubId, plan.eventId).then((result) => { if (active) setDetail(result.race); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [clubId, plan.eventId]);
+
+  const ready = plan.status === 'ok';
+  const forecast = detail?.forecast?.forecastSeconds;
+  const athleteGoal = detail?.athleteGoalSeconds;
+  const state = ready && plan.goalSeconds ? t('Goal {time}', { time: formatDuration(plan.goalSeconds) })
+    : plan.status === 'missing_distance' ? t('Missing race distance')
+      : plan.status === 'pending_approval' ? t('Awaiting goal approval') : t('Missing goal time');
+  const facts = [
+    !ready && athleteGoal ? t("The athlete's goal {time}", { time: formatDuration(athleteGoal) }) : null,
+    forecast ? t('Forecast {time}', { time: formatDuration(forecast) }) : null,
+  ].filter(Boolean);
+  const canOpen = live(row.status) && (ready || (plan.status !== 'missing_distance' && detail != null));
+  const busy = api.autofill.busyIds.includes(row.athleteId);
+  return (
+    <>
+      <button type="button" className="g-wp-dr" disabled={!canOpen} onClick={() => setOpen(true)} data-testid="proposal-race-row" data-race-date={plan.date}>
+        {name}<span className="g-wp-bar" style={{ background: typeColor('race') }} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-start">
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <WorkoutTypeTag workoutType="race" className="g-type-tag-sm" />
+            {plan.title ? <span className="g-small min-w-0 font-semibold text-g-text">{plan.title}</span> : null}
+          </span>
+          <span className="g-small">
+            <span className={ready ? 'font-semibold text-g-text' : 'font-semibold text-partial'}>{state}</span>
+            {facts.length > 0 ? <span className="text-g-text-2"> · {facts.join(' · ')}</span> : null}
+          </span>
+          {ready ? <PaceChain segments={plan.segments} /> : null}
+          {ready && plan.warmup.enabled ? (
+            <span className="g-caption g-muted">
+              {t('+ warm-up {km} km', { km: formatKm(plan.warmup.km) })}
+              {plan.warmup.strides > 0 ? <> · <bdi dir="ltr">{plan.warmup.strides}×Strides</bdi></> : null}
+            </span>
+          ) : null}
+          {!ready && canOpen ? <span className="g-caption g-muted">{plan.status === 'pending_approval' ? t('Approve the goal') : t('Add goal time')}</span> : null}
+        </span>
+        <Km km={raceDayKm(plan, true)} />
+      </button>
+      {ready ? (
+        <BottomSheet open={open} onOpenChange={setOpen} size="md" title={plan.title || t('Race-day plan')}>
+          <RaceDayEditor
+            key={`${plan.date}|${plan.goalSeconds}|${plan.segments.map((item) => `${item.distanceKm}@${item.paceSeconds}`).join(',')}`}
+            plan={plan}
+            edit={api.autofill.raceEditOf(row.athleteId, plan.date)}
+            athleteName={row.name}
+            inSheet
+            busy={busy}
+            onChange={(edit) => { api.autofill.editRacePlan(row.athleteId, plan.date, edit); setOpen(false); }}
+            onApprove={(next) => { setOpen(false); void api.autofill.approveRace(row.athleteId, next); }}
+            onReject={() => { setOpen(false); void api.autofill.rejectDay(row.athleteId, plan.date); }}
+          />
+        </BottomSheet>
+      ) : (
+        <RaceForecastDetailSheet
+          clubId={clubId}
+          item={open ? detail : null}
+          onOpenChange={setOpen}
+          onApproved={() => { setOpen(false); void api.autofill.reloadContext(); }}
+          onAll={() => navigate(RACE_FORECASTS_PATH)}
+        />
+      )}
+    </>
+  );
+}
+
 function DayRows({ api, row, onEdit }: { api: WeekProposalsApi; row: ProposalRow; onEdit: (target: EditTarget) => void }) {
   const editable = live(row.status);
   const blocked = api.autofill.contextByAthlete.get(row.athleteId)?.blockedDates ?? [];
+  const racePlans = api.autofill.results.get(row.athleteId)?.racePlans ?? [];
   return (
     <GlassCard padding="sm" className="flex min-w-0 flex-col">
       {weekDates(api.weekStart).map((date) => {
         const items = dayItems(api, row.athleteId, date);
-        if (items.length === 0) {
+        const racePlan = racePlans.find((plan) => plan.date === date);
+        if (items.length === 0 && !racePlan) {
           const block = blocked.find((item) => item.date === date);
           const text = block?.reason === 'race' ? `${t('Race')}${block.title ? ` · ${block.title}` : ''}` : block ? t('Not available') : t('Rest');
           return (
@@ -192,8 +278,8 @@ function DayRows({ api, row, onEdit }: { api: WeekProposalsApi; row: ProposalRow
             </div>
           );
         }
-        return items.map((item, index) => {
-          const name = index === 0 ? <DayName date={date} /> : <span className="g-wp-dn" />;
+        const rows = items.map((item, index) => {
+          const name = index === 0 && !racePlan ? <DayName date={date} /> : <span className="g-wp-dn" />;
           if (item.kind === 'own') {
             const type = normalizeWorkoutType(item.assignment.workoutType ?? '') || 'easy';
             const approved = isAutofillOrigin(item.assignment);
@@ -232,6 +318,12 @@ function DayRows({ api, row, onEdit }: { api: WeekProposalsApi; row: ProposalRow
             </button>
           );
         });
+        return (
+          <Fragment key={date}>
+            {racePlan ? <RaceDayRow api={api} row={row} plan={racePlan} name={<DayName date={date} />} /> : null}
+            {rows}
+          </Fragment>
+        );
       })}
     </GlassCard>
   );
@@ -459,10 +551,20 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
   );
 }
 
+/** The race and its warm-up as the athlete gets them after approval. */
+function raceLines(api: WeekProposalsApi, athleteId: string, date: string) {
+  const plan = api.autofill.results.get(athleteId)?.racePlans.find((item) => item.date === date && item.status === 'ok');
+  if (!plan) return [];
+  const race = { id: `race:${date}`, date, type: 'race', title: raceName(plan), code: raceCode(plan), km: planTotals(plan.segments).km };
+  return plan.warmup.enabled
+    ? [{ id: `warmup:${date}`, date, type: 'easy', title: t('Race warm-up'), code: warmupCode(plan.warmup), km: warmupKm(plan.warmup) }, race]
+    : [race];
+}
+
 /** What the athlete gets after approval: plain workouts, no "proposed", no reasons and no phase. */
 function PreviewSheet({ api, row, onClose }: { api: WeekProposalsApi; row: ProposalRow | undefined; onClose: () => void }) {
   const lines = row
-    ? weekDates(api.weekStart).flatMap((date) => dayItems(api, row.athleteId, date).map((item) => {
+    ? weekDates(api.weekStart).flatMap((date) => [...raceLines(api, row.athleteId, date), ...dayItems(api, row.athleteId, date).map((item) => {
       if (item.kind === 'own') {
         const type = normalizeWorkoutType(item.assignment.workoutType ?? '') || 'easy';
         return { id: item.assignment.assignedWorkoutId, date, type, title: item.assignment.name || workoutTypeLabel(type), code: item.assignment.code ?? '', km: (item.assignment.estimatedDistanceMeters ?? 0) / 1000 };
@@ -470,7 +572,7 @@ function PreviewSheet({ api, row, onClose }: { api: WeekProposalsApi; row: Propo
       const run = item.suggestion;
       const type = run.kind === 'quality' ? normalizeWorkoutType(run.workoutType ?? '') || 'other' : run.kind;
       return { id: run.id, date, type, title: run.kind === 'quality' ? run.name || suggestionTitle(run) : suggestionTitle(run), code: run.code ?? '', km: run.km };
-    }))
+    })])
     : [];
   return (
     <BottomSheet open={Boolean(row)} onOpenChange={(next) => { if (!next) onClose(); }} size="md"

@@ -5,7 +5,6 @@ import { t } from '../../i18n/i18n.ts';
 import { formatDayLabel } from '../planning/schedule-weeks';
 import {
   MAX_RACE_SEGMENTS,
-  RACE_DISTANCES,
   addSegment,
   buildNegativeSplit,
   canAddSegment,
@@ -16,6 +15,7 @@ import {
   formatPace,
   parseGoalTime,
   planTotals,
+  raceDistanceSpec,
   removeSegment,
   segmentLabel,
   segmentRanges,
@@ -35,7 +35,7 @@ const ltrIsolate = { unicodeBidi: 'isolate' as const };
 const CHAIN_MAX = 4;
 
 /** The paces from the opening to the finish, in reading order (right to left); many splits show first → last. */
-function PaceChain({ segments }: { segments: readonly RaceSegment[] }) {
+export function PaceChain({ segments }: { segments: readonly RaceSegment[] }) {
   const shown = segments.length > CHAIN_MAX ? [segments[0]!, segments[segments.length - 1]!] : segments;
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-0.5 t-caption text-g-text-2" data-testid="race-pace-chain">
@@ -52,7 +52,7 @@ function PaceChain({ segments }: { segments: readonly RaceSegment[] }) {
 
 /** The name of each split: the default plan's names, or the km of the coach's own splits. */
 function splitLabels(plan: RaceDayPlan, ranges: readonly string[]): string[] {
-  const spec = plan.distance ? RACE_DISTANCES[plan.distance] : null;
+  const spec = plan.distance ? raceDistanceSpec(plan.distance) : null;
   return plan.segments.map((_, index) =>
     plan.distance && spec && plan.segments.length === spec.segments.length ? segmentLabel(plan.distance, index, plan.segments.length) : ranges[index] ?? String(index + 1));
 }
@@ -232,7 +232,7 @@ export function RaceDayEditor({ plan, edit, athleteName, inSheet = false, busy =
   const totals = segments ? planTotals(segments) : null;
   const cumulative = segments ? cumulativeSeconds(segments) : [];
   const diff = totals && goalSeconds ? Math.round(totals.seconds - goalSeconds) : null;
-  const spec = distance ? RACE_DISTANCES[distance] : null;
+  const spec = distance ? raceDistanceSpec(distance) : null;
 
   const changeGoal = (value: string) => {
     setGoal(value);
