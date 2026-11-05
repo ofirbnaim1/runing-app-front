@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { COACH_CONVERSATIONS_ORIGIN, COACH_ROSTER_ORIGIN, COACH_TODAY_ORIGIN, coachWorkoutBackFallback, resolveBackNavigation, withBackNavigation } from './backNavigation.ts';
+import { COACH_CONVERSATIONS_ORIGIN, COACH_ROSTER_ORIGIN, COACH_TODAY_ORIGIN, coachWorkoutBackFallback, resolveBackNavigation, withBackNavigation, workoutBackOrigin } from './backNavigation.ts';
 
 const workouts = { to: '/workouts', label: 'Workouts' };
 const calendar = { to: '/calendar', label: 'Calendar' };
@@ -18,6 +18,20 @@ test('a coach workout opened from the conversations or the roster goes back to e
 
   assert.deepEqual(resolveBackNavigation(withBackNavigation({}, peek), coachWorkoutBackFallback('a1'), origins), peek);
   assert.deepEqual(resolveBackNavigation(withBackNavigation({}, chats), coachWorkoutBackFallback('a1'), origins), chats);
+});
+
+test('the athlete page goes back to the workout that opened it, and to nothing else that claims to be one', () => {
+  const roster = COACH_ROSTER_ORIGIN;
+  for (const to of ['/workout/990?athleteEmail=a%40b.c', '/workouts/scheduled/w1']) {
+    const state = withBackNavigation({}, { to, label: 'x' });
+    assert.deepEqual(resolveBackNavigation(state, roster, workoutBackOrigin(state)), { to, label: 'Workout' });
+  }
+  for (const to of ['/workouts', '/workout/1/edit', '//evil.example/workout/1', '/settings']) {
+    const state = withBackNavigation({}, { to, label: 'x' });
+    assert.deepEqual(workoutBackOrigin(state), []);
+    assert.deepEqual(resolveBackNavigation(state, roster, workoutBackOrigin(state)), roster);
+  }
+  assert.deepEqual(workoutBackOrigin(null), []);
 });
 
 test('uses a retained valid application origin', () => {

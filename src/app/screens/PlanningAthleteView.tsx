@@ -50,7 +50,7 @@ import {
   type WorkoutSourceFilter,
 } from '../utils/runningActivities';
 import { PageBackNavigation } from '../components/PageBackNavigation';
-import { COACH_TODAY_ORIGIN, resolveBackNavigation, withBackNavigation } from '../navigation/backNavigation';
+import { COACH_TODAY_ORIGIN, resolveBackNavigation, withBackNavigation, workoutBackOrigin } from '../navigation/backNavigation';
 import {
   athleteViewSearch,
   athleteViewTabSearch,
@@ -776,7 +776,7 @@ function AthleteViewScreen() {
   const backLink = (
     <PageBackNavigation
       fallback={{ to: '/planning/athletes', label: t('Athletes') }}
-      allowedOrigins={[{ to: '/planning', label: t('Today') }]}
+      allowedOrigins={[{ to: '/planning', label: t('Today') }, ...workoutBackOrigin(location.state)]}
     />
   );
 

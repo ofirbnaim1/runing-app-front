@@ -61,6 +61,7 @@ const PROFILE_OPTIONS = { warmupCooldownAsEasy: true } as const;
 const BACK_ORIGINS = [
   { to: '/', label: tk('Home') },
   { to: '/workouts', label: tk('Workouts') },
+  { to: '/messages', label: tk('Messages') },
   { to: '/planning/athlete-view', label: GLOSSARY.athlete },
   { to: '/planning/assignments', label: GLOSSARY.calendar },
   COACH_TODAY_ORIGIN,

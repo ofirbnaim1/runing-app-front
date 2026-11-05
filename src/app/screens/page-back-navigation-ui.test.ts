@@ -50,13 +50,24 @@ test('the athlete page never picks an athlete itself, and coach workouts never f
   }
 });
 
+test('Back returns to the screen that sent the user: the workout, the athlete page, You and Messages', () => {
+  const details = read('src/app/screens/WorkoutDetails.tsx');
+  const scheduled = read('src/app/screens/ScheduledWorkoutDetails.tsx');
+  const calculator = read('src/app/screens/PlanningRaceCalculator.tsx');
+
+  assert.ok(details.includes("state={withBackNavigation({}, { to: `${location.pathname}${location.search}`, label: t('Workout') })} className={cls} data-testid=\"coach-athlete-identity\""));
+  assert.ok(details.includes("{ to: '/messages', label: t('Messages') }"));
+  assert.ok(scheduled.includes("{ to: '/messages', label: tk('Messages') }"));
+  assert.ok(calculator.includes("allowedOrigins={[{ to: '/planning/athlete-view', label: t('Athlete') }, { to: '/me', label: t('You') }]}"));
+});
+
 test('planning hub origin is retained for the coach athlete overview', () => {
   const dashboard = read('src/app/screens/PlanningDashboard.tsx');
   const athleteView = read('src/app/screens/PlanningAthleteView.tsx');
 
   assert.match(dashboard, /back=\{hubBack\(\)\}/);
   assert.match(dashboard, /const hubBack = \(\) => \(\{ to: '\/planning', label: t\('Today'\) \}\);/);
-  assert.match(athleteView, /allowedOrigins=\{\[\{ to: '\/planning', label: t\('Today'\) \}\]\}/);
+  assert.ok(athleteView.includes("allowedOrigins={[{ to: '/planning', label: t('Today') }, ...workoutBackOrigin(location.state)]}"));
 });
 
 test('coach workout detail failure states retain deterministic Back navigation', () => {

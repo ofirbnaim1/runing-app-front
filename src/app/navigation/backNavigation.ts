@@ -51,6 +51,15 @@ function readBackNavigation(state: unknown): BackNavigationTarget | null {
   return candidate;
 }
 
+/**
+ * The workout that sent the coach to its athlete, as an allowed origin of the athlete page. Workout routes carry an id,
+ * so a fixed origin list cannot name them: only a real workout route passes, whichever workout it is.
+ */
+export function workoutBackOrigin(state: unknown): BackNavigationTarget[] {
+  const to = readBackNavigation(state)?.to ?? '';
+  return /^[/](workout|workouts[/]scheduled)[/][^/]+$/.test(routePath(to) ?? '') ? [{ to, label: 'Workout' }] : [];
+}
+
 export function withBackNavigation<T extends Record<string, unknown>>(
   state: T,
   backNavigation: BackNavigationTarget,
