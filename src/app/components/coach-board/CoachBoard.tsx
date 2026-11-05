@@ -1459,6 +1459,8 @@ export function CoachBoard({
         <BoardLibraryPanel
           layout={libraryLayout}
           onLayoutChange={setLibraryLayout}
+          templates={familyTemplates}
+          folders={folders}
           pace={familyReference}
           onPick={(source) => {
             if (source.template) { assignTemplate(source.template); return; }
