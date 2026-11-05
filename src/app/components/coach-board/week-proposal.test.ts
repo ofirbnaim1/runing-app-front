@@ -627,3 +627,16 @@ test('a new athlete the context sends with no history at all still gets the firs
   assert.ok(runs.reduce((sum, run) => sum + run.km, 0) <= 25, runs.map((run) => run.km).join(','));
   assert.ok(runs.every((run) => run.km <= 16), runs.map((run) => run.km).join(','));
 });
+
+test('a run written as an offset from the old comfortable pace is never proposed, a float at T+40s still is', () => {
+  const run = (plannedNotes: string, durationValue = 15) => ({ stepType: 'run', durationKind: 'time', durationValue, durationUnit: 'minutes', plannedNotes });
+  const set = (work: ReturnType<typeof run>, recovery: object) => [{ stepType: 'repeat', repeatCount: 2, children: [work, recovery] }] as never;
+  const stand = { stepType: 'rest', durationKind: 'time', durationValue: 3, durationUnit: 'minutes', plannedNotes: 'walk' };
+  const float = { stepType: 'recover', durationKind: 'time', durationValue: 3, durationUnit: 'minutes', plannedNotes: 'pace +40s' };
+  const pool = toProposalTemplates([
+    { templateId: 'old', name: 'TMPO·2×(15m+3mS)·~11.8KM', workoutType: 'tempo', steps: set(run('pace -50s'), stand) },
+    { templateId: 'anchor', name: 'TMPO·2×(15m@T+3mS)', workoutType: 'tempo', steps: set(run('vdot_threshold'), stand) },
+    { templateId: 'float', name: 'TMPO·2×(15m@T+3m)', workoutType: 'tempo', steps: set(run('vdot_threshold'), float) },
+  ], { thresholdPaceSeconds: 230 });
+  assert.deepEqual(pool.map((item) => item.templateId), ['anchor', 'float']);
+});
