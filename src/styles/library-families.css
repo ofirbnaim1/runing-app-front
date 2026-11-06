@@ -589,7 +589,7 @@
   .g-bb-seg button { white-space: nowrap; min-height: 28px; padding: 0 12px; border-radius: 999px; color: var(--g-text-2); font-size: 13px; }
   .g-bb-seg button.is-on { color: var(--g-text); background: rgba(227, 160, 255, 0.2); }
   .g-bb-stepper { display: inline-flex; align-items: center; gap: 4px; padding: 3px; border-radius: 999px; background: var(--g-well); }
-  .g-bb-stepper button { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; color: var(--g-text); }
+  .g-bb-stepper button { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; color: var(--g-text); }
   .g-bb-stepper button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); }
   .g-bb-stepper button:disabled { opacity: 0.35; }
   .g-bb-stepper > span { min-width: 28px; text-align: center; font-size: 15px; font-weight: 600; color: var(--g-text); }
