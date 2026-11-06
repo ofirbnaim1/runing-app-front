@@ -25,8 +25,8 @@ if ($Install) {
   $script = Join-Path $FrontTree 'qa\weekly-run.ps1'
   $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`""
   $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Friday -At '12:00'
-  # A Friday the computer was off or asleep at 12:00 runs as soon as it is back.
-  $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+  # Wakes a sleeping computer at 12:00; a Friday it was off runs as soon as it is back.
+  $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -WakeToRun -ExecutionTimeLimit (New-TimeSpan -Hours 2) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
   Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
   Write-Output "registered '$TaskName': Fridays 12:00 -> $script"
   return
@@ -98,8 +98,12 @@ try {
   git -C $FrontRepo fetch origin main --quiet *>> $log
   $env:QA_EXPECTED_SHA = (git -C $FrontRepo rev-parse origin/main).Trim()
   Say 'running the suite'
-  npx playwright test *>> $log
+  # The board specs write to one shared athlete, so phone and desktop must not run them at the same time.
+  $oneAtATime = 'assign-entries|board-pick|board-select|card-actions'
+  npx playwright test --grep-invert $oneAtATime *>> $log
   $suiteExit = $LASTEXITCODE
+  npx playwright test --grep $oneAtATime --workers=1 *>> $log
+  if ($LASTEXITCODE -ne 0) { $suiteExit = $LASTEXITCODE }
   Pop-Location
 
   # Every finding, grouped by severity, with the first-screen picture next to it.

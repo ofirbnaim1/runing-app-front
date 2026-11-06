@@ -136,6 +136,27 @@ test('a proposed key session: the one card fits, a reload reopens it, the coach 
   await expect(page.getByTestId('board-proposal-card-custom')).toHaveText('הגרסה שלך לספורטאי/ת');
 });
 
+// QA run 2026-11-06: the row of a proposed long run opened nothing, and the phone sheet said "this week" on another week.
+test('a proposed long run opens the same card, and its עריכה goes back to it', async ({ page }, info) => {
+  test.setTimeout(180_000);
+  const phone = info.project.name === 'phone';
+  await openWeek(page, phone);
+  await openPanel(page);
+  if (phone) await expect(page.getByTestId('suggestions-sheet')).not.toContainText('לשבוע הזה');
+  const row = page.locator('[data-testid="card-quality-pick"][data-pick-kind="long"]').first();
+  await row.scrollIntoViewIfNeeded();
+  await row.click();
+  const card = page.getByTestId('board-proposal-card');
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await expect(card.getByTestId('board-proposal-card-approve')).toBeVisible();
+
+  await card.getByTestId('board-proposal-card-edit').click();
+  await expect(card).toBeHidden();
+  await expect(page.getByTestId('suggestion-editor')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card).toBeVisible();
+});
+
 test('the suggestions panel opens the same paces card for a key session', async ({ page }, info) => {
   test.setTimeout(180_000);
   const phone = info.project.name === 'phone';
