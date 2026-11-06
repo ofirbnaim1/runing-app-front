@@ -98,8 +98,8 @@ try {
   git -C $FrontRepo fetch origin main --quiet *>> $log
   $env:QA_EXPECTED_SHA = (git -C $FrontRepo rev-parse origin/main).Trim()
   Say 'running the suite'
-  # The board specs write to one shared athlete, so phone and desktop must not run them at the same time.
-  $oneAtATime = 'assign-entries|board-pick|board-select|card-actions'
+  # These share one athlete or one saved Library row, or time out under the full load: they run one at a time.
+  $oneAtATime = 'assign-entries|board-pick|board-select|card-actions|today-swipe|L1 Library row menu'
   npx playwright test --grep-invert $oneAtATime *>> $log
   $suiteExit = $LASTEXITCODE
   npx playwright test --grep $oneAtATime --workers=1 *>> $log
