@@ -87,7 +87,7 @@ export const builderHe: Dictionary = {
   '10K pace': 'קצב 10K',
   '5K pace': 'קצב 5K',
   'Anchor pace': 'קצב עוגן',
-  'Offset (seconds per km)': 'תוספת (שניות לק״מ)',
+  'Offset (seconds per km)': 'תוספת (שניות לק"מ)',
   Exact: 'מדויק',
   Fixed: 'קבוע',
   'The anchor pace itself': 'קצב העוגן עצמו',

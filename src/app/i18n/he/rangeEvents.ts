@@ -18,7 +18,7 @@ export const rangeEventsHe: Dictionary = {
   "Note": "הערה",
   "{from} to {to}": "{from} עד {to}",
   "waiting for the coach to confirm": "ממתין לאישור המאמן/ת",
-  "{km} km": "{km} ק״מ",
+  "{km} km": "{km} ק\"מ",
   "goal {time}": "יעד {time}",
   "{event}. Open": "{event}. פתיחה",
 
@@ -61,7 +61,7 @@ export const rangeEventsHe: Dictionary = {
   "The name can have up to {count} characters.": "השם יכול להכיל עד {count} תווים.",
   "The note can have up to {count} characters.": "ההערה יכולה להכיל עד {count} תווים.",
   "A span can cover at most {count} days.": "טווח יכול לכלול עד {count} ימים.",
-  "Enter the distance in km, for example 21.1.": "הזינו מרחק בק״מ, למשל 21.1.",
+  "Enter the distance in km, for example 21.1.": "הזינו מרחק בק\"מ, למשל 21.1.",
   "Pick the race distance.": "בחרו את מרחק המרוץ.",
   "Pick a goal time.": "בחרו זמן מטרה.",
   "Required": "חובה",

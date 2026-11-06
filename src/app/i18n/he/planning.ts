@@ -394,7 +394,7 @@ export const planningHe: Dictionary = {
   'at repetition pace': 'בקצב R',
   'at 1500 pace': 'בקצב 1500',
   Marathon: 'מרתון',
-  '{n} km': '{n} ק״מ',
+  '{n} km': '{n} ק"מ',
   '{n}m': '{n}m',
   '{n}s': '{n}s',
   '{n} m': '{n} מ׳',

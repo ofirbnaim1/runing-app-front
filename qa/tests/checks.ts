@@ -15,6 +15,8 @@ export type Finding = {
 
 // App-wide wording rules (owner decisions). Each entry: text that must never show, and what to write instead.
 const BANNED_TERMS: { pattern: RegExp; instead: string }[] = [
+  // One spelling of the unit across the app (the plain quote, as in the Hebrew strings).
+  { pattern: /ק״מ/, instead: 'ק"מ' },
   { pattern: /ריצה חופשית/, instead: 'לא מתוכנן' },
   { pattern: /ריצת Garmin/, instead: 'לא מתוכנן / שם הריצה' },
   { pattern: /מתאמנ(ים|ות|ת)?(?![א-ת])/, instead: 'ספורטאים' },

@@ -34,7 +34,7 @@ export function RaceTag({ code, className }: { code?: string | null; className?:
   );
 }
 
-/** The code read as a short Hebrew line ("5 × 2 ק״מ בקצב 10K"). Renders nothing for a code the reader does not know. */
+/** The code read as a short Hebrew line ("5 × 2 ק"מ בקצב 10K"). Renders nothing for a code the reader does not know. */
 export function CodeReadingLine({ code, workoutType, className }: { code?: string | null; workoutType?: string | null; className?: string }) {
   const line = describeWorkoutCode(code, workoutType);
   if (!line) return null;
