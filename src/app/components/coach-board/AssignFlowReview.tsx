@@ -42,6 +42,7 @@ export type ReviewAthlete = {
   /** The week before this workout: km so far and the target. */
   weekKm: number | null;
   targetKm: number | null;
+  targetIsProposal?: boolean;
   quality: QualityCount;
 };
 
@@ -498,7 +499,7 @@ export function AssignFlowReview({
       meta: (
         <>
           {athlete.weekKm != null ? (
-            <span>{athlete.targetKm ? ltr(`${Math.round(athlete.weekKm)}/${Math.round(athlete.targetKm)}`) : ltr(String(Math.round(athlete.weekKm)))} {t('km')}</span>
+            <span>{athlete.targetKm && !athlete.targetIsProposal ? ltr(`${Math.round(athlete.weekKm)}/${Math.round(athlete.targetKm)}`) : ltr(String(Math.round(athlete.weekKm)))} {t('km')}</span>
           ) : null}
           <span>
             {ltr(`${quality.done}/${quality.planned}`)}{isChecked ? <span className="g-af-preview"> → {ltr(`${quality.done}/${quality.planned + 1}`)}</span> : null} {t('quality')}

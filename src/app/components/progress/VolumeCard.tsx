@@ -1,6 +1,7 @@
 // Km per week (or month) against the plan: planned workouts done, unplanned runs on top, the plan as a mark.
 import { ltr, t, tk } from '../../i18n/i18n';
 import type { VolumeModel } from '../../utils/progressPeriods';
+import { kmVsPlan } from '../../utils/kmVsPlan';
 import { byGender, dayMonth, formatKm, kmAxis, monthName, shortMonthName, weekRange } from '../../utils/progressText';
 import { CHART_COLORS, ChartLegend, LegendItem, ReadoutRow, ReadoutTitle, Swatch, VolumeChart, type AxisLabel } from './ProgressCharts';
 import { ProgressCard, ProgressCardLink, ProgressTile, TileUnit } from './ProgressCardParts';
@@ -35,7 +36,7 @@ export function VolumeCard({ model, gender }: { model: VolumeModel; gender: unkn
           <ReadoutRow
             swatch={<Swatch color={CHART_COLORS.done} />}
             label={t('Done')}
-            value={<>{t('{done} of {total} km', { done: formatKm(bucket.plannedDoneKm), total: formatKm(bucket.plannedKm) })} · {ltr(`${percent}%`)}</>}
+            value={<>{kmVsPlan(bucket.plannedDoneKm, bucket.plannedKm, { format: formatKm })} · {ltr(`${percent}%`)}</>}
           />
         ) : bucket.plannedDoneKm > 0 ? (
           <ReadoutRow swatch={<Swatch color={CHART_COLORS.done} />} label={t('Done from the plan')} value={t('{km} km', { km: formatKm(bucket.plannedDoneKm) })} />

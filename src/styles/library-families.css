@@ -198,6 +198,7 @@
     font-size: 11.5px;
   }
   .g-lf-icon-btn {
+    position: relative;
     display: inline-grid;
     place-items: center;
     width: 28px;
@@ -206,6 +207,8 @@
     color: var(--g-text-2);
     flex: 0 0 auto;
   }
+  /* 28px to the eye, 32px to the finger. */
+  .g-lf-icon-btn::after { content: ""; position: absolute; inset: -2px; }
   .g-lf-icon-btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--g-text); }
   .g-lf-link { align-self: flex-start; color: var(--g-accent-soft); font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
 

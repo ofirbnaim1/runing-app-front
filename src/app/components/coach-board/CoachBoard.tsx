@@ -108,7 +108,7 @@ import { AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock, SuggestionE
 import { RaceDayEditor, RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { WeeklyTargetsSheet } from './WeeklyTargetsSheet';
 import { ghostLabel } from './week-autofill-view.ts';
-import { dayIndex, type AutofillSuggestion } from './week-autofill.ts';
+import { addDays, dayIndex, type AutofillSuggestion } from './week-autofill.ts';
 import type { ProposalTemplate } from './week-proposal.ts';
 import { proposalPool, proposalWorkoutSteps } from './week-proposal-catalog.ts';
 import {
@@ -277,7 +277,8 @@ export function CoachBoard({
   }, [board.rows, cardId]);
   // Week autofill: ghost suggestions, the week summary per athlete, approval. Only the coach's approval saves.
   // The open suggestion card is kept in the address (`?card=date~athlete`): back from a workout page reopens it.
-  const [editing, setEditing] = useState<{ athleteId: string; date: string } | null>(() => parseOpenCard(readAddressParam(OPEN_CARD_PARAM)));
+  // `km`: the card's עריכה on a long run, which opens the small kilometres editor instead of the card.
+  const [editing, setEditing] = useState<{ athleteId: string; date: string; km?: true } | null>(() => parseOpenCard(readAddressParam(OPEN_CARD_PARAM)));
   useEffect(() => { replaceAddressParam(OPEN_CARD_PARAM, editing ? `${editing.date}~${editing.athleteId}` : null); }, [editing]);
   const [raceEditing, setRaceEditing] = useState<{ athleteId: string; date: string } | null>(null);
   const [targetsOpen, setTargetsOpen] = useState(false);
@@ -1001,9 +1002,11 @@ export function CoachBoard({
       paces: new Map([[athleteId, athleteById.get(athleteId)?.pace]]),
     };
   };
-  // The system's key session opens the one workout card (from its dotted ghost or its row in the panel).
-  const isProposalPick = (item: AutofillSuggestion) => item.kind === 'quality' && Boolean(item.templateId);
-  const proposalPick = editing ? editorGroup(editing).find(isProposalPick) : undefined;
+  // The system's key session, quality or long, opens the one workout card (from its dotted ghost or its row in the panel).
+  const isProposalPick = (item: AutofillSuggestion) => (item.kind === 'quality' || item.kind === 'long') && Boolean(item.templateId);
+  const proposalPick = editing && !editing.km ? editorGroup(editing).find(isProposalPick) : undefined;
+  // Closing the kilometres editor goes back to the card it came from (Back = one step).
+  const closeEditor = () => setEditing((current) => (current?.km ? { athleteId: current.athleteId, date: current.date } : null));
   // אישור ההצעה: this day only; the card then shows the new workout, waiting to be sent.
   const approveProposal = async (athleteId: string, date: string) => {
     const ids = await autofill.approveRun(athleteId, date);
@@ -1015,7 +1018,7 @@ export function CoachBoard({
   // An easy or long run suggested by kilometres: its own small editor.
   const renderEditor = (athleteId: string, date: string, inSheet = false) => {
     const group = editorGroup({ athleteId, date });
-    if (group.length === 0 || group.some(isProposalPick)) return null;
+    if (group.length === 0 || (!editing?.km && group.some(isProposalPick))) return null;
     return (
       <SuggestionEditor
         key={`${athleteId}|${date}|${group.map((item) => `${item.slot}${item.km}`).join(',')}`}
@@ -1377,7 +1380,7 @@ export function CoachBoard({
                               );
                             })()}
                             {cellGhosts.length > 0 ? (
-                              <Popover.Root open={editing?.athleteId === cell.athleteId && editing.date === cell.date && !proposalPick} onOpenChange={(open) => { if (!open) setEditing(null); }}>
+                              <Popover.Root open={editing?.athleteId === cell.athleteId && editing.date === cell.date && !proposalPick} onOpenChange={(open) => { if (!open) closeEditor(); }}>
                                 <Popover.Anchor asChild>
                                   <div className="flex min-w-0 flex-col gap-1" data-ghost-cell={key}>
                                     {cellGhosts.map((item) => (
@@ -1616,8 +1619,13 @@ export function CoachBoard({
         busy={editing ? autofill.busyIds.includes(editing.athleteId) : false}
         onClose={() => setEditing(null)}
         onSaveEdit={(custom) => { if (editing) autofill.editQuality(editing.athleteId, editing.date, { custom }); }}
+        onEditRun={proposalPick?.kind === 'long' ? () => { if (editing) setEditing({ ...editing, km: true }); } : undefined}
         onMove={(date) => {
           if (!editing) return;
+          if (proposalPick?.kind === 'long') {
+            if (autofill.moveSuggestion(editing.athleteId, editing.date, date)) setEditing({ athleteId: editing.athleteId, date });
+            return;
+          }
           autofill.editQuality(editing.athleteId, editing.date, { date });
           setEditing({ athleteId: editing.athleteId, date });
         }}
@@ -1632,7 +1640,7 @@ export function CoachBoard({
       {!isDesktop ? (
         <BottomSheet
           open={editing !== null && editorGroup(editing).length > 0 && !proposalPick}
-          onOpenChange={(open) => { if (!open) setEditing(null); }}
+          onOpenChange={(open) => { if (!open) closeEditor(); }}
           title={(() => {
             const first = editing ? editorGroup(editing)[0] : undefined;
             return first?.kind === 'long' ? t('Edit the long run') : t('Edit the suggested run');
@@ -1660,7 +1668,7 @@ export function CoachBoard({
         <BottomSheet
           open={suggestionsSheetOpen}
           onOpenChange={setSuggestionsSheetOpen}
-          title={t('Suggestions for this week')}
+          title={today >= weekStart && today <= addDays(weekStart, 6) ? t('Suggestions for this week') : `${t('Suggestions')} · ${rangeLabel}`}
           size="lg"
           data-testid="suggestions-sheet"
         >
