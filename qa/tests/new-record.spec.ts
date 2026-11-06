@@ -23,7 +23,7 @@ test.describe('coach', () => {
     }));
     await page.goto('/planning');
     const tag = page.locator('[data-new-record]').first();
-    await expect(tag).toContainText('שיא אישי · 10 ק"מ');
+    await expect(tag).toContainText(/שיא אישי · 10 ק["״]מ/);
     const row = page.locator('[data-kind="proposal"]').filter({ has: tag });
     await expect(row).not.toContainText('מרוץ לאישור');
     await row.locator('[data-today-run]').click();
@@ -48,7 +48,7 @@ test.describe('athlete', () => {
     const popup = page.getByTestId('new-record-celebration');
     await expect(popup).toContainText('שיא אישי חדש!');
     await expect(popup).toContainText('41:20');
-    await expect(popup).toContainText('10 ק"מ');
+    await expect(popup).toContainText(/10 ק["״]מ/);
     await expect(popup).toContainText('השיא עודכן בפרופיל שלך');
     await expect(popup).not.toContainText(/קצב|דק'\/ק"מ/);
     await popup.screenshot({ path: `test-results/new-record-${test.info().project.name}.png` });

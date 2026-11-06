@@ -23,12 +23,12 @@ test('desktop: the default columns, the week arrows in the "השבוע" header, 
   await page.screenshot({ path: 'test-results/athletes-stage2-desktop.png' });
 });
 
-test('phone: the peek shows the next workout', async ({ page }, info) => {
+test('phone: the peek shows the week tiles', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'the peek is the phone roster');
   await page.goto('/planning/athletes');
   await page.waitForLoadState('networkidle');
   await page.getByTestId('athletes-mobile').getByRole('button', { name: new RegExp(`^${noa.name}`) }).first().click();
-  await expect(page.getByTestId('athlete-peek').getByTestId('peek-next')).toBeVisible();
+  await expect(page.getByTestId('athlete-peek').getByTestId('peek-tiles')).toBeVisible();
 });
 
 test('the filters live in the link, and back from an athlete keeps them', async ({ page }, info) => {

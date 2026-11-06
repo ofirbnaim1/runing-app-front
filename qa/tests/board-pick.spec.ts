@@ -54,11 +54,19 @@ async function openWeek(page: Page, phone: boolean) {
   if (phone) {
     await expect(page.getByTestId('card-quality-pick').first()).toBeAttached({ timeout: 15_000 });
     await page.keyboard.press('Escape');
-    // The focused day reads "10/11" (2026-11-01), so the day is found by its date, not its number.
-    const tenth = page.locator('[role="columnheader"]:not([aria-selected="true"]) [data-testid="mboard-day"][data-date$="-10"]');
-    if (await tenth.count()) await tenth.first().click();
+    await walkToProposedDay(page);
   }
   await expect(page.locator('[data-ghost-chip*="quality"]').first()).toBeAttached({ timeout: 15_000 });
+}
+/** The proposal's days move with the calendar: walk the phone week until a day shows a proposed key session. */
+async function walkToProposedDay(page: Page) {
+  const days = page.locator('[role="columnheader"] [data-testid="mboard-day"]');
+  const ghost = page.locator('[data-ghost-chip*="quality"]').first();
+  await expect(days.first()).toBeVisible({ timeout: 15_000 });
+  for (let i = 0; i < await days.count() && !(await ghost.count()); i++) {
+    await days.nth(i).click();
+    await page.waitForTimeout(250);
+  }
 }
 /** The suggestions panel (desktop side tab, phone sheet); the desktop tab toggles and stays as it was left. */
 async function openPanel(page: Page) {
@@ -122,7 +130,7 @@ test('a proposed key session: the one card fits, a reload reopens it, the coach 
   await page.goBack();
   await expect(page).toHaveURL(/planning\/assignments/);
   expect(new URL(page.url()).searchParams.get('week')).toBe(week);
-  if (phone) await page.getByText('10', { exact: true }).first().click();
+  if (phone) await walkToProposedDay(page);
   await page.locator('[data-ghost-chip*="quality"]').first().click();
   await expectCardFits(page);
   await expect(page.getByTestId('board-proposal-card-custom')).toHaveText('הגרסה שלך לספורטאי/ת');
