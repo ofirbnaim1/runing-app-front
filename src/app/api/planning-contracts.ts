@@ -1437,3 +1437,128 @@ export interface WeekAutofillApplyResponse {
   cancelledCount: number;
   items: AssignedWorkout[];
 }
+
+export type SeasonPhase = 'build' | 'specific' | 'taper';
+
+export interface SeasonBlock {
+  phase: SeasonPhase;
+  weeks: number;
+  keySession: string;
+  secondSession: string;
+  longRun: string;
+  keySessionOther?: string | null;
+  secondSessionOther?: string | null;
+  longRunOther?: string | null;
+}
+
+export interface SeasonWeekRace {
+  goalId: string;
+  name: string;
+  date: string;
+  distanceKm?: number | null;
+  priority: string;
+  targetTime?: string | null;
+  replacesKeySession: boolean;
+}
+
+export interface SeasonWeek {
+  number: number;
+  weekStart: string;
+  phase: SeasonPhase;
+  deload: boolean;
+  deloadByCoach: boolean;
+  postRace: boolean;
+  /** Null until a formula or the coach sets it. */
+  plannedKm?: number | null;
+  longKm?: number | null;
+  marathonKmInLong?: number | null;
+  marathonKmInKey?: number | null;
+  marathonKmInSecond?: number | null;
+  thresholdKm?: number | null;
+  intervalKm?: number | null;
+  /** Number field -> "computed" | "coach". */
+  sources: Record<string, string>;
+  keySessionDay?: number | null;
+  secondSessionDay?: number | null;
+  keySessionCode?: string | null;
+  secondSession?: string | null;
+  longRun?: string | null;
+  note?: string | null;
+  races: SeasonWeekRace[];
+}
+
+export interface SeasonPlan {
+  clubId: string;
+  athleteId: string;
+  status: 'draft' | 'approved';
+  raceGoalId: string;
+  raceName: string;
+  raceDate: string;
+  raceDistanceKm?: number | null;
+  startWeek: string;
+  deloadEvery: number;
+  peakWeeklyKm?: number | null;
+  peakLongKm?: number | null;
+  deloadSizePercent?: number | null;
+  taperStepsPercent?: number[] | null;
+  marathonShareCapPercent?: number | null;
+  longMarathonShareCapPercent?: number | null;
+  weeklyRiseCapPercent?: number | null;
+  riseCapAfterLightWeekPercent?: number | null;
+  rulesVersion?: string | null;
+  blocks: SeasonBlock[];
+  weeks: SeasonWeek[];
+  approvedAt?: string | null;
+  approvedByEmail?: string | null;
+  updatedAt: string;
+  updatedByEmail: string;
+}
+
+export interface SaveSeasonPlanRequest {
+  raceGoalId: string;
+  startWeek: string;
+  deloadEvery: number;
+  peakWeeklyKm?: number | null;
+  peakLongKm?: number | null;
+  deloadSizePercent?: number | null;
+  taperStepsPercent?: number[] | null;
+  marathonShareCapPercent?: number | null;
+  longMarathonShareCapPercent?: number | null;
+  weeklyRiseCapPercent?: number | null;
+  riseCapAfterLightWeekPercent?: number | null;
+  blocks: SeasonBlock[];
+  weeks: SeasonWeek[];
+}
+
+export interface SeasonRaceOption {
+  goalId: string;
+  name: string;
+  date: string;
+  distanceKm?: number | null;
+  priority: string;
+  targetTime?: string | null;
+  daysUntil: number;
+  isPast?: boolean;
+}
+
+export interface SeasonPlanWarning {
+  code: string;
+  weekNumber?: number | null;
+  count?: number | null;
+  raceName?: string | null;
+  otherRaceName?: string | null;
+}
+
+export interface SeasonPlanContextResponse {
+  plan?: SeasonPlan | null;
+  draft?: SeasonPlan | null;
+  races: SeasonRaceOption[];
+  startingPoint: { weeklyKm?: number | null; longestKm?: number | null; vdot?: number | null };
+  warnings: SeasonPlanWarning[];
+  today: string;
+}
+
+export interface SeasonPlanResultResponse {
+  plan: SeasonPlan;
+  warnings: SeasonPlanWarning[];
+}

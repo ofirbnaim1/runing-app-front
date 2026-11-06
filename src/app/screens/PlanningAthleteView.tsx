@@ -66,6 +66,7 @@ import { parseThreadKey } from '../utils/needsAttention';
 import { AthleteHeader } from '../components/coach/athlete-view/AthleteHeader';
 import { AthleteHistoryWeeks, HistoryFilterChips } from '../components/coach/athlete-view/AthleteHistoryWeeks';
 import { AthleteViewTabs, athletePanelId, athleteTabId } from '../components/coach/athlete-view/AthleteViewTabs';
+import { SeasonPlanCard } from '../components/coach/season/SeasonPlanCard';
 import { AthletePainCard } from '../components/coach/athlete-view/AthletePainCard';
 import { recentPainReports } from '../utils/painReports';
 import { buildAssignWorkoutPath } from '../components/planning/assign-athlete-link';
@@ -783,6 +784,8 @@ function AthleteViewScreen() {
   const boardPanel = selectedAthlete ? (
     <div className="g-page-stack flex min-w-0 flex-col">
       <AthletePainCard reports={painReports} onOpen={openRow} />
+
+      <SeasonPlanCard athleteId={selectedAthlete.athleteId} onAddRace={() => setTab('profile')} />
 
       <WeekWorkoutsCard
         weekly={weeklySummary}
