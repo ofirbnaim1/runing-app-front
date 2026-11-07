@@ -3326,6 +3326,8 @@ input[type='date'] {
      sticks to the bottom of the scrolling body, and the date step is the phone's day board with the whole week open, centred. */
   .g-af-shell.is-desk .g-af-card-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
   .g-af-shell.is-desk .g-af-card-group-head { grid-column: 1 / -1; }
+  /* The paces in עריכה live in the narrow blocks column: one card a row, or three columns squeeze the card to 105px. */
+  .g-af-shell.is-desk .g-af-edit-paces .g-af-card-group { grid-template-columns: minmax(0, 1fr); }
   .g-af-shell.is-desk .g-af-footer { position: sticky; bottom: 0; z-index: 20; margin-top: auto; }
   .g-af-shell.is-desk .g-af-pdate { width: 100%; max-width: 1120px; margin-inline: auto; flex: 1; }
   .g-af-shell.is-desk .g-af-pdate .g-af-footer { margin: 4px 0 12px; border: 1px solid var(--g-hair); border-radius: var(--g-r-md); }
