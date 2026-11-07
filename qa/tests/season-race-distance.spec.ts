@@ -38,3 +38,28 @@ test('a race with no distance says so, and the coach sets it in the season sheet
   await expect(page.getByText('כדי לחשב את השבועות צריך להגדיר את מרחק המירוץ')).toBeHidden();
   await page.screenshot({ path: `test-results/season-race-distance-${test.info().project.name}.png` });
 });
+
+// 2026-11-07, council review: tapping the distance already chosen threw away the coach's block choices.
+test('tapping the distance already set keeps the blocks the coach chose', async ({ page }) => {
+  const saved = { ...draft(42.2), blocks: [{ phase: 'base', weeks: 2, keySession: 'tempo_hm' }] };
+  const blocks: unknown[] = [];
+  await page.route('**/season-plan', (route) => route.fulfill({
+    json: { races: [race], draft: saved, warnings: [], progress: null, startingPoint: { enough: true }, today: '2026-11-07' },
+  }));
+  await page.route('**/season-plan/preview', (route) => {
+    blocks.push(route.request().postDataJSON().blocks);
+    return route.fulfill({ json: { plan: saved, warnings: [] } });
+  });
+
+  await page.goto(`/planning/athlete-view?athleteId=${encodeURIComponent(noa.athleteId)}`);
+  await page.getByTestId('season-build').click();
+  await page.getByRole('button', { name: /מרחק המירוץ/ }).click();
+  await page.getByRole('radio', { name: /42\.2/ }).click();
+  await page.waitForTimeout(800);
+  expect(JSON.stringify(blocks.at(-1) ?? 'none')).not.toBe('[]');
+  await page.getByRole('radio', { name: /21\.1/ }).click();
+
+  await expect.poll(() => blocks.length).toBeGreaterThan(0);
+  await expect.poll(() => JSON.stringify(blocks.at(-1))).toBe('[]');
+  expect(blocks.slice(0, -1).every((sent) => JSON.stringify(sent).includes('tempo_hm'))).toBe(true);
+});
