@@ -11,8 +11,8 @@ import type { PlanStepSpan } from '../../../utils/planOverlay';
 import { paceClock, segmentStreamStats, type SegmentStreamStats } from '../../../utils/workoutReview';
 import { formatDistanceValue, formatDuration } from '../../../utils/formatters';
 import {
-  buildChartAxis, buildChartGroups, defaultGroupIndex, groupSummary, groupVisible, readChartView, saveChartView, segmentLength, stridesLength,
-  type ChartColumn, type ChartGroup, type ChartView, type ColumnTone,
+  buildChartAxis, buildChartGroups, chartSteps, defaultGroupIndex, groupSummary, groupVisible, readChartView, saveChartView, segmentLength, stridesLength,
+  type ChartColumn, type ChartGroup, type ChartStep, type ChartView, type ColumnTone,
 } from './execution-columns';
 import { CHART_COLORS, ExecutionChart3D } from './executionChart3d';
 import { stridesRows } from './segment-ladder';
@@ -127,14 +127,14 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
     if (selection && !groupVisible(groups[selection.group], next)) setSelection(null);
   };
 
-  const nav = groups.flatMap((group, index) => (groupVisible(group, view) ? [index] : []));
-  const position = selection ? nav.indexOf(selection.group) : -1;
-  const pickGroup = (index: number | undefined) => { if (index !== undefined) setSelection({ group: index, column: null }); };
+  const steps = chartSteps(groups, view);
+  const position = selection ? steps.findIndex((step) => step.group === selection.group && step.column === selection.column) : -1;
+  const pickStep = (step: ChartStep | undefined) => { if (step) setSelection(step); };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'ArrowLeft') pickGroup(nav[Math.min(nav.length - 1, position + 1)]);
-    else if (event.key === 'ArrowRight') pickGroup(nav[Math.max(0, position - 1)]);
-    else if (event.key === 'Home') pickGroup(nav[0]);
-    else if (event.key === 'End') pickGroup(nav[nav.length - 1]);
+    if (event.key === 'ArrowLeft') pickStep(steps[Math.min(steps.length - 1, position + 1)]);
+    else if (event.key === 'ArrowRight') pickStep(steps[Math.max(0, position - 1)]);
+    else if (event.key === 'Home') pickStep(steps[0]);
+    else if (event.key === 'End') pickStep(steps[steps.length - 1]);
     else if (event.key === 'Escape') setSelection(null);
     else return;
     event.preventDefault();
@@ -174,7 +174,7 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
         tabIndex={0}
         aria-label={t('Plan vs execution by segment')}
         aria-valuemin={1}
-        aria-valuemax={Math.max(1, nav.length)}
+        aria-valuemax={Math.max(1, steps.length)}
         aria-valuenow={Math.max(1, position + 1)}
         aria-valuetext={model?.title ?? t('No segment chosen')}
         className="relative min-h-[240px] w-full min-w-0 select-none rounded-lg outline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-g-accent md:min-h-[320px]"
@@ -185,8 +185,8 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
       {model ? (
         <SegmentPanel
           model={model}
-          onPrevious={position > 0 ? () => pickGroup(nav[position - 1]) : undefined}
-          onNext={position >= 0 && position < nav.length - 1 ? () => pickGroup(nav[position + 1]) : undefined}
+          onPrevious={position > 0 ? () => pickStep(steps[position - 1]) : undefined}
+          onNext={position >= 0 && position < steps.length - 1 ? () => pickStep(steps[position + 1]) : undefined}
           onClose={() => setSelection(null)}
         />
       ) : (
@@ -352,15 +352,15 @@ function panelModel(group: ChartGroup, column: ChartColumn | undefined, stats: M
 
 const NAV_CLASS = 'inline-grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-xl border border-g-hair bg-[rgba(255,255,255,0.04)] text-g-text disabled:cursor-default disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-g-accent';
 
-/** Details of the chosen segment, under the chart, with one-step navigation (next on the left, like the chart). */
+/** Details of the chosen segment or column, under the chart; the arrows walk column by column (next on the left, like the chart). */
 function SegmentPanel({ model, onPrevious, onNext, onClose }: { model: PanelModel; onPrevious?: () => void; onNext?: () => void; onClose: () => void }) {
   return (
     <div className="flex flex-col gap-2.5 rounded-g-md border border-g-hair bg-[rgba(255,255,255,0.04)] px-3 py-3" aria-live="polite" data-testid="execution-segment-panel">
       <div className="flex items-center gap-2">
-        <button type="button" className={NAV_CLASS} aria-label={t('Previous segment')} disabled={!onPrevious} onClick={onPrevious}>
+        <button type="button" className={NAV_CLASS} aria-label={t('Previous column')} disabled={!onPrevious} onClick={onPrevious}>
           <ChevronRight aria-hidden="true" className="h-5 w-5" strokeWidth={2.4} />
         </button>
-        <button type="button" className={NAV_CLASS} aria-label={t('Next segment')} disabled={!onNext} onClick={onNext}>
+        <button type="button" className={NAV_CLASS} aria-label={t('Next column')} disabled={!onNext} onClick={onNext}>
           <ChevronLeft aria-hidden="true" className="h-5 w-5" strokeWidth={2.4} />
         </button>
         <span className="flex min-w-0 flex-1 flex-col">

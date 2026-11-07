@@ -373,8 +373,14 @@ function AthleteViewScreen() {
     [athletes, selectedAthleteId],
   );
 
-  // Races, notes and unavailable spans of the next half year: the card below and "Next race" in the header.
-  const eventsTo = useMemo(() => new Date(Date.parse(`${todayIso}T00:00:00Z`) + 180 * 86_400_000).toISOString().slice(0, 10), [todayIso]);
+  // Races, notes and unavailable spans of the next half year, and up to the shown week when the board is further
+  // ahead: the card below and "Next race" in the header.
+  const eventsTo = useMemo(() => {
+    const dayAfter = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+    const halfYear = dayAfter(todayIso, 180);
+    const shownWeekEnd = dayAfter(summaryWeekStart, 6);
+    return shownWeekEnd > halfYear ? shownWeekEnd : halfYear;
+  }, [summaryWeekStart, todayIso]);
   const athleteEvents = useCalendarEvents(
     selectedAthlete ? { role: 'coach', clubId: getPlanningSession().clubId, athleteId: selectedAthlete.athleteId } : null,
     // From the shown week too, so its days carry their away days and races.
@@ -806,6 +812,7 @@ function AthleteViewScreen() {
             label={t('Athlete week')}
             weekStart={summaryWeekStart}
             currentWeekStart={currentWeekStart}
+            allowFuture
             onChange={setSummaryWeekStart}
             fill
           />
