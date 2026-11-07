@@ -535,6 +535,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
                   <GroupedSection title={t('Starting point')} note={t('Under 3 weeks of runs, so the coach sets the starting point.')} data-testid="season-starting-typed">
                     <GroupedInputRow label={t('Weekly volume')} inputMode="decimal" unit={t('km')} value={startWeekly} placeholder={kmText(context.startingPoint.weeklyKm)} onChange={(value) => { setStartWeekly(value); update({ startingWeeklyKm: parseKm(value) }); }} data-testid="season-starting-weekly" />
                     <GroupedInputRow label={t('Longest run')} inputMode="decimal" unit={t('km')} value={startLongest} placeholder={kmText(context.startingPoint.longestKm)} onChange={(value) => { setStartLongest(value); update({ startingLongestKm: parseKm(value) }); }} />
+                    {context.startingPoint.vdot != null ? <div className="p-3"><KeyValueRow label="VDOT" value={<bdi dir="ltr">{context.startingPoint.vdot}</bdi>} /></div> : null}
                   </GroupedSection>
                 ) : (
                   <GroupedSection title={t('Starting point · from the runs')}>
