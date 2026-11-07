@@ -4,6 +4,7 @@ import { inferWorkoutTypeFromName, liveWorkoutCode, nominalWorkoutKm, normalizeW
 import { codeTypeOf } from '../planning/workout-code-reading.ts';
 import { regionLabel } from '../../utils/bodyMap.ts';
 import { estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate.ts';
+import { seasonLongChoice, seasonPhase, seasonPick, seasonSessions, seasonWhyLines, type SeasonSession } from './season-proposal.ts';
 import {
   addDays,
   computeWeekAutofill,
@@ -768,21 +769,31 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   const { athlete, assignments, weekStart, today } = input;
   const mode = input.mode ?? 'normal';
   const history = withWeekRace(readableHistory(athlete.history, input.templates), athlete.blockedDates, weekStart, today);
-  const phase = proposalPhase(history);
-  const volume = proposalVolume({ history, targetKm: athlete.targetKm != null && athlete.targetKm > 0 ? athlete.targetKm : null, phase, mode });
+  // The approved season plan's week, when it has numbers: the week is built from it, not grown from the recent load.
+  const season = athlete.season && athlete.season.plannedKm != null && athlete.season.plannedKm > 0 ? athlete.season : null;
+  const racePhase = proposalPhase(history);
+  const phase: ProposalPhase = season ? (racePhase === 'race' ? 'race' : seasonPhase(season)) : racePhase;
+  const volume = season
+    ? seasonVolume(season, history, mode)
+    : proposalVolume({ history, targetKm: athlete.targetKm != null && athlete.targetKm > 0 ? athlete.targetKm : null, phase, mode });
   const review: string[] = [];
   const notes: string[] = [];
+  if (season && athlete.targetKm != null && athlete.targetKm > 0 && Math.abs(athlete.targetKm - season.plannedKm!) > TARGET_VS_SEASON_SHARE * season.plannedKm!) {
+    review.push(t('The weekly target ({target} km) differs from the season plan ({km} km)', { target: athlete.targetKm, km: season.plannedKm }));
+  }
   const pain = painEffect(history);
   if (pain?.counts) review.push(painText(pain.report));
   else if (pain) notes.push(t('Mild {pain}, pain-free runs since: no change', { pain: painText(pain.report) }));
   const noRuns = !history || (average(history.recentWeeksKm) == null && history.lastLongKm == null);
   if (noRuns) review.push(t('No runs in the last 3 weeks'));
   // Nothing to grow from: a careful first week, never the coach's full target split over two days.
-  if (noRuns && volume.km != null && volume.km > NO_HISTORY_MAX_KM) {
+  if (noRuns && !season && volume.km != null && volume.km > NO_HISTORY_MAX_KM) {
     notes.push(t('No runs to read: a first week of {km} km instead of {target} km', { km: NO_HISTORY_MAX_KM, target: volume.km }));
     volume.km = NO_HISTORY_MAX_KM;
   }
-  const runCaps = noRuns ? noHistoryRunCaps(athlete.easyTarget.easySlowPaceSeconds) : undefined;
+  const runCaps = noRuns && !season ? noHistoryRunCaps(athlete.easyTarget.easySlowPaceSeconds) : undefined;
+  const seasonInfo = season ? { weekNumber: season.weekNumber, totalWeeks: season.totalWeeks, raceName: season.raceName } : null;
+  const sessions: SeasonSession[] = season ? seasonSessions(season) : [];
 
   const plain = computeWeekAutofill(input);
   if (volume.km == null) {
@@ -791,14 +802,19 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   }
   const info = (longKm?: number, qualityCount = 0) => ({
     phase: phaseLabel(phase),
-    reason: reasonText({ phase, history, volumeKm: volume.km!, averageKm: volume.averageKm, deload: volume.deload }),
+    reason: season
+      ? t('Season plan: {race} · week {n} of {total} · {km} km', { race: season.raceName || t('the race'), n: season.weekNumber, total: season.totalWeeks, km: volume.km })
+      : reasonText({ phase, history, volumeKm: volume.km!, averageKm: volume.averageKm, deload: volume.deload }),
     mode,
     volumeKm: mode === 'break' ? 0 : volume.km!,
     review,
     notes,
+    season: seasonInfo,
     whyLines: mode === 'break'
       ? [t('A break week: nothing is proposed')]
-      : whyLinesFor({ phase, history, volumeKm: volume.km!, averageKm: volume.averageKm, deload: volume.deload, longKm, qualityCount, mode, afterRace: phase === 'maintenance' && mode !== 'no_quality' && isWeekAfterRace(history?.lastRaceDate, input.weekStart) }),
+      : season
+        ? seasonWhyLines({ season, phaseLabel: phaseLabel(phase), volumeKm: volume.km!, longKm, sessions, mode })
+        : whyLinesFor({ phase, history, volumeKm: volume.km!, averageKm: volume.averageKm, deload: volume.deload, longKm, qualityCount, mode, afterRace: phase === 'maintenance' && mode !== 'no_quality' && isWeekAfterRace(history?.lastRaceDate, input.weekStart) }),
   });
   if (mode === 'break') {
     return { ...plain, targetKm: plain.targetKm, status: 'no_gap', suggestions: [], suggestedKm: 0, gapKm: 0, extension: null, proposal: info() };
@@ -819,7 +835,8 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   if (!hasLong && noLong) notes.push(t('No long run this week: the race is the key session'));
   else if (!hasLong && !longDate && !noLong && free.some((date) => [5, 6].includes(dayIndex(date)))) notes.push(t('No long run this week: a race is too close'));
   const raceDates = Array.from(raceDatesOf(athlete));
-  const lighter = volume.deload || phase === 'taper' || mode === 'light' || review.length > 0;
+  // A season week is as light as the plan made it: the taper and the lighter weeks are already in its numbers.
+  const lighter = season ? (volume.deload || mode === 'light' || review.length > 0) : (volume.deload || phase === 'taper' || mode === 'light' || review.length > 0);
   // The real reason the week is lighter, never just "a lighter week".
   const lighterCause = pain?.counts ? painText(pain.report)
     : noRuns ? t('no runs in the last 3 weeks')
@@ -833,7 +850,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   if (sideRace && mode !== 'no_quality') notes.push(t('A C race this week: it takes one quality session\'s place'));
   // A run/walk athlete gets one run/walk session a week instead of quality.
   const runwalk = isRunwalkAthlete(history);
-  const wanted = mode === 'no_quality' ? 0 : Math.max(0, (runwalk ? (phase === 'race' ? 0 : 1) : qualityCountFor(phase, volume.averageKm, maintenanceQuality(history?.lastRaceDate, input.weekStart, lighter))) - coachQuality.length - (sideRace && !runwalk ? 1 : 0));
+  const wanted = mode === 'no_quality' ? 0 : Math.max(0, (runwalk ? (phase === 'race' ? 0 : 1) : season ? (phase === 'race' ? 0 : sessions.length) : qualityCountFor(phase, volume.averageKm, maintenanceQuality(history?.lastRaceDate, input.weekStart, lighter))) - coachQuality.length - (sideRace && !runwalk && !season ? 1 : 0));
   // The caps measure work time against the athlete's week, with their own factor learned from the coach's sessions.
   const minutes = weeklyMinutes(volume.averageKm, athlete.easyTarget.easySlowPaceSeconds);
   const cap: CapBasis = { weeklyMinutes: minutes, factor: learnedCapFactor(history?.recentQuality ?? [], input.templates, minutes).factor };
@@ -845,6 +862,20 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     for (const item of lockedQuality) {
       const template = byId.get(item.templateId);
       if (template && days.has(item.date)) picks.push(toPick(item.date, template, item.locked ? t('Your choice') : item.why, item.locked, item.custom));
+    }
+  } else if (season && !runwalk && wanted > 0) {
+    // The plan's sessions on the plan's days when they are free and clear; otherwise the next clear day.
+    const hardDates = new Set(live.filter((item) => !isAutofillOrigin(item)).map((item) => sameDate(item.scheduledDate)));
+    const placed: string[] = [];
+    for (const session of sessions.slice(0, wanted)) {
+      const date = seasonSessionDate({
+        wanted: addDays(weekStart, session.day), free: free.filter((date) => date !== longDate), longDate, hardDates, raceDates, picked: placed,
+      });
+      if (!date) { notes.push(t('No clear day this week for {kind} from the season plan', { kind: session.label })); continue; }
+      const pick = seasonPick(input.templates, session);
+      if (!pick) { notes.push(t('Season plan: {kind} has no Library workout, pick one by hand', { kind: session.label })); continue; }
+      placed.push(date);
+      picks.push(toPick(date, pick.template, pick.why, false));
     }
   } else {
     const dates = qualityDates({
@@ -912,7 +943,9 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     code: pick.code,
     estimatedDistanceMeters: pick.km * 1000,
   }));
-  const longKm = proposalLongKm({ lastLongKm: history?.lastLongKm, volumeKm: volume.km, easySlowPaceSeconds: athlete.easyTarget.easySlowPaceSeconds, lighter });
+  const longKm = season && season.longKm != null && season.longKm > 0
+    ? Math.max(MIN_RUN_KM, Math.round(season.longKm))
+    : proposalLongKm({ lastLongKm: history?.lastLongKm, volumeKm: volume.km, easySlowPaceSeconds: athlete.easyTarget.easySlowPaceSeconds, lighter });
   const result = computeWeekAutofill({
     ...input,
     athlete: { ...athlete, targetKm: volume.km },
@@ -928,6 +961,12 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   const longRuns = result.suggestions.map((item) => {
     if (item.kind !== 'long') return item;
     const km = Math.round(item.km);
+    if (season) {
+      // The plan says what the long run is; a long run the coach edited keeps its km.
+      const choice = seasonLongChoice(input.templates, season, km, finishPace);
+      if (!choice || (item.locked && choice.template.km !== km)) return item;
+      return { ...item, km: choice.template.km, code: choice.template.code || choice.template.name, workoutType: 'long', templateId: choice.template.templateId, name: choice.template.name, why: choice.why };
+    }
     const finish = lighter || phase === 'taper' || phase === 'race'
       ? undefined
       : input.templates.find((template) => template.longFinish === finishPace && template.km === km);
@@ -961,6 +1000,39 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     suggestedKm: result.suggestedKm + pickedKm,
     proposal: info(result.suggestions.find((item) => item.kind === 'long')?.km ?? (hasLong ? longKm : undefined), picks.length + coachQuality.length),
   };
+}
+
+/** Over this share apart, the coach's weekly target and the season plan's week disagree: worth a look before approving. */
+const TARGET_VS_SEASON_SHARE = 0.1;
+
+/** A season week's volume: the plan's km, lighter only when the coach chose a light week. */
+function seasonVolume(season: NonNullable<WeekAutofillAthleteContext['season']>, history: WeekProposalHistory | undefined, mode: ProposalMode): { km: number | null; deload: boolean; averageKm: number | null } {
+  const averageKm = strongest(history?.recentWeeksKm ?? []);
+  let km = season.plannedKm ?? 0;
+  if (mode === 'light') km *= LIGHT_FACTOR;
+  return { km: Math.round(km), deload: season.deload || season.recovering, averageKm: averageKm == null ? null : Math.round(averageKm) };
+}
+
+/** The plan's day for a session when it is free and clear of the long run, other sessions and races; else the nearest clear day. */
+function seasonSessionDate(input: {
+  wanted: string;
+  free: readonly string[];
+  longDate: string | null;
+  hardDates: ReadonlySet<string>;
+  raceDates: readonly string[];
+  picked: readonly string[];
+}): string | null {
+  const clear = (date: string) => {
+    const near = [addDays(date, -1), date, addDays(date, 1)];
+    if (input.longDate && near.includes(input.longDate)) return false;
+    if (near.some((item) => input.hardDates.has(item) || input.picked.includes(item))) return false;
+    return !input.raceDates.some((race) => date <= race && addDays(date, RACE_CLEAR_DAYS) >= race);
+  };
+  if (input.free.includes(input.wanted) && clear(input.wanted)) return input.wanted;
+  const byDistance = [...input.free]
+    .filter((date) => QUALITY_DAY_ORDER.includes(dayIndex(date)) && clear(date))
+    .sort((a, b) => Math.abs(dayIndex(a) - dayIndex(input.wanted)) - Math.abs(dayIndex(b) - dayIndex(input.wanted)) || a.localeCompare(b));
+  return byDistance[0] ?? null;
 }
 
 /** The plain long run closest to the wanted km (the catalog has one per whole km; the Library's own stands in). */

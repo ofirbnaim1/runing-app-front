@@ -1353,6 +1353,41 @@ export interface WeekAutofillAthleteContext {
   rejectedDatesThisWeek?: string[];
   /** Week proposal inputs: recent load, the quality ladder and the next race. Omitted by older backends. */
   history?: WeekProposalHistory;
+  /** This week of the athlete's approved season plan: the proposal is built from it. Null or omitted without one. */
+  season?: WeekProposalSeason | null;
+}
+
+/** One week of the approved season plan, as the weekly proposal reads it. Session kinds are SeasonWeek's. */
+export interface WeekProposalSeason {
+  weekNumber: number;
+  totalWeeks: number;
+  phase: 'build' | 'specific' | 'taper' | string;
+  deload: boolean;
+  recovering: boolean;
+  postRace: boolean;
+  raceName: string;
+  raceDate: string;
+  raceDistanceKm: number | null;
+  plannedKm: number | null;
+  longKm: number | null;
+  longRun: string | null;
+  longRunOther?: string | null;
+  marathonKmInLong: number | null;
+  halfMarathonKmInLong: number | null;
+  keySession: string | null;
+  keySessionOther?: string | null;
+  keySessionCode?: string | null;
+  /** Main part km. */
+  keySessionKm: number | null;
+  /** 0 = Sunday. */
+  keySessionDay: number;
+  marathonKmInKey?: number | null;
+  secondSession: string | null;
+  secondSessionOther?: string | null;
+  secondSessionKm: number | null;
+  secondSessionDay: number;
+  note?: string | null;
+  races: Array<{ name: string; date: string; distanceKm: number | null; priority: string; replacesKeySession: boolean }>;
 }
 
 export interface WeekProposalHistory {

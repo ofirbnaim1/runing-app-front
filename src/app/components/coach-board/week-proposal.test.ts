@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { WeekAutofillAthleteContext, WeekProposalHistory } from '../../api/planning-contracts.ts';
+import type { WeekAutofillAthleteContext, WeekProposalHistory, WeekProposalSeason } from '../../api/planning-contracts.ts';
 import { setLang } from '../../i18n/i18n.ts';
 import { addDays, dayIndex, EMPTY_LOCKS, type AthleteLocks, type AutofillAssignment } from './week-autofill.ts';
 import { allCatalogCandidates, longEasyCandidates, proposalLongEasies, proposalPool } from './week-proposal-catalog.ts';
+import { seasonLongChoice, seasonPick, seasonSessions } from './season-proposal.ts';
 import {
   computeWeekProposal,
   firstWeekAutofill,
@@ -670,4 +671,109 @@ test('a run written as an offset from the old comfortable pace is never proposed
     { templateId: 'float', name: 'TMPO·2×(15m@T+3m)', workoutType: 'tempo', steps: set(run('vdot_threshold'), float) },
   ], { thresholdPaceSeconds: 230 });
   assert.deepEqual(pool.map((item) => item.templateId), ['anchor', 'float']);
+});
+
+// ---------------------------------------------------------------- the week from the season plan (2026-11-07)
+
+const seasonWeek = (extra: Partial<WeekProposalSeason> = {}): WeekProposalSeason => ({
+  weekNumber: 7,
+  totalWeeks: 24,
+  phase: 'build',
+  deload: false,
+  recovering: false,
+  postRace: false,
+  raceName: 'Seville',
+  raceDate: '2027-04-25',
+  raceDistanceKm: 42.2,
+  plannedKm: 66,
+  longKm: 22,
+  longRun: 'marathon_part',
+  marathonKmInLong: 6,
+  halfMarathonKmInLong: null,
+  keySession: 'tempo_t',
+  keySessionKm: 8,
+  keySessionDay: 1,
+  secondSession: 'intervals_10k',
+  secondSessionKm: 5,
+  secondSessionDay: 4,
+  races: [],
+  ...extra,
+});
+
+const SEASON_LIBRARY: ProposalTemplate[] = [
+  ...LIBRARY,
+  { ...template('tmp-t8', 'tempo', 8000), code: 'TMPO · 8K@T' },
+  { ...template('tmp-t5', 'tempo', 5000), code: 'TMPO · 5K@T' },
+  { ...template('int-10k-5', 'intervals', 5000), code: 'INT · 5×1K@10K' },
+  { ...template('int-10k-8', 'intervals', 8000), code: 'INT · 8×1K@10K' },
+  { ...template('lng-m-22-6', 'long', 6000, 22), code: 'LONG · 22K[6@M]', longFinish: 'M' },
+  { ...template('lng-m-22-10', 'long', 10000, 22), code: 'LONG · 22K[10@M]', longFinish: 'M' },
+  { ...template('lng-e-22', 'long', 22000, 22), code: 'LNG · 22K@E', longEasy: true },
+  { ...template('lng-e-18', 'long', 18000, 18), code: 'LNG · 18K@E', longEasy: true },
+];
+
+const proposeSeason = (season: Partial<WeekProposalSeason> = {}, extra: Partial<WeekAutofillAthleteContext> = {}, mode?: 'normal' | 'light' | 'no_quality' | 'break') =>
+  computeWeekProposal({
+    athlete: athlete({ targetKm: 66, season: seasonWeek(season), ...extra }),
+    assignments: [],
+    weekStart: WEEK,
+    today: WEEK,
+    templates: SEASON_LIBRARY,
+    mode,
+  });
+
+test('a season week is built from the plan: its volume, its long run with the marathon part, its sessions on its days', () => {
+  const result = proposeSeason();
+  const info = result.proposal!;
+  assert.equal(info.volumeKm, 66);
+  assert.deepEqual(info.season, { weekNumber: 7, totalWeeks: 24, raceName: 'Seville' });
+  assert.equal(info.phase, 'בנייה');
+  const long = result.suggestions.find((item) => item.kind === 'long')!;
+  assert.equal(long.km, 22);
+  assert.equal(long.templateId, 'lng-m-22-6');
+  const quality = result.suggestions.filter((item) => item.kind === 'quality');
+  assert.deepEqual(quality.map((item) => [dayIndex(item.date), item.templateId]), [[1, 'tmp-t8'], [4, 'int-10k-5']]);
+  assert.ok(quality.every((item) => item.why?.includes('תכנית העונה')));
+  assert.equal(result.suggestions.reduce((sum, item) => sum + item.km, 0), 66);
+  assert.ok(info.whyLines[0].includes('שבוע 7 מתוך 24'));
+  assert.deepEqual(info.review, []);
+});
+
+test('a season week keeps the plan when the recent load would say otherwise, and a target far from the plan is flagged', () => {
+  const heavy = proposeSeason({}, { history: history({ recentWeeksKm: [90, 92, 88], lastLongKm: 30 }) });
+  assert.equal(heavy.proposal!.volumeKm, 66);
+  assert.equal(heavy.suggestions.find((item) => item.kind === 'long')!.km, 22);
+  const apart = proposeSeason({}, { targetKm: 90 });
+  assert.equal(apart.proposal!.review.length, 1);
+  assert.ok(apart.proposal!.review[0].includes('90'));
+});
+
+test('a race in the season week takes the key session, a light mode shortens the week, and no quality drops the sessions', () => {
+  const race = proposeSeason({ races: [{ name: 'Park 10K', date: day(2), distanceKm: 10, priority: 'C', replacesKeySession: true }] });
+  assert.deepEqual(race.suggestions.filter((item) => item.kind === 'quality').map((item) => item.templateId), ['int-10k-5']);
+  assert.equal(proposeSeason({}, {}, 'light').proposal!.volumeKm, 53);
+  assert.equal(proposeSeason({}, {}, 'no_quality').suggestions.filter((item) => item.kind === 'quality').length, 0);
+});
+
+test('a season session the Library cannot serve leaves a note, a half part picks the HM finish, easy long stays plain', () => {
+  const test1 = proposeSeason({ keySession: 'test', keySessionKm: null });
+  assert.ok(test1.proposal!.notes.some((line) => line.includes('לבחור ידנית')));
+  assert.deepEqual(test1.suggestions.filter((item) => item.kind === 'quality').map((item) => item.templateId), ['int-10k-5']);
+  const easy = seasonLongChoice(SEASON_LIBRARY, seasonWeek({ longRun: 'easy' }), 22, 'M');
+  assert.equal(easy?.template.templateId, 'lng-e-22');
+  const deload = seasonLongChoice(SEASON_LIBRARY, seasonWeek({ longRun: 'easy', deload: true }), 18, 'M');
+  assert.equal(deload?.template.templateId, 'lng-e-18');
+  const part = seasonLongChoice(SEASON_LIBRARY, seasonWeek({ marathonKmInLong: 11 }), 22, 'M');
+  assert.equal(part?.template.templateId, 'lng-m-22-10');
+});
+
+test('seasonPick keeps to the pace anchor and the nearest main part; the coach\'s week code wins', () => {
+  const [key, second] = seasonSessions(seasonWeek({ keySessionKm: 5 }));
+  assert.equal(seasonPick(SEASON_LIBRARY, key)?.template.templateId, 'tmp-t5');
+  assert.equal(seasonPick(SEASON_LIBRARY, { ...second, km: 9 })?.template.templateId, 'int-10k-8');
+  assert.equal(seasonPick(SEASON_LIBRARY, { ...key, code: 'INT · 8×1K@10K' })?.template.templateId, 'int-10k-8');
+  // No workout at the anchor: the type's own ladder serves.
+  const [hills] = seasonSessions(seasonWeek({ keySession: 'hills', secondSession: 'none' }));
+  assert.equal(seasonPick(SEASON_LIBRARY, hills)?.template.templateId, 'hl-a');
+  assert.equal(seasonSessions(seasonWeek({ secondSession: 'strides' })).length, 1);
 });

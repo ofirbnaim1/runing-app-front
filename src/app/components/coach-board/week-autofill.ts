@@ -73,6 +73,8 @@ export type WeekProposalInfo = {
   notes: string[];
   /** "Why this week": the phase, the volume, the long run and the quality count, one line each. */
   whyLines: string[];
+  /** The week was built from the approved season plan: which week of it. */
+  season?: { weekNumber: number; totalWeeks: number; raceName: string } | null;
 };
 
 /** The slice of an assignment the engine reads (an AssignedWorkout satisfies it). */
