@@ -47,6 +47,8 @@
     cursor: pointer;
     transition: inset-inline-start 0.22s ease, top 0.22s ease;
   }
+  /* Small to the eye, 34px to the finger. */
+  .g-rl-fold::after { content: ""; position: absolute; inset: -6px; }
   .g-rl-fold:hover, .g-rl-fold:focus-visible { color: var(--g-text); border-color: var(--g-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--g-accent) 25%, transparent); outline: none; }
   .g-rl-fold svg { width: 12px; height: 12px; transition: transform 0.22s ease; }
   /* Rail arrow: › while open, ‹ folded. */
@@ -170,9 +172,9 @@
   .g-rl-phone-rail .g-rl-fold { top: 50%; inset-inline-end: -12px; transform: translateY(-50%); }
   .g-rl-phone .g-rl-rail { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
   .g-rl-phone .g-rl-rail::-webkit-scrollbar { display: none; }
-  .g-rl-phone .g-rl-type { flex-direction: column; gap: 3px; padding: 8px 2px; font-size: 11px; text-align: center; justify-content: center; }
+  .g-rl-phone .g-rl-type { flex-direction: column; gap: 3px; padding: 8px 2px; font-size: 12px; text-align: center; justify-content: center; }
   .g-rl-phone .g-rl-type-name { white-space: normal; overflow: visible; line-height: 1.15; }
-  .g-rl-phone .g-rl-type-count { font-size: 10.5px; }
+  .g-rl-phone .g-rl-type-count { font-size: 12px; }
   .g-rl-phone[data-folded] .g-rl-type-name,
   .g-rl-phone[data-folded] .g-rl-type .g-rl-type-count { display: none; }
   .g-rl-phone-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }

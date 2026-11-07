@@ -20,14 +20,14 @@ export const RUN_FOR_CHAT = '990000003'; // Noa, Tuesday, no_steps.fit vs "EASY 
 
 // Every screen a user reaches without typing anything (smoke.spec audits each, parity.spec compares phone and desktop).
 export const SCREENS: { who: string; name: string; path: string }[] = [
-  { who: 'noa', name: 'athlete-home', path: '/dashboard' },
+  { who: 'noa', name: 'athlete-home', path: '/' },
   { who: 'noa', name: 'athlete-workouts', path: '/workouts' },
   { who: 'noa', name: 'athlete-run-planned', path: `/workout/${RUN_WITH_PLAN}` },
   { who: 'noa', name: 'athlete-run-unplanned', path: `/workout/${RUN_UNPLANNED}` },
   { who: 'noa', name: 'athlete-progress', path: '/progress' },
   { who: 'noa', name: 'athlete-compare', path: '/compare' },
   { who: 'noa', name: 'athlete-messages', path: '/messages' },
-  { who: 'maya', name: 'athlete-no-garmin-home', path: '/dashboard' },
+  { who: 'maya', name: 'athlete-no-garmin-home', path: '/' },
   { who: 'maya', name: 'athlete-no-garmin-workouts', path: '/workouts' },
   { who: 'coach', name: 'coach-board', path: '/planning' },
   { who: 'coach', name: 'coach-assignments', path: '/planning/assignments' },

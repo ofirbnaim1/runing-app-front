@@ -128,6 +128,8 @@ export type AutofillResult = {
   athleteId: string;
   status: AutofillStatus;
   targetKm: number | null;
+  /** `targetKm` is only the proposal's volume: the coach set no target this week. */
+  targetIsProposal?: boolean;
   /** Σ km of live assignments that are not autofill runs (the "quality" part of the week). */
   plannedQualityKm: number;
   /** Live quality assignments this week, and how many of them were run (completed or partial). */

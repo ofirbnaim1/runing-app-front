@@ -23,6 +23,7 @@ import {
 import { countCards, groupMorningInbox, type MorningCard, type MorningGroups, type MorningItem, type Severity } from '../../utils/coachMorning';
 import { describeDecision, describeProposalReason, formatMetricValue, metricLabel, newRecordTag, type MetricProposalDecision } from '../../utils/athleteMetrics';
 import { getAttentionShortAction } from '../../utils/needsAttention';
+import { RaceRecordRejectDialog } from '../metrics/RaceRecordRejectDialog';
 import { getProposalKind } from '../../utils/todayList';
 import { markSwipePeekSeen, swipeCloses, swipeOffset, swipePeekSeen, SWIPE_PEEK_PX, type SwipeTone } from '../../utils/todaySwipe';
 import { GlassAvatar, GlassCard, ToneBadge } from '../glass';
@@ -257,6 +258,7 @@ export function CoachTodayInbox({
   const cardCount = countCards(groups) + (drafts ? 1 : 0);
   useEffect(() => { onCountChange?.(cardCount); }, [cardCount, onCountChange]);
   useEffect(() => { onGroupsChange?.(groups); }, [groups, onGroupsChange]);
+  const [recordReject, setRecordReject] = useState<MetricProposalDto | null>(null);
   const [busyProposal, setBusyProposal] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -368,11 +370,11 @@ export function CoachTodayInbox({
     }
   };
 
-  const rejectProposal = async (proposal: MetricProposalDto) => {
+  const rejectProposal = async (proposal: MetricProposalDto, keepRecord = false) => {
     setBusyProposal(proposal.proposalId);
     setRowError(`proposal::${proposal.proposalId}`, '');
     try {
-      const result = await rejectMetricProposal(proposal.proposalId);
+      const result = await rejectMetricProposal(proposal.proposalId, undefined, keepRecord);
       const decision: MetricProposalDecision = { kind: 'rejected', proposal: result.proposal ?? proposal };
       setNotice('');
       setApprovedNotice(describeDecision(decision, { withAthlete: true }));
@@ -446,7 +448,7 @@ export function CoachTodayInbox({
             className="g-btn g-btn-sm"
             data-today-reject
             disabled={busy}
-            onClick={() => void rejectProposal(proposal)}
+            onClick={() => (recordTag ? setRecordReject(proposal) : void rejectProposal(proposal))}
             aria-label={t('Reject {metric} {value}', { metric: metricLabel(proposal.metric), value: formatMetricValue(proposal.metric, proposal.proposedValue) })}
           >
             {getProposalKind(proposal) === 'easy' ? t('Not now') : t('Reject')}
@@ -706,6 +708,14 @@ export function CoachTodayInbox({
       />
 
       {/* Portal: a fixed toast inside the blurred card would be positioned against the card. */}
+      <RaceRecordRejectDialog
+        proposal={recordReject}
+        onClose={() => setRecordReject(null)}
+        onChoose={(proposal, keepRecord) => {
+          setRecordReject(null);
+          void rejectProposal(proposal, keepRecord);
+        }}
+      />
       {toast ? createPortal(
         <div
           ref={toastRef}

@@ -22,11 +22,7 @@ test('planned step blocks use the Home wave colours and heights and rise in a wa
   }
 });
 
-test('the executed profile keeps the Home proportions and fills column after column', () => {
-  const profile = read('src/app/components/workouts/review/ExecutionProfile.tsx');
-  assert.match(profile, /Math\.round\(REP_HEIGHT \* 0\.18\)/);
-  assert.match(profile, /Math\.round\(REP_HEIGHT \* 0\.4\)/);
-  assert.match(profile, /background: fillBackground\(block\)/);
-  assert.match(profile, /transitionTimingFunction: 'cubic-bezier\(0\.34, 1\.4, 0\.64, 1\)'/);
-  assert.match(profile, /motion-reduce:transition-none/);
+test('the executed columns keep the Home proportions on a chart without a pace axis', () => {
+  const columns = read('src/app/components/workouts/review/execution-columns.ts');
+  assert.match(columns, /block\.kind === 'recovery' \? 0\.18 : block\.kind === 'work' && !block\.oneSided \? 1 : 0\.4/);
 });

@@ -16,7 +16,7 @@ export function PeriodHeroCard({ window, hero }: { window: PeriodWindow; hero: P
   const same = sameTimeText(window);
   const planPercent = plannedKm ? Math.round((current.km / plannedKm) * 100) : 0;
   const planShare = Math.min(100, planPercent);
-  // Past the plan, "72 of 29" reads as a typo: "72 ק״מ · תוכננו 29 לשבוע", and the label keeps the real percent.
+  // Past the plan, "72 of 29" reads as a typo: "72 ק"מ · תוכננו 29 לשבוע", and the label keeps the real percent.
   const overPlan = Boolean(plannedKm) && current.km > (plannedKm ?? 0);
 
   return (

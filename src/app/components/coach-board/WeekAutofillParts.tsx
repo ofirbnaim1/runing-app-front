@@ -137,10 +137,17 @@ export function AthleteWeekSummary({ context, result, active, busy, onApprove }:
   return (
     <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1.5" data-testid="athlete-week-summary">
         <span className="g-num t-caption min-w-0 flex-1 break-words text-g-text-2" data-testid="athlete-week-line">
-          <bdi dir="ltr" style={ltrIsolate}>{doneKm}/{Math.round(plannedKm)}</bdi> {t('km')}
+          {result.targetIsProposal
+            ? <bdi dir="ltr" style={ltrIsolate}>{doneKm}</bdi>
+            : <bdi dir="ltr" style={ltrIsolate}>{doneKm}/{Math.round(plannedKm)}</bdi>} {t('km')}
           {result.targetKm != null ? (
             <span className="text-g-muted" title={t('Scheduled now this week: {km} km', { km: scheduled })} data-testid="athlete-week-scheduled">
               <span aria-hidden="true"> · </span>{t('scheduled {km}', { km: scheduled })}
+            </span>
+          ) : null}
+          {result.targetIsProposal && result.targetKm != null ? (
+            <span className="text-g-muted" data-testid="athlete-week-proposed">
+              <span aria-hidden="true"> · </span>{t('suggested {km}', { km: Math.round(result.targetKm) })}
             </span>
           ) : null}
           <span className="text-g-muted" aria-hidden="true"> · </span>

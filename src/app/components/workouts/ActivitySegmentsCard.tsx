@@ -1,13 +1,15 @@
 // An unplanned run's "Activity detail" (2026-10-20): one folded card like the planned run's segments card.
 // Rows are the recorded laps, each opening into its km; when Garmin only auto-lapped every km the rows are the km
-// splits themselves. Replaces the separate recorded-laps and km-splits cards.
+// splits themselves, and a structured workout from the watch shows its steps. Replaces the separate recorded-laps and
+// km-splits cards.
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { WorkoutLapDto, WorkoutStreamDto } from '../../api/contracts';
 import { buildSplitRows } from '../../utils/workoutStreams';
 import { buildAltitudeProfile, formatGrade, splitGrades } from '../../utils/streamAnalysis';
+import { lapsByStep, stepGrades } from '../../utils/lapSteps';
 import { findFastestKm, paceClock, splitSegmentKms } from '../../utils/workoutReview';
-import { formatLapPace, formatWorkoutLapDuration } from '../../utils/lapFormat';
+import { formatWorkoutLapDuration } from '../../utils/lapFormat';
 import { formatDistanceValue, formatDuration } from '../../utils/formatters';
 import { GlassCard } from '../glass';
 import { cn } from '../ui/utils';
@@ -26,12 +28,15 @@ type Props = {
 const th = 'px-1 py-2 text-center';
 const td = 'whitespace-nowrap px-1 py-3 text-center align-middle t-cell tabular-nums text-g-text-2';
 const subTd = 'whitespace-nowrap px-1 py-2 text-center t-small tabular-nums text-g-muted';
-/** The phone hides the duration and grade columns; it writes them under the lap's name instead. */
+/** A row's pace as a clock: the column is headed "Pace", and the unit would push it into the heart rate on a phone. */
+const rowPace = (lap: WorkoutLapDto) => lap.avgPace?.trim() || paceClock(lap.distanceKm > 0 ? lap.timeSeconds / lap.distanceKm : null);
+
+/** The phone hides the grade column; it writes it under the row's name instead. */
 function PhoneExtra({ parts, className }: { parts: ReadonlyArray<readonly [string, string]>; className?: string }) {
   const shown = parts.filter(([, value]) => value && value !== '—');
   if (shown.length === 0) return null;
   return (
-    <span className={cn('mt-0.5 block t-caption font-normal text-g-muted sm:hidden', className)} data-testid="segments-phone-extra">
+    <span className={cn('mt-0.5 block whitespace-nowrap t-caption font-normal text-g-muted sm:hidden', className)} data-testid="segments-phone-extra">
       {shown.map(([label, value], index) => (
         <span key={label}>{index > 0 ? ' · ' : ''}{label} {ltr(value)}</span>
       ))}
@@ -41,9 +46,12 @@ function PhoneExtra({ parts, className }: { parts: ReadonlyArray<readonly [strin
 
 const fastestTag = <span className="inline-block shrink-0 whitespace-nowrap rounded-[6px] bg-[var(--g-good)] px-1.5 align-[1px] t-caption font-extrabold leading-[1.45] text-[#0d2a1c]" data-testid="activity-fastest-km">{t('Fastest km')}</span>;
 
-export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades, sectionId }: Props) {
+export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades: lapGrades, sectionId }: Props) {
   const points = stream?.points ?? [];
-  const kmMode = lapsRepeatSplits || (laps.length === 0 && (stream?.splits.length ?? 0) > 0);
+  const steps = useMemo(() => lapsByStep(laps), [laps]);
+  const grades = useMemo(() => (steps ? stepGrades(steps, lapGrades) : lapGrades), [steps, lapGrades]);
+  const rows = steps ?? laps;
+  const kmMode = !steps && (lapsRepeatSplits || (laps.length === 0 && (stream?.splits.length ?? 0) > 0));
   const kmRows = useMemo(() => {
     if (!kmMode || !stream) return [];
     const kmGrades = splitGrades(stream.splits, buildAltitudeProfile(stream.points));
@@ -52,14 +60,14 @@ export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades, s
   const lapRows = useMemo(() => {
     if (kmMode) return [];
     let start = 0;
-    return laps.map((lap) => {
+    return rows.map((lap) => {
       const window = { startMeters: start, endMeters: start + lap.distanceKm * 1000 };
       start = window.endMeters;
       return { lap, kms: splitSegmentKms(points, window) };
     });
-  }, [kmMode, laps, points]);
+  }, [kmMode, rows, points]);
   const fastest = useMemo(() => (stream ? findFastestKm(stream.splits) : null), [stream]);
-  const showGrade = kmMode ? kmRows.some((row) => row.grade !== '—') : Boolean(grades && laps.some((lap) => grades.get(lap.lapIndex) != null));
+  const showGrade = kmMode ? kmRows.some((row) => row.grade !== '—') : Boolean(grades && rows.some((lap) => grades.get(lap.lapIndex) != null));
 
   const [cardOpen, setCardOpen] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
@@ -101,7 +109,7 @@ export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades, s
             <table className="w-full table-fixed border-collapse" data-testid={kmMode ? 'km-splits-table' : 'recorded-laps-table'}>
               <thead>
                 <tr className="border-b border-[var(--g-hair)] t-caption font-semibold text-g-muted">
-                  <th className="w-[24%] py-2 pe-2 text-start">{kmMode ? t('Km') : t('Lap')}</th>
+                  <th className="w-[28%] py-2 pe-2 text-start sm:w-[24%]">{kmMode ? t('Km') : steps ? t('Segment') : t('Lap')}</th>
                   <th className={th}>{kmMode ? t('Time (min:sec)') : t('Distance')}</th>
                   {kmMode ? null : <th className={th}>{t('Duration')}</th>}
                   <th className={th}>{t('Pace')}</th>
@@ -115,7 +123,7 @@ export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades, s
                     <tr key={row.key} className={cn('border-b border-[var(--g-hair-soft)] last:border-b-0', row.fastest && 'bg-[rgba(95,212,154,0.12)]')} data-fastest={row.fastest ? 'true' : undefined}>
                       <th scope="row" className="py-3 pe-2 text-start align-middle text-base font-semibold text-g-text">
                         <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1"><bdi dir="ltr">{row.label}</bdi>{row.fastest ? fastestTag : null}</span>
-                        {showGrade ? <PhoneExtra parts={[[t('Grade %'), row.grade]]} /> : null}
+                        {showGrade ? <PhoneExtra parts={[[t('Grade'), row.grade]]} /> : null}
                       </th>
                       <td className={td}><bdi dir="ltr">{row.time}</bdi></td>
                       <td className={cn(td, 'font-semibold !text-g-text')}><bdi dir="ltr">{row.pace}</bdi></td>
@@ -128,7 +136,7 @@ export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades, s
                 const expandable = kms.length >= 2;
                 const isOpen = expandable && open.has(lap.lapIndex);
                 const panelId = `activity-lap-kms-${lap.lapIndex}`;
-                const name = t('Lap {number}', { number: lap.lapIndex + 1 });
+                const name = 'label' in lap ? lap.label : t('Lap {number}', { number: lap.lapIndex + 1 });
                 return (
                   <tbody key={lap.lapIndex} className="border-b border-[var(--g-hair-soft)] last:border-b-0">
                     <tr className={cn(expandable && 'cursor-pointer hover:bg-[rgba(255,255,255,0.03)]')} onClick={expandable ? () => toggle(lap.lapIndex) : undefined} data-testid={`activity-lap-${lap.lapIndex}`}>
@@ -139,11 +147,11 @@ export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades, s
                             <span className="truncate">{name}</span>
                           </button>
                         ) : <span className="block truncate ps-[1.375rem] text-base font-semibold text-g-text">{name}</span>}
-                        <PhoneExtra className="ps-[1.375rem]" parts={[[t('Duration'), formatWorkoutLapDuration(lap)], ...(showGrade ? [[t('Grade %'), formatGrade(grades?.get(lap.lapIndex))] as [string, string]] : [])]} />
+                        {showGrade ? <PhoneExtra className="ps-[1.375rem]" parts={[[t('Grade'), formatGrade(grades?.get(lap.lapIndex))]]} /> : null}
                       </th>
                       <td className={td}><bdi dir="ltr">{formatDistanceValue(lap.distanceKm)}</bdi></td>
                       <td className={td}><bdi dir="ltr">{formatWorkoutLapDuration(lap)}</bdi></td>
-                      <td className={cn(td, 'font-semibold !text-g-text')}><bdi dir="ltr">{formatLapPace(lap)}</bdi></td>
+                      <td className={cn(td, 'font-semibold !text-g-text')}><bdi dir="ltr">{rowPace(lap)}</bdi></td>
                       {showGrade ? <td className={cn(td, 'hidden sm:table-cell')} data-testid={`lap-grade-${lap.lapIndex}`}>{ltr(formatGrade(grades?.get(lap.lapIndex)))}</td> : null}
                       <td className={td}>{lap.avgHr > 0 ? lap.avgHr : '—'}</td>
                     </tr>
@@ -151,7 +159,6 @@ export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades, s
                       <tr key={km.key} id={km.index === 1 ? panelId : undefined} className="bg-[rgba(255,255,255,0.025)]">
                         <th scope="row" className="whitespace-nowrap py-2 pe-2 ps-[1.375rem] text-start t-small font-normal text-g-muted">
                           {t('Km {number}', { number: km.index })}
-                          <PhoneExtra parts={[[t('Duration'), formatDuration(km.timeSeconds)]]} />
                         </th>
                         <td className={subTd}><bdi dir="ltr">{formatDistanceValue(km.distanceMeters / 1000)}</bdi></td>
                         <td className={subTd}><bdi dir="ltr">{formatDuration(km.timeSeconds)}</bdi></td>

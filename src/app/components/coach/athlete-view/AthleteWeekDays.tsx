@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { Link2, MoreHorizontal, Plus, Unlink } from 'lucide-react';
 import { t } from '../../../i18n/i18n.ts';
+import { kmVsPlan } from '../../../utils/kmVsPlan';
 import type { CalendarEvent } from '../../../api/range-events-contracts.ts';
 import type { AthleteWeeklySummaryResponse } from '../../../api/planning-contracts';
 import { canLinkRun, formatShortDay, groupWeekRowsByDay, type WeekWorkoutRow } from '../../../utils/coachGlass';
@@ -38,15 +39,16 @@ function WeekHeaderNumbers({ data }: { data: AthleteWeeklySummaryResponse | null
   if (!data) return null;
   const done = data.distanceKm ?? 0;
   const target = data.targetKm && data.targetKm > 0 ? data.targetKm : data.plannedDistanceKm && data.plannedDistanceKm > 0 ? data.plannedDistanceKm : null;
+  const kmLine = target != null ? kmVsPlan(done, target, { kind: data.targetKm && data.targetKm > 0 ? 'target' : 'planned' }) : t('{done} km', { done: done.toFixed(0) });
   const planned = data.plannedCount ?? 0;
   const doneCount = data.doneCount ?? data.completedCount ?? 0;
   return (
     <div className="flex min-w-0 flex-col gap-1.5" data-testid="athlete-week-numbers">
       <p className="g-small g-sub g-num m-0 flex flex-wrap gap-x-2">
-        <span>{target != null ? t('{done} of {planned} km', { done: done.toFixed(0), planned: target.toFixed(0) }) : t('{done} km', { done: done.toFixed(0) })}</span>
+        <span>{kmLine}</span>
         {planned > 0 ? <span>· {t('{done} of {planned} sessions', { done: doneCount, planned })}</span> : null}
       </p>
-      {target != null ? <ProgressBar value={done} max={target} tone={done >= target ? 'actual' : 'accent'} ariaLabel={t('{done} of {planned} km', { done: done.toFixed(0), planned: target.toFixed(0) })} /> : null}
+      {target != null ? <ProgressBar value={done} max={target} tone={done >= target ? 'actual' : 'accent'} ariaLabel={kmLine} /> : null}
     </div>
   );
 }
@@ -58,7 +60,7 @@ function RowMenu({ row, todayIso, onUnlink, onLink }: { row: WeekWorkoutRow; tod
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className="g-icon-btn shrink-0 !h-7 !w-7 !min-h-0 !min-w-0" aria-label={t('Workout actions')} title={t('Workout actions')}>
+        <button type="button" className="g-icon-btn shrink-0 !h-8 !w-8 !min-h-0 !min-w-0" aria-label={t('Workout actions')} title={t('Workout actions')}>
           <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>

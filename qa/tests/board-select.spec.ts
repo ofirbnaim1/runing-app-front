@@ -108,7 +108,7 @@ test('the side panel: a workout\'s "שיבוץ" opens the flow at עריכה wit
   await expect(panel.locator('[draggable="true"], .cursor-grab')).toHaveCount(0);
   await panel.getByRole('tab', { name: 'משפחות' }).click();
   // A type shows its catalog shapes even with nothing saved.
-  await panel.getByRole('navigation', { name: 'עץ הספרייה' }).getByRole('button', { name: 'קל', exact: true }).click();
+  await panel.getByRole('navigation', { name: 'עץ הספרייה' }).getByRole('button', { name: /^קל( \d+)?$/ }).click();
   await panel.locator('.g-lf-card').first().click();
   await panel.getByTestId('family-cell').first().click();
   await panel.getByTestId('family-assign').click();

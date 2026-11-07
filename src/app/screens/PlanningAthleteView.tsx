@@ -878,7 +878,7 @@ function AthleteViewScreen() {
                       event.stopPropagation();
                       toggleWorkoutDetails(row.id);
                     }}
-                    className="h-7 w-7 shrink-0 border-g-hair bg-white/[0.04] text-g-text hover:bg-white/[0.08]"
+                    className="h-8 w-8 shrink-0 border-g-hair bg-white/[0.04] text-g-text hover:bg-white/[0.08]"
                   >
                     {expanded ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
                   </Button>

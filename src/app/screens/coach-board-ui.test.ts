@@ -89,8 +89,8 @@ test('Board: a proposed key session opens the one workout card with its planned 
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
   const card = read('src/app/components/coach-board/BoardWorkoutCard.tsx');
   const autofill = read('src/app/components/coach-board/useWeekAutofill.ts');
-  assert.match(board, /const proposalPick = editing \? editorGroup\(editing\)\.find\(isProposalPick\) : undefined;/);
-  assert.match(board, /if \(group\.length === 0 \|\| group\.some\(isProposalPick\)\) return null;/);
+  assert.match(board, /const proposalPick = editing && !editing\.km \? editorGroup\(editing\)\.find\(isProposalPick\) : undefined;/);
+  assert.match(board, /if \(group\.length === 0 \|\| \(!editing\?\.km && group\.some\(isProposalPick\)\)\) return null;/);
   assert.match(board, /<Popover\.Root open=\{editing\?\.athleteId === cell\.athleteId && editing\.date === cell\.date && !proposalPick\}/);
   assert.match(board, /onSaveEdit=\{\(custom\) => \{ if \(editing\) autofill\.editQuality\(editing\.athleteId, editing\.date, \{ custom \}\); \}\}/);
   // 2026-10-31: the wide table spilled out of the popover / was cut in the sheet: one athlete = the cards layout.
@@ -114,7 +114,7 @@ test('Board: back from a workout page returns to the open card, the same week an
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
   const screen = read('src/app/screens/PlanningAssignments.tsx');
   const autofill = read('src/app/components/coach-board/useWeekAutofill.ts');
-  assert.match(board, /useState<\{ athleteId: string; date: string \} \| null>\(\(\) => parseOpenCard\(readAddressParam\(OPEN_CARD_PARAM\)\)\)/);
+  assert.match(board, /useState<\{ athleteId: string; date: string; km\?: true \} \| null>\(\(\) => parseOpenCard\(readAddressParam\(OPEN_CARD_PARAM\)\)\)/);
   assert.match(board, /replaceAddressParam\(OPEN_CARD_PARAM, editing \?/);
   assert.match(screen, /replaceAddressParam\('week', weekStart\)/);
   assert.match(autofill, /useState<Record<string, AthleteLocks>>\(\(\) => readWeekDraft\(clubId, weekStart\)\.locks\)/);
