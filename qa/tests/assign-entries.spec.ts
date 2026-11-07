@@ -140,4 +140,10 @@ test('a board day of one athlete: עריכה shows that athlete\'s paces before 
   await expect(paces).toBeVisible();
   await expect(paces).toContainText(`הקצבים של ${noa.name}`);
   await expect(paces.getByTestId('assign-flow-edit-paces-row')).toHaveCount(1);
+  // 2026-11-07 owner bug: on the computer the card took a third of the narrow blocks column and its table spilled out.
+  const card = await paces.getByTestId('assign-flow-edit-paces-row').boundingBox();
+  const column = await paces.boundingBox();
+  expect(card?.width ?? 0, 'the paces card fills its column').toBeGreaterThan((column?.width ?? 0) * 0.95);
+  const spill = await paces.locator('.g-af-card-parts').evaluate((table) => table.getBoundingClientRect().width - (table.parentElement?.clientWidth ?? 0));
+  expect(spill, 'the table stays inside its card').toBeLessThanOrEqual(0);
 });
