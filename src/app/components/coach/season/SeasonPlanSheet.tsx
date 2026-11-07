@@ -5,7 +5,6 @@ import {
   deleteSeasonPlan,
   previewSeasonPlan,
   saveSeasonPlan,
-  updateAthleteWeeklyRunningTarget,
 } from '../../../api/coach';
 import type {
   SaveSeasonPlanRequest,
@@ -25,7 +24,6 @@ import {
   LONG_RUN_KINDS,
   longRunLabel,
   parseKm,
-  peakToSave,
   phaseLabel,
   progressByWeek,
   SESSION_KINDS,
@@ -320,23 +318,6 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
   if (!form || !plan) return null;
 
   const update = (patch: Partial<SaveSeasonPlanRequest>) => setForm((current) => (current ? { ...current, ...patch } : current));
-  // The peak has no copy on the plan: this row reads and writes the athlete's weekly target itself.
-  const savePeak = async () => {
-    const shown = plan.peakWeeklyKm;
-    const km = peakToSave(peakKm, shown);
-    if (km == null) {
-      setPeakKm(kmText(shown));
-      return;
-    }
-    try {
-      await updateAthleteWeeklyRunningTarget(athleteId, km, undefined, true);
-      setPlan((current) => (current ? { ...current, peakWeeklyKm: km } : current));
-      setError('');
-    } catch {
-      setPeakKm(kmText(shown));
-      setError(t('Could not update the weekly target.'));
-    }
-  };
   const toggleRow = (row: string) => setOpenRow((current) => (current === row ? '' : row));
   const blockByPhase = (phase: SeasonPhase) => form.blocks.find((block) => block.phase === phase);
   const setBlock = (next: SeasonBlock) => update({ blocks: form.blocks.map((block) => (block.phase === next.phase ? next : block)) });
@@ -543,7 +524,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
 
               <div className="flex min-w-0 flex-col gap-4">
                 <SeasonArc plan={plan} />
-                <GroupedSection title={t('The structure')} note={t('0 means no lighter weeks. Peak values can stay empty until the formulas fill them.')}>
+                <GroupedSection title={t('The structure')} note={t('0 means no lighter weeks.')}>
                   <div className="g-glist-item">
                     <div className="g-glist-row">
                       <span className="g-glist-label">{t('Build weeks')}</span>
@@ -553,7 +534,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
                   <GroupedInputRow label={t('Specific weeks')} inputMode="numeric" value={String(blockByPhase('specific')?.weeks ?? 0)} onChange={(value) => setBlockWeeks('specific', value)} data-testid="season-specific-weeks" />
                   <GroupedInputRow label={t('Taper weeks')} inputMode="numeric" value={String(blockByPhase('taper')?.weeks ?? 0)} onChange={(value) => setBlockWeeks('taper', value)} />
                   <GroupedInputRow label={t('Lighter week every')} inputMode="numeric" unit={t('weeks')} value={String(form.deloadEvery)} onChange={(value) => { const every = Number(value); if (Number.isInteger(every) && every >= 0 && every <= 8) update({ deloadEvery: every }); }} />
-                  <GroupedInputRow label={t('Peak weekly volume')} note={t('This is the weekly target. A change here updates it everywhere.')} inputMode="decimal" unit={t('km')} value={peakKm} onChange={setPeakKm} onBlur={() => void savePeak()} />
+                  <GroupedInputRow label={t('Peak weekly volume')} note={t('The peak of this plan only. It starts from the weekly target of the athlete, which does not change from here.')} inputMode="decimal" unit={t('km')} value={peakKm} onChange={(value) => { setPeakKm(value); update({ peakWeeklyKm: parseKm(value) }); }} />
                   <GroupedInputRow label={t('Peak long run')} inputMode="decimal" unit={t('km')} value={peakLong} onChange={(value) => { setPeakLong(value); update({ peakLongKm: parseKm(value) }); }} />
                 </GroupedSection>
               </div>

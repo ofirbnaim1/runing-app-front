@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SeasonPlan, SeasonWeek, SeasonWeekProgress } from '../api/planning-contracts';
-import { applyWeekEdit, arcBars, deviationText, longRunLabel, parseKm, peakToSave, seasonPosition, sessionDone, sessionLabel, SESSION_KINDS, sessionWithAlternates, shiftWeek, shownKm, toggleAlternate, toSaveRequest, warningText, weekSessions, weekTags } from './seasonPlan.ts';
+import { applyWeekEdit, arcBars, deviationText, longRunLabel, parseKm, seasonPosition, sessionDone, sessionLabel, SESSION_KINDS, sessionWithAlternates, shiftWeek, shownKm, toggleAlternate, toSaveRequest, warningText, weekSessions, weekTags } from './seasonPlan.ts';
 
 const week = (number: number, weekStart: string, extra: Partial<SeasonWeek> = {}): SeasonWeek => ({
   number,
@@ -115,14 +115,10 @@ test('shiftWeek moves whole weeks and the save request keeps the edits', () => {
   assert.equal(toSaveRequest(season).weeks[0].plannedKm, 90);
 });
 
-test('the peak is the weekly target: a save never carries it, and only a new valid value is written', () => {
-  const season = { ...plan([week(1, '2026-11-01')]), peakWeeklyKm: 120 };
-  assert.equal('peakWeeklyKm' in toSaveRequest(season), false);
-  assert.equal(peakToSave('110', 120), 110);
-  assert.equal(peakToSave('120', 120), null);
-  assert.equal(peakToSave('', 120), null);
-  assert.equal(peakToSave('0', 120), null);
-  assert.equal(peakToSave('301', 120), null);
+test('the peak belongs to the plan: a save carries it', () => {
+  const season = { ...plan([week(1, '2026-11-01')]), peakWeeklyKm: 140 };
+  assert.equal(toSaveRequest(season).peakWeeklyKm, 140);
+  assert.equal(toSaveRequest(plan([week(1, '2026-11-01')])).peakWeeklyKm, null);
 });
 
 const done = (weekStart: string, extra: Partial<SeasonWeekProgress> = {}): SeasonWeekProgress => ({
