@@ -57,6 +57,8 @@ type BlockBuilderProps = {
   locked?: boolean;
   /** A library workout with the same code, when there is one. */
   duplicateName?: string | null;
+  /** Shown in the blocks column under "הוספת בלוק": the athletes' own paces for the workout as edited. */
+  aside?: ReactNode;
 };
 
 export function ChipRow({ axis, value, label, onPick, tone, render }: {
@@ -343,7 +345,7 @@ function BlockEditor({ block, index, count, canMove, onChange, onMove, onDuplica
 
 const ADDABLE: ReadonlyArray<BlockKind> = ['work', 'ladder', 'rest', 'warmup', 'cooldown'];
 
-export function BlockBuilder({ blocks, onChange, code, locked = true, duplicateName }: BlockBuilderProps) {
+export function BlockBuilder({ blocks, onChange, code, locked = true, duplicateName, aside }: BlockBuilderProps) {
   const [selected, setSelected] = useState(() => Math.max(0, blocks.findIndex((block) => block.kind === 'work' || block.kind === 'ladder')));
   // -1: every block folded.
   const open = selected < 0 ? -1 : Math.min(selected, blocks.length - 1);
@@ -425,6 +427,7 @@ export function BlockBuilder({ blocks, onChange, code, locked = true, duplicateN
               </button>
             ))}
           </div>
+          {aside}
         </div>
         {open >= 0 && blocks[open] ? <div className="g-bb-side">{editor(open)}</div> : null}
       </div>
