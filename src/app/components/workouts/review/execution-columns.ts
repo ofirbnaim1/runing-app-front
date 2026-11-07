@@ -202,7 +202,9 @@ function kmColumn(block: StepBlock, row: SegmentKm, stats: SegmentStreamStats): 
     text: columnText(row.paceSeconds, avgHr),
     mark: deviationMark(deviation, verdict, block.targetUnit === 'pace' ? '″' : ''),
     label: lapLabel(row.index, meters),
-    short: meters >= 950 ? String(row.index) : String(Math.round(meters / 10) * 10),
+    // A narrow column has room for a digit only: the km number, also on the short last km. Its meters would read as
+    // a bare 670 under a row of 1, 2, 3; `label` and the panel carry them with their unit.
+    short: String(row.index),
     weight: clamp(meters / 1000, 0.45, 1),
     targetPace: targetPaceOf(block),
     plainShare: plainHeightShare(block),
@@ -341,6 +343,21 @@ export function buildChartGroups(
 
 export function groupVisible(group: Pick<ChartGroup, 'filter'>, view: Pick<ChartView, 'warm' | 'strides'>): boolean {
   return group.filter === null || view[group.filter];
+}
+
+export type ChartStep = { group: number; column: number | null };
+
+/**
+ * The stops of the arrows, in running order: each segment as a whole, then each of its columns, then the next segment.
+ * A segment of one column has nothing to open, and strides are judged as a whole, so those stop once.
+ */
+export function chartSteps(groups: ReadonlyArray<ChartGroup>, view: Pick<ChartView, 'warm' | 'strides'>): ChartStep[] {
+  return groups.flatMap((group, index) => {
+    if (!groupVisible(group, view)) return [];
+    const whole: ChartStep = { group: index, column: null };
+    if (group.columns.length < 2 || group.kind === 'strides') return [whole];
+    return [whole, ...group.columns.map((_, column) => ({ group: index, column }))];
+  });
 }
 
 /** The group the chart opens on: the first main part (a set or a judged segment), else the first group in view. */

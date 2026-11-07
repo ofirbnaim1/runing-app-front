@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildChartAxis, buildChartGroups, DEFAULT_CHART_VIEW, defaultGroupIndex, groupSummary, groupVisible, paceShare, readChartView, repLengthCode, saveChartView } from './execution-columns.ts';
+import { buildChartAxis, buildChartGroups, chartSteps, DEFAULT_CHART_VIEW, defaultGroupIndex, groupSummary, groupVisible, paceShare, readChartView, repLengthCode, saveChartView } from './execution-columns.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 
 let step = 0;
@@ -115,4 +115,36 @@ test('the view is remembered per device and survives broken storage', () => {
   assert.deepEqual(readChartView(storage), { warm: true, strides: false, color: 'type' });
   assert.deepEqual(readChartView({ getItem: () => '{broken' }), DEFAULT_CHART_VIEW);
   assert.deepEqual(readChartView({ getItem: () => { throw new Error('blocked'); } }), DEFAULT_CHART_VIEW);
+});
+
+// 2026-11-07: on FRTK 20×1 the panel arrows jumped from segment to segment, so a rep inside the set could not be reached.
+test('the arrows stop on the segment, then on each of its columns, then on the next segment', () => {
+  const groups = buildChartGroups([warmup(), block({ repNumber: 1 }), recovery(), block({ repNumber: 2 }), cooldown()]);
+  assert.deepEqual(groups.map((group) => group.kind), ['warmup', 'set', 'cooldown']);
+  assert.deepEqual(chartSteps(groups, DEFAULT_CHART_VIEW), [
+    { group: 1, column: null }, { group: 1, column: 0 }, { group: 1, column: 1 }, { group: 1, column: 2 },
+  ]);
+  assert.deepEqual(chartSteps(groups, { warm: true, strides: false }), [
+    { group: 0, column: null },
+    { group: 1, column: null }, { group: 1, column: 0 }, { group: 1, column: 1 }, { group: 1, column: 2 },
+    { group: 2, column: null },
+  ]);
+});
+
+test('strides are judged as a whole, so the arrows stop on them once', () => {
+  const repeat = (iteration: number) => ({ parentStepIndex: 99, iteration, count: 2 });
+  const stride = (iteration: number) => block({ repNumber: iteration, plannedDistanceKm: 0.1, actualDistanceKm: 0.1, actualTimeSeconds: 22, actualPaceSeconds: 220, repeat: repeat(iteration) });
+  const groups = buildChartGroups([stride(1), stride(2), block({ repNumber: 1, plannedDistanceKm: 5, actualDistanceKm: 5 })]);
+  assert.deepEqual(groups.map((group) => group.kind), ['strides', 'main']);
+  assert.equal(groups[0].columns.length, 2);
+  assert.deepEqual(chartSteps(groups, { warm: false, strides: true }).filter((step) => step.group === 0), [{ group: 0, column: null }]);
+});
+
+// 2026-11-07: under a narrow warm-up the columns read 1, 2, 3, 670: the meters of the short last km, without a unit.
+test('a narrow column numbers the short last km like the others; its meters stay in the label', () => {
+  const short = { distanceKm: 0.67, timeSeconds: 220, avgPace: '5:28', avgHr: 150 };
+  const warm = { ...warmup(), plannedDistanceKm: 3.67, actualDistanceKm: 3.67, laps: [km(330), km(330), km(330), short] } as StepBlock;
+  const [group] = buildChartGroups([warm, block({ repNumber: 1, plannedDistanceKm: 5, actualDistanceKm: 5 })]);
+  assert.deepEqual(group.columns.map((column) => column.short), ['1', '2', '3', '4']);
+  assert.match(group.columns[3].label, /670/);
 });
