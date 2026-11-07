@@ -82,6 +82,7 @@ export const seasonHe: Dictionary = {
   'Long run type': 'אופי הארוכה',
   Lighter: 'ירידת עומס',
   'After race': 'אחרי מירוץ',
+  'Double run possible': 'אפשר כפולה',
   'Waiting for numbers': 'ממתין למספרים',
   'Set by the coach': 'נקבע על ידי המאמן/ת',
   '{count} weeks are still without numbers': { one: 'שבוע אחד עדיין בלי מספרים', two: 'שבועיים עדיין בלי מספרים', other: '{count} שבועות עדיין בלי מספרים' },

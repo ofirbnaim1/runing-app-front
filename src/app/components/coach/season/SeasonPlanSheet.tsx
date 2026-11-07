@@ -38,6 +38,7 @@ import {
   warningText,
   weekDates,
   weekSessions,
+  weekTags,
 } from '../../../utils/seasonPlan.ts';
 import { BottomSheet, ChoiceChips, GroupedInputRow, GroupedRow, GroupedSection, KeyValueRow, MultiChoiceChips, SheetFooterStatus } from '../../glass';
 import { useIsDesktopDialog } from '../../ui/bottom-sheet';
@@ -79,14 +80,6 @@ function Stepper({ step }: { step: SeasonStep }) {
       ))}
     </ol>
   );
-}
-
-function weekTags(week: SeasonWeek): string[] {
-  return [
-    ...week.races.map((race) => race.name),
-    week.deload ? t('Lighter') : '',
-    week.postRace ? t('After race') : '',
-  ].filter(Boolean);
 }
 
 /** A km value, or the honest empty state: a number only exists once a formula or the coach set it. */

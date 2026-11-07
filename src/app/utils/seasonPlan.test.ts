@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SeasonPlan, SeasonWeek, SeasonWeekProgress } from '../api/planning-contracts';
-import { applyWeekEdit, arcBars, deviationText, longRunLabel, parseKm, peakToSave, seasonPosition, sessionDone, sessionLabel, SESSION_KINDS, sessionWithAlternates, shiftWeek, shownKm, toggleAlternate, toSaveRequest, warningText, weekSessions } from './seasonPlan.ts';
+import { applyWeekEdit, arcBars, deviationText, longRunLabel, parseKm, peakToSave, seasonPosition, sessionDone, sessionLabel, SESSION_KINDS, sessionWithAlternates, shiftWeek, shownKm, toggleAlternate, toSaveRequest, warningText, weekSessions, weekTags } from './seasonPlan.ts';
 
 const week = (number: number, weekStart: string, extra: Partial<SeasonWeek> = {}): SeasonWeek => ({
   number,
@@ -52,6 +52,11 @@ test('a session reads with the km and the day the formulas gave it', () => {
 test('every new warning of the formulas has its words', () => {
   for (const code of ['no_weekly_target', 'no_easy_pace', 'peak_not_reached'])
     assert.notEqual(warningText({ code, count: 70 }), '');
+});
+
+test('a week the easy days cannot carry says a double run is possible', () => {
+  assert.deepEqual(weekTags(week(1, '2026-11-08', { doubleRunHelps: true })), ['Double run possible']);
+  assert.deepEqual(weekTags(week(1, '2026-11-08')), []);
 });
 
 test('a week of its own overrides its block', () => {

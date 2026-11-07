@@ -1492,6 +1492,8 @@ export interface SeasonWeek {
   /** The main part of each session, from the formulas. */
   keySessionKm?: number | null;
   secondSessionKm?: number | null;
+  /** The easy days cannot carry this week's km, so a second run on one day would help. */
+  doubleRunHelps?: boolean;
   keySessionCode?: string | null;
   secondSession?: string | null;
   longRun?: string | null;

@@ -116,6 +116,16 @@ export function weekSessions(plan: SeasonPlan, week: SeasonWeek): { key: string;
   };
 }
 
+/** The short words on a week: its races and what makes it unusual. */
+export function weekTags(week: SeasonWeek): string[] {
+  return [
+    ...week.races.map((race) => race.name),
+    week.deload ? t('Lighter') : '',
+    week.postRace ? t('After race') : '',
+    week.doubleRunHelps ? t('Double run possible') : '',
+  ].filter(Boolean);
+}
+
 /**
  * "Tempo T: 8 km, Tuesday": what the formulas gave the session. The label is isolated, or a Latin letter at its end
  * pulls the number after it across in a right-to-left line. 2023-01-01 was a Sunday, so day 0 lands on it.
