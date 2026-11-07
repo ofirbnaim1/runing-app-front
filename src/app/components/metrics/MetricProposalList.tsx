@@ -9,11 +9,13 @@ import {
 import { toApiError } from '../../api/client';
 import { t } from '../../i18n/i18n.ts';
 import { withBackNavigation } from '../../navigation/backNavigation';
+import { RaceRecordRejectDialog } from './RaceRecordRejectDialog';
 import {
   describeMetricChange,
   describeProposalReason,
   formatMetricValue,
   isPaceMetric,
+  newRecordTag,
   metricInputValue,
   metricLabel,
   parseMetricInput,
@@ -40,12 +42,14 @@ type DialogState =
 
 /**
  * Pending metric proposals with the coach's decision on each: approve as proposed, approve with
- * another value, or reject. Only an approval writes the profile and refreshes future workouts.
+ * another value, or reject. Only an approval changes the metric and refreshes future workouts; rejecting a race that
+ * beats the record asks whether its time is right, and only then the record is written.
  */
 export function MetricProposalList({ items, showAthlete = false, back, onDecided }: MetricProposalListProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [recordReject, setRecordReject] = useState<MetricProposalDto | null>(null);
   const now = new Date();
 
   const setRowError = (id: string, message: string) => {
@@ -73,15 +77,17 @@ export function MetricProposalList({ items, showAthlete = false, back, onDecided
     }
   };
 
-  const reject = async (proposal: MetricProposalDto, reason: string) => {
+  const reject = async (proposal: MetricProposalDto, reason: string, keepRecord = false) => {
     setBusyId(proposal.proposalId);
+    setRowError(proposal.proposalId, '');
     try {
-      const result = await rejectMetricProposal(proposal.proposalId, reason.trim() || undefined);
+      const result = await rejectMetricProposal(proposal.proposalId, reason.trim() || undefined, keepRecord);
       setDialog(null);
       onDecided({ kind: 'rejected', proposal: result.proposal ?? proposal });
     } catch (error) {
       const message = toApiError(error).message || t('Check your connection and try again.');
-      setDialog((current) => (current?.kind === 'reject' ? { ...current, error: t("Couldn't reject. {message}", { message }) } : current));
+      if (dialog?.kind === 'reject') setDialog({ ...dialog, error: t("Couldn't reject. {message}", { message }) });
+      else setRowError(proposal.proposalId, t("Couldn't reject. {message}", { message }));
     } finally {
       setBusyId(null);
     }
@@ -159,7 +165,7 @@ export function MetricProposalList({ items, showAthlete = false, back, onDecided
             type="button"
             className="g-btn g-btn-sm"
             disabled={busy}
-            onClick={() => setDialog({ kind: 'reject', proposal, reason: '', error: '' })}
+            onClick={() => (newRecordTag(proposal) ? setRecordReject(proposal) : setDialog({ kind: 'reject', proposal, reason: '', error: '' }))}
             aria-label={t('Reject {metric} {value}', { metric: label, value: formatMetricValue(proposal.metric, proposal.proposedValue) })}
           >
             <X aria-hidden="true" />
@@ -254,6 +260,14 @@ export function MetricProposalList({ items, showAthlete = false, back, onDecided
           ) : null}
         </DialogContent>
       </Dialog>
+      <RaceRecordRejectDialog
+        proposal={recordReject}
+        onClose={() => setRecordReject(null)}
+        onChoose={(proposal, keepRecord) => {
+          setRecordReject(null);
+          void reject(proposal, '', keepRecord);
+        }}
+      />
     </>
   );
 }

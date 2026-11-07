@@ -145,10 +145,11 @@ export async function approveMetricProposal(proposalId: string, value?: number) 
   return response.data;
 }
 
-export async function rejectMetricProposal(proposalId: string, reason?: string) {
+/** `keepRecord`: only the paces are turned down, the race time is right, so a faster race still becomes the record. */
+export async function rejectMetricProposal(proposalId: string, reason?: string, keepRecord?: boolean) {
   const response = await apiClient.post<{ proposal: MetricProposalDto }>(
     `/api/coach/metric-proposals/${encodeURIComponent(proposalId)}/reject`,
-    reason ? { reason } : {},
+    { ...(reason ? { reason } : {}), ...(keepRecord ? { keepRecord } : {}) },
   );
   return response.data;
 }
