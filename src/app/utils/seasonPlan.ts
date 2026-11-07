@@ -105,14 +105,22 @@ export function weekSessions(plan: SeasonPlan, week: SeasonWeek): { key: string;
   const race = week.races.find((item) => item.replacesKeySession);
   const longRun = longRunLabel(week.longRun || week.longRunTurn || block?.longRun, block?.longRunOther, plan.raceDistanceKm);
   if (race) return { key: race.name, second: '', longRun, keyText: race.name, secondText: '' };
-  const key = week.keySessionCode || weekSession(week, week.keySessionTurn || block?.keySession, block?.keySessionOther);
-  const second = weekSession(week, week.secondSession || week.secondSessionTurn || block?.secondSession, block?.secondSessionOther);
+  const keyKind = week.keySessionTurn || block?.keySession;
+  // A marathon-pace session the week has no marathon km for was computed as a tempo, so it reads as one.
+  const tempoInstead = keyKind === 'tempo_m' && week.keySessionKm != null && week.marathonKmInKey == null;
+  const key = week.keySessionCode || weekSession(week, tempoInstead ? 'tempo_t' : keyKind, block?.keySessionOther);
+  const strides = week.stridesDay != null && !week.secondSession;
+  const second = strides
+    ? t('Easy with Strides')
+    : weekSession(week, week.secondSession || week.secondSessionTurn || block?.secondSession, block?.secondSessionOther);
   return {
     key,
     second,
-    longRun,
+    longRun: week.halfMarathonKmInLong != null
+      ? t('{long}, {km} km at half marathon pace', { long: longRun, km: shownKm(week.halfMarathonKmInLong) })
+      : longRun,
     keyText: sessionText(key, week.keySessionKm, week.keySessionDay),
-    secondText: sessionText(second, week.secondSessionKm, week.secondSessionDay),
+    secondText: sessionText(second, strides ? null : week.secondSessionKm, strides ? week.stridesDay : week.secondSessionDay),
   };
 }
 
@@ -228,6 +236,7 @@ export function sessionDone(session: SeasonSessionActual): boolean | null {
 export function toSaveRequest(plan: SeasonPlan): SaveSeasonPlanRequest {
   return {
     raceGoalId: plan.raceGoalId,
+    raceDistanceKm: plan.raceDistanceKm ?? null,
     startWeek: plan.startWeek,
     deloadEvery: plan.deloadEvery,
     startingWeeklyKm: plan.startingWeeklyKm ?? null,
@@ -245,7 +254,7 @@ export function toSaveRequest(plan: SeasonPlan): SaveSeasonPlanRequest {
   };
 }
 
-const COACH_NUMBERS = ['plannedKm', 'longKm', 'marathonKmInLong'] as const;
+const COACH_NUMBERS = ['plannedKm', 'longKm', 'marathonKmInLong', 'halfMarathonKmInLong'] as const;
 
 /** Replaces one week. A number the coach changed is marked as theirs, so it stays visible against computed ones. */
 export function applyWeekEdit(weeks: SeasonWeek[], edited: SeasonWeek): SeasonWeek[] {
@@ -291,6 +300,11 @@ export function shiftWeek(weekStart: string, weeks: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** What keeps the weeks empty: the coach needs it on the first step, before any review. */
+export function missingForNumbers(warnings: SeasonPlanWarning[]): SeasonPlanWarning[] {
+  return warnings.filter((warning) => ['no_race_distance', 'no_weekly_target', 'no_easy_pace'].includes(warning.code));
+}
+
 export function warningText(warning: SeasonPlanWarning): string {
   switch (warning.code) {
     case 'numbers_pending':
@@ -299,6 +313,8 @@ export function warningText(warning: SeasonPlanWarning): string {
       return t('Set a peak volume for the plan to compute the weeks');
     case 'no_easy_pace':
       return t('Set an easy pace for the athlete to compute the weeks');
+    case 'no_race_distance':
+      return t('Set the race distance to compute the weeks');
     case 'peak_not_reached':
       return t('The season reaches {km} km a week, below the peak volume', { km: warning.count ?? '' });
     case 'block_no_key_session':

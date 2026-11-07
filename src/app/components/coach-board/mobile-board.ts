@@ -1,6 +1,6 @@
 import { t } from '../../i18n/i18n.ts';
 import type { WorkoutTypeValue } from '../planning/workout-code.ts';
-import type { AutofillResult } from './week-autofill.ts';
+import { BALANCE_TOLERANCE_KM, type AutofillResult } from './week-autofill.ts';
 
 // The phone's coach board (board spec option B): the week as a grid, one focused day expanded to full cells and the
 // other six days as slim stripes in the workout type's colour. Pure helpers only; MobileWeekBoard renders them.
@@ -40,6 +40,20 @@ export function gridColumns(focusIndex: number): string {
 /** Km on the board this week right now (quality + approved easy runs + unplanned runs), to one decimal. */
 export function scheduledKm(result: Pick<AutofillResult, 'plannedQualityKm' | 'plannedAutofillKm' | 'unplannedKm'>): number {
   return Math.round((result.plannedQualityKm + result.plannedAutofillKm + result.unplannedKm) * 10) / 10;
+}
+
+/**
+ * How far the week passes the coach's target once the suggestions are approved: scheduled + suggested + race
+ * against the target, over the balance tolerance; 0 when under it, with no target, or with a proposed one.
+ */
+export function weekOverTargetKm(
+  result: Pick<AutofillResult, 'targetKm' | 'targetIsProposal' | 'plannedQualityKm' | 'plannedAutofillKm' | 'unplannedKm' | 'suggestedKm' | 'raceKm'>,
+  active: boolean,
+): number {
+  if (result.targetKm == null || result.targetKm <= 0 || result.targetIsProposal) return 0;
+  const planned = scheduledKm(result) + (active ? result.suggestedKm : 0) + (result.raceKm ?? 0);
+  const over = Math.round((planned - result.targetKm) * 10) / 10;
+  return over > BALANCE_TOLERANCE_KM ? over : 0;
 }
 
 /** The week's planned km against the target: "15/45 km", or "15 km" with no target, or '' with no week. */
