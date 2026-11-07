@@ -121,7 +121,8 @@ export function weekTags(week: SeasonWeek): string[] {
   return [
     ...week.races.map((race) => race.name),
     week.deload ? t('Lighter') : '',
-    week.postRace ? t('After race') : '',
+    week.recovering ? t('Recovery week') : week.postRace ? t('After race') : '',
+    week.halfKmInLong ? t('{km} km at race pace in the long', { km: shownKm(week.halfKmInLong) }) : '',
     week.doubleRunHelps ? t('Double run possible') : '',
   ].filter(Boolean);
 }
@@ -299,8 +300,14 @@ export function warningText(warning: SeasonPlanWarning): string {
       return t('Set a peak volume for the plan to compute the weeks');
     case 'no_easy_pace':
       return t('Set an easy pace for the athlete to compute the weeks');
+    case 'no_run_days':
+      return t('Every day of the week is a rest day for the athlete, so the weeks cannot be computed');
     case 'peak_not_reached':
       return t('The season reaches {km} km a week, below the peak volume', { km: warning.count ?? '' });
+    case 'peak_long_not_reached':
+      return t('The longest run of the season reaches {km} km, below the peak long run', { km: warning.count ?? '' });
+    case 'volume_low_for_distance':
+      return t('The peak volume is low for this distance: the long run stays under {km} km. A higher peak long run can be typed by hand', { km: warning.count ?? '' });
     case 'block_no_key_session':
       return t('A block starting in week {week} has no key session', { week: warning.weekNumber ?? '' });
     case 'race_in_taper':

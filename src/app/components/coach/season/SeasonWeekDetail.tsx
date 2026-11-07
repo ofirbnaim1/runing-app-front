@@ -77,6 +77,7 @@ export function SeasonWeekDetail({ plan, week, progress }: SeasonWeekDetailProps
           </tbody>
         </table>
       </div>
+      {progress.abovePlan ? <p className="g-small g-muted m-0" data-testid="season-above-plan">{t('Done well over the plan. Worth a look at the load.')}</p> : null}
 
       <GroupedSection>
         {race ? (

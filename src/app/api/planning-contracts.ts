@@ -1483,6 +1483,8 @@ export interface SeasonWeek {
   marathonKmInLong?: number | null;
   marathonKmInKey?: number | null;
   marathonKmInSecond?: number | null;
+  /** Target pace inside a half marathon long. */
+  halfKmInLong?: number | null;
   thresholdKm?: number | null;
   intervalKm?: number | null;
   /** Number field -> "computed" | "coach". */
@@ -1494,6 +1496,8 @@ export interface SeasonWeek {
   secondSessionKm?: number | null;
   /** The easy days cannot carry this week's km, so a second run on one day would help. */
   doubleRunHelps?: boolean;
+  /** Held below the normal line after a long race. */
+  recovering?: boolean;
   keySessionCode?: string | null;
   secondSession?: string | null;
   longRun?: string | null;
@@ -1521,6 +1525,8 @@ export interface SeasonPlan {
   /** This plan's own peak week. It starts from the athlete's weekly target and then belongs to the plan. */
   peakWeeklyKm?: number | null;
   peakLongKm?: number | null;
+  /** The peak long the formulas worked to: what the coach typed, or what the distance and the volume allow. */
+  computedPeakLongKm?: number | null;
   deloadSizePercent?: number | null;
   taperStepsPercent?: number[] | null;
   marathonShareCapPercent?: number | null;
@@ -1620,6 +1626,8 @@ export interface SeasonWeekProgress {
   volumeMet?: boolean | null;
   longMet?: boolean | null;
   keyMet?: boolean | null;
+  /** A finished week run well over its plan: a load to look at, not a goal met. */
+  abovePlan?: boolean | null;
   status?: SeasonWeekStatus | null;
 }
 

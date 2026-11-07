@@ -50,8 +50,17 @@ test('a session reads with the km and the day the formulas gave it', () => {
 });
 
 test('every new warning of the formulas has its words', () => {
-  for (const code of ['no_weekly_target', 'no_easy_pace', 'peak_not_reached'])
+  for (const code of ['no_weekly_target', 'no_easy_pace', 'no_run_days', 'peak_not_reached', 'peak_long_not_reached', 'volume_low_for_distance'])
     assert.notEqual(warningText({ code, count: 70 }), '');
+});
+
+test('a recovery week says so once, in place of the words after a race', () => {
+  assert.deepEqual(weekTags(week(1, '2026-11-08', { postRace: true, recovering: true })), ['Recovery week']);
+  assert.deepEqual(weekTags(week(1, '2026-11-08', { postRace: true })), ['After race']);
+});
+
+test('a half marathon long says how much of it is at race pace', () => {
+  assert.equal(weekTags(week(1, '2026-11-08', { halfKmInLong: 7 })).length, 1);
 });
 
 test('a week the easy days cannot carry says a double run is possible', () => {
