@@ -92,7 +92,7 @@ test('race plan opens from the athlete header', async ({ page }, info) => {
   const audit = new PageAudit(page, info, 'journey-race-plan');
   await page.goto(`/planning/athlete-view?athleteId=${encodeURIComponent(athlete('itay').athleteId)}`);
   await audit.settle();
-  const race = page.getByText('מרוץ בדיקה 10K').first();
+  const race = page.getByText('מרוץ בדיקה 10K').filter({ visible: true }).first();
   if (await race.count()) {
     await race.click();
     await audit.settle();

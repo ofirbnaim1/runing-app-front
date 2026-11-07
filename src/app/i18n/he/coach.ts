@@ -599,7 +599,7 @@ export const coachHe: Dictionary = {
   "Execution quality": "איכות ביצוע",
   "{count} unplanned": "{count} לא מתוכנן",
   "All of today's workouts": "כל אימוני היום",
-  "Km today": "ק״מ היום",
+  "Km today": "ק\"מ היום",
   "No results yet": "עדיין אין תוצאות",
   "What's next": "מה בהמשך",
   "{count} races": { one: "מירוץ אחד", two: "שני מירוצים", other: "{count} מירוצים" },

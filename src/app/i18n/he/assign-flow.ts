@@ -192,7 +192,7 @@ export const assignFlowHe: Dictionary = {
   'Leave without assigning': 'יציאה בלי לשבץ',
   'For example: the last rep faster if it feels good': 'למשל: את החזרה האחרונה מהר יותר אם מרגישים טוב',
   // The structure strip: one row, warm-up and cool-down at the sides
-  'pace {pace}/km': '{pace}/ק״מ',
+  'pace {pace}/km': '{pace}/ק"מ',
   'Rest {extent}': 'מנוחה {extent}',
   'Jog {extent}': 'ג׳וג {extent}',
   'Warm-up {extent}': 'חימום {extent}',

@@ -205,9 +205,9 @@ test('fitnessChangePercent compares the first and the last day', () => {
 test('pickComparePair finds the newest planned run that repeats an earlier workout', () => {
   const runs = [
     run('2026-10-18', 6),
-    run('2026-10-15', 9, { plannedWorkoutKey: 'int-5x1k', workoutName: 'אינטרוולים 5×1 ק״מ' }),
+    run('2026-10-15', 9, { plannedWorkoutKey: 'int-5x1k', workoutName: 'אינטרוולים 5×1 ק"מ' }),
     run('2026-10-10', 12, { plannedWorkoutKey: 'long-12', workoutName: 'ארוכה' }),
-    run('2026-09-21', 9, { plannedWorkoutKey: 'int-5x1k', workoutName: 'אינטרוולים 5×1 ק״מ' }),
+    run('2026-09-21', 9, { plannedWorkoutKey: 'int-5x1k', workoutName: 'אינטרוולים 5×1 ק"מ' }),
   ];
   const pair = pickComparePair(runs);
   assert.equal(pair?.latest.activityId, runs[1].activityId);

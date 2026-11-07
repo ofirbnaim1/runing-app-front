@@ -119,7 +119,7 @@ function WeekCard({ athleteId, todayIso, currentWeek, weeklyTarget, onSaveTarget
                 size={132}
                 strokeWidth={10}
                 label={formatWholeOrTenth(distance)}
-                sub={t('of {target} km', { target: formatWholeOrTenth(target) })}
+                sub={t(distance > target ? 'target {target} km' : 'of {target} km', { target: formatWholeOrTenth(target) })}
                 ariaLabel={t('{distance} of {target} kilometres, {percent} percent', { distance: formatWholeOrTenth(distance), target: formatWholeOrTenth(target), percent: Math.round((distance / target) * 100) })}
               />
             ) : (
@@ -135,7 +135,7 @@ function WeekCard({ athleteId, todayIso, currentWeek, weeklyTarget, onSaveTarget
               <span className="g-small g-sub flex min-w-0 items-center gap-1">
                 {t('Target')}
                 {isCurrent && !editing ? (
-                  <button type="button" className="-my-2 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent p-0 text-g-muted hover:text-g-text" aria-label={t('Edit weekly target')} onClick={openEdit} data-testid="week-target-edit">
+                  <button type="button" className="-my-2 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-0 bg-transparent p-0 text-g-muted hover:text-g-text" aria-label={t('Edit weekly target')} onClick={openEdit} data-testid="week-target-edit">
                     <Pencil className="h-3 w-3" aria-hidden="true" />
                   </button>
                 ) : null}

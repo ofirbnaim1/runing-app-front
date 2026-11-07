@@ -26,7 +26,7 @@ function loadServiceWorker(windows: Array<Record<string, unknown>> = []) {
 test('push shows an RTL Hebrew notification with the icon, tag and deep link', async () => {
   const { handlers, shown } = loadServiceWorker();
   const waits: Promise<unknown>[] = [];
-  const payload = { title: '✅ דנה סיים/ה אימון', body: 'Tempo · 8.0 ק״מ', url: '/workouts/scheduled/aw-1?athleteEmail=a%40b.c', tag: 'workout-aw-1' };
+  const payload = { title: '✅ דנה סיים/ה אימון', body: 'Tempo · 8.0 ק"מ', url: '/workouts/scheduled/aw-1?athleteEmail=a%40b.c', tag: 'workout-aw-1' };
   handlers.push({ data: { json: () => payload, text: () => '' }, waitUntil: (p: Promise<unknown>) => waits.push(p) });
   await Promise.all(waits);
 

@@ -414,39 +414,6 @@ export function buildPaceScale(blocks: ReadonlyArray<Pick<StepBlock, 'targetUnit
   return { fast, slow, ticks };
 }
 
-const REVIEW_TICK_STEPS = [15, 30, 60, 120];
-const REVIEW_MAX_TICKS = 4;
-
-/**
- * The review chart's pace axis, fitted to the run: its range comes from the warm-up, work and cool-down (targets and
- * paces run), not from recovery jogs, which sit low at the floor; a small margin instead of snapping to whole minutes,
- * and at most four round labels inside the range.
- */
-export function buildReviewPaceScale(blocks: ReadonlyArray<Pick<StepBlock, 'kind' | 'targetUnit' | 'targetFast' | 'targetSlow' | 'actualPaceSeconds' | 'status'>>): PaceScale | null {
-  const values: number[] = [];
-  for (const block of blocks) {
-    if (block.kind === 'recovery') continue;
-    if (block.targetUnit === 'pace' && finite(block.targetFast) && block.targetFast > 0) values.push(block.targetFast);
-    if (block.targetUnit === 'pace' && finite(block.targetSlow) && block.targetSlow > 0) values.push(block.targetSlow);
-    if (block.status !== 'not_run' && finite(block.actualPaceSeconds) && block.actualPaceSeconds > 0) values.push(block.actualPaceSeconds);
-  }
-  if (values.length === 0) return null;
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const pad = Math.max(5, Math.round((max - min) * 0.08));
-  const fast = min - pad;
-  const slow = max + pad;
-  const ticksFor = (step: number) => {
-    const ticks: number[] = [];
-    for (let pace = Math.ceil(fast / step) * step; pace <= slow; pace += step) ticks.push(pace);
-    return ticks;
-  };
-  const step = REVIEW_TICK_STEPS.find((candidate) => ticksFor(candidate).length <= REVIEW_MAX_TICKS) ?? REVIEW_TICK_STEPS[REVIEW_TICK_STEPS.length - 1];
-  const ticks = ticksFor(step);
-  if (ticks.length === 0) ticks.push(Math.round((min + max) / 10) * 5);
-  return { fast, slow, ticks };
-}
-
 /** Height of a pace on the strip in percent: faster is taller, the slowest axis pace is the floor (never below 4). */
 export function paceHeightPercent(scale: PaceScale, paceSeconds: number): number {
   const share = (scale.slow - paceSeconds) / (scale.slow - scale.fast);

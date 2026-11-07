@@ -51,7 +51,7 @@ export type RingState = {
   /** Where the done amount should be by now, 0-1; null without a target. */
   expected: number | null;
   tone: RingTone;
-  /** "34" / "120′" in the middle; `targetText` under it ("/ 40 ק״מ"). */
+  /** "34" / "120′" in the middle; `targetText` under it ("/ 40 ק"מ"). */
   valueText: string;
   targetText: string;
   /** "/40" under the value inside the tile ring; '' without a target. */

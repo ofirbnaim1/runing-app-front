@@ -17,7 +17,7 @@ const HEIGHT: Record<Tone, number> = { e: 9, m: 14, t: 17, k: 18, i: 20, r: 22, 
 const kindOf = (step: WorkoutStep) => (step.stepType || '').trim().toLowerCase();
 const isRest = (step: WorkoutStep) => ['rest', 'recover', 'recovery'].includes(kindOf(step));
 const repeatsOf = (step: WorkoutStep) => Math.max(1, Math.round(Number(step.repeatCount) || 1));
-/** "1.5 ק״מ", "400 m", "90s": a distance in km with no trailing zeros (never "1.50"). */
+/** "1.5 ק"מ", "400 m", "90s": a distance in km with no trailing zeros (never "1.50"). */
 const extentText = (step: WorkoutStep) => {
   const value = Number(step.durationValue);
   const meters = step.durationUnit === 'km' ? value * 1000 : step.durationUnit === 'meters' ? value : 0;
@@ -35,7 +35,7 @@ function leafOf(step: WorkoutStep, pace: AthletePaceContext) {
   return { ...estimate, seconds, meters, pace: resolved };
 }
 const NO_PACE: AthletePaceContext = { anchors: null };
-/** "5×1.5 ק״מ", "8×400 מ׳", "6×90s": the count and the number read as one left-to-right run, the Hebrew unit after it. */
+/** "5×1.5 ק"מ", "8×400 מ׳", "6×90s": the count and the number read as one left-to-right run, the Hebrew unit after it. */
 function countedExtent(reps: number, step: WorkoutStep) {
   const extent = extentText(step).replace(/[⁦-⁩]/g, '');
   const count = reps > 1 ? `${reps}×` : '';
@@ -98,7 +98,7 @@ function mainBars(main: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext): B
   });
 }
 
-/** The main part's caption: "5×1.5 ק״מ @I · 3:52/ק״מ · ג׳וג 90s" for one set, the sets joined for more. */
+/** The main part's caption: "5×1.5 ק"מ @I · 3:52/ק"מ · ג׳וג 90s" for one set, the sets joined for more. */
 export function mainCaption(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext = NO_PACE) {
   const sets = mainSets(steps);
   const labels = sets.map((set) => {

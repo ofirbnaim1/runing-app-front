@@ -253,6 +253,8 @@ export type BoardProposalCardProps = {
   onClose: () => void;
   /** עריכה: the coach's version for this athlete, kept in the suggestion until it is approved. */
   onSaveEdit: (custom: QualityCustom) => void;
+  /** עריכה of a run planned by kilometres (the long run): the board opens its small editor instead of the builder. */
+  onEditRun?: () => void;
   onMove: (date: string) => void;
   onApprove: () => void;
   onReject: () => void;
@@ -265,7 +267,7 @@ export type BoardProposalCardProps = {
  * אישור ההצעה makes it a workout waiting to be sent, and דחיית ההצעה rejects this day only (with an undo).
  */
 export function BoardProposalCard({
-  run, athleteName, pace, steps, planTable, days, today, busy, onClose, onSaveEdit, onMove, onApprove, onReject, onReplace, onDuplicate,
+  run, athleteName, pace, steps, planTable, days, today, busy, onClose, onSaveEdit, onEditRun, onMove, onApprove, onReject, onReplace, onDuplicate,
 }: BoardProposalCardProps) {
   const [editing, setEditing] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -331,8 +333,8 @@ export function BoardProposalCard({
           )}
 
           <div className="g-workout-card-acts">
-            {blocks ? (
-              <button type="button" className="g-btn" onClick={() => setEditing(true)} data-testid="board-proposal-card-edit">
+            {blocks || onEditRun ? (
+              <button type="button" className="g-btn" onClick={() => { if (onEditRun) onEditRun(); else setEditing(true); }} data-testid="board-proposal-card-edit">
                 <Pencil size={16} aria-hidden="true" /> {t('Edit')}
               </button>
             ) : null}

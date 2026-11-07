@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { getCoachAthletePlanVsActual } from '../../../api/coach';
 import type { PlanVsActualWeekResponse } from '../../../api/planning-contracts';
 import { t } from '../../../i18n/i18n.ts';
+import { isOverPlan } from '../../../utils/kmVsPlan';
 import { formatMonthDay } from '../../../utils/coachGlass';
 import {
   PLANNED_VS_DONE_WEEKS,
@@ -90,7 +91,7 @@ export function PlannedVsDoneCard({ athleteId, reloadKey = 0, showTarget = false
       <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="g-label m-0" id="athlete-planned-vs-done">{t('Planned vs done · 13 weeks')}</h2>
         {totals.percent !== null ? (
-          <span className="g-small g-sub g-num">{t('{done} of {planned} km ({percent}%)', { done: Math.round(totals.doneKm), planned: Math.round(totals.plannedKm), percent: totals.percent })}</span>
+          <span className="g-small g-sub g-num">{t(isOverPlan(totals.doneKm, totals.plannedKm) ? '{done} km · {planned} planned ({percent}%)' : '{done} of {planned} km ({percent}%)', { done: Math.round(totals.doneKm), planned: Math.round(totals.plannedKm), percent: totals.percent })}</span>
         ) : null}
       </div>
 

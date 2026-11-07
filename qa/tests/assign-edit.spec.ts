@@ -127,7 +127,7 @@ test('assign: whole code, own version with more reps, day for all + one moved, s
   // above the day picker; "עריכה רק ל־" there opens his own editor at ספורטאים.
   await page.getByTestId('assign-flow-date-row').filter({ hasText: itay.name.split(' ')[0] }).getByTestId('assign-flow-new-chip').click();
   const sheet = page.getByTestId('assign-flow-move');
-  await expect(sheet.getByTestId('assign-flow-move-paces')).toContainText('חלק עיקרי');
+  await expect(sheet.getByTestId('assign-flow-move-paces')).toContainText('חלק מרכזי');
   await expect(sheet).toContainText(`הקצבים של ${itay.name}`);
   await sheet.getByTestId('assign-flow-move-edit').click();
   await expect(page.getByTestId('assign-edit-layer')).toBeVisible();
