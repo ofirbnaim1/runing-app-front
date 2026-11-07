@@ -18,6 +18,7 @@ export function SeasonWeekEditor({ plan, week, onChange }: SeasonWeekEditorProps
   const [km, setKm] = useState(kmText(week.plannedKm));
   const [longKm, setLongKm] = useState(kmText(week.longKm));
   const [marathonKm, setMarathonKm] = useState(kmText(week.marathonKmInLong));
+  const [halfKm, setHalfKm] = useState(kmText(week.halfMarathonKmInLong));
   const block = blockOf(plan, week);
   const previous = plan.weeks.find((item) => item.number === week.number - 1);
   const toggle = (row: string) => setOpenRow((current) => (current === row ? '' : row));
@@ -103,6 +104,15 @@ export function SeasonWeekEditor({ plan, week, onChange }: SeasonWeekEditorProps
             inputMode="decimal"
             unit={t('km')}
             onChange={(value) => { setMarathonKm(value); onChange({ ...week, marathonKmInLong: parseKm(value) }); }}
+          />
+        ) : null}
+        {week.halfMarathonKmInLong != null || halfKm ? (
+          <GroupedInputRow
+            label={t('Half marathon pace km in the long run')}
+            value={halfKm}
+            inputMode="decimal"
+            unit={t('km')}
+            onChange={(value) => { setHalfKm(value); onChange({ ...week, halfMarathonKmInLong: parseKm(value) }); }}
           />
         ) : null}
       </GroupedSection>

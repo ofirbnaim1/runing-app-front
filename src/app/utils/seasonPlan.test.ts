@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SeasonPlan, SeasonWeek, SeasonWeekProgress } from '../api/planning-contracts';
-import { applyWeekEdit, arcBars, deviationText, longRunLabel, parseKm, seasonPosition, sessionDone, sessionLabel, SESSION_KINDS, sessionWithAlternates, shiftWeek, shownKm, toggleAlternate, toSaveRequest, warningText, weekSessions, weekTags } from './seasonPlan.ts';
+import { applyWeekEdit, arcBars, deviationText, longRunLabel, missingForNumbers, parseKm, seasonPosition, sessionDone, sessionLabel, SESSION_KINDS, sessionWithAlternates, shiftWeek, shownKm, toggleAlternate, toSaveRequest, warningText, weekSessions, weekTags } from './seasonPlan.ts';
 
 const week = (number: number, weekStart: string, extra: Partial<SeasonWeek> = {}): SeasonWeek => ({
   number,
@@ -59,8 +59,17 @@ test('a recovery week says so once, in place of the words after a race', () => {
   assert.deepEqual(weekTags(week(1, '2026-11-08', { postRace: true })), ['After race']);
 });
 
-test('a half marathon long says how much of it is at race pace', () => {
-  assert.equal(weekTags(week(1, '2026-11-08', { halfKmInLong: 7 })).length, 1);
+test('half marathon pace shows in the long run of its week, and an edit of it is the coach\'s', () => {
+  const half = plan([week(1, '2026-11-08', { halfMarathonKmInLong: 6 })]);
+  assert.match(weekSessions(half, half.weeks[0]).longRun, /6 km at half marathon pace/);
+  const [edited] = applyWeekEdit(half.weeks, { ...half.weeks[0], halfMarathonKmInLong: 7 });
+  assert.equal(edited.sources.halfMarathonKmInLong, 'coach');
+});
+
+test('a plan saves the distance the coach set for its race', () => {
+  assert.equal(toSaveRequest({ ...plan([]), raceDistanceKm: 15 }).raceDistanceKm, 15);
+  assert.notEqual(warningText({ code: 'no_race_distance' }), '');
+  assert.deepEqual(missingForNumbers([{ code: 'no_race_distance' }, { code: 'peak_not_reached', count: 70 }]).map((w) => w.code), ['no_race_distance']);
 });
 
 test('a week the easy days cannot carry says a double run is possible', () => {

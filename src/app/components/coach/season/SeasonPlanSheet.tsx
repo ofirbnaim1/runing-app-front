@@ -33,6 +33,7 @@ import {
   shownKm,
   toggleAlternate,
   toSaveRequest,
+  missingForNumbers,
   warningText,
   weekDates,
   weekSessions,
@@ -64,6 +65,8 @@ const STEP_LABELS = [() => t('Structure'), () => t('Quality by block'), () => t(
 const PREVIEW_DELAY_MS = 300;
 const OTHER_RACE = 'other';
 const SAME_AS_BLOCK = 'block';
+const OTHER_DISTANCE = 'other';
+const RACE_DISTANCES = [5, 10, 15, 21.1, 42.2];
 
 function Stepper({ step }: { step: SeasonStep }) {
   return (
@@ -286,6 +289,8 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [saved, setSaved] = useState(Boolean(context.plan));
+  // Null until the coach picks "Other": then the typed text, kept as typed.
+  const [distanceText, setDistanceText] = useState<string | null>(null);
   const [peakKm, setPeakKm] = useState(kmText(initial?.peakWeeklyKm));
   const [peakLong, setPeakLong] = useState(kmText(initial?.peakLongKm));
   const [startWeekly, setStartWeekly] = useState(kmText(initial?.startingWeeklyKm));
@@ -408,7 +413,17 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
     ...races.map((race) => ({ value: race.goalId, label: race.name })),
     { value: OTHER_RACE, label: t('Other') },
   ];
-  const targetName = races.find((race) => race.goalId === form.raceGoalId)?.name ?? plan.raceName;
+  const targetRace = races.find((race) => race.goalId === form.raceGoalId);
+  const targetName = targetRace?.name ?? plan.raceName;
+  const raceKm = form.raceDistanceKm ?? targetRace?.distanceKm ?? null;
+  const typedDistance = distanceText !== null || (raceKm != null && !RACE_DISTANCES.includes(raceKm));
+  const distanceOptions = [
+    ...RACE_DISTANCES.map((km) => ({ value: String(km), label: `${shownKm(km)} ${t('km')}` })),
+    { value: OTHER_DISTANCE, label: t('Other') },
+  ];
+  // A new distance means another session table, which the server fills for empty blocks.
+  const setRaceKm = (raceDistanceKm: number | null) => update({ raceDistanceKm, blocks: [] });
+  const missing = missingForNumbers(warnings);
   const approved = plan.status === 'approved';
   const warningCount = warnings.length;
 
@@ -487,6 +502,11 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
           {step === 0 ? (
             <div className="g-season-split">
               <div className="flex min-w-0 flex-col gap-4">
+                {missing.length ? (
+                  <ul className="g-season-warnings" data-testid="season-missing">
+                    {missing.map((warning) => <li key={warning.code}>{warningText(warning)}</li>)}
+                  </ul>
+                ) : null}
                 <GroupedSection title={t('Season race')} note={t("Races are added on the athlete's profile.")}>
                   <GroupedRow label={t('Target race')} value={targetName} open={openRow === 'race'} onToggle={() => toggleRow('race')}>
                     <ChoiceChips
@@ -495,10 +515,44 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
                       value={form.raceGoalId}
                       onChange={(raceGoalId) => {
                         if (raceGoalId === OTHER_RACE) onAddRace();
-                        else update({ raceGoalId, blocks: [] });
+                        else {
+                          setDistanceText(null);
+                          update({ raceGoalId, raceDistanceKm: null, blocks: [] });
+                        }
                       }}
                     />
                   </GroupedRow>
+                  {targetRace?.distanceOpen ? (
+                    <GroupedRow
+                      label={t('Season race distance')}
+                      value={raceKm != null ? `${shownKm(raceKm)} ${t('km')}` : t('Not set')}
+                      open={openRow === 'distance'}
+                      onToggle={() => toggleRow('distance')}
+                    >
+                      <ChoiceChips
+                        ariaLabel={t('Season race distance')}
+                        options={distanceOptions}
+                        value={typedDistance ? OTHER_DISTANCE : String(raceKm ?? '')}
+                        onChange={(value) => {
+                          if (value === OTHER_DISTANCE) {
+                            setDistanceText(raceKm != null ? String(raceKm) : '');
+                            return;
+                          }
+                          setDistanceText(null);
+                          setRaceKm(Number(value));
+                        }}
+                      />
+                    </GroupedRow>
+                  ) : null}
+                  {targetRace?.distanceOpen && typedDistance ? (
+                    <GroupedInputRow
+                      label={t('Distance in km')}
+                      value={distanceText ?? String(raceKm ?? '')}
+                      inputMode="decimal"
+                      unit={t('km')}
+                      onChange={(value) => { setDistanceText(value); setRaceKm(parseKm(value)); }}
+                    />
+                  ) : null}
                   <div className="g-glist-item">
                     <div className="g-glist-row">
                       <span className="g-glist-label">{t('Opening week')}</span>
