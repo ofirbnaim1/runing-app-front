@@ -106,6 +106,8 @@ const VALUES: SharedValue[] = [
     surfaces: [
       { name: 'athlete: You', who: 'source', path: '/me', testId: 'me-paces' },
       { name: 'coach: athlete paces', who: 'coach', path: coachProfile('paces'), testId: 'athlete-paces-card' },
+      // T in the table, not only the entered value: the latest of threshold and personal record sets the paces.
+      { name: 'coach: pace table', who: 'coach', path: coachProfile('paces'), testId: 'paces-table' },
     ],
     restore: () => coachSaves({ base10kPaceSeconds: 270 }),
   },
