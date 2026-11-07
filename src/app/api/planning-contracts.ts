@@ -1481,6 +1481,7 @@ export interface SeasonWeek {
   plannedKm?: number | null;
   longKm?: number | null;
   marathonKmInLong?: number | null;
+  halfMarathonKmInLong?: number | null;
   marathonKmInKey?: number | null;
   marathonKmInSecond?: number | null;
   thresholdKm?: number | null;
@@ -1494,6 +1495,8 @@ export interface SeasonWeek {
   secondSessionKm?: number | null;
   /** The easy days cannot carry this week's km, so a second run on one day would help. */
   doubleRunHelps?: boolean;
+  /** Too heavy a week for intervals: the easy run of this day carries Strides. */
+  stridesDay?: number | null;
   keySessionCode?: string | null;
   secondSession?: string | null;
   longRun?: string | null;
@@ -1538,6 +1541,8 @@ export interface SeasonPlan {
 
 export interface SaveSeasonPlanRequest {
   raceGoalId: string;
+  /** Read only when the race holds no distance of its own. */
+  raceDistanceKm?: number | null;
   startWeek: string;
   deloadEvery: number;
   startingWeeklyKm?: number | null;
@@ -1559,6 +1564,8 @@ export interface SeasonRaceOption {
   name: string;
   date: string;
   distanceKm?: number | null;
+  /** The race holds no distance of its own, so the coach sets it on the plan. */
+  distanceOpen?: boolean;
   priority: string;
   targetTime?: string | null;
   daysUntil: number;
