@@ -232,6 +232,7 @@ export function toSaveRequest(plan: SeasonPlan): SaveSeasonPlanRequest {
     deloadEvery: plan.deloadEvery,
     startingWeeklyKm: plan.startingWeeklyKm ?? null,
     startingLongestKm: plan.startingLongestKm ?? null,
+    peakWeeklyKm: plan.peakWeeklyKm ?? null,
     peakLongKm: plan.peakLongKm ?? null,
     deloadSizePercent: plan.deloadSizePercent ?? null,
     taperStepsPercent: plan.taperStepsPercent ?? null,
@@ -272,14 +273,6 @@ export function parseKm(value: string): number | null {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
-const MAX_WEEKLY_TARGET_KM = 300;
-
-/** The km to write to the weekly target, or null when the typed text is not a new valid target. */
-export function peakToSave(text: string, current: number | null | undefined): number | null {
-  const km = parseKm(text);
-  return km == null || km <= 0 || km > MAX_WEEKLY_TARGET_KM || km === current ? null : km;
-}
-
 export function kmText(value: number | null | undefined): string {
   return value == null ? '' : String(value);
 }
@@ -303,11 +296,11 @@ export function warningText(warning: SeasonPlanWarning): string {
     case 'numbers_pending':
       return tn(warning.count ?? 0, 'One week is still without numbers', '{count} weeks are still without numbers');
     case 'no_weekly_target':
-      return t('Set a weekly target for the athlete to compute the weeks');
+      return t('Set a peak volume for the plan to compute the weeks');
     case 'no_easy_pace':
       return t('Set an easy pace for the athlete to compute the weeks');
     case 'peak_not_reached':
-      return t('The season reaches {km} km a week, below the weekly target', { km: warning.count ?? '' });
+      return t('The season reaches {km} km a week, below the peak volume', { km: warning.count ?? '' });
     case 'block_no_key_session':
       return t('A block starting in week {week} has no key session', { week: warning.weekNumber ?? '' });
     case 'race_in_taper':

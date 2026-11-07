@@ -1518,7 +1518,7 @@ export interface SeasonPlan {
   /** Typed by the coach when the runs are too few to read. */
   startingWeeklyKm?: number | null;
   startingLongestKm?: number | null;
-  /** The athlete's weekly target, read by the server on every answer. Never sent back on a save. */
+  /** This plan's own peak week. It starts from the athlete's weekly target and then belongs to the plan. */
   peakWeeklyKm?: number | null;
   peakLongKm?: number | null;
   deloadSizePercent?: number | null;
@@ -1542,6 +1542,7 @@ export interface SaveSeasonPlanRequest {
   deloadEvery: number;
   startingWeeklyKm?: number | null;
   startingLongestKm?: number | null;
+  peakWeeklyKm?: number | null;
   peakLongKm?: number | null;
   deloadSizePercent?: number | null;
   taperStepsPercent?: number[] | null;
