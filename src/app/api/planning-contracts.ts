@@ -1333,6 +1333,8 @@ export interface WeekAutofillAthleteContext {
   targetKm: number | null;
   /** True when no history entry exists exactly for this week (the target continues from an earlier week). */
   targetIsCarried: boolean;
+  /** What the week returns to without a one-week exception; also the season's peak volume. */
+  standingTargetKm: number | null;
   previousWeekTargetKm: number | null;
   previousWeekCompletedKm: number | null;
   completedKm: number;
@@ -1388,6 +1390,8 @@ export interface WeekAutofillContextQuery {
 export interface WeekAutofillSettingsItem {
   athleteId: string;
   targetKm?: number;
+  /** True: the target is an exception for this week alone. Absent: it stands from this week on. */
+  targetThisWeekOnly?: boolean;
   restDays?: number[];
   restDaysThisWeek?: number[];
   clearRestDaysThisWeek?: boolean;

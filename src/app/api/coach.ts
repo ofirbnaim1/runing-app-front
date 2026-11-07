@@ -91,10 +91,10 @@ export async function getAthleteWeeklyRunningTarget(athleteId: string, weekStart
   return response.data;
 }
 
-export async function updateAthleteWeeklyRunningTarget(athleteId: string, targetKm: number, weekStart?: string) {
+export async function updateAthleteWeeklyRunningTarget(athleteId: string, targetKm: number, weekStart?: string, keepWeekOverride = false) {
   const response = await apiClient.put<WeeklyRunningTargetDto>(
     `/api/weekly-running-target/coach/athletes/${athleteId}`,
-    { targetKm },
+    { targetKm, keepWeekOverride },
     { params: weekStart ? { weekStart } : undefined },
   );
   return response.data;

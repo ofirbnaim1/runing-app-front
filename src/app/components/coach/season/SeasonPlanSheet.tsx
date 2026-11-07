@@ -264,7 +264,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
       return;
     }
     try {
-      await updateAthleteWeeklyRunningTarget(athleteId, km);
+      await updateAthleteWeeklyRunningTarget(athleteId, km, undefined, true);
       setPlan((current) => (current ? { ...current, peakWeeklyKm: km } : current));
       setError('');
     } catch {

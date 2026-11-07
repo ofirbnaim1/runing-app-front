@@ -39,6 +39,7 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
   const [drafts, setDrafts] = useState<Record<string, TargetDraft>>({});
   const [selected, setSelected] = useState<string[]>([]);
   const [restScope, setRestScope] = useState<'week' | 'standing'>('week');
+  const [targetScope, setTargetScope] = useState<'week' | 'standing'>('week');
   const [groupTarget, setGroupTarget] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -86,7 +87,7 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
   const save = async () => {
     const items: WeekAutofillSettingsItem[] = [];
     for (const row of rows) {
-      const item = buildSettingsItems(row.athleteId, drafts[row.athleteId], contexts.get(row.athleteId));
+      const item = buildSettingsItems(row.athleteId, drafts[row.athleteId], contexts.get(row.athleteId), targetScope === 'week');
       if (item === 'invalid') { setError(t('Enter a target between 1 and 300 km for {name}', { name: row.name })); return; }
       if (item === 'invalid_hr') { setError(t('Enter a heart-rate range (low-high bpm) for {name}', { name: row.name })); return; }
       if (item) items.push(item);
@@ -137,15 +138,32 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
             </button>
             <span className="g-h3 g-num whitespace-nowrap" aria-live="polite">{formatWeekRange(weekStart)}</span>
           </div>
-          <SegmentedControl
-            ariaLabel={t('Rest days apply to')}
-            value={restScope}
-            onChange={setRestScope}
-            options={[
-              { value: 'week', label: t('This week only') },
-              { value: 'standing', label: t('Every week') },
-            ]}
-          />
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="g-small g-muted">{t('Target')}</span>
+              <SegmentedControl
+                ariaLabel={t('Target applies to')}
+                value={targetScope}
+                onChange={setTargetScope}
+                options={[
+                  { value: 'week', label: t('This week only') },
+                  { value: 'standing', label: t('Every week') },
+                ]}
+              />
+            </div>
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="g-small g-muted">{t('Rest days')}</span>
+              <SegmentedControl
+                ariaLabel={t('Rest days apply to')}
+                value={restScope}
+                onChange={setRestScope}
+                options={[
+                  { value: 'week', label: t('This week only') },
+                  { value: 'standing', label: t('Every week') },
+                ]}
+              />
+            </div>
+          </div>
         </div>
 
         <div className="flex min-w-0 flex-wrap items-end gap-2" role="group" aria-label={t('Quick actions')}>
@@ -214,6 +232,9 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
                       />
                       {ctx?.targetIsCarried && draft.target === String(ctx.targetKm ?? '') ? (
                         <span className="mt-0.5 block t-caption text-g-muted">{t('Continues from the previous week')}</span>
+                      ) : null}
+                      {ctx?.standingTargetKm != null && ctx.standingTargetKm !== ctx.targetKm ? (
+                        <span className="mt-0.5 block t-caption text-g-muted">{t('Every week: {km} km', { km: ctx.standingTargetKm })}</span>
                       ) : null}
                     </td>
                     <td className="border-t border-g-hair-soft px-2 py-1.5 align-middle">
