@@ -15,6 +15,7 @@ import type {
   SeasonPlanContextResponse,
   SeasonPlanWarning,
   SeasonWeek,
+  SeasonWeekProgress,
 } from '../../../api/planning-contracts';
 import { t, tn } from '../../../i18n/i18n.ts';
 import { formatMonthDay } from '../../../utils/coachGlass';
@@ -26,18 +27,23 @@ import {
   parseKm,
   peakToSave,
   phaseLabel,
+  progressByWeek,
   SESSION_KINDS,
   sessionLabel,
+  sessionWithAlternates,
   shiftWeek,
+  shownKm,
+  toggleAlternate,
   toSaveRequest,
   warningText,
   weekDates,
   weekSessions,
 } from '../../../utils/seasonPlan.ts';
-import { BottomSheet, ChoiceChips, GroupedInputRow, GroupedRow, GroupedSection, KeyValueRow, SheetFooterStatus } from '../../glass';
+import { BottomSheet, ChoiceChips, GroupedInputRow, GroupedRow, GroupedSection, KeyValueRow, MultiChoiceChips, SheetFooterStatus } from '../../glass';
 import { useIsDesktopDialog } from '../../ui/bottom-sheet';
 import { cn } from '../../ui/utils';
 import { SeasonArc } from './SeasonArc';
+import { SeasonWeekDetail } from './SeasonWeekDetail';
 import { SeasonWeekEditor } from './SeasonWeekEditor';
 
 export type SeasonStep = 0 | 1 | 2;
@@ -58,6 +64,7 @@ export type SeasonPlanSheetProps = {
 const STEP_LABELS = [() => t('Structure'), () => t('Quality by block'), () => t('Review')];
 const PREVIEW_DELAY_MS = 300;
 const OTHER_RACE = 'other';
+const SAME_AS_BLOCK = 'block';
 
 function Stepper({ step }: { step: SeasonStep }) {
   return (
@@ -89,7 +96,12 @@ function Km({ value }: { value: number | null | undefined }) {
     : <bdi dir="ltr" className="g-num">{value}</bdi>;
 }
 
-function WeekListRow({ plan, week, onOpen }: { plan: SeasonPlan; week: SeasonWeek; onOpen: () => void }) {
+/** Assigned and done appear once a week holds something: empty future weeks stay clean. */
+function shownProgress(done: SeasonWeekProgress | undefined): boolean {
+  return Boolean(done && (done.finished || done.assignedKm > 0 || done.doneKm > 0));
+}
+
+function WeekListRow({ plan, week, done, onOpen }: { plan: SeasonPlan; week: SeasonWeek; done?: SeasonWeekProgress; onOpen: () => void }) {
   const sessions = weekSessions(plan, week);
   const tags = weekTags(week);
   return (
@@ -101,6 +113,14 @@ function WeekListRow({ plan, week, onOpen }: { plan: SeasonPlan; week: SeasonWee
       <span className="g-small flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
         <span>{t('Km')}: <Km value={week.plannedKm} /></span>
         <span>{t('Long')}: <Km value={week.longKm} /></span>
+        {shownProgress(done) ? (
+          <>
+            <span>{t('Assigned')}: <Km value={shownKm(done!.assignedKm)} /></span>
+            <span>{t('Done')}: <Km value={shownKm(done!.doneKm)} /></span>
+            {done!.donePercent != null ? <bdi dir="ltr" className="g-num">{done!.donePercent}%</bdi> : null}
+            {done!.status ? <span className="g-season-dot self-center" data-status={done!.status} /> : null}
+          </>
+        ) : null}
       </span>
       <span className="g-small g-muted min-w-0 break-words">
         {[sessions.key, sessions.second, sessions.longRun].filter(Boolean).join(' · ') || t('Not chosen')}
@@ -110,7 +130,8 @@ function WeekListRow({ plan, week, onOpen }: { plan: SeasonPlan; week: SeasonWee
   );
 }
 
-function WeeksTable({ plan, onOpen }: { plan: SeasonPlan; onOpen: (week: SeasonWeek) => void }) {
+function WeeksTable({ plan, progress, onOpen }: { plan: SeasonPlan; progress: Map<string, SeasonWeekProgress>; onOpen: (week: SeasonWeek) => void }) {
+  const hasProgress = plan.weeks.some((week) => shownProgress(progress.get(week.weekStart)));
   return (
     <div className="g-table-scroll">
       <table className="g-table g-roster-table g-season-table">
@@ -121,6 +142,13 @@ function WeeksTable({ plan, onOpen }: { plan: SeasonPlan; onOpen: (week: SeasonW
             <th>{t('Block')}</th>
             <th>{t('Km')}</th>
             <th>{t('Long')}</th>
+            {hasProgress ? (
+              <>
+                <th>{t('Assigned')}</th>
+                <th>{t('Done')}</th>
+                <th>%</th>
+              </>
+            ) : null}
             <th>{t('Key session')}</th>
             <th>{t('Second')}</th>
             <th>{t('Long run type')}</th>
@@ -130,6 +158,8 @@ function WeeksTable({ plan, onOpen }: { plan: SeasonPlan; onOpen: (week: SeasonW
           {plan.weeks.map((week) => {
             const sessions = weekSessions(plan, week);
             const tags = weekTags(week);
+            const done = progress.get(week.weekStart);
+            const shown = shownProgress(done) ? done : undefined;
             return (
               <tr key={week.weekStart} data-phase={week.phase} tabIndex={0} onClick={() => onOpen(week)} onKeyDown={(event) => { if (event.key === 'Enter') onOpen(week); }}>
                 <td><bdi dir="ltr" className="g-num">{week.number}</bdi></td>
@@ -140,6 +170,16 @@ function WeeksTable({ plan, onOpen }: { plan: SeasonPlan; onOpen: (week: SeasonW
                 </td>
                 <td><Km value={week.plannedKm} /></td>
                 <td><Km value={week.longKm} /></td>
+                {hasProgress ? (
+                  <>
+                    <td><Km value={shownKm(shown?.assignedKm)} /></td>
+                    <td><Km value={shownKm(shown?.doneKm)} /></td>
+                    <td className="whitespace-nowrap">
+                      {shown?.status ? <span className="g-season-dot me-1.5" data-status={shown.status} /> : null}
+                      {shown?.donePercent != null ? <bdi dir="ltr" className="g-num">{shown.donePercent}%</bdi> : <span className="g-muted">—</span>}
+                    </td>
+                  </>
+                ) : null}
                 <td>{sessions.key || '—'}</td>
                 <td>{sessions.second || '—'}</td>
                 <td>{sessions.longRun || '—'}</td>
@@ -154,17 +194,22 @@ function WeeksTable({ plan, onOpen }: { plan: SeasonPlan; onOpen: (week: SeasonW
 
 function BlockRows({
   block,
+  raceKm,
   openRow,
   onToggle,
   onChange,
 }: {
   block: SeasonBlock;
+  raceKm?: number | null;
   openRow: string;
   onToggle: (row: string) => void;
   onChange: (block: SeasonBlock) => void;
 }) {
   const sessionOptions: { value: string; label: string }[] = SESSION_KINDS.map((value) => ({ value, label: sessionLabel(value) }));
-  const longOptions: { value: string; label: string }[] = LONG_RUN_KINDS.map((value) => ({ value, label: longRunLabel(value) }));
+  const longOptions: { value: string; label: string }[] = LONG_RUN_KINDS.map((value) => ({ value, label: longRunLabel(value, null, raceKm) }));
+  const lightLongOptions = [{ value: SAME_AS_BLOCK, label: t('Same as the block') }, ...longOptions.filter((option) => option.value !== 'other')];
+  // The main kind cannot alternate with itself, and "none" is not a session to take a turn.
+  const alternateOptions = (main: string) => sessionOptions.filter((option) => option.value !== main && option.value !== 'none');
   const row = (name: string) => `${block.phase}-${name}`;
   const otherField = (value: string | null | undefined, label: string, set: (text: string) => void) => (
     <input className="g-glist-input g-season-other" aria-label={label} placeholder={t('Your words')} maxLength={80} value={value ?? ''} onChange={(event) => set(event.target.value)} />
@@ -173,33 +218,54 @@ function BlockRows({
     <GroupedSection title={tn(block.weeks, '{phase} · 1 week', '{phase} · {count} weeks', { phase: phaseLabel(block.phase) })} data-testid={`season-block-${block.phase}`}>
       <GroupedRow
         label={t('Key session')}
-        value={sessionLabel(block.keySession, block.keySessionOther)}
+        value={sessionWithAlternates(block.keySession, block.keySessionAlternates, block.keySessionOther)}
         placeholder={t('Not chosen')}
         open={openRow === row('key')}
         onToggle={() => onToggle(row('key'))}
       >
-        <ChoiceChips ariaLabel={t('Key session')} options={sessionOptions} value={block.keySession} onChange={(keySession) => onChange({ ...block, keySession })} />
-        {block.keySession === 'other' ? otherField(block.keySessionOther, t('Key session'), (keySessionOther) => onChange({ ...block, keySessionOther })) : null}
+        <ChoiceChips ariaLabel={t('Key session')} options={sessionOptions} value={block.keySession} onChange={(keySession) => onChange({ ...block, keySession, keySessionAlternates: block.keySessionAlternates?.filter((item) => item !== keySession) })} />
+        <div className="g-season-alternates">
+          <span className="g-small g-muted">{t('Alternates with')}</span>
+          <MultiChoiceChips ariaLabel={t('Alternates with')} options={alternateOptions(block.keySession)} value={block.keySessionAlternates ?? []} onToggle={(kind) => onChange({ ...block, keySessionAlternates: toggleAlternate(block.keySessionAlternates, kind) })} />
+        </div>
+        {block.keySession === 'other' || block.keySessionAlternates?.includes('other') ? otherField(block.keySessionOther, t('Key session'), (keySessionOther) => onChange({ ...block, keySessionOther })) : null}
       </GroupedRow>
       <GroupedRow
         label={t('Second session')}
-        value={sessionLabel(block.secondSession, block.secondSessionOther)}
+        value={sessionWithAlternates(block.secondSession, block.secondSessionAlternates, block.secondSessionOther)}
         placeholder={t('Not chosen')}
         open={openRow === row('second')}
         onToggle={() => onToggle(row('second'))}
       >
-        <ChoiceChips ariaLabel={t('Second session')} options={sessionOptions} value={block.secondSession} onChange={(secondSession) => onChange({ ...block, secondSession })} />
-        {block.secondSession === 'other' ? otherField(block.secondSessionOther, t('Second session'), (secondSessionOther) => onChange({ ...block, secondSessionOther })) : null}
+        <ChoiceChips ariaLabel={t('Second session')} options={sessionOptions} value={block.secondSession} onChange={(secondSession) => onChange({ ...block, secondSession, secondSessionAlternates: block.secondSessionAlternates?.filter((item) => item !== secondSession) })} />
+        <div className="g-season-alternates">
+          <span className="g-small g-muted">{t('Alternates with')}</span>
+          <MultiChoiceChips ariaLabel={t('Alternates with')} options={alternateOptions(block.secondSession)} value={block.secondSessionAlternates ?? []} onToggle={(kind) => onChange({ ...block, secondSessionAlternates: toggleAlternate(block.secondSessionAlternates, kind) })} />
+        </div>
+        {block.secondSession === 'other' || block.secondSessionAlternates?.includes('other') ? otherField(block.secondSessionOther, t('Second session'), (secondSessionOther) => onChange({ ...block, secondSessionOther })) : null}
       </GroupedRow>
       <GroupedRow
         label={t('Long run')}
-        value={longRunLabel(block.longRun, block.longRunOther)}
+        value={longRunLabel(block.longRun, block.longRunOther, raceKm)}
         placeholder={t('Not chosen')}
         open={openRow === row('long')}
         onToggle={() => onToggle(row('long'))}
       >
         <ChoiceChips ariaLabel={t('Long run')} options={longOptions} value={block.longRun} onChange={(longRun) => onChange({ ...block, longRun })} />
         {block.longRun === 'other' ? otherField(block.longRunOther, t('Long run'), (longRunOther) => onChange({ ...block, longRunOther })) : null}
+      </GroupedRow>
+      <GroupedRow
+        label={t('Long run in a lighter week')}
+        value={block.longRunInLightWeek ? longRunLabel(block.longRunInLightWeek, null, raceKm) : t('Same as the block')}
+        open={openRow === row('light')}
+        onToggle={() => onToggle(row('light'))}
+      >
+        <ChoiceChips
+          ariaLabel={t('Long run in a lighter week')}
+          options={lightLongOptions}
+          value={block.longRunInLightWeek || SAME_AS_BLOCK}
+          onChange={(kind) => onChange({ ...block, longRunInLightWeek: kind === SAME_AS_BLOCK ? null : kind })}
+        />
       </GroupedRow>
     </GroupedSection>
   );
@@ -218,6 +284,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
   const [form, setForm] = useState<SaveSeasonPlanRequest | null>(initial ? toSaveRequest(initial) : null);
   const [warnings, setWarnings] = useState<SeasonPlanWarning[]>(context.warnings);
   const [editing, setEditing] = useState<SeasonWeek | null>(null);
+  const [viewing, setViewing] = useState<SeasonWeek | null>(null);
   const [openRow, setOpenRow] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -225,6 +292,8 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
   const [saved, setSaved] = useState(Boolean(context.plan));
   const [peakKm, setPeakKm] = useState(kmText(initial?.peakWeeklyKm));
   const [peakLong, setPeakLong] = useState(kmText(initial?.peakLongKm));
+  const [startWeekly, setStartWeekly] = useState(kmText(initial?.startingWeeklyKm));
+  const [startLongest, setStartLongest] = useState(kmText(initial?.startingLongestKm));
   const previewRun = useRef(0);
 
   // A preview answers for the form as it was: only the newest one may land.
@@ -238,6 +307,8 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
           setPlan(result.plan);
           setWarnings(result.warnings);
           setError('');
+          // A new target race came with empty blocks: its distance's table is the server's answer.
+          setForm((current) => (current && current.blocks.length === 0 ? { ...current, blocks: result.plan.blocks } : current));
         })
         .catch(() => {
           if (run === previewRun.current) setError(t('These blocks do not fit the weeks until the race.'));
@@ -247,6 +318,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
   }, [athleteId, form, step]);
 
   const races = context.races;
+  const progress = useMemo(() => progressByWeek(context.progress), [context.progress]);
   const prepRaces = useMemo(
     () => races.filter((race) => form && race.goalId !== form.raceGoalId && plan && race.date < plan.raceDate),
     [races, form, plan],
@@ -337,6 +409,9 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
     }
   };
 
+  // A week that is over is read, not edited.
+  const openWeek = (week: SeasonWeek) => (progress.get(week.weekStart)?.finished ? setViewing(week) : setEditing(week));
+
   const raceOptions = [
     ...races.map((race) => ({ value: race.goalId, label: race.name })),
     { value: OTHER_RACE, label: t('Other') },
@@ -346,7 +421,9 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
   const warningCount = warnings.length;
 
   let footer: ReactNode;
-  if (editing) {
+  if (viewing) {
+    footer = <button type="button" className="g-btn" onClick={() => setViewing(null)} data-testid="season-week-back">{t('Back')}</button>;
+  } else if (editing) {
     footer = (
       <>
         <button type="button" className="g-btn" onClick={() => setEditing(null)} disabled={saving}>{t('Back')}</button>
@@ -391,8 +468,10 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
     );
   }
 
-  const title = editing ? t('Week {number}', { number: editing.number }) : t('Season plan');
-  const description = editing ? weekDates(editing.weekStart) : targetName;
+  const shownWeek = viewing ?? editing;
+  const title = shownWeek ? t('Week {number}', { number: shownWeek.number }) : t('Season plan');
+  const description = shownWeek ? weekDates(shownWeek.weekStart) : targetName;
+  const viewingProgress = viewing ? progress.get(viewing.weekStart) : undefined;
 
   return (
     <BottomSheet
@@ -405,7 +484,9 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
       footer={footer}
       data-testid="season-plan-sheet"
     >
-      {editing ? (
+      {viewing && viewingProgress ? (
+        <SeasonWeekDetail plan={plan} week={viewing} progress={viewingProgress} />
+      ) : editing ? (
         <SeasonWeekEditor plan={plan} week={editing} onChange={setEditing} />
       ) : (
         <div className="flex min-w-0 flex-col gap-4">
@@ -422,7 +503,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
                       value={form.raceGoalId}
                       onChange={(raceGoalId) => {
                         if (raceGoalId === OTHER_RACE) onAddRace();
-                        else update({ raceGoalId });
+                        else update({ raceGoalId, blocks: [] });
                       }}
                     />
                   </GroupedRow>
@@ -450,13 +531,20 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
                   </div>
                 </GroupedSection>
 
-                <GroupedSection title={t('Starting point · from the runs')}>
-                  <div className="flex min-w-0 flex-col gap-2 p-3">
-                    <KeyValueRow label={t('Weekly volume')} value={context.startingPoint.weeklyKm != null ? <bdi dir="ltr">{context.startingPoint.weeklyKm}</bdi> : '—'} hint={context.startingPoint.weeklyKm != null ? t('km') : undefined} />
-                    <KeyValueRow label={t('Longest run')} value={context.startingPoint.longestKm != null ? <bdi dir="ltr">{context.startingPoint.longestKm}</bdi> : '—'} hint={context.startingPoint.longestKm != null ? t('km') : undefined} />
-                    <KeyValueRow label="VDOT" value={context.startingPoint.vdot != null ? <bdi dir="ltr">{context.startingPoint.vdot}</bdi> : '—'} />
-                  </div>
-                </GroupedSection>
+                {context.startingPoint.enough === false ? (
+                  <GroupedSection title={t('Starting point')} note={t('Under 3 weeks of runs, so the coach sets the starting point.')} data-testid="season-starting-typed">
+                    <GroupedInputRow label={t('Weekly volume')} inputMode="decimal" unit={t('km')} value={startWeekly} placeholder={kmText(context.startingPoint.weeklyKm)} onChange={(value) => { setStartWeekly(value); update({ startingWeeklyKm: parseKm(value) }); }} data-testid="season-starting-weekly" />
+                    <GroupedInputRow label={t('Longest run')} inputMode="decimal" unit={t('km')} value={startLongest} placeholder={kmText(context.startingPoint.longestKm)} onChange={(value) => { setStartLongest(value); update({ startingLongestKm: parseKm(value) }); }} />
+                  </GroupedSection>
+                ) : (
+                  <GroupedSection title={t('Starting point · from the runs')}>
+                    <div className="flex min-w-0 flex-col gap-2 p-3">
+                      <KeyValueRow label={t('Weekly volume')} value={context.startingPoint.weeklyKm != null ? <bdi dir="ltr">{context.startingPoint.weeklyKm}</bdi> : '—'} hint={context.startingPoint.weeklyKm != null ? t('km') : undefined} />
+                      <KeyValueRow label={t('Longest run')} value={context.startingPoint.longestKm != null ? <bdi dir="ltr">{context.startingPoint.longestKm}</bdi> : '—'} hint={context.startingPoint.longestKm != null ? t('km') : undefined} />
+                      <KeyValueRow label="VDOT" value={context.startingPoint.vdot != null ? <bdi dir="ltr">{context.startingPoint.vdot}</bdi> : '—'} />
+                    </div>
+                  </GroupedSection>
+                )}
               </div>
 
               <div className="flex min-w-0 flex-col gap-4">
@@ -483,7 +571,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
               <div className="g-season-blocks">
                 {plan.blocks.filter((block) => block.weeks > 0).map((shown) => {
                   const block = blockByPhase(shown.phase) ?? shown;
-                  return <BlockRows key={block.phase} block={{ ...block, weeks: shown.weeks }} openRow={openRow} onToggle={toggleRow} onChange={setBlock} />;
+                  return <BlockRows key={block.phase} block={{ ...block, weeks: shown.weeks }} raceKm={plan.raceDistanceKm} openRow={openRow} onToggle={toggleRow} onChange={setBlock} />;
                 })}
               </div>
               <p className="g-small g-muted m-0">{t('In a race week the race takes the place of the key session.')}</p>
@@ -492,17 +580,17 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
 
           {step === 2 ? (
             <div className="flex min-w-0 flex-col gap-3">
-              <SeasonArc plan={plan} />
+              <SeasonArc plan={plan} progress={context.progress} />
               {warnings.length ? (
                 <ul className="g-season-warnings" data-testid="season-warnings">
                   {warnings.map((warning, index) => <li key={index}>{warningText(warning)}</li>)}
                 </ul>
               ) : null}
               {isDesktop ? (
-                <WeeksTable plan={plan} onOpen={setEditing} />
+                <WeeksTable plan={plan} progress={progress} onOpen={openWeek} />
               ) : (
                 <div className="flex min-w-0 flex-col gap-2">
-                  {plan.weeks.map((week) => <WeekListRow key={week.weekStart} plan={plan} week={week} onOpen={() => setEditing(week)} />)}
+                  {plan.weeks.map((week) => <WeekListRow key={week.weekStart} plan={plan} week={week} done={progress.get(week.weekStart)} onOpen={() => openWeek(week)} />)}
                 </div>
               )}
               <p className="g-small g-muted m-0 inline-flex items-center gap-1.5">

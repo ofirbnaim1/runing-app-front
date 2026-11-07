@@ -90,3 +90,64 @@ test('an approved season shows where the athlete is and a week without numbers s
     assert.doesNotMatch(pending, />90</);
   });
 });
+
+test('the card shows the bars filled, what was done this week and a deviation', async () => {
+  await withCard((card) => {
+    const html = render(card, context({
+      plan: plan('approved'),
+      today: '2026-11-03',
+      progress: {
+        weeks: [{ number: 1, weekStart: '2026-11-01', finished: false, assignedKm: 60, doneKm: 33.34 }],
+        deviation: { reasons: ['volume'], fromWeek: 7, toWeek: 8 },
+      },
+    }));
+    assert.match(html, /g-season-fill/);
+    assert.match(html, />33\.3</);
+    assert.match(html, /data-testid="season-deviation"/);
+  });
+});
+
+test('no deviation, no row', async () => {
+  await withCard((card) => {
+    const html = render(card, context({ plan: plan('approved'), today: '2026-11-03', progress: { weeks: [] } }));
+    assert.doesNotMatch(html, /season-deviation/);
+    assert.doesNotMatch(html, /g-season-fill/);
+  });
+});
+
+async function withDetail<T>(run: (detail: unknown) => T) {
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', ssr: { noExternal: ['react-router'] } });
+  try {
+    const module = await server.ssrLoadModule('/src/app/components/coach/season/SeasonWeekDetail.tsx');
+    return run(module.SeasonWeekDetail);
+  } finally {
+    await server.close();
+  }
+}
+
+test('a finished week reads plan, assigned and done, with a mark on each goal', async () => {
+  await withDetail((detail) => {
+    const season = plan('approved');
+    const html = renderToStaticMarkup(createElement(detail as never, {
+      plan: season,
+      week: season.weeks[0],
+      progress: {
+        number: 1,
+        weekStart: '2026-11-01',
+        finished: true,
+        assignedKm: 88,
+        doneKm: 70.04,
+        longestRunKm: 25,
+        volumeMet: false,
+        longMet: true,
+        keyMet: true,
+        keySession: { assignedWorkoutId: 'w', name: 'TMPO 5K', scheduledDate: '2026-11-03', status: 'completed', stepsHit: 3, stepsTotal: 4 },
+      },
+    } as never));
+    assert.match(html, />70</);
+    assert.match(html, /TMPO 5K/);
+    assert.match(html, /g-tone-bad/);
+    assert.match(html, /g-tone-good/);
+    assert.doesNotMatch(html, /<input/);
+  });
+});

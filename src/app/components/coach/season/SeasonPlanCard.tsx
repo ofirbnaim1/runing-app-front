@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getSeasonPlan } from '../../../api/coach';
-import type { SeasonPlan, SeasonPlanContextResponse, SeasonRaceOption } from '../../../api/planning-contracts';
+import type { SeasonPlan, SeasonPlanContextResponse, SeasonProgress, SeasonRaceOption } from '../../../api/planning-contracts';
 import { t, tn } from '../../../i18n/i18n.ts';
 import { formatMonthDay } from '../../../utils/coachGlass';
-import { phaseLabel, seasonPosition, weekSessions } from '../../../utils/seasonPlan.ts';
+import { deviationText, phaseLabel, progressByWeek, seasonPosition, shownKm, weekSessions } from '../../../utils/seasonPlan.ts';
 import { CardChevron, GlassCard, KeyValueRow, ToneBadge } from '../../glass';
 import { SeasonArc } from './SeasonArc';
 import { SeasonPlanSheet, type SeasonStep } from './SeasonPlanSheet';
@@ -25,11 +25,12 @@ function raceLine(name: string, distanceKm: number | null | undefined, daysUntil
   );
 }
 
-function ApprovedBody({ plan, today }: { plan: SeasonPlan; today: string }) {
+function ApprovedBody({ plan, progress, today }: { plan: SeasonPlan; progress?: SeasonProgress | null; today: string }) {
   const position = seasonPosition(plan, today);
   if (position.state === 'after') return <p className="g-small g-muted m-0">{t('The season is over')}</p>;
   const { week } = position;
   const sessions = weekSessions(plan, week);
+  const done = position.state === 'during' ? progressByWeek(progress).get(week.weekStart) : undefined;
   return (
     <>
       <p className="g-small m-0">
@@ -37,19 +38,25 @@ function ApprovedBody({ plan, today }: { plan: SeasonPlan; today: string }) {
           ? t('Starts on {date}', { date: formatMonthDay(week.weekStart) })
           : t('Week {week} of {total} · {phase}', { week: week.number, total: plan.weeks.length, phase: phaseLabel(week.phase) })}
       </p>
-      <SeasonArc plan={plan} current={position.state === 'during' ? week.number : undefined} compact />
+      <SeasonArc plan={plan} progress={progress} current={position.state === 'during' ? week.number : undefined} compact />
       <div className="flex min-w-0 flex-col gap-1.5">
         <KeyValueRow label={t('Week volume')} value={week.plannedKm != null ? <bdi dir="ltr">{week.plannedKm}</bdi> : '—'} hint={week.plannedKm != null ? t('km') : undefined} />
+        {done ? <KeyValueRow label={t('Done this week')} value={<bdi dir="ltr">{shownKm(done.doneKm)}</bdi>} hint={t('km')} /> : null}
         <KeyValueRow label={t('Long run')} value={week.longKm != null ? <bdi dir="ltr">{week.longKm}</bdi> : '—'} hint={week.longKm != null ? t('km') : undefined} />
         <KeyValueRow label={t('Key session')} value={sessions.key || '—'} />
       </div>
+      {progress?.deviation ? (
+        <p className="g-small g-warn m-0 min-w-0 break-words" data-testid="season-deviation">
+          {t('Deviation')}: {deviationText(progress.deviation)}
+        </p>
+      ) : null}
     </>
   );
 }
 
 /** The card itself, with no loading of its own, so each state renders in a test. */
 export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace }: SeasonPlanCardViewProps) {
-  const { plan, draft, races, today } = context;
+  const { plan, draft, races, progress, today } = context;
   const target: SeasonRaceOption | undefined = races.find((race) => race.goalId === (plan ?? draft)?.raceGoalId);
   const heading = (
     <span className="flex min-w-0 items-center justify-between gap-3">
@@ -86,7 +93,7 @@ export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace }: Se
       <button type="button" className="g-season-open" onClick={() => onOpen(plan.status === 'approved' ? 2 : 0)}>
         {heading}
         {raceLine(plan.raceName, plan.raceDistanceKm, target?.daysUntil ?? null)}
-        {plan.status === 'approved' ? <ApprovedBody plan={plan} today={today} /> : <span className="g-small text-g-text">{t('Continue editing')}</span>}
+        {plan.status === 'approved' ? <ApprovedBody plan={plan} progress={progress} today={today} /> : <span className="g-small text-g-text">{t('Continue editing')}</span>}
       </button>
       {savedNote ? <p className="g-small g-muted m-0 mt-2" role="status">{t('Season saved. Only the coaching staff can see it.')}</p> : null}
     </GlassCard>

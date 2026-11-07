@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { SeasonPlan, SeasonWeek } from '../../../api/planning-contracts';
 import { t } from '../../../i18n/i18n.ts';
-import { blockOf, kmText, LONG_RUN_KINDS, longRunLabel, parseKm, SESSION_KINDS, sessionLabel } from '../../../utils/seasonPlan.ts';
+import { blockOf, kmText, LONG_RUN_KINDS, longRunLabel, parseKm, SESSION_KINDS, sessionLabel, weekSessions } from '../../../utils/seasonPlan.ts';
 import { ChoiceChips, GroupedInputRow, GroupedRow, GroupedSection } from '../../glass';
 
 export type SeasonWeekEditorProps = {
@@ -21,7 +21,8 @@ export function SeasonWeekEditor({ plan, week, onChange }: SeasonWeekEditorProps
   const block = blockOf(plan, week);
   const previous = plan.weeks.find((item) => item.number === week.number - 1);
   const toggle = (row: string) => setOpenRow((current) => (current === row ? '' : row));
-  const longKind = week.longRun || block?.longRun;
+  const longKind = week.longRun || week.longRunTurn || block?.longRun;
+  const sessions = weekSessions(plan, { ...week, keySessionCode: null });
   const race = week.races[0];
 
   const secondOptions = [
@@ -30,7 +31,7 @@ export function SeasonWeekEditor({ plan, week, onChange }: SeasonWeekEditorProps
   ];
   const longOptions = [
     { value: INHERIT, label: t('From the block') },
-    ...LONG_RUN_KINDS.map((value) => ({ value, label: longRunLabel(value) })),
+    ...LONG_RUN_KINDS.map((value) => ({ value, label: longRunLabel(value, null, plan.raceDistanceKm) })),
   ];
 
   return (
@@ -61,7 +62,7 @@ export function SeasonWeekEditor({ plan, week, onChange }: SeasonWeekEditorProps
         <GroupedInputRow
           label={t('Key session')}
           value={week.keySessionCode ?? ''}
-          placeholder={sessionLabel(block?.keySession, block?.keySessionOther)}
+          placeholder={sessions.key}
           dir={week.keySessionCode ? 'ltr' : undefined}
           maxLength={200}
           className="g-season-note"
@@ -69,7 +70,7 @@ export function SeasonWeekEditor({ plan, week, onChange }: SeasonWeekEditorProps
         />
         <GroupedRow
           label={t('Second session')}
-          value={week.secondSession ? sessionLabel(week.secondSession) : sessionLabel(block?.secondSession, block?.secondSessionOther)}
+          value={sessions.second}
           placeholder={t('Not chosen')}
           open={openRow === 'second'}
           onToggle={() => toggle('second')}
@@ -83,7 +84,7 @@ export function SeasonWeekEditor({ plan, week, onChange }: SeasonWeekEditorProps
         </GroupedRow>
         <GroupedRow
           label={t('Long run type')}
-          value={week.longRun ? longRunLabel(week.longRun) : longRunLabel(block?.longRun, block?.longRunOther)}
+          value={sessions.longRun}
           placeholder={t('Not chosen')}
           open={openRow === 'long'}
           onToggle={() => toggle('long')}

@@ -1,18 +1,28 @@
 import type {
   SaveSeasonPlanRequest,
   SeasonBlock,
+  SeasonDeviation,
   SeasonPhase,
   SeasonPlan,
   SeasonPlanWarning,
+  SeasonProgress,
+  SeasonSessionActual,
   SeasonWeek,
+  SeasonWeekProgress,
+  SeasonWeekStatus,
 } from '../api/planning-contracts';
 import { t, tn } from '../i18n/i18n.ts';
 import { formatMonthDay } from './coachGlass.ts';
 
 // Pure rules of the coach's season plan screens. The server owns the calendar; this reads it for display.
 
-export const SESSION_KINDS = ['tempo_t', 'tempo_m', 'intervals', 'progression', 'intervals_progression', 'other'] as const;
-export const LONG_RUN_KINDS = ['easy', 'progressive_finish', 'marathon_part', 'other'] as const;
+export const SESSION_KINDS = [
+  'repetitions', 'intervals', 'intervals_5k', 'intervals_10k', 'tempo_t', 'tempo_15k', 'tempo_hm', 'tempo_m', 'progression',
+  'fartlek', 'hills', 'test', 'runwalk', 'easy', 'recovery', 'strides', 'long', 'none', 'other',
+] as const;
+export const LONG_RUN_KINDS = ['easy', 'progressive_finish', 'marathon_part', 'half_part', 'part_15k', 'other'] as const;
+
+const MARATHON_FROM_KM = 30;
 
 export function phaseLabel(phase: SeasonPhase): string {
   if (phase === 'specific') return t('Specific');
@@ -22,21 +32,53 @@ export function phaseLabel(phase: SeasonPhase): string {
 
 export function sessionLabel(kind: string | null | undefined, other?: string | null): string {
   switch (kind) {
-    case 'tempo_t': return t('Tempo T');
-    case 'tempo_m': return t('Tempo M');
+    case 'repetitions': return t('Repetitions');
     case 'intervals': return t('Intervals');
+    case 'intervals_5k': return t('Intervals at 5K pace');
+    case 'intervals_10k': return t('Intervals at 10K pace');
+    case 'tempo_t': return t('Tempo T');
+    case 'tempo_15k': return t('Tempo 15K');
+    case 'tempo_hm': return t('Tempo HM');
+    case 'tempo_m': return t('Tempo M');
     case 'progression': return t('Progression');
-    case 'intervals_progression': return t('Alternating');
+    case 'fartlek': return t('Fartlek');
+    case 'hills': return t('Hills');
+    case 'test': return t('Test');
+    case 'runwalk': return t('Run-walk');
+    case 'easy': return t('Easy');
+    case 'recovery': return t('Recovery');
+    case 'strides': return t('Strides');
+    case 'long': return t('Long run');
+    case 'none': return t('None');
     case 'other': return other?.trim() || t('Other');
     default: return '';
   }
 }
 
-export function longRunLabel(kind: string | null | undefined, other?: string | null): string {
+/** A block's row: the main kind and whatever takes its turn after it. */
+export function sessionWithAlternates(kind: string, alternates: string[] | undefined, other?: string | null): string {
+  const main = sessionLabel(kind, other);
+  if (!main || !alternates?.length) return main;
+  const others = alternates.map((item) => sessionLabel(item, other)).join(', ');
+  return t('{session}, alternates with {others}', { session: main, others });
+}
+
+/** Adds or removes one kind; the order picked is the order of the turns. */
+export function toggleAlternate(alternates: string[] | undefined, kind: string): string[] {
+  const list = alternates ?? [];
+  return list.includes(kind) ? list.filter((item) => item !== kind) : [...list, kind];
+}
+
+/** The progressive long run always ends around the goal: M for a marathon, HM for anything shorter. */
+export function longRunLabel(kind: string | null | undefined, other?: string | null, raceKm?: number | null): string {
   switch (kind) {
     case 'easy': return t('Easy');
-    case 'progressive_finish': return t('Progressive finish');
+    case 'progressive_finish':
+      if (raceKm == null) return t('Progressive finish');
+      return raceKm >= MARATHON_FROM_KM ? t('Progressive finish to M pace') : t('Progressive finish to HM pace');
     case 'marathon_part': return t('Part at marathon pace');
+    case 'half_part': return t('Part at half marathon pace');
+    case 'part_15k': return t('Part at 15K pace');
     case 'other': return other?.trim() || t('Other');
     default: return '';
   }
@@ -46,19 +88,25 @@ export function blockOf(plan: SeasonPlan, week: SeasonWeek): SeasonBlock | undef
   return plan.blocks.find((block) => block.phase === week.phase);
 }
 
-/** What this week trains: its own choice, else its block's. A race takes the key slot and leaves no second session. */
+/** A session of this week as it reads in the list: nothing for "none", and the taper's sessions are short ones. */
+function weekSession(week: SeasonWeek, kind: string | null | undefined, other?: string | null): string {
+  if (kind === 'none') return '';
+  const label = sessionLabel(kind, other);
+  return label && week.phase === 'taper' ? t('{session}, short', { session: label }) : label;
+}
+
+/**
+ * What this week trains: its own choice, else whose turn it is, else its block's.
+ * A race takes the key slot and leaves no second session.
+ */
 export function weekSessions(plan: SeasonPlan, week: SeasonWeek): { key: string; second: string; longRun: string } {
   const block = blockOf(plan, week);
   const race = week.races.find((item) => item.replacesKeySession);
-  const longRun = week.longRun
-    ? longRunLabel(week.longRun, week.longRun === block?.longRun ? block?.longRunOther : null)
-    : longRunLabel(block?.longRun, block?.longRunOther);
+  const longRun = longRunLabel(week.longRun || week.longRunTurn || block?.longRun, block?.longRunOther, plan.raceDistanceKm);
   if (race) return { key: race.name, second: '', longRun };
   return {
-    key: week.keySessionCode || sessionLabel(block?.keySession, block?.keySessionOther),
-    second: week.secondSession
-      ? sessionLabel(week.secondSession, week.secondSession === block?.secondSession ? block?.secondSessionOther : null)
-      : sessionLabel(block?.secondSession, block?.secondSessionOther),
+    key: week.keySessionCode || weekSession(week, week.keySessionTurn || block?.keySession, block?.keySessionOther),
+    second: weekSession(week, week.secondSession || week.secondSessionTurn || block?.secondSession, block?.secondSessionOther),
     longRun,
   };
 }
@@ -77,7 +125,18 @@ export function seasonPosition(plan: SeasonPlan, todayIso: string): SeasonPositi
   return { state: 'during', week: current ?? first };
 }
 
-export type ArcBar = { number: number; phase: SeasonPhase; height: number; race: boolean; deload: boolean; pending: boolean };
+export type ArcBar = {
+  number: number;
+  phase: SeasonPhase;
+  height: number;
+  race: boolean;
+  deload: boolean;
+  pending: boolean;
+  /** Share of the bar that was run, 0 to 1; null = nothing to show yet. */
+  fill: number | null;
+  status: SeasonWeekStatus | null;
+  donePercent: number | null;
+};
 
 const ARC_FLAT = 0.7;
 const ARC_LIGHT = 0.46;
@@ -87,7 +146,8 @@ const ARC_FLOOR = 0.12;
  * The arc's bars. A week with a number is scaled to the biggest week; a week still without one keeps a neutral
  * flat shape (lighter weeks shorter, taper stepping down), never a made-up volume.
  */
-export function arcBars(plan: SeasonPlan): ArcBar[] {
+export function arcBars(plan: SeasonPlan, progress?: SeasonProgress | null): ArcBar[] {
+  const done = progressByWeek(progress);
   const peak = Math.max(0, ...plan.weeks.map((week) => week.plannedKm ?? 0));
   const taper = plan.weeks.filter((week) => week.phase === 'taper');
   return plan.weeks.map((week) => {
@@ -97,8 +157,44 @@ export function arcBars(plan: SeasonPlan): ArcBar[] {
     if (!pending && peak > 0) height = Math.max(ARC_FLOOR, week.plannedKm! / peak);
     else if (week.phase === 'taper') height = ARC_FLAT * (1 - (taper.indexOf(week) + 1) / (taper.length + 1));
     else if (week.deload || race) height = ARC_LIGHT;
-    return { number: week.number, phase: week.phase, height, race, deload: week.deload, pending };
+    const actual = done.get(week.weekStart);
+    const started = Boolean(actual && (actual.finished || actual.doneKm > 0));
+    return {
+      number: week.number,
+      phase: week.phase,
+      height,
+      race,
+      deload: week.deload,
+      pending,
+      fill: started && !pending && week.plannedKm! > 0 ? Math.min(1, actual!.doneKm / week.plannedKm!) : null,
+      status: actual?.status ?? null,
+      donePercent: actual?.donePercent ?? null,
+    };
   });
+}
+
+export function progressByWeek(progress?: SeasonProgress | null): Map<string, SeasonWeekProgress> {
+  return new Map((progress?.weeks ?? []).map((week) => [week.weekStart, week]));
+}
+
+/** The server's distances can carry long fractions: one decimal is what the screens show. */
+export function shownKm(value: number | null | undefined): number | null {
+  return value == null ? null : Math.round(value * 10) / 10;
+}
+
+export function deviationText(deviation: SeasonDeviation): string {
+  const reasons = deviation.reasons.map((reason) => {
+    if (reason === 'volume') return t('Volume under the plan');
+    if (reason === 'long_run') return t('Long run under the plan');
+    return t('Key session missed');
+  });
+  return t('{reasons} · weeks {from}–{to}', { reasons: reasons.join(', '), from: deviation.fromWeek, to: deviation.toWeek });
+}
+
+/** Status tags are only ever done / not done; a session still ahead has none. */
+export function sessionDone(session: SeasonSessionActual): boolean | null {
+  if (session.status === 'completed' || session.status === 'partial') return true;
+  return session.status === 'missed' ? false : null;
 }
 
 export function toSaveRequest(plan: SeasonPlan): SaveSeasonPlanRequest {
@@ -106,6 +202,8 @@ export function toSaveRequest(plan: SeasonPlan): SaveSeasonPlanRequest {
     raceGoalId: plan.raceGoalId,
     startWeek: plan.startWeek,
     deloadEvery: plan.deloadEvery,
+    startingWeeklyKm: plan.startingWeeklyKm ?? null,
+    startingLongestKm: plan.startingLongestKm ?? null,
     peakLongKm: plan.peakLongKm ?? null,
     deloadSizePercent: plan.deloadSizePercent ?? null,
     taperStepsPercent: plan.taperStepsPercent ?? null,
@@ -182,6 +280,8 @@ export function warningText(warning: SeasonPlanWarning): string {
       return t('{race} falls inside the taper, in week {week}', { race: warning.raceName ?? '', week: warning.weekNumber ?? '' });
     case 'races_under_week':
       return t('{race} and {other} are less than a week apart', { race: warning.raceName ?? '', other: warning.otherRaceName ?? '' });
+    case 'race_in_sent_week':
+      return t('{race} falls in week {week}, which was already sent', { race: warning.raceName ?? '', week: warning.weekNumber ?? '' });
     default:
       return '';
   }
