@@ -888,6 +888,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     return {
       ...plain,
       targetKm: plain.targetKm ?? volume.km,
+      targetIsProposal: plain.targetKm == null,
       status: picks.length > 0 ? 'ok' : 'no_gap',
       suggestions: picks,
       suggestedKm: pickedKm,
@@ -952,6 +953,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     ...result,
     // The coach's own target stays the target on the board; the proposal's volume is in `proposal`.
     targetKm: plain.targetKm ?? volume.km,
+    targetIsProposal: plain.targetKm == null,
     plannedQualityKm: Math.round((result.plannedQualityKm - pickedKm) * 10) / 10,
     qualityCount: result.qualityCount - picks.length,
     status: suggestions.length > 0 ? 'ok' : result.status,

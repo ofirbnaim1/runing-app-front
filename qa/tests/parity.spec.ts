@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { test, expect, devices, type Browser, type Locator, type Page } from '@playwright/test';
 import { PageAudit } from './checks';
 import { athlete, authFile, seed, PARITY_SCREENS } from './qa-env';
@@ -223,11 +224,33 @@ const missingActions = (from: Capabilities, other: Capabilities) => [...from.act
 const textOnlyActions = (from: Capabilities, other: Capabilities) => [...from.actions].filter((a) =>
   other.corpus.includes(a) && ![...other.actions, ...other.controls].some((o) => o.includes(a) || (o.length >= 3 && a.includes(o))));
 
+// The Library's row menu is on saved workouts only, and the seed plans are not saved rows: L1 saves one of its own.
+const API_URL = 'http://localhost:5080';
+const SAVED_NAME = 'QA parity saved';
+function coachApi() {
+  const state = JSON.parse(fs.readFileSync(authFile('coach'), 'utf-8')) as { origins: { localStorage: { name: string; value: string }[] }[] };
+  const items = state.origins.flatMap((o) => o.localStorage);
+  const read = (name: string) => items.find((item) => item.name === name)?.value ?? '';
+  return { headers: { Authorization: `Bearer ${read('runcompare_access_token')}`, 'Content-Type': 'application/json' }, owner: { clubId: read('runcompare_planning_club_id'), coachEmail: read('runcompare_planning_coach_email') } };
+}
+async function removeSaved() {
+  const { headers, owner } = coachApi();
+  const list = await (await fetch(`${API_URL}/api/coach/workout-templates?clubId=${encodeURIComponent(owner.clubId)}`, { headers })).json() as { items: { templateId: string; name?: string }[] };
+  for (const item of list.items.filter((x) => x.name === SAVED_NAME)) await fetch(`${API_URL}/api/coach/workout-templates/${item.templateId}?${new URLSearchParams(owner)}`, { method: 'DELETE', headers });
+}
+async function saveOne() {
+  await removeSaved();
+  const { headers, owner } = coachApi();
+  const run = { stepKey: 'qa1', stepType: 'run', advancementType: 'automatic', durationKind: 'distance', durationValue: 1, durationUnit: 'km', notes: 'vdot_interval' };
+  const response = await fetch(`${API_URL}/api/coach/workout-templates`, { method: 'POST', headers, body: JSON.stringify({ ...owner, notes: '', name: SAVED_NAME, code: 'INT · 1K@I', workoutType: 'intervals', steps: [run] }) });
+  if (!response.ok) throw new Error(`save ${response.status} ${await response.text()}`);
+}
+
 // The gaps fixed on 2026-10-31 (report PBpvVX4o…), each checked where the user reaches it on the side the fix added
 // it to (or both): one that comes back fails here, not only as a parity warning above.
 type Reach = { steps?: Step[]; sees: (page: Page) => Locator };
 const rowMenu = (who: string): Step => (page) =>
-  page.locator('tr', { hasText: athlete(who).name }).first().locator('[aria-haspopup="menu"]').first().click({ timeout: 3000 });
+  page.locator('tr', { hasText: athlete(who).name }).first().getByRole('button', { name: `פעולות עבור ${athlete(who).name}` }).click({ timeout: 3000 });
 const FIXED: { gap: string; who: string; path: string; phone?: Reach; desktop?: Reach }[] = [
   {
     gap: 'P1 the plan is ready', who: 'coach', path: '/planning/assignments',
@@ -261,7 +284,8 @@ const FIXED: { gap: string; who: string; path: string; phone?: Reach; desktop?: 
     // The workout card (phone and computer share it) moves a workout from a day picker; the sheet that shows the
     // load warnings (move-load-warning, the drag tooltip's text) opens from it.
     gap: 'P4 move sheet of the workout card', who: 'coach', path: '/planning/assignments',
-    phone: { steps: [tap('[data-testid="mboard-cell"]'), tap('[data-testid="board-workout-card-move"]')], sees: (p) => p.getByTestId('board-workout-move') },
+    // A done workout has no move, so the last day of the week (Saturday's planned long run) is the one tapped.
+    phone: { steps: [(p) => p.locator('[data-testid="mboard-day"]').last().click({ timeout: 3000 }), tap('[data-testid="mboard-cell"]'), tap('[data-testid="board-workout-card-move"]')], sees: (p) => p.getByTestId('board-workout-move') },
   },
   {
     gap: 'P23 health declarations refresh', who: 'coach', path: '/planning/athletes?tab=health',
@@ -302,11 +326,13 @@ test.describe('parity fixes stay', () => {
       for (const [side, reach, open] of sides) {
         if (!reach) continue;
         const page = await open();
+        if (fix.gap.startsWith('L1 ')) await saveOne();
         await page.goto(fix.path);
         await page.waitForLoadState('networkidle').catch(() => undefined);
         for (const step of reach.steps ?? []) await step(page);
         await expect(reach.sees(page).first(), `${fix.gap}: missing on the ${side}`).toBeVisible();
         await page.context().close();
+        if (fix.gap.startsWith('L1 ')) await removeSaved();
       }
     });
   }

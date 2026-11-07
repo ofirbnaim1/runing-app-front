@@ -28,8 +28,8 @@ test('every planned-workout chart is the Library strip, never the motif chart', 
   assert.match(read('src/app/components/planning/FamilyCard.tsx'), /<StructureStrip [^>]*\bstill\b/);
 });
 
-// The caption read "T@ק״מ 5×1.50": the count and the anchor sat in one left-to-right run around a Hebrew unit.
-test('the strip caption reads 5×1.5 ק״מ @T and uses the resolved pace of a scheduled step', async () => {
+// The caption read "T@ק"מ 5×1.50": the count and the anchor sat in one left-to-right run around a Hebrew unit.
+test('the strip caption reads 5×1.5 ק"מ @T and uses the resolved pace of a scheduled step', async () => {
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { StructureStrip, mainCaption } = await server.ssrLoadModule('/src/app/components/coach-board/StructureStrip.tsx');

@@ -83,9 +83,12 @@ test('phone: a held finger tap on another row while the keypad is open reaches t
   for (const key of ['4', '5', '3', '0']) await fingerTap((await pad.getByRole('button', { name: key, exact: true }).boundingBox())!);
   await expect(field).toHaveValue('0:45:30');
   // A held tap on the distance row (above the field, inside the scrolling body) opens that row.
-  await sheet.locator('.g-sheet-body').evaluate((el) => { el.scrollTop = 0; });
+  // The docked pad covers the lower part of the sheet, so the row is brought above the pad first.
   const distance = sheet.getByTestId('calendar-event-distance').getByRole('button').first();
+  await distance.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await page.waitForTimeout(150);
   const before = await distance.boundingBox();
+  expect(before!.y + before!.height).toBeLessThan((await pad.boundingBox())!.y);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: before!.x + before!.width / 2, y: before!.y + before!.height / 2 }] });
   await page.waitForTimeout(90);
   expect((await distance.boundingBox())?.y).toBe(before?.y);

@@ -101,7 +101,7 @@ test('the verdict judges the latest run against the reference on the main set', 
   ];
   const verdict = buildVerdict(items, 'old');
   assert.ok(verdict && verdict.kind === 'better');
-  assert.equal(strip(verdict.answer), 'כן. החזרות מהירות ב-6s לק״מ');
+  assert.equal(strip(verdict.answer), 'כן. החזרות מהירות ב-6s לק"מ');
   assert.match(strip(verdict.why), /בדופק נמוך ב-3 ובתחושה קלה יותר \(6 מול 7\)\. מחושב על 5 החזרות בלבד\.$/);
   assert.equal(verdict.spread?.tone, 'good');
 
@@ -114,7 +114,7 @@ test('the verdict judges the latest run against the reference on the main set', 
 test('runs without a main set are judged on the whole run', () => {
   const verdict = buildVerdict([item('old', '2026-10-01', { totalTimeSeconds: 3100 }), item('new', '2026-10-20')], 'old');
   assert.ok(verdict && verdict.kind === 'better');
-  assert.equal(strip(verdict.answer), 'כן. מהיר ב-10s לק״מ');
+  assert.equal(strip(verdict.answer), 'כן. מהיר ב-10s לק"מ');
   assert.match(strip(verdict.why), /מחושב על כל הריצה\.$/);
 });
 
@@ -125,5 +125,5 @@ test('the trend runs oldest to newest and says how much the reps gained', () => 
     item('b', '2026-10-01', { mainSet: mainSet(246, 173) }),
   ]);
   assert.deepEqual(points.map((point) => point.activityId), ['a', 'b', 'c']);
-  assert.match(strip(describeTrend(points)), /החזרות מהירות ב-12s לק״מ, והדופק ירד ב-6\.$/);
+  assert.match(strip(describeTrend(points)), /החזרות מהירות ב-12s לק"מ, והדופק ירד ב-6\.$/);
 });

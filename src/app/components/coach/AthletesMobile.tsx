@@ -243,7 +243,7 @@ function AthleteTile({ item, view, todayIso, selectionMode, selected, onOpen, on
   const name = <span className="g-tile-name">{row.name}</span>;
   const group = row.groupName ? <span className="g-tile-group">{row.groupName}</span> : null;
   // Tiles: done and target together inside the ring ("22" over "/45"), the unit under it.
-  // List: a plain ring with the whole "22 / 45 ק״מ" beside it.
+  // List: a plain ring with the whole "22 / 45 ק"מ" beside it.
   const ringNode = view === 'tiles' ? (
     <TileRing ring={ring} size={72} hideValue={hideValue}>
       <span className="g-num text-[18px] font-semibold text-g-text" dir="ltr">{hideValue ? '—' : ring.valueText}</span>

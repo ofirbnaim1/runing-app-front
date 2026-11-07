@@ -15,6 +15,8 @@ export type Finding = {
 
 // App-wide wording rules (owner decisions). Each entry: text that must never show, and what to write instead.
 const BANNED_TERMS: { pattern: RegExp; instead: string }[] = [
+  // One spelling of the unit across the app (the plain quote, as in the Hebrew strings).
+  { pattern: /ק״מ/, instead: 'ק"מ' },
   { pattern: /ריצה חופשית/, instead: 'לא מתוכנן' },
   { pattern: /ריצת Garmin/, instead: 'לא מתוכנן / שם הריצה' },
   { pattern: /מתאמנ(ים|ות|ת)?(?![א-ת])/, instead: 'ספורטאים' },
@@ -192,12 +194,12 @@ export class PageAudit {
         for (const el of Array.from(document.querySelectorAll('button, a[href], [role="button"], [role="tab"], [role="radio"]'))) {
           if (!visible(el) || el.closest('.maplibregl-map, [aria-hidden="true"]')) continue;
           const r = el.getBoundingClientRect();
-          // A transparent ::before stretched past the button is its real hit area (the run ladder's chevrons).
-          const before = getComputedStyle(el, '::before');
+          // A transparent ::before or ::after stretched past the button is its real hit area (the run ladder's chevrons).
           const px = (v: string) => (v.endsWith('px') ? parseFloat(v) : 0);
-          const hit = before.content !== 'none' && before.position === 'absolute'
-            ? { width: r.width - px(before.left) - px(before.right), height: r.height - px(before.top) - px(before.bottom) }
-            : r;
+          const hit = ['::before', '::after'].map((part) => getComputedStyle(el, part))
+            .filter((box) => box.content !== 'none' && box.position === 'absolute')
+            .map((box) => ({ width: r.width - px(box.left) - px(box.right), height: r.height - px(box.top) - px(box.bottom) }))
+            .reduce((best, box) => (box.width * box.height > best.width * best.height ? box : best), { width: r.width, height: r.height });
           if (hit.width < 32 && hit.height < 32) { smallTapCount++; if (smallTaps.length < 5) smallTaps.push(`${describe(el)} ${Math.round(r.width)}×${Math.round(r.height)}`); }
         }
       }

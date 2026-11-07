@@ -70,8 +70,7 @@ test('a race behind a pain report on the Today card opens the race to confirm', 
   const race = page.locator('[data-today-more="race_to_approve"]');
   await expect(race).toContainText(TITLE);
   await race.locator('xpath=ancestor::*[.//*[@data-today-action]][1]').screenshot({ path: `test-results/today-race-row-${test.info().project.name}.png` });
-  await race.getByRole('link').click();
-  await expect(page).toHaveURL(/focus=race/);
-  await expect(page.getByRole('button', { name: 'אישור המרוץ' })).toBeVisible();
+  await race.getByRole('button').first().click();
+  await expect(page.getByRole('button', { name: 'אישור המרוץ', exact: true })).toBeVisible();
   await context.close();
 });

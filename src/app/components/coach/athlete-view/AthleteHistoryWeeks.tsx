@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { ChevronDown, ChevronLeft, ChevronUp } from 'lucide-react';
 import { t } from '../../../i18n/i18n.ts';
+import { kmVsPlan } from '../../../utils/kmVsPlan';
 import { ProgressBar } from '../../glass';
 import { WorkoutCodeChip } from '../../planning/WorkoutCodeChip';
 import { typeColor } from '../../coach-board/mobile-board';
@@ -63,7 +64,7 @@ const TAG_CLASS = { good: 'g-badge-actual', neutral: 'g-badge-neutral', bad: 'g-
 
 function weekNumbers(week: HistoryWeek<Row>) {
   return week.plannedKm != null
-    ? t('{done} of {planned} km', { done: week.doneKm.toFixed(0), planned: week.plannedKm.toFixed(0) })
+    ? kmVsPlan(week.doneKm, week.plannedKm)
     : t('{done} km', { done: week.doneKm.toFixed(0) });
 }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dayFill, gridColumns, NAME_COLUMN, scheduledKm, stepDay, swipeStep, typeColor, TYPE_COLORS, weekKmText } from './mobile-board.ts';
+import { boardWeekKmText, dayFill, gridColumns, NAME_COLUMN, scheduledKm, stepDay, swipeStep, typeColor, TYPE_COLORS, weekKmText } from './mobile-board.ts';
 
 test('only the focused day is wide in the grid', () => {
   const columns = gridColumns(2).split(' ');
@@ -15,6 +15,15 @@ test('week km: planned against the target, planned alone without one, nothing wi
   assert.match(weekKmText(week), /15\/45/);
   assert.match(weekKmText({ ...week, targetKm: null }), /^15 /);
   assert.equal(weekKmText(undefined), '');
+  assert.match(weekKmText({ ...week, targetIsProposal: true }), /^15 /, 'a proposed volume is not a target');
+});
+
+test('board km: run of the target like the computer, no target the system only proposed', () => {
+  const week = { targetKm: 45, plannedQualityKm: 8, plannedAutofillKm: 7, unplannedKm: 0 };
+  assert.match(boardWeekKmText(12.4, week), /12\/45/);
+  assert.match(boardWeekKmText(12.4, { ...week, targetKm: null }), /12\/15/);
+  assert.match(boardWeekKmText(12.4, { ...week, targetIsProposal: true }), /^12 /);
+  assert.equal(boardWeekKmText(12, undefined), '');
 });
 
 test('scheduled km: quality + approved easy runs + unplanned runs, to one decimal', () => {

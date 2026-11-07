@@ -78,7 +78,11 @@ export function cardKmLine(result: AutofillResult): string {
   const solid = round(result.plannedQualityKm + result.plannedAutofillKm + result.unplannedKm);
   const suggested = round(result.suggestedKm + (result.extension ? result.extension.toKm - result.extension.fromKm : 0));
   const race = round(result.raceKm ?? 0);
-  const head = result.targetKm != null ? t('{planned} of {target}', { planned: solid, target: result.targetKm }) : String(solid);
+  // A target the system only proposed is not the coach's: no "of". Past a real one, "of" reads as a typo.
+  const target = result.targetIsProposal ? null : result.targetKm;
+  const head = target == null ? String(solid)
+    : solid > target ? t('{done} · target {target}', { done: solid, target })
+    : t('{planned} of {target}', { planned: solid, target });
   const parts = [head];
   if (suggested > 0) parts.push(t('suggested {km}', { km: suggested }));
   if (race > 0) parts.push(t('race {km}', { km: race }));

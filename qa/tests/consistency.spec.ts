@@ -60,9 +60,11 @@ test.describe('athlete screens', () => {
 
 // Every pace and best (m:ss, h:mm:ss, ranges) on the paces-and-bests card, without its title or Edit.
 async function runnerCardNumbers(page: Page) {
-  const card = page.getByTestId('me-runner');
+  const card = page.getByTestId('me-runner').or(page.getByTestId('athlete-paces-card'));
   await expect(card).toBeVisible();
-  return ((await card.innerText()).match(/\d+:\d{2}(?::\d{2})?/g) ?? []).join(' ');
+  // The athlete's card folds "all training paces"; the coach's table is always open. Order differs, values must not.
+  await card.locator('details').evaluateAll((list) => list.forEach((item) => { (item as HTMLDetailsElement).open = true; }));
+  return [...new Set((await card.innerText()).match(/\d+:\d{2}(?::\d{2})?/g) ?? [])].sort().join(' ');
 }
 
 test.describe('paces and bests', () => {
@@ -76,6 +78,7 @@ test.describe('paces and bests', () => {
     const coachPage = await (await browser.newContext({ storageState: authFile('coach') })).newPage();
     const coachAudit = new PageAudit(coachPage, info, 'consistency-paces-coach');
     await open(coachPage, coachAudit, `/planning/athlete-view?athleteId=${encodeURIComponent(athlete('noa').athleteId)}&tab=profile`);
+    await coachPage.getByRole('tab', { name: 'קצבים ושיאים' }).or(coachPage.getByRole('button', { name: 'קצבים ושיאים' })).first().click();
     const coach = await runnerCardNumbers(coachPage);
 
     expect(mine).not.toBe('');

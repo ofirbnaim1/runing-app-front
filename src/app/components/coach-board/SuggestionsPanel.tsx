@@ -316,6 +316,7 @@ function SuggestionCard({
                     aria-expanded={editing && !pick ? open : undefined}
                     aria-haspopup={pick ? 'dialog' : undefined}
                     data-testid={pick ? 'card-quality-pick' : undefined}
+                    data-pick-kind={pick ? group[0]?.kind : undefined}
                   >
                     <span className="t-small font-semibold text-g-text">{formatDayLabel(date)}</span>
                     {group.map((item) => {

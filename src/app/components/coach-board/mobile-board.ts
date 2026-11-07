@@ -43,12 +43,20 @@ export function scheduledKm(result: Pick<AutofillResult, 'plannedQualityKm' | 'p
 }
 
 /** The week's planned km against the target: "15/45 km", or "15 km" with no target, or '' with no week. */
-export function weekKmText(result: Pick<AutofillResult, 'targetKm' | 'plannedQualityKm' | 'plannedAutofillKm' | 'unplannedKm'> | null | undefined): string {
+export function weekKmText(result: Pick<AutofillResult, 'targetKm' | 'targetIsProposal' | 'plannedQualityKm' | 'plannedAutofillKm' | 'unplannedKm'> | null | undefined): string {
   if (!result) return '';
   const planned = scheduledKm(result);
-  return result.targetKm != null && result.targetKm > 0
+  return !result.targetIsProposal && result.targetKm != null && result.targetKm > 0
     ? t('{planned}/{target} km', { planned, target: Math.round(result.targetKm) })
     : t('{planned} km', { planned });
+}
+
+/** The board's week line, the same as the computer's: km run of the target (or of the plan), and no target the system only proposed. */
+export function boardWeekKmText(doneKm: number | undefined, result: Pick<AutofillResult, 'targetKm' | 'targetIsProposal' | 'plannedQualityKm' | 'plannedAutofillKm' | 'unplannedKm'> | null | undefined): string {
+  if (!result) return '';
+  const done = Math.round(doneKm ?? 0);
+  if (result.targetIsProposal) return t('{planned} km', { planned: done });
+  return t('{planned}/{target} km', { planned: done, target: Math.round(result.targetKm ?? scheduledKm(result)) });
 }
 
 /** Share of the athletes with at least one workout on a day, 0 to 1 (the fill bar under the day). */
