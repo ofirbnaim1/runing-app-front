@@ -75,7 +75,6 @@ export function AssignFlowEdit({ scope, code, workoutType, steps, blocks, onBloc
         </div>
         <StructureStrip steps={steps} pace={pace} />
       </section>
-      {athletePaces}
       {canConvert ? (
         <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-g-md border border-partial/40 bg-partial/10 px-3 py-2" data-testid="builder-convert-relative">
           <span className="g-badge g-badge-partial">{t('Fixed')}</span>
@@ -87,13 +86,14 @@ export function AssignFlowEdit({ scope, code, workoutType, steps, blocks, onBloc
       ) : null}
       {convertNote ? <p className="g-small g-muted m-0" role="status">{convertNote}</p> : null}
       {blocks ? (
-        <BlockBuilder blocks={blocks} onChange={onBlocksChange} code={code} duplicateName={duplicateName} />
+        <BlockBuilder blocks={blocks} onChange={onBlocksChange} code={code} duplicateName={duplicateName} aside={athletePaces} />
       ) : (
         <div className="g-bb-note g-bb-old">
           <span className="g-badge g-badge-partial">{t('Old structure')}</span>
           <span>{t('Kept as it is. It keeps working; to change the steps, rebuild it in blocks.')}</span>
         </div>
       )}
+      {!blocks ? athletePaces : null}
       {onNotesChange ? (
         <div className="g-af-edit-notes">
           <label htmlFor="assign-flow-notes-input">{t('Coach notes')}</label>
