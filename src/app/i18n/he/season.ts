@@ -39,6 +39,8 @@ export const seasonHe: Dictionary = {
   'Taper weeks': 'שבועות טייפר',
   'Peak weekly volume': 'נפח שיא',
   'Peak long run': 'ארוכה שיא',
+  'This is the weekly target. A change here updates it everywhere.': 'זה היעד השבועי של הספורטאי/ת. שינוי כאן מעדכן אותו בכל מקום.',
+  'Could not update the weekly target.': 'לא הצלחנו לעדכן את היעד השבועי.',
   'Lighter week every': 'ירידת עומס כל',
   weeks: 'שבועות',
   '0 means no lighter weeks. Peak values can stay empty until the formulas fill them.': '0 פירושו בלי ירידת עומס. אפשר להשאיר את ערכי השיא ריקים עד שהנוסחאות ימלאו אותם.',

@@ -1497,6 +1497,7 @@ export interface SeasonPlan {
   raceDistanceKm?: number | null;
   startWeek: string;
   deloadEvery: number;
+  /** The athlete's weekly target, read by the server on every answer. Never sent back on a save. */
   peakWeeklyKm?: number | null;
   peakLongKm?: number | null;
   deloadSizePercent?: number | null;
@@ -1518,7 +1519,6 @@ export interface SaveSeasonPlanRequest {
   raceGoalId: string;
   startWeek: string;
   deloadEvery: number;
-  peakWeeklyKm?: number | null;
   peakLongKm?: number | null;
   deloadSizePercent?: number | null;
   taperStepsPercent?: number[] | null;

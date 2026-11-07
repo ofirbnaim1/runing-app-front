@@ -106,7 +106,6 @@ export function toSaveRequest(plan: SeasonPlan): SaveSeasonPlanRequest {
     raceGoalId: plan.raceGoalId,
     startWeek: plan.startWeek,
     deloadEvery: plan.deloadEvery,
-    peakWeeklyKm: plan.peakWeeklyKm ?? null,
     peakLongKm: plan.peakLongKm ?? null,
     deloadSizePercent: plan.deloadSizePercent ?? null,
     taperStepsPercent: plan.taperStepsPercent ?? null,
@@ -145,6 +144,14 @@ export function parseKm(value: string): number | null {
   if (!trimmed) return null;
   const parsed = Number(trimmed);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
+
+const MAX_WEEKLY_TARGET_KM = 300;
+
+/** The km to write to the weekly target, or null when the typed text is not a new valid target. */
+export function peakToSave(text: string, current: number | null | undefined): number | null {
+  const km = parseKm(text);
+  return km == null || km <= 0 || km > MAX_WEEKLY_TARGET_KM || km === current ? null : km;
 }
 
 export function kmText(value: number | null | undefined): string {
