@@ -66,9 +66,11 @@ test('the lists survive broken or missing storage', () => {
   assert.doesNotThrow(() => writeIds('k', ['a'], { getItem: () => null, setItem: () => { throw new Error('blocked'); } }));
 });
 
-test('menu: five actions for a scheduled workout, only open once finished, none while saving', () => {
+test('menu: five actions for a scheduled workout, open + duplicate once finished or missed, none while saving', () => {
   assert.deepEqual(availableBoardActions({ status: 'assigned' }, false), ['open', 'replace', 'move', 'duplicate', 'remove']);
-  assert.deepEqual(availableBoardActions({ status: 'completed' }, false), ['open']);
+  // 2026-11-07: a done (or missed) workout can still be copied to another athlete, on another day, in another week.
+  assert.deepEqual(availableBoardActions({ status: 'completed' }, false), ['open', 'duplicate']);
+  assert.deepEqual(availableBoardActions({ status: 'missed' }, false), ['open', 'duplicate']);
   assert.deepEqual(availableBoardActions({ status: 'assigned' }, true), []);
   assert.deepEqual(
     availableBoardActions({ status: 'assigned', deliveryStatus: 'sent', scheduledDate: '2026-10-25' }, false, '2026-10-24'),
