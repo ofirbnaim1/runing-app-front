@@ -56,9 +56,9 @@ export const plansHe: Dictionary = {
   'The plan has changes that are not saved.': 'בתוכנית יש שינויים שלא נשמרו.',
   'Discard changes': 'ביטול השינויים',
   'Plan name': 'שם התוכנית',
-  'e.g. 10K · 8 weeks · intermediate': 'למשל 10 ק״מ · 8 שבועות · בינוני',
-  '10K, half marathon…': '10 ק״מ, חצי מרתון…',
-  'Race distance (km)': 'מרחק התחרות (ק״מ)',
+  'e.g. 10K · 8 weeks · intermediate': 'למשל 10 ק"מ · 8 שבועות · בינוני',
+  '10K, half marathon…': '10 ק"מ, חצי מרתון…',
+  'Race distance (km)': 'מרחק התחרות (ק"מ)',
   Level: 'רמה',
   'Any level': 'כל רמה',
   Beginner: 'מתחיל/ה',
@@ -103,7 +103,7 @@ export const plansHe: Dictionary = {
   'The plan name is too long.': 'שם התוכנית ארוך מדי.',
   'A plan can be 1 to {count} weeks.': 'תוכנית יכולה להכיל בין שבוע אחד ל-{count} שבועות.',
   'A plan can hold at most {count} sessions.': 'תוכנית יכולה להכיל עד {count} אימונים.',
-  'Race distance must be a positive number of km.': 'מרחק התחרות חייב להיות מספר חיובי של ק״מ.',
+  'Race distance must be a positive number of km.': 'מרחק התחרות חייב להיות מספר חיובי של ק"מ.',
 
   // Picker
   'Add a workout': 'הוספת אימון',

@@ -40,12 +40,13 @@ export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm,
   const badge = mainSegmentBadge(blocks, progression != null);
   const sentence = buildReviewSentence(blocks, pillars, { plannedKm, actualKm });
   const rounded = score != null ? Math.round(score) : null;
-  const ofPlan = (value: string) => <>{t('of')} <bdi dir="ltr">{value}</bdi></>;
+  // Past the plan "12.40 מתוך 11.30" reads as a typo: it says what was planned instead.
+  const ofPlan = (value: string, over: boolean) => <>{over ? t('planned value') : t('of')} <bdi dir="ltr">{value}</bdi></>;
   // Timed steps (warm-up, jogs) are counted at an estimated pace, so the planned total is approximate.
   const plannedKmApproximate = blocks.some((block) => block.plannedTimeSeconds != null && block.plannedDistanceKm == null);
   const facts: Array<{ key: string; label: string; actual: string; sub: ReactNode }> = [
-    { key: 'distance', label: t('Distance (km)'), actual: formatDistanceValue(actualKm), sub: plannedKm ? ofPlan(`${plannedKmApproximate ? '~' : ''}${formatDistanceValue(plannedKm)}`) : null },
-    { key: 'duration', label: t('Duration'), actual: formatDuration(actualSeconds), sub: planned ? ofPlan(`${planned.approximate ? '~' : ''}${formatDuration(planned.seconds)}`) : null },
+    { key: 'distance', label: t('Distance (km)'), actual: formatDistanceValue(actualKm), sub: plannedKm ? ofPlan(`${plannedKmApproximate ? '~' : ''}${formatDistanceValue(plannedKm)}`, actualKm > plannedKm) : null },
+    { key: 'duration', label: t('Duration'), actual: formatDuration(actualSeconds), sub: planned ? ofPlan(`${planned.approximate ? '~' : ''}${formatDuration(planned.seconds)}`, actualSeconds > planned.seconds) : null },
   ];
   if (avgHr) facts.push({ key: 'hr', label: t('Avg HR'), actual: String(Math.round(avgHr)), sub: maxHr ? t('max {value}', { value: Math.round(maxHr) }) : null });
   if (avgPaceSeconds) facts.push({ key: 'pace', label: t('Avg pace'), actual: paceClock(avgPaceSeconds), sub: t('/km') });

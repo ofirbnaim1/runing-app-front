@@ -64,7 +64,7 @@ async function finishAudit(audit: PageAudit) {
 test.describe.serial('assign workout end to end', () => {
   // Both start in the Library (no שיבוץ tab since 2026-10-31) with the 40m easy run, matched by its code; the two
   // projects use different days so they never share a cell.
-  const nameFor = (_project: string) => 'EASY·40m·~7.3KM';
+  const nameFor = (_project: string) => 'EASY·40m@E+20s·~7.3KM';
   const dayOffsetFor = (project: string) => (project === 'phone' ? 2 : 3);
   const maya = athlete('maya');
 
@@ -93,11 +93,11 @@ test.describe.serial('assign workout end to end', () => {
       await page.goto('/planning/templates');
       await audit.settle();
 
-      // Step 1 is the Library: the easy type, the 40m row, "שיבוץ" (the phone opens the row in a sheet first).
+      // Step 1 is the Library: the easy type, then the 40m row, which opens the assign flow on its edit step.
       await page.getByTestId('lr-type-easy').click();
       await page.getByTestId('lr-row').filter({ hasText: '40m' }).first().click();
-      await page.getByTestId('lr-assign').last().click();
       await page.waitForURL(/\/planning\/assign\?/);
+      await page.getByRole('button', { name: 'המשך לספורטאים' }).click();
 
       // Step 2: only Maya. Every other seeded athlete is unchecked: the new athlete was left in once, and the
       // leftover runs read as a 54 km "proposal" for him (round 2b).

@@ -21,7 +21,7 @@ import type { BoardMenuAction } from './board-actions';
 import type { WeekAutofillApi } from './useWeekAutofill';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import { libraryItemType } from './library-search';
-import { dayFill, gridColumns, stepDay, swipeStep, typeColor, weekKmText } from './mobile-board';
+import { dayFill, gridColumns, stepDay, swipeStep, typeColor, boardWeekKmText } from './mobile-board';
 import { RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
 import { dayIndex } from './week-autofill.ts';
@@ -266,8 +266,8 @@ export function MobileWeekBoard({
 
             {rows.map((row) => {
               const result = autofill.results.get(row.athleteId);
-              const km = weekKmText(result);
-              const over = result?.targetKm != null && result.targetKm > 0
+              const km = boardWeekKmText(autofill.contextByAthlete.get(row.athleteId)?.completedKm, result);
+              const over = result?.targetKm != null && result.targetKm > 0 && !result.targetIsProposal
                 && result.plannedQualityKm + result.plannedAutofillKm + result.unplannedKm > result.targetKm * 1.1;
               return (
                 <div role="row" key={row.athleteId} className="g-mboard-row grid" style={{ gridTemplateColumns: gridColumns(focusIndex) }} data-day-row={row.athleteId}>
@@ -510,7 +510,7 @@ function AthleteSheet({ row, days, autofill, onClose, onOpenChip, onShowDay }: {
 }) {
   const result = row ? autofill.results.get(row.athleteId) : undefined;
   return (
-    <BottomSheet open={Boolean(row)} onOpenChange={(open) => { if (!open) onClose(); }} title={row?.name ?? ''} description={weekKmText(result) || undefined} size="lg">
+    <BottomSheet open={Boolean(row)} onOpenChange={(open) => { if (!open) onClose(); }} title={row?.name ?? ''} description={boardWeekKmText(row ? autofill.contextByAthlete.get(row.athleteId)?.completedKm : undefined, result) || undefined} size="lg">
       {row ? (
         <div className="flex min-w-0 flex-col gap-3" data-testid="mboard-athlete-sheet">
           <AthleteWeekSummary

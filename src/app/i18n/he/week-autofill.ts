@@ -144,6 +144,7 @@ export const weekAutofillHe: Dictionary = {
   'Rejected: {days}': 'נדחו: {days}',
   'Restore': 'החזרה',
   '{planned} of {target}': '{planned} מתוך {target}',
+  '{done} · target {target}': '{done} · יעד {target}',
   'suggested {km}': 'מוצעים {km}',
   "Rejected {name}'s suggestions for this week.": 'ההצעות של {name} לשבוע הזה נדחו.',
   "Rejected {count} athletes' suggestions for this week.": {

@@ -44,7 +44,7 @@ import { boardRunsByAthlete, catalogEntry, cellTemplate } from './assign-familie
 // new workout takes the old one's place), and "שכפול" at "ספורטאים" with the original marked (any day, any athletes).
 
 type AssignmentsUpdater = (updater: (current: AssignedWorkout[]) => AssignedWorkout[]) => void;
-type WeekPlan = { targetKm: number | null; plannedQualityKm: number; plannedAutofillKm: number; unplannedKm: number };
+type WeekPlan = { targetKm: number | null; targetIsProposal?: boolean; plannedQualityKm: number; plannedAutofillKm: number; unplannedKm: number };
 
 export type AssignFlowProps = {
   owner: { clubId: string; coachEmail: string };
@@ -288,6 +288,7 @@ export function AssignFlow({
       pace: athlete.pace,
       weekKm: week ? Math.round((week.plannedQualityKm + week.plannedAutofillKm + week.unplannedKm) * 10) / 10 : null,
       targetKm: week?.targetKm ?? null,
+      targetIsProposal: week?.targetIsProposal,
       quality: weekQuality(assignments, athlete.athleteId, weekStart),
     };
   }), [assignments, athletes, weekPlan, weekStart]);

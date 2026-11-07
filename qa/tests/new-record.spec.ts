@@ -23,13 +23,43 @@ test.describe('coach', () => {
     }));
     await page.goto('/planning');
     const tag = page.locator('[data-new-record]').first();
-    await expect(tag).toContainText('שיא אישי · 10 ק"מ');
+    await expect(tag).toContainText(/שיא אישי · 10 ק["״]מ/);
     const row = page.locator('[data-kind="proposal"]').filter({ has: tag });
     await expect(row).not.toContainText('מרוץ לאישור');
     await row.locator('[data-today-run]').click();
     await expect(page).toHaveURL(new RegExp(`/workout/${RUN_UNPLANNED}`));
     await expect(page.getByText('חסר הקשר של ספורטאי/ת')).toHaveCount(0);
   });
+
+  // 2026-11-06: rejecting a race that beats the record asks whether its time is right. A stopped watch must never
+  // become the record, so only the explicit "correct" answer sends keepRecord.
+  for (const [button, keepRecord] of [['[data-record-wrong]', undefined], ['[data-record-right]', true]] as const) {
+    test(`rejecting a new-record race with ${button} sends keepRecord ${keepRecord}`, async ({ page }) => {
+      const noa = athlete('noa');
+      const proposal = {
+        proposalId: 'qa-pr-reject', athleteId: noa.athleteId, athleteName: noa.name, metric: 'thresholdPaceSeconds', unit: 'sec_per_km',
+        proposedValue: 236, currentValue: 240, source: 'derived', reason: 'race_result', status: 'pending',
+        evidence: { origin: 'activity', activityId: RUN_UNPLANNED, athleteEmail: noa.email, date: '2026-11-01', distanceKm: 10, timeSeconds: 2480, vdot: 50, newPersonalRecord: true },
+        createdAt: new Date().toISOString(), decidedAt: null, appliedValue: null, rejectReason: null,
+      };
+      await page.route('**/api/coach/metric-proposals?**', (route) => route.fulfill({ json: { pendingCount: 1, items: [proposal] } }));
+      let body: { keepRecord?: boolean } | null = null;
+      await page.route('**/api/coach/metric-proposals/qa-pr-reject/reject', (route) => {
+        body = route.request().postDataJSON();
+        return route.fulfill({ json: { proposal: { ...proposal, status: 'rejected' }, applied: null, recomputeQueued: false } });
+      });
+      await page.goto('/planning');
+      const row = page.locator('[data-kind="proposal"]').filter({ has: page.locator('[data-new-record]') }).first();
+      await row.locator('[data-today-reject]').click();
+      const dialog = page.locator('[data-record-reject]');
+      await expect(dialog).toContainText('האם הזמן של המרוץ נכון?');
+      expect(body).toBeNull();
+      await dialog.locator(button).click();
+      await expect(dialog).toHaveCount(0);
+      await expect.poll(() => body).not.toBeNull();
+      expect(body!.keepRecord).toBe(keepRecord);
+    });
+  }
 });
 
 test.describe('athlete', () => {
@@ -48,7 +78,7 @@ test.describe('athlete', () => {
     const popup = page.getByTestId('new-record-celebration');
     await expect(popup).toContainText('שיא אישי חדש!');
     await expect(popup).toContainText('41:20');
-    await expect(popup).toContainText('10 ק"מ');
+    await expect(popup).toContainText(/10 ק["״]מ/);
     await expect(popup).toContainText('השיא עודכן בפרופיל שלך');
     await expect(popup).not.toContainText(/קצב|דק'\/ק"מ/);
     await popup.screenshot({ path: `test-results/new-record-${test.info().project.name}.png` });
