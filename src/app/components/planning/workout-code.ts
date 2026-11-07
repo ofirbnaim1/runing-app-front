@@ -15,8 +15,10 @@
 // Notation: K = km, a bare number = meters, m = minutes, s = seconds, N×(...) repeats, + recovery,
 // a W suffix marks a walk and S a standing rest. A total is exact (no ~) only when every step is distance based.
 // The anchor is the pace the work steps share (VDOT target or its words): 1500, 3K, 5K, 10K, 15K, HM, M, T, E.
-// The total matches the builder's Summary card: distance steps plus timed steps that have a fixed pace; a timed
-// step without a pace (VDOT, effort, none) adds no distance, so a fully timed workout without paces has no total.
+// The total counts distance steps plus timed steps that have a fixed pace; a timed step without a pace (VDOT,
+// effort, none) adds no distance, so a fully timed workout without paces has no total. It is shared by every athlete,
+// so timed running counts at the nominal pace. A card that uses the athlete's own paces can show a different km,
+// and that is on purpose (decided 2026-11-07): `~10.5KM` in the code beside 11.3 km on the card is not a bug.
 //
 // The prefix always follows the workout type. A workout with no specific type takes its type from its name
 // (English or Hebrew), then from its structure (a repeat block means intervals).
