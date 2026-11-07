@@ -1,0 +1,219 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { SeasonPlan, SeasonWeek, SeasonWeekProgress } from '../api/planning-contracts';
+import { applyWeekEdit, arcBars, deviationText, longRunLabel, parseKm, peakToSave, seasonPosition, sessionDone, sessionLabel, SESSION_KINDS, sessionWithAlternates, shiftWeek, shownKm, toggleAlternate, toSaveRequest, warningText, weekSessions, weekTags } from './seasonPlan.ts';
+
+const week = (number: number, weekStart: string, extra: Partial<SeasonWeek> = {}): SeasonWeek => ({
+  number,
+  weekStart,
+  phase: 'build',
+  deload: false,
+  deloadByCoach: false,
+  postRace: false,
+  sources: {},
+  races: [],
+  ...extra,
+});
+
+const plan = (weeks: SeasonWeek[]): SeasonPlan => ({
+  clubId: 'c',
+  athleteId: 'a',
+  status: 'draft',
+  raceGoalId: 'g',
+  raceName: 'Seville',
+  raceDate: '2027-02-21',
+  raceDistanceKm: 42.2,
+  startWeek: weeks[0]?.weekStart ?? '2026-11-01',
+  deloadEvery: 4,
+  blocks: [{ phase: 'build', weeks: weeks.length, keySession: 'tempo_t', secondSession: 'intervals', secondSessionAlternates: ['progression'], longRun: 'progressive_finish' }],
+  weeks,
+  updatedAt: '',
+  updatedByEmail: '',
+});
+
+test('a race takes the key slot and leaves no second session', () => {
+  const race = { goalId: 'r', name: 'Half', date: '2026-11-13', priority: 'B', replacesKeySession: true };
+  const raced = plan([week(1, '2026-11-08', { races: [race] })]);
+  assert.deepEqual(weekSessions(raced, raced.weeks[0]).key, 'Half');
+  assert.equal(weekSessions(raced, raced.weeks[0]).second, '');
+
+  const kept = plan([week(1, '2026-11-08', { races: [{ ...race, replacesKeySession: false }] })]);
+  assert.equal(weekSessions(kept, kept.weeks[0]).key, 'Tempo T');
+});
+
+test('a session reads with the km and the day the formulas gave it', () => {
+  const computed = plan([week(1, '2026-11-08', { keySessionCode: 'INT · 5×1K', keySessionKm: 8.5, keySessionDay: 2 })]);
+  const sessions = weekSessions(computed, computed.weeks[0]);
+  assert.equal(sessions.key, 'INT · 5×1K');
+  assert.match(sessions.keyText, /^\u2068INT · 5×1K\u2069: 8\.5 .+, .+$/);
+  assert.equal(sessions.secondText, sessions.second);
+});
+
+test('every new warning of the formulas has its words', () => {
+  for (const code of ['no_weekly_target', 'no_easy_pace', 'peak_not_reached'])
+    assert.notEqual(warningText({ code, count: 70 }), '');
+});
+
+test('a week the easy days cannot carry says a double run is possible', () => {
+  assert.deepEqual(weekTags(week(1, '2026-11-08', { doubleRunHelps: true })), ['Double run possible']);
+  assert.deepEqual(weekTags(week(1, '2026-11-08')), []);
+});
+
+test('a week of its own overrides its block', () => {
+  const own = plan([week(1, '2026-11-08', { keySessionCode: 'INT · 5×1K', longRun: 'easy' })]);
+  const sessions = weekSessions(own, own.weeks[0]);
+  assert.equal(sessions.key, 'INT · 5×1K');
+  assert.equal(sessions.longRun, 'Easy');
+});
+
+test('position reads before, during and after the season', () => {
+  const season = plan([week(1, '2026-11-01'), week(2, '2026-11-08')]);
+  assert.equal(seasonPosition(season, '2026-10-30').state, 'before');
+  const during = seasonPosition(season, '2026-11-10');
+  assert.equal(during.state === 'during' && during.week.number, 2);
+  assert.equal(seasonPosition(season, '2027-02-22').state, 'after');
+});
+
+test('the arc scales weeks with numbers and never invents a volume for the others', () => {
+  const bars = arcBars(plan([
+    week(1, '2026-11-01', { plannedKm: 100 }),
+    week(2, '2026-11-08', { plannedKm: 50 }),
+    week(3, '2026-11-15'),
+    week(4, '2026-11-22', { deload: true }),
+  ]));
+  assert.equal(bars[0].height, 1);
+  assert.equal(bars[1].height, 0.5);
+  assert.equal(bars[2].pending, true);
+  assert.ok(bars[3].height < bars[2].height, 'a lighter week stays shorter');
+});
+
+test('a coach number is marked as the coach\'s, and clearing it removes the mark', () => {
+  const first = week(1, '2026-11-01');
+  const edited = applyWeekEdit([first], { ...first, plannedKm: 90 });
+  assert.equal(edited[0].sources.plannedKm, 'coach');
+  const cleared = applyWeekEdit(edited, { ...edited[0], plannedKm: null });
+  assert.equal(cleared[0].sources.plannedKm, undefined);
+});
+
+test('changing a lighter week by hand survives a rebuild', () => {
+  const first = week(1, '2026-11-01');
+  assert.equal(applyWeekEdit([first], { ...first, deload: true })[0].deloadByCoach, true);
+  assert.equal(applyWeekEdit([first], { ...first, note: 'x' })[0].deloadByCoach, false);
+});
+
+test('parseKm reads comma decimals and rejects junk', () => {
+  assert.equal(parseKm('12,5'), 12.5);
+  assert.equal(parseKm(''), null);
+  assert.equal(parseKm('abc'), null);
+  assert.equal(parseKm('-3'), null);
+});
+
+test('shiftWeek moves whole weeks and the save request keeps the edits', () => {
+  assert.equal(shiftWeek('2026-11-01', 1), '2026-11-08');
+  assert.equal(shiftWeek('2026-11-01', -1), '2026-10-25');
+  const season = plan([week(1, '2026-11-01', { plannedKm: 90 })]);
+  assert.equal(toSaveRequest(season).weeks[0].plannedKm, 90);
+});
+
+test('the peak is the weekly target: a save never carries it, and only a new valid value is written', () => {
+  const season = { ...plan([week(1, '2026-11-01')]), peakWeeklyKm: 120 };
+  assert.equal('peakWeeklyKm' in toSaveRequest(season), false);
+  assert.equal(peakToSave('110', 120), 110);
+  assert.equal(peakToSave('120', 120), null);
+  assert.equal(peakToSave('', 120), null);
+  assert.equal(peakToSave('0', 120), null);
+  assert.equal(peakToSave('301', 120), null);
+});
+
+const done = (weekStart: string, extra: Partial<SeasonWeekProgress> = {}): SeasonWeekProgress => ({
+  number: 1,
+  weekStart,
+  finished: true,
+  assignedKm: 0,
+  doneKm: 0,
+  ...extra,
+});
+
+test('every session kind has a label and the list ends with other', () => {
+  for (const kind of SESSION_KINDS) assert.ok(sessionLabel(kind));
+  assert.equal(SESSION_KINDS.at(-1), 'other');
+});
+
+test('a week reads its own choice, then whose turn it is, then the block', () => {
+  const season = plan([week(1, '2026-11-01', { secondSessionTurn: 'hills' })]);
+  assert.equal(weekSessions(season, season.weeks[0]).second, sessionLabel('hills'));
+  assert.equal(weekSessions(season, { ...season.weeks[0], secondSession: 'fartlek' }).second, sessionLabel('fartlek'));
+  assert.equal(weekSessions(season, { ...season.weeks[0], secondSessionTurn: null }).second, sessionLabel('intervals'));
+});
+
+test('a week with no second session shows nothing, and a taper session reads as short', () => {
+  const season = plan([week(1, '2026-11-01', { secondSessionTurn: 'none' })]);
+  assert.equal(weekSessions(season, season.weeks[0]).second, '');
+
+  const taper = { ...season, blocks: [{ ...season.blocks[0], phase: 'taper' as const }] };
+  const key = weekSessions(taper, week(1, '2026-11-01', { phase: 'taper' })).key;
+  assert.notEqual(key, sessionLabel('tempo_t'));
+  assert.ok(key.includes(sessionLabel('tempo_t')));
+});
+
+test('the progressive long run names the pace it ends at by the race', () => {
+  assert.notEqual(longRunLabel('progressive_finish', null, 42.2), longRunLabel('progressive_finish', null, 21.1));
+  assert.equal(longRunLabel('progressive_finish', null, 10), longRunLabel('progressive_finish', null, 21.1));
+});
+
+test('alternates keep the order they were picked and a second tap removes one', () => {
+  assert.deepEqual(toggleAlternate(['hills'], 'fartlek'), ['hills', 'fartlek']);
+  assert.deepEqual(toggleAlternate(['hills', 'fartlek'], 'hills'), ['fartlek']);
+  assert.deepEqual(toggleAlternate(undefined, 'hills'), ['hills']);
+  assert.equal(sessionWithAlternates('tempo_t', [], null), sessionLabel('tempo_t'));
+  assert.ok(sessionWithAlternates('tempo_t', ['hills'], null).includes(sessionLabel('hills')));
+});
+
+test('a typed starting point goes out on a save', () => {
+  const request = toSaveRequest({ ...plan([week(1, '2026-11-01')]), startingWeeklyKm: 40, startingLongestKm: 15 });
+  assert.equal(request.startingWeeklyKm, 40);
+  assert.equal(request.startingLongestKm, 15);
+});
+
+test('a bar fills with what was run and never past its top', () => {
+  const season = plan([
+    week(1, '2026-11-01', { plannedKm: 100 }),
+    week(2, '2026-11-08', { plannedKm: 100 }),
+    week(3, '2026-11-15', { plannedKm: 100 }),
+    week(4, '2026-11-22'),
+  ]);
+  const bars = arcBars(season, {
+    weeks: [
+      done('2026-11-01', { doneKm: 80, status: 'one_missing', donePercent: 80 }),
+      done('2026-11-08', { doneKm: 130, status: 'met' }),
+      done('2026-11-15', { finished: false }),
+      done('2026-11-22', { doneKm: 30 }),
+    ],
+  });
+  assert.equal(bars[0].fill, 0.8);
+  assert.equal(bars[0].status, 'one_missing');
+  assert.equal(bars[1].fill, 1);
+  assert.equal(bars[2].fill, null);
+  assert.equal(bars[3].fill, null);
+  assert.equal(arcBars(season)[0].fill, null);
+});
+
+test('a finished week with no runs shows an empty bar, not a missing one', () => {
+  const season = plan([week(1, '2026-11-01', { plannedKm: 100 })]);
+  assert.equal(arcBars(season, { weeks: [done('2026-11-01')] })[0].fill, 0);
+});
+
+test('km read to one decimal, and a session ahead has no tag', () => {
+  assert.equal(shownKm(91.66), 91.7);
+  assert.equal(shownKm(null), null);
+  const session = { assignedWorkoutId: 'a', name: 'n', scheduledDate: '2026-11-02' };
+  assert.equal(sessionDone({ ...session, status: 'partial' }), true);
+  assert.equal(sessionDone({ ...session, status: 'missed' }), false);
+  assert.equal(sessionDone({ ...session, status: 'planned' }), null);
+});
+
+test('a deviation names its reasons and weeks', () => {
+  const text = deviationText({ reasons: ['volume', 'long_run'], fromWeek: 7, toWeek: 8 });
+  assert.match(text, /7/);
+  assert.match(text, /8/);
+});

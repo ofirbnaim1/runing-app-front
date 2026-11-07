@@ -167,6 +167,27 @@ export function ChoiceChips<T extends string>({ options, value, onChange, ariaLa
   );
 }
 
+export type MultiChoiceChipsProps<T extends string> = {
+  options: ReadonlyArray<ChoiceOption<T>>;
+  value: readonly T[];
+  onToggle: (value: T) => void;
+  ariaLabel: string;
+  className?: string;
+};
+
+/** ChoiceChips for picking several: each chip is its own toggle. */
+export function MultiChoiceChips<T extends string>({ options, value, onToggle, ariaLabel, className }: MultiChoiceChipsProps<T>) {
+  return (
+    <div role="group" aria-label={ariaLabel} className={cn('g-choice-chips', className)}>
+      {options.map((option) => (
+        <button key={option.value} type="button" aria-pressed={value.includes(option.value)} className="g-choice" onClick={() => onToggle(option.value)}>
+          <span className="g-choice-label">{option.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** The left side of a sheet footer: "One change" / "Missing: name". */
 export function SheetFooterStatus({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'warn' }) {
   return <span className="g-sheet-status" data-tone={tone} aria-live="polite">{children}</span>;

@@ -1,5 +1,10 @@
 import { apiClient, cachedGet } from './client';
 import type { GarminHistoryReminderResponseDto } from './contracts';
+import type {
+  SaveSeasonPlanRequest,
+  SeasonPlanContextResponse,
+  SeasonPlanResultResponse,
+} from './planning-contracts';
 import type { CoachDayReportResponse } from './day-report-contracts';
 import type {
   AssignedWorkout,
@@ -86,10 +91,10 @@ export async function getAthleteWeeklyRunningTarget(athleteId: string, weekStart
   return response.data;
 }
 
-export async function updateAthleteWeeklyRunningTarget(athleteId: string, targetKm: number, weekStart?: string) {
+export async function updateAthleteWeeklyRunningTarget(athleteId: string, targetKm: number, weekStart?: string, keepWeekOverride = false) {
   const response = await apiClient.put<WeeklyRunningTargetDto>(
     `/api/weekly-running-target/coach/athletes/${athleteId}`,
-    { targetKm },
+    { targetKm, keepWeekOverride },
     { params: weekStart ? { weekStart } : undefined },
   );
   return response.data;
@@ -111,6 +116,32 @@ export async function saveWeekAutofillSettings(payload: WeekAutofillSettingsRequ
 export async function applyWeekAutofill(payload: WeekAutofillApplyRequest) {
   const response = await apiClient.post<WeekAutofillApplyResponse>('/api/coach/week-autofill/apply', payload);
   return response.data;
+}
+
+/** The athlete's season plan, or a ready draft when a target race exists. Coach-only. */
+export async function getSeasonPlan(athleteId: string) {
+  const response = await apiClient.get<SeasonPlanContextResponse>(`/api/coach/athletes/${athleteId}/season-plan`);
+  return response.data;
+}
+
+/** Rebuilds the calendar for the form as typed; saves nothing. */
+export async function previewSeasonPlan(athleteId: string, payload: SaveSeasonPlanRequest) {
+  const response = await apiClient.post<SeasonPlanResultResponse>(`/api/coach/athletes/${athleteId}/season-plan/preview`, payload);
+  return response.data;
+}
+
+export async function saveSeasonPlan(athleteId: string, payload: SaveSeasonPlanRequest) {
+  const response = await apiClient.put<SeasonPlanResultResponse>(`/api/coach/athletes/${athleteId}/season-plan`, payload);
+  return response.data;
+}
+
+export async function approveSeasonPlan(athleteId: string) {
+  const response = await apiClient.post<SeasonPlanResultResponse>(`/api/coach/athletes/${athleteId}/season-plan/approve`);
+  return response.data;
+}
+
+export async function deleteSeasonPlan(athleteId: string) {
+  await apiClient.delete(`/api/coach/athletes/${athleteId}/season-plan`);
 }
 
 export async function getPlanningAthletes(clubId: string) {

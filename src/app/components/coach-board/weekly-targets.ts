@@ -39,6 +39,7 @@ export function buildSettingsItems(
   athleteId: string,
   draft: TargetDraft | undefined,
   ctx: WeekAutofillAthleteContext | undefined,
+  targetThisWeekOnly = false,
 ): WeekAutofillSettingsItem | null | 'invalid' | 'invalid_hr' {
   if (!draft || !ctx) return null;
   const item: WeekAutofillSettingsItem = { athleteId };
@@ -46,7 +47,11 @@ export function buildSettingsItems(
   if (draft.target.trim() !== '') {
     const km = parseKmInput(draft.target);
     if (km == null) return 'invalid';
-    if (km !== ctx.targetKm) { item.targetKm = km; changed = true; }
+    if (km !== ctx.targetKm) {
+      item.targetKm = km;
+      if (targetThisWeekOnly) item.targetThisWeekOnly = true;
+      changed = true;
+    }
   }
   const weekBaseline = ctx.restDaysThisWeek ?? ctx.restDays ?? [];
   if (!sameDays(draft.restWeek, weekBaseline)) { item.restDaysThisWeek = draft.restWeek; changed = true; }

@@ -1333,6 +1333,8 @@ export interface WeekAutofillAthleteContext {
   targetKm: number | null;
   /** True when no history entry exists exactly for this week (the target continues from an earlier week). */
   targetIsCarried: boolean;
+  /** What the week returns to without a one-week exception; also the season's peak volume. */
+  standingTargetKm: number | null;
   previousWeekTargetKm: number | null;
   previousWeekCompletedKm: number | null;
   completedKm: number;
@@ -1388,6 +1390,8 @@ export interface WeekAutofillContextQuery {
 export interface WeekAutofillSettingsItem {
   athleteId: string;
   targetKm?: number;
+  /** True: the target is an exception for this week alone. Absent: it stands from this week on. */
+  targetThisWeekOnly?: boolean;
   restDays?: number[];
   restDaysThisWeek?: number[];
   clearRestDaysThisWeek?: boolean;
@@ -1436,4 +1440,200 @@ export interface WeekAutofillApplyResponse {
   createdCount: number;
   cancelledCount: number;
   items: AssignedWorkout[];
+}
+
+export type SeasonPhase = 'build' | 'specific' | 'taper';
+
+export interface SeasonBlock {
+  phase: SeasonPhase;
+  weeks: number;
+  keySession: string;
+  secondSession: string;
+  longRun: string;
+  keySessionOther?: string | null;
+  secondSessionOther?: string | null;
+  longRunOther?: string | null;
+  /** Taken in turn after the main kind, week by week. */
+  keySessionAlternates?: string[];
+  secondSessionAlternates?: string[];
+  /** The long run of a lighter week; none = the block's. */
+  longRunInLightWeek?: string | null;
+}
+
+export interface SeasonWeekRace {
+  goalId: string;
+  name: string;
+  date: string;
+  distanceKm?: number | null;
+  priority: string;
+  targetTime?: string | null;
+  replacesKeySession: boolean;
+}
+
+export interface SeasonWeek {
+  number: number;
+  weekStart: string;
+  phase: SeasonPhase;
+  deload: boolean;
+  deloadByCoach: boolean;
+  postRace: boolean;
+  /** Null until a formula or the coach sets it. */
+  plannedKm?: number | null;
+  longKm?: number | null;
+  marathonKmInLong?: number | null;
+  marathonKmInKey?: number | null;
+  marathonKmInSecond?: number | null;
+  thresholdKm?: number | null;
+  intervalKm?: number | null;
+  /** Number field -> "computed" | "coach". */
+  sources: Record<string, string>;
+  keySessionDay?: number | null;
+  secondSessionDay?: number | null;
+  /** The main part of each session, from the formulas. */
+  keySessionKm?: number | null;
+  secondSessionKm?: number | null;
+  /** The easy days cannot carry this week's km, so a second run on one day would help. */
+  doubleRunHelps?: boolean;
+  keySessionCode?: string | null;
+  secondSession?: string | null;
+  longRun?: string | null;
+  /** Whose turn this week is, from the block; the week's own choice above comes first. */
+  keySessionTurn?: string | null;
+  secondSessionTurn?: string | null;
+  longRunTurn?: string | null;
+  note?: string | null;
+  races: SeasonWeekRace[];
+}
+
+export interface SeasonPlan {
+  clubId: string;
+  athleteId: string;
+  status: 'draft' | 'approved';
+  raceGoalId: string;
+  raceName: string;
+  raceDate: string;
+  raceDistanceKm?: number | null;
+  startWeek: string;
+  deloadEvery: number;
+  /** Typed by the coach when the runs are too few to read. */
+  startingWeeklyKm?: number | null;
+  startingLongestKm?: number | null;
+  /** The athlete's weekly target, read by the server on every answer. Never sent back on a save. */
+  peakWeeklyKm?: number | null;
+  peakLongKm?: number | null;
+  deloadSizePercent?: number | null;
+  taperStepsPercent?: number[] | null;
+  marathonShareCapPercent?: number | null;
+  longMarathonShareCapPercent?: number | null;
+  weeklyRiseCapPercent?: number | null;
+  riseCapAfterLightWeekPercent?: number | null;
+  rulesVersion?: string | null;
+  blocks: SeasonBlock[];
+  weeks: SeasonWeek[];
+  approvedAt?: string | null;
+  approvedByEmail?: string | null;
+  updatedAt: string;
+  updatedByEmail: string;
+}
+
+export interface SaveSeasonPlanRequest {
+  raceGoalId: string;
+  startWeek: string;
+  deloadEvery: number;
+  startingWeeklyKm?: number | null;
+  startingLongestKm?: number | null;
+  peakLongKm?: number | null;
+  deloadSizePercent?: number | null;
+  taperStepsPercent?: number[] | null;
+  marathonShareCapPercent?: number | null;
+  longMarathonShareCapPercent?: number | null;
+  weeklyRiseCapPercent?: number | null;
+  riseCapAfterLightWeekPercent?: number | null;
+  blocks: SeasonBlock[];
+  weeks: SeasonWeek[];
+}
+
+export interface SeasonRaceOption {
+  goalId: string;
+  name: string;
+  date: string;
+  distanceKm?: number | null;
+  priority: string;
+  targetTime?: string | null;
+  daysUntil: number;
+  isPast?: boolean;
+}
+
+export interface SeasonPlanWarning {
+  code: string;
+  weekNumber?: number | null;
+  count?: number | null;
+  raceName?: string | null;
+  otherRaceName?: string | null;
+}
+
+export interface SeasonPlanContextResponse {
+  plan?: SeasonPlan | null;
+  draft?: SeasonPlan | null;
+  races: SeasonRaceOption[];
+  startingPoint: SeasonStartingPoint;
+  warnings: SeasonPlanWarning[];
+  /** The saved plan against what was assigned and run; none with no saved plan. */
+  progress?: SeasonProgress | null;
+  today: string;
+}
+
+export interface SeasonStartingPoint {
+  weeklyKm?: number | null;
+  longestKm?: number | null;
+  vdot?: number | null;
+  weeksWithRuns?: number;
+  /** False = too few weeks with runs: the coach types the starting point. */
+  enough?: boolean;
+}
+
+export interface SeasonSessionActual {
+  assignedWorkoutId: string;
+  name: string;
+  scheduledDate: string;
+  status: string;
+  activityId?: string | null;
+  stepsHit?: number | null;
+  stepsTotal?: number | null;
+}
+
+export type SeasonWeekStatus = 'met' | 'one_missing' | 'off_track';
+
+export interface SeasonWeekProgress {
+  number: number;
+  weekStart: string;
+  finished: boolean;
+  assignedKm: number;
+  doneKm: number;
+  longestRunKm?: number | null;
+  donePercent?: number | null;
+  keySession?: SeasonSessionActual | null;
+  secondSession?: SeasonSessionActual | null;
+  raceRun?: boolean | null;
+  /** Finished weeks only; null = nothing to judge this goal on. */
+  volumeMet?: boolean | null;
+  longMet?: boolean | null;
+  keyMet?: boolean | null;
+  status?: SeasonWeekStatus | null;
+}
+
+export interface SeasonDeviation {
+  reasons: string[];
+  fromWeek: number;
+  toWeek: number;
+}
+
+export interface SeasonProgress {
+  weeks: SeasonWeekProgress[];
+  deviation?: SeasonDeviation | null;
+}
+
+export interface SeasonPlanResultResponse {
+  plan: SeasonPlan;
+  warnings: SeasonPlanWarning[];
 }
