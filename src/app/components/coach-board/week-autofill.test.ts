@@ -137,6 +137,10 @@ test('board line: quality runs counted, done = completed or partial, autofill an
       quality(4, 12),
       quality(1, 6, { origin: 'week_autofill', executionStatus: 'completed' }),
       quality(3, 9, { status: 'cancelled' }),
+      // The coach's own easy run and the long run are not quality sessions (the long run has its own place).
+      quality(5, 8, { workoutType: 'easy', executionStatus: 'completed' }),
+      quality(6, 20, { workoutType: 'long' }),
+      quality(6, 7, { workoutType: 'other', code: 'EASY-7K' }),
     ],
   });
   assert.equal(result.qualityCount, 3);
@@ -391,20 +395,29 @@ test('pace text parses to seconds', () => {
   assert.equal(parsePaceInput('abc'), null);
 });
 
-test('a rejected day drops only its run: the other runs stay as they were and its km are not redistributed', () => {
+test('a rejected day: its km move to the other free days and the week still reaches the target', () => {
   const assignments = [quality(1, 10), quality(3, 8)];
   const base = computeWeekAutofill({ athlete: athlete({ targetKm: 60, restDays: [5] }), assignments, weekStart: WEEK, today: WEEK });
   const rejected = computeWeekAutofill({ athlete: athlete({ targetKm: 60, restDays: [5] }), assignments, weekStart: WEEK, today: WEEK, rejectedDates: [day(2)] });
-  const dropped = byDate(base, day(2));
-  assert.equal(dropped.length, 1);
-  assert.deepEqual(rejected.suggestions.map((item) => [item.date, item.km]), base.suggestions.filter((item) => item.date !== day(2)).map((item) => [item.date, item.km]));
-  assert.equal(total(rejected), total(base) - dropped[0].km);
-  // Every suggestion rejected: no "cannot place" warning and no extension offer.
-  const all = computeWeekAutofill({ athlete: athlete({ targetKm: 60, restDays: [5] }), assignments, weekStart: WEEK, today: WEEK, rejectedDates: [0, 2, 4, 6].map(day) });
-  assert.equal(all.suggestions.length, 0);
-  assert.equal(all.status, 'no_gap');
-  assert.deepEqual(all.warnings, []);
-  assert.equal(all.extension, null);
+  assert.equal(byDate(base, day(2)).length, 1);
+  assert.equal(byDate(rejected, day(2)).length, 0);
+  assert.equal(total(rejected), total(base));
+  assert.deepEqual(rejected.warnings, []);
+});
+
+test('a rejected run comes back when the other days cannot take its km (the target is never given up)', () => {
+  // Sun-Thu quality or rest, the long run on Sat: the only easy day is Fri. Rejecting it leaves nowhere else to run.
+  const assignments = [quality(0, 10), quality(2, 10), quality(4, 10)];
+  const athleteIn = athlete({ targetKm: 60, restDays: [1, 3] });
+  const base = computeWeekAutofill({ athlete: athleteIn, assignments, weekStart: WEEK, today: WEEK });
+  const friday = byDate(base, day(5));
+  assert.equal(friday.length, 1);
+  const rejected = computeWeekAutofill({ athlete: athleteIn, assignments, weekStart: WEEK, today: WEEK, rejectedDates: [day(5)] });
+  assert.equal(byDate(rejected, day(5)).length, 1);
+  assert.equal(total(rejected), total(base));
+  // Every free day rejected: the runs come back on their days, exactly as before.
+  const all = computeWeekAutofill({ athlete: athleteIn, assignments, weekStart: WEEK, today: WEEK, rejectedDates: [5, 6].map(day) });
+  assert.deepEqual(all.suggestions.map((item) => [item.date, item.km]), base.suggestions.map((item) => [item.date, item.km]));
 });
 
 const raceBlock = (index: number, extra: Record<string, unknown> = {}) => ({
