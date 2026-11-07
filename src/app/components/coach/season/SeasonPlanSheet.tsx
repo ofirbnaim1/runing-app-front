@@ -67,8 +67,6 @@ const OTHER_RACE = 'other';
 const OTHER_DISTANCE = 'other';
 const RACE_DISTANCES = [5, 10, 15, 21.1, 42.2];
 const SAME_AS_BLOCK = 'block';
-const OTHER_DISTANCE = 'other';
-const RACE_DISTANCES = [5, 10, 15, 21.1, 42.2];
 
 function Stepper({ step }: { step: SeasonStep }) {
   return (

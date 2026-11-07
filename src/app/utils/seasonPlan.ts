@@ -308,11 +308,6 @@ export function shiftWeek(weekStart: string, weeks: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** What keeps the weeks empty: the coach needs it on the first step, before any review. */
-export function missingForNumbers(warnings: SeasonPlanWarning[]): SeasonPlanWarning[] {
-  return warnings.filter((warning) => ['no_race_distance', 'no_weekly_target', 'no_easy_pace'].includes(warning.code));
-}
-
 export function warningText(warning: SeasonPlanWarning): string {
   switch (warning.code) {
     case 'numbers_pending':

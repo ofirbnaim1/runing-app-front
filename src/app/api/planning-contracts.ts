@@ -1516,11 +1516,12 @@ export interface SeasonWeek {
   plannedKm?: number | null;
   longKm?: number | null;
   marathonKmInLong?: number | null;
-  halfMarathonKmInLong?: number | null;
   marathonKmInKey?: number | null;
   marathonKmInSecond?: number | null;
   /** Target pace inside a half marathon long. */
   halfMarathonKmInLong?: number | null;
+  /** Too heavy a week for intervals: the easy run of this day carries Strides. */
+  stridesDay?: number | null;
   thresholdKm?: number | null;
   intervalKm?: number | null;
   /** Number field -> "computed" | "coach". */
@@ -1582,8 +1583,6 @@ export interface SaveSeasonPlanRequest {
   /** Read only when the race holds no distance of its own. */
   raceDistanceKm?: number | null;
   raceGoalId: string;
-  /** Read only when the race holds no distance of its own. */
-  raceDistanceKm?: number | null;
   startWeek: string;
   deloadEvery: number;
   startingWeeklyKm?: number | null;
@@ -1611,8 +1610,6 @@ export interface SeasonRaceOption {
   targetTime?: string | null;
   daysUntil: number;
   isPast?: boolean;
-  /** The race holds no distance of its own, so the coach sets it on the plan. */
-  distanceOpen?: boolean;
 }
 
 export interface SeasonPlanWarning {
