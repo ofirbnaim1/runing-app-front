@@ -108,14 +108,22 @@ export function weekSessions(plan: SeasonPlan, week: SeasonWeek): { key: string;
     ? t('{long}, {km} km at half marathon pace', { long: plainLong, km: shownKm(week.halfMarathonKmInLong) })
     : plainLong;
   if (race) return { key: race.name, second: '', longRun, keyText: race.name, secondText: '' };
-  const key = week.keySessionCode || weekSession(week, week.keySessionTurn || block?.keySession, block?.keySessionOther);
-  const second = weekSession(week, week.secondSession || week.secondSessionTurn || block?.secondSession, block?.secondSessionOther);
+  const keyKind = week.keySessionTurn || block?.keySession;
+  // A marathon-pace session the week has no marathon km for was computed as a tempo, so it reads as one.
+  const tempoInstead = keyKind === 'tempo_m' && week.keySessionKm != null && week.marathonKmInKey == null;
+  const key = week.keySessionCode || weekSession(week, tempoInstead ? 'tempo_t' : keyKind, block?.keySessionOther);
+  const strides = week.stridesDay != null && !week.secondSession;
+  const second = strides
+    ? t('Easy with Strides')
+    : weekSession(week, week.secondSession || week.secondSessionTurn || block?.secondSession, block?.secondSessionOther);
   return {
     key,
     second,
-    longRun,
+    longRun: week.halfMarathonKmInLong != null
+      ? t('{long}, {km} km at half marathon pace', { long: longRun, km: shownKm(week.halfMarathonKmInLong) })
+      : longRun,
     keyText: sessionText(key, week.keySessionKm, week.keySessionDay),
-    secondText: sessionText(second, week.secondSessionKm, week.secondSessionDay),
+    secondText: sessionText(second, strides ? null : week.secondSessionKm, strides ? week.stridesDay : week.secondSessionDay),
   };
 }
 
@@ -298,6 +306,11 @@ export function shiftWeek(weekStart: string, weeks: number): string {
   const date = new Date(`${weekStart}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + weeks * 7);
   return date.toISOString().slice(0, 10);
+}
+
+/** What keeps the weeks empty: the coach needs it on the first step, before any review. */
+export function missingForNumbers(warnings: SeasonPlanWarning[]): SeasonPlanWarning[] {
+  return warnings.filter((warning) => ['no_race_distance', 'no_weekly_target', 'no_easy_pace'].includes(warning.code));
 }
 
 export function warningText(warning: SeasonPlanWarning): string {

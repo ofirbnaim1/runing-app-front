@@ -64,6 +64,8 @@ export type SeasonPlanSheetProps = {
 const STEP_LABELS = [() => t('Structure'), () => t('Quality by block'), () => t('Review')];
 const PREVIEW_DELAY_MS = 300;
 const OTHER_RACE = 'other';
+const OTHER_DISTANCE = 'other';
+const RACE_DISTANCES = [5, 10, 15, 21.1, 42.2];
 const SAME_AS_BLOCK = 'block';
 const OTHER_DISTANCE = 'other';
 const RACE_DISTANCES = [5, 10, 15, 21.1, 42.2];

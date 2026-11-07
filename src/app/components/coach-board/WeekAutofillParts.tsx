@@ -23,7 +23,7 @@ import {
   warningText,
 } from './week-autofill-view.ts';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
-import { scheduledKm } from './mobile-board.ts';
+import { scheduledKm, weekOverTargetKm } from './mobile-board.ts';
 
 // Pieces of the board's week autofill: ghost chips, the athlete's week summary (target, meter,
 // approve), the suggestion editor, the rest-day block and the sticky approval bar.
@@ -134,6 +134,9 @@ export function AthleteWeekSummary({ context, result, active, busy, onApprove }:
   const scheduled = scheduledKm(result);
   const plannedKm = result.targetKm ?? scheduled;
   const doneKm = Math.round(context.completedKm);
+  // The suggestions still waiting (ghosts), so the line adds up to what approval gives.
+  const suggested = active ? Math.round(result.suggestedKm * 10) / 10 : 0;
+  const over = weekOverTargetKm(result, active);
   return (
     <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1.5" data-testid="athlete-week-summary">
         <span className="g-num t-caption min-w-0 flex-1 break-words text-g-text-2" data-testid="athlete-week-line">
@@ -143,6 +146,16 @@ export function AthleteWeekSummary({ context, result, active, busy, onApprove }:
           {result.targetKm != null ? (
             <span className="text-g-muted" title={t('Scheduled now this week: {km} km', { km: scheduled })} data-testid="athlete-week-scheduled">
               <span aria-hidden="true"> · </span>{t('scheduled {km}', { km: scheduled })}
+            </span>
+          ) : null}
+          {suggested > 0 && !result.targetIsProposal ? (
+            <span className="text-g-muted" data-testid="athlete-week-suggested">
+              <span aria-hidden="true"> · </span>{t('suggested {km}', { km: suggested })}
+            </span>
+          ) : null}
+          {over > 0 ? (
+            <span className="text-partial" title={t('Scheduled and suggested together pass the target by {km} km', { km: over })} data-testid="athlete-week-over">
+              <span className="text-g-muted" aria-hidden="true"> · </span>{t('{km} over', { km: over })}
             </span>
           ) : null}
           {result.targetIsProposal && result.targetKm != null ? (

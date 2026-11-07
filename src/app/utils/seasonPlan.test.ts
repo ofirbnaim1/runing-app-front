@@ -49,6 +49,36 @@ test('a session reads with the km and the day the formulas gave it', () => {
   assert.equal(sessions.secondText, sessions.second);
 });
 
+test('a week too heavy for intervals reads as a tempo and an easy run with Strides', () => {
+  const heavy = plan([week(1, '2026-11-08', {
+    keySessionTurn: 'tempo_m', secondSessionTurn: 'intervals', keySessionKm: 12, keySessionDay: 2, marathonKmInKey: null, stridesDay: 4,
+  })]);
+  const sessions = weekSessions(heavy, heavy.weeks[0]);
+  assert.equal(sessions.key, 'Tempo T');
+  assert.equal(sessions.second, 'Easy with Strides');
+  assert.match(sessions.secondText, /^\u2068Easy with Strides\u2069: [^0-9]+$/);
+
+  const coach = plan([week(1, '2026-11-08', { stridesDay: 4, secondSession: 'hills' })]);
+  assert.equal(weekSessions(coach, coach.weeks[0]).second, 'Hills');
+});
+
+test('a marathon-pace week with its km stays one', () => {
+  const marathon = plan([week(1, '2026-11-08', { keySessionTurn: 'tempo_m', keySessionKm: 12, marathonKmInKey: 10 })]);
+  assert.equal(weekSessions(marathon, marathon.weeks[0]).key, 'Tempo M');
+});
+
+test('half marathon pace shows in the long run of its week, and an edit of it is the coach\'s', () => {
+  const half = plan([week(1, '2026-11-08', { halfMarathonKmInLong: 6 })]);
+  assert.match(weekSessions(half, half.weeks[0]).longRun, /6 km at half marathon pace/);
+  const [edited] = applyWeekEdit(half.weeks, { ...half.weeks[0], halfMarathonKmInLong: 7 });
+  assert.equal(edited.sources.halfMarathonKmInLong, 'coach');
+});
+
+test('a plan saves the distance the coach set for its race', () => {
+  assert.equal(toSaveRequest({ ...plan([]), raceDistanceKm: 15 }).raceDistanceKm, 15);
+  assert.notEqual(warningText({ code: 'no_race_distance' }), '');
+});
+
 test('every new warning of the formulas has its words', () => {
   for (const code of ['no_weekly_target', 'no_easy_pace', 'no_run_days', 'peak_not_reached', 'peak_long_not_reached', 'volume_low_for_distance'])
     assert.notEqual(warningText({ code, count: 70 }), '');
