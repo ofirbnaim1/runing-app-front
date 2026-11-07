@@ -23,7 +23,7 @@ test('the API wrappers use the contract endpoints and the optional weekStart', (
   assert.match(coach, /apiClient\.put<WeekAutofillContextResponse>\('\/api\/coach\/week-autofill\/settings'/);
   assert.match(coach, /apiClient\.post<WeekAutofillApplyResponse>\('\/api\/coach\/week-autofill\/apply'/);
   assert.match(coach, /getAthleteWeeklyRunningTarget\(athleteId: string, weekStart\?: string\)/);
-  assert.match(coach, /updateAthleteWeeklyRunningTarget\(athleteId: string, targetKm: number, weekStart\?: string\)/);
+  assert.match(coach, /updateAthleteWeeklyRunningTarget\(athleteId: string, targetKm: number, weekStart\?: string, keepWeekOverride = false\)/);
   assert.match(read('src/app/api/planning-contracts.ts'), /origin\?: string \| null;/);
 });
 
