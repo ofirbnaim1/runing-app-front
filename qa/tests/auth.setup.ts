@@ -8,6 +8,8 @@ const logins = [
   { who: 'itay', ...athlete('itay') },
   { who: 'long', ...athlete('long') },
   { who: 'chain', ...athlete('chain') },
+  // An older seed file has no "source": one-source.spec then says to reseed, the other logins still run.
+  ...(athlete('source') ? [{ who: 'source', ...athlete('source') }] : []),
 ];
 
 for (const login of logins) {
