@@ -1489,6 +1489,9 @@ export interface SeasonWeek {
   sources: Record<string, string>;
   keySessionDay?: number | null;
   secondSessionDay?: number | null;
+  /** The main part of each session, from the formulas. */
+  keySessionKm?: number | null;
+  secondSessionKm?: number | null;
   keySessionCode?: string | null;
   secondSession?: string | null;
   longRun?: string | null;

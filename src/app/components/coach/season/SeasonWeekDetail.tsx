@@ -88,10 +88,10 @@ export function SeasonWeekDetail({ plan, week, progress }: SeasonWeekDetailProps
             </span>
           </div>
         ) : (
-          <SessionRow label={t('Key session')} planned={sessions.key} session={progress.keySession} met={progress.keyMet} />
+          <SessionRow label={t('Key session')} planned={sessions.keyText} session={progress.keySession} met={progress.keyMet} />
         )}
-        {sessions.second || progress.secondSession ? (
-          <SessionRow label={t('Second session')} planned={sessions.second} session={progress.secondSession} />
+        {sessions.secondText || progress.secondSession ? (
+          <SessionRow label={t('Second session')} planned={sessions.secondText} session={progress.secondSession} />
         ) : null}
       </GroupedSection>
     </div>

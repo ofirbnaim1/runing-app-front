@@ -123,7 +123,7 @@ function WeekListRow({ plan, week, done, onOpen }: { plan: SeasonPlan; week: Sea
         ) : null}
       </span>
       <span className="g-small g-muted min-w-0 break-words">
-        {[sessions.key, sessions.second, sessions.longRun].filter(Boolean).join(' · ') || t('Not chosen')}
+        {[sessions.keyText, sessions.secondText, sessions.longRun].filter(Boolean).join(' · ') || t('Not chosen')}
       </span>
       {tags.length ? <span className="g-small min-w-0 break-words text-g-text">{tags.join(' · ')}</span> : null}
     </button>
@@ -180,8 +180,8 @@ function WeeksTable({ plan, progress, onOpen }: { plan: SeasonPlan; progress: Ma
                     </td>
                   </>
                 ) : null}
-                <td>{sessions.key || '—'}</td>
-                <td>{sessions.second || '—'}</td>
+                <td>{sessions.keyText || '—'}</td>
+                <td>{sessions.secondText || '—'}</td>
                 <td>{sessions.longRun || '—'}</td>
               </tr>
             );

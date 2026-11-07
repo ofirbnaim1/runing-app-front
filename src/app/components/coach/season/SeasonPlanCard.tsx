@@ -43,7 +43,7 @@ function ApprovedBody({ plan, progress, today }: { plan: SeasonPlan; progress?: 
         <KeyValueRow label={t('Week volume')} value={week.plannedKm != null ? <bdi dir="ltr">{week.plannedKm}</bdi> : '—'} hint={week.plannedKm != null ? t('km') : undefined} />
         {done ? <KeyValueRow label={t('Done this week')} value={<bdi dir="ltr">{shownKm(done.doneKm)}</bdi>} hint={t('km')} /> : null}
         <KeyValueRow label={t('Long run')} value={week.longKm != null ? <bdi dir="ltr">{week.longKm}</bdi> : '—'} hint={week.longKm != null ? t('km') : undefined} />
-        <KeyValueRow label={t('Key session')} value={sessions.key || '—'} />
+        <KeyValueRow label={t('Key session')} value={sessions.keyText || '—'} />
       </div>
       {progress?.deviation ? (
         <p className="g-small g-warn m-0 min-w-0 break-words" data-testid="season-deviation">

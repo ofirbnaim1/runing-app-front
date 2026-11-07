@@ -13,6 +13,7 @@ import type {
 } from '../api/planning-contracts';
 import { t, tn } from '../i18n/i18n.ts';
 import { formatMonthDay } from './coachGlass.ts';
+import { weekdayName } from './progressText.ts';
 
 // Pure rules of the coach's season plan screens. The server owns the calendar; this reads it for display.
 
@@ -99,16 +100,33 @@ function weekSession(week: SeasonWeek, kind: string | null | undefined, other?: 
  * What this week trains: its own choice, else whose turn it is, else its block's.
  * A race takes the key slot and leaves no second session.
  */
-export function weekSessions(plan: SeasonPlan, week: SeasonWeek): { key: string; second: string; longRun: string } {
+export function weekSessions(plan: SeasonPlan, week: SeasonWeek): { key: string; second: string; longRun: string; keyText: string; secondText: string } {
   const block = blockOf(plan, week);
   const race = week.races.find((item) => item.replacesKeySession);
   const longRun = longRunLabel(week.longRun || week.longRunTurn || block?.longRun, block?.longRunOther, plan.raceDistanceKm);
-  if (race) return { key: race.name, second: '', longRun };
+  if (race) return { key: race.name, second: '', longRun, keyText: race.name, secondText: '' };
+  const key = week.keySessionCode || weekSession(week, week.keySessionTurn || block?.keySession, block?.keySessionOther);
+  const second = weekSession(week, week.secondSession || week.secondSessionTurn || block?.secondSession, block?.secondSessionOther);
   return {
-    key: week.keySessionCode || weekSession(week, week.keySessionTurn || block?.keySession, block?.keySessionOther),
-    second: weekSession(week, week.secondSession || week.secondSessionTurn || block?.secondSession, block?.secondSessionOther),
+    key,
+    second,
     longRun,
+    keyText: sessionText(key, week.keySessionKm, week.keySessionDay),
+    secondText: sessionText(second, week.secondSessionKm, week.secondSessionDay),
   };
+}
+
+/**
+ * "Tempo T: 8 km, Tuesday": what the formulas gave the session. The label is isolated, or a Latin letter at its end
+ * pulls the number after it across in a right-to-left line. 2023-01-01 was a Sunday, so day 0 lands on it.
+ */
+function sessionText(label: string, km: number | null | undefined, day: number | null | undefined): string {
+  if (!label) return '';
+  const details = [
+    km != null ? `${shownKm(km)} ${t('km')}` : '',
+    day != null ? weekdayName(`2023-01-0${day + 1}`) : '',
+  ].filter(Boolean).join(', ');
+  return details ? `\u2068${label}\u2069: ${details}` : label;
 }
 
 export type SeasonPosition =
@@ -274,6 +292,12 @@ export function warningText(warning: SeasonPlanWarning): string {
   switch (warning.code) {
     case 'numbers_pending':
       return tn(warning.count ?? 0, 'One week is still without numbers', '{count} weeks are still without numbers');
+    case 'no_weekly_target':
+      return t('Set a weekly target for the athlete to compute the weeks');
+    case 'no_easy_pace':
+      return t('Set an easy pace for the athlete to compute the weeks');
+    case 'peak_not_reached':
+      return t('The season reaches {km} km a week, below the weekly target', { km: warning.count ?? '' });
     case 'block_no_key_session':
       return t('A block starting in week {week} has no key session', { week: warning.weekNumber ?? '' });
     case 'race_in_taper':

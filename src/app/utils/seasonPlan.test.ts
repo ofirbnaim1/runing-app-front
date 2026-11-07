@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SeasonPlan, SeasonWeek, SeasonWeekProgress } from '../api/planning-contracts';
-import { applyWeekEdit, arcBars, deviationText, longRunLabel, parseKm, peakToSave, seasonPosition, sessionDone, sessionLabel, SESSION_KINDS, sessionWithAlternates, shiftWeek, shownKm, toggleAlternate, toSaveRequest, weekSessions } from './seasonPlan.ts';
+import { applyWeekEdit, arcBars, deviationText, longRunLabel, parseKm, peakToSave, seasonPosition, sessionDone, sessionLabel, SESSION_KINDS, sessionWithAlternates, shiftWeek, shownKm, toggleAlternate, toSaveRequest, warningText, weekSessions } from './seasonPlan.ts';
 
 const week = (number: number, weekStart: string, extra: Partial<SeasonWeek> = {}): SeasonWeek => ({
   number,
@@ -39,6 +39,19 @@ test('a race takes the key slot and leaves no second session', () => {
 
   const kept = plan([week(1, '2026-11-08', { races: [{ ...race, replacesKeySession: false }] })]);
   assert.equal(weekSessions(kept, kept.weeks[0]).key, 'Tempo T');
+});
+
+test('a session reads with the km and the day the formulas gave it', () => {
+  const computed = plan([week(1, '2026-11-08', { keySessionCode: 'INT · 5×1K', keySessionKm: 8.5, keySessionDay: 2 })]);
+  const sessions = weekSessions(computed, computed.weeks[0]);
+  assert.equal(sessions.key, 'INT · 5×1K');
+  assert.match(sessions.keyText, /^\u2068INT · 5×1K\u2069: 8\.5 .+, .+$/);
+  assert.equal(sessions.secondText, sessions.second);
+});
+
+test('every new warning of the formulas has its words', () => {
+  for (const code of ['no_weekly_target', 'no_easy_pace', 'peak_not_reached'])
+    assert.notEqual(warningText({ code, count: 70 }), '');
 });
 
 test('a week of its own overrides its block', () => {
