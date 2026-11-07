@@ -28,7 +28,7 @@ import type { AutofillSuggestion, QualityCustom } from './week-autofill.ts';
 // right-click or a tap on a workout opens it. The athlete's paces for the workout; עריכה (the one editor as a layer)
 // and שליחה ל-Garmin while it waits to be sent; then הזזה ליום אחר (a small day sheet), החלפת אימון, שכפול, הסרה
 // (with an undo in the toast). The card stays open under the editor and the day sheet, and after a save or a move.
-// A finished workout is locked: only its details.
+// A finished workout is locked: its details, and שכפול to any athlete and day ahead (also in another week).
 
 export type BoardWorkoutCardProps = {
   chip: BoardChip<AssignedWorkout> | null;

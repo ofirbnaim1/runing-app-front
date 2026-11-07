@@ -13,15 +13,15 @@ type Owner = { clubId: string; coachEmail: string };
 
 export type BoardMenuAction = 'open' | 'replace' | 'move' | 'duplicate' | 'draft' | 'remove';
 
-/** Menu order. A finished or cancelled workout can only be opened. 'draft' (off Garmin, same day) only for one
- * already sent (or failed) from today on. */
+/** Menu order. A finished, missed or cancelled workout can be opened and copied (שכפול: to any athlete, on any day
+ * ahead, in any week). 'draft' (off Garmin, same day) only for one already sent (or failed) from today on. */
 export function availableBoardActions(
   assignment: Pick<AssignedWorkout, 'status'> & Partial<Pick<AssignedWorkout, 'deliveryStatus' | 'scheduledDate'>>,
   pending: boolean,
   today = '',
 ): BoardMenuAction[] {
   if (pending) return [];
-  if ((assignment.status ?? 'assigned') !== 'assigned') return ['open'];
+  if ((assignment.status ?? 'assigned') !== 'assigned') return ['open', 'duplicate'];
   const onGarmin = assignment.deliveryStatus === 'sent' || assignment.deliveryStatus === 'failed';
   const upcoming = (assignment.scheduledDate ?? '').slice(0, 10) >= today;
   return onGarmin && upcoming
