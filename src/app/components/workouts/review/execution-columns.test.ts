@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { buildChartAxis, buildChartGroups, DEFAULT_CHART_VIEW, defaultGroupIndex, groupSummary, groupVisible, paceShare, readChartView, repLengthCode, saveChartView } from './execution-columns.ts';
+import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
+
+let step = 0;
+function block(extra: Partial<StepBlock>): StepBlock {
+  step += 1;
+  return {
+    key: `b${step}`, stepIndex: step, kind: 'work', repNumber: 1, status: 'in_range', splitLabel: '', plannedDistanceKm: 0.8, plannedTimeSeconds: null,
+    actualDistanceKm: 0.8, actualTimeSeconds: 182, targetUnit: 'pace', targetFast: 225, targetSlow: 231, oneSided: false, actualPaceSeconds: 228, avgHr: 170,
+    deviation: 0, tolerance: 3, widthPercent: 10, completionShare: 1, partial: false, endedByLap: false, workLabel: 'rep', ...extra,
+  } as StepBlock;
+}
+const recovery = (extra: Partial<StepBlock> = {}) => block({ kind: 'recovery', repNumber: null, status: 'none', plannedDistanceKm: null, plannedTimeSeconds: 90, actualDistanceKm: 0.25, actualTimeSeconds: 90, targetUnit: null, targetFast: null, targetSlow: null, actualPaceSeconds: 360, deviation: null, ...extra });
+const warmup = () => block({ kind: 'warmup', repNumber: null, status: 'none', plannedDistanceKm: 3, actualDistanceKm: 3, actualTimeSeconds: 960, targetUnit: null, targetFast: null, targetSlow: null, actualPaceSeconds: 320, deviation: null });
+const cooldown = () => block({ kind: 'cooldown', repNumber: null, status: 'none', plannedDistanceKm: 2, actualDistanceKm: 2, actualTimeSeconds: 680, targetUnit: null, targetFast: null, targetSlow: null, actualPaceSeconds: 340, deviation: null });
+const km = (pace: number) => ({ distanceKm: 1, timeSeconds: pace, avgPace: `${Math.floor(pace / 60)}:${String(pace % 60).padStart(2, '0')}`, avgHr: 165 });
+const longRep = (repNumber: number, paces: number[]) => block({ repNumber, plannedDistanceKm: 3, actualDistanceKm: 3, actualTimeSeconds: 735, targetFast: 240, targetSlow: 250, actualPaceSeconds: 245, laps: paces.map(km) as StepBlock['laps'] });
+
+test('reps under 2 km are one set: every rep a column, the recoveries inside it, and they pop together', () => {
+  const blocks = [warmup(), block({ repNumber: 1 }), recovery(), block({ repNumber: 2 }), recovery(), block({ repNumber: 3 }), cooldown()];
+  const groups = buildChartGroups(blocks);
+  assert.deepEqual(groups.map((group) => group.kind), ['warmup', 'set', 'cooldown']);
+  const set = groups[1];
+  assert.equal(set.name, '3×800m');
+  assert.equal(set.columns.length, 5);
+  assert.deepEqual(set.columns.map((column) => column.rest), [false, true, false, true, false]);
+  assert.deepEqual(set.columns.filter((column) => !column.rest).map((column) => column.short), ['1', '2', '3']);
+});
+
+test('the numbers of a set leave out its recoveries', () => {
+  const set = buildChartGroups([block({ repNumber: 1 }), recovery(), block({ repNumber: 2 })])[0];
+  const summary = groupSummary(set.columns);
+  assert.equal(summary.distanceKm, 1.6);
+  assert.equal(summary.timeSeconds, 364);
+});
+
+test('a rep of 2 km or more pops alone with a column per km, and the recovery after it stands alone as one column', () => {
+  const groups = buildChartGroups([longRep(1, [244, 246, 255]), recovery(), longRep(2, [245, 240, 238])]);
+  assert.deepEqual(groups.map((group) => group.kind), ['main', 'rest', 'main']);
+  assert.equal(groups[0].columns.length, 3);
+  assert.equal(groups[0].name, '3K');
+  assert.equal(groups[1].columns.length, 1);
+  assert.equal(groups[1].filter, null, 'a recovery between two main parts stays in the default view');
+  assert.deepEqual(groups[0].columns.map((column) => column.tone), ['good', 'good', 'slow']);
+  assert.equal(groups[0].columns[2].mark, '+2″');
+});
+
+test('the 2 km line: 1.5 km reps are a set, 2 km reps are not', () => {
+  const short = buildChartGroups([block({ repNumber: 1, plannedDistanceKm: 1.5 }), recovery(), block({ repNumber: 2, plannedDistanceKm: 1.5 })]);
+  assert.deepEqual(short.map((group) => group.kind), ['set']);
+  const long = buildChartGroups([block({ repNumber: 1, plannedDistanceKm: 2 }), recovery(), block({ repNumber: 2, plannedDistanceKm: 2 })]);
+  assert.deepEqual(long.map((group) => group.kind), ['main', 'rest', 'main']);
+});
+
+test('a recovery after the last rep leaves the set and hides with the warm-up', () => {
+  const groups = buildChartGroups([block({ repNumber: 1 }), recovery(), block({ repNumber: 2 }), recovery(), cooldown()]);
+  assert.deepEqual(groups.map((group) => group.kind), ['set', 'rest', 'cooldown']);
+  assert.equal(groups[1].filter, 'warm');
+});
+
+test('strides are their own group behind their filter: no verdict, no target, the jogs between them not drawn', () => {
+  const repeat = (iteration: number) => ({ parentStepIndex: 99, iteration, count: 2 });
+  const stride = (iteration: number) => block({ repNumber: iteration, plannedDistanceKm: 0.1, actualDistanceKm: 0.1, actualTimeSeconds: 22, actualPaceSeconds: 220, status: 'big', deviation: -30, repeat: repeat(iteration) });
+  const groups = buildChartGroups([warmup(), stride(1), recovery({ repeat: repeat(1) }), stride(2), block({ repNumber: 1, plannedDistanceKm: 5, actualDistanceKm: 5 })]);
+  assert.deepEqual(groups.map((group) => group.kind), ['warmup', 'strides', 'main']);
+  const strides = groups[1];
+  assert.equal(strides.filter, 'strides');
+  assert.equal(strides.columns.length, 2);
+  assert.ok(strides.columns.every((column) => column.tone === null && column.deviation === null && column.mark === '' && column.targetPace === null));
+});
+
+test('by default only the main segment shows, and the chart opens on it', () => {
+  const groups = buildChartGroups([warmup(), block({ repNumber: 1, plannedDistanceKm: 5, actualDistanceKm: 5 }), cooldown()]);
+  assert.deepEqual(groups.map((group) => groupVisible(group, DEFAULT_CHART_VIEW)), [false, true, false]);
+  assert.equal(defaultGroupIndex(groups, DEFAULT_CHART_VIEW), 1);
+  assert.deepEqual(groups.map((group) => groupVisible(group, { warm: true, strides: false })), [true, true, true]);
+});
+
+test('a workout with no main part keeps everything in view', () => {
+  const groups = buildChartGroups([warmup(), cooldown()]);
+  assert.ok(groups.every((group) => groupVisible(group, DEFAULT_CHART_VIEW)));
+  assert.equal(defaultGroupIndex(groups, DEFAULT_CHART_VIEW), 0);
+});
+
+test('a step not run is an empty outline with a red verdict', () => {
+  const [set] = buildChartGroups([block({ repNumber: 1 }), block({ repNumber: 2, status: 'not_run', actualDistanceKm: null, actualTimeSeconds: null, actualPaceSeconds: null, deviation: null })]);
+  const missed = set.columns[1];
+  assert.equal(missed.ghost, true);
+  assert.equal(missed.tone, 'bad');
+  assert.equal(missed.text, '✕');
+  assert.equal(groupSummary(set.columns).distanceKm, 0.8);
+});
+
+test('a timed block keeps its code, and the axis reaches far below the slowest column', () => {
+  assert.equal(repLengthCode({ plannedDistanceKm: null, plannedTimeSeconds: 180 }), '3m');
+  assert.equal(repLengthCode({ plannedDistanceKm: null, plannedTimeSeconds: 90 }), '90s');
+  const groups = buildChartGroups([warmup(), block({ repNumber: 1 }), recovery(), block({ repNumber: 2 })]);
+  const axis = buildChartAxis(groups);
+  assert.ok(axis);
+  assert.ok(axis.ticks.length >= 1 && axis.ticks.length <= 3, String(axis.ticks));
+  assert.ok(axis.ticks.every((tick) => tick > axis.fast && tick < axis.slow));
+  assert.ok(paceShare(axis, 320) > 0.2, 'a calm km is still a real column');
+  assert.ok(paceShare(axis, 228) > paceShare(axis, 320));
+  assert.equal(paceShare(axis, 900), 0.1, 'a walking recovery sits at the floor');
+  assert.equal(buildChartAxis(buildChartGroups([block({ targetUnit: 'hr', actualPaceSeconds: null, targetFast: 150, targetSlow: 160 })])), null);
+});
+
+test('the view is remembered per device and survives broken storage', () => {
+  const store = new Map<string, string>();
+  const storage = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); } };
+  assert.deepEqual(readChartView(storage), DEFAULT_CHART_VIEW);
+  saveChartView({ warm: true, strides: false, color: 'type' }, storage);
+  assert.deepEqual(readChartView(storage), { warm: true, strides: false, color: 'type' });
+  assert.deepEqual(readChartView({ getItem: () => '{broken' }), DEFAULT_CHART_VIEW);
+  assert.deepEqual(readChartView({ getItem: () => { throw new Error('blocked'); } }), DEFAULT_CHART_VIEW);
+});
