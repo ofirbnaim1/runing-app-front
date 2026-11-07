@@ -5,6 +5,7 @@ import type {
   WorkoutStep,
 } from '../../api/planning-contracts.ts';
 import { t } from '../../i18n/i18n.ts';
+import { isKeyByDefault } from '../planning/key-session.ts';
 import { buildRaceDayPlans, isRaceDayAssignment, raceDayKm, type RaceDayEdit, type RaceDayPlan } from './race-plan.ts';
 
 // Week autofill ("השלמת שבוע אוטומטית"): a pure engine that fills the gap between an athlete's weekly
@@ -195,6 +196,14 @@ export function isAutofillOrigin(assignment: AutofillAssignment): boolean {
   return assignment.origin === 'week_autofill';
 }
 
+/**
+ * A quality workout for the week line's "N/M quality": the key-session types (threshold, intervals, …) by type or
+ * code prefix. Not the long run (shown on its own), not easy or recovery runs, and never an approved autofill run.
+ */
+export function isQualityAssignment(assignment: AutofillAssignment): boolean {
+  return !isAutofillOrigin(assignment) && !isLongAssignment(assignment) && isKeyByDefault(assignment.workoutType, assignment.code);
+}
+
 export function isLongAssignment(assignment: AutofillAssignment): boolean {
   return (assignment.workoutType ?? '').toLowerCase() === 'long' || (assignment.code ?? '').toUpperCase().startsWith('LNG');
 }
@@ -280,8 +289,8 @@ export type AutofillInput = {
   /** Assignment ids treated as not there (rebalance): their km and days are free again. */
   removableIds?: ReadonlySet<string> | readonly string[];
   /**
-   * Days whose suggested run the coach rejected. The week is computed as if they were free and their runs are
-   * then dropped, so a rejected run is not redistributed to the other days.
+   * Days whose suggested run the coach rejected (✕). The day is not free: its km go to the other free days. When
+   * they have no room for it, the run comes back on its day, so the week still reaches the target.
    */
   rejectedDates?: readonly string[];
   /** Week proposal: the long run's km (clamped to its cap); default = 26% of the target. */
@@ -358,8 +367,8 @@ export function computeWeekAutofill(input: AutofillInput): AutofillResult {
     status: 'ok',
     targetKm,
     plannedQualityKm: round1(plannedQualityKm),
-    qualityCount: live.filter((item) => !isAutofillOrigin(item)).length,
-    qualityDoneCount: live.filter((item) => !isAutofillOrigin(item) && isRunAssignment(item)).length,
+    qualityCount: live.filter(isQualityAssignment).length,
+    qualityDoneCount: live.filter((item) => isQualityAssignment(item) && isRunAssignment(item)).length,
     plannedAutofillKm: round1(plannedAutofillKm),
     unplannedKm: round1(unplannedKm),
     suggestedKm: 0,
@@ -415,14 +424,16 @@ export function computeWeekAutofill(input: AutofillInput): AutofillResult {
 
   const { target, missingPace } = resolveEasyTarget(athlete);
   const lockedDates = new Set(locked.map((run) => run.date));
-  const freeDates = eligible.filter((date) => !lockedDates.has(date) && !skip.has(date));
+  // A day the coach cancelled a run on (✕, or deleted in the editor) is not free: its km go to the other days.
+  const cancelled = new Set([...skip, ...rejected]);
+  const freeDates = eligible.filter((date) => !lockedDates.has(date) && !cancelled.has(date));
+  const cancelledFree = eligible.filter((date) => !lockedDates.has(date) && cancelled.has(date));
 
   const generated: AutofillSuggestion[] = [];
   if (gap >= MIN_RUN_KM) {
-    generated.push(...generate({
+    const base = {
       gap,
       targetKm,
-      freeDates,
       athlete,
       target,
       qualityDates: new Set(quality.map((item) => dateOf(item.scheduledDate))),
@@ -435,24 +446,33 @@ export function computeWeekAutofill(input: AutofillInput): AutofillResult {
       runCaps: input.runCaps,
       today,
       weekStart,
-      warn,
       athleteRest: new Set(athlete.restDaysThisWeek ?? athlete.restDays ?? []),
       blocked: new Set((athlete.blockedDates ?? []).map((item) => dateOf(item.date))),
-    }));
+    };
+    const firstWarnings: AutofillWarningCode[] = [];
+    const first = generate({ ...base, freeDates, warn: (code) => firstWarnings.push(code) });
+    // The week must reach its target: when the other days cannot take the cancelled run's km (no room, or no
+    // other day at all), the run comes back on its cancelled day.
+    const placed = first.reduce((sum, item) => sum + item.km, 0);
+    const short = placed < Math.round(gap) - BALANCE_TOLERANCE_KM || firstWarnings.includes('cannot_place');
+    if (short && cancelledFree.length > 0) {
+      generated.push(...generate({ ...base, freeDates: [...freeDates, ...cancelledFree].sort(), warn }));
+    } else {
+      firstWarnings.forEach(warn);
+      generated.push(...first);
+    }
   }
 
-  const keptGenerated = generated.filter((item) => !rejected.has(item.date));
-  const droppedByRejection = keptGenerated.length < generated.length;
-  const suggestions = [...locked, ...keptGenerated].sort(
+  const suggestions = [...locked, ...generated].sort(
     (a, b) => a.date.localeCompare(b.date) || slotOrder(a.slot) - slotOrder(b.slot),
   );
   if (suggestions.length > 0 && missingPace && suggestions.some((item) => item.target.mode === 'none')) warn('missing_pace');
 
   let status: AutofillStatus = 'ok';
-  if (suggestions.length === 0) status = gap >= MIN_RUN_KM && !droppedByRejection ? 'no_room' : 'no_gap';
+  if (suggestions.length === 0) status = gap >= MIN_RUN_KM ? 'no_room' : 'no_gap';
   if (status === 'no_room') warn('cannot_place');
 
-  const extension = suggestions.length === 0 && !droppedByRejection && gap > 0 && gap < MIN_RUN_KM
+  const extension = suggestions.length === 0 && gap > 0 && gap < MIN_RUN_KM
     ? pickExtension({ candidates: kept.filter((item) => isAutofillOrigin(item) && !isRaceDayAssignment(item)), addKm: Math.round(gap), targetKm, today, athlete })
     : null;
 

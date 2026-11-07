@@ -11,6 +11,7 @@ import {
   eligibleDates,
   isAutofillOrigin,
   isLiveAssignment,
+  isQualityAssignment,
   longRunCapKm,
   pickLongDate,
   raceDatesOf,
@@ -955,7 +956,8 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     targetKm: plain.targetKm ?? volume.km,
     targetIsProposal: plain.targetKm == null,
     plannedQualityKm: Math.round((result.plannedQualityKm - pickedKm) * 10) / 10,
-    qualityCount: result.qualityCount - picks.length,
+    // Run-walk picks are not quality sessions: the week line never counted them.
+    qualityCount: result.qualityCount - asAssignments.filter(isQualityAssignment).length,
     status: suggestions.length > 0 ? 'ok' : result.status,
     suggestions,
     suggestedKm: result.suggestedKm + pickedKm,
