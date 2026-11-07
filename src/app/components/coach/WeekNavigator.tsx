@@ -13,10 +13,12 @@ type WeekNavigatorProps = {
   compact?: boolean;
   /** Card-head navigator: own full-width row on phones, beside the title from `sm`; nothing moves between weeks. */
   fill?: boolean;
+  /** Next keeps going past the current week: a surface that shows the plan, not only what was run. */
+  allowFuture?: boolean;
 };
 
-/** Previous / next week arrows (Sunday-first weeks) with a "This week" shortcut; next stops at the current week. */
-export function WeekNavigator({ weekStart, currentWeekStart, onChange, label, className, compact = false, fill = false }: WeekNavigatorProps) {
+/** Previous / next week arrows (Sunday-first weeks) with a "This week" shortcut; next stops at the current week unless `allowFuture`. */
+export function WeekNavigator({ weekStart, currentWeekStart, onChange, label, className, compact = false, fill = false, allowFuture = false }: WeekNavigatorProps) {
   const isCurrent = weekStart === currentWeekStart;
   const range = formatWeekRange(weekStart);
 
@@ -35,7 +37,7 @@ export function WeekNavigator({ weekStart, currentWeekStart, onChange, label, cl
         type="button"
         className="g-icon-btn disabled:cursor-not-allowed disabled:opacity-40"
         aria-label={t('Next week')}
-        disabled={!canGoToNextWeek(weekStart, currentWeekStart)}
+        disabled={!allowFuture && !canGoToNextWeek(weekStart, currentWeekStart)}
         onClick={() => onChange(shiftWeek(weekStart, 1))}
       >
         <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
