@@ -3,7 +3,7 @@ import { getSeasonPlan } from '../../../api/coach';
 import type { SeasonPlan, SeasonPlanContextResponse, SeasonProgress, SeasonRaceOption } from '../../../api/planning-contracts';
 import { t, tn } from '../../../i18n/i18n.ts';
 import { formatMonthDay } from '../../../utils/coachGlass';
-import { deviationText, phaseLabel, progressByWeek, seasonPosition, shownKm, weekSessions } from '../../../utils/seasonPlan.ts';
+import { deviationText, goalKindLabel, isLadder, ladderStepText, minutesText, newLadderRequest, phaseLabel, progressByWeek, seasonPosition, shownKm, weekSessions } from '../../../utils/seasonPlan.ts';
 import { CardChevron, GlassCard, KeyValueRow, ToneBadge } from '../../glass';
 import { SeasonArc } from './SeasonArc';
 import { SeasonPlanSheet, type SeasonStep } from './SeasonPlanSheet';
@@ -25,6 +25,39 @@ function raceLine(name: string, distanceKm: number | null | undefined, daysUntil
   );
 }
 
+/** A goal with no race: what it is and its approximate date, coach-only like the rest of the card. */
+function goalLine(plan: SeasonPlan) {
+  return (
+    <p className="g-small g-muted m-0 min-w-0 break-words" data-testid="season-goal-line">
+      {goalKindLabel(plan.goalKind, plan.raceName)} · {formatMonthDay(plan.raceDate)}
+    </p>
+  );
+}
+
+function Minutes({ value }: { value: number | null | undefined }) {
+  return value == null ? <>—</> : <bdi dir="ltr">{minutesText(value)}</bdi>;
+}
+
+/** This week of a ladder plan, in minutes. */
+function LadderRows({ week, done }: { week: SeasonPlan['weeks'][number]; done?: ReturnType<ReturnType<typeof progressByWeek>['get']> }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <KeyValueRow label={t('Time this week')} value={<Minutes value={week.weekMinutes} />} />
+      {done ? <KeyValueRow label={t('Done this week')} value={<Minutes value={done.doneMinutes ?? 0} />} /> : null}
+      <KeyValueRow
+        label={t('Sessions')}
+        value={done
+          ? t('{done} of {total}', { done: done.sessionsDone ?? 0, total: done.sessionsPlanned ?? week.sessions ?? 0 })
+          : <bdi dir="ltr">{week.sessions ?? '—'}</bdi>}
+      />
+      <KeyValueRow label={t('Longest non-stop run')} value={<Minutes value={week.continuousMinutes} />} />
+      {week.ladderStep != null ? (
+        <KeyValueRow label={t('Ladder step')} value={<><bdi dir="ltr">{week.ladderStep}</bdi> · {ladderStepText(week.ladderStep)}</>} />
+      ) : null}
+    </div>
+  );
+}
+
 function ApprovedBody({ plan, progress, today }: { plan: SeasonPlan; progress?: SeasonProgress | null; today: string }) {
   const position = seasonPosition(plan, today);
   if (position.state === 'after') return <p className="g-small g-muted m-0">{t('The season is over')}</p>;
@@ -39,15 +72,15 @@ function ApprovedBody({ plan, progress, today }: { plan: SeasonPlan; progress?: 
           : t('Week {week} of {total} · {phase}', { week: week.number, total: plan.weeks.length, phase: phaseLabel(week.phase) })}
       </p>
       <SeasonArc plan={plan} progress={progress} current={position.state === 'during' ? week.number : undefined} compact />
-      <div className="flex min-w-0 flex-col gap-1.5">
+      {isLadder(plan) ? <LadderRows week={week} done={done} /> : <div className="flex min-w-0 flex-col gap-1.5">
         <KeyValueRow label={t('Week volume')} value={week.plannedKm != null ? <bdi dir="ltr">{week.plannedKm}</bdi> : '—'} hint={week.plannedKm != null ? t('km') : undefined} />
         {done ? <KeyValueRow label={t('Done this week')} value={<bdi dir="ltr">{shownKm(done.doneKm)}</bdi>} hint={t('km')} /> : null}
         <KeyValueRow label={t('Long run')} value={week.longKm != null ? <bdi dir="ltr">{week.longKm}</bdi> : '—'} hint={week.longKm != null ? t('km') : undefined} />
         <KeyValueRow label={t('Key session')} value={sessions.keyText || '—'} />
-      </div>
+      </div>}
       {progress?.deviation ? (
         <p className="g-small g-warn m-0 min-w-0 break-words" data-testid="season-deviation">
-          {t('Deviation')}: {deviationText(progress.deviation)}
+          {t('Deviation')}: {deviationText(progress.deviation, isLadder(plan))}
         </p>
       ) : null}
     </>
@@ -72,8 +105,11 @@ export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace }: Se
     return (
       <GlassCard as="section" className="flex min-w-0 flex-col gap-2" data-testid="season-plan-card">
         <h2 className="g-label m-0">{t('Season plan')}</h2>
-        <p className="g-small g-muted m-0">{t('No target race yet. A season starts from a main (A) race.')}</p>
-        <button type="button" className="g-btn self-start" onClick={onAddRace} data-testid="season-add-goal">{t('Add a goal')}</button>
+        <p className="g-small g-muted m-0">{t('No goal yet. Pick a race, or a goal with no race like 5 km non-stop.')}</p>
+        <span className="flex min-w-0 flex-wrap gap-2">
+          <button type="button" className="g-btn g-btn-accent" onClick={() => onOpen(0)} data-testid="season-build">{t('Build a season plan')}</button>
+          <button type="button" className="g-btn" onClick={onAddRace} data-testid="season-add-goal">{t('Add a goal')}</button>
+        </span>
       </GlassCard>
     );
   }
@@ -92,7 +128,7 @@ export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace }: Se
     <GlassCard as="section" className="min-w-0" data-testid="season-plan-card">
       <button type="button" className="g-season-open" onClick={() => onOpen(plan.status === 'approved' ? 2 : 0)}>
         {heading}
-        {raceLine(plan.raceName, plan.raceDistanceKm, target?.daysUntil ?? null)}
+        {isLadder(plan) ? goalLine(plan) : raceLine(plan.raceName, plan.raceDistanceKm, target?.daysUntil ?? null)}
         {plan.status === 'approved' ? <ApprovedBody plan={plan} progress={progress} today={today} /> : <span className="g-small text-g-text">{t('Continue editing')}</span>}
       </button>
       {savedNote ? <p className="g-small g-muted m-0 mt-2" role="status">{t('Season saved. Only the coaching staff can see it.')}</p> : null}
@@ -157,6 +193,7 @@ export function SeasonPlanCard({ athleteId, onAddRace }: { athleteId: string; on
           startStep={step}
           onSaved={(_plan, approvedNow) => { if (approvedNow) setSavedNote(true); }}
           onAddRace={() => { setStep(null); onAddRace(); }}
+          seed={context.plan || context.draft ? null : newLadderRequest(context.today)}
         />
       ) : null}
     </>

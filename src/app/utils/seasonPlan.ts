@@ -2,17 +2,20 @@ import type {
   SaveSeasonPlanRequest,
   SeasonBlock,
   SeasonDeviation,
+  SeasonGoalKind,
   SeasonPhase,
   SeasonPlan,
   SeasonPlanWarning,
   SeasonProgress,
   SeasonSessionActual,
+  SeasonStartModifier,
   SeasonWeek,
   SeasonWeekProgress,
   SeasonWeekStatus,
 } from '../api/planning-contracts';
 import { t, tn } from '../i18n/i18n.ts';
 import { formatMonthDay } from './coachGlass.ts';
+import { formatDurationUnits } from './formatters.ts';
 import { weekdayName } from './progressText.ts';
 
 // Pure rules of the coach's season plan screens. The server owns the calendar; this reads it for display.
@@ -28,7 +31,149 @@ const MARATHON_FROM_KM = 30;
 export function phaseLabel(phase: SeasonPhase): string {
   if (phase === 'specific') return t('Specific');
   if (phase === 'taper') return t('Taper');
+  if (phase === 'ladder') return t('Ladder');
+  if (phase === 'consolidation') return t('Consolidation');
+  if (phase === 'continuous') return t('Non-stop');
   return t('Build');
+}
+
+// ── A goal with no race: the walk-run ladder, in minutes ──
+
+export type LadderStep = {
+  step: number;
+  run: number;
+  walk: number;
+  reps: number;
+  regular: number;
+  variety: number;
+  long: number | null;
+  continuous: number;
+};
+
+/** The table the coach approved on 2026-11-08, the same as the server's SeasonLadder.Table. Minutes. */
+export const LADDER_STEPS: LadderStep[] = [
+  { step: 1, run: 1, walk: 2, reps: 8, regular: 24, variety: 24, long: null, continuous: 1 },
+  { step: 2, run: 1, walk: 1.5, reps: 10, regular: 25, variety: 25, long: null, continuous: 1 },
+  { step: 3, run: 1.5, walk: 1.5, reps: 9, regular: 27, variety: 27, long: 33, continuous: 1.5 },
+  { step: 4, run: 2, walk: 1.5, reps: 8, regular: 28, variety: 29, long: 35, continuous: 2 },
+  { step: 5, run: 3, walk: 1.5, reps: 6, regular: 27, variety: 28, long: 31.5, continuous: 3 },
+  { step: 6, run: 4, walk: 1, reps: 6, regular: 30, variety: 29, long: 35, continuous: 4 },
+  { step: 7, run: 5, walk: 1, reps: 5, regular: 30, variety: 30, long: 36, continuous: 5 },
+  { step: 8, run: 8, walk: 1, reps: 3, regular: 27, variety: 29, long: 33, continuous: 8 },
+  { step: 9, run: 12, walk: 1, reps: 2, regular: 26, variety: 27, long: 32, continuous: 12 },
+  { step: 10, run: 16, walk: 1, reps: 1, regular: 27, variety: 27, long: 33, continuous: 16 },
+  { step: 11, run: 22, walk: 1, reps: 1, regular: 28, variety: 28, long: 35, continuous: 22 },
+  { step: 12, run: 30, walk: 0, reps: 1, regular: 30, variety: 30, long: 37, continuous: 30 },
+];
+
+export const START_LEVELS = [0, 1, 2, 3, 4] as const;
+export const START_MODIFIERS: SeasonStartModifier[] = ['careful', 'ex_runner'];
+export const SESSION_COUNTS = [2, 3, 4] as const;
+
+/** A plan, draft or form for a goal with no race. */
+export function isLadder(plan: { goalKind?: SeasonGoalKind | null } | null | undefined): boolean {
+  return Boolean(plan?.goalKind);
+}
+
+export function goalKindLabel(kind: SeasonGoalKind | null | undefined, other?: string | null): string {
+  switch (kind) {
+    case 'continuous_5k': return t('5 km non-stop');
+    case 'continuous_10k': return t('10 km non-stop');
+    case 'continuous_30m': return t('30 minutes non-stop');
+    case 'other': return other?.trim() || t('Other');
+    default: return '';
+  }
+}
+
+/** The sentence the coach picks: it sets the ladder step of the first week. */
+export function startLevelLabel(level: number | null | undefined): string {
+  switch (level) {
+    case 0: return t('Walks 20 minutes briskly without stopping');
+    case 1: return t('Walks 30 minutes or more, tried running a minute or two');
+    case 2: return t('Runs 2 to 3 minutes non-stop, slowly, then has to stop');
+    case 3: return t('Runs 5 to 10 minutes non-stop');
+    case 4: return t('Runs 15 to 20 minutes non-stop, slowly');
+    default: return '';
+  }
+}
+
+export function startModifierLabel(modifier: SeasonStartModifier): string {
+  return modifier === 'careful' ? t('Back from injury · over 55 · BMI over 30') : t('Ran in the past');
+}
+
+/** Minutes as the app writes durations: 24m, 90s, 31m30s. */
+export function minutesText(value: number | null | undefined): string {
+  return value == null ? '—' : formatDurationUnits(value * 60);
+}
+
+/** One step in words, never "1 / 2": a slash between numbers flips in a right-to-left line. */
+export function ladderStepText(step: number | null | undefined): string {
+  const row = LADDER_STEPS.find((item) => item.step === step);
+  if (!row) return '';
+  if (row.walk === 0) return t('Run {run} non-stop', { run: minutesText(row.run) });
+  if (row.reps === 1) {
+    return t('Run {run}, walk {walk}, run {rest}', {
+      run: minutesText(row.run),
+      walk: minutesText(row.walk),
+      rest: minutesText(row.regular - row.run - row.walk),
+    });
+  }
+  return tn(row.reps, 'Run {run}, walk {walk}, once', 'Run {run}, walk {walk}, {count} times', {
+    run: minutesText(row.run),
+    walk: minutesText(row.walk),
+  });
+}
+
+/** What a ladder plan's week trains: its step in words, or easy runs after the ladder, and its long session. */
+export function ladderWeekText(week: SeasonWeek): string {
+  const main = week.ladderStep != null
+    ? t('Step {step}: {text}', { step: week.ladderStep, text: ladderStepText(week.ladderStep) })
+    : week.phase === 'ladder' ? '' : t('Easy runs, non-stop');
+  const long = week.longMinutes != null ? t('long session {minutes}', { minutes: minutesText(week.longMinutes) }) : '';
+  return [main, long].filter(Boolean).join(' · ');
+}
+
+/** The ladder's last step in a plan's weeks, and the first week after it: where the arc draws "non-stop from here". */
+export function firstNonStopWeek(plan: SeasonPlan): number | null {
+  if (!isLadder(plan)) return null;
+  const index = plan.weeks.findIndex((week) => week.phase !== 'ladder');
+  return index > 0 ? plan.weeks[index].number : null;
+}
+
+/** A goal with no race, still to be built: 12 ladder weeks and 3 to consolidate, from the next Sunday. */
+export function newLadderRequest(todayIso: string): SaveSeasonPlanRequest {
+  const today = new Date(`${todayIso}T00:00:00Z`);
+  today.setUTCDate(today.getUTCDate() + (7 - today.getUTCDay()));
+  const startWeek = today.toISOString().slice(0, 10);
+  return {
+    raceGoalId: '',
+    goalKind: 'continuous_5k',
+    targetDate: shiftWeek(startWeek, 15),
+    goalOther: null,
+    startLevel: null,
+    startModifiers: [],
+    startWeek,
+    deloadEvery: 0,
+    blocks: [],
+    weeks: [],
+  };
+}
+
+/** A placeholder plan for the sheet until the first preview answers. */
+export function emptyPlanOf(request: SaveSeasonPlanRequest): SeasonPlan {
+  return {
+    raceGoalId: request.raceGoalId,
+    raceName: request.goalKind === 'other' ? request.goalOther ?? '' : '',
+    raceDate: request.targetDate ?? request.startWeek,
+    goalKind: request.goalKind ?? null,
+    startLevel: request.startLevel ?? null,
+    startModifiers: request.startModifiers ?? [],
+    startWeek: request.startWeek,
+    deloadEvery: request.deloadEvery,
+    blocks: [],
+    weeks: [],
+    status: 'draft',
+  } as SeasonPlan;
 }
 
 export function sessionLabel(kind: string | null | undefined, other?: string | null): string {
@@ -131,6 +276,7 @@ export function weekSessions(plan: SeasonPlan, week: SeasonWeek): { key: string;
 export function weekTags(week: SeasonWeek): string[] {
   return [
     ...week.races.map((race) => race.name),
+    week.repeat ? t('Repeated week') : '',
     week.deload ? t('Lighter') : '',
     week.recovering ? t('Recovery week') : week.postRace ? t('After race') : '',
     week.doubleRunHelps ? t('Double run possible') : '',
@@ -187,17 +333,22 @@ const ARC_FLOOR = 0.12;
  */
 export function arcBars(plan: SeasonPlan, progress?: SeasonProgress | null): ArcBar[] {
   const done = progressByWeek(progress);
-  const peak = Math.max(0, ...plan.weeks.map((week) => week.plannedKm ?? 0));
+  // A goal with no race is planned in minutes, so its bars stand for minutes.
+  const ladder = isLadder(plan);
+  const plannedOf = (week: SeasonWeek) => (ladder ? week.weekMinutes : week.plannedKm) ?? null;
+  const doneOf = (week: SeasonWeekProgress) => (ladder ? week.doneMinutes ?? 0 : week.doneKm);
+  const peak = Math.max(0, ...plan.weeks.map((week) => plannedOf(week) ?? 0));
   const taper = plan.weeks.filter((week) => week.phase === 'taper');
   return plan.weeks.map((week) => {
-    const pending = week.plannedKm == null;
+    const planned = plannedOf(week);
+    const pending = planned == null;
     const race = week.races.length > 0;
     let height = ARC_FLAT;
-    if (!pending && peak > 0) height = Math.max(ARC_FLOOR, week.plannedKm! / peak);
+    if (!pending && peak > 0) height = Math.max(ARC_FLOOR, planned! / peak);
     else if (week.phase === 'taper') height = ARC_FLAT * (1 - (taper.indexOf(week) + 1) / (taper.length + 1));
     else if (week.deload || race) height = ARC_LIGHT;
     const actual = done.get(week.weekStart);
-    const started = Boolean(actual && (actual.finished || actual.doneKm > 0));
+    const started = Boolean(actual && (actual.finished || doneOf(actual) > 0));
     return {
       number: week.number,
       phase: week.phase,
@@ -205,7 +356,7 @@ export function arcBars(plan: SeasonPlan, progress?: SeasonProgress | null): Arc
       race,
       deload: week.deload,
       pending,
-      fill: started && !pending && week.plannedKm! > 0 ? Math.min(1, actual!.doneKm / week.plannedKm!) : null,
+      fill: started && !pending && planned! > 0 ? Math.min(1, doneOf(actual!) / planned!) : null,
       status: actual?.status ?? null,
       donePercent: actual?.donePercent ?? null,
     };
@@ -221,10 +372,11 @@ export function shownKm(value: number | null | undefined): number | null {
   return value == null ? null : Math.round(value * 10) / 10;
 }
 
-export function deviationText(deviation: SeasonDeviation): string {
+export function deviationText(deviation: SeasonDeviation, ladder = false): string {
   const reasons = deviation.reasons.map((reason) => {
-    if (reason === 'volume') return t('Volume under the plan');
+    if (reason === 'volume') return ladder ? t('Time under the plan') : t('Volume under the plan');
     if (reason === 'long_run') return t('Long run under the plan');
+    if (reason === 'sessions') return t('Sessions missed');
     return t('Key session missed');
   });
   return t('{reasons} · weeks {from}–{to}', { reasons: reasons.join(', '), from: deviation.fromWeek, to: deviation.toWeek });
@@ -240,6 +392,12 @@ export function toSaveRequest(plan: SeasonPlan): SaveSeasonPlanRequest {
   return {
     raceGoalId: plan.raceGoalId,
     raceDistanceKm: plan.raceDistanceKm ?? null,
+    // A goal with no race keeps its target date where the race date stands, and the coach's words where its name stands.
+    goalKind: plan.goalKind ?? null,
+    targetDate: plan.goalKind ? plan.raceDate : null,
+    goalOther: plan.goalKind === 'other' ? plan.raceName : null,
+    startLevel: plan.startLevel ?? null,
+    startModifiers: plan.startModifiers ?? [],
     startWeek: plan.startWeek,
     deloadEvery: plan.deloadEvery,
     startingWeeklyKm: plan.startingWeeklyKm ?? null,
@@ -263,11 +421,14 @@ export function blocksForDistance<T extends { keySession?: string | null }>(bloc
   return before == null && blocks.some((block) => block.keySession) ? blocks : [];
 }
 
-const COACH_NUMBERS = ['plannedKm', 'longKm', 'marathonKmInLong', 'halfMarathonKmInLong'] as const;
+const COACH_NUMBERS = [
+  'plannedKm', 'longKm', 'marathonKmInLong', 'halfMarathonKmInLong',
+  'ladderStep', 'sessions', 'weekMinutes', 'longMinutes', 'continuousMinutes',
+] as const;
 
 /** What keeps the weeks empty: the coach needs it on the first step, before any review. */
 export function missingForNumbers(warnings: SeasonPlanWarning[]): SeasonPlanWarning[] {
-  return warnings.filter((warning) => ['no_race_distance', 'no_weekly_target', 'no_easy_pace'].includes(warning.code));
+  return warnings.filter((warning) => ['no_race_distance', 'no_weekly_target', 'no_easy_pace', 'no_start_level'].includes(warning.code));
 }
 
 /** Replaces one week. A number the coach changed is marked as theirs, so it stays visible against computed ones. */
@@ -280,6 +441,8 @@ export function applyWeekEdit(weeks: SeasonWeek[], edited: SeasonWeek): SeasonWe
       if (edited[field] == null) delete sources[field];
       else sources[field] = 'coach';
     }
+    // "Repeat the week" is the coach's, both ways: the server only repeats a week the coach marked.
+    if (Boolean(edited.repeat) !== Boolean(week.repeat)) sources.repeat = 'coach';
     return {
       ...edited,
       sources,
@@ -340,6 +503,14 @@ export function warningText(warning: SeasonPlanWarning): string {
       return t('{race} and {other} are less than a week apart', { race: warning.raceName ?? '', other: warning.otherRaceName ?? '' });
     case 'race_in_sent_week':
       return t('{race} falls in week {week}, which was already sent', { race: warning.raceName ?? '', week: warning.weekNumber ?? '' });
+    case 'no_start_level':
+      return t('Choose an opening level to lay out the ladder');
+    case 'ladder_not_reached':
+      return t('By the target date the ladder reaches step {step} of 12, not 30 minutes non-stop. A later date fits, or the goal run with walk breaks', { step: warning.count ?? '' });
+    case 'ladder_ends_early':
+      return tn(warning.count ?? 0, 'The ladder ends a week before the target date, which consolidates', 'The ladder ends {count} weeks before the target date, which consolidate');
+    case 'sessions_back_to_back':
+      return t('From week {week}, four sessions leave two of them on days in a row. The ladder needs a rest day between sessions', { week: warning.weekNumber ?? '' });
     default:
       return '';
   }

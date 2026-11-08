@@ -1389,6 +1389,19 @@ export interface WeekProposalSeason {
   secondSessionKm: number | null;
   secondSessionDay: number;
   note?: string | null;
+  /** A goal with no race: the week is run-walk sessions of ladderStep, in minutes. None for a race plan. */
+  goalKind?: SeasonGoalKind | null;
+  /** A ladder plan only, in minutes. ladderStep 1–12 in the ladder block, none after it. */
+  ladderStep?: number | null;
+  /** The coach runs the week before again: same step, every week after moves on by one. */
+  repeat?: boolean;
+  sessions?: number | null;
+  weekMinutes?: number | null;
+  sessionMinutes?: number | null;
+  varietyMinutes?: number | null;
+  longMinutes?: number | null;
+  /** The longest run of the week without a walk break. */
+  continuousMinutes?: number | null;
   races: Array<{ name: string; date: string; distanceKm: number | null; priority: string; replacesKeySession: boolean }>;
 }
 
@@ -1479,7 +1492,14 @@ export interface WeekAutofillApplyResponse {
   items: AssignedWorkout[];
 }
 
-export type SeasonPhase = 'build' | 'specific' | 'taper';
+export type SeasonPhase = 'build' | 'specific' | 'taper' | 'ladder' | 'consolidation' | 'continuous';
+
+/** A goal with no race: run this long without a walk break by the target date. */
+export type SeasonGoalKind = 'continuous_5k' | 'continuous_10k' | 'continuous_30m' | 'other';
+export const SEASON_GOAL_KINDS: SeasonGoalKind[] = ['continuous_5k', 'continuous_10k', 'continuous_30m', 'other'];
+
+/** careful = injury / 55+ / BMI 30+: one level down, first week twice. ex_runner: one level up. */
+export type SeasonStartModifier = 'careful' | 'ex_runner';
 
 export interface SeasonBlock {
   phase: SeasonPhase;
@@ -1495,6 +1515,8 @@ export interface SeasonBlock {
   secondSessionAlternates?: string[];
   /** The long run of a lighter week; none = the block's. */
   longRunInLightWeek?: string | null;
+  /** A ladder plan only: sessions a week, 2–4 (none = 3). */
+  sessions?: number | null;
 }
 
 export interface SeasonWeekRace {
@@ -1545,6 +1567,17 @@ export interface SeasonWeek {
   secondSessionTurn?: string | null;
   longRunTurn?: string | null;
   note?: string | null;
+  /** A ladder plan only, in minutes. ladderStep 1–12 in the ladder block, none after it. */
+  ladderStep?: number | null;
+  /** The coach runs the week before again: same step, every week after moves on by one. */
+  repeat?: boolean;
+  sessions?: number | null;
+  weekMinutes?: number | null;
+  sessionMinutes?: number | null;
+  varietyMinutes?: number | null;
+  longMinutes?: number | null;
+  /** The longest run of the week without a walk break. */
+  continuousMinutes?: number | null;
   races: SeasonWeekRace[];
 }
 
@@ -1556,6 +1589,11 @@ export interface SeasonPlan {
   raceName: string;
   raceDate: string;
   raceDistanceKm?: number | null;
+  /** A goal with no race: raceGoalId is empty, raceDate is the target date, raceName the coach's words for "other". */
+  goalKind?: SeasonGoalKind | null;
+  /** 0–4, the ladder level the athlete starts at. */
+  startLevel?: number | null;
+  startModifiers?: SeasonStartModifier[];
   startWeek: string;
   deloadEvery: number;
   /** Typed by the coach when the runs are too few to read. */
@@ -1585,6 +1623,12 @@ export interface SaveSeasonPlanRequest {
   /** Read only when the race holds no distance of its own. */
   raceDistanceKm?: number | null;
   raceGoalId: string;
+  /** A goal with no race: raceGoalId is not read. */
+  goalKind?: SeasonGoalKind | null;
+  targetDate?: string | null;
+  goalOther?: string | null;
+  startLevel?: number | null;
+  startModifiers?: SeasonStartModifier[];
   startWeek: string;
   deloadEvery: number;
   startingWeeklyKm?: number | null;
@@ -1671,6 +1715,13 @@ export interface SeasonWeekProgress {
   keyMet?: boolean | null;
   /** A finished week run well over its plan: a load to look at, not a goal met. */
   abovePlan?: boolean | null;
+  /** A ladder plan only: minutes and runs. A week the next one repeats is not judged. */
+  plannedMinutes?: number | null;
+  doneMinutes?: number | null;
+  sessionsPlanned?: number | null;
+  sessionsDone?: number | null;
+  sessionsMet?: boolean | null;
+  repeated?: boolean;
   status?: SeasonWeekStatus | null;
 }
 

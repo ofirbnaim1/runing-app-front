@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { WeekAutofillAthleteContext, WeekProposalHistory, WeekProposalSeason } from '../../api/planning-contracts.ts';
+import type { WeekAutofillAthleteContext, WeekProposalHistory, WeekProposalSeason, WorkoutStep } from '../../api/planning-contracts.ts';
 import { setLang } from '../../i18n/i18n.ts';
 import { addDays, dayIndex, EMPTY_LOCKS, type AthleteLocks, type AutofillAssignment } from './week-autofill.ts';
 import { allCatalogCandidates, longEasyCandidates, proposalLongEasies, proposalPool } from './week-proposal-catalog.ts';
 import { seasonLongChoice, seasonPick, seasonSessions } from './season-proposal.ts';
+import { ladderDates, ladderLong, ladderRegular, ladderVariety, ladderWeekSessions, LADDER_PYRAMIDS } from './ladder-proposal.ts';
 import {
   computeWeekProposal,
   firstWeekAutofill,
@@ -776,4 +777,101 @@ test('seasonPick keeps to the pace anchor and the nearest main part; the coach\'
   const [hills] = seasonSessions(seasonWeek({ keySession: 'hills', secondSession: 'none' }));
   assert.equal(seasonPick(SEASON_LIBRARY, hills)?.template.templateId, 'hl-a');
   assert.equal(seasonSessions(seasonWeek({ secondSession: 'strides' })).length, 1);
+});
+
+
+// ── A goal with no race: the walk-run ladder week (sketch P1sSCTmG…) ──
+
+const LADDER_POOL: ProposalTemplate[] = [
+  ...LIBRARY,
+  { ...template('rnw-60-120', 'runwalk', 0, 4), runwalkStep: 0 },
+  { ...template('rnw-60-90', 'runwalk', 0, 4), runwalkStep: 1 },
+  { ...template('easy-30m', 'easy', 0, 5) },
+];
+
+const proposeLadder = (season: Partial<WeekProposalSeason> = {}, extra: { assignments?: AutofillAssignment[]; mode?: 'normal' | 'light' | 'no_quality' | 'break' } = {}) =>
+  computeWeekProposal({
+    athlete: athlete({ targetKm: null, history: history({ recentWeeksKm: [], lastLongKm: null }), season: seasonWeek({ phase: 'ladder', plannedKm: null, longKm: null, keySession: null, secondSession: null, goalKind: 'continuous_5k', raceName: '', ladderStep: 5, sessions: 3, ...season }) }),
+    assignments: extra.assignments ?? [],
+    weekStart: WEEK,
+    today: WEEK,
+    templates: LADDER_POOL,
+    mode: extra.mode,
+  });
+
+const runMinutes = (steps: WorkoutStep[]): number => steps.reduce((sum, step) => {
+  if (step.stepType === 'repeat') return sum + (step.repeatCount ?? 1) * runMinutes(step.children ?? []);
+  if (step.stepType !== 'run') return sum;
+  return sum + (step.durationUnit === 'minutes' ? Number(step.durationValue) : Number(step.durationValue) / 60);
+}, 0);
+
+test('every ladder step has its three sessions with the sketch minutes, and a pyramid never longer than the step', () => {
+  const regular = [24, 25, 27, 28, 27, 30, 30, 27, 26, 27, 28, 30];
+  const variety = [24, 25, 27, 29, 28, 29, 30, 29, 27, 27, 28, 30];
+  const long = [24, 25, 33, 35, 31.5, 35, 36, 33, 32, 33, 35, 37];
+  for (let step = 1; step <= 12; step += 1) {
+    assert.equal(ladderRegular(step)!.minutes, regular[step - 1], `regular ${step}`);
+    assert.equal(ladderVariety(step)!.minutes, variety[step - 1], `variety ${step}`);
+    assert.equal(ladderLong(step)!.minutes, long[step - 1], `long ${step}`);
+    // Every session opens with 3 minutes of brisk walking, outside the minutes.
+    assert.equal(ladderRegular(step)!.custom.steps[0].stepType, 'warmup');
+    assert.equal(ladderRegular(step)!.custom.steps[0].plannedNotes, 'walk');
+  }
+  for (const [step, segments] of Object.entries(LADDER_PYRAMIDS)) {
+    const row = ladderRegular(Number(step))!;
+    assert.ok(Math.max(...segments) <= runMinutes(row.custom.steps), `pyramid ${step}`);
+    assert.ok(runMinutes(ladderVariety(Number(step))!.custom.steps) <= runMinutes(row.custom.steps), `pyramid run ${step}`);
+  }
+  assert.equal(runMinutes(ladderRegular(12)!.custom.steps), 30);
+  assert.equal(ladderVariety(5)!.custom.name, 'פירמידה 1-2-3-2-1-2-3-2');
+});
+
+test('a ladder week proposes its sessions only, a rest day between every two, the long one last', () => {
+  const result = proposeLadder();
+  const picks = result.suggestions;
+  assert.equal(picks.length, 3);
+  assert.deepEqual(picks.map((item) => dayIndex(item.date)), [1, 3, 6]);
+  assert.ok(picks.every((item) => item.workoutType === 'runwalk' && item.custom));
+  assert.equal(picks[2].custom!.name, 'אימון ארוך · 31m30s');
+  assert.ok(picks.every((item) => item.kind === 'quality'), 'no easy runs or km long run around them');
+  const info = result.proposal!;
+  assert.deepEqual(info.review, []);
+  assert.match(info.reason, /5 ק"מ ברצף · שבוע 7 מתוך 24 · 86m30s/);
+  assert.ok(info.whyLines.some((line) => line.includes('שלב 5')));
+});
+
+test('two sessions drop the long one, a light week too; four keep a rest day between every two', () => {
+  assert.deepEqual(ladderWeekSessions({ ladderStep: 6, sessions: 2 }).map((item) => item.kind), ['regular', 'variety']);
+  assert.deepEqual(ladderWeekSessions({ ladderStep: 6, sessions: 3 }, true).map((item) => item.kind), ['regular', 'variety']);
+  const four = proposeLadder({ sessions: 4 });
+  const dates = four.suggestions.map((item) => item.date);
+  // Friday is the athlete's rest day: three sessions fit with a rest day between them, the long one stays out.
+  for (let index = 1; index < dates.length; index += 1) assert.ok(dayIndex(dates[index]) - dayIndex(dates[index - 1]) >= 2, dates.join());
+  assert.ok(four.proposal!.notes.length > 0 || dates.length === 4);
+});
+
+test('the coach\'s own session counts as one, and keeps a rest day from the proposed ones', () => {
+  const own: AutofillAssignment = { assignedWorkoutId: 'own', scheduledDate: day(2), status: 'assigned', workoutType: 'runwalk', estimatedDistanceMeters: 3000 };
+  const result = proposeLadder({}, { assignments: [own] });
+  assert.equal(result.suggestions.length, 2);
+  assert.ok(result.suggestions.every((item) => Math.abs(dayIndex(item.date) - 2) >= 2));
+});
+
+test('after the ladder the week is easy runs non-stop and the long session, by the plan minutes', () => {
+  const result = proposeLadder({ phase: 'consolidation', ladderStep: null, sessionMinutes: 30, longMinutes: 40 });
+  assert.deepEqual(result.suggestions.map((item) => item.workoutType), ['easy', 'easy', 'long']);
+  assert.equal(result.suggestions[0].custom!.name, 'ריצה קלה 30m ברצף');
+  assert.equal(result.suggestions[2].custom!.name, 'אימון ארוך · 40m');
+  assert.equal(proposeLadder({}, { mode: 'break' }).suggestions.length, 0);
+});
+
+test('ladder days: the preferred days when free, else the nearest clear one', () => {
+  const free = [0, 1, 2, 3, 4, 6].map(day);
+  assert.deepEqual(ladderDates({ weekStart: WEEK, free, hardDates: new Set(), count: 3 }).map(dayIndex), [1, 3, 6]);
+  assert.deepEqual(ladderDates({ weekStart: WEEK, free: [0, 2, 4, 6].map(day), hardDates: new Set(), count: 3 }).map(dayIndex), [0, 2, 6]);
+});
+
+test('a race season plan is untouched by the ladder', () => {
+  const result = proposeSeason();
+  assert.ok(result.suggestions.some((item) => item.kind === 'long' && item.km === 22));
 });
