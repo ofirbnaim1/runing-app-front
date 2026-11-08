@@ -40,12 +40,12 @@ export function paymentStatusByAthlete(rows: ReadonlyArray<{ athleteId: string; 
 // ---------------------------------------------------------------------------------------------
 // Desktop columns (the coach chooses which to show; the name column is always there)
 
-// The default reads ספורטאי/ת (group under the name, Garmin/unpaid dots on the avatar) · השבוע (ring + 7 days) · מגמה ·
+// The default reads ספורטאי/ת (group under the name, Garmin/unpaid dots on the avatar) · השבוע (ring + 7 days) ·
 // הבא · לטיפול · יעד קרוב; the others are optional. The table follows this order.
-export const ROSTER_COLUMN_IDS = ['week', 'trend', 'next', 'reason', 'goal', 'group', 'garmin', 'payment', 'vdot', 'adherence', 'compliance', 'lastRun', 'health'] as const;
+export const ROSTER_COLUMN_IDS = ['week', 'next', 'reason', 'goal', 'group', 'garmin', 'payment', 'vdot', 'adherence', 'compliance', 'lastRun', 'health'] as const;
 export type RosterColumnId = (typeof ROSTER_COLUMN_IDS)[number];
 
-export const DEFAULT_ROSTER_COLUMNS: readonly RosterColumnId[] = ['week', 'trend', 'next', 'reason', 'goal'];
+export const DEFAULT_ROSTER_COLUMNS: readonly RosterColumnId[] = ['week', 'next', 'reason', 'goal'];
 
 // v2: the 2026-11-01 columns (a coach's v1 choice is not carried over, so everyone starts from the new default).
 export const ROSTER_COLUMNS_STORAGE_KEY = 'runcompare.athletes.columns.v2';

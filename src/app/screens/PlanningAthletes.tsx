@@ -24,7 +24,7 @@ import { formatDuration } from '../components/coach-board/race-plan.ts';
 import { WeekProposalRow } from '../components/coach-board/WeekProposalCard';
 import { AthletePeek, AthleteStatusNotes, AthleteStatusSheet, AthleteTilesSkeleton, AthleteTilesView, AvatarWithBadge, TileRing, type AthletesMobileView, type TileItem } from '../components/coach/AthletesMobile';
 import { sendGarminReminder } from '../components/coach/garminReminder';
-import { buildRing, buildTrend, groupTiles, type RingState } from '../utils/athleteTiles.ts';
+import { buildRing, groupTiles, type RingState } from '../utils/athleteTiles.ts';
 import { PlanningGroupsPanel } from './PlanningGroups';
 import { PlanningPaymentsPanel } from './PlanningPayments';
 import { PlanningHealthDeclarationsPanel } from './PlanningHealthDeclarations';
@@ -370,20 +370,6 @@ function RosterWeekCell({ row, ring, todayIso }: { row: RosterRow; ring: RingSta
         <RosterWeekStrip row={row} todayIso={todayIso} />
       </div>
     </div>
-  );
-}
-
-// "מגמה": the 4 weeks before and this week to date, the peek's bars at table size.
-function RosterTrend({ row, weekStart }: { row: RosterRow; weekStart: string }) {
-  if (!row.hasStats) return <span className="g-muted">—</span>;
-  const trend = buildTrend(row, weekStart);
-  const max = Math.max(1, ...trend.bars.map((bar) => bar.value));
-  return (
-    <span className="g-roster-trend" role="img" aria-label={trend.text} title={trend.text} data-testid="roster-trend">
-      {trend.bars.map((bar) => (
-        <span key={bar.weekStart} className={`g-roster-trend-bar${bar.current ? ' is-current' : ''}`} style={{ height: `${Math.max(8, (bar.value / max) * 100)}%` }} />
-      ))}
-    </span>
   );
 }
 
@@ -1230,7 +1216,6 @@ export function PlanningAthletes() {
     group: t('Group'),
     days: t('7 days'),
     week: isCurrentWeek ? t('This week') : t('Week'),
-    trend: t('Trend'),
     next: t('Next'),
     goal: t('Nearest goal'),
     garmin: t('Garmin'),
@@ -1251,19 +1236,18 @@ export function PlanningAthletes() {
     switch (id) {
       case 'group': return <td key={id} className="g-sub whitespace-nowrap">{row.groupName || '—'}</td>;
       case 'week': return <td key={id} className="min-w-[11rem]"><RosterWeekCell row={row} ring={rings.get(row.athleteId)} todayIso={todayIso} /></td>;
-      case 'trend': return <td key={id}><RosterTrend row={row} weekStart={weekStart} /></td>;
       case 'next': return <td key={id}><RosterNext row={row} todayIso={todayIso} /></td>;
       case 'goal': return <td key={id} className="g-sub g-num whitespace-nowrap" data-testid="nearest-goal">{formatNearestGoal(athlete?.nearestGoal, todayIso) || '—'}</td>;
       case 'garmin': return <td key={id}><RosterGarmin row={row} /></td>;
       case 'payment': return <td key={id}><PaymentDotMark status={paymentStatus.get(row.athleteId)} withLabel /></td>;
       case 'reason': {
-        // The phone tile's status line too: a break (and who reported it), taper, the next race.
+        // Only what needs handling: the reason chip and a break. The race and the taper live in "יעד קרוב".
         const ring = rings.get(row.athleteId);
         return (
           <td key={id}>
             <div className="flex min-w-0 flex-col items-start gap-1">
               <ReasonChipLink flags={row.flags} athleteId={row.athleteId} backState={withBackNavigation({}, rosterBack(searchParams.toString()))} className="lg:whitespace-nowrap" />
-              {ring ? <AthleteStatusNotes row={row} ring={ring} todayIso={todayIso} compact /> : null}
+              {ring ? <AthleteStatusNotes row={row} ring={ring} todayIso={todayIso} compact pauseOnly /> : null}
             </div>
           </td>
         );

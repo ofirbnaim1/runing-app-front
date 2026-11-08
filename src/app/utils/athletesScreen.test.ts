@@ -48,7 +48,7 @@ test('column choice parses safely, keeps canonical order and toggles', () => {
 });
 
 test('the default columns: this week, trend, next, to handle, nearest goal', () => {
-  assert.deepEqual([...DEFAULT_ROSTER_COLUMNS], ['week', 'trend', 'next', 'reason', 'goal']);
+  assert.deepEqual([...DEFAULT_ROSTER_COLUMNS], ['week', 'next', 'reason', 'goal']);
 });
 
 test('the next workout reads its code (else name) and today, tomorrow or DD.MM; nothing planned is null', () => {
