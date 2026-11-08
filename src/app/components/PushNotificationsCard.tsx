@@ -185,14 +185,17 @@ export function PushNotificationsCardView({
   if (layout === 'row') {
     const chip = <PushStatusChip state={state} />;
     if (isDesktop) {
+      // Computer: folded by default (the chip still shows the device status); the open/closed choice is remembered.
       return (
-        <section id="settings-notifications" aria-labelledby="settings-notifications-title" className="g-glass g-card g-pad-md flex min-w-0 scroll-mt-24 flex-col gap-3" data-testid="me-push-card">
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <h2 id="settings-notifications-title" className="g-h3 m-0">{t('Phone notifications')}</h2>
-            {chip}
-          </div>
+        <CollapsibleCard
+          cardId="settings-notifications"
+          storageId="settings.notifications.coach"
+          title={<span className="flex min-w-0 flex-wrap items-center gap-2" data-testid="me-push-card">{t('Phone notifications')}{chip}</span>}
+          defaultOpen={false}
+          forceOpen={Boolean(error)}
+        >
           {body}
-        </section>
+        </CollapsibleCard>
       );
     }
     return (

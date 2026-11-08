@@ -85,13 +85,14 @@ test('the notifications card renders each support state with the right controls'
 test('You shows the card to coaches and athletes, each with their own toggles', () => {
   const settings = readFileSync('src/app/screens/Me.tsx', 'utf8');
   assert.match(settings, /<PushNotificationsCard audience="athlete" collapsible defaultOpen=\{false\} \/>/);
-  // Coaches: a row with the device status chip (phone opens a sheet, computer shows the card open).
+  // Coaches: a row with the device status chip (phone opens a sheet, computer folds the card, closed by default).
   assert.match(settings, /<PushNotificationsCard audience="coach" layout="row" \/>/);
   const card = readFileSync('src/app/components/PushNotificationsCard.tsx', 'utf8');
   assert.match(card, /tone="actual">\{t\('On on this device'\)\}/);
   assert.match(card, /tone="missed">\{t\('Off'\)\}/);
   assert.match(card, /data-testid="me-push-row"/);
   assert.match(card, /data-testid="me-push-sheet"/);
+  assert.match(card, /storageId="settings\.notifications\.coach"[\s\S]*?defaultOpen=\{false\}/);
   assert.match(card, /\{t\('Always sent'\)\}/);
 });
 

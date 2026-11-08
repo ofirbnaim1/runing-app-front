@@ -103,7 +103,7 @@ test('every reason badge pairs its colour with an icon and words', () => {
 
 test('the roster shows a week strip per athlete, no handled line, and a week selector', () => {
   const roster = read('src/app/screens/PlanningAthletes.tsx');
-  assert.match(roster, /<WeekStrip days=\{buildWeekStrip\(row\.weekDays, todayIso\)\} name=\{row\.name\} \/>/);
+  assert.match(roster, /<WeekStrip days=\{buildWeekStrip\(row\.weekDays, todayIso\)\} name=\{row\.name\} doneCheck \/>/);
   // In the table's "7 days" column; the mobile row draws the same strip from buildWeekStrip.
   assert.equal(roster.match(/<RosterWeekStrip row=\{row\} todayIso=\{todayIso\} \/>/g)?.length, 1);
   assert.match(roster, /days=\{buildWeekStrip\(row\.weekDays, todayIso\)\}/);
@@ -112,14 +112,16 @@ test('the roster shows a week strip per athlete, no handled line, and a week sel
   assert.match(roster, /<WeekNavigator label=\{t\('Roster week'\)\} weekStart=\{weekStart\} currentWeekStart=\{currentWeekStart\} onChange=\{setWeekStart\} compact \/>/);
   assert.match(roster, /\}, \[currentWeekStart, weekStart\]\);/);
   // Reason badges carry an icon as well as the colour.
-  assert.match(roster, /<ReasonChipLink flags=\{row\.flags\} athleteId=\{row\.athleteId\}/);
+  assert.match(roster, /<ReasonChipLink flags=\{rosterReasonFlags\(row\.flags\)\} athleteId=\{row\.athleteId\}/);
   assert.match(read('src/app/components/coach/AthleteRosterParts.tsx'), /<AttentionReasonBadge reason=\{chip\.reason\}/);
   assert.doesNotMatch(roster, /getAttentionReasonTone/);
 });
 
 test('the week strip draws a different shape per status and labels every day', () => {
   const strip = read('src/app/components/coach/WeekStrip.tsx');
-  assert.match(strip, /status === 'done' \? <circle[^>]*fill="var\(--g-actual\)"/);
+  assert.match(strip, /status === 'done' && !check \? <circle[^>]*fill="var\(--g-actual\)"/);
+  // The computer roster (doneCheck): a done day is a green ✓.
+  assert.match(strip, /status === 'done' && check \? <path[^>]*stroke="var\(--g-good\)"/);
   assert.doesNotMatch(strip, /status === 'partial'/);
   assert.match(strip, /status === 'missed' \? <path d="M3\.5 3\.5l7 7M10\.5 3\.5l-7 7"/);
   assert.match(strip, /status === 'planned' \? <circle[^>]*stroke="var\(--g-planned\)"/);

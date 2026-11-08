@@ -77,6 +77,7 @@ export const TYPE_GROUPS: Readonly<Record<OfferedWorkoutType, ReadonlyArray<Type
     mixed,
   ],
   runwalk: [
+    { id: 'ladder', label: tk('Beginners ladder') },
     { id: 'ratio', label: tk('Run/walk ratio') },
     { id: 'pyramid', label: tk('Ladder and pyramid') },
     { id: 'distance', label: tk('By distance') },
@@ -418,7 +419,9 @@ function groupOf(type: OfferedWorkoutType, main: ReadonlyArray<WorkoutStep>, nam
 export function classifyWorkout(type: OfferedWorkoutType, steps: ReadonlyArray<WorkoutStep>, code = '', named = false): WorkoutClass {
   const main = mainSteps(steps);
   const mainMeters = nominalWorkoutMeters(main);
-  const group = groupOf(type, main, named || isNamedSession(code), mainMeters);
+  // The beginners ladder opens with a brisk walk: its own group, whatever the shape inside.
+  const ladder = type === 'runwalk' && steps[0]?.stepType === 'warmup' && steps[0]?.plannedNotes === 'walk';
+  const group = ladder ? 'ladder' : groupOf(type, main, named || isNamedSession(code), mainMeters);
   const block = mainRepeat(main);
   const uniform = uniformRep(block);
   const rep = uniform ? lengthToken(uniform.run) : '';

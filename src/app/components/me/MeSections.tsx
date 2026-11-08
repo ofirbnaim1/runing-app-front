@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Check, ChevronRight, FileText, HeartPulse, KeyRound, Languages, LogOut, Shield, ShieldCheck, Trophy, UserRoundCog } from 'lucide-react';
+import { Check, ChevronRight, FileText, HeartPulse, KeyRound, Languages, LogOut, Shield, ShieldCheck, Trophy } from 'lucide-react';
 import { Link } from 'react-router';
 import { BottomSheet, CardFooter, CardHeader, CardHeaderAction, CollapsibleCard, GlassAvatar, GlassCard, ToneBadge } from '../glass';
 import { useI18n } from '../../i18n/I18nProvider.tsx';
@@ -296,8 +296,25 @@ export function MeAccountCard({
  * Accounts signed in on this device (e.g. an athlete account and a coach account): one tap switches,
  * no password while that account's sign-in lasts. "Sign out" removes only the current account.
  */
-export function MeAccountsCard({ currentEmail, onSwitch, onAdd }: { currentEmail?: string; onSwitch: (email: string) => boolean; onAdd: (email?: string) => void }) {
+export function MeAccountsCard({ currentEmail, onSwitch, onAdd, pinned = false }: { currentEmail?: string; onSwitch: (email: string) => boolean; onAdd: (email?: string) => void; pinned?: boolean }) {
   const [accounts] = useState(() => listSavedAccounts());
+  // Coach: always open, no fold — a coach switches between the athlete and coach accounts all the time.
+  if (pinned) {
+    return (
+      <GlassCard as="section" id="me-accounts" aria-labelledby="me-accounts-title" className="flex min-w-0 flex-col gap-3" data-testid="me-accounts-card">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 id="me-accounts-title" className="g-h3 m-0">{t('Accounts on this device')}</h2>
+          <p className="g-small g-muted m-0">{t('Switch between your accounts without a password. Sign out removes an account from this device.')}</p>
+        </div>
+        <SavedAccountsList
+          accounts={accounts}
+          currentEmail={currentEmail}
+          onPick={(account) => { if (!onSwitch(account.email)) onAdd(account.email); }}
+          onAdd={() => onAdd()}
+        />
+      </GlassCard>
+    );
+  }
   return (
     <CollapsibleCard
       cardId="me-accounts"
@@ -321,35 +338,17 @@ export function MeAccountsCard({ currentEmail, onSwitch, onAdd }: { currentEmail
  */
 export function MeCoachSettings({
   rowClass,
-  showAccounts,
-  currentEmail,
-  onSwitch,
-  onAdd,
   showOwner,
   onSignOut,
 }: {
   rowClass: string;
-  showAccounts: boolean;
-  currentEmail?: string;
-  onSwitch: (email: string) => boolean;
-  onAdd: (email?: string) => void;
   showOwner: boolean;
   onSignOut: () => void;
 }) {
-  const [accountsOpen, setAccountsOpen] = useState(false);
-  const [accounts] = useState(() => listSavedAccounts());
   return (
     <>
       <GlassCard as="section" padding="sm" aria-label={t('Settings')} className="g-list flex min-w-0 flex-col" data-testid="me-coach-settings">
         <MeLanguageRow rowClass={rowClass} />
-        {showAccounts ? (
-          <button type="button" onClick={() => setAccountsOpen(true)} className={`${rowClass} cursor-pointer border-0 bg-transparent p-0 text-g-text hover:text-g-accent`} data-testid="me-accounts-row">
-            <UserRoundCog className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
-            <span className="min-w-0 flex-1">{t('Accounts on this device')}</span>
-            {accounts.length > 0 ? <span className="g-small g-sub g-num shrink-0">{accounts.length}</span> : null}
-            <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
-          </button>
-        ) : null}
         <Link to="/change-password" className={`${rowClass} text-g-text hover:text-g-accent`}>
           <KeyRound className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
           <span className="min-w-0 flex-1">{t('Change password')}</span>
@@ -383,22 +382,6 @@ export function MeCoachSettings({
           <span className="min-w-0 flex-1">{t('Sign out')}</span>
         </button>
       </GlassCard>
-      {showAccounts ? (
-        <BottomSheet
-          open={accountsOpen}
-          onOpenChange={setAccountsOpen}
-          title={t('Accounts on this device')}
-          description={t('Switch between your accounts without a password. Sign out removes an account from this device.')}
-          data-testid="me-accounts-sheet"
-        >
-          <SavedAccountsList
-            accounts={accounts}
-            currentEmail={currentEmail}
-            onPick={(account) => { setAccountsOpen(false); if (!onSwitch(account.email)) onAdd(account.email); }}
-            onAdd={() => { setAccountsOpen(false); onAdd(); }}
-          />
-        </BottomSheet>
-      ) : null}
     </>
   );
 }
