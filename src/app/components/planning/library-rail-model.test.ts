@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { buildRail, filedPlace, narrowRail, orderGroupRows, repChoices, searchRail } from './library-rail-model.ts';
+import { workoutLevel } from '../coach-board/week-proposal.ts';
+import { buildRail, countLevels, filedPlace, narrowRail, orderGroupRows, repChoices, searchRail } from './library-rail-model.ts';
 import { catalogCell } from './workout-catalog.ts';
 import { formsOfType } from './workout-catalog-forms.ts';
 
@@ -80,4 +81,28 @@ test('the rail counts every workout a type shows: saved and the catalog shapes n
   assert.ok(intervals.totalCount > 1);
   const browser = readFileSync(new URL('./LibraryRailBrowser.tsx', import.meta.url), 'utf8');
   assert.match(browser, /g-rl-type-count g-num">\{one\.totalCount\}/);
+});
+
+test('a level chip counts only the rows the group or rep chip shows, so tapping it never lists nothing (owner 2026-11-08)', () => {
+  // Library › פארטלק › "קבוע מהיר/צף" showed "מתקדמים 5" over an empty list: the 5 were in other groups.
+  const levelOf = (row: { cls: { type: string }; kind: string }) =>
+    workoutLevel(row.cls.type, (row as { cell?: { steps: unknown } }).cell?.steps as never, {});
+  let checked = 0;
+  for (const railType of buildRail([] as never)) {
+    const picks = railType.type === 'intervals'
+      ? repChoices(railType).map((one) => ({ rep: one.rep }))
+      : railType.groups.map((group) => ({ group: group.id }));
+    for (const pick of [{}, ...picks]) {
+      const shown = narrowRail(railType.groups, pick);
+      const rows = shown.flatMap((group) => [...group.saved, ...group.bases]);
+      for (const [level, count] of countLevels(shown, levelOf)) {
+        assert.ok(count > 0);
+        assert.equal(rows.filter((row) => levelOf(row) === level).length, count, `${railType.type} ${JSON.stringify(pick)} ${level}`);
+        checked += 1;
+      }
+    }
+  }
+  assert.ok(checked > 20);
+  const browser = readFileSync(new URL('./LibraryRailBrowser.tsx', import.meta.url), 'utf8');
+  assert.match(browser, /countLevels\(narrowed,/);
 });

@@ -213,13 +213,10 @@ export function Me() {
     </div>
   ) : (
     <div className="flex min-w-0 flex-col gap-[var(--g-space-section)]">
+      {showAccounts ? <MeAccountsCard pinned currentEmail={authContext?.user?.email} onSwitch={switchAccount} onAdd={addAccount} /> : null}
       <PushNotificationsCard audience="coach" layout="row" />
       <MeCoachSettings
         rowClass={coachRowClass}
-        showAccounts={showAccounts}
-        currentEmail={authContext?.user?.email}
-        onSwitch={switchAccount}
-        onAdd={addAccount}
         showOwner={isGlobalOwner(authContext)}
         onSignOut={() => void handleSignOut()}
       />
