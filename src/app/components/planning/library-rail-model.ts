@@ -67,6 +67,12 @@ export function compareByReps(a: OrderClass & { mainKm: number }, b: OrderClass 
 /** A recovery in seconds for ordering: a jog distance (`d200`) at about 6:00/km, a time (`t90`, `w60`, `s60`) as it is. */
 const LEVEL_RANK = { beginner: 0, intermediate: 1, advanced: 2 } as const;
 
+/** A beginners-ladder form's place: by step, then regular, pyramid, long (`lad-4`, `lad-p4`, `lad-l8`); the after-ladder blocks last. */
+const ladderRank = (id: string) => {
+  const match = /^lad-([pl]?)(\d+)$/.exec(id);
+  return match ? Number(match[2]) * 10 + ['', 'p', 'l'].indexOf(match[1]) : 1000;
+};
+
 export type RowLevel = keyof typeof LEVEL_RANK | null | undefined;
 
 /**
@@ -136,7 +142,9 @@ export function buildRail<T extends RailTemplate>(
       id: group.id,
       label: t(group.label),
       saved: rows.filter((row) => row.cls.group === group.id),
-      bases: bases.filter((base) => base.form.group === group.id && !codes.has(base.cell.code)).sort((a, b) => compareByReps(a.cls, b.cls)),
+      // The beginners ladder goes step by step (regular, pyramid, long); every other group goes by repetitions.
+      bases: bases.filter((base) => base.form.group === group.id && !codes.has(base.cell.code))
+        .sort(group.id === 'ladder' ? (a, b) => ladderRank(a.form.id) - ladderRank(b.form.id) : (a, b) => compareByReps(a.cls, b.cls)),
     }));
     // A group the tree does not know goes under "Combined".
     const known = new Set(groups.map((group) => group.id));
