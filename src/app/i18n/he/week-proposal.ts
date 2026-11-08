@@ -97,6 +97,7 @@ export const weekProposalHe: Dictionary = {
   'Same step: at the cap for this type ({minutes}m of work)': 'אותה מדרגה: בתקרה לסוג הזה ({minutes}m עבודה)',
   "A C race this week: it takes one quality session's place": 'מירוץ C השבוע: הוא במקום אימון איכות אחד',
   'No long run this week: the race is the key session': 'ללא ארוכה השבוע: המירוץ הוא האימון המרכזי',
+  "No long run this week: the race takes its place, as the season plan says": 'ללא ארוכה השבוע: המירוץ במקומה, לפי תכנית העונה',
   'No long run this week: a race is too close': 'ללא ארוכה השבוע: המירוץ קרוב מדי',
   'Goal {time}': 'יעד {time}',
   'Forecast {time}': 'חיזוי {time}',

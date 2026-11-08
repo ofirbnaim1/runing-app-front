@@ -23,8 +23,15 @@ test('week proposal screen: approve, reject and restore go through the board aut
   assert.match(screen, /api\.autofill\.rejectWeeks\(\[row\.athleteId\]\)/);
   assert.match(screen, /api\.autofill\.restoreRejections\(row\.athleteId\)/);
   // Easy runs carry no pace target; the athlete preview hides the proposal wording.
-  assert.match(screen, /run\.kind === 'easy' \? <span className="g-caption g-muted">\{t\('No pace target'\)\}/);
+  const rows = read('../components/coach-board/ProposalWeekView.tsx');
+  assert.match(rows, /run\.kind === 'easy' \? <span className="g-caption g-muted">\{t\('No pace target'\)\}/);
   assert.match(screen, /function PreviewSheet/);
+  // The screen and the season week editor draw a week with the same rows, strip and numbers.
+  const season = read('../components/coach/season/SeasonWeekPreview.tsx');
+  for (const part of ['<ProposalDayRows', '<ProposalStrip', '<ProposalStats']) {
+    assert.ok(screen.includes(part), part);
+    assert.ok(season.includes(part), part);
+  }
 });
 
 test('athletes tab: the roster shows the week proposal row', () => {
