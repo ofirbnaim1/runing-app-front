@@ -25,7 +25,7 @@ import { dayFill, gridColumns, stepDay, swipeStep, typeColor, boardWeekKmText } 
 import { RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
 import { dayIndex } from './week-autofill.ts';
-import { FitOneLine } from '../brand/FitOneLine';
+import { breakAtJoints, FitOneLine } from '../brand/FitOneLine';
 
 // Board spec option B, the phone: the whole week as a grid. The focused day is one wide column of full cells
 // (type, main block, km, main pace, status); the other six days are slim stripes in the workout type's colour.
@@ -432,8 +432,8 @@ function MobileCell({ chip, pace, onOpen }: { chip: BoardChip<AssignedWorkout>; 
         {chip.isKey ? <Star className="h-3 w-3 shrink-0 fill-current text-partial" aria-hidden="true" /> : null}
         <GarminChipMark assignment={assignment} />
       </span>
-      <FitOneLine dir="ltr" className="g-num w-full text-start t-small font-semibold leading-tight text-g-text" data-testid="mboard-code">
-        {summary.block || chip.name}
+      <FitOneLine dir="ltr" minPx={10} className="g-num w-full text-start t-small font-semibold leading-tight text-g-text" data-testid="mboard-code">
+        {breakAtJoints(summary.block || chip.name)}
       </FitOneLine>
       <span className="g-num flex w-full min-w-0 items-center gap-1.5 t-caption">
         {summary.meters != null ? <span className="shrink-0 text-g-text-2">{formatPlannedDistance(summary.meters / 1000)}</span> : null}

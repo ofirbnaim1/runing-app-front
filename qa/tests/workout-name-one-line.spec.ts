@@ -52,7 +52,7 @@ async function longNames(page: Page, addToday = false) {
 }
 
 /** One line: not taller than ~1.5 lines, not wider than its box, whole text, no ellipsis. */
-async function expectOneLine(locator: Locator, needle = 'PROG·16K[8]:1K@T') {
+async function expectOneLine(locator: Locator, needle = 'PROG·16K[8]:1K@T', boardCell = false) {
   await expect(locator.first()).toBeVisible();
   const count = await locator.count();
   expect(count).toBeGreaterThan(0);
@@ -68,7 +68,13 @@ async function expectOneLine(locator: Locator, needle = 'PROG·16K[8]:1K@T') {
     });
     expect(facts.text, 'full name').toContain(needle);
     expect(facts.text).not.toContain('…');
-    expect(facts.height, `height ${facts.height} vs line ${facts.line}`).toBeLessThanOrEqual(facts.line * 1.5);
+    if (boardCell) {
+      // Owner, 2026-11-08: a narrow board cell shrinks down to 10px, and only then takes a second line.
+      expect(facts.font, 'readable font').toBeGreaterThanOrEqual(9.5);
+      if (facts.height > facts.line * 1.5) expect(facts.font, 'wraps only at the floor').toBeLessThanOrEqual(10);
+    } else {
+      expect(facts.height, `height ${facts.height} vs line ${facts.line}`).toBeLessThanOrEqual(facts.line * 1.5);
+    }
     expect(facts.scroll, 'scrollWidth').toBeLessThanOrEqual(facts.client + 1);
     expect(facts.overflow).not.toBe('ellipsis');
   }
@@ -110,7 +116,7 @@ test.describe('coach', () => {
     const surface = width < 700 ? '[data-testid="mboard-code"]' : '[data-testid="board-chip-code"]';
     await page.waitForLoadState('networkidle');
     const codes = page.locator(surface).filter({ hasText: '3×(' });
-    await expectOneLine(codes, '3×(');
+    await expectOneLine(codes, '3×(', true);
     await shot(codes.first(), width < 700 ? 'board-phone-cell' : 'board-desktop-chip', page);
     await page.screenshot({ path: path.join(SHOTS, `oneline-board-page-${width}.png`) });
 
