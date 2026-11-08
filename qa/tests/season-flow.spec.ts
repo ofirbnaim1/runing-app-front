@@ -1,0 +1,143 @@
+import fs from 'node:fs';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { athlete, authFile } from './qa-env';
+
+// 2026-11-08: the season plan end to end, against the real QA server (every other season robot answers for the
+// server). A target race is added for the athlete, the coach builds the season in the sheet, saves it, edits one
+// week, approves it, the card shows the approved season, and the season is deleted. The race and the plan are
+// removed at the end, so the other robots see the athlete as they did.
+// The phone and the computer run at the same time, so each works on its own athlete.
+test.use({ storageState: authFile('coach') });
+
+const API_URL = process.env.QA_API_URL ?? 'http://localhost:5080';
+const RACE_TITLE = 'מרתון בדיקה עונה';
+
+function token() {
+  const state = JSON.parse(fs.readFileSync(authFile('coach'), 'utf-8')) as { origins: { localStorage: { name: string; value: string }[] }[] };
+  return state.origins.flatMap((o) => o.localStorage).find((item) => item.name === 'runcompare_access_token')!.value;
+}
+
+async function api<T = unknown>(method: string, url: string, body?: unknown) {
+  const response = await fetch(`${API_URL}${url}`, {
+    method,
+    headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`${method} ${url}: ${response.status} ${text.slice(0, 200)}`);
+  return (text ? JSON.parse(text) : null) as T;
+}
+
+type Event = { eventId?: string; id?: string; title?: string; type?: string };
+type Week = { number: number; plannedKm: number | null; sources: Record<string, string> };
+type Saved = { status: string; raceName: string; weeks: Week[] };
+// `plan` is the saved plan; `draft` is the server's ready draft when no plan is saved.
+type Context = { plan: Saved | null; draft: Saved | null };
+
+/** A Saturday about four months away: a season of 16 to 18 weeks. */
+function raceDay() {
+  const day = new Date();
+  day.setUTCDate(day.getUTCDate() + 120);
+  day.setUTCDate(day.getUTCDate() + ((6 - day.getUTCDay() + 7) % 7));
+  return day.toISOString().slice(0, 10);
+}
+
+function forAthlete(athleteId: string) {
+  const season = `/api/coach/athletes/${athleteId}/season-plan`;
+  const removeTestRaces = async () => {
+    const result = await api<Event[] | { items?: Event[] }>('GET', `/api/coach/calendar-events?athleteId=${athleteId}`);
+    const events = Array.isArray(result) ? result : result?.items ?? [];
+    for (const event of events.filter((item) => item.type === 'race' && item.title === RACE_TITLE))
+      await api('DELETE', `/api/coach/calendar-events/${encodeURIComponent(event.eventId ?? event.id ?? '')}`);
+  };
+  return {
+    season,
+    read: () => api<Context>('GET', season),
+    addRace: () => api('POST', '/api/coach/calendar-events', {
+      athleteId, type: 'race', title: RACE_TITLE, date: raceDay(), distanceKm: 42.2, goalTime: '03:30:00', racePriority: 'A', status: 'confirmed',
+    }),
+    cleanUp: async () => {
+      await api('DELETE', season).catch(() => undefined);
+      await removeTestRaces();
+    },
+  };
+}
+
+/** Week N of the review: a button on the phone, a table row on the computer. */
+const weekRow = (page: Page, n: number): Locator => page.locator(`[data-testid="season-week-${n}"], tbody tr[data-phase]:nth-child(${n})`);
+
+test('a season is built, saved, edited, approved and deleted against the server', async ({ page }) => {
+  test.setTimeout(150_000);
+  const who = athlete(test.info().project.name === 'phone' ? 'maya' : 'noa');
+  const server = forAthlete(who.athleteId);
+  const view = `/planning/athlete-view?athleteId=${encodeURIComponent(who.athleteId)}&tab=board`;
+  await server.cleanUp();
+  await server.addRace();
+
+  try {
+    // The card offers to build: a target race exists and no plan does.
+    await page.goto(view);
+    await page.getByTestId('season-build').click();
+    const sheet = page.getByTestId('season-plan-sheet');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByText(RACE_TITLE).first()).toBeVisible();
+
+    // The QA athletes have no weekly target and under three weeks of runs: the coach types the peak and the
+    // starting point, and the first step stops saying what is missing.
+    await expect(page.getByTestId('season-missing')).toBeVisible();
+    await sheet.getByLabel('נפח שיא').fill('70');
+    await sheet.getByLabel('נפח שבועי').fill('36');
+    await sheet.getByLabel('הארוכה הכי גדולה').fill('18');
+    await expect(page.getByTestId('season-missing')).toBeHidden();
+
+    // Structure, then the session table the server fills, then the review of the computed weeks.
+    await expect(page.getByTestId('season-next')).toBeEnabled();
+    await page.getByTestId('season-next').click();
+    await expect(page.getByTestId('season-block-build')).toBeVisible();
+    await page.getByTestId('season-next').click();
+    await expect(weekRow(page, 1)).toBeVisible();
+    const shownWeeks = await sheet.locator('.g-season-week, tbody tr[data-phase]').count();
+    expect(shownWeeks).toBeGreaterThanOrEqual(12);
+
+    const saved = await server.read();
+    expect(saved.plan?.status).toBe('draft');
+    expect(saved.plan?.raceName).toBe(RACE_TITLE);
+    expect(saved.plan?.weeks.length).toBe(shownWeeks);
+    expect(saved.plan?.weeks.every((week) => typeof week.plannedKm === 'number' && week.plannedKm > 0)).toBe(true);
+
+    // The coach's own number for one week stays theirs.
+    await weekRow(page, 2).click();
+    await expect(page.getByTestId('season-week-editor')).toBeVisible();
+    await page.getByTestId('season-week-km').locator('input').fill('55');
+    await page.getByTestId('season-week-save').click();
+    await expect(page.getByTestId('season-week-editor')).toBeHidden();
+    await expect(weekRow(page, 2)).toContainText('55');
+    const edited = await server.read();
+    expect(edited.plan?.weeks[1].plannedKm).toBe(55);
+    expect(edited.plan?.weeks[1].sources.plannedKm).toBe('coach');
+    await page.screenshot({ path: `test-results/season-flow-review-${test.info().project.name}.png` });
+
+    // Approved: the card shows the season, and so it does after a reload.
+    await page.getByTestId('season-approve').click();
+    await expect(sheet).toBeHidden();
+    const card = page.getByTestId('season-plan-card');
+    await expect(card).toContainText(RACE_TITLE);
+    await expect(card).not.toContainText('המשך עריכה');
+    await page.reload();
+    await expect(card).toContainText(RACE_TITLE);
+    await expect(card).toContainText(/שבוע \d+ מתוך \d+|מתחילה ב/);
+    expect((await server.read()).plan?.status).toBe('approved');
+    await page.screenshot({ path: `test-results/season-flow-card-${test.info().project.name}.png` });
+
+    // Deleted from the review step: the card offers to build again.
+    await card.getByRole('button').first().click();
+    await expect(sheet).toBeVisible();
+    await page.getByTestId('season-delete').click();
+    await page.getByTestId('season-delete-confirm').click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByTestId('season-build')).toBeVisible();
+    expect((await server.read()).plan?.status ?? 'none').not.toBe('approved');
+  } finally {
+    await server.cleanUp();
+  }
+});
