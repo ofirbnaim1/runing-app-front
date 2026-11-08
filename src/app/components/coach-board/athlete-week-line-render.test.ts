@@ -24,13 +24,18 @@ test('athlete week line: scheduled, suggested, the km over the target, and quali
       warnings: [], unbalanced: false, removableIds: [], racePlans: [], raceKm: 0, extension: null,
     };
     const html = renderToStaticMarkup(createElement(AthleteWeekSummary, { context, result, active: true, busy: false, onApprove: () => {} }));
-    const text = html.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"');
-    assert.match(text, /0\/45 ק"מ/);
-    assert.match(text, /משובץ 34\.2/);
-    assert.match(text, /מוצעים 15/);
-    assert.match(text, /4\.2 מעל היעד/);
-    assert.match(text, /0\/2 איכות/);
-    assert.match(html, /data-testid="athlete-week-over"[^>]*>/);
+    // One field per row (2026-11-08): the single line broke mid-field in the narrow name column.
+    const rowText = (testId: string) => {
+      const match = html.match(new RegExp(`data-testid="${testId}">(.*?)</dd></div>`));
+      assert.ok(match, `row ${testId} is missing`);
+      return match[1].replace(/<[^>]+>/g, '|').replace(/&quot;/g, '"').split('|').map((s) => s.trim()).filter(Boolean).join(' ');
+    };
+    assert.match(html, /<dl[^>]*data-testid="athlete-week-line"/);
+    assert.equal(rowText('athlete-week-km'), 'ק"מ 0/45');
+    assert.equal(rowText('athlete-week-scheduled'), 'משובץ 34.2');
+    assert.equal(rowText('athlete-week-suggested'), 'מוצעים 15');
+    assert.equal(rowText('athlete-week-over'), 'מעל היעד 4.2');
+    assert.equal(rowText('athlete-week-quality'), 'איכות 0/2');
 
     // Suggestions hidden: no suggested km and nothing over the target.
     const hidden = renderToStaticMarkup(createElement(AthleteWeekSummary, { context, result, active: false, busy: false, onApprove: () => {} })).replace(/<[^>]+>/g, '');
