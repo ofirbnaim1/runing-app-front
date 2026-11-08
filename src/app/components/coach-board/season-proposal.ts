@@ -1,4 +1,4 @@
-import type { WeekProposalSeason } from '../../api/planning-contracts.ts';
+import type { SeasonPlan, SeasonWeek, WeekProposalSeason } from '../../api/planning-contracts.ts';
 import { t } from '../../i18n/i18n.ts';
 import { sessionLabel } from '../../utils/seasonPlan.ts';
 import { normalizeWorkoutType } from '../planning/workout-code.ts';
@@ -24,6 +24,58 @@ const KIND_TYPES: Record<string, { type: string; pace?: string }> = {
 
 /** Kinds that are a quality session of the week but have no Library family to pick from: the coach chooses by hand. */
 const HAND_PICKED_KINDS = new Set(['test', 'other']);
+
+const KEY_DAY = 1;
+const SECOND_DAY = 3;
+
+const firstKind = (...candidates: Array<string | null | undefined>) => candidates.find((value) => value) ?? null;
+
+/**
+ * A week of a season plan as the weekly proposal reads it, draft or approved: the same mapping as the server's
+ * SeasonWeekForProposal, so the season editor can show the week the proposal will build before the plan is saved.
+ */
+export function seasonWeekForProposal(plan: SeasonPlan, week: SeasonWeek): WeekProposalSeason {
+  const block = plan.blocks.find((item) => item.phase === week.phase);
+  const keyKind = firstKind(week.keySessionTurn, block?.keySession);
+  const secondKind = firstKind(week.secondSession, week.secondSessionTurn, block?.secondSession);
+  const longKind = firstKind(week.longRun, week.longRunTurn, block?.longRun);
+  return {
+    weekNumber: week.number,
+    totalWeeks: plan.weeks.length,
+    phase: week.phase,
+    deload: week.deload,
+    recovering: Boolean(week.recovering),
+    postRace: week.postRace,
+    raceName: plan.raceName,
+    raceDate: plan.raceDate,
+    raceDistanceKm: plan.raceDistanceKm ?? null,
+    plannedKm: week.plannedKm ?? null,
+    longKm: week.longKm ?? null,
+    longRun: longKind,
+    longRunOther: longKind === 'other' ? block?.longRunOther ?? null : null,
+    marathonKmInLong: week.marathonKmInLong ?? null,
+    halfMarathonKmInLong: week.halfMarathonKmInLong ?? null,
+    keySession: keyKind,
+    keySessionOther: keyKind === 'other' ? block?.keySessionOther ?? null : null,
+    keySessionCode: week.keySessionCode ?? null,
+    keySessionKm: week.keySessionKm ?? null,
+    keySessionDay: week.keySessionDay ?? KEY_DAY,
+    marathonKmInKey: week.marathonKmInKey ?? null,
+    secondSession: secondKind,
+    secondSessionOther: secondKind === 'other' ? block?.secondSessionOther ?? null : null,
+    secondSessionKm: week.secondSessionKm ?? null,
+    secondSessionDay: week.secondSessionDay ?? SECOND_DAY,
+    note: week.note ?? null,
+    races: week.races.map((race) => ({
+      name: race.name,
+      date: race.date,
+      distanceKm: race.distanceKm ?? null,
+      priority: race.priority,
+      replacesKeySession: race.replacesKeySession,
+      replacesLong: Boolean(race.replacesLong),
+    })),
+  };
+}
 
 export type SeasonSession = {
   role: 'key' | 'second';

@@ -23,6 +23,7 @@ import { WorkoutTypeTag } from './LibraryRecipeCard';
 import { libraryItemType } from './library-search';
 import { typeColor } from './mobile-board';
 import type { AutofillSuggestion, QualityCustom } from './week-autofill.ts';
+import { FitOneLine } from '../brand/FitOneLine';
 
 // The one workout card on the board (approved sketch, 2026-10-31), the same on the phone and on desktop: a click, a
 // right-click or a tap on a workout opens it. The athlete's paces for the workout; עריכה (the one editor as a layer)
@@ -115,7 +116,7 @@ export function BoardWorkoutCard({
       <BottomSheet
         open
         onOpenChange={(open) => { if (!open) onClose(); }}
-        title={<bdi dir="ltr">{code}</bdi>}
+        title={<FitOneLine dir="ltr">{code}</FitOneLine>}
         description={`${athleteName} · ${day}`}
         size="lg"
         className="g-workout-card"
@@ -305,7 +306,7 @@ export function BoardProposalCard({
       <BottomSheet
         open
         onOpenChange={(open) => { if (!open) onClose(); }}
-        title={<bdi dir="ltr">{code}</bdi>}
+        title={<FitOneLine dir="ltr">{code}</FitOneLine>}
         description={`${athleteName} · ${day}`}
         size="lg"
         className="g-workout-card"

@@ -25,7 +25,7 @@ import { dayFill, gridColumns, stepDay, swipeStep, typeColor, boardWeekKmText } 
 import { RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
 import { dayIndex } from './week-autofill.ts';
-import { FitOneLine } from '../brand/FitOneLine';
+import { breakAtJoints, FitOneLine } from '../brand/FitOneLine';
 
 // Board spec option B, the phone: the whole week as a grid. The focused day is one wide column of full cells
 // (type, main block, km, main pace, status); the other six days are slim stripes in the workout type's colour.
@@ -96,11 +96,6 @@ type SheetState = { kind: 'athlete'; athleteId: string } | null;
 function weekDays(weekStart: string): string[] {
   const start = new Date(`${weekStart}T00:00:00Z`).getTime();
   return Array.from({ length: 7 }, (_, index) => new Date(start + index * 86_400_000).toISOString().slice(0, 10));
-}
-
-/** A code may wrap after its joints (+, @, ›, ·), never inside a number: "3×(10m+2m)@T". */
-function breakable(code: string): string {
-  return code.replace(/([+@›·])/g, '​$1');
 }
 
 function chipType(assignment: AssignedWorkout) {
@@ -437,9 +432,9 @@ function MobileCell({ chip, pace, onOpen }: { chip: BoardChip<AssignedWorkout>; 
         {chip.isKey ? <Star className="h-3 w-3 shrink-0 fill-current text-partial" aria-hidden="true" /> : null}
         <GarminChipMark assignment={assignment} />
       </span>
-      <bdi dir="ltr" className="g-num line-clamp-2 block w-full min-w-0 break-words text-start t-small font-semibold leading-tight text-g-text" data-testid="mboard-code">
-        {breakable(summary.block) || chip.name}
-      </bdi>
+      <FitOneLine dir="ltr" minPx={10} className="g-num w-full text-start t-small font-semibold leading-tight text-g-text" data-testid="mboard-code">
+        {breakAtJoints(summary.block || chip.name)}
+      </FitOneLine>
       <span className="g-num flex w-full min-w-0 items-center gap-1.5 t-caption">
         {summary.meters != null ? <span className="shrink-0 text-g-text-2">{formatPlannedDistance(summary.meters / 1000)}</span> : null}
         {summary.mainPace != null ? <span className="min-w-0 truncate text-g-muted">{formatPace(summary.mainPace)}</span> : null}

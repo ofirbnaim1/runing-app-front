@@ -18,6 +18,7 @@ import { getRunOriginLabel, type RunOrigin } from '../../utils/runningActivities
 import { getStatusTone } from '../../utils/statusTone';
 import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { EMPTY_WORKOUT_METRIC, formatWorkoutOverviewRunPace, getWorkoutOverviewRunPaceSeconds } from './workout-overview-metrics';
+import { FitOneLine } from '../brand/FitOneLine';
 
 export { EMPTY_WORKOUT_METRIC, formatWorkoutOverviewRunPace, getWorkoutOverviewRunPaceSeconds } from './workout-overview-metrics';
 
@@ -216,7 +217,7 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                 >
                   <td className="whitespace-nowrap px-2.5 py-2.5 text-g-text-2 sm:px-4 sm:py-3" dir="ltr">{formatAppDateShortYear(row.date) || EMPTY_WORKOUT_METRIC}</td>
                   <td className="min-w-44 px-2.5 py-2.5 text-sm font-medium leading-5 text-g-text sm:px-4 sm:py-3">
-                    <span className="block truncate">{row.title}</span>
+                    <FitOneLine dir="auto">{row.title}</FitOneLine>
                     {row.code ? <WorkoutCodeChip code={row.code} className="mt-1 h-5 px-2 t-caption" /> : null}
                     {row.status === 'completed' && row.origin && row.showOrigin !== false ? (
                       <span className="g-badge g-badge-neutral g-badge-plain mt-1 h-5 px-2 t-caption">

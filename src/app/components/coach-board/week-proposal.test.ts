@@ -756,6 +756,24 @@ test('a race in the season week takes the key session, a light mode shortens the
   assert.equal(proposeSeason({}, {}, 'no_quality').suggestions.filter((item) => item.kind === 'quality').length, 0);
 });
 
+test('in a season only an A race makes a race week; a B race that takes the long leaves both sessions and no long run', () => {
+  const raceOn = (priority: string) => ({
+    blockedDates: [{ date: day(6), reason: 'race', title: 'Half', racePriority: priority, distanceKm: 21.1 }],
+  }) as Partial<WeekAutofillAthleteContext>;
+  const races = (priority: string) => [{ name: 'Half', date: day(6), distanceKm: 21.1, priority, replacesKeySession: false, replacesLong: true }];
+  const b = proposeSeason({ races: races('B') }, raceOn('B'));
+  assert.equal(b.suggestions.some((item) => item.kind === 'long'), false);
+  assert.deepEqual(b.suggestions.filter((item) => item.kind === 'quality').map((item) => item.templateId), ['tmp-t8', 'int-10k-5']);
+  assert.ok(b.proposal!.notes.includes('ללא ארוכה השבוע: המירוץ במקומה, לפי תכנית העונה'));
+  const a = proposeSeason({ races: races('A') }, raceOn('A'));
+  assert.equal(a.suggestions.filter((item) => item.kind === 'quality').length, 0);
+  // The B race keeps its week: the session two days before it stays (Thursday), an A race would clear three days.
+  // A race on top of the week: the long and both sessions stay.
+  const onTop = proposeSeason({ races: [{ ...races('C')[0], date: day(3), replacesLong: false }] });
+  assert.ok(onTop.suggestions.some((item) => item.kind === 'long'));
+  assert.equal(onTop.suggestions.filter((item) => item.kind === 'quality').length, 2);
+});
+
 test('a season session the Library cannot serve leaves a note, a half part picks the HM finish, easy long stays plain', () => {
   const test1 = proposeSeason({ keySession: 'test', keySessionKm: null });
   assert.ok(test1.proposal!.notes.some((line) => line.includes('לבחור ידנית')));

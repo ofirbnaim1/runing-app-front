@@ -51,6 +51,7 @@ import { SeasonArc } from './SeasonArc';
 import { SeasonWeekDetail } from './SeasonWeekDetail';
 import { SeasonWeekEditor } from './SeasonWeekEditor';
 import { LadderWeekDetail, LadderWeekEditor } from './LadderWeekEditor';
+import { SeasonWeekPreview } from './SeasonWeekPreview';
 
 export type SeasonStep = 0 | 1 | 2;
 
@@ -515,7 +516,12 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
       {viewing && viewingProgress ? (
         ladder ? <LadderWeekDetail week={viewing} progress={viewingProgress} /> : <SeasonWeekDetail plan={plan} week={viewing} progress={viewingProgress} />
       ) : editing ? (
-        ladder ? <LadderWeekEditor plan={plan} week={editing} onChange={setEditing} /> : <SeasonWeekEditor plan={plan} week={editing} onChange={setEditing} />
+        ladder ? <LadderWeekEditor plan={plan} week={editing} onChange={setEditing} /> : (
+          <div className="g-season-split">
+            <SeasonWeekEditor plan={plan} week={editing} onChange={setEditing} />
+            <div className="g-season-preview min-w-0"><SeasonWeekPreview plan={plan} week={editing} /></div>
+          </div>
+        )
       ) : (
         <div className="flex min-w-0 flex-col gap-4">
           <Stepper step={step} />
