@@ -9,8 +9,12 @@ import {
   shortCourseNote,
   confidenceTone,
   filterByDistance,
+  defaultLadderRung,
+  equivalentSeconds,
   forecastImpacts,
+  forecastLadder,
   formatPercent,
+  shortDate,
   nudgeGoal,
   parseForecastKm,
   raceDistanceLabel,
@@ -83,6 +87,54 @@ test('readiness and missed weeks are split out of the forecast', () => {
   assert.equal(impacts[0].seconds, 96);
   assert.equal(impacts[1].seconds, 25);
   assert.equal(readinessPercent(forecast({ ratio: 0.837 })), 84);
+});
+
+test('the impacts come from the model time, not the calibrated forecast (2026-11-08 bug)', () => {
+  const model = Math.round(2400 * 1.04 * 1.01);
+  const calibrated = { ...forecast({ ratio: 0.5, missedWeeks: 2, forecastSeconds: model + 60 }), uncalibratedSeconds: model };
+  const impacts = forecastImpacts(calibrated);
+  assert.equal(impacts[0].seconds, 96);
+  assert.equal(impacts[1].seconds, 25);
+});
+
+test('the ladder runs from the sources to the forecast and its steps add up', () => {
+  assert.equal(forecastLadder(forecast()), null, 'no server steps: the old table');
+  const base: RaceForecast = {
+    ...forecast({ ratio: 0.8, missedWeeks: 1 }),
+    forecastSeconds: 2520,
+    uncalibratedSeconds: 2490,
+    signals: [
+      { key: 'all', label: '', vdot: 48, timeSeconds: 2570, weight: 0.2, coverage: 1, count: 12 },
+      { key: 'key', label: '', vdot: 50, timeSeconds: 2480, weight: 0.5, coverage: 1, count: 3 },
+      { key: 'pr', label: '', vdot: 0, timeSeconds: 0, weight: 0, coverage: 0, count: 0 },
+    ] as RaceForecast['signals'],
+    calibration: { seconds: 30 } as RaceForecast['calibration'],
+    ladder: { blendSeconds: 2440, shiftSeconds: 0, floorSeconds: 0, floorApplied: false, readinessSeconds: 39, continuitySeconds: 11 },
+  };
+  const rungs = forecastLadder(base);
+  assert.ok(rungs);
+  assert.deepEqual(rungs.map((rung) => rung.key), ['key', 'all', 'blend', 'readiness', 'gaps', 'calibration', 'forecast'],
+    'empty source, zero shift and an unused floor are left out');
+  const blend = rungs.find((rung) => rung.key === 'blend')!.seconds;
+  const steps = rungs.filter((rung) => rung.kind === 'step').reduce((sum, rung) => sum + rung.seconds, 0);
+  assert.equal(blend + steps, base.forecastSeconds);
+  assert.equal(defaultLadderRung(rungs), 'key');
+
+  const shifted = forecastLadder({ ...base, ladder: { ...base.ladder!, shiftSeconds: 12, floorApplied: true, floorSeconds: -12 } })!;
+  assert.deepEqual(shifted.slice(2, 5).map((rung) => rung.key), ['blend', 'shift', 'floor']);
+});
+
+test('equivalentSeconds follows the Daniels table', () => {
+  // Daniels: VDOT 50 runs 10K in 41:21 and 5K in 19:57.
+  assert.ok(Math.abs(equivalentSeconds(50, 10) - 2481) <= 3);
+  assert.ok(Math.abs(equivalentSeconds(50, 5) - 1197) <= 3);
+  assert.ok(equivalentSeconds(55, 10) < equivalentSeconds(50, 10));
+});
+
+test('shortDate is day.month', () => {
+  assert.equal(shortDate('2026-11-04'), '4.11');
+  assert.equal(shortDate('2026-01-15T07:00:00Z'), '15.1');
+  assert.equal(shortDate(null), '—');
 });
 
 test('formatting helpers', () => {

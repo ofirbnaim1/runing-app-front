@@ -58,11 +58,11 @@ export const raceForecastHe: Dictionary = {
   Readiness: 'מוכנות',
   '{percent}% of what the distance needs': '{percent}% מהנדרש למרחק',
   Continuity: 'רציפות',
-  '{count} missed weeks': '{count} שבועות חסרים',
+  '{count} missed weeks': { one: 'שבוע חסר אחד', other: '{count} שבועות חסרים' },
   'No missed weeks': 'בלי שבועות חסרים',
-  '{count} records and race efforts': '{count} שיאים ומאמצי תחרות',
-  '{count} fast blocks of 8m and more': '{count} קטעים מהירים של 8m ומעלה',
-  '{count} steady runs with heart rate': '{count} ריצות יציבות עם דופק',
+  '{count} records and race efforts': { one: 'שיא או מאמץ תחרות אחד', other: '{count} שיאים ומאמצי תחרות' },
+  '{count} fast blocks of 8m and more': { one: 'קטע מהיר אחד של 8m ומעלה', other: '{count} קטעים מהירים של 8m ומעלה' },
+  '{count} steady runs with heart rate': { one: 'ריצה יציבה אחת עם דופק', other: '{count} ריצות יציבות עם דופק' },
   'Readiness for {distance}': 'מוכנות ל{distance}',
   'Average {weekly} km a week (needs {needWeekly}) · longest run {longest} km (needs {needLong}).':
     'ממוצע {weekly} ק"מ בשבוע (נדרש {needWeekly}) · הריצה הארוכה {longest} ק"מ (נדרש {needLong}).',
@@ -157,7 +157,7 @@ export const raceForecastHe: Dictionary = {
     'מסלול קצר: השעון מדד {km} ק"מ ב-{time}, ולכן התוצאה מושווית לפי הזמן המקביל ל-{distance} באותו VDOT.',
   '{pace}/km': '{pace} לק"מ',
   'Calibration': 'כיול אישי',
-  '{count} past races · {percent}': '{count} מירוצים קודמים · {percent}',
+  '{count} past races · {percent}': { one: 'מירוץ קודם אחד · {percent}', other: '{count} מירוצים קודמים · {percent}' },
   'No past race results yet': 'אין עדיין תוצאת מירוץ',
   'Not calibrated yet: no race result for this athlete.': 'טרם כויל: אין עדיין תוצאת מירוץ לספורטאי.',
   'Calibrated by {race} ({date}): forecast {forecast}, result {actual} · {words}': 'מכויל לפי {race} ({date}): חיזוי {forecast}, תוצאה {actual} · {words}',
@@ -175,9 +175,53 @@ export const raceForecastHe: Dictionary = {
   'forecasts slower': 'איטיים',
   'forecasts faster': 'מהירים',
   'Main parts': 'חלקים מרכזיים',
-  '{count} sessions · 6 weeks': '{count} אימונים · 6 שבועות',
+  '{count} sessions · 6 weeks': { one: 'אימון אחד · 6 שבועות', other: '{count} אימונים · 6 שבועות' },
+  'Earlier races': 'מירוצים קודמים',
+  'Pace table': 'טבלת קצבים',
   'Dots: main parts of key sessions': 'נקודות: חלקים מרכזיים באימוני מפתח',
   'Based on 12 weeks · {runs} steady runs · {sessions} sessions with main parts · readiness {percent}%': 'מבוסס על 12 שבועות · {runs} ריצות יציבות · {sessions} אימונים עם חלקים מרכזיים · מוכנות {percent}%',
   'Reference result': 'תוצאת ייחוס',
   'Free race calculator: a goal time and a split plan in blocks of 5 km, for anyone.': 'מחשבון חופשי לכל אחד/ת: זמן מטרה ותכנון ספליטים לפי בחירה.',
+  // Breakdown ladder: from the sources to the forecast (2026-11-08)
+  'Weighted average': 'ממוצע משוקלל',
+  'Sources disagree': 'פער בין המקורות',
+  'Recent race effort': 'מאמץ תחרות אחרון',
+  'VDOT {vdot}': 'VDOT {vdot}',
+  'The forecast leans to the careful side': 'החיזוי נוטה לצד הזהיר',
+  'Not slower than a recent race effort': 'לא איטי ממאמץ תחרות אחרון',
+  'Race effort': 'מאמץ תחרות',
+  'Weight {percent}': 'משקל {percent}',
+  'Personal records and efforts at race intensity (heart rate 92% and up) of the last 6 months. A newer effort, closer to the distance, weighs more.':
+    'שיאים אישיים ומאמצים בעצימות תחרות (דופק 92% ומעלה) מ-6 החודשים האחרונים. מאמץ חדש יותר וקרוב יותר למרחק שוקל יותר.',
+  'actual {actual} / planned {planned}': 'בפועל {actual} / מתוכנן {planned}',
+  'The main parts of the key sessions of the last 6 weeks: the actual pace against the planned pace.':
+    'החלקים המרכזיים באימוני המפתח מ-6 השבועות האחרונים: הקצב בפועל מול הקצב המתוכנן.',
+  '{count} of 3 sessions · {level}': '{count} מתוך 3 אימונים · {level}',
+  'Heart rate {hr}': 'דופק {hr}',
+  'Fast blocks of 8 minutes and more from the last 6 weeks, by pace and heart rate.':
+    'קטעים מהירים של 8 דקות ומעלה מ-6 השבועות האחרונים, לפי קצב ודופק.',
+  'Runs of 20 minutes and more at 72–90% of the max heart rate, turned into fitness by the heart rate. The middle value counts.':
+    'ריצות של 20 דקות ומעלה ב-72–90% מהדופק המרבי, שמתורגמות לכושר לפי הדופק. הערך האמצעי הוא שנספר.',
+  'VDOT {vdot} · weight {percent}': 'VDOT {vdot} · משקל {percent}',
+  'The weighted average of the fitness (VDOT) of the sources. A source with little data weighs less.':
+    'הממוצע המשוקלל של הכושר (VDOT) מכל המקורות. מקור עם מעט נתונים שוקל פחות.',
+  'The sources disagree (VDOT spread {spread}), so the forecast leans to the careful side: VDOT −{shift}.':
+    'המקורות לא מסכימים (פער VDOT של {spread}), ולכן החיזוי נוטה לצד הזהיר: VDOT −{shift}.',
+  'A race effort of the last 6 weeks (VDOT {vdot}): the forecast is not slower than it.':
+    'מאמץ תחרות מ-6 השבועות האחרונים (VDOT {vdot}): החיזוי לא איטי ממנו.',
+  'The average km of 8 weeks and the longest run of 10 weeks, against what the distance needs. Partial readiness adds up to 8% to the time.':
+    'ממוצע הק"מ ב-8 שבועות והריצה הארוכה ביותר ב-10 שבועות, מול מה שהמרחק דורש. מוכנות חלקית מוסיפה עד 8% לזמן.',
+  'Average km a week · 8 weeks': 'ממוצע ק"מ בשבוע · 8 שבועות',
+  'Needs {km}': 'נדרש {km}',
+  'Longest run · 10 weeks': 'הריצה הארוכה ביותר · 10 שבועות',
+  'A week under 40% of the 8-week average counts as missed (the 5 weeks before the last one). Each missed week adds 0.5%.':
+    'שבוע מתחת ל-40% מממוצע 8 השבועות נחשב שבוע חסר (5 השבועות שלפני האחרון). כל שבוע חסר מוסיף 0.5%.',
+  "The athlete's race results of the last 12 months: the gap counts up to 4%, a newer race weighs more.":
+    'תוצאות המירוצים של הספורטאי/ת מ-12 החודשים האחרונים: הפער נספר עד 4%, ומירוץ חדש יותר שוקל יותר.',
+  'The model time plus the personal calibration. The range follows the gap between the sources and the amount of data.':
+    'זמן המודל ועוד הכיול האישי. הטווח נקבע לפי הפער בין המקורות וכמות הנתונים.',
+  'Model time': 'זמן המודל',
+  Equivalent: 'שווה ערך',
+  Full: 'מלא',
+  'No effect': 'ללא השפעה',
 };

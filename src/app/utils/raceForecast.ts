@@ -163,12 +163,90 @@ export type ImpactRow = { key: 'readiness' | 'gaps'; seconds: number };
 export function forecastImpacts(forecast: RaceForecast): ImpactRow[] {
   const readinessFactor = 1 + 0.08 * (1 - Math.max(0, Math.min(1, forecast.readiness.ratio)));
   const gapsFactor = 1 + 0.005 * forecast.readiness.missedWeeks;
-  const base = forecast.forecastSeconds / (readinessFactor * gapsFactor);
+  // The model time, before the personal calibration moved it (2026-11-08 bug: the calibrated time skewed both rows).
+  const model = forecast.uncalibratedSeconds ?? forecast.forecastSeconds;
+  const base = model / (readinessFactor * gapsFactor);
   const afterReadiness = base * readinessFactor;
   return [
     { key: 'readiness', seconds: Math.round(afterReadiness - base) },
-    { key: 'gaps', seconds: Math.round(forecast.forecastSeconds - afterReadiness) },
+    { key: 'gaps', seconds: Math.round(model - afterReadiness) },
   ];
+}
+
+// Daniels & Gilbert, as the backend RaceForecastCalculator: the race time a VDOT predicts at a distance.
+function oxygenCost(metersPerMinute: number) {
+  return -4.6 + 0.182258 * metersPerMinute + 0.000104 * metersPerMinute * metersPerMinute;
+}
+function sustainableFraction(minutes: number) {
+  return 0.8 + 0.1894393 * Math.exp(-0.012778 * minutes) + 0.2989558 * Math.exp(-0.1932605 * minutes);
+}
+function vdotOf(km: number, seconds: number) {
+  const minutes = seconds / 60;
+  return oxygenCost((km * 1000) / minutes) / sustainableFraction(minutes);
+}
+
+/** The time a VDOT predicts at a distance, in whole seconds (the "שווה ערך" column of the evidence). */
+export function equivalentSeconds(vdot: number, km: number): number {
+  let lo = 60;
+  let hi = 40_000;
+  for (let i = 0; i < 60; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (vdotOf(km, mid) > vdot) lo = mid;
+    else hi = mid;
+  }
+  return Math.round((lo + hi) / 2);
+}
+
+export type LadderRungKey = RaceForecastSignalKey | 'blend' | 'shift' | 'floor' | 'readiness' | 'gaps' | 'calibration' | 'forecast';
+
+/**
+ * One rung of the "from the sources to the forecast" ladder. A source carries its own time and weight; a step
+ * carries the seconds it adds (signed); a total carries the running time.
+ */
+export type LadderRung =
+  | { key: RaceForecastSignalKey; kind: 'source'; seconds: number; weight: number; count: number; coverage: number }
+  | { key: 'shift' | 'floor' | 'readiness' | 'gaps' | 'calibration'; kind: 'step'; seconds: number }
+  | { key: 'blend' | 'forecast'; kind: 'total'; seconds: number };
+
+/**
+ * The ladder rungs, top to bottom: the sources, their weighted blend, every step the model takes and the forecast.
+ * The shift and the floor show only when they act. Null on forecasts from before model 3 (no server steps):
+ * the breakdown then falls back to the table.
+ */
+export function forecastLadder(forecast: RaceForecast): LadderRung[] | null {
+  const steps = forecast.ladder;
+  if (!steps) return null;
+  const order: RaceForecastSignalKey[] = ['pr', 'key', 'all'];
+  const sources = [...forecast.signals]
+    .filter((signal) => signal.count > 0)
+    .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))
+    .map((signal): LadderRung => ({
+      key: signal.key, kind: 'source', seconds: signal.timeSeconds, weight: signal.weight, count: signal.count, coverage: signal.coverage,
+    }));
+  const rungs: LadderRung[] = [...sources, { key: 'blend', kind: 'total', seconds: steps.blendSeconds }];
+  if (steps.shiftSeconds !== 0) rungs.push({ key: 'shift', kind: 'step', seconds: steps.shiftSeconds });
+  if (steps.floorApplied) rungs.push({ key: 'floor', kind: 'step', seconds: steps.floorSeconds });
+  rungs.push(
+    { key: 'readiness', kind: 'step', seconds: steps.readinessSeconds },
+    { key: 'gaps', kind: 'step', seconds: steps.continuitySeconds },
+    { key: 'calibration', kind: 'step', seconds: forecast.calibration?.seconds ?? 0 },
+    { key: 'forecast', kind: 'total', seconds: forecast.forecastSeconds },
+  );
+  return rungs;
+}
+
+/** The rung a desktop dialog opens on: the heaviest source (the council's default: key sessions). */
+export function defaultLadderRung(rungs: readonly LadderRung[]): LadderRungKey {
+  const sources = rungs.filter((rung) => rung.kind === 'source');
+  if (sources.length === 0) return 'blend';
+  return sources.reduce((best, rung) => ((rung as { weight: number }).weight > (best as { weight: number }).weight ? rung : best)).key;
+}
+
+/** "4.11" of an ISO date. */
+export function shortDate(date: string | null | undefined): string {
+  if (!date) return '—';
+  const [, month, day] = date.slice(0, 10).split('-');
+  return month && day ? `${Number(day)}.${Number(month)}` : date;
 }
 
 /** "+0:40" / "0:00": a signed duration for the breakdown's impact column. */

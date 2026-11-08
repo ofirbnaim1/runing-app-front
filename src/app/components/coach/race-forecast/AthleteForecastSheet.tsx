@@ -4,8 +4,9 @@ import { getAthleteRaceForecast, type AthleteRaceForecast } from '../../../api/r
 import { toApiError } from '../../../api/client';
 import { t } from '../../../i18n/i18n.ts';
 import { BottomSheet, GlassLoadingState } from '../../glass';
+import { useIsDesktopDialog } from '../../ui/bottom-sheet';
 import { formatDuration } from '../../coach-board/race-plan.ts';
-import { FORECAST_DISTANCES, parseForecastKm, raceDistanceLabel, racePace, readinessPercent } from '../../../utils/raceForecast.ts';
+import { FORECAST_DISTANCES, parseForecastKm, raceDistanceLabel, racePace, readinessPercent, type LadderRungKey } from '../../../utils/raceForecast.ts';
 import { approveRaceGoal } from '../../../api/race-forecasts';
 import { CalibrationLine, ConfidenceBadge, ForecastBreakdown, GoalAdjuster, RangeTiles, rangeTileSeconds, type RangeTileKey, ReadinessLine, VdotChart } from './RaceForecastParts';
 
@@ -15,6 +16,11 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   /** "קביעת תחרות": opens the race form with this distance and the chosen tile's time. */
   onSetRace?: (race: { distanceKm: number; goalSeconds: number }) => void;
+  /** A run behind a breakdown row; the host opens it and keeps this distance and rung for Back. */
+  onOpenRun?: (run: { activityId: string; title?: string; rung: LadderRungKey; distanceKm: number }) => void;
+  /** Back from a run: the distance and the breakdown rung the coach left. */
+  initialDistanceKm?: number | null;
+  initialRung?: LadderRungKey | null;
 };
 
 type State =
@@ -26,10 +32,12 @@ type State =
  * "חיזוי": a what-if race forecast for any distance, without a race. Nothing is saved and the athlete sees
  * nothing; the same breakdown as a race forecast.
  */
-export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace }: Props) {
-  const [distanceKm, setDistanceKm] = useState(10);
-  const [other, setOther] = useState(false);
-  const [otherText, setOtherText] = useState('');
+export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace, onOpenRun, initialDistanceKm, initialRung }: Props) {
+  const startKm = initialDistanceKm && initialDistanceKm > 0 ? initialDistanceKm : 10;
+  const startOther = !FORECAST_DISTANCES.includes(startKm);
+  const [distanceKm, setDistanceKm] = useState(startKm);
+  const [other, setOther] = useState(startOther);
+  const [otherText, setOtherText] = useState(startOther ? String(startKm) : '');
   const [state, setState] = useState<State>({ status: 'loading' });
   const [tile, setTile] = useState<RangeTileKey>('goal');
   const [customGoal, setCustomGoal] = useState(false);
@@ -37,12 +45,19 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
   const [goalError, setGoalError] = useState<string | null>(null);
   const customRef = useRef<HTMLElement>(null);
   const athleteId = athlete?.athleteId;
+  // Computer: a wide dialog that never scrolls (summary · ladder · evidence); the phone keeps one scrolling sheet.
+  const wide = useIsDesktopDialog();
 
   useEffect(() => {
-    setDistanceKm(10);
-    setOther(false);
-    setOtherText('');
+    setDistanceKm(startKm);
+    setOther(startOther);
+    setOtherText(startOther ? String(startKm) : '');
+    // Only a new athlete resets the distance; the start values are read once per athlete.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [athleteId]);
+  const openRun = onOpenRun && state.status === 'ready'
+    ? (run: { activityId: string; title?: string; rung: LadderRungKey }) => onOpenRun({ ...run, distanceKm })
+    : undefined;
 
   useEffect(() => {
     if (!athleteId) return;
@@ -91,26 +106,27 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
     <BottomSheet
       open={athlete != null}
       onOpenChange={onOpenChange}
-      size="xl"
+      size={wide ? 'wide' : 'xl'}
       title={athlete ? t('Forecast · {name}', { name: athlete.name }) : ''}
       data-testid="athlete-forecast"
       footer={forecast && state.status === 'ready' ? (
         upcomingRace ? (customGoal ? undefined : (
-          <div className="flex w-full min-w-0 flex-col gap-2">
+          // Computer: one row (note, other time, approve) so the dialog keeps its height for the panels.
+          <div className={wide ? 'g-rf-wide-footer' : 'flex w-full min-w-0 flex-col gap-2'}>
             <button
               type="button"
-              className="g-btn g-btn-accent w-full justify-center"
+              className={wide ? 'g-btn g-btn-accent justify-center' : 'g-btn g-btn-accent w-full justify-center'}
               disabled={saving}
               onClick={() => saveGoal(rangeTileSeconds(forecast, tile))}
             >
               <Target className="h-4 w-4" aria-hidden="true" />
               {t('Set {time} as the goal for {race}', { time: formatDuration(rangeTileSeconds(forecast, tile)), race: upcomingRace.title })}
             </button>
-            <button type="button" className="g-btn g-btn-sm self-center" disabled={saving} onClick={() => setCustomGoal(true)}>
+            <button type="button" className={wide ? 'g-btn' : 'g-btn g-btn-sm self-center'} disabled={saving} onClick={() => setCustomGoal(true)}>
               {t('Other time')}
             </button>
             {goalError ? <p className="g-small text-partial m-0 text-center" role="alert">{goalError}</p> : null}
-            <span className="g-small g-muted text-center">
+            <span className={wide ? 'g-small g-muted g-rf-wide-footer-note' : 'g-small g-muted text-center'}>
               {upcomingRace.approvedGoalSeconds
                 ? t('Approved goal today {time} · the athlete sees the new goal and the race pace table', { time: formatDuration(upcomingRace.approvedGoalSeconds) })
                 : t('The athlete sees the new goal and the race pace table')}
@@ -128,7 +144,8 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
         ) : undefined
       ) : undefined}
     >
-      <div className="flex min-w-0 flex-col gap-5">
+      <div className={wide ? 'g-rf-wide' : 'flex min-w-0 flex-col gap-5'}>
+        <div className={wide ? 'g-rf-wide-summary' : 'contents'}>
         <div className="flex min-w-0 flex-col gap-2">
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('Distance')}>
             {FORECAST_DISTANCES.map((km) => (
@@ -190,17 +207,22 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
 
             <CalibrationLine forecast={forecast} />
             <RangeTiles forecast={forecast} selected={tile} onSelect={setTile} />
-            <ReadinessLine forecast={forecast} />
+            {/* Computer: readiness is a rung of the ladder beside it, so the summary column stays one screen. */}
+            {wide ? null : <ReadinessLine forecast={forecast} />}
 
-            <section className="flex min-w-0 flex-col gap-2">
-              <h3 className="g-label m-0">{t('VDOT over 12 weeks')}</h3>
-              <VdotChart forecast={forecast} />
-            </section>
+            {wide && customGoal && upcomingRace ? null : (
+              <section className="flex min-w-0 flex-col gap-2">
+                <h3 className="g-label m-0">{t('VDOT over 12 weeks')}</h3>
+                <VdotChart forecast={forecast} />
+              </section>
+            )}
 
-            <section className="flex min-w-0 flex-col gap-2">
-              <h3 className="g-label m-0">{t('Breakdown')}</h3>
-              <ForecastBreakdown forecast={forecast} />
-            </section>
+            {wide ? null : (
+              <section className="flex min-w-0 flex-col gap-2">
+                <h3 className="g-label m-0">{t('Breakdown')}</h3>
+                <ForecastBreakdown forecast={forecast} onOpenRun={openRun} initialRung={initialRung} />
+              </section>
+            )}
 
             {customGoal && upcomingRace ? (
               <section ref={customRef} className="flex min-w-0 flex-col gap-2" data-testid="forecast-custom-goal">
@@ -217,6 +239,13 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
             ) : null}
           </>
         )}
+        </div>
+        {wide && forecast ? (
+          <section className="g-rf-wide-ladder" aria-labelledby="forecast-breakdown-title">
+            <h3 id="forecast-breakdown-title" className="g-label m-0">{t('Breakdown')}</h3>
+            <ForecastBreakdown forecast={forecast} split onOpenRun={openRun} initialRung={initialRung} />
+          </section>
+        ) : null}
       </div>
     </BottomSheet>
   );
