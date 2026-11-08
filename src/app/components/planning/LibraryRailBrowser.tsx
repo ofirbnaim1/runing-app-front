@@ -10,6 +10,7 @@ import { blocksToSteps, defaultBlocks, isBlockWorkout, stepsToBlocks } from './w
 import type { OfferedWorkoutType } from './workout-code';
 import { estimateWorkoutForAthlete, type AthletePaceContext } from '../coach-board/athlete-estimate';
 import { levelLabel, workoutLevel, type ProposalLevel } from '../coach-board/week-proposal';
+import { FitOneLine } from '../brand/FitOneLine';
 
 // The library as a type rail (approved sketch, 2026-10-27), the one way to choose a workout: the Library screen and
 // step 1 of the assign flow (2026-10-31). Desktop: rail · grouped list in columns, the rail folds away. Phone: a side
@@ -203,7 +204,7 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
     return (
       <li key={row.key} className={saved ? 'g-rl-li' : undefined}>
         <button type="button" className="g-rl-row" aria-current={active || undefined} onClick={pickRow} data-testid="lr-row">
-          <span className="g-rl-row-code" dir="ltr">{row.kind === 'saved' ? row.code : row.cell.code}</span>
+          <FitOneLine className="g-rl-row-code" dir="ltr">{row.kind === 'saved' ? row.code : row.cell.code}</FitOneLine>
           {row.kind === 'base' ? (
             <span className="g-rl-row-sub">
               {row.kind === 'base' ? <span>{t('Build from {title}', { title: row.title })}</span> : null}
@@ -288,7 +289,7 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
           <ul className="g-rl-rows">
             {railType.old.map((template) => (
               <li key={template.templateId} className="g-rl-old">
-                <span className="g-rl-row-code" dir="ltr">{template.code || template.name}</span>
+                <FitOneLine className="g-rl-row-code" dir="ltr">{template.code || template.name}</FitOneLine>
                 {onEdit ? <button type="button" className="g-btn g-btn-sm" onClick={() => onEdit(template)}>{t('Rebuild')}</button> : null}
               </li>
             ))}
