@@ -3,6 +3,7 @@ import { approveRaceGoal, getRaceForecastDetail, type RaceForecastItem } from '.
 import { toApiError } from '../../../api/client';
 import { t } from '../../../i18n/i18n.ts';
 import { BottomSheet, GlassLoadingState } from '../../glass';
+import { useIsDesktopDialog } from '../../ui/bottom-sheet';
 import { formatDuration } from '../../coach-board/race-plan.ts';
 import { daysUntilText, raceDayText, raceDistanceLabel, racePace, readinessPercent } from '../../../utils/raceForecast.ts';
 import {
@@ -34,6 +35,7 @@ export function RaceForecastDetailSheet({ clubId, item, onOpenChange, onApproved
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [tile, setTile] = useState<RangeTileKey>('goal');
+  const desktop = useIsDesktopDialog();
 
   useEffect(() => {
     setRace(item);
@@ -110,7 +112,7 @@ export function RaceForecastDetailSheet({ clubId, item, onOpenChange, onApproved
 
           <section className="flex min-w-0 flex-col gap-2">
             <h3 className="g-label m-0">{t('Breakdown')}</h3>
-            <ForecastBreakdown forecast={forecast} />
+            <ForecastBreakdown forecast={forecast} split={desktop} />
           </section>
 
           {past == null ? <GlassLoadingState label={t('Loading earlier races...')} /> : <PastRacesTable races={past} onAll={onAll} />}

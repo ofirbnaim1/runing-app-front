@@ -24,6 +24,7 @@ import {
   signedDuration,
 } from '../../../utils/raceForecast.ts';
 import { formatDurationUnits } from '../../../utils/formatters.ts';
+import { ForecastLadder } from './ForecastLadder';
 
 // Shared parts of the coach race-time forecast: badge, range, breakdown, VDOT chart, past races, splits,
 // the goal adjuster and the "how the forecast is computed" explanation.
@@ -77,8 +78,16 @@ export function RangeTiles({ forecast, selected = 'goal', onSelect }: { forecast
   );
 }
 
-/** Coach-only breakdown: each signal's time and weight, then what readiness and missed weeks added. */
-export function ForecastBreakdown({ forecast }: { forecast: RaceForecast }) {
+/**
+ * Coach-only breakdown: the ladder from the sources to the forecast (model 3 on); a forecast stored before it
+ * keeps the old table (each signal's time and weight, then what readiness and missed weeks added).
+ */
+export function ForecastBreakdown({ forecast, split = false }: { forecast: RaceForecast; split?: boolean }) {
+  if (forecast.ladder) return <ForecastLadder forecast={forecast} split={split} />;
+  return <ForecastBreakdownTable forecast={forecast} />;
+}
+
+function ForecastBreakdownTable({ forecast }: { forecast: RaceForecast }) {
   const impacts = forecastImpacts(forecast);
   const readiness = readinessPercent(forecast);
   return (

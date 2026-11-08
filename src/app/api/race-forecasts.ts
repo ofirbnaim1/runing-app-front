@@ -49,6 +49,29 @@ export interface RaceForecastBlock {
   vdot: number;
 }
 
+/** blend + shift + floor + readiness + continuity = the model time (before calibration.seconds). */
+export interface RaceForecastLadder {
+  blendSeconds: number;
+  /** ≥ 0: the sources disagree, so the forecast leans to the careful side. */
+  shiftSeconds: number;
+  /** ≤ 0: a recent race-like effort the forecast may not be slower than. */
+  floorSeconds: number;
+  floorApplied: boolean;
+  /** ≥ 0: weekly km / long run under what the distance needs. */
+  readinessSeconds: number;
+  /** ≥ 0: missed weeks. */
+  continuitySeconds: number;
+}
+
+export interface RaceForecastSteadyRun {
+  date: string;
+  activityId: string;
+  km: number;
+  seconds: number;
+  avgHr: number;
+  vdot: number;
+}
+
 /** One planned run step of a key session: all its reps, without the rests. */
 export interface RaceForecastMainPart {
   /** Daniels anchor of the step: threshold, interval, 5k, 10k, half, marathon. */
@@ -93,6 +116,10 @@ export interface RaceForecast {
   blocks: RaceForecastBlock[];
   /** Key sessions behind the "key" signal; when present they replace the heart-rate blocks. */
   mainParts?: RaceForecastMainSession[] | null;
+  /** The steady runs behind the "all" signal, newest first (model 3 on). */
+  steadyList?: RaceForecastSteadyRun[] | null;
+  /** Whole-second steps from the signal blend to the model time; they sum to uncalibratedSeconds (model 3 on). */
+  ladder?: RaceForecastLadder | null;
   /** The model time before the personal calibration (null on forecasts from before it). */
   uncalibratedSeconds?: number | null;
   /** Personal calibration from the athlete's own race results; null until the first result. */

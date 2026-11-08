@@ -16,13 +16,16 @@ import { t } from "../../i18n/i18n.ts";
  */
 export const BOTTOM_SHEET_DESKTOP_QUERY = "(min-width: 768px) and (pointer: fine)";
 
-export type BottomSheetSize = "sm" | "md" | "lg" | "xl";
+export type BottomSheetSize = "sm" | "md" | "lg" | "xl" | "wide";
 
 const DESKTOP_WIDTH: Record<BottomSheetSize, string> = {
   sm: "max-w-sm",
   md: "max-w-md",
   lg: "max-w-lg",
   xl: "max-w-3xl",
+  // A fixed-height column dialog for side-by-side panels that must not scroll (the coach forecast, 2026-11-08):
+  // the body gets a definite height, so each panel scrolls inside itself when its list is long.
+  wide: "max-w-6xl h-[min(calc(100dvh-2rem),46rem)] max-h-[calc(100dvh-2rem)]",
 };
 
 function subscribe(onChange: () => void) {
