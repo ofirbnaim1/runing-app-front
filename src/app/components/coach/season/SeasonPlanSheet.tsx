@@ -38,6 +38,7 @@ import {
   weekDates,
   weekSessions,
   weekTags,
+  blocksForDistance,
 } from '../../../utils/seasonPlan.ts';
 import { BottomSheet, ChoiceChips, GroupedInputRow, GroupedRow, GroupedSection, KeyValueRow, MultiChoiceChips, SheetFooterStatus } from '../../glass';
 import { useIsDesktopDialog } from '../../ui/bottom-sheet';
@@ -291,6 +292,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
   const [saved, setSaved] = useState(Boolean(context.plan));
   // Null until the coach picks "Other": then the typed text, kept as typed.
   const [distanceText, setDistanceText] = useState<string | null>(null);
+  const kmBeforeTyping = useRef<number | null>(null);
   const [peakKm, setPeakKm] = useState(kmText(initial?.peakWeeklyKm));
   const [peakLong, setPeakLong] = useState(kmText(initial?.peakLongKm));
   const [startWeekly, setStartWeekly] = useState(kmText(initial?.startingWeeklyKm));
@@ -421,8 +423,8 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
     ...RACE_DISTANCES.map((km) => ({ value: String(km), label: `${shownKm(km)} ${t('km')}` })),
     { value: OTHER_DISTANCE, label: t('Other') },
   ];
-  // A new distance means another session table, which the server fills for empty blocks.
-  const setRaceKm = (raceDistanceKm: number | null) => update({ raceDistanceKm, blocks: [] });
+  // The server fills the session table for empty blocks.
+  const setRaceKm = (raceDistanceKm: number | null, before: number | null) => update({ raceDistanceKm, blocks: blocksForDistance(form.blocks, before, raceDistanceKm) });
   const missing = missingForNumbers(warnings);
   const approved = plan.status === 'approved';
   const warningCount = warnings.length;
@@ -539,7 +541,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
                             return;
                           }
                           setDistanceText(null);
-                          setRaceKm(Number(value));
+                          setRaceKm(Number(value), raceKm);
                         }}
                       />
                     </GroupedRow>
@@ -550,7 +552,9 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
                       value={distanceText ?? String(raceKm ?? '')}
                       inputMode="decimal"
                       unit={t('km')}
-                      onChange={(value) => { setDistanceText(value); setRaceKm(parseKm(value)); }}
+                      onChange={(value) => { setDistanceText(value); update({ raceDistanceKm: parseKm(value) }); }}
+                      onFocus={() => { kmBeforeTyping.current = raceKm; }}
+                      onBlur={() => setRaceKm(raceKm, kmBeforeTyping.current)}
                     />
                   ) : null}
                   <div className="g-glist-item">

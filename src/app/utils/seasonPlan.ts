@@ -257,6 +257,12 @@ export function toSaveRequest(plan: SeasonPlan): SaveSeasonPlanRequest {
   };
 }
 
+/** A new distance means another session table, but a distance that did not change, or the first one set over the coach's own choices, keeps them. */
+export function blocksForDistance<T extends { keySession?: string | null }>(blocks: T[], before: number | null, km: number | null): T[] {
+  if (km === before) return blocks;
+  return before == null && blocks.some((block) => block.keySession) ? blocks : [];
+}
+
 const COACH_NUMBERS = ['plannedKm', 'longKm', 'marathonKmInLong', 'halfMarathonKmInLong'] as const;
 
 /** What keeps the weeks empty: the coach needs it on the first step, before any review. */
