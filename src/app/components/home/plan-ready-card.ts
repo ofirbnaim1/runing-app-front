@@ -1,7 +1,7 @@
 import { getLocale, ltr, t } from '../../i18n/i18n.ts';
 
 // "The plan for the week is ready": the same words on the athlete's Home card and in the coach's preview.
-// The card's text itself is composed on the server from the athlete's own week; here are only the heading
+// The card's text is the coach's own (for everyone, or edited for this athlete); here are only the heading
 // (the coach's name) and the title (the week).
 
 /** "מאופיר" when the coach's name is known, else "מהמאמן/ת". */

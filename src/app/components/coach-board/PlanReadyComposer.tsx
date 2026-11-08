@@ -10,9 +10,9 @@ import { describeBoardDay, formatWeekRange } from '../planning/assignment-board'
 import { planReadyHeading, planReadyTitle } from '../home/plan-ready-card.ts';
 
 // "The plan is ready": once the week is scheduled, one message per athlete — a push and/or a card on their
-// Home. The server composes each athlete's text from their own week (km, key sessions, long run, on the watch);
-// the coach sees every athlete's text as they will get it, may add one line for everyone, and may rewrite any
-// athlete's text. Athletes without workouts this week start unchecked; a second send in the same week asks first.
+// Home. The text is the coach's own: the message written for everyone, which the coach may rewrite for any one
+// athlete. Nothing is composed for them. The roster shows each athlete's week (runs, km, quality) to check before
+// sending. Athletes without workouts this week start unchecked; a second send in the same week asks first.
 
 export type PlanReadyComposerProps = {
   open: boolean;
@@ -42,8 +42,6 @@ const STATUS_COPY: Record<RosterStatus, string> = {
   empty: 'No workouts this week',
 };
 
-const NOTE_DEBOUNCE_MS = 350;
-
 export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: PlanReadyComposerProps) {
   const range = formatWeekRange(weekStart);
   const [status, setStatus] = useState<PlanReadyStatus | null>(null);
@@ -51,7 +49,7 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: Pla
   const [lines, setLines] = useState<PlanReadyAthletePreview[]>([]);
   const [loading, setLoading] = useState(false);
   const [note, setNote] = useState('');
-  // The coach's own rewrite per athlete; it survives a note change (the note goes only into composed texts).
+  // The coach's own rewrite per athlete; it survives a change of the message for everyone.
   const [edits, setEdits] = useState<Map<string, string>>(new Map());
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState('');
@@ -62,10 +60,10 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: Pla
   const [error, setError] = useState('');
   const requestSeq = useRef(0);
 
-  const loadPreview = (nextNote: string, first: boolean) => {
+  const loadPreview = (first: boolean) => {
     const seq = ++requestSeq.current;
     setLoading(true);
-    getPlanReadyPreview(weekStart, nextNote)
+    getPlanReadyPreview(weekStart, '')
       .then((preview) => {
         if (seq !== requestSeq.current) return;
         setCoachName(preview.coachName);
@@ -89,7 +87,7 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: Pla
     setError('');
     setStatus(null);
     setLines([]);
-    loadPreview('', true);
+    loadPreview(true);
     getPlanReadyStatus(weekStart)
       .then((next) => setStatus(next))
       .catch(() => { /* Unknown: treated as not sent yet. */ });
@@ -97,21 +95,12 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: Pla
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, weekStart]);
 
-  // The note for everyone goes into every composed text: the server composes again, a moment after typing stops.
-  const noteTouched = useRef(false);
-  useEffect(() => {
-    if (!open || !noteTouched.current) return undefined;
-    const timer = window.setTimeout(() => loadPreview(note, false), NOTE_DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [note]);
-
   const toggle = (athleteId: string) => setChecked((current) => {
     const next = new Set(current);
     if (next.has(athleteId)) next.delete(athleteId); else next.add(athleteId);
     return next;
   });
-  const textOf = (line: PlanReadyAthletePreview) => edits.get(line.athleteId) ?? line.message;
+  const textOf = (line: PlanReadyAthletePreview) => edits.get(line.athleteId) ?? note;
   const chosen = lines.filter((line) => checked.has(line.athleteId));
   const current = useMemo(() => lines.find((line) => line.athleteId === selected) ?? null, [lines, selected]);
   const canSend = chosen.length > 0 && (push || homeCard) && !sending && !loading && chosen.every((line) => textOf(line).trim().length > 0);
@@ -129,7 +118,7 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: Pla
         weekStart,
         note: note.trim(),
         athleteIds: chosen.map((line) => line.athleteId),
-        // Exactly what the coach saw for each athlete, edited or composed.
+        // Exactly what the coach saw for each athlete: the message for everyone or their own edit.
         messages: chosen.map((line) => ({ athleteId: line.athleteId, message: textOf(line).trim() })),
         push,
         homeCard,
@@ -154,15 +143,15 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: Pla
 
         <div className="g-pr-grid">
           <div className="g-pr-main">
-            <label className="g-pr-label" htmlFor="plan-ready-note">{t('A line of your own, for everyone (optional)')}</label>
+            <label className="g-pr-label" htmlFor="plan-ready-note">{t('The message for everyone')}</label>
             <textarea
               id="plan-ready-note"
               className="g-pr-message"
-              rows={2}
+              rows={3}
               value={note}
               maxLength={500}
-              placeholder={t('Example: start the week easy; we talk on Tuesday.')}
-              onChange={(event) => { noteTouched.current = true; setNote(event.target.value); }}
+              placeholder={t('Example: the workouts are on your watch, time to look at the weekly plan. Have a great week!')}
+              onChange={(event) => setNote(event.target.value)}
               data-testid="plan-ready-note"
             />
 
@@ -171,7 +160,7 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: Pla
               <span className="g-muted">{t('{checked} of {total} checked', { checked: chosen.length, total: lines.length })}</span>
             </div>
             {loading && lines.length === 0 ? (
-              <p className="g-small g-muted m-0 flex items-center gap-2"><Loader2 size={14} className="animate-spin" />{t("Composing each athlete's text from their week...")}</p>
+              <p className="g-small g-muted m-0 flex items-center gap-2"><Loader2 size={14} className="animate-spin" />{t('Loading the athletes...')}</p>
             ) : null}
             <ul className="g-pr-roster" data-testid="plan-ready-roster">
               {lines.map((line) => {
@@ -234,7 +223,7 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: Pla
                     className="g-link g-small self-start"
                     onClick={() => setEdits((all) => { const next = new Map(all); next.delete(current.athleteId); return next; })}
                   >
-                    {t('Back to the text composed from the week')}
+                    {t('Back to the message for everyone')}
                   </button>
                 ) : null}
                 {push ? (
