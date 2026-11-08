@@ -13,6 +13,9 @@ import {
   resolveAthletesTab,
   toggleRosterColumn,
   formatNextWorkout,
+  describeNextWorkout,
+  describeNearestGoal,
+  rosterReasonFlags,
 } from './athletesScreen.ts';
 
 test('the tab comes from ?tab= and falls back to the roster', () => {
@@ -47,8 +50,32 @@ test('column choice parses safely, keeps canonical order and toggles', () => {
   assert.deepEqual(toggleRosterColumn(['week', 'group'], 'group', false), ['week']);
 });
 
-test('the default columns: this week, trend, next, to handle, nearest goal', () => {
+test('the default columns: this week, next, to handle, nearest goal (no trend since 2026-11-08)', () => {
   assert.deepEqual([...DEFAULT_ROSTER_COLUMNS], ['week', 'next', 'reason', 'goal']);
+  assert.deepEqual(parseRosterColumns('["week","trend","next"]'), ['week', 'next']);
+});
+
+test('the computer\'s next workout: day tag, Library type with km, the code under it', () => {
+  assert.deepEqual(
+    describeNextWorkout({ name: 'FRTK', code: 'FRTK·(8-14-18m@T+90sW)~11.2KM', date: '2026-11-10' }, '2026-11-08'),
+    { when: '10.11', isToday: false, title: 'Fartlek · 11.2 km', code: 'FRTK·(8-14-18m@T+90sW)~11.2KM' },
+  );
+  assert.deepEqual(
+    describeNextWorkout({ name: 'PROG', code: 'PROG·5K@M›3K@T', date: '2026-11-08', plannedDistanceKm: 16.6 }, '2026-11-08'),
+    { when: 'Today', isToday: true, title: 'Progression · 16.6 km', code: 'PROG·5K@M›3K@T' },
+  );
+  assert.deepEqual(
+    describeNextWorkout({ name: 'Club meet', date: '2026-11-09' }, '2026-11-08'),
+    { when: 'Tomorrow', isToday: false, title: 'Club meet', code: null },
+  );
+  assert.equal(describeNextWorkout(null, '2026-11-08'), null);
+});
+
+test('the computer\'s nearest goal: name over date and countdown; a week or less is soon', () => {
+  assert.deepEqual(describeNearestGoal({ name: 'Eilat race', date: '2026-11-14' }, '2026-11-08'), { name: 'Eilat race', date: '14.11', countdown: 'in 6 days', soon: true });
+  assert.equal(describeNearestGoal({ name: 'Tiberias', date: '2027-01-08' }, '2026-11-08')?.soon, false);
+  assert.equal(describeNearestGoal({ name: 'Today race', date: '2026-11-08' }, '2026-11-08')?.countdown, 'Today');
+  assert.equal(describeNearestGoal({ name: 'Old', date: '2026-11-01' }, '2026-11-08'), null);
 });
 
 test('the next workout reads its code (else name) and today, tomorrow or DD.MM; nothing planned is null', () => {
@@ -89,4 +116,10 @@ test('invite message carries link and email, and the password only when there is
   const without = buildInviteMessage({ link: 'https://x.test/login', email: 'a@b.c', temporaryPassword: '' });
   assert.ok(!without.includes('Pw1'));
   assert.equal(without.split('\n').length, 3);
+});
+
+test('the computer\'s "to handle" never shows a race: it lives under the nearest goal', () => {
+  assert.deepEqual(rosterReasonFlags(['race_soon', 'pain_reported']), ['pain_reported']);
+  assert.deepEqual(rosterReasonFlags(['race_soon']), []);
+  assert.deepEqual(rosterReasonFlags(null), []);
 });

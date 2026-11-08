@@ -22,7 +22,7 @@ import { AthleteForecastSheet } from '../components/coach/race-forecast/AthleteF
 import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
 import { formatDuration } from '../components/coach-board/race-plan.ts';
 import { WeekProposalRow } from '../components/coach-board/WeekProposalCard';
-import { AthletePeek, AthleteStatusNotes, AthleteStatusSheet, AthleteTilesSkeleton, AthleteTilesView, AvatarWithBadge, TileRing, type AthletesMobileView, type TileItem } from '../components/coach/AthletesMobile';
+import { AthletePeek, AthleteStatusNotes, AthleteStatusSheet, AthleteTilesSkeleton, AthleteTilesView, AvatarWithBadge, type AthletesMobileView, type TileItem } from '../components/coach/AthletesMobile';
 import { sendGarminReminder } from '../components/coach/garminReminder';
 import { buildRing, groupTiles, type RingState } from '../utils/athleteTiles.ts';
 import { PlanningGroupsPanel } from './PlanningGroups';
@@ -34,8 +34,9 @@ import { currentMonth } from '../utils/payments.ts';
 import {
   DEFAULT_ROSTER_COLUMNS,
   ROSTER_COLUMNS_STORAGE_KEY,
-  formatNearestGoal,
-  formatNextWorkout,
+  describeNearestGoal,
+  describeNextWorkout,
+  rosterReasonFlags,
   formatWeekKm,
   parseRosterColumns,
   paymentStatusByAthlete,
@@ -65,7 +66,6 @@ import {
   GlassEmptyState,
   GlassLoadingState,
   PageHeader,
-  ProgressBar,
   SegmentedControl,
   ToneBadge,
 } from '../components/glass';
@@ -301,13 +301,9 @@ function RosterWeek({ row }: { row: RosterRow }) {
   const distance = row.weekDistanceKm ?? 0;
   if (row.weekTargetKm !== null && row.weekTargetKm > 0) {
     return (
-      <ProgressBar
-        value={distance}
-        max={row.weekTargetKm}
-        tone="accent"
-        label={<span className="g-num text-g-text">{formatWeekKm(distance, row.weekTargetKm)}</span>}
-        ariaLabel={t('{distance} of {target} kilometres in the week', { distance: distance.toFixed(1), target: row.weekTargetKm.toFixed(0) })}
-      />
+      <span className="g-num whitespace-nowrap text-g-text" aria-label={t('{distance} of {target} kilometres in the week', { distance: distance.toFixed(1), target: row.weekTargetKm.toFixed(0) })}>
+        {formatWeekKm(distance, row.weekTargetKm)}
+      </span>
     );
   }
   return <span className="g-small g-num">{distance.toFixed(1)} {t('km')} <span className="g-muted">· {t('no goal')}</span></span>;
@@ -354,33 +350,45 @@ function RosterGarmin({ row }: { row: RosterRow }) {
 
 // B6: the week's days as shapes (done, partial, missed, planned, unplanned run, rest).
 function RosterWeekStrip({ row, todayIso }: { row: RosterRow; todayIso: string }) {
-  return <WeekStrip days={buildWeekStrip(row.weekDays, todayIso)} name={row.name} />;
+  return <WeekStrip days={buildWeekStrip(row.weekDays, todayIso)} name={row.name} doneCheck />;
 }
 
-// "השבוע": the phone's ring (done of the target, the tick where it should be by now) beside the amount and the 7 days.
+// "השבוע" on the computer (2026-11-08): "10 / 15 ק"מ" over the 7 days (✓ done, ✕ missed); no ring, no bar. The phone keeps its ring.
 function RosterWeekCell({ row, ring, todayIso }: { row: RosterRow; ring: RingState | undefined; todayIso: string }) {
   if (!row.hasStats || !ring) return <RosterWeek row={row} />;
   return (
-    <div className="flex min-w-0 items-center gap-2.5" data-testid="roster-week-cell">
-      <TileRing ring={ring} size={40}><span aria-hidden="true" /></TileRing>
-      <div className="flex min-w-0 flex-col gap-1">
-        <span className="g-small g-num whitespace-nowrap text-g-text" dir="auto">
-          {ring.valueText} <span className="g-sub">{ring.target !== null ? ring.targetText : `${ring.unit === 'minutes' ? t('min') : t('km')} · ${t('no goal')}`}</span>
-        </span>
-        <RosterWeekStrip row={row} todayIso={todayIso} />
-      </div>
+    <div className="flex min-w-0 flex-col gap-1.5" data-testid="roster-week-cell">
+      <span className="g-num whitespace-nowrap text-g-text" dir="auto">
+        <b className="font-semibold">{ring.valueText}</b> <span className="g-sub">{ring.target !== null ? ring.targetText : `${ring.unit === 'minutes' ? t('min') : t('km')} · ${t('no goal')}`}</span>
+      </span>
+      <RosterWeekStrip row={row} todayIso={todayIso} />
     </div>
   );
 }
 
-// "הבא": the next workout still to run, or a gray "לא מתוכנן".
+// "הבא": a day tag, the Library type with its km, the full code small under it; or a gray "לא מתוכנן".
 function RosterNext({ row, todayIso }: { row: RosterRow; todayIso: string }) {
-  const next = formatNextWorkout(row.tile.nextWorkout, todayIso);
+  const next = describeNextWorkout(row.tile.nextWorkout, todayIso);
   if (!next) return <span className="g-muted whitespace-nowrap" data-testid="roster-next">{t('Unplanned')}</span>;
   return (
-    <span className="flex min-w-0 flex-col" data-testid="roster-next">
-      <span className="g-small text-g-text whitespace-nowrap" dir="auto">{next.label}</span>
-      <span className="t-caption g-sub g-num whitespace-nowrap">{next.when}</span>
+    <span className="flex min-w-0 max-w-[22rem] items-start gap-2.5" data-testid="roster-next">
+      <span className={`g-roster-when g-num${next.isToday ? ' is-today' : ''}`}>{next.when}</span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="font-medium text-g-text" dir="auto">{next.title}</span>
+        {next.code ? <span className="g-roster-code" dir="ltr" title={next.code}>{next.code}</span> : null}
+      </span>
+    </span>
+  );
+}
+
+// "יעד קרוב": the race over its date and countdown; a week or less in the warm colour.
+function RosterGoal({ goal, todayIso }: { goal: Athlete['nearestGoal'] | undefined; todayIso: string }) {
+  const view = describeNearestGoal(goal, todayIso);
+  if (!view) return <span className="g-muted" data-testid="nearest-goal">—</span>;
+  return (
+    <span className="flex flex-col gap-0.5 whitespace-nowrap" data-testid="nearest-goal">
+      <span className="font-medium text-g-text">{view.name}</span>
+      <span className={`g-roster-countdown t-caption g-num${view.soon ? ' is-soon' : ''}`}>{view.date} · {view.countdown}</span>
     </span>
   );
 }
@@ -1237,16 +1245,16 @@ export function PlanningAthletes() {
       case 'group': return <td key={id} className="g-sub whitespace-nowrap">{row.groupName || '—'}</td>;
       case 'week': return <td key={id} className="min-w-[11rem]"><RosterWeekCell row={row} ring={rings.get(row.athleteId)} todayIso={todayIso} /></td>;
       case 'next': return <td key={id}><RosterNext row={row} todayIso={todayIso} /></td>;
-      case 'goal': return <td key={id} className="g-sub g-num whitespace-nowrap" data-testid="nearest-goal">{formatNearestGoal(athlete?.nearestGoal, todayIso) || '—'}</td>;
+      case 'goal': return <td key={id}><RosterGoal goal={athlete?.nearestGoal} todayIso={todayIso} /></td>;
       case 'garmin': return <td key={id}><RosterGarmin row={row} /></td>;
       case 'payment': return <td key={id}><PaymentDotMark status={paymentStatus.get(row.athleteId)} withLabel /></td>;
       case 'reason': {
-        // Only what needs handling: the reason chip and a break. The race and the taper live in "יעד קרוב".
+        // Only what needs handling: the reason chip and a break. The race ("מירוץ קרוב" too) and the taper live in "יעד קרוב".
         const ring = rings.get(row.athleteId);
         return (
           <td key={id}>
             <div className="flex min-w-0 flex-col items-start gap-1">
-              <ReasonChipLink flags={row.flags} athleteId={row.athleteId} backState={withBackNavigation({}, rosterBack(searchParams.toString()))} className="lg:whitespace-nowrap" />
+              <ReasonChipLink flags={rosterReasonFlags(row.flags)} athleteId={row.athleteId} backState={withBackNavigation({}, rosterBack(searchParams.toString()))} className="lg:whitespace-nowrap" />
               {ring ? <AthleteStatusNotes row={row} ring={ring} todayIso={todayIso} compact pauseOnly /> : null}
             </div>
           </td>
@@ -1607,7 +1615,7 @@ export function PlanningAthletes() {
                               </Link>
                             </td>
                             {visibleColumnIds.map((id) => renderCell(id, row, athlete))}
-                            <td><AthleteActionsMenu name={row.name} actions={rowMenuActions(row)} /></td>
+                            <td className="g-roster-actions"><AthleteActionsMenu name={row.name} actions={rowMenuActions(row)} /></td>
                           </tr>
                         );
                       })}

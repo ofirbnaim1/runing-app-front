@@ -1,8 +1,10 @@
 // Pure helpers of the coach "Athletes" screen (C3): tabs, payment dot, desktop column choice,
 // nearest-goal text, reason chip and the invite message. No React, so they run under `node --test`.
 
-import { t } from '../i18n/i18n.ts';
+import { t, tn } from '../i18n/i18n.ts';
 import { getAttentionReasonInfo, sortReasonsByUrgency } from './needsAttention.ts';
+import { threadWorkoutType } from './athlete-conversations.ts';
+import { workoutTypeLabel } from './athleteWeek.ts';
 
 // ---------------------------------------------------------------------------------------------
 // Tabs
@@ -89,6 +91,46 @@ export function formatNearestGoal(goal: { name?: string | null; date?: string | 
   return `${name} · ${match[3]}.${match[2]}`;
 }
 
+const dayIndex = (iso: string) => Math.round(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86_400_000);
+const kmText = (km: number) => String(Math.round(km * 10) / 10);
+
+export type NearestGoalView = { name: string; date: string; countdown: string; soon: boolean };
+
+/** The computer roster's "יעד קרוב": the race name over "DD.MM · בעוד N ימים"; soon = a week or less. Null when none is ahead. */
+export function describeNearestGoal(goal: { name?: string | null; date?: string | null } | null | undefined, todayIso: string): NearestGoalView | null {
+  const name = (goal?.name ?? '').trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec((goal?.date ?? '').trim());
+  if (!name || !match || !/^\d{4}-\d{2}-\d{2}$/.test(todayIso)) return null;
+  const day = `${match[1]}-${match[2]}-${match[3]}`;
+  if (day < todayIso) return null;
+  const days = dayIndex(day) - dayIndex(todayIso);
+  const countdown = days === 0 ? t('Today') : tn(days, 'in {count} day', 'in {count} days');
+  return { name, date: `${match[3]}.${match[2]}`, countdown, soon: days <= 7 };
+}
+
+export type NextWorkoutView = { when: string; isToday: boolean; title: string; code: string | null };
+
+/**
+ * The computer roster's "הבא": a day tag (today / tomorrow / DD.MM), the Library type name with the planned km
+ * ("פארטלק · 11.2 ק"מ"), and the full code under it. A code with no known type keeps the name as its title.
+ */
+export function describeNextWorkout(
+  next: { name?: string | null; code?: string | null; date?: string | null; plannedDistanceKm?: number | null } | null | undefined,
+  todayIso: string,
+): NextWorkoutView | null {
+  const base = formatNextWorkout(next, todayIso);
+  if (!base) return null;
+  const code = (next?.code ?? '').trim();
+  const name = (next?.name ?? '').trim();
+  const type = threadWorkoutType(code || name);
+  const fromCode = /~\s*(\d+(?:\.\d+)?)\s*KM\b/i.exec(code);
+  const km = next?.plannedDistanceKm && next.plannedDistanceKm > 0 ? next.plannedDistanceKm : fromCode ? Number(fromCode[1]) : null;
+  const typeName = type !== 'other' ? workoutTypeLabel(type) : '';
+  const head = typeName || name || code;
+  const title = km ? `${head} · ${t('{distance} km', { distance: kmText(km) })}` : head;
+  return { when: base.when, isToday: base.when === t('Today'), title, code: code && code !== head ? code : null };
+}
+
 /** The roster's "הבא": the workout's code (else its name) and when: today, tomorrow, else DD.MM. Null = nothing planned. */
 export function formatNextWorkout(next: { name?: string | null; code?: string | null; date?: string | null } | null | undefined, todayIso: string): { label: string; when: string } | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec((next?.date ?? '').trim());
@@ -109,6 +151,11 @@ export function pickReasonChip(flags: ReadonlyArray<string> | null | undefined):
   const sorted = sortReasonsByUrgency(flags);
   if (sorted.length === 0) return null;
   return { reason: sorted[0], label: getAttentionReasonInfo(sorted[0]).label, extra: sorted.length - 1 };
+}
+
+/** The computer roster's "לטיפול" leaves the race out: a goal is not something to handle, it shows under "יעד קרוב". */
+export function rosterReasonFlags(flags: ReadonlyArray<string> | null | undefined): string[] {
+  return (flags ?? []).filter((flag) => flag !== 'race_soon');
 }
 
 export function reasonChipText(chip: ReasonChip): string {
