@@ -3901,9 +3901,12 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
   .g-season-key::before { content: ''; width: 9px; height: 9px; border-radius: 3px; background: var(--season-phase); }
 
   .g-season-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  /* The season week editor: on a phone the proposed workouts come first, on a computer beside the editor. */
+  .g-season-preview { order: -1; }
   .g-season-blocks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
   @media (min-width: 768px) {
     .g-season-split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .g-season-preview { order: 0; }
     .g-season-blocks { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   }
 

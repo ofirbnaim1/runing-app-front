@@ -73,6 +73,8 @@ const LIGHT_FACTOR = 0.8;
 const LONG_MAX_SHARE = 0.35;
 /** No quality in the 3 days before a race (the race-week sharpener is the one exception, see SHARPENER_DAYS). */
 const RACE_CLEAR_DAYS = 3;
+/** In a season week a B or C race keeps the week: only its eve is clear of quality. */
+const SMALL_RACE_CLEAR_DAYS = 1;
 /** The race-week sharpener: this many days before the race, the first free one. */
 const SHARPENER_DAYS = [3, 4, 2];
 /** Under this average a week holds one quality session at most. */
@@ -773,7 +775,9 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   // The approved season plan's week, when it has numbers: the week is built from it, not grown from the recent load.
   const season = athlete.season && athlete.season.plannedKm != null && athlete.season.plannedKm > 0 ? athlete.season : null;
   const racePhase = proposalPhase(history);
-  const phase: ProposalPhase = season ? (racePhase === 'race' ? 'race' : seasonPhase(season)) : racePhase;
+  // In a season only an A race makes a race week: a B or C race keeps the plan's week and takes the slot the coach chose.
+  const seasonRaceWeek = racePhase === 'race' && (history?.nextRace?.priority ?? 'A').trim().toUpperCase() === 'A';
+  const phase: ProposalPhase = season ? (seasonRaceWeek ? 'race' : seasonPhase(season)) : racePhase;
   const volume = season
     ? seasonVolume(season, history, mode)
     : proposalVolume({ history, targetKm: athlete.targetKm != null && athlete.targetKm > 0 ? athlete.targetKm : null, phase, mode });
@@ -831,9 +835,11 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   const liveLong = live.some((item) => (item.workoutType ?? '').toLowerCase() === 'long');
   const hasLong = liveLong || (input.locks?.runs ?? []).some((run) => run.kind === 'long');
   // The race is the key session of its week: no long run, and none on a day too close to any race.
-  const noLong = phase === 'race';
+  const raceIsLong = Boolean(season && phase !== 'race' && (season.races ?? []).some((race) => race.replacesLong));
+  const noLong = phase === 'race' || raceIsLong;
   const longDate = liveLong || noLong ? null : pickLongDate(free, athlete);
-  if (!hasLong && noLong) notes.push(t('No long run this week: the race is the key session'));
+  if (!hasLong && raceIsLong) notes.push(t("No long run this week: the race takes its place, as the season plan says"));
+  else if (!hasLong && noLong) notes.push(t('No long run this week: the race is the key session'));
   else if (!hasLong && !longDate && !noLong && free.some((date) => [5, 6].includes(dayIndex(date)))) notes.push(t('No long run this week: a race is too close'));
   const raceDates = Array.from(raceDatesOf(athlete));
   // A season week is as light as the plan made it: the taper and the lighter weeks are already in its numbers.
@@ -848,7 +854,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   // A race this week that is not the goal (a C race) takes one quality session's place.
   const goalDate = history?.nextRace && isGoalRace(history.nextRace) ? sameDate(history.nextRace.date) : null;
   const sideRace = phase !== 'race' && raceDates.some((date) => days.has(date) && date !== goalDate);
-  if (sideRace && mode !== 'no_quality') notes.push(t('A C race this week: it takes one quality session\'s place'));
+  if (sideRace && !season && mode !== 'no_quality') notes.push(t('A C race this week: it takes one quality session\'s place'));
   // A run/walk athlete gets one run/walk session a week instead of quality.
   const runwalk = isRunwalkAthlete(history);
   const wanted = mode === 'no_quality' ? 0 : Math.max(0, (runwalk ? (phase === 'race' ? 0 : 1) : season ? (phase === 'race' ? 0 : sessions.length) : qualityCountFor(phase, volume.averageKm, maintenanceQuality(history?.lastRaceDate, input.weekStart, lighter))) - coachQuality.length - (sideRace && !runwalk && !season ? 1 : 0));
@@ -868,9 +874,15 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     // The plan's sessions on the plan's days when they are free and clear; otherwise the next clear day.
     const hardDates = new Set(live.filter((item) => !isAutofillOrigin(item)).map((item) => sameDate(item.scheduledDate)));
     const placed: string[] = [];
+    // A B or C race keeps the season's week (as the server's plan does): hard work up to two days before it.
+    const smallRaces = new Set([
+      ...(athlete.blockedDates ?? []).filter((item) => item.reason === 'race' && ['B', 'C'].includes((item.racePriority ?? '').trim().toUpperCase())).map((item) => sameDate(item.date)),
+      ...(season.races ?? []).filter((race) => ['B', 'C'].includes(race.priority.trim().toUpperCase())).map((race) => sameDate(race.date)),
+    ]);
     for (const session of sessions.slice(0, wanted)) {
       const date = seasonSessionDate({
         wanted: addDays(weekStart, session.day), free: free.filter((date) => date !== longDate), longDate, hardDates, raceDates, picked: placed,
+        clearDays: (race) => (smallRaces.has(race) ? SMALL_RACE_CLEAR_DAYS : RACE_CLEAR_DAYS),
       });
       if (!date) { notes.push(t('No clear day this week for {kind} from the season plan', { kind: session.label })); continue; }
       const pick = seasonPick(input.templates, session);
@@ -1023,12 +1035,13 @@ function seasonSessionDate(input: {
   hardDates: ReadonlySet<string>;
   raceDates: readonly string[];
   picked: readonly string[];
+  clearDays: (race: string) => number;
 }): string | null {
   const clear = (date: string) => {
     const near = [addDays(date, -1), date, addDays(date, 1)];
     if (input.longDate && near.includes(input.longDate)) return false;
     if (near.some((item) => input.hardDates.has(item) || input.picked.includes(item))) return false;
-    return !input.raceDates.some((race) => date <= race && addDays(date, RACE_CLEAR_DAYS) >= race);
+    return !input.raceDates.some((race) => date <= race && addDays(date, input.clearDays(race)) >= race);
   };
   if (input.free.includes(input.wanted) && clear(input.wanted)) return input.wanted;
   const byDistance = [...input.free]

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { SeasonPlan, SeasonWeek } from '../../../api/planning-contracts';
 import { t } from '../../../i18n/i18n.ts';
-import { blockOf, kmText, LONG_RUN_KINDS, longRunLabel, parseKm, SESSION_KINDS, sessionLabel, weekSessions } from '../../../utils/seasonPlan.ts';
+import { blockOf, kmText, RACE_SLOTS, raceSlot, raceSlotFlags, raceSlotLabel, type RaceSlot, LONG_RUN_KINDS, longRunLabel, parseKm, SESSION_KINDS, sessionLabel, weekSessions } from '../../../utils/seasonPlan.ts';
 import { ChoiceChips, GroupedInputRow, GroupedRow, GroupedSection } from '../../glass';
 
 export type SeasonWeekEditorProps = {
@@ -133,20 +133,21 @@ export function SeasonWeekEditor({ plan, week, onChange }: SeasonWeekEditorProps
         </GroupedRow>
         {race ? (
           <GroupedRow
-            label={t('Race instead of the key session')}
-            value={race.replacesKeySession ? t('Yes') : t('No')}
+            label={t('Race instead of')}
+            value={raceSlotLabel(raceSlot(race))}
             open={openRow === 'race'}
             onToggle={() => toggle('race')}
           >
             <ChoiceChips
-              ariaLabel={t('Race instead of the key session')}
-              options={[{ value: 'yes', label: t('Yes') }, { value: 'no', label: t('No') }]}
-              value={race.replacesKeySession ? 'yes' : 'no'}
+              ariaLabel={t('Race instead of')}
+              options={RACE_SLOTS.map((value) => ({ value, label: raceSlotLabel(value) }))}
+              value={raceSlot(race)}
               onChange={(value) => onChange({
                 ...week,
-                races: week.races.map((item) => ({ ...item, replacesKeySession: value === 'yes' })),
+                races: week.races.map((item) => ({ ...item, ...raceSlotFlags(value as RaceSlot) })),
               })}
             />
+            {raceSlot(race) === 'other' ? <p className="g-small g-muted">{t('The race comes on top of the week: no session moves')}</p> : null}
           </GroupedRow>
         ) : null}
         <GroupedInputRow

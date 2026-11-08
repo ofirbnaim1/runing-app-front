@@ -1389,7 +1389,7 @@ export interface WeekProposalSeason {
   secondSessionKm: number | null;
   secondSessionDay: number;
   note?: string | null;
-  races: Array<{ name: string; date: string; distanceKm: number | null; priority: string; replacesKeySession: boolean }>;
+  races: Array<{ name: string; date: string; distanceKm: number | null; priority: string; replacesKeySession: boolean; replacesLong?: boolean }>;
 }
 
 export interface WeekProposalHistory {
@@ -1505,6 +1505,8 @@ export interface SeasonWeekRace {
   priority: string;
   targetTime?: string | null;
   replacesKeySession: boolean;
+  /** The race also takes the long run's place (missing on an older server = false). Both false: on top of the week. */
+  replacesLong?: boolean;
 }
 
 export interface SeasonWeek {

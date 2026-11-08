@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { Check, Eye, Info, Lock, Minus, Plus, Undo2, X } from 'lucide-react';
+import { Check, Eye, Minus, Plus, Undo2, X } from 'lucide-react';
 import { t } from '../i18n/i18n.ts';
 import { BottomSheet, CardChevron, GlassCard, GlassEmptyState, GlassErrorState, GlassLoadingState, PageHeader, ToneBadge } from '../components/glass';
 import { useIsDesktopDialog } from '../components/ui/bottom-sheet';
@@ -13,7 +13,8 @@ import { PaceChain, RaceDayEditor } from '../components/coach-board/RaceDayParts
 import { formatDuration, formatKm, planTotals, raceCode, raceDayKm, raceName, warmupCode, warmupKm, type RaceDayPlan } from '../components/coach-board/race-plan.ts';
 import { RaceForecastDetailSheet } from '../components/coach/race-forecast/RaceForecastDetailSheet';
 import { useWeekProposals, type ProposalRow, type WeekProposalsApi } from '../components/coach-board/useWeekProposals';
-import { isAutofillOrigin, isLiveAssignment, weekDates, type AutofillSuggestion } from '../components/coach-board/week-autofill.ts';
+import { isLiveAssignment, weekDates, type AutofillSuggestion } from '../components/coach-board/week-autofill.ts';
+import { DayName, Km, ProposalDayRows, ProposalStats, ProposalStrip, suggestionTitle } from '../components/coach-board/ProposalWeekView';
 import { warningText } from '../components/coach-board/week-autofill-view.ts';
 import { PROPOSAL_MODES, PROPOSAL_MODE_LABELS, ladderFor, levelLabel, templateLevel, withWeekRace } from '../components/coach-board/week-proposal.ts';
 import { isCatalogPick } from '../components/coach-board/week-proposal-catalog.ts';
@@ -37,48 +38,6 @@ type EditTarget = { athleteId: string; date: string; suggestionId: string };
 
 const weekday = (date: string) => describeBoardDay(date)?.weekday ?? '';
 const live = (status: ProposalStatus) => status === 'review' || status === 'ready';
-
-function suggestionTitle(item: AutofillSuggestion): string {
-  if (item.kind === 'easy') return workoutTypeLabel('easy');
-  if (item.kind === 'long') return workoutTypeLabel('long');
-  return workoutTypeLabel(item.workoutType) || item.name || t('Workout');
-}
-
-/** The (i) beside a proposed run's name: the reason it was picked opens under the row only when asked. It lives
- * inside the row's button, so it is a focusable span that keeps its tap from opening the edit sheet. */
-function WhyInfo({ why }: { why: string }) {
-  const [open, setOpen] = useState(false);
-  const toggle = (event: SyntheticEvent) => {
-    event.stopPropagation();
-    event.preventDefault();
-    setOpen((value) => !value);
-  };
-  return (
-    <>
-      <span role="button" tabIndex={0} className="g-wp-why" aria-expanded={open} aria-label={t('Why this workout')}
-        onClick={toggle} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') toggle(event); }}>
-        <Info aria-hidden="true" className="h-3.5 w-3.5" />
-      </span>
-      {open ? <span className="g-wp-why-text g-caption" onClick={toggle}>{why}</span> : null}
-    </>
-  );
-}
-
-/** Seven small day cells in the type colours; the coach's own sessions solid, proposals dashed. */
-function ProposalStrip({ weekStart, cells, faint }: { weekStart: string; cells: ReadonlyArray<StripCell | null>; faint?: boolean }) {
-  const days = weekDates(weekStart);
-  return (
-    <div className="g-wp-strip" data-faint={faint || undefined} aria-hidden="true">
-      {cells.map((cell, index) => (
-        <span key={days[index]} className="g-wp-sd" data-rest={!cell || undefined} data-fixed={cell?.fixed || undefined}
-          style={cell ? { color: typeColor(cell.type), borderColor: typeColor(cell.type) } : undefined}>
-          <span className="g-wp-sd-day">{weekday(days[index])}</span>
-          {cell ? <><b dir="auto">{cell.label}</b><small className="g-num">{cell.km}</small></> : <small>—</small>}
-        </span>
-      ))}
-    </div>
-  );
-}
 
 function StatusBadges({ api, row }: { api: WeekProposalsApi; row: ProposalRow }) {
   const info = api.autofill.results.get(row.athleteId)?.proposal;
@@ -172,19 +131,6 @@ function dayItems(api: WeekProposalsApi, athleteId: string, date: string): DayIt
   return [...own, ...runs];
 }
 
-function DayName({ date }: { date: string }) {
-  return <span className="g-wp-dn">{weekday(date)}<small className="g-num">{shortDate(date)}</small></span>;
-}
-
-function Km({ km, locked }: { km: number; locked?: boolean }) {
-  return (
-    <span className="g-num g-body whitespace-nowrap font-semibold">
-      {locked ? <Lock className="me-1 inline h-3 w-3 text-g-muted" aria-label={t('Locked')} /> : null}
-      {Math.round(km * 10) / 10}<small className="g-caption g-muted"> {t('km')}</small>
-    </span>
-  );
-}
-
 /** The race of the week: the plan from the approved goal beside the forecast; a goal still to approve opens the forecast. */
 function RaceDayRow({ api, row, plan, name }: { api: WeekProposalsApi; row: ProposalRow; plan: RaceDayPlan; name: ReactNode }) {
   const { clubId } = getPlanningSession();
@@ -263,71 +209,18 @@ function RaceDayRow({ api, row, plan, name }: { api: WeekProposalsApi; row: Prop
 }
 
 function DayRows({ api, row, onEdit }: { api: WeekProposalsApi; row: ProposalRow; onEdit: (target: EditTarget) => void }) {
-  const editable = live(row.status);
-  const blocked = api.autofill.contextByAthlete.get(row.athleteId)?.blockedDates ?? [];
-  const racePlans = api.autofill.results.get(row.athleteId)?.racePlans ?? [];
+  const result = api.autofill.results.get(row.athleteId);
   return (
-    <GlassCard padding="sm" className="flex min-w-0 flex-col">
-      {weekDates(api.weekStart).map((date) => {
-        const items = dayItems(api, row.athleteId, date);
-        const racePlan = racePlans.find((plan) => plan.date === date);
-        if (items.length === 0 && !racePlan) {
-          const block = blocked.find((item) => item.date === date);
-          const text = block?.reason === 'race' ? `${t('Race')}${block.title ? ` · ${block.title}` : ''}` : block ? t('Not available') : t('Rest');
-          return (
-            <div key={date} className="g-wp-dr" data-static="">
-              <DayName date={date} /><span className="g-wp-bar" data-rest="" /><span className="g-small g-muted">{text}</span>
-            </div>
-          );
-        }
-        const rows = items.map((item, index) => {
-          const name = index === 0 && !racePlan ? <DayName date={date} /> : <span className="g-wp-dn" />;
-          if (item.kind === 'own') {
-            const type = normalizeWorkoutType(item.assignment.workoutType ?? '') || 'easy';
-            const approved = isAutofillOrigin(item.assignment);
-            return (
-              <div key={item.assignment.assignedWorkoutId} className="g-wp-dr" data-static="">
-                {name}<span className="g-wp-bar" style={{ background: typeColor(type) }} />
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <WorkoutTypeTag workoutType={type} className="g-type-tag-sm" />
-                    <span className="g-caption g-muted">{approved ? t('Approved · sent') : t('Scheduled by you')}</span>
-                  </span>
-                  {item.assignment.code ? <bdi dir="ltr" className="g-num g-small text-g-text-2 text-start">{item.assignment.code}</bdi> : null}
-                </span>
-                <Km km={(item.assignment.estimatedDistanceMeters ?? 0) / 1000} />
-              </div>
-            );
-          }
-          const run = item.suggestion;
-          const type = run.kind === 'quality' ? normalizeWorkoutType(run.workoutType ?? '') || 'other' : run.kind;
-          return (
-            <button key={run.id} type="button" className="g-wp-dr" disabled={!editable}
-              onClick={() => onEdit({ athleteId: row.athleteId, date, suggestionId: run.id })}>
-              {name}<span className="g-wp-bar" style={{ background: typeColor(type) }} />
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-start">
-                <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                  {run.kind === 'quality' || run.kind === 'long'
-                    ? <WorkoutTypeTag workoutType={type} className="g-type-tag-sm" />
-                    : <span className="g-small font-semibold text-g-text">{suggestionTitle(run)}</span>}
-                  {run.why ? <WhyInfo why={run.why} /> : null}
-                </span>
-                {run.code ? <bdi dir="ltr" className="g-num g-small text-g-text-2 text-start">{run.code}</bdi> : null}
-                {run.kind === 'easy' ? <span className="g-caption g-muted">{t('No pace target')}</span> : null}
-                {isCatalogPick(run.templateId) ? <span className="g-caption g-muted">{t('From the catalog: saved to your Library on approval')}</span> : null}
-              </span>
-              <Km km={run.km} locked={run.locked} />
-            </button>
-          );
-        });
-        return (
-          <Fragment key={date}>
-            {racePlan ? <RaceDayRow api={api} row={row} plan={racePlan} name={<DayName date={date} />} /> : null}
-            {rows}
-          </Fragment>
-        );
-      })}
-    </GlassCard>
+    <ProposalDayRows
+      weekStart={api.weekStart}
+      assignments={api.assignments.filter((item) => item.athleteId === row.athleteId)}
+      suggestions={result?.suggestions ?? []}
+      racePlans={result?.racePlans ?? []}
+      blockedDates={api.autofill.contextByAthlete.get(row.athleteId)?.blockedDates ?? []}
+      editable={live(row.status)}
+      onEdit={(date, suggestionId) => onEdit({ athleteId: row.athleteId, date, suggestionId })}
+      renderRacePlan={(plan, name) => <RaceDayRow api={api} row={row} plan={plan} name={name} />}
+    />
   );
 }
 
@@ -341,11 +234,7 @@ function AthleteDetail({ api, row, onEdit, onPreview }: { api: WeekProposalsApi;
     <div className="flex min-w-0 flex-col gap-3">
       <GlassCard padding="md" className="flex min-w-0 flex-col gap-3">
         <StatusBadges api={api} row={row} />
-        <div className="g-wp-stats">
-          <span><b className="g-num">{row.km}</b>{t('km')}</span>
-          <span><b className="g-num">{row.qualityCount}</b>{t('Quality')}</span>
-          <span><b className="g-num">{row.longKm ?? '—'}</b>{t('Long')}</span>
-        </div>
+        <ProposalStats km={row.km} quality={row.qualityCount} longKm={row.longKm} />
         <span className="g-small text-g-text-2">{deltaText(row.km, row.averageKm)}</span>
         <div className="g-wp-cmp">
           <span className="g-caption g-muted">{t('Week before')}</span>

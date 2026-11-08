@@ -8,6 +8,7 @@ import type {
   SeasonProgress,
   SeasonSessionActual,
   SeasonWeek,
+  SeasonWeekRace,
   SeasonWeekProgress,
   SeasonWeekStatus,
 } from '../api/planning-contracts';
@@ -103,7 +104,10 @@ function weekSession(week: SeasonWeek, kind: string | null | undefined, other?: 
 export function weekSessions(plan: SeasonPlan, week: SeasonWeek): { key: string; second: string; longRun: string; keyText: string; secondText: string } {
   const block = blockOf(plan, week);
   const race = week.races.find((item) => item.replacesKeySession);
-  const plainLong = longRunLabel(week.longRun || week.longRunTurn || block?.longRun, block?.longRunOther, plan.raceDistanceKm);
+  const raceLong = week.races.find((item) => item.replacesLong);
+  const plainLong = raceLong
+    ? raceLong.name
+    : longRunLabel(week.longRun || week.longRunTurn || block?.longRun, block?.longRunOther, plan.raceDistanceKm);
   const longRun = week.halfMarathonKmInLong != null
     ? t('{long}, {km} km at half marathon pace', { long: plainLong, km: shownKm(week.halfMarathonKmInLong) })
     : plainLong;
@@ -125,6 +129,24 @@ export function weekSessions(plan: SeasonPlan, week: SeasonWeek): { key: string;
     keyText: sessionText(key, week.keySessionKm, week.keySessionDay),
     secondText: sessionText(second, strides ? null : week.secondSessionKm, strides ? week.stridesDay : week.secondSessionDay),
   };
+}
+
+/** What a race of the week stands in for. "other" = neither: it comes on top of the week. */
+export const RACE_SLOTS = ['key', 'long', 'both', 'other'] as const;
+export type RaceSlot = (typeof RACE_SLOTS)[number];
+
+export function raceSlot(race: Pick<SeasonWeekRace, 'replacesKeySession' | 'replacesLong'>): RaceSlot {
+  if (race.replacesKeySession && race.replacesLong) return 'both';
+  if (race.replacesLong) return 'long';
+  return race.replacesKeySession ? 'key' : 'other';
+}
+
+export function raceSlotFlags(slot: RaceSlot): { replacesKeySession: boolean; replacesLong: boolean } {
+  return { replacesKeySession: slot === 'key' || slot === 'both', replacesLong: slot === 'long' || slot === 'both' };
+}
+
+export function raceSlotLabel(slot: RaceSlot): string {
+  return slot === 'key' ? t('The key session') : slot === 'long' ? t('The long run') : slot === 'both' ? t('Both') : t('Other');
 }
 
 /** The short words on a week: its races and what makes it unusual. */

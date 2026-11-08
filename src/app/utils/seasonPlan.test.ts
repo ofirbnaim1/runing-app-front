@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SeasonPlan, SeasonWeek, SeasonWeekProgress } from '../api/planning-contracts';
-import { applyWeekEdit, arcBars, blocksForDistance, deviationText, longRunLabel, missingForNumbers, parseKm, seasonPosition, sessionDone, sessionLabel, SESSION_KINDS, sessionWithAlternates, shiftWeek, shownKm, toggleAlternate, toSaveRequest, warningText, weekSessions, weekTags } from './seasonPlan.ts';
+import { applyWeekEdit, arcBars, blocksForDistance, deviationText, longRunLabel, missingForNumbers, parseKm, RACE_SLOTS, raceSlot, raceSlotFlags, seasonPosition, sessionDone, sessionLabel, SESSION_KINDS, sessionWithAlternates, shiftWeek, shownKm, toggleAlternate, toSaveRequest, warningText, weekSessions, weekTags } from './seasonPlan.ts';
 
 const week = (number: number, weekStart: string, extra: Partial<SeasonWeek> = {}): SeasonWeek => ({
   number,
@@ -39,6 +39,32 @@ test('a race takes the key slot and leaves no second session', () => {
 
   const kept = plan([week(1, '2026-11-08', { races: [{ ...race, replacesKeySession: false }] })]);
   assert.equal(weekSessions(kept, kept.weeks[0]).key, 'Tempo T');
+});
+
+test('"המירוץ במקום": key, long, both or other, each with its two flags, and the long reads as the race', () => {
+  for (const slot of RACE_SLOTS) assert.equal(raceSlot(raceSlotFlags(slot)), slot);
+  assert.deepEqual(raceSlotFlags('other'), { replacesKeySession: false, replacesLong: false });
+  assert.equal(raceSlot({ replacesKeySession: true }), 'key');
+  assert.equal(RACE_SLOTS[RACE_SLOTS.length - 1], 'other');
+  const race = { goalId: 'r', name: 'Half', date: '2026-11-14', priority: 'B', replacesKeySession: false, replacesLong: true };
+  const raced = plan([week(1, '2026-11-08', { races: [race] })]);
+  assert.equal(weekSessions(raced, raced.weeks[0]).longRun, 'Half');
+  assert.equal(weekSessions(raced, raced.weeks[0]).key, 'Tempo T');
+});
+
+test('a season week reads for the proposal as the server maps it: the turn, then the block; days default to Mon and Wed', async () => {
+  const { seasonWeekForProposal } = await import('../components/coach-board/season-proposal.ts');
+  const race = { goalId: 'r', name: 'Half', date: '2026-11-14', priority: 'B', replacesKeySession: false, replacesLong: true };
+  const drafted = plan([week(1, '2026-11-08', { plannedKm: 90, longKm: 28, keySessionTurn: 'intervals', races: [race] }), week(2, '2026-11-15')]);
+  const season = seasonWeekForProposal(drafted, drafted.weeks[0]);
+  assert.equal(season.plannedKm, 90);
+  assert.equal(season.totalWeeks, 2);
+  assert.equal(season.keySession, 'intervals');
+  assert.equal(season.secondSession, 'intervals');
+  assert.equal(season.longRun, 'progressive_finish');
+  assert.equal(season.keySessionDay, 1);
+  assert.equal(season.secondSessionDay, 3);
+  assert.deepEqual(season.races, [{ name: 'Half', date: '2026-11-14', distanceKm: null, priority: 'B', replacesKeySession: false, replacesLong: true }]);
 });
 
 test('a session reads with the km and the day the formulas gave it', () => {
