@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight } from 'lucide-react';
 import type { RaceForecast } from '../../../api/race-forecasts';
-import { t } from '../../../i18n/i18n.ts';
+import { t, tn } from '../../../i18n/i18n.ts';
 import { formatDuration, formatPace } from '../../coach-board/race-plan.ts';
 import {
   confidenceLabel,
@@ -48,13 +48,13 @@ function rungLabel(rung: LadderRung, forecast: RaceForecast): string {
 
 function rungNote(rung: LadderRung, forecast: RaceForecast): string {
   if (rung.kind === 'source') {
-    if (rung.key === 'pr') return t('{count} records and race efforts', { count: String(rung.count) });
+    if (rung.key === 'pr') return tn(rung.count, '{count} record or race effort', '{count} records and race efforts');
     if (rung.key === 'key') {
       return forecast.mainParts
-        ? t('{count} sessions · 6 weeks', { count: String(rung.count) })
-        : t('{count} fast blocks of 8m and more', { count: String(rung.count) });
+        ? tn(rung.count, '{count} session · 6 weeks', '{count} sessions · 6 weeks')
+        : tn(rung.count, '{count} fast block of 8m and more', '{count} fast blocks of 8m and more');
     }
-    return t('{count} steady runs with heart rate', { count: String(rung.count) });
+    return tn(rung.count, '{count} steady run with heart rate', '{count} steady runs with heart rate');
   }
   switch (rung.key) {
     case 'blend': return t('VDOT {vdot}', { vdot: String(blendVdot(forecast)) });
@@ -62,10 +62,10 @@ function rungNote(rung: LadderRung, forecast: RaceForecast): string {
     case 'floor': return t('Not slower than a recent race effort');
     case 'readiness': return t('{percent}% of what the distance needs', { percent: String(readinessPercent(forecast)) });
     case 'gaps': return forecast.readiness.missedWeeks > 0
-      ? t('{count} missed weeks', { count: String(forecast.readiness.missedWeeks) })
+      ? tn(forecast.readiness.missedWeeks, '{count} missed week', '{count} missed weeks')
       : t('No missed weeks');
     case 'calibration': return forecast.calibration
-      ? t('{count} past races · {percent}', { count: String(forecast.calibration.races.length), percent: formatPercent(forecast.calibration.percent) })
+      ? tn(forecast.calibration.races.length, '{count} past race · {percent}', '{count} past races · {percent}', { percent: formatPercent(forecast.calibration.percent) })
       : t('No past race results yet');
     default: return confidenceLabel(forecast.confidence);
   }
@@ -77,7 +77,11 @@ function blendVdot(forecast: RaceForecast) {
   return Math.round(value * 10) / 10;
 }
 
-type EvidenceRow = { id: string; title: ReactNode; meta?: ReactNode; value: ReactNode; note?: ReactNode };
+/** `activityId`: the run behind the row; the coach opens it from the row. */
+type EvidenceRow = { id: string; title: ReactNode; meta?: ReactNode; value: ReactNode; note?: ReactNode; activityId?: string | null; runTitle?: string };
+/** `rung`: the open rung, so Back from the run reopens the ladder on it. */
+export type OpenForecastRun = (run: { activityId: string; title?: string; rung: LadderRungKey }) => void;
+type OpenRow = (run: { activityId: string; title?: string }) => void;
 type Evidence = { text: string; rows: EvidenceRow[]; footer?: string; valueLabel?: string };
 
 function evidenceOf(key: LadderRungKey, forecast: RaceForecast): Evidence {
@@ -91,6 +95,7 @@ function evidenceOf(key: LadderRungKey, forecast: RaceForecast): Evidence {
         title: <>{effort.kind === 'pr' ? t('Personal record') : t('Race effort')} · <bdi dir="ltr">{fmtKm(effort.km)}</bdi> {t('km')} · <Time seconds={effort.seconds} /></>,
         meta: <>{effort.date ? shortDate(effort.date) : t('No date')} · {t('Weight {percent}', { percent: `${Math.round((effort.weight / total) * 100)}%` })}</>,
         value: equivalent(effort.vdot),
+        activityId: effort.activityId,
       }));
       return { text: t('Personal records and efforts at race intensity (heart rate 92% and up) of the last 6 months. A newer effort, closer to the distance, weighs more.'), rows, valueLabel: t('Equivalent') };
     }
@@ -112,6 +117,8 @@ function evidenceOf(key: LadderRungKey, forecast: RaceForecast): Evidence {
             </>
           ),
           value: equivalent(session.vdot),
+          activityId: session.activityId,
+          runTitle: session.name,
         }));
         const count = forecast.mainParts.length;
         return {
@@ -126,6 +133,7 @@ function evidenceOf(key: LadderRungKey, forecast: RaceForecast): Evidence {
         title: <>{shortDate(block.date)} · <bdi dir="ltr">{fmtKm(block.km)}</bdi> {t('km')} · <Time seconds={block.seconds} /></>,
         meta: t('Heart rate {hr}', { hr: String(block.avgHr) }),
         value: equivalent(block.vdot),
+        activityId: block.activityId,
       }));
       return { text: t('Fast blocks of 8 minutes and more from the last 6 weeks, by pace and heart rate.'), rows, valueLabel: t('Equivalent') };
     }
@@ -135,6 +143,7 @@ function evidenceOf(key: LadderRungKey, forecast: RaceForecast): Evidence {
         title: <>{shortDate(run.date)} · <bdi dir="ltr">{fmtKm(run.km)}</bdi> {t('km')} · <Time seconds={run.seconds} /></>,
         meta: t('Heart rate {hr}', { hr: String(run.avgHr) }),
         value: equivalent(run.vdot),
+        activityId: run.activityId,
       }));
       return { text: t('Runs of 20 minutes and more at 72–90% of the max heart rate, turned into fitness by the heart rate. The middle value counts.'), rows, valueLabel: t('Equivalent') };
     }
@@ -175,7 +184,7 @@ function evidenceOf(key: LadderRungKey, forecast: RaceForecast): Evidence {
         text: t('A week under 40% of the 8-week average counts as missed (the 5 weeks before the last one). Each missed week adds 0.5%.'),
         rows: [],
         footer: forecast.readiness.missedWeeks > 0
-          ? t('{count} missed weeks', { count: String(forecast.readiness.missedWeeks) })
+          ? tn(forecast.readiness.missedWeeks, '{count} missed week', '{count} missed weeks')
           : t('No missed weeks'),
       };
     case 'calibration': {
@@ -231,26 +240,53 @@ function RungText({ rung, forecast }: { rung: LadderRung; forecast: RaceForecast
   );
 }
 
-function EvidenceBody({ evidence, limit }: { evidence: Evidence; limit?: number }) {
+function EvidenceBody({ evidence, limit, onOpenRun }: { evidence: Evidence; limit?: number; onOpenRun?: OpenRow }) {
   const [all, setAll] = useState(false);
   const rows = limit && !all ? evidence.rows.slice(0, limit) : evidence.rows;
+  // A row with a run opens it; the list keeps a chevron column so every value lines up under its heading.
+  const links = Boolean(onOpenRun) && evidence.rows.some((row) => row.activityId);
   return (
     <>
       <p className="g-small m-0">{evidence.text}</p>
       {rows.length > 0 ? (
-        <ul className="g-rf-ev-list m-0 p-0" data-testid="forecast-evidence-rows">
+        <ul className="g-rf-ev-list m-0 p-0" data-links={links ? '' : undefined} data-testid="forecast-evidence-rows">
           {evidence.valueLabel ? (
-            <li className="g-rf-ev-head g-small g-muted" aria-hidden="true"><span /><span>{evidence.valueLabel}</span></li>
+            <li className="g-rf-ev-head g-small g-muted" aria-hidden="true"><span /><span>{evidence.valueLabel}</span>{links ? <span /> : null}</li>
           ) : null}
-          {rows.map((row) => (
-            <li key={row.id} className="g-rf-ev-row">
-              <span className="flex min-w-0 flex-col">
-                <span className="g-small">{row.title}</span>
-                {row.meta ? <span className="g-small g-muted">{row.meta}</span> : null}
-              </span>
-              <span className="g-rf-ev-value">{row.value}</span>
-            </li>
-          ))}
+          {rows.map((row) => {
+            const body = (
+              <>
+                <span className="flex min-w-0 flex-col">
+                  <span className="g-small">{row.title}</span>
+                  {row.meta ? <span className="g-small g-muted">{row.meta}</span> : null}
+                </span>
+                <span className="g-rf-ev-value">{row.value}</span>
+              </>
+            );
+            if (links && onOpenRun && row.activityId) {
+              const activityId = row.activityId;
+              return (
+                <li key={row.id} className="g-rf-ev-row" data-link="">
+                  <button
+                    type="button"
+                    className="g-rf-ev-link"
+                    title={t('Open the run')}
+                    onClick={() => onOpenRun({ activityId, title: row.runTitle })}
+                    data-testid="forecast-evidence-run"
+                  >
+                    {body}
+                    <ChevronRight className="h-4 w-4 g-muted rtl:rotate-180" aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            }
+            return (
+              <li key={row.id} className="g-rf-ev-row">
+                {body}
+                {links ? <span /> : null}
+              </li>
+            );
+          })}
         </ul>
       ) : null}
       {limit && !all && evidence.rows.length > limit ? (
@@ -267,12 +303,21 @@ function EvidenceBody({ evidence, limit }: { evidence: Evidence; limit?: number 
  * The breakdown ladder. `split` puts the evidence of the selected rung beside the ladder (computer); otherwise each
  * rung opens under itself. Null when the forecast has no server steps (from before model 3): use the table.
  */
-export function ForecastLadder({ forecast, split }: { forecast: RaceForecast; split: boolean }) {
+export function ForecastLadder({ forecast, split, onOpenRun, initialRung }: {
+  forecast: RaceForecast;
+  split: boolean;
+  onOpenRun?: OpenForecastRun;
+  /** The rung to open first (Back from a run); otherwise the biggest step. */
+  initialRung?: LadderRungKey | null;
+}) {
   const rungs = useMemo(() => forecastLadder(forecast), [forecast]);
-  const initial = rungs ? defaultLadderRung(rungs) : 'blend';
+  const known = initialRung && rungs?.some((rung) => rung.key === initialRung) ? initialRung : null;
+  const initial = known ?? (rungs ? defaultLadderRung(rungs) : 'blend');
   const [selected, setSelected] = useState<LadderRungKey>(initial);
-  const [open, setOpen] = useState<LadderRungKey | null>(null);
-  useEffect(() => { setSelected(initial); setOpen(null); }, [forecast, initial]);
+  const [open, setOpen] = useState<LadderRungKey | null>(known);
+  useEffect(() => { setSelected(initial); setOpen(known); }, [forecast, initial, known]);
+  const rowOpener = (rung: LadderRungKey): OpenRow | undefined =>
+    onOpenRun ? (run) => onOpenRun({ ...run, rung }) : undefined;
   if (!rungs) return null;
 
   if (!split) {
@@ -295,7 +340,7 @@ export function ForecastLadder({ forecast, split }: { forecast: RaceForecast; sp
               </button>
               {expanded ? (
                 <div className="g-rf-ev-inline">
-                  <EvidenceBody evidence={evidenceOf(rung.key, forecast)} limit={PHONE_ROWS} />
+                  <EvidenceBody evidence={evidenceOf(rung.key, forecast)} limit={PHONE_ROWS} onOpenRun={rowOpener(rung.key)} />
                 </div>
               ) : null}
             </li>
@@ -339,7 +384,7 @@ export function ForecastLadder({ forecast, split }: { forecast: RaceForecast; sp
           <RungValue rung={current} />
         </header>
         <div className="g-rf-evidence-body">
-          <EvidenceBody key={current.key} evidence={evidenceOf(current.key, forecast)} />
+          <EvidenceBody key={current.key} evidence={evidenceOf(current.key, forecast)} onOpenRun={rowOpener(current.key)} />
         </div>
       </section>
     </div>

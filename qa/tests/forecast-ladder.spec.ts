@@ -103,6 +103,55 @@ for (const size of [{ width: 1366, height: 768 }, { width: 1280, height: 720 }])
   });
 }
 
+// A row of the evidence opens its run; Back returns to the same forecast with the same rung open (back one step).
+test('a run in the breakdown opens, and Back returns to the same forecast and rung', async ({ page }, info) => {
+  await page.route(/\/api\/workouts\/s0(\?|$)/, (route) => route.fulfill({ status: 404, json: { message: 'not in this test' } }));
+  const sheet = await openForecast(page);
+  const all = sheet.getByTestId('forecast-rung-all');
+  await all.scrollIntoViewIfNeeded();
+  await all.click();
+  const run = sheet.getByTestId('forecast-evidence-run').first();
+  await run.scrollIntoViewIfNeeded();
+  await run.click();
+  await expect(page).toHaveURL(/\/workout\/s0$/);
+  await page.getByRole('button', { name: 'חזרה אל ספורטאים' }).first().click();
+  await expect(page).toHaveURL(/\/planning\/athletes\?.*forecast=/);
+  const back = page.getByTestId('athlete-forecast');
+  await expect(back.getByTestId('forecast-ladder')).toBeVisible({ timeout: 15_000 });
+  const rung = back.getByTestId('forecast-rung-all');
+  await expect(rung).toHaveAttribute(info.project.name === 'phone' ? 'aria-expanded' : 'aria-selected', 'true');
+  // Closing the forecast takes its state out of the link.
+  await page.keyboard.press('Escape');
+  await expect(page).not.toHaveURL(/forecast=/);
+});
+
+// The race "פירוט" from the coach Today: on a computer the same no-scroll wide dialog, with the earlier races and the
+// pace table beside the summary instead of under it.
+test('computer: the race detail dialog does not scroll and its panels switch', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'the wide dialog is the computer');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const item = {
+    eventId: 'race-1', athleteId: noa.athleteId, athleteName: noa.name, title: 'מירוץ הלילה', date: '2026-12-10', daysUntil: 32,
+    distanceKm: KM, status: 'planned', goalStatus: 'pending', forecast, notEnoughData: false, forecastFrozen: false,
+    athleteGoalSeconds: 2500, approvedGoalSeconds: 2520,
+  };
+  await page.route(/\/api\/coach\/race-forecasts\/suggestions(\?|$)/, (route) => route.fulfill({ json: { items: [item] } }));
+  await page.route(/\/api\/coach\/race-forecasts\/race-1(\?|$)/, (route) => route.fulfill({ json: { race: item, pastRaces: [] } }));
+  await page.goto('/planning');
+  await page.waitForLoadState('networkidle');
+  await page.locator('[data-section="race-goals"]').getByRole('button', { name: 'פירוט', exact: true }).first().click();
+  const sheet = page.getByTestId('race-forecast-detail');
+  await expect(sheet.getByTestId('forecast-ladder')).toBeVisible({ timeout: 15_000 });
+  const body = await sheet.locator('.g-sheet-body').evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
+  expect(body.scroll).toBeLessThanOrEqual(body.client + 1);
+  const box = (await sheet.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(721);
+  await sheet.getByRole('radio', { name: 'טבלת קצבים' }).click();
+  await expect(sheet.getByTestId('race-forecast-panel-splits')).toBeVisible();
+  await sheet.getByRole('radio', { name: 'מירוצים קודמים' }).click();
+  await expect(sheet.getByTestId('race-forecast-panel-past')).toBeVisible();
+});
+
 test('phone: one rung opens at a time and the sheet stays inside the screen', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'the accordion is the phone');
   const sheet = await openForecast(page);

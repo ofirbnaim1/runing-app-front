@@ -6,7 +6,7 @@ import { t } from '../../../i18n/i18n.ts';
 import { BottomSheet, GlassLoadingState } from '../../glass';
 import { useIsDesktopDialog } from '../../ui/bottom-sheet';
 import { formatDuration } from '../../coach-board/race-plan.ts';
-import { FORECAST_DISTANCES, parseForecastKm, raceDistanceLabel, racePace, readinessPercent } from '../../../utils/raceForecast.ts';
+import { FORECAST_DISTANCES, parseForecastKm, raceDistanceLabel, racePace, readinessPercent, type LadderRungKey } from '../../../utils/raceForecast.ts';
 import { approveRaceGoal } from '../../../api/race-forecasts';
 import { CalibrationLine, ConfidenceBadge, ForecastBreakdown, GoalAdjuster, RangeTiles, rangeTileSeconds, type RangeTileKey, ReadinessLine, VdotChart } from './RaceForecastParts';
 
@@ -16,6 +16,11 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   /** "קביעת תחרות": opens the race form with this distance and the chosen tile's time. */
   onSetRace?: (race: { distanceKm: number; goalSeconds: number }) => void;
+  /** A run behind a breakdown row; the host opens it and keeps this distance and rung for Back. */
+  onOpenRun?: (run: { activityId: string; title?: string; rung: LadderRungKey; distanceKm: number }) => void;
+  /** Back from a run: the distance and the breakdown rung the coach left. */
+  initialDistanceKm?: number | null;
+  initialRung?: LadderRungKey | null;
 };
 
 type State =
@@ -27,10 +32,12 @@ type State =
  * "חיזוי": a what-if race forecast for any distance, without a race. Nothing is saved and the athlete sees
  * nothing; the same breakdown as a race forecast.
  */
-export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace }: Props) {
-  const [distanceKm, setDistanceKm] = useState(10);
-  const [other, setOther] = useState(false);
-  const [otherText, setOtherText] = useState('');
+export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace, onOpenRun, initialDistanceKm, initialRung }: Props) {
+  const startKm = initialDistanceKm && initialDistanceKm > 0 ? initialDistanceKm : 10;
+  const startOther = !FORECAST_DISTANCES.includes(startKm);
+  const [distanceKm, setDistanceKm] = useState(startKm);
+  const [other, setOther] = useState(startOther);
+  const [otherText, setOtherText] = useState(startOther ? String(startKm) : '');
   const [state, setState] = useState<State>({ status: 'loading' });
   const [tile, setTile] = useState<RangeTileKey>('goal');
   const [customGoal, setCustomGoal] = useState(false);
@@ -42,10 +49,15 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
   const wide = useIsDesktopDialog();
 
   useEffect(() => {
-    setDistanceKm(10);
-    setOther(false);
-    setOtherText('');
+    setDistanceKm(startKm);
+    setOther(startOther);
+    setOtherText(startOther ? String(startKm) : '');
+    // Only a new athlete resets the distance; the start values are read once per athlete.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [athleteId]);
+  const openRun = onOpenRun && state.status === 'ready'
+    ? (run: { activityId: string; title?: string; rung: LadderRungKey }) => onOpenRun({ ...run, distanceKm })
+    : undefined;
 
   useEffect(() => {
     if (!athleteId) return;
@@ -208,7 +220,7 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
             {wide ? null : (
               <section className="flex min-w-0 flex-col gap-2">
                 <h3 className="g-label m-0">{t('Breakdown')}</h3>
-                <ForecastBreakdown forecast={forecast} />
+                <ForecastBreakdown forecast={forecast} onOpenRun={openRun} initialRung={initialRung} />
               </section>
             )}
 
@@ -231,7 +243,7 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace 
         {wide && forecast ? (
           <section className="g-rf-wide-ladder" aria-labelledby="forecast-breakdown-title">
             <h3 id="forecast-breakdown-title" className="g-label m-0">{t('Breakdown')}</h3>
-            <ForecastBreakdown forecast={forecast} split />
+            <ForecastBreakdown forecast={forecast} split onOpenRun={openRun} initialRung={initialRung} />
           </section>
         ) : null}
       </div>

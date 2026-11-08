@@ -87,6 +87,7 @@ import {
   visibleSelectionState,
 } from '../utils/rosterSelection';
 import { withBackNavigation } from '../navigation/backNavigation';
+import type { LadderRungKey } from '../utils/raceForecast.ts';
 import {
   DEFAULT_ROSTER_SORT,
   buildRosterRows,
@@ -291,6 +292,10 @@ const rosterBack = (search = '') => ({ to: search ? `/planning/athletes?${search
 
 /** The open peek lives in the link (`?peek=<athleteId>`), so a page opened from it comes back to it. */
 const PEEK_PARAM = 'peek';
+/** The open forecast: `?forecast=<athleteId>&fkm=<distance>&frung=<rung>`. */
+const FORECAST_PARAM = 'forecast';
+const FORECAST_KM_PARAM = 'fkm';
+const FORECAST_RUNG_PARAM = 'frung';
 
 function athleteViewPath(athleteId: string) {
   return `/planning/athlete-view?athleteId=${encodeURIComponent(athleteId)}`;
@@ -522,7 +527,19 @@ export function PlanningAthletes() {
     if (athleteId) params.set(PEEK_PARAM, athleteId); else params.delete(PEEK_PARAM);
     setSearchParams(params, { replace: true });
   };
-  const [forecastFor, setForecastFor] = useState<{ athleteId: string; name: string } | null>(null);
+  // The open forecast lives in the link too (athlete, distance, breakdown rung), so Back from a run opened in its
+  // breakdown returns to the same forecast.
+  const forecastId = searchParams.get(FORECAST_PARAM)?.trim() || '';
+  const forecastKmParam = Number(searchParams.get(FORECAST_KM_PARAM));
+  const forecastKm = Number.isFinite(forecastKmParam) && forecastKmParam > 0 ? forecastKmParam : null;
+  const forecastRung = (searchParams.get(FORECAST_RUNG_PARAM)?.trim() || null) as LadderRungKey | null;
+  const setForecastFor = (athlete: { athleteId: string } | null) => {
+    const params = new URLSearchParams(window.location.search);
+    params.delete(FORECAST_KM_PARAM);
+    params.delete(FORECAST_RUNG_PARAM);
+    if (athlete) params.set(FORECAST_PARAM, athlete.athleteId); else params.delete(FORECAST_PARAM);
+    setSearchParams(params, { replace: true });
+  };
   const [raceFromForecast, setRaceFromForecast] = useState<{ athleteId: string; distanceKm: number; goalTime: string } | null>(null);
   const [statusAthleteId, setStatusAthleteId] = useState<string | null>(null);
 
@@ -640,6 +657,24 @@ export function PlanningAthletes() {
     () => buildRosterRows(athletes, rosterData?.athletes ?? null, groups),
     [athletes, groups, rosterData],
   );
+  const forecastRow = forecastId ? rosterRows.find((row) => row.athleteId === forecastId) ?? null : null;
+  const forecastFor = forecastRow ? { athleteId: forecastRow.athleteId, name: forecastRow.name } : null;
+  // A run in the forecast breakdown: Back returns here with the same forecast, distance and rung open.
+  const openForecastRun = (run: { activityId: string; title?: string; rung: LadderRungKey; distanceKm: number }) => {
+    if (!forecastRow) return;
+    const params = new URLSearchParams(window.location.search);
+    params.set(FORECAST_PARAM, forecastRow.athleteId);
+    params.set(FORECAST_KM_PARAM, String(run.distanceKm));
+    params.set(FORECAST_RUNG_PARAM, run.rung);
+    // Back may step through history, so the entry it returns to carries the distance and rung too.
+    setSearchParams(params, { replace: true });
+    navigate(`/workout/${encodeURIComponent(run.activityId)}`, {
+      state: withBackNavigation(
+        { clubId, athleteEmail: forecastRow.email, source: 'coach-forecast', workoutTitle: run.title ?? null },
+        rosterBack(params.toString()),
+      ),
+    });
+  };
   // A connected or expired-but-linked Garmin has stored history that the delete also removes.
   const deleteTargetHasGarmin = isAthleteGarminLinked(rosterRows.find((row) => row.athleteId === deleteTarget?.athleteId)?.garminStatus);
   const groupChips = useMemo(() => {
@@ -1675,6 +1710,9 @@ export function PlanningAthletes() {
       <AthleteForecastSheet
         clubId={clubId}
         athlete={forecastFor}
+        initialDistanceKm={forecastKm}
+        initialRung={forecastRung}
+        onOpenRun={openForecastRun}
         onOpenChange={(open) => { if (!open) setForecastFor(null); }}
         onSetRace={({ distanceKm, goalSeconds }) => {
           if (!forecastFor) return;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { RaceForecast, RaceForecastItem } from '../../../api/race-forecasts';
-import { t } from '../../../i18n/i18n.ts';
+import { t, tn } from '../../../i18n/i18n.ts';
 import { DurationField } from '../../DurationField';
 import { ToneBadge } from '../../glass';
 import { formatDuration, parseGoalTime } from '../../coach-board/race-plan.ts';
@@ -22,9 +22,10 @@ import {
   shortCourseNote,
   signalLabel,
   signedDuration,
+  type LadderRungKey,
 } from '../../../utils/raceForecast.ts';
 import { formatDurationUnits } from '../../../utils/formatters.ts';
-import { ForecastLadder } from './ForecastLadder';
+import { ForecastLadder, type OpenForecastRun } from './ForecastLadder';
 
 // Shared parts of the coach race-time forecast: badge, range, breakdown, VDOT chart, past races, splits,
 // the goal adjuster and the "how the forecast is computed" explanation.
@@ -82,8 +83,13 @@ export function RangeTiles({ forecast, selected = 'goal', onSelect }: { forecast
  * Coach-only breakdown: the ladder from the sources to the forecast (model 3 on); a forecast stored before it
  * keeps the old table (each signal's time and weight, then what readiness and missed weeks added).
  */
-export function ForecastBreakdown({ forecast, split = false }: { forecast: RaceForecast; split?: boolean }) {
-  if (forecast.ladder) return <ForecastLadder forecast={forecast} split={split} />;
+export function ForecastBreakdown({ forecast, split = false, onOpenRun, initialRung }: {
+  forecast: RaceForecast;
+  split?: boolean;
+  onOpenRun?: OpenForecastRun;
+  initialRung?: LadderRungKey | null;
+}) {
+  if (forecast.ladder) return <ForecastLadder forecast={forecast} split={split} onOpenRun={onOpenRun} initialRung={initialRung} />;
   return <ForecastBreakdownTable forecast={forecast} />;
 }
 
@@ -119,7 +125,7 @@ function ForecastBreakdownTable({ forecast }: { forecast: RaceForecast }) {
           <tr>
             <td>{t('Continuity')}</td>
             <td className="g-muted g-rf-wrap">{forecast.readiness.missedWeeks > 0
-              ? t('{count} missed weeks', { count: String(forecast.readiness.missedWeeks) })
+              ? tn(forecast.readiness.missedWeeks, '{count} missed week', '{count} missed weeks')
               : t('No missed weeks')}</td>
             <td>—</td>
             <td className="g-num" dir="ltr">{signedDuration(impacts[1].seconds)}</td>
@@ -127,7 +133,7 @@ function ForecastBreakdownTable({ forecast }: { forecast: RaceForecast }) {
           <tr>
             <td>{t('Calibration')}</td>
             <td className="g-muted g-rf-wrap">{forecast.calibration
-              ? t('{count} past races · {percent}', { count: String(forecast.calibration.races.length), percent: formatPercent(forecast.calibration.percent) })
+              ? tn(forecast.calibration.races.length, '{count} past race · {percent}', '{count} past races · {percent}', { percent: formatPercent(forecast.calibration.percent) })
               : t('No past race results yet')}</td>
             <td>—</td>
             <td className="g-num" dir="ltr">{forecast.calibration ? signedDuration(forecast.calibration.seconds) : '—'}</td>
@@ -140,9 +146,9 @@ function ForecastBreakdownTable({ forecast }: { forecast: RaceForecast }) {
 
 function signalSource(key: string, count: number, mainParts = false) {
   if (count === 0) return t('No data');
-  if (key === 'pr') return t('{count} records and race efforts', { count: String(count) });
-  if (key === 'key') return mainParts ? t('{count} sessions · 6 weeks', { count: String(count) }) : t('{count} fast blocks of 8m and more', { count: String(count) });
-  return t('{count} steady runs with heart rate', { count: String(count) });
+  if (key === 'pr') return tn(count, '{count} record or race effort', '{count} records and race efforts');
+  if (key === 'key') return mainParts ? tn(count, '{count} session · 6 weeks', '{count} sessions · 6 weeks') : tn(count, '{count} fast block of 8m and more', '{count} fast blocks of 8m and more');
+  return tn(count, '{count} steady run with heart rate', '{count} steady runs with heart rate');
 }
 
 /** "מכויל": which of the athlete's races moved the forecast, and by how much. */
