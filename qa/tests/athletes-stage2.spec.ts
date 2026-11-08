@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { athlete, authFile } from './qa-env';
 
 // Athletes screen stage 2 (2026-11-01, the approved redesign): the computer's columns read ספורטאי/ת (group under the
-// name) · השבוע (ring + 7 days, the week arrows in its header) · הבא (gray "לא מתוכנן" when empty) · לטיפול ·
+// name) · השבוע ("14 / 50 km" over 7 days, a green check per done day, the week arrows in its header) · הבא (gray "לא מתוכנן" when empty) · לטיפול ·
 // יעד קרוב; the phone's peek shows "הבא"; the filters live in the link, so back from an athlete keeps them.
 // Only opens screens: nothing is saved.
 test.use({ storageState: authFile('coach') });
@@ -20,7 +20,7 @@ test('desktop: the default columns, the week arrows in the "השבוע" header, 
   const reasonIndex = await page.locator('table.g-roster-table thead th').evaluateAll((ths) => ths.findIndex((th) => (th.textContent ?? '').trim().startsWith('לטיפול')));
   expect(reasonIndex).toBeGreaterThan(0);
   const reasonTexts = await page.locator(`table.g-roster-table tbody tr td:nth-child(${reasonIndex + 1})`).allInnerTexts();
-  for (const text of reasonTexts) expect(text).not.toMatch(/בעוד \d+ ימים|ירידת עומס לפני מירוץ/);
+  for (const text of reasonTexts) expect(text).not.toMatch(/בעוד \d+ ימים|ירידת עומס לפני מירוץ|מירוץ קרוב/);
   await expect(page.getByTestId('roster-week-header').getByRole('button', { name: 'השבוע הקודם' })).toBeVisible();
   const row = page.locator('tr', { hasText: noa.name }).first();
   await expect(row.getByTestId('roster-next')).toBeVisible();
