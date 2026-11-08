@@ -65,8 +65,13 @@ test('the progress line compares with the same days of last week and never inven
   assert.equal(progress.percent, 44);
   // this week up to today 21 km, last week's same days 22 km
   assert.equal(progress.deltaKm, -1);
-  assert.match(progress.volumeText, /21 of 48 km/);
+  assert.match(progress.volumeText, /21 of 48 km planned/);
   assert.match(progress.compareText, /1 km less than last week/);
+
+  // The coach's weekly target says so: the athlete reads a target, not the sum of the planned workouts.
+  const target = buildWeekProgress({ doneKm: 21, totalKm: 70, totalIsTarget: true, mileage: MILEAGE, todayKey: TODAY });
+  assert.match(target.volumeText, /21 of 70 km target/);
+  assert.match(buildWeekProgress({ doneKm: 72, totalKm: 70, totalIsTarget: true, mileage: [], todayKey: TODAY }).volumeText, /72 km · target 70/);
 
   const more = buildWeekProgress({ doneKm: 21, totalKm: 48, mileage: [point('2026-10-18', 21, 17)], todayKey: TODAY });
   assert.equal(more.deltaKm, 4);

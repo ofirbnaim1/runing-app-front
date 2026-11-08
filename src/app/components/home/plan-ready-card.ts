@@ -1,7 +1,7 @@
 import { getLocale, ltr, t } from '../../i18n/i18n.ts';
 
 // "The plan for the week is ready": the same words on the athlete's Home card and in the coach's preview.
-// The card's text itself is composed on the server from the athlete's own week; here are only the heading
+// The card's text is the coach's own (for everyone, or edited for this athlete); here are only the heading
 // (the coach's name) and the title (the week).
 
 /** "מאופיר" when the coach's name is known, else "מהמאמן/ת". */
@@ -35,4 +35,10 @@ export function nextWeekStart(weekStart: string): string {
   const date = new Date(`${weekStart}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + 7);
   return date.toISOString().slice(0, 10);
+}
+
+/** The weeks whose card Home looks up, in order: next week's first, so a plan sent on Friday or Saturday
+ * shows at once even while this week's card is still open; then this week's. Weeks the athlete closed are skipped. */
+export function planReadyWeeksToShow(weekStart: string, dismissed: readonly string[]): string[] {
+  return [nextWeekStart(weekStart), weekStart].filter((week) => !dismissed.includes(week));
 }

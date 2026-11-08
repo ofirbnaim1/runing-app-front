@@ -276,7 +276,7 @@ export function Home() {
     targetKm: weeklyTarget?.hasTarget ? weeklyTarget.targetKm : null,
     plannedKm: sumWeekPlannedKm(athleteWorkouts, weeklyTotals.startDate, weeklyTotals.endDate),
   });
-  const weekProgress = buildWeekProgress({ doneKm: weekRing.value, totalKm: weekRing.max, mileage: dashboard.weeklyMileage, todayKey });
+  const weekProgress = buildWeekProgress({ doneKm: weekRing.value, totalKm: weekRing.max, totalIsTarget: Boolean(weeklyTarget?.hasTarget && weeklyTarget.targetKm), mileage: dashboard.weeklyMileage, todayKey });
   const weekStrip = buildWeekStrip({ weekStart: weeklyTotals.startDate, todayKey, workouts: athleteWorkouts, mileage: dashboard.weeklyMileage });
   const stepSegments = buildStepBarSegments(todayWorkoutDetail?.resolvedSteps);
   const stepStructure = summarizeWorkoutStructure(todayWorkoutDetail?.resolvedSteps ?? []).segments;

@@ -654,6 +654,8 @@ export interface PlanReadyCard {
   message: string;
   coachName?: string;
   sentAt: string;
+  /** The weekly km target of the card's own week (the one the coach sees on the board); null when none. */
+  targetKm?: number | null;
 }
 
 /** B5: PUT /api/coach/assignments/{assignedWorkoutId}/key-session; returns the updated AssignedWorkout. */
