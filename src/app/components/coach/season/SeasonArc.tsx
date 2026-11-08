@@ -1,6 +1,7 @@
+import { Fragment } from 'react';
 import type { SeasonPlan, SeasonProgress } from '../../../api/planning-contracts';
 import { t } from '../../../i18n/i18n.ts';
-import { arcBars, phaseLabel } from '../../../utils/seasonPlan.ts';
+import { arcBars, firstNonStopWeek, phaseLabel } from '../../../utils/seasonPlan.ts';
 
 const STATUS_KEYS = [
   ['met', () => t('Goals met')],
@@ -18,12 +19,14 @@ export function SeasonArc({ plan, progress, current, compact = false }: SeasonAr
   const bars = arcBars(plan, progress);
   const judged = bars.some((bar) => bar.status);
   const phases = plan.blocks.filter((block) => block.weeks > 0);
+  const nonStop = firstNonStopWeek(plan);
   return (
     <figure className="m-0 flex min-w-0 flex-col gap-2" aria-label={t('Season arc')} data-testid="season-arc">
       <div className="g-season-arc" data-compact={compact ? 'true' : undefined}>
         {bars.map((bar) => (
+          <Fragment key={bar.number}>
+          {bar.number === nonStop ? <span className="g-season-mark" aria-hidden="true" data-testid="season-nonstop-mark" /> : null}
           <span
-            key={bar.number}
             className="g-season-bar"
             data-phase={bar.phase}
             data-pending={bar.pending ? 'true' : undefined}
@@ -39,6 +42,7 @@ export function SeasonArc({ plan, progress, current, compact = false }: SeasonAr
               <span className="g-season-fill" data-status={bar.status ?? undefined} style={{ height: `${Math.round(bar.fill * 100)}%` }} />
             ) : null}
           </span>
+          </Fragment>
         ))}
       </div>
       {compact ? null : (
@@ -48,6 +52,7 @@ export function SeasonArc({ plan, progress, current, compact = false }: SeasonAr
               {phaseLabel(block.phase)} <bdi dir="ltr" className="g-num">{block.weeks}</bdi>
             </span>
           ))}
+          {nonStop ? <span className="g-season-key-mark">{t('Non-stop from here')}</span> : null}
           {judged ? STATUS_KEYS.map(([status, label]) => (
             <span key={status} className="g-season-key-status g-small g-muted inline-flex items-center gap-1.5">
               <span className="g-season-dot" data-status={status} />{label()}

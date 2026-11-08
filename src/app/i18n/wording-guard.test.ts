@@ -157,6 +157,8 @@ test('date fields get a translated label (every literal label has a Hebrew entry
 // Hebrew values contain no English words except brand names, units, standard abbreviations and quoted
 // names from other products' screens. Anything else is an untranslated leak.
 const ALLOWED_LATIN = new Set([
+  // The season sheet's opening-level modifier "BMI 30+", as coaches write it.
+  'BMI',
   'Garmin', 'VDOT', 'VO2max', 'LTHR', 'TRIMP', 'bpm', 'km', 'min', 'kcal', 'RPE', 'HR', 'JPEG', 'PNG', 'WEBP', 'WebP', 'MB',
   'mm', 'ss', 'h', 'm', 's', 'K', 'HH', 'MM', 'SS', 'RunningApp', 'Ofir', 'Running', 'Club', 'ID', 'PDF', 'CSV', 'GDPR', 'AWS', 'Cloudflare', 'OpenFreeMap', 'IP', 'GPS', 'Safari', 'coachofir', 'com', 'Chrome', 'Android', 'iPhone', 'EU', 'UK', 'Ctrl', 'Z', 'A', 'B', 'C',
   // Keyboard keys are printed on the keys in English.

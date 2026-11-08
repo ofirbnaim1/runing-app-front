@@ -3882,6 +3882,9 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
   [data-phase='build'] { --season-phase: #6f9dff; }
   [data-phase='specific'] { --season-phase: #e06fd8; }
   [data-phase='taper'] { --season-phase: #e8b14a; }
+  /* A goal with no race: the walk-run ladder, then the weeks that hold the continuous run. */
+  [data-phase='ladder'] { --season-phase: #5fd49a; }
+  [data-phase='consolidation'], [data-phase='continuous'] { --season-phase: #8fc7a8; }
 
   .g-season-arc { display: flex; align-items: flex-end; gap: 3px; height: 96px; min-width: 0; padding-block-end: 2px; border-block-end: 1px solid var(--g-hair); }
   .g-season-arc[data-compact='true'] { height: 44px; gap: 2px; }
@@ -3899,6 +3902,10 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
 
   .g-season-key { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; color: var(--g-text-2); }
   .g-season-key::before { content: ''; width: 9px; height: 9px; border-radius: 3px; background: var(--season-phase); }
+  /* "Non-stop from here": a dashed line before the first week after the ladder. */
+  .g-season-mark { flex: 0 0 0; align-self: stretch; margin-inline: -2px; border-inline-start: 1.5px dashed var(--g-text-2); }
+  .g-season-key-mark { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; color: var(--g-text-2); }
+  .g-season-key-mark::before { content: ''; height: 11px; border-inline-start: 1.5px dashed var(--g-text-2); }
 
   .g-season-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .g-season-blocks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }

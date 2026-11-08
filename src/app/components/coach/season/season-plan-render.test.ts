@@ -54,11 +54,12 @@ const context = (extra: Partial<SeasonPlanContextResponse>): SeasonPlanContextRe
 const render = (card: unknown, value: SeasonPlanContextResponse) =>
   renderToStaticMarkup(createElement(card as never, { context: value, onOpen: () => undefined, onAddRace: () => undefined } as never));
 
-test('no target race asks for a goal, not a season', async () => {
+test('no target race offers a goal with no race, and still a race goal', async () => {
   await withCard((card) => {
     const html = render(card, context({ races: [] }));
     assert.match(html, /data-testid="season-add-goal"/);
-    assert.doesNotMatch(html, /data-testid="season-build"/);
+    assert.match(html, /data-testid="season-build"/);
+    assert.match(html, /a goal with no race like 5 km non-stop/);
   });
 });
 

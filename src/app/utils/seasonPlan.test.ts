@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SeasonPlan, SeasonWeek, SeasonWeekProgress } from '../api/planning-contracts';
+import { firstNonStopWeek, goalKindLabel, isLadder, LADDER_STEPS, ladderStepText, ladderWeekText, minutesText, newLadderRequest } from './seasonPlan.ts';
 import { applyWeekEdit, arcBars, blocksForDistance, deviationText, longRunLabel, missingForNumbers, parseKm, seasonPosition, sessionDone, sessionLabel, SESSION_KINDS, sessionWithAlternates, shiftWeek, shownKm, toggleAlternate, toSaveRequest, warningText, weekSessions, weekTags } from './seasonPlan.ts';
 
 const week = (number: number, weekStart: string, extra: Partial<SeasonWeek> = {}): SeasonWeek => ({
@@ -257,4 +258,99 @@ test('a deviation names its reasons and weeks', () => {
   const text = deviationText({ reasons: ['volume', 'long_run'], fromWeek: 7, toWeek: 8 });
   assert.match(text, /7/);
   assert.match(text, /8/);
+});
+
+
+// ── A goal with no race: the walk-run ladder ──
+
+test('the ladder table climbs to 30 minutes non-stop and every session holds its minutes', () => {
+  assert.equal(LADDER_STEPS.length, 12);
+  assert.deepEqual(LADDER_STEPS.map((row) => row.step), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.equal(LADDER_STEPS[11].run, 30);
+  assert.equal(LADDER_STEPS[11].walk, 0);
+  for (const row of LADDER_STEPS.filter((item) => item.reps > 1)) {
+    assert.equal(row.reps * (row.run + row.walk), row.regular, `step ${row.step}`);
+  }
+});
+
+test('a step reads in words with unit letters, never "1 / 2"', () => {
+  assert.equal(ladderStepText(1), 'Run 1m, walk 2m, 8 times');
+  assert.equal(ladderStepText(3), 'Run 90s, walk 90s, 9 times');
+  assert.equal(ladderStepText(10), 'Run 16m, walk 1m, run 10m');
+  assert.equal(ladderStepText(12), 'Run 30m non-stop');
+  assert.equal(ladderStepText(13), '');
+  for (const row of LADDER_STEPS) assert.doesNotMatch(ladderStepText(row.step), /\d\s*\/\s*\d/);
+  assert.equal(minutesText(31.5), '31m30s');
+  assert.equal(minutesText(null), '—');
+});
+
+test('a ladder plan is told by its goal kind; a race plan is not one', () => {
+  assert.equal(isLadder({ goalKind: 'continuous_5k' }), true);
+  assert.equal(isLadder({ goalKind: null }), false);
+  assert.equal(isLadder(null), false);
+  assert.equal(goalKindLabel('continuous_10k'), '10 km non-stop');
+  assert.equal(goalKindLabel('other', 'Park run with my daughter'), 'Park run with my daughter');
+  assert.equal(goalKindLabel('other', '  '), 'Other');
+});
+
+test('a new goal with no race starts next Sunday and lands about 15 weeks later', () => {
+  const request = newLadderRequest('2026-11-08');
+  assert.equal(request.startWeek, '2026-11-15');
+  assert.equal(request.targetDate, '2027-02-28');
+  assert.equal(request.raceGoalId, '');
+  assert.equal(request.goalKind, 'continuous_5k');
+  assert.equal(request.startLevel, null);
+  assert.deepEqual(request.blocks, []);
+});
+
+test('a ladder plan saves its goal, its date and the coach words for "other"', () => {
+  const ladder = { ...plan([week(1, '2026-11-15', { phase: 'ladder', ladderStep: 1 })]), raceGoalId: '', raceName: 'With a friend', raceDate: '2027-02-28', goalKind: 'other' as const, startLevel: 1, startModifiers: ['careful' as const] };
+  const request = toSaveRequest(ladder);
+  assert.equal(request.goalKind, 'other');
+  assert.equal(request.targetDate, '2027-02-28');
+  assert.equal(request.goalOther, 'With a friend');
+  assert.equal(request.startLevel, 1);
+  assert.deepEqual(request.startModifiers, ['careful']);
+  const race = toSaveRequest(plan([week(1, '2026-11-15')]));
+  assert.equal(race.goalKind, null);
+  assert.equal(race.targetDate, null);
+});
+
+test('the coach marks the minutes, the step and "repeat" as theirs, both ways', () => {
+  const weeks = [week(1, '2026-11-15', { phase: 'ladder', ladderStep: 2, sessions: 3, weekMinutes: 80 }), week(2, '2026-11-22', { phase: 'ladder', ladderStep: 3, sessions: 3, weekMinutes: 87 })];
+  const edited = applyWeekEdit(weeks, { ...weeks[1], ladderStep: 2, repeat: true, weekMinutes: 90, sessions: 2 });
+  assert.equal(edited[1].sources.ladderStep, 'coach');
+  assert.equal(edited[1].sources.repeat, 'coach');
+  assert.equal(edited[1].sources.weekMinutes, 'coach');
+  assert.equal(edited[1].sources.sessions, 'coach');
+  assert.deepEqual(edited[0].sources, {});
+  const undone = applyWeekEdit(edited, { ...edited[1], repeat: false });
+  assert.equal(undone[1].sources.repeat, 'coach');
+  assert.equal(undone[1].repeat, false);
+});
+
+test('the arc of a ladder plan is in minutes and marks where the runs go non-stop', () => {
+  const ladder = {
+    ...plan([
+      week(1, '2026-11-15', { phase: 'ladder', ladderStep: 11, weekMinutes: 91 }),
+      week(2, '2026-11-22', { phase: 'ladder', ladderStep: 12, weekMinutes: 97 }),
+      week(3, '2026-11-29', { phase: 'consolidation', weekMinutes: 100 }),
+    ]),
+    goalKind: 'continuous_5k' as const,
+  };
+  const bars = arcBars(ladder);
+  assert.equal(bars[2].height, 1);
+  assert.ok(bars[0].height < bars[1].height);
+  assert.equal(firstNonStopWeek(ladder), 3);
+  assert.equal(firstNonStopWeek(plan([week(1, '2026-11-15')])), null);
+  assert.equal(weekTags({ ...ladder.weeks[1], repeat: true }).includes('Repeated week'), true);
+  assert.equal(ladderWeekText({ ...ladder.weeks[2], longMinutes: 40 }), 'Easy runs, non-stop · long session 40m');
+});
+
+test('the ladder warnings and the missed sessions have words', () => {
+  for (const code of ['no_start_level', 'ladder_not_reached', 'ladder_ends_early', 'sessions_back_to_back']) {
+    assert.notEqual(warningText({ code, count: 2, weekNumber: 4 } as never), code, code);
+  }
+  assert.equal(missingForNumbers([{ code: 'no_start_level' } as never]).length, 1);
+  assert.match(deviationText({ reasons: ['volume', 'sessions'] } as never, true), /Time under the plan.*Sessions missed/);
 });

@@ -39,13 +39,18 @@ import {
   weekSessions,
   weekTags,
   blocksForDistance,
+  emptyPlanOf,
+  goalKindLabel,
+  isLadder,
 } from '../../../utils/seasonPlan.ts';
+import { LadderBlockRows, LadderGoalRows, LadderStartSection, LadderStructure, LadderWeekListRow, LadderWeeksTable } from './LadderParts';
 import { BottomSheet, ChoiceChips, GroupedInputRow, GroupedRow, GroupedSection, KeyValueRow, MultiChoiceChips, SheetFooterStatus } from '../../glass';
 import { useIsDesktopDialog } from '../../ui/bottom-sheet';
 import { cn } from '../../ui/utils';
 import { SeasonArc } from './SeasonArc';
 import { SeasonWeekDetail } from './SeasonWeekDetail';
 import { SeasonWeekEditor } from './SeasonWeekEditor';
+import { LadderWeekDetail, LadderWeekEditor } from './LadderWeekEditor';
 
 export type SeasonStep = 0 | 1 | 2;
 
@@ -60,11 +65,14 @@ export type SeasonPlanSheetProps = {
   onSaved: (plan: SeasonPlan | null, approvedNow: boolean) => void;
   /** The chooser's "Other": races are added on the athlete's profile. */
   onAddRace: () => void;
+  /** No plan and no race: the sheet starts from this, a goal with no race. */
+  seed?: SaveSeasonPlanRequest | null;
 };
 
 const STEP_LABELS = [() => t('Structure'), () => t('Quality by block'), () => t('Review')];
 const PREVIEW_DELAY_MS = 300;
 const OTHER_RACE = 'other';
+const NO_RACE = 'no_race';
 const OTHER_DISTANCE = 'other';
 const RACE_DISTANCES = [5, 10, 15, 21.1, 42.2];
 const SAME_AS_BLOCK = 'block';
@@ -275,13 +283,13 @@ function BlockRows({
  * The coach builds and edits one athlete's season: structure, quality per block, then the weeks. Moving to the
  * weeks saves a draft, so nothing typed is lost; a change to a week saves at once. Coach-only.
  */
-export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startStep, onSaved, onAddRace }: SeasonPlanSheetProps) {
-  const initial = context.plan ?? context.draft;
+export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startStep, onSaved, onAddRace, seed }: SeasonPlanSheetProps) {
+  const initial = context.plan ?? context.draft ?? (seed ? emptyPlanOf(seed) : null);
   const isDesktop = useIsDesktopDialog();
   const [step, setStep] = useState<SeasonStep>(startStep);
   const [fromReview, setFromReview] = useState(startStep === 2);
   const [plan, setPlan] = useState<SeasonPlan | null>(initial ?? null);
-  const [form, setForm] = useState<SaveSeasonPlanRequest | null>(initial ? toSaveRequest(initial) : null);
+  const [form, setForm] = useState<SaveSeasonPlanRequest | null>(context.plan ?? context.draft ? toSaveRequest((context.plan ?? context.draft)!) : seed ?? null);
   const [warnings, setWarnings] = useState<SeasonPlanWarning[]>(context.warnings);
   const [editing, setEditing] = useState<SeasonWeek | null>(null);
   const [viewing, setViewing] = useState<SeasonWeek | null>(null);
@@ -411,12 +419,23 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
   // A week that is over is read, not edited.
   const openWeek = (week: SeasonWeek) => (progress.get(week.weekStart)?.finished ? setViewing(week) : setEditing(week));
 
+  const ladder = isLadder(form);
   const raceOptions = [
     ...races.map((race) => ({ value: race.goalId, label: race.name })),
+    { value: NO_RACE, label: t('Goal with no race') },
     { value: OTHER_RACE, label: t('Other') },
   ];
-  const targetRace = races.find((race) => race.goalId === form.raceGoalId);
-  const targetName = targetRace?.name ?? plan.raceName;
+  const targetRace = ladder ? undefined : races.find((race) => race.goalId === form.raceGoalId);
+  const targetName = ladder ? goalKindLabel(form.goalKind, form.goalOther) : targetRace?.name ?? plan.raceName;
+  // A goal with no race keeps the date the coach had; a fresh one lands about 15 weeks out, where the ladder fits.
+  const toNoRace = () => update({
+    raceGoalId: '',
+    raceDistanceKm: null,
+    goalKind: form.goalKind ?? 'continuous_5k',
+    targetDate: form.targetDate ?? (plan.raceDate > form.startWeek ? plan.raceDate : shiftWeek(form.startWeek, 15)),
+    blocks: [],
+    deloadEvery: 0,
+  });
   const raceKm = form.raceDistanceKm ?? targetRace?.distanceKm ?? null;
   const typedDistance = distanceText !== null || (raceKm != null && !RACE_DISTANCES.includes(raceKm));
   const distanceOptions = [
@@ -494,9 +513,9 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
       data-testid="season-plan-sheet"
     >
       {viewing && viewingProgress ? (
-        <SeasonWeekDetail plan={plan} week={viewing} progress={viewingProgress} />
+        ladder ? <LadderWeekDetail week={viewing} progress={viewingProgress} /> : <SeasonWeekDetail plan={plan} week={viewing} progress={viewingProgress} />
       ) : editing ? (
-        <SeasonWeekEditor plan={plan} week={editing} onChange={setEditing} />
+        ladder ? <LadderWeekEditor plan={plan} week={editing} onChange={setEditing} /> : <SeasonWeekEditor plan={plan} week={editing} onChange={setEditing} />
       ) : (
         <div className="flex min-w-0 flex-col gap-4">
           <Stepper step={step} />
@@ -509,21 +528,23 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
                     {missing.map((warning) => <li key={warning.code}>{warningText(warning)}</li>)}
                   </ul>
                 ) : null}
-                <GroupedSection title={t('Season race')} note={t("Races are added on the athlete's profile.")}>
-                  <GroupedRow label={t('Target race')} value={targetName} open={openRow === 'race'} onToggle={() => toggleRow('race')}>
+                <GroupedSection title={ladder ? t('The goal') : t('Season race')} note={t("Races are added on the athlete's profile.")}>
+                  <GroupedRow label={t('Target race')} value={ladder ? t('Goal with no race') : targetName} open={openRow === 'race'} onToggle={() => toggleRow('race')}>
                     <ChoiceChips
                       ariaLabel={t('Target race')}
                       options={raceOptions}
-                      value={form.raceGoalId}
+                      value={ladder ? NO_RACE : form.raceGoalId}
                       onChange={(raceGoalId) => {
                         if (raceGoalId === OTHER_RACE) onAddRace();
+                        else if (raceGoalId === NO_RACE) { setDistanceText(null); toNoRace(); }
                         else {
                           setDistanceText(null);
-                          update({ raceGoalId, raceDistanceKm: null, blocks: [] });
+                          update({ raceGoalId, raceDistanceKm: null, blocks: [], goalKind: null, targetDate: null, goalOther: null });
                         }
                       }}
                     />
                   </GroupedRow>
+                  {ladder ? <LadderGoalRows form={form} update={update} openRow={openRow} onToggle={toggleRow} /> : null}
                   {targetRace?.distanceOpen ? (
                     <GroupedRow
                       label={t('Season race distance')}
@@ -571,17 +592,19 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
                       </span>
                     </div>
                   </div>
-                  <div className="g-glist-item">
+                  {ladder ? null : <div className="g-glist-item">
                     <div className="g-glist-row">
                       <span className="g-glist-label">{t('Prep races')}</span>
                       <span className="g-glist-value">
                         {prepRaces.length ? prepRaces.map((race) => race.name).join(' · ') : <span className="g-glist-empty">{t('None')}</span>}
                       </span>
                     </div>
-                  </div>
+                  </div>}
                 </GroupedSection>
 
-                {context.startingPoint.enough === false ? (
+                {ladder ? (
+                  <LadderStartSection form={form} update={update} openRow={openRow} onToggle={toggleRow} />
+                ) : context.startingPoint.enough === false ? (
                   <GroupedSection title={t('Starting point')} note={t('Under 3 weeks of runs, so the coach sets the starting point.')} data-testid="season-starting-typed">
                     <GroupedInputRow label={t('Weekly volume')} inputMode="decimal" unit={t('km')} value={startWeekly} placeholder={kmText(context.startingPoint.weeklyKm)} onChange={(value) => { setStartWeekly(value); update({ startingWeeklyKm: parseKm(value) }); }} data-testid="season-starting-weekly" />
                     <GroupedInputRow label={t('Longest run')} inputMode="decimal" unit={t('km')} value={startLongest} placeholder={kmText(context.startingPoint.longestKm)} onChange={(value) => { setStartLongest(value); update({ startingLongestKm: parseKm(value) }); }} />
@@ -600,7 +623,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
 
               <div className="flex min-w-0 flex-col gap-4">
                 <SeasonArc plan={plan} />
-                <GroupedSection title={t('The structure')} note={t('0 means no lighter weeks.')}>
+                {ladder ? <LadderStructure plan={plan} form={form} update={update} /> : <GroupedSection title={t('The structure')} note={t('0 means no lighter weeks.')}>
                   <div className="g-glist-item">
                     <div className="g-glist-row">
                       <span className="g-glist-label">{t('Build weeks')}</span>
@@ -612,7 +635,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
                   <GroupedInputRow label={t('Lighter week every')} inputMode="numeric" unit={t('weeks')} value={String(form.deloadEvery)} onChange={(value) => { const every = Number(value); if (Number.isInteger(every) && every >= 0 && every <= 8) update({ deloadEvery: every }); }} />
                   <GroupedInputRow label={t('Peak weekly volume')} note={t('The peak of this plan only. It starts from the weekly target of the athlete, which does not change from here.')} inputMode="decimal" unit={t('km')} value={peakKm} onChange={(value) => { setPeakKm(value); update({ peakWeeklyKm: parseKm(value) }); }} />
                   <GroupedInputRow label={t('Peak long run')} inputMode="decimal" unit={t('km')} placeholder={plan.computedPeakLongKm != null ? String(plan.computedPeakLongKm) : undefined} value={peakLong} onChange={(value) => { setPeakLong(value); update({ peakLongKm: parseKm(value) }); }} />
-                </GroupedSection>
+                </GroupedSection>}
               </div>
             </div>
           ) : null}
@@ -622,10 +645,17 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
               <div className="g-season-blocks">
                 {plan.blocks.filter((block) => block.weeks > 0).map((shown) => {
                   const block = blockByPhase(shown.phase) ?? shown;
+                  if (ladder) {
+                    // The ladder's blocks come from the server: a block the form does not hold yet is added on change.
+                    const change = (next: SeasonBlock) => update({ blocks: [...(form.blocks.length ? form.blocks : plan.blocks).filter((item) => item.phase !== next.phase), next] });
+                    return <LadderBlockRows key={block.phase} block={{ ...block, weeks: shown.weeks }} openRow={openRow} onToggle={toggleRow} onChange={change} />;
+                  }
                   return <BlockRows key={block.phase} block={{ ...block, weeks: shown.weeks }} raceKm={plan.raceDistanceKm} openRow={openRow} onToggle={toggleRow} onChange={setBlock} />;
                 })}
               </div>
-              <p className="g-small g-muted m-0">{t('In a race week the race takes the place of the key session.')}</p>
+              {ladder
+                ? <p className="g-small g-muted m-0">{t('A rest day between every two sessions. Four sessions only after 3 clean weeks.')}</p>
+                : <p className="g-small g-muted m-0">{t('In a race week the race takes the place of the key session.')}</p>}
             </div>
           ) : null}
 
@@ -638,15 +668,17 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
                 </ul>
               ) : null}
               {isDesktop ? (
-                <WeeksTable plan={plan} progress={progress} onOpen={openWeek} />
+                ladder ? <LadderWeeksTable plan={plan} progress={progress} onOpen={openWeek} /> : <WeeksTable plan={plan} progress={progress} onOpen={openWeek} />
               ) : (
                 <div className="flex min-w-0 flex-col gap-2">
-                  {plan.weeks.map((week) => <WeekListRow key={week.weekStart} plan={plan} week={week} done={progress.get(week.weekStart)} onOpen={() => openWeek(week)} />)}
+                  {plan.weeks.map((week) => (ladder
+                    ? <LadderWeekListRow key={week.weekStart} week={week} done={progress.get(week.weekStart)} onOpen={() => openWeek(week)} />
+                    : <WeekListRow key={week.weekStart} plan={plan} week={week} done={progress.get(week.weekStart)} onOpen={() => openWeek(week)} />))}
                 </div>
               )}
               <p className="g-small g-muted m-0 inline-flex items-center gap-1.5">
                 <Flag aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                {plan.raceName} · {formatMonthDay(plan.raceDate)}
+                {ladder ? goalKindLabel(plan.goalKind, plan.raceName) : plan.raceName} · {formatMonthDay(plan.raceDate)}
               </p>
               <p className="g-small g-muted m-0">{t('Nothing here reaches the athlete.')}</p>
               {saved ? (
