@@ -1,4 +1,4 @@
-import { useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useMemo, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { AlertTriangle, Check, Flag, Minus, Plus, Scale, X } from 'lucide-react';
 import type { WeekAutofillAthleteContext } from '../../api/planning-contracts';
@@ -125,7 +125,7 @@ export type AthleteWeekSummaryProps = {
   onApprove: () => void;
 };
 
-/** One line under the athlete's name: km run of the week's plan, quality runs done, and a small approve. */
+/** Under the athlete's name, one field per row: km run of the week's plan, scheduled, suggested, quality runs done, race; then a small approve. */
 export function AthleteWeekSummary({ context, result, active, busy, onApprove }: AthleteWeekSummaryProps) {
   if (!context || !result) return null;
   const hasSuggestions = active && hasApprovable(result);
@@ -137,41 +137,33 @@ export function AthleteWeekSummary({ context, result, active, busy, onApprove }:
   // The suggestions still waiting (ghosts), so the line adds up to what approval gives.
   const suggested = active ? Math.round(result.suggestedKm * 10) / 10 : 0;
   const over = weekOverTargetKm(result, active);
+  // One field per row (label, then its number), the numbers lined up in one column: the old single line
+  // broke in the middle of a field in the narrow name column ("מוצעים 96 0/0 · איכות", 2026-11-08).
+  const row = (testId: string, label: ReactNode, value: ReactNode, tone?: 'over', title?: string) => (
+    <div className="contents" data-testid={testId}>
+      <dt className={tone === 'over' ? 'text-partial' : 'text-g-muted'} title={title}>{label}</dt>
+      <dd className={`m-0 text-end${tone === 'over' ? ' text-partial' : ''}`} title={title}><bdi dir="ltr" style={ltrIsolate}>{value}</bdi></dd>
+    </div>
+  );
   return (
-    <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1.5" data-testid="athlete-week-summary">
-        <span className="g-num t-caption min-w-0 flex-1 break-words text-g-text-2" data-testid="athlete-week-line">
-          {result.targetIsProposal
-            ? <bdi dir="ltr" style={ltrIsolate}>{doneKm}</bdi>
-            : <bdi dir="ltr" style={ltrIsolate}>{doneKm}/{Math.round(plannedKm)}</bdi>} {t('km')}
-          {result.targetKm != null ? (
-            <span className="text-g-muted" title={t('Scheduled now this week: {km} km', { km: scheduled })} data-testid="athlete-week-scheduled">
-              <span aria-hidden="true"> · </span>{t('scheduled {km}', { km: scheduled })}
-            </span>
-          ) : null}
-          {suggested > 0 && !result.targetIsProposal ? (
-            <span className="text-g-muted" data-testid="athlete-week-suggested">
-              <span aria-hidden="true"> · </span>{t('suggested {km}', { km: suggested })}
-            </span>
-          ) : null}
-          {over > 0 ? (
-            <span className="text-partial" title={t('Scheduled and suggested together pass the target by {km} km', { km: over })} data-testid="athlete-week-over">
-              <span className="text-g-muted" aria-hidden="true"> · </span>{t('{km} over', { km: over })}
-            </span>
-          ) : null}
-          {result.targetIsProposal && result.targetKm != null ? (
-            <span className="text-g-muted" data-testid="athlete-week-proposed">
-              <span aria-hidden="true"> · </span>{t('suggested {km}', { km: Math.round(result.targetKm) })}
-            </span>
-          ) : null}
-          <span className="text-g-muted" aria-hidden="true"> · </span>
-          <bdi dir="ltr" style={ltrIsolate}>{result.qualityDoneCount}/{result.qualityCount}</bdi> {t('quality')}
-          {raceKm > 0 ? (
-            <span className="text-partial" data-testid="athlete-week-race">
-              <span className="text-g-muted" aria-hidden="true"> · </span>
-              <Flag className="inline h-3 w-3 align-[-2px]" aria-hidden="true" /> {t('race {km}', { km: raceKm })}
-            </span>
-          ) : null}
-        </span>
+    <div className="mt-0.5 flex min-w-0 flex-col items-start gap-1.5" data-testid="athlete-week-summary">
+        <dl className="g-num t-caption m-0 grid grid-cols-[auto_auto] gap-x-3 gap-y-px text-g-text-2" data-testid="athlete-week-line">
+          {row('athlete-week-km', t('Km'), result.targetIsProposal ? doneKm : `${doneKm}/${Math.round(plannedKm)}`)}
+          {result.targetKm != null
+            ? row('athlete-week-scheduled', t('Scheduled'), scheduled, undefined, t('Scheduled now this week: {km} km', { km: scheduled }))
+            : null}
+          {suggested > 0 && !result.targetIsProposal ? row('athlete-week-suggested', t('Suggested'), suggested) : null}
+          {over > 0
+            ? row('athlete-week-over', t('Over the target'), over, 'over', t('Scheduled and suggested together pass the target by {km} km', { km: over }))
+            : null}
+          {result.targetIsProposal && result.targetKm != null
+            ? row('athlete-week-proposed', t('Suggested'), Math.round(result.targetKm))
+            : null}
+          {row('athlete-week-quality', t('Quality'), `${result.qualityDoneCount}/${result.qualityCount}`)}
+          {raceKm > 0
+            ? row('athlete-week-race', <><Flag className="inline h-3 w-3 align-[-2px]" aria-hidden="true" /> {t('Race')}</>, raceKm, 'over')
+            : null}
+        </dl>
         {hasSuggestions || extension ? (
           <button
             type="button"
