@@ -4,7 +4,7 @@ import { GlassCard } from '../glass';
 import { t } from '../../i18n/i18n.ts';
 import { getAthletePlanReadyCard } from '../../api/runcompare';
 import type { PlanReadyCard } from '../../api/planning-contracts';
-import { nextWeekStart, planReadyHeading, planReadyTitle } from './plan-ready-card.ts';
+import { planReadyHeading, planReadyTitle, planReadyWeeksToShow } from './plan-ready-card.ts';
 
 const DISMISS_KEY = 'rc.planReady.dismissed';
 
@@ -31,10 +31,10 @@ export function PlanReadyHomeCard({ weekStart, onOpenWeek }: { weekStart: string
   useEffect(() => {
     if (!weekStart) return undefined;
     let cancelled = false;
-    // A coach usually sends the plan at the end of the week: with no card for this week, next week's shows already.
+    // A coach usually sends the plan at the end of the week: next week's card shows the moment it is sent,
+    // ahead of this week's; with none, this week's card stays.
     const load = async () => {
-      for (const week of [weekStart, nextWeekStart(weekStart)]) {
-        if (dismissedWeeks().includes(week)) continue;
+      for (const week of planReadyWeeksToShow(weekStart, dismissedWeeks())) {
         const next = await getAthletePlanReadyCard(week);
         if (cancelled) return;
         if (next) { setCard(next); return; }

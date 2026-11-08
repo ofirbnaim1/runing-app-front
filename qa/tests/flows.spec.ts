@@ -423,13 +423,9 @@ test.describe('plan is ready', () => {
     if (await composer.getByRole('alert').isVisible().catch(() => false)) await composer.getByTestId('plan-ready-send').click();
     await expect(composer).toBeHidden();
 
-    // Noa's Home, this week: next week's card shows already (a card of this week, from another run, is closed).
-    const today = new Date();
-    const sunday = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay()));
-    const thisWeek = sunday.toISOString().slice(0, 10);
+    // Noa's Home, this week: next week's card shows at once, ahead of any open card of this week.
     const context = await browser.newContext({ storageState: authFile('noa') });
     try {
-      await context.addInitScript((week) => window.localStorage.setItem('rc.planReady.dismissed', JSON.stringify([week])), thisWeek);
       const home = await context.newPage();
       await home.goto('/dashboard');
       const card = home.getByTestId('plan-ready-home-card');

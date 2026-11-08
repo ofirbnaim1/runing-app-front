@@ -36,3 +36,9 @@ export function nextWeekStart(weekStart: string): string {
   date.setUTCDate(date.getUTCDate() + 7);
   return date.toISOString().slice(0, 10);
 }
+
+/** The weeks whose card Home looks up, in order: next week's first, so a plan sent on Friday or Saturday
+ * shows at once even while this week's card is still open; then this week's. Weeks the athlete closed are skipped. */
+export function planReadyWeeksToShow(weekStart: string, dismissed: readonly string[]): string[] {
+  return [nextWeekStart(weekStart), weekStart].filter((week) => !dismissed.includes(week));
+}
