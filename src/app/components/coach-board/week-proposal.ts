@@ -3,7 +3,9 @@ import { t } from '../../i18n/i18n.ts';
 import { inferWorkoutTypeFromName, liveWorkoutCode, nominalWorkoutKm, normalizeWorkoutType } from '../planning/workout-code.ts';
 import { codeTypeOf } from '../planning/workout-code-reading.ts';
 import { regionLabel } from '../../utils/bodyMap.ts';
+import { goalKindLabel, minutesText, phaseLabel as seasonPlanPhaseLabel } from '../../utils/seasonPlan.ts';
 import { estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate.ts';
+import { ladderDates, ladderTemplateId, ladderWeekSessions, ladderWhyLines } from './ladder-proposal.ts';
 import { seasonLongChoice, seasonPhase, seasonPick, seasonSessions, seasonWhyLines, type SeasonSession } from './season-proposal.ts';
 import {
   addDays,
@@ -769,6 +771,7 @@ const sameDate = (value: string) => (value || '').slice(0, 10);
 export function computeWeekProposal(input: ProposalInput): AutofillResult {
   const { athlete, assignments, weekStart, today } = input;
   const mode = input.mode ?? 'normal';
+  if (athlete.season?.goalKind) return ladderProposal(input, athlete.season, mode);
   const history = withWeekRace(readableHistory(athlete.history, input.templates), athlete.blockedDates, weekStart, today);
   // The approved season plan's week, when it has numbers: the week is built from it, not grown from the recent load.
   const season = athlete.season && athlete.season.plannedKm != null && athlete.season.plannedKm > 0 ? athlete.season : null;
@@ -1013,6 +1016,61 @@ function seasonVolume(season: NonNullable<WeekAutofillAthleteContext['season']>,
   let km = season.plannedKm ?? 0;
   if (mode === 'light') km *= LIGHT_FACTOR;
   return { km: Math.round(km), deload: season.deload || season.recovering, averageKm: averageKm == null ? null : Math.round(averageKm) };
+}
+
+/**
+ * A season plan for a goal with no race: the week is the plan's sessions only, in minutes, with a rest day between
+ * every two. No km target, no easy runs around them and no quality: the coach's own sessions count as sessions.
+ */
+function ladderProposal(input: ProposalInput, season: NonNullable<WeekAutofillAthleteContext['season']>, mode: ProposalMode): AutofillResult {
+  const { athlete, assignments, weekStart, today } = input;
+  const plain = computeWeekAutofill(input);
+  const days = new Set(Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)));
+  const own = assignments.filter((item) => isLiveAssignment(item) && !isAutofillOrigin(item) && days.has(sameDate(item.scheduledDate)));
+  const all = ladderWeekSessions(season, mode === 'light');
+  const wanted = mode === 'break' ? [] : all.slice(0, Math.max(0, all.length - own.length));
+  const rejected = new Set(input.rejectedDates ?? []);
+  const skip = new Set(input.locks?.skipDates ?? []);
+  const free = eligibleDates({ athlete, assignments, weekStart, today, ignore: new Set(input.removableIds ? Array.from(input.removableIds) : []) })
+    .filter((date) => !rejected.has(date) && !skip.has(date));
+  const dates = ladderDates({ weekStart, free, hardDates: new Set(own.map((item) => sameDate(item.scheduledDate))), count: wanted.length });
+  const notes: string[] = [];
+  if (dates.length < wanted.length) notes.push(t('Not enough free days for every session with a rest day between them'));
+  // The long session lands on the last day.
+  const ordered = dates.length < wanted.length ? wanted.filter((item) => item.kind !== 'long').slice(0, dates.length) : wanted;
+  const picks: AutofillSuggestion[] = [];
+  ordered.forEach((item, index) => {
+    const type = season.ladderStep != null ? 'runwalk' : item.kind === 'long' ? 'long' : 'easy';
+    const templateId = ladderTemplateId(input.templates, type);
+    const template = input.templates.find((one) => one.templateId === templateId);
+    if (!template || !dates[index]) return;
+    const pick = toPick(dates[index], template, item.why, false, item.custom);
+    picks.push({ ...pick, workoutType: type });
+  });
+  const minutes = Math.round(ordered.reduce((sum, item) => sum + item.minutes, 0) * 10) / 10;
+  const pickedKm = Math.round(picks.reduce((sum, pick) => sum + pick.km, 0) * 10) / 10;
+  const phase = seasonPlanPhaseLabel(season.phase as never);
+  return {
+    ...plain,
+    targetKm: plain.targetKm,
+    targetIsProposal: false,
+    status: picks.length > 0 ? 'ok' : 'no_gap',
+    suggestions: picks,
+    suggestedKm: pickedKm,
+    gapKm: 0,
+    unbalanced: false,
+    extension: null,
+    proposal: {
+      phase,
+      reason: t('Season plan: {goal} · week {n} of {total} · {minutes}', { goal: goalKindLabel(season.goalKind, season.raceName), n: season.weekNumber, total: season.totalWeeks, minutes: minutesText(minutes) }),
+      mode,
+      volumeKm: mode === 'break' ? 0 : pickedKm,
+      review: [],
+      notes,
+      season: { weekNumber: season.weekNumber, totalWeeks: season.totalWeeks, raceName: season.raceName },
+      whyLines: mode === 'break' ? [t('A break week: nothing is proposed')] : ladderWhyLines(season, ordered, mode),
+    },
+  };
 }
 
 /** The plan's day for a session when it is free and clear of the long run, other sessions and races; else the nearest clear day. */
