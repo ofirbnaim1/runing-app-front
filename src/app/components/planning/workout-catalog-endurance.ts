@@ -13,6 +13,7 @@ import {
   easy,
   float,
   m,
+  measured,
   n,
   recovery,
   repeat,
@@ -338,6 +339,96 @@ function runwalkDistance(meters: number, walkSeconds: number): CatalogForm {
   };
 }
 
+// The beginners ladder (sketch P1sSCTmG…): the forms the season plan's walk-run steps need that the ratios above do
+// not have. Every one opens with 3 minutes of brisk walking and runs at a talking pace. Steps 1, 2, 6, 7 and 8 are
+// rnw-60-120, rnw-60-90, rnw-240-60, rnw-300-60 and rnw-480-60; the long session of steps 3–7 is the same form with
+// more reps. Built the same way as the season proposal's sessions (ladder-proposal.ts), and tested against them.
+
+const LADDER_WALK_IN = 3;
+const ladderRun = (minutes: number) => easy(s(Math.round(minutes * 60)));
+const ladderWalk = (minutes: number) => recovery(`w${Math.round(minutes * 60)}`);
+const walkIn = () => measured('warmup', m(LADDER_WALK_IN), 'walk');
+
+type LadderSpec = { id: string; title: string; blurb: string; rows: CatalogForm['rows']; defaults: CatalogParams; main: (params: CatalogParams) => Array<WorkoutStep | null> };
+
+function ladderForm(spec: LadderSpec): CatalogForm {
+  return {
+    id: spec.id,
+    type: 'runwalk',
+    group: 'ladder',
+    title: spec.title,
+    blurb: spec.blurb,
+    rows: spec.rows,
+    cols: null,
+    chips: [],
+    defaults: spec.defaults,
+    main: (params) => [walkIn(), ...spec.main(params)].filter((step): step is WorkoutStep => step !== null),
+    cap: noCap,
+    warmup: false,
+  };
+}
+
+/** A step of run/walk reps: the regular count first, the long session's count next. */
+const ladderReps = (id: string, title: string, run: number, walk: number, counts: number[], blurb = tk('Beginners ladder: the regular session, more reps for the long one')) => ladderForm({
+  id, title, blurb, rows: repsAxis(counts), defaults: { reps: n(counts[0]) },
+  main: (q) => [repeat(count(q), [ladderRun(run), ladderWalk(walk)])],
+});
+
+/** Run, walk, run: the steps where the runs are almost non-stop. */
+const ladderSplit = (id: string, title: string, first: number, then: number, blurb: string) => ladderForm({
+  id, title, blurb, rows: minutesAxis([then], 'then', tk('Last run')), defaults: { then: m(then) },
+  main: (q) => [ladderRun(first), ladderWalk(1), easy(q.then)],
+});
+
+/** The variety session of steps 4–9: the step's load in another shape, never a longer run than the step's. */
+const ladderPyramid = (id: string, title: string, runs: number[], walk: number) => ladderForm({
+  id, title, blurb: tk('Beginners ladder: a pyramid, the same load in another shape'), rows: repsAxis([1], 'sets', tk('Sets')), defaults: { sets: n(1) },
+  main: () => runs.flatMap((run) => [ladderRun(run), ladderWalk(walk)]),
+});
+
+/** The long session of steps 8–9: whole reps of the step, then a short run. */
+const ladderLongTail = (id: string, title: string, reps: number, run: number, then: number) => ladderForm({
+  id, title, blurb: tk('Beginners ladder: the long session, a short run at the end'), rows: repsAxis([reps]), defaults: { reps: n(reps) },
+  main: (q) => [repeat(count(q), [ladderRun(run), ladderWalk(1)]), ladderRun(then)],
+});
+
+function LADDER_FORMS(): CatalogForm[] {
+  const regular = tk('Beginners ladder: the regular session');
+  const long = tk('Beginners ladder: the long session, a short run at the end');
+  return [
+    // Run/walk forms of the steps that had none.
+    ladderReps('lad-3', tk('Step 3 · run 90s / walk 90s'), 1.5, 1.5, [9, 11]),
+    ladderReps('lad-4', tk('Step 4 · run 2m / walk 90s'), 2, 1.5, [8, 10]),
+    ladderReps('lad-5', tk('Step 5 · run 3m / walk 90s'), 3, 1.5, [6, 7]),
+    ladderReps('lad-9', tk('Step 9 · 2 × (run 12m / walk 1m)'), 12, 1, [2], regular),
+    ladderSplit('lad-10', tk('Step 10 · run 16m, walk 1m, run 10m'), 16, 10, regular),
+    ladderSplit('lad-11', tk('Step 11 · run 22m, walk 1m, run 5m'), 22, 5, regular),
+    ladderForm({
+      id: 'lad-12', title: tk('Step 12 · run 30m non-stop'), blurb: tk('Beginners ladder: the end of the ladder, 30 minutes non-stop'),
+      rows: minutesAxis([30], 'duration', tk('Duration')), defaults: { duration: m(30) }, main: (q) => [easy(q.duration)],
+    }),
+    // After the ladder: the non-stop block.
+    ladderReps('lad-c-15', tk('Run 15m / walk 1m × 3'), 15, 1, [3, 2, 4], tk('After the ladder: longer runs with one short walk')),
+    ladderForm({
+      id: 'lad-c-nonstop', title: tk('Run non-stop 40–60m'), blurb: tk('After the ladder: the non-stop run grows 10 minutes every two weeks'),
+      rows: minutesAxis([40, 50, 60], 'duration', tk('Duration')), defaults: { duration: m(40) }, main: (q) => [easy(q.duration)],
+    }),
+    // The pyramids of steps 4–9.
+    ladderPyramid('lad-p4', tk('Step 4 · pyramid 1-1.5-2-1.5-1m, twice'), [1, 1.5, 2, 1.5, 1, 1, 1.5, 2, 1.5, 1], 1.5),
+    ladderPyramid('lad-p5', tk('Step 5 · pyramid 1-2-3-2-1m, then 2-3-2m'), [1, 2, 3, 2, 1, 2, 3, 2], 1.5),
+    ladderPyramid('lad-p6', tk('Step 6 · pyramid 2-3-4-4-4-3-2m'), [2, 3, 4, 4, 4, 3, 2], 1),
+    ladderPyramid('lad-p7', tk('Step 7 · pyramid 3-4-5-5-4-3m'), [3, 4, 5, 5, 4, 3], 1),
+    ladderPyramid('lad-p8', tk('Step 8 · pyramid 3-5-8-5-3m'), [3, 5, 8, 5, 3], 1),
+    ladderPyramid('lad-p9', tk('Step 9 · pyramid 6-12-6m'), [6, 12, 6], 1),
+    // The long sessions of steps 8–12: a run at the end.
+    ladderLongTail('lad-l8', tk('Step 8 long · 3 × (run 8m / walk 1m) + run 6m'), 3, 8, 6),
+    ladderLongTail('lad-l9', tk('Step 9 long · 2 × (run 12m / walk 1m) + run 6m'), 2, 12, 6),
+    ladderSplit('lad-l10', tk('Step 10 long · run 16m, walk 1m, run 16m'), 16, 16, long),
+    ladderSplit('lad-l11', tk('Step 11 long · run 22m, walk 1m, run 12m'), 22, 12, long),
+    ladderSplit('lad-l12', tk('Step 12 long · run 30m, walk 1m, run 6m'), 30, 6, long),
+  ];
+}
+
 const RUNWALK: CatalogForm[] = [
   runwalkRatio(30, 30),
   runwalkRatio(30, 90),
@@ -362,6 +453,7 @@ const RUNWALK: CatalogForm[] = [
   runwalkDistance(400, 120),
   runwalkDistance(1000, 60),
   runwalkDistance(800, 90),
+  ...LADDER_FORMS(),
 ];
 
 // ── Long ────────────────────────────────────────────────────────────────────────────────────────────

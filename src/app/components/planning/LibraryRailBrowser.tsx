@@ -152,8 +152,10 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
     }
     return map;
   }, [railType, pace]);
-  const ordered = (group: RailGroup<WorkoutTemplate>) => orderGroupRows<RailRow<WorkoutTemplate>>(
-    [...group.saved, ...group.bases], (row) => levels.get(row.key), (row) => kms.get(row.key) ?? 0);
+  // The beginners ladder reads step by step, as the rail model ordered it.
+  const ordered = (group: RailGroup<WorkoutTemplate>) => (group.id === 'ladder'
+    ? [...group.saved, ...group.bases]
+    : orderGroupRows<RailRow<WorkoutTemplate>>([...group.saved, ...group.bases], (row) => levels.get(row.key), (row) => kms.get(row.key) ?? 0));
   const favoriteRows = useMemo(() => {
     const byId = new Map<string, RailRow<WorkoutTemplate>>();
     for (const one of rail) for (const group of one.groups) for (const row of group.saved) byId.set(row.template.templateId, row);
