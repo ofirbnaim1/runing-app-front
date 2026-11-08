@@ -150,6 +150,10 @@ export const weekAutofillHe: Dictionary = {
   '{done} · target {target}': '{done} · יעד {target}',
   'suggested {km}': 'מוצעים {km}',
   '{km} over': '{km} מעל היעד',
+  // The board's week rows (one field per row, 2026-11-08)
+  'Suggested': 'מוצעים',
+  'Over the target': 'מעל היעד',
+  'Race': 'תחרות',
   'Scheduled and suggested together pass the target by {km} km': 'המשובץ והמוצע יחד עוברים את היעד ב-{km} ק"מ',
   "Rejected {name}'s suggestions for this week.": 'ההצעות של {name} לשבוע הזה נדחו.',
   "Rejected {count} athletes' suggestions for this week.": {
