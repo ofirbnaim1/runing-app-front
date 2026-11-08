@@ -13,6 +13,7 @@ import {
   formatWorkoutOverviewRunPace,
   type WorkoutOverviewRow,
 } from '../../workouts/WorkoutOverviewList';
+import { FitOneLine } from '../../brand/FitOneLine';
 
 /** Rows shown per week on the phone before "N more workouts". */
 export const WEEK_PREVIEW_ROWS = 3;
@@ -92,7 +93,7 @@ function HistoryRowItem<T extends Row>({ row, onRowClick, isRowExpanded, renderE
         <button type="button" className="flex min-w-0 flex-1 flex-col gap-0.5 bg-transparent p-0 text-start" onClick={() => onRowClick(row)}>
           <span className="flex min-w-0 items-center gap-2">
             <span className="g-small g-sub g-num shrink-0">{formatShortDay(row.date.slice(0, 10))}</span>
-            <span className="t-body min-w-0 flex-1 break-words font-medium text-g-text">{row.title}</span>
+            <FitOneLine dir="auto" className="t-body flex-1 font-medium text-g-text">{row.title}</FitOneLine>
             {tag ? <span className={`g-badge shrink-0 ${TAG_CLASS[tag.tone]}`}>{tag.label}</span> : null}
           </span>
           <span className="g-small g-sub flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">

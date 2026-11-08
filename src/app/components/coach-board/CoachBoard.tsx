@@ -122,6 +122,7 @@ import {
 import { useLastWeekShadows } from './useLastWeekShadows';
 import { AssignFlow } from './AssignFlow';
 import { PlanReadyComposer } from './PlanReadyComposer';
+import { FitOneLine } from '../brand/FitOneLine';
 
 
 // B15: the coach board in Scheduled workouts. Rows are athletes, columns the 7 days of a Sunday
@@ -1792,11 +1793,11 @@ function BoardChipButton({
             {chip.isKey ? <Star className="h-3 w-3 shrink-0 fill-current text-partial" aria-hidden="true" /> : null}
           </span>
           {summary.block ? (
-            <bdi dir="ltr" className="g-num block w-full min-w-0 truncate text-start t-small font-semibold leading-tight text-g-text" title={chip.name} data-testid="board-chip-code">
+            <FitOneLine dir="ltr" className="g-num w-full text-start t-small font-semibold leading-tight text-g-text" title={chip.name} data-testid="board-chip-code">
               {summary.block}
-            </bdi>
+            </FitOneLine>
           ) : (
-            <span className="block w-full min-w-0 truncate t-small font-semibold leading-tight text-g-text" title={chip.name}>{chip.name}</span>
+            <FitOneLine dir="auto" className="w-full t-small font-semibold leading-tight text-g-text" title={chip.name}>{chip.name}</FitOneLine>
           )}
           {summary.meters != null || summary.mainPace != null ? (
             <span className="g-num flex w-full min-w-0 items-center gap-1.5 t-caption text-g-text-2" data-testid="board-chip-numbers">

@@ -7,6 +7,7 @@ import { availableBoardActions, type BoardMenuAction } from './board-actions';
 import { todayIsoDate } from '../planning/assignment-board';
 import { isAwaitingReview, isPendingId, type BoardChipTone } from './board-grid';
 import type { WeekShadow } from './board-batch';
+import { FitOneLine } from '../brand/FitOneLine';
 
 // Shared by the desktop chip and the phone day rows: tone colours, the action menu, the Garmin mark and the
 // "waiting for review" dot.
@@ -118,7 +119,7 @@ export function LastWeekShadows({ items }: { items: readonly WeekShadow[] | unde
           aria-label={t('Last week: {name}', { name: item.name })}
         >
           <History className="h-3 w-3 shrink-0" aria-hidden="true" />
-          <span className="truncate" dir="auto">{item.name}</span>
+          <FitOneLine dir="auto">{item.name}</FitOneLine>
         </span>
       ))}
     </div>

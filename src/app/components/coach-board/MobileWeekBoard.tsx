@@ -98,11 +98,6 @@ function weekDays(weekStart: string): string[] {
   return Array.from({ length: 7 }, (_, index) => new Date(start + index * 86_400_000).toISOString().slice(0, 10));
 }
 
-/** A code may wrap after its joints (+, @, ›, ·), never inside a number: "3×(10m+2m)@T". */
-function breakable(code: string): string {
-  return code.replace(/([+@›·])/g, '​$1');
-}
-
 function chipType(assignment: AssignedWorkout) {
   return libraryItemType({ name: assignment.name, workoutType: assignment.workoutType, steps: (assignment.resolvedSteps ?? []) as WorkoutStep[] });
 }
@@ -437,9 +432,9 @@ function MobileCell({ chip, pace, onOpen }: { chip: BoardChip<AssignedWorkout>; 
         {chip.isKey ? <Star className="h-3 w-3 shrink-0 fill-current text-partial" aria-hidden="true" /> : null}
         <GarminChipMark assignment={assignment} />
       </span>
-      <bdi dir="ltr" className="g-num line-clamp-2 block w-full min-w-0 break-words text-start t-small font-semibold leading-tight text-g-text" data-testid="mboard-code">
-        {breakable(summary.block) || chip.name}
-      </bdi>
+      <FitOneLine dir="ltr" className="g-num w-full text-start t-small font-semibold leading-tight text-g-text" data-testid="mboard-code">
+        {summary.block || chip.name}
+      </FitOneLine>
       <span className="g-num flex w-full min-w-0 items-center gap-1.5 t-caption">
         {summary.meters != null ? <span className="shrink-0 text-g-text-2">{formatPlannedDistance(summary.meters / 1000)}</span> : null}
         {summary.mainPace != null ? <span className="min-w-0 truncate text-g-muted">{formatPace(summary.mainPace)}</span> : null}
