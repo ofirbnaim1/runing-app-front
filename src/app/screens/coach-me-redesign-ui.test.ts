@@ -19,7 +19,11 @@ test('coach settings: no Units row, system management and sign out at the bottom
   assert.doesNotMatch(coach, /t\('Units'\)/);
   assert.ok(coach.indexOf('data-testid="me-owner-row"') < coach.indexOf('data-testid="me-sign-out-row"'));
   assert.ok(coach.indexOf("t('Privacy Policy')") < coach.indexOf('data-testid="me-owner-row"'));
-  assert.match(coach, /data-testid="me-accounts-sheet"/);
+  // Accounts: an always-open card above the push card, no row and no sheet (coach switches accounts all the time).
+  assert.doesNotMatch(coach, /me-accounts-sheet|me-accounts-row/);
+  const me = read('src/app/screens/Me.tsx');
+  assert.ok(me.indexOf('<MeAccountsCard pinned') < me.indexOf('<PushNotificationsCard audience="coach"'));
+  assert.match(sections, /data-testid="me-accounts-card"/);
   // The owner row is no longer at the top of the coach page.
   assert.match(read('src/app/screens/Me.tsx'), /\{isAthlete && isGlobalOwner\(authContext\) \? \(/);
 });

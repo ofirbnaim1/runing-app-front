@@ -54,7 +54,8 @@ test('the switcher is off unless the server turns it on for this user', async ()
   const me = readFileSync(new URL('./screens/Me.tsx', import.meta.url), 'utf8');
   assert.match(me, /const showAccounts = Boolean\(authContext\?\.canSwitchAccounts \|\| deviceAllowsSwitching\(\)\);/);
   assert.match(me, /\{showAccounts \? <MeAccountsCard/);
-  assert.match(me, /showAccounts=\{showAccounts\}/);
+  // Coach too: the always-open accounts card shows only when switching is on.
+  assert.match(me, /\{showAccounts \? <MeAccountsCard pinned/);
   const card = readFileSync(new URL('./components/coach/athlete-view/AccountSwitchCard.tsx', import.meta.url), 'utf8');
   assert.match(card, /if \(!state\?\.canManage\) return null;/);
 });
