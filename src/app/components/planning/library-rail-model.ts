@@ -84,6 +84,24 @@ export function orderGroupRows<R extends { cls: OrderClass }>(
     || kmOf(a) - kmOf(b));
 }
 
+/**
+ * How many rows of each level the given groups hold; rows with no level are not counted. Pass the groups as they are
+ * shown (after the search and the group or rep chip), so a level chip's number matches what tapping it lists.
+ */
+export function countLevels<R extends { key: string }, L extends string>(
+  groups: ReadonlyArray<{ saved: ReadonlyArray<R>; bases: ReadonlyArray<R> }>,
+  levelOf: (row: R) => L | null | undefined,
+): Map<L, number> {
+  const counts = new Map<L, number>();
+  for (const group of groups) {
+    for (const row of [...group.saved, ...group.bases]) {
+      const level = levelOf(row);
+      if (level) counts.set(level, (counts.get(level) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
 /** Every type with its groups; a type with nothing saved and no catalog shape is left out. */
 export function buildRail<T extends RailTemplate>(
   templates: ReadonlyArray<T>,
