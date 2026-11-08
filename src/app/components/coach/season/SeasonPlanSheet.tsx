@@ -96,9 +96,14 @@ function shownProgress(done: SeasonWeekProgress | undefined): boolean {
   return Boolean(done && (done.finished || done.assignedKm > 0 || done.doneKm > 0));
 }
 
+/** The week's own words, and whether it was run well over its plan. */
+function rowTags(week: SeasonWeek, done: SeasonWeekProgress | undefined): string[] {
+  return done?.abovePlan ? [...weekTags(week), t('Above plan')] : weekTags(week);
+}
+
 function WeekListRow({ plan, week, done, onOpen }: { plan: SeasonPlan; week: SeasonWeek; done?: SeasonWeekProgress; onOpen: () => void }) {
   const sessions = weekSessions(plan, week);
-  const tags = weekTags(week);
+  const tags = rowTags(week, done);
   return (
     <button type="button" className="g-season-week" data-phase={week.phase} onClick={onOpen} data-testid={`season-week-${week.number}`}>
       <span className="flex min-w-0 items-baseline justify-between gap-3">
@@ -152,8 +157,8 @@ function WeeksTable({ plan, progress, onOpen }: { plan: SeasonPlan; progress: Ma
         <tbody>
           {plan.weeks.map((week) => {
             const sessions = weekSessions(plan, week);
-            const tags = weekTags(week);
             const done = progress.get(week.weekStart);
+            const tags = rowTags(week, done);
             const shown = shownProgress(done) ? done : undefined;
             return (
               <tr key={week.weekStart} data-phase={week.phase} tabIndex={0} onClick={() => onOpen(week)} onKeyDown={(event) => { if (event.key === 'Enter') onOpen(week); }}>
@@ -293,6 +298,8 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
   const [startWeekly, setStartWeekly] = useState(kmText(initial?.startingWeeklyKm));
   const [startLongest, setStartLongest] = useState(kmText(initial?.startingLongestKm));
   const previewRun = useRef(0);
+  const [previewLost, setPreviewLost] = useState(false);
+  const [previewTry, setPreviewTry] = useState(0);
 
   // A preview answers for the form as it was: only the newest one may land.
   useEffect(() => {
@@ -305,15 +312,24 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
           setPlan(result.plan);
           setWarnings(result.warnings);
           setError('');
+          setPreviewLost(false);
           // A new target race came with empty blocks: its distance's table is the server's answer.
           setForm((current) => (current && current.blocks.length === 0 ? { ...current, blocks: result.plan.blocks } : current));
         })
-        .catch(() => {
-          if (run === previewRun.current) setError(t('These blocks do not fit the weeks until the race.'));
+        .catch((failure: unknown) => {
+          if (run !== previewRun.current) return;
+          // Only the server's "no" is about the blocks. A lost connection says nothing about them and locks nothing:
+          // the next step saves through the server anyway.
+          if ((failure as { response?: { status?: number } } | null)?.response?.status === 400) {
+            setPreviewLost(false);
+            setError(t('These blocks do not fit the weeks until the race.'));
+          } else {
+            setPreviewLost(true);
+          }
         });
     }, PREVIEW_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [athleteId, form, step]);
+  }, [athleteId, form, step, previewTry]);
 
   const races = context.races;
   const progress = useMemo(() => progressByWeek(context.progress), [context.progress]);
@@ -335,6 +351,8 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
   };
 
   const persist = async (request: SaveSeasonPlanRequest) => {
+    // A preview still on its way answers for an older form: it must not land over what is saved now.
+    previewRun.current += 1;
     setSaving(true);
     setError('');
     try {
@@ -407,6 +425,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
   ];
   // The server fills the session table for empty blocks.
   const setRaceKm = (raceDistanceKm: number | null, before: number | null) => update({ raceDistanceKm, blocks: blocksForDistance(form.blocks, before, raceDistanceKm) });
+  const missing = missingForNumbers(warnings);
   const approved = plan.status === 'approved';
   const warningCount = warnings.length;
 
@@ -485,9 +504,9 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
           {step === 0 ? (
             <div className="g-season-split">
               <div className="flex min-w-0 flex-col gap-4">
-                {missingForNumbers(warnings).length ? (
+                {missing.length ? (
                   <ul className="g-season-warnings" data-testid="season-missing">
-                    {missingForNumbers(warnings).map((warning) => <li key={warning.code}>{warningText(warning)}</li>)}
+                    {missing.map((warning) => <li key={warning.code}>{warningText(warning)}</li>)}
                   </ul>
                 ) : null}
                 <GroupedSection title={t('Season race')} note={t("Races are added on the athlete's profile.")}>
@@ -592,7 +611,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
                   <GroupedInputRow label={t('Taper weeks')} inputMode="numeric" value={String(blockByPhase('taper')?.weeks ?? 0)} onChange={(value) => setBlockWeeks('taper', value)} />
                   <GroupedInputRow label={t('Lighter week every')} inputMode="numeric" unit={t('weeks')} value={String(form.deloadEvery)} onChange={(value) => { const every = Number(value); if (Number.isInteger(every) && every >= 0 && every <= 8) update({ deloadEvery: every }); }} />
                   <GroupedInputRow label={t('Peak weekly volume')} note={t('The peak of this plan only. It starts from the weekly target of the athlete, which does not change from here.')} inputMode="decimal" unit={t('km')} value={peakKm} onChange={(value) => { setPeakKm(value); update({ peakWeeklyKm: parseKm(value) }); }} />
-                  <GroupedInputRow label={t('Peak long run')} inputMode="decimal" unit={t('km')} value={peakLong} onChange={(value) => { setPeakLong(value); update({ peakLongKm: parseKm(value) }); }} />
+                  <GroupedInputRow label={t('Peak long run')} inputMode="decimal" unit={t('km')} placeholder={plan.computedPeakLongKm != null ? String(plan.computedPeakLongKm) : undefined} value={peakLong} onChange={(value) => { setPeakLong(value); update({ peakLongKm: parseKm(value) }); }} />
                 </GroupedSection>
               </div>
             </div>
@@ -645,6 +664,12 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
           ) : null}
 
           {error ? <p className="g-small m-0 text-missed" role="alert">{error}</p> : null}
+          {previewLost && step !== 2 ? (
+            <p className="g-small g-muted m-0 flex min-w-0 flex-wrap items-center gap-2" role="status" data-testid="season-preview-lost">
+              {t('Could not refresh the numbers')}
+              <button type="button" className="g-btn" onClick={() => setPreviewTry((count) => count + 1)}>{t('Try again')}</button>
+            </p>
+          ) : null}
         </div>
       )}
       {editing && error ? <p className="g-small mt-3 text-missed" role="alert">{error}</p> : null}

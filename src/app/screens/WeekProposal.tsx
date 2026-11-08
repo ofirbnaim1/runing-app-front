@@ -81,9 +81,11 @@ function ProposalStrip({ weekStart, cells, faint }: { weekStart: string; cells: 
 }
 
 function StatusBadges({ api, row }: { api: WeekProposalsApi; row: ProposalRow }) {
-  const phase = api.autofill.results.get(row.athleteId)?.proposal?.phase;
+  const info = api.autofill.results.get(row.athleteId)?.proposal;
+  const phase = info?.phase;
   return (
-    <span className="flex shrink-0 items-center gap-1.5">
+    <span className="flex shrink-0 flex-wrap items-center gap-1.5">
+      {info?.season ? <ToneBadge tone="neutral" className="g-proposal-season">{t('Season plan · week {n} of {total}', { n: info.season.weekNumber, total: info.season.totalWeeks })}</ToneBadge> : null}
       {phase ? <ToneBadge tone="neutral">{phase}</ToneBadge> : null}
       <ToneBadge tone={statusTone(row.status)}>{statusLabel(row.status)}</ToneBadge>
     </span>

@@ -20,6 +20,9 @@ export const homeHe: Dictionary = {
   '{km} km less than last week': '{km} ק"מ פחות משבוע שעבר',
   '{done} of {total} km': '{done} מתוך {total} ק"מ',
   '{done} km this week': '{done} ק"מ השבוע',
+  '{done} of {target} km target': '{done} מתוך יעד של {target} ק"מ',
+  '{done} km · target {target}': '{done} ק"מ · יעד {target}',
+  '{done} of {total} km planned': '{done} מתוך {total} ק"מ מתוכננים',
   'Workout structure: {hard} hard parts in {minutes}m': 'מבנה האימון: {hard} מקטעים קשים ב־{minutes}m',
   'Workout structure: an easy run of {minutes}m': 'מבנה האימון: ריצה קלה של {minutes}m',
 };

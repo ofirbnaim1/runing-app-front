@@ -654,6 +654,8 @@ export interface PlanReadyCard {
   message: string;
   coachName?: string;
   sentAt: string;
+  /** The weekly km target of the card's own week (the one the coach sees on the board); null when none. */
+  targetKm?: number | null;
 }
 
 /** B5: PUT /api/coach/assignments/{assignedWorkoutId}/key-session; returns the updated AssignedWorkout. */
@@ -1353,6 +1355,41 @@ export interface WeekAutofillAthleteContext {
   rejectedDatesThisWeek?: string[];
   /** Week proposal inputs: recent load, the quality ladder and the next race. Omitted by older backends. */
   history?: WeekProposalHistory;
+  /** This week of the athlete's approved season plan: the proposal is built from it. Null or omitted without one. */
+  season?: WeekProposalSeason | null;
+}
+
+/** One week of the approved season plan, as the weekly proposal reads it. Session kinds are SeasonWeek's. */
+export interface WeekProposalSeason {
+  weekNumber: number;
+  totalWeeks: number;
+  phase: 'build' | 'specific' | 'taper' | string;
+  deload: boolean;
+  recovering: boolean;
+  postRace: boolean;
+  raceName: string;
+  raceDate: string;
+  raceDistanceKm: number | null;
+  plannedKm: number | null;
+  longKm: number | null;
+  longRun: string | null;
+  longRunOther?: string | null;
+  marathonKmInLong: number | null;
+  halfMarathonKmInLong: number | null;
+  keySession: string | null;
+  keySessionOther?: string | null;
+  keySessionCode?: string | null;
+  /** Main part km. */
+  keySessionKm: number | null;
+  /** 0 = Sunday. */
+  keySessionDay: number;
+  marathonKmInKey?: number | null;
+  secondSession: string | null;
+  secondSessionOther?: string | null;
+  secondSessionKm: number | null;
+  secondSessionDay: number;
+  note?: string | null;
+  races: Array<{ name: string; date: string; distanceKm: number | null; priority: string; replacesKeySession: boolean }>;
 }
 
 export interface WeekProposalHistory {
@@ -1481,9 +1518,12 @@ export interface SeasonWeek {
   plannedKm?: number | null;
   longKm?: number | null;
   marathonKmInLong?: number | null;
-  halfMarathonKmInLong?: number | null;
   marathonKmInKey?: number | null;
   marathonKmInSecond?: number | null;
+  /** Target pace inside a half marathon long. */
+  halfMarathonKmInLong?: number | null;
+  /** Too heavy a week for intervals: the easy run of this day carries Strides. */
+  stridesDay?: number | null;
   thresholdKm?: number | null;
   intervalKm?: number | null;
   /** Number field -> "computed" | "coach". */
@@ -1495,8 +1535,8 @@ export interface SeasonWeek {
   secondSessionKm?: number | null;
   /** The easy days cannot carry this week's km, so a second run on one day would help. */
   doubleRunHelps?: boolean;
-  /** Too heavy a week for intervals: the easy run of this day carries Strides. */
-  stridesDay?: number | null;
+  /** Held below the normal line after a long race. */
+  recovering?: boolean;
   keySessionCode?: string | null;
   secondSession?: string | null;
   longRun?: string | null;
@@ -1524,6 +1564,8 @@ export interface SeasonPlan {
   /** This plan's own peak week. It starts from the athlete's weekly target and then belongs to the plan. */
   peakWeeklyKm?: number | null;
   peakLongKm?: number | null;
+  /** The peak long the formulas worked to: what the coach typed, or what the distance and the volume allow. */
+  computedPeakLongKm?: number | null;
   deloadSizePercent?: number | null;
   taperStepsPercent?: number[] | null;
   marathonShareCapPercent?: number | null;
@@ -1540,9 +1582,9 @@ export interface SeasonPlan {
 }
 
 export interface SaveSeasonPlanRequest {
-  raceGoalId: string;
   /** Read only when the race holds no distance of its own. */
   raceDistanceKm?: number | null;
+  raceGoalId: string;
   startWeek: string;
   deloadEvery: number;
   startingWeeklyKm?: number | null;
@@ -1627,6 +1669,8 @@ export interface SeasonWeekProgress {
   volumeMet?: boolean | null;
   longMet?: boolean | null;
   keyMet?: boolean | null;
+  /** A finished week run well over its plan: a load to look at, not a goal met. */
+  abovePlan?: boolean | null;
   status?: SeasonWeekStatus | null;
 }
 

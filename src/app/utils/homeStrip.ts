@@ -122,6 +122,8 @@ function oneDecimal(value: number) {
 export function buildWeekProgress(input: {
   doneKm: number | null | undefined;
   totalKm: number | null | undefined;
+  /** The total is the coach's weekly target (not the sum of the planned workouts). */
+  totalIsTarget?: boolean;
   mileage: ReadonlyArray<StripMileagePoint>;
   todayKey: string;
 }): WeekProgress {
@@ -150,8 +152,11 @@ export function buildWeekProgress(input: {
     deltaKm,
     // Past the plan, "72 of 29" reads as a typo: "72 ק"מ · תוכננו 29".
     volumeText: !totalKm ? t('{done} km this week', { done: oneDecimal(doneKm) })
-      : doneKm > totalKm ? t('{done} km · {planned} planned', { done: oneDecimal(doneKm), planned: oneDecimal(totalKm) })
-        : t('{done} of {total} km', { done: oneDecimal(doneKm), total: oneDecimal(totalKm) }),
+      : input.totalIsTarget
+        ? (doneKm > totalKm ? t('{done} km · target {target}', { done: oneDecimal(doneKm), target: oneDecimal(totalKm) })
+          : t('{done} of {target} km target', { done: oneDecimal(doneKm), target: oneDecimal(totalKm) }))
+        : doneKm > totalKm ? t('{done} km · {planned} planned', { done: oneDecimal(doneKm), planned: oneDecimal(totalKm) })
+          : t('{done} of {total} km planned', { done: oneDecimal(doneKm), total: oneDecimal(totalKm) }),
     compareText,
   };
 }

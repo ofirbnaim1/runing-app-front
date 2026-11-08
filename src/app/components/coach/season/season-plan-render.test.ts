@@ -125,6 +125,18 @@ async function withDetail<T>(run: (detail: unknown) => T) {
   }
 }
 
+test('a week run well over its plan says so; one on the plan says nothing', async () => {
+  await withDetail((detail) => {
+    const season = plan('approved');
+    const progress = { number: 1, weekStart: '2026-11-01', finished: true, doneKm: 120 };
+    const render = (abovePlan: boolean) => renderToStaticMarkup(createElement(detail as never, {
+      plan: season, week: season.weeks[0], progress: { ...progress, abovePlan },
+    } as never));
+    assert.match(render(true), /season-above-plan/);
+    assert.doesNotMatch(render(false), /season-above-plan/);
+  });
+});
+
 test('a finished week reads plan, assigned and done, with a mark on each goal', async () => {
   await withDetail((detail) => {
     const season = plan('approved');

@@ -1,0 +1,163 @@
+import type { WeekProposalSeason } from '../../api/planning-contracts.ts';
+import { t } from '../../i18n/i18n.ts';
+import { sessionLabel } from '../../utils/seasonPlan.ts';
+import { normalizeWorkoutType } from '../planning/workout-code.ts';
+import type { ProposalTemplate } from './week-proposal.ts';
+
+// The weekly proposal built from the approved season plan: the week's volume, long run and sessions are the plan's,
+// the Library gives each session its workout. Pure helpers, tested in week-proposal.test.ts.
+
+/** A season session kind as the Library knows it: the type of its ladder and the pace anchor its code carries. */
+const KIND_TYPES: Record<string, { type: string; pace?: string }> = {
+  repetitions: { type: 'repetitions', pace: 'R' },
+  intervals: { type: 'intervals', pace: 'I' },
+  intervals_5k: { type: 'intervals', pace: '5K' },
+  intervals_10k: { type: 'intervals', pace: '10K' },
+  tempo_t: { type: 'tempo', pace: 'T' },
+  tempo_15k: { type: 'tempo', pace: '15K' },
+  tempo_hm: { type: 'tempo', pace: 'HM' },
+  tempo_m: { type: 'tempo', pace: 'M' },
+  progression: { type: 'progression' },
+  fartlek: { type: 'fartlek' },
+  hills: { type: 'hills' },
+};
+
+/** Kinds that are a quality session of the week but have no Library family to pick from: the coach chooses by hand. */
+const HAND_PICKED_KINDS = new Set(['test', 'other']);
+
+export type SeasonSession = {
+  role: 'key' | 'second';
+  kind: string;
+  label: string;
+  /** Main part km the plan gave the session; null when the plan has no number for it. */
+  km: number | null;
+  /** 0 = Sunday. */
+  day: number;
+  /** The ladder type and pace anchor; null for a kind the Library cannot serve. */
+  library: { type: string; pace?: string } | null;
+  /** A Library code the coach chose for this week only. */
+  code?: string | null;
+};
+
+/** The week's quality sessions by the season plan, the key one first. A race in the week takes the key session's place. */
+export function seasonSessions(season: WeekProposalSeason): SeasonSession[] {
+  const raceReplacesKey = (season.races ?? []).some((race) => race.replacesKeySession !== false);
+  const sessions: SeasonSession[] = [];
+  const add = (role: 'key' | 'second', kind: string | null | undefined, other: string | null | undefined, km: number | null | undefined, day: number, code?: string | null) => {
+    if (!kind || !(kind in KIND_TYPES || HAND_PICKED_KINDS.has(kind))) return;
+    sessions.push({ role, kind, label: sessionLabel(kind, other), km: km ?? null, day, library: KIND_TYPES[kind] ?? null, code });
+  };
+  if (!raceReplacesKey) add('key', season.keySession, season.keySessionOther, season.keySessionKm, season.keySessionDay, season.keySessionCode);
+  add('second', season.secondSession, season.secondSessionOther, season.secondSessionKm, season.secondSessionDay);
+  return sessions;
+}
+
+/** The pace anchor a workout's code runs at ("TMPO · 8K@HM" → HM), else null. */
+function codeAnchor(code: string): string | null {
+  const match = /@(5K|10K|15K|HM|M|T|I|R)\b/i.exec(code);
+  return match ? match[1].toUpperCase() : null;
+}
+
+/**
+ * The Library workout for a season session: of its type, at its pace when the Library has one, the one whose main
+ * part is nearest the plan's km. The coach's own code for the week wins over all of it.
+ */
+export function seasonPick(templates: readonly ProposalTemplate[], session: SeasonSession): { template: ProposalTemplate; why: string } | null {
+  if (session.code) {
+    const own = templates.find((template) => template.code === session.code || template.name === session.code);
+    if (own) return { template: own, why: t('Season plan: {kind}, your code for this week', { kind: session.label }) };
+  }
+  if (!session.library) return null;
+  const ofType = templates.filter((template) => !template.sharpener && !template.longEasy && !template.longFinish
+    && normalizeWorkoutType(template.workoutType) === session.library!.type && template.km > 0);
+  const atPace = session.library.pace ? ofType.filter((template) => codeAnchor(template.code) === session.library!.pace) : [];
+  const pool = atPace.length > 0 ? atPace : ofType;
+  if (pool.length === 0) return null;
+  const sorted = [...pool].sort((a, b) => a.mainVolume - b.mainVolume || a.templateId.localeCompare(b.templateId));
+  const wanted = session.km != null && session.km > 0 ? session.km * 1000 : null;
+  const template = wanted == null
+    ? sorted[Math.floor((sorted.length - 1) / 2)]
+    : sorted.reduce((best, item) => (Math.abs(item.mainVolume - wanted) < Math.abs(best.mainVolume - wanted) ? item : best), sorted[0]);
+  const why = wanted == null
+    ? t('Season plan: {kind}', { kind: session.label })
+    : t('Season plan: {kind}, {km} km of work', { kind: session.label, km: session.km });
+  return { template, why };
+}
+
+export type SeasonLongChoice = { template: ProposalTemplate; why: string } | null;
+
+/**
+ * The long run of the week by the plan's kind: a marathon or half marathon part picks the faster-finish form of that
+ * km whose finish is nearest the plan's part; a progressive finish takes the race's pace; the rest run at easy pace.
+ */
+export function seasonLongChoice(
+  templates: readonly ProposalTemplate[],
+  season: WeekProposalSeason,
+  km: number,
+  progressionPace: 'M' | 'HM',
+): SeasonLongChoice {
+  const finish = (pace: string, partKm: number | null | undefined) => {
+    const forms = templates.filter((template) => template.longFinish === pace && template.km === km);
+    if (forms.length === 0) return null;
+    const wanted = (partKm ?? 0) * 1000;
+    return forms.reduce((best, item) => (Math.abs(item.mainVolume - wanted) < Math.abs(best.mainVolume - wanted) ? item : best), forms[0]);
+  };
+  const plain = () => {
+    const easies = templates.filter((template) => template.longEasy);
+    if (easies.length === 0) return null;
+    return easies.reduce((best, item) => (Math.abs(item.km - km) < Math.abs(best.km - km) ? item : best), easies[0]);
+  };
+  const withPart = (pace: string, partKm: number | null | undefined) => {
+    const template = partKm && partKm > 0 ? finish(pace, partKm) : null;
+    if (template) {
+      return { template, why: t('Long run {km} km from the season plan, {part} km at {pace}', { km: template.km, part: Math.round(template.mainVolume / 1000), pace }) };
+    }
+    const easy = plain();
+    return easy ? { template: easy, why: t('Long run {km} km from the season plan', { km: easy.km }) } : null;
+  };
+  switch (season.longRun) {
+    case 'marathon_part': return withPart('M', season.marathonKmInLong);
+    case 'half_part': return withPart('HM', season.halfMarathonKmInLong);
+    case 'progressive_finish': return withPart(progressionPace, Math.round(km * 0.25));
+    default: {
+      const easy = plain();
+      return easy ? { template: easy, why: t('Long run {km} km from the season plan', { km: easy.km }) } : null;
+    }
+  }
+}
+
+/** The season phase as the proposal names its phases. */
+export function seasonPhase(season: WeekProposalSeason): 'build' | 'specific' | 'taper' {
+  return season.phase === 'specific' || season.phase === 'taper' ? season.phase : 'build';
+}
+
+/** "Why this week" for a week built from the season plan. */
+export function seasonWhyLines(input: {
+  season: WeekProposalSeason;
+  phaseLabel: string;
+  volumeKm: number;
+  longKm: number | undefined;
+  sessions: readonly SeasonSession[];
+  mode: 'normal' | 'light' | 'no_quality' | 'break';
+}): string[] {
+  const { season } = input;
+  const lines = [t('{phase}: week {n} of {total} in the season plan to {race}', {
+    phase: input.phaseLabel, n: season.weekNumber, total: season.totalWeeks, race: season.raceName || t('the race'),
+  })];
+  lines.push(t("{km} km: the week's volume in the season plan", { km: input.volumeKm }));
+  if (season.recovering) lines.push(t('Recovery week after the race, in the season plan'));
+  else if (season.deload) lines.push(t('Lighter week in the season plan'));
+  if (input.mode === 'light') lines.push(t('You chose a light week'));
+  if (input.longKm != null) {
+    const part = season.longRun === 'marathon_part' && season.marathonKmInLong
+      ? { part: season.marathonKmInLong, pace: 'M' }
+      : season.longRun === 'half_part' && season.halfMarathonKmInLong ? { part: season.halfMarathonKmInLong, pace: 'HM' } : null;
+    lines.push(part
+      ? t('Long run {km} km from the season plan, {part} km at {pace}', { km: input.longKm, part: part.part, pace: part.pace })
+      : t('Long run {km} km from the season plan', { km: input.longKm }));
+  }
+  if ((season.races ?? []).some((race) => race.replacesKeySession !== false)) lines.push(t("A race this week takes the key session's place, as the season plan says"));
+  if (input.mode === 'no_quality') lines.push(t('No quality this week, as you chose'));
+  else if (input.sessions.length > 0) lines.push(input.sessions.map((session) => session.label).join(' · '));
+  return lines;
+}

@@ -103,7 +103,10 @@ function weekSession(week: SeasonWeek, kind: string | null | undefined, other?: 
 export function weekSessions(plan: SeasonPlan, week: SeasonWeek): { key: string; second: string; longRun: string; keyText: string; secondText: string } {
   const block = blockOf(plan, week);
   const race = week.races.find((item) => item.replacesKeySession);
-  const longRun = longRunLabel(week.longRun || week.longRunTurn || block?.longRun, block?.longRunOther, plan.raceDistanceKm);
+  const plainLong = longRunLabel(week.longRun || week.longRunTurn || block?.longRun, block?.longRunOther, plan.raceDistanceKm);
+  const longRun = week.halfMarathonKmInLong != null
+    ? t('{long}, {km} km at half marathon pace', { long: plainLong, km: shownKm(week.halfMarathonKmInLong) })
+    : plainLong;
   if (race) return { key: race.name, second: '', longRun, keyText: race.name, secondText: '' };
   const keyKind = week.keySessionTurn || block?.keySession;
   // A marathon-pace session the week has no marathon km for was computed as a tempo, so it reads as one.
@@ -129,7 +132,7 @@ export function weekTags(week: SeasonWeek): string[] {
   return [
     ...week.races.map((race) => race.name),
     week.deload ? t('Lighter') : '',
-    week.postRace ? t('After race') : '',
+    week.recovering ? t('Recovery week') : week.postRace ? t('After race') : '',
     week.doubleRunHelps ? t('Double run possible') : '',
   ].filter(Boolean);
 }
@@ -262,6 +265,11 @@ export function blocksForDistance<T extends { keySession?: string | null }>(bloc
 
 const COACH_NUMBERS = ['plannedKm', 'longKm', 'marathonKmInLong', 'halfMarathonKmInLong'] as const;
 
+/** What keeps the weeks empty: the coach needs it on the first step, before any review. */
+export function missingForNumbers(warnings: SeasonPlanWarning[]): SeasonPlanWarning[] {
+  return warnings.filter((warning) => ['no_race_distance', 'no_weekly_target', 'no_easy_pace'].includes(warning.code));
+}
+
 /** Replaces one week. A number the coach changed is marked as theirs, so it stays visible against computed ones. */
 export function applyWeekEdit(weeks: SeasonWeek[], edited: SeasonWeek): SeasonWeek[] {
   return weeks.map((week) => {
@@ -306,11 +314,6 @@ export function shiftWeek(weekStart: string, weeks: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** What keeps the weeks empty: the coach needs it on the first step, before any review. */
-export function missingForNumbers(warnings: SeasonPlanWarning[]): SeasonPlanWarning[] {
-  return warnings.filter((warning) => ['no_race_distance', 'no_weekly_target', 'no_easy_pace'].includes(warning.code));
-}
-
 export function warningText(warning: SeasonPlanWarning): string {
   switch (warning.code) {
     case 'numbers_pending':
@@ -321,8 +324,14 @@ export function warningText(warning: SeasonPlanWarning): string {
       return t('Set an easy pace for the athlete to compute the weeks');
     case 'no_race_distance':
       return t('Set the race distance to compute the weeks');
+    case 'no_run_days':
+      return t('Every day of the week is a rest day for the athlete, so the weeks cannot be computed');
     case 'peak_not_reached':
       return t('The season reaches {km} km a week, below the peak volume', { km: warning.count ?? '' });
+    case 'peak_long_not_reached':
+      return t('The longest run of the season reaches {km} km, below the peak long run', { km: warning.count ?? '' });
+    case 'volume_low_for_distance':
+      return t('The peak volume is low for this distance: the long run stays under {km} km. A higher peak long run can be typed by hand', { km: warning.count ?? '' });
     case 'block_no_key_session':
       return t('A block starting in week {week} has no key session', { week: warning.weekNumber ?? '' });
     case 'race_in_taper':

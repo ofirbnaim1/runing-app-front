@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSeasonPlan } from '../../../api/coach';
 import type { SeasonPlan, SeasonPlanContextResponse, SeasonProgress, SeasonRaceOption } from '../../../api/planning-contracts';
 import { t, tn } from '../../../i18n/i18n.ts';
@@ -106,13 +106,17 @@ export function SeasonPlanCard({ athleteId, onAddRace }: { athleteId: string; on
   const [failed, setFailed] = useState(false);
   const [step, setStep] = useState<SeasonStep | null>(null);
   const [savedNote, setSavedNote] = useState(false);
+  const loadRun = useRef(0);
 
+  // Only the newest answer lands: moving to another athlete must never show the last athlete's plan.
   const load = useCallback(async () => {
+    const run = ++loadRun.current;
     setFailed(false);
     try {
-      setContext(await getSeasonPlan(athleteId));
+      const loaded = await getSeasonPlan(athleteId);
+      if (run === loadRun.current) setContext(loaded);
     } catch {
-      setFailed(true);
+      if (run === loadRun.current) setFailed(true);
     }
   }, [athleteId]);
 

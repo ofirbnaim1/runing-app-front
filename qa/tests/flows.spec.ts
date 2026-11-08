@@ -372,16 +372,17 @@ test.describe('coach library flows', () => {
   });
 });
 
-// 2026-11-01 owner: "the plan is ready" said "the workouts are already on your watch" to everyone and never what
-// the week holds. Each athlete's text is now composed on the server from their own week; the coach reads it per
-// athlete, may add a line for everyone and may rewrite one athlete's text; the athlete's Home card shows exactly
-// that text under the coach's name. Writes one plan-ready broadcast to the QA_ tables (Home card only, no push).
+// 2026-11-08 owner: the text is what the coach writes before sending, nothing composed for them; and the card
+// sent on Saturday for next week never showed on Home (the next-week fallback was lost in a merge). The coach
+// writes one message for everyone, rewrites Noa's, sends for NEXT week; Noa's Home shows that card at once, her
+// text word for word. Writes one plan-ready broadcast to the QA_ tables (Home card only, no push).
 test.describe('plan is ready', () => {
   test.use({ storageState: authFile('coach') });
 
-  test('each athlete gets a text from their own week; the coach edits it and the athlete reads it', async ({ page, browser }, info) => {
+  test("the coach's own text for everyone, sent for next week, shows on the athlete's Home at once", async ({ page, browser }, info) => {
     test.skip(info.project.name !== 'desktop', 'the composer is written once on the desktop');
     await page.goto('/planning/assignments');
+    await page.getByRole('button', { name: 'השבוע הבא' }).first().click();
     await page.getByTestId('plan-ready-button').click();
     const composer = page.getByTestId('plan-ready-composer');
     await expect(composer).toBeVisible();
@@ -389,19 +390,19 @@ test.describe('plan is ready', () => {
     const noaLine = composer.locator(`[data-testid="plan-ready-roster-line"][data-athlete-id="${noa.athleteId}"]`);
     await expect(noaLine).toBeVisible();
 
-    // Noa's own text: composed from her week, the old shared sentence gone.
+    // No text yet: nothing is composed for the coach, and the send waits for the message.
+    await noaLine.getByRole('checkbox').check();
     await noaLine.locator('.g-pr-athlete').click();
     const text = composer.getByTestId('plan-ready-text');
-    const composed = await text.inputValue();
-    expect(composed).toContain('שבוע מוצלח! 💪');
-    expect(composed).not.toContain('מוכנה באפליקציה');
-    const preview = composer.getByTestId('plan-ready-home-preview');
-    await expect(preview).toContainText(/התכנית לשבוע ⁦?\d+–\d+⁩? ב\S+ מוכנה/);
-    await expect(preview).not.toContainText('יעד הנפח השבועי');
+    await expect(text).toHaveValue('');
+    await expect(composer.getByTestId('plan-ready-send')).toBeDisabled();
 
-    // A line for everyone lands inside the composed text, before the sign-off.
-    await composer.getByTestId('plan-ready-note').fill('נדבר ביום שלישי.');
-    await expect(text).toHaveValue(/נדבר ביום שלישי\. שבוע מוצלח! 💪$/);
+    // The message for everyone is Noa's text, as written.
+    const everyone = `האימונים כבר בשעון ${Date.now()}. שבוע מוצלח! 💪`;
+    await composer.getByTestId('plan-ready-note').fill(everyone);
+    await expect(text).toHaveValue(everyone);
+    const preview = composer.getByTestId('plan-ready-home-preview');
+    await expect(preview).toContainText(everyone);
 
     // Her text rewritten by the coach stays hers.
     const own = `טקסט משלי לנועה ${Date.now()}. שבוע מוצלח! 💪`;
@@ -422,7 +423,7 @@ test.describe('plan is ready', () => {
     if (await composer.getByRole('alert').isVisible().catch(() => false)) await composer.getByTestId('plan-ready-send').click();
     await expect(composer).toBeHidden();
 
-    // Noa's Home: her text, word for word, under the coach's name.
+    // Noa's Home, this week: next week's card shows at once, ahead of any open card of this week.
     const context = await browser.newContext({ storageState: authFile('noa') });
     try {
       const home = await context.newPage();
@@ -430,7 +431,7 @@ test.describe('plan is ready', () => {
       const card = home.getByTestId('plan-ready-home-card');
       await expect(card).toBeVisible();
       await expect(card.getByTestId('plan-ready-home-message')).toHaveText(own);
-      await expect(card).toContainText(/התכנית לשבוע ⁦?\d+–\d+⁩? ב\S+ מוכנה/);
+      await expect(card).toContainText(/התכנית לשבוע ⁦?\d+–\d+⁩? ב\S+ מוכנה|התכנית לשבוע .+ – .+ מוכנה/);
       await expect(card).not.toContainText('מהמאמן/ת');
     } finally {
       await context.close();
