@@ -162,16 +162,17 @@ function TileStatusLine({ item, todayIso }: { item: TileItem; todayIso: string }
   return race ? <span className="g-tile-line text-g-accent-soft"><Flag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{race}</span> : null;
 }
 
-/** Break (and who reported it), taper and the next race: the same lines in the peek and the computer's "Reason" column. */
-export function AthleteStatusNotes({ row, ring, todayIso, compact = false }: { row: TileRow; ring: RingState; todayIso: string; compact?: boolean }) {
+/** Break (and who reported it), taper and the next race in the peek; the computer's "Need attention" column passes pauseOnly (goals have their own column). */
+export function AthleteStatusNotes({ row, ring, todayIso, compact = false, pauseOnly = false }: { row: TileRow; ring: RingState; todayIso: string; compact?: boolean; pauseOnly?: boolean }) {
   const paused = pausedLabel(row.tile);
-  const race = raceLabel(row.tile.nextRace, todayIso);
-  if (!paused && !race && ring.tone !== 'taper') return null;
+  const race = pauseOnly ? null : raceLabel(row.tile.nextRace, todayIso);
+  const taper = !pauseOnly && ring.tone === 'taper';
+  if (!paused && !race && !taper) return null;
   const icon = compact ? 'h-3.5 w-3.5 shrink-0' : 'h-4 w-4 shrink-0';
   return (
     <div className={cn('flex min-w-0 flex-col gap-1', compact && 'g-small')} data-testid="athlete-status-notes">
       {paused ? <span className="g-tile-line text-g-text-2"><CirclePause className={icon} aria-hidden="true" />{paused}{row.tile.coachStatusSource === 'athlete' ? ` · ${t('reported by the athlete')}` : ''}</span> : null}
-      {ring.tone === 'taper' ? <span className="g-tile-line text-g-text-2"><Flag className={icon} aria-hidden="true" />{t('Tapering before a race')}</span> : null}
+      {taper ? <span className="g-tile-line text-g-text-2"><Flag className={icon} aria-hidden="true" />{t('Tapering before a race')}</span> : null}
       {race ? <span className="g-tile-line text-g-accent-soft"><Flag className={icon} aria-hidden="true" />{race}</span> : null}
     </div>
   );

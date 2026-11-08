@@ -327,6 +327,46 @@ test.describe.serial('run chat both ways', () => {
 test.describe('coach library flows', () => {
   test.use({ storageState: authFile('coach') });
 
+  // 2026-11-08 owner bug: פארטלק › "קבוע מהיר/צף" showed "מתקדמים 5" and tapping it listed nothing; the level chips
+  // counted the whole type while the list kept only the chosen group. Read only: nothing is opened or saved.
+  test('every level chip lists exactly the number it shows, in every group of every quality type', async ({ page }, info) => {
+    test.setTimeout(240_000);
+    const audit = new PageAudit(page, info, 'flow-library-level-counts');
+    await page.goto('/planning/templates');
+    await audit.settle();
+    const levelChips = page.getByTestId('lr-levels').filter({ visible: true }).locator('button');
+    const checkLevels = async (where: string) => {
+      const total = await levelChips.count();
+      for (let index = 1; index < total; index += 1) {
+        const chip = levelChips.nth(index);
+        const label = (await chip.innerText()).trim();
+        const count = Number((await chip.locator('.g-num').innerText()).trim());
+        await chip.click();
+        const shown = await page.getByTestId('lr-row').filter({ visible: true }).count();
+        if (shown !== count) audit.add('fail', 'library', `${where} · ${label}: the chip says ${count}, the list shows ${shown}`);
+        await chip.click();
+      }
+    };
+    for (const type of ['intervals', 'tempo', 'progression', 'repetitions', 'fartlek', 'hills']) {
+      const typeButton = page.getByTestId(`lr-type-${type}`).filter({ visible: true });
+      if (!(await typeButton.count())) continue;
+      await typeButton.click();
+      await checkLevels(type);
+      const groupChips = page.getByTestId('lr-chips').filter({ visible: true }).locator('button');
+      const groups = await groupChips.count();
+      for (let index = 0; index < groups; index += 1) {
+        const chip = groupChips.nth(index);
+        const label = (await chip.innerText()).trim();
+        await chip.click();
+        await checkLevels(`${type} › ${label}`);
+        await chip.click();
+      }
+    }
+    await audit.run();
+    const failures = await audit.finish();
+    expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
+  });
+
   // 2026-10-31 owner bug: leaving the Library mid-edit (to the assign flow, another tab, back) lost the workout.
   // A Library workout opens the assign flow at עריכה (2026-10-31); leaving the flow mid-edit keeps its change too.
   // Nothing is saved here: the change stays a draft in this tab, and only "שיבוץ" would save it.

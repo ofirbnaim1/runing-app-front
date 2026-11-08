@@ -5,7 +5,7 @@ import { t } from '../../i18n/i18n';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { cn } from '../ui/utils';
 import { useLibraryPrefs } from '../coach-board/useLibraryPrefs';
-import { buildRail, narrowRail, orderGroupRows, repChoices, searchRail, type BaseRow, type RailGroup, type RailRow, type RailType } from './library-rail-model';
+import { buildRail, countLevels, narrowRail, orderGroupRows, repChoices, searchRail, type BaseRow, type RailGroup, type RailRow, type RailType } from './library-rail-model';
 import { blocksToSteps, defaultBlocks, isBlockWorkout, stepsToBlocks } from './workout-blocks';
 import type { OfferedWorkoutType } from './workout-code';
 import { estimateWorkoutForAthlete, type AthletePaceContext } from '../coach-board/athlete-estimate';
@@ -129,21 +129,19 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
     }
     return map;
   }, [railType, pace]);
-  const levelCounts = useMemo(() => {
-    const counts = new Map<ProposalLevel, number>();
-    for (const one of levels.values()) if (one) counts.set(one, (counts.get(one) ?? 0) + 1);
-    return counts;
-  }, [levels]);
+  // The rows the search and the group (or rep) chip leave; the level chips count only these, so a level's number
+  // is what tapping it shows, and a level with nothing here has no chip.
+  const narrowed = useMemo(() => (railType ? narrowRail(searchRail(railType, query), pick) : []), [railType, query, pick]);
+  const levelCounts = useMemo(() => countLevels(narrowed, (row) => levels.get(row.key)), [narrowed, levels]);
   const hasLevels = levelCounts.size > 0;
-  const activeLevel = hasLevels ? level : null;
+  const activeLevel = level && levelCounts.has(level) ? level : null;
   const groups = useMemo(() => {
-    const narrowed = railType ? narrowRail(searchRail(railType, query), pick) : [];
     if (!activeLevel) return narrowed;
     const keep = (row: RailRow<WorkoutTemplate>) => levels.get(row.key) === activeLevel;
     return narrowed
       .map((group) => ({ ...group, saved: group.saved.filter(keep), bases: group.bases.filter(keep) }))
       .filter((group) => group.saved.length + group.bases.length > 0);
-  }, [railType, query, pick, activeLevel, levels]);
+  }, [narrowed, activeLevel, levels]);
   // Each row's whole workout in km, for the order (the club's reference pace sizes the timed parts).
   const kms = useMemo(() => {
     const map = new Map<string, number>();

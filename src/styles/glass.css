@@ -1073,6 +1073,25 @@ body::after {
   .g-roster-table th { font-size: 13px; letter-spacing: 0.04em; text-transform: none; }
   .g-roster-table td .g-small, .g-roster-table td .t-caption { font-size: 13px; }
   .g-roster-table .g-roster-name { font-size: 16px; font-weight: 600; }
+  /* 2026-11-08 tight table: "הבא" day tag + small LTR code, "יעד קרוב" countdown, ⋯ that steps forward on the hovered row. */
+  .g-roster-table .g-roster-when {
+    flex-shrink: 0; min-width: 3rem; padding: 2px 8px; border-radius: 7px; text-align: center; white-space: nowrap;
+    font-size: 12px; font-weight: 600; color: var(--g-planned); background: rgba(147, 164, 255, 0.14);
+  }
+  .g-roster-table .g-roster-when.is-today { color: var(--g-good); background: rgba(95, 212, 154, 0.14); }
+  .g-roster-table .g-roster-code {
+    font-size: 12px; line-height: 1.35; color: var(--g-muted); unicode-bidi: isolate; text-align: left; display: block; max-width: 15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  [dir="rtl"] .g-roster-table .g-roster-code { text-align: right;
+  }
+  .g-roster-table .g-roster-countdown { color: var(--g-muted); }
+  .g-roster-table .g-roster-countdown.is-soon { color: var(--g-warning); }
+  @media (hover: hover) {
+    .g-roster-table .g-roster-actions > * { opacity: 0.35; transition: opacity 0.15s; }
+    .g-roster-table tbody tr:hover .g-roster-actions > *,
+    .g-roster-table .g-roster-actions:focus-within > *,
+    .g-roster-table .g-roster-actions > [data-state="open"] { opacity: 1; }
+  }
 
   /* Wrap wide tables so they scroll inside their card instead of the page. */
   .g-table-scroll {
@@ -3830,9 +3849,6 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
 }
 
 /* Athletes roster on the computer (2026-11-01): the trend bars and the unpaid dot on the avatar. */
-.g-roster-trend { display: inline-flex; height: 26px; align-items: flex-end; gap: 3px; }
-.g-roster-trend-bar { width: 7px; border-radius: 3px 3px 1px 1px; background: rgba(203, 196, 216, 0.28); }
-.g-roster-trend-bar.is-current { background: var(--g-accent); }
 .g-unpaid-badge {
   position: absolute; inset-block-start: -2px; inset-inline-end: -2px; width: 10px; height: 10px; border-radius: 999px;
   background: var(--g-missed, #e5484d); box-shadow: 0 0 0 2px #17151d;
