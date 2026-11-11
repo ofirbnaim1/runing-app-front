@@ -222,7 +222,7 @@ function FeedbackCardContent({ message, read, athleteEmail }: { message: ThreadM
         {t('Run feedback')}
       </span>
       {onRunPage ? (
-        <span className="g-bubble-run t-small min-w-0 self-start truncate rounded-[8px] px-2 py-1" data-testid="feedback-card-run">{runText}</span>
+        <span className="g-bubble-run t-small min-w-0 max-w-full self-start whitespace-normal rounded-[8px] px-2 py-1 [overflow-wrap:anywhere]" dir="auto" data-testid="feedback-card-run">{runText}</span>
       ) : (
         <Link
           to={to}
@@ -232,7 +232,7 @@ function FeedbackCardContent({ message, read, athleteEmail }: { message: ThreadM
           onPointerDown={(event) => event.stopPropagation()}
           data-testid="feedback-card-run"
         >
-          <span className="min-w-0 truncate">{runText}</span>
+          <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]" dir="auto">{runText}</span>
           <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5 shrink-0 ltr:-scale-x-100" />
         </Link>
       )}
