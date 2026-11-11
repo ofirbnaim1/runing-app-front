@@ -9,8 +9,9 @@ test('the warm-up columns keep their numbers upright and their km labels whole',
   await page.goto(`/workout/${RUN_WITH_PLAN}`);
   const stage = page.getByTestId('execution-stage');
   await expect(stage).toBeVisible();
-  const chip = page.getByRole('button', { name: 'חימום ושחרור' });
-  if ((await chip.getAttribute('aria-pressed')) !== 'true') await chip.click();
+  // The seeded QA run has no warm-up (no chip): every column is still checked, a warm-up only when the run has one.
+  const chip = page.getByTestId('execution-filter-warm');
+  if ((await chip.count()) > 0 && (await chip.getAttribute('aria-pressed')) !== 'true') await chip.click();
   // The warm-up stands on the right (RTL): tap its columns.
   const box = (await stage.boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.82, box.y + box.height * 0.62);
