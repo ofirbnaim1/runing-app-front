@@ -2,6 +2,7 @@
 // front, moved by springs in one requestAnimationFrame loop that sleeps when nothing moves. No 3D library: the whole
 // chart is a few dozen polygons. Selection lives in React; this class draws it and reports taps.
 import { groupVisible, paceShare, type ChartAxis, type ChartColumn, type ChartGroup, type ChartView } from './execution-columns';
+import { columnLabel, columnNumberFit } from './column-text';
 
 const NS = 'http://www.w3.org/2000/svg';
 const BG = [15, 14, 19];
@@ -556,27 +557,31 @@ export class ExecutionChart3D {
       }
       const show = clamp((col.t - 0.35) / 0.4, 0, 1);
       const xc = (x0 + x1) / 2;
-      const fs = col.tw >= 52 ? (phone ? 14 : 16) : (phone ? 12.5 : 14.5);
-      const yT = col.narrow ? h - 7 : h - (fs + 5);
+      // 2026-11-11: a narrow column turned its pace on its side and read "6:06" sideways; it now shrinks upright.
+      const full = col.tw >= 52 ? (phone ? 14 : 16) : (phone ? 12.5 : 14.5);
+      const fit = columnNumberFit(col.data.text, col.tw, full, phone ? 9.5 : 10.5);
+      const fs = fit.size || full;
+      const yT = h - (fs + 5);
       const O = P(xc, yT, zF); const ex = P(xc + 1, yT, zF); const ey = P(xc, yT - 1, zF);
       const matrix = (origin: Point) => `matrix(${[ex[0] - O[0], ex[1] - O[1], ey[0] - O[0], ey[1] - O[1], origin[0], origin[1]].map((value) => value.toFixed(3)).join(' ')})`;
-      col.num.setAttribute('font-size', String(fs));
-      if (col.narrow) {
-        col.num.setAttribute('transform', `${matrix(O)} rotate(-90)`);
-        col.num.setAttribute('text-anchor', 'end');
-        col.num.setAttribute('dy', String(fs * 0.36));
-      } else {
-        col.num.setAttribute('transform', matrix(O));
-        col.num.setAttribute('text-anchor', 'middle');
-        col.num.setAttribute('dy', '0');
+      const lines = fit.lines.join('\n');
+      if (col.num.dataset.lines !== lines) {
+        col.num.dataset.lines = lines;
+        col.num.textContent = '';
+        fit.lines.forEach((line, i) => { const span = el('tspan', { x: 0, dy: i === 0 ? '0' : '1.05em' }, col.num); span.textContent = line; });
       }
-      // A recovery keeps its number only with room; a column thinner than the digits has none.
-      const hidden = (col.data.rest && col.tw < 38) || col.tw < 12 || h < 40;
+      col.num.setAttribute('font-size', String(fs));
+      col.num.setAttribute('transform', matrix(O));
+      col.num.setAttribute('text-anchor', 'middle');
+      col.num.setAttribute('dy', '0');
+      // A recovery keeps its number only with room; a column thinner than the digits, or too short for them, has none.
+      const hidden = (col.data.rest && col.tw < 38) || fit.size === 0 || h < 40 + (fit.lines.length - 1) * fs * 1.1;
       col.num.setAttribute('opacity', (hidden ? 0 : show).toFixed(2));
       const O2 = P(xc, yT - fs - 1, zF);
       col.dv.setAttribute('transform', matrix(O2));
       col.dv.setAttribute('opacity', !col.narrow && col.tw >= 44 && h >= fs * 3 ? show.toFixed(2) : '0');
-      const label = col.narrow ? col.data.short : col.data.label;
+      // The full label ("ק"מ 4") stays while it fits the column and the gap beside it; only then the bare number.
+      const label = columnLabel(col.data.label, col.data.short, col.tw + this.gapAfter(index) - 2, phone ? 11 : 12);
       if (col.lab.textContent !== label) col.lab.textContent = label;
       col.lab.setAttribute('x', ((fl[0] + fr[0]) / 2).toFixed(1));
       col.lab.setAttribute('y', ((fl[1] + fr[1]) / 2 + (phone ? 22 : 25)).toFixed(1));
