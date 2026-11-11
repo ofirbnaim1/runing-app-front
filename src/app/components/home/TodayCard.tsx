@@ -128,16 +128,16 @@ function TodayStructure({ segments, label, played }: { segments: StructureSegmen
           {chapters.map((chapter) => {
             const room = (Math.max(chapter.weight, 1) / chapterTotal) * width;
             const narrow = width > 0 && chapter.label.length * NAME_CHAR_PX + 8 > room;
+            const name = narrow ? abbreviateChapter(chapter.label) : chapter.label;
+            // A strides sliver is narrower than its word: "Strides" sits centred over it and its neighbours' edges.
+            const spill = narrow && name === 'Strides' && name.length * NAME_CHAR_PX + 8 > room;
             return (
-              <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} style={{ flexGrow: Math.max(chapter.weight, 1), flexBasis: 0 }}>
-                <span className="g-ruler-name">{narrow ? abbreviateChapter(chapter.label) : chapter.label}</span>
+              <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} data-spill={spill ? 'true' : undefined} style={{ flexGrow: Math.max(chapter.weight, 1), flexBasis: 0 }}>
+                <span className="g-ruler-name">{name}</span>
               </span>
             );
           })}
         </div>
-      ) : null}
-      {chapters.some((chapter) => width > 0 && chapter.label.length * NAME_CHAR_PX + 8 > (Math.max(chapter.weight, 1) / chapterTotal) * width) ? (
-        <p className="t-small g-muted m-0 mt-1" data-testid="today-step-names-full">{chapters.map((chapter) => chapter.label).join(' · ')}</p>
       ) : null}
     </div>
   );

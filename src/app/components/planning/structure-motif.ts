@@ -349,6 +349,8 @@ export function buildStructureChapters(segments: StructureSegment[]): StructureC
 
 /** "Warm." / "חימ׳": the first word cut to three letters, for a chapter too narrow for its name; formulas stay whole. */
 export function abbreviateChapter(label: string): string {
+  // "4 × 100 m strides" too narrow reads as the word alone; the count is in the blocks.
+  if (/strides$/i.test(label.trim())) return 'Strides';
   if (/\d/.test(label)) return label;
   const word = label.trim().split(/\s+/)[0] ?? '';
   if (word.length <= 4) return word;

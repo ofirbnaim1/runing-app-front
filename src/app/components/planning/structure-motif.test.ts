@@ -147,6 +147,7 @@ test('a narrow chapter shortens its name; formulas stay whole', () => {
   assert.equal(abbreviateChapter('חימום'), 'חימ׳');
   assert.equal(abbreviateChapter('Run'), 'Run');
   assert.equal(abbreviateChapter('2 × 27s'), '2 × 27s');
+  assert.equal(abbreviateChapter('4 × 100 m strides'), 'Strides');
 });
 
 test('a folded step describes every repetition', () => {
