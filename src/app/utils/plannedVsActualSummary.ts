@@ -27,6 +27,7 @@ import { labelEvery } from './planOverlay.ts';
 import { buildRepeatContextMap } from './workoutRepeatContext.ts';
 import { floatFeelOf } from '../components/planning/structure-motif.ts';
 import { paceAnchorOf, paceLabelOf } from '../components/planning/workout-code.ts';
+import { lapSeconds } from './lapTime.ts';
 
 export type StepBlockKind = 'work' | 'recovery' | 'warmup' | 'cooldown';
 export type StepBlockStatus = 'in_range' | 'slight' | 'big' | 'none' | 'not_run';
@@ -270,7 +271,7 @@ export function buildStepBlocks(
       plannedDistanceKm: positive(group.plannedDistanceKm),
       plannedTimeSeconds: positive(group.plannedTimeSeconds),
       actualDistanceKm: hasActual ? positive(group.actualSummary?.distanceKm) : null,
-      actualTimeSeconds: hasActual ? positive(group.actualSummary?.timeSeconds) : null,
+      actualTimeSeconds: hasActual && group.actualSummary ? positive(lapSeconds(group.actualSummary)) : null,
       targetUnit,
       targetFast,
       targetSlow,

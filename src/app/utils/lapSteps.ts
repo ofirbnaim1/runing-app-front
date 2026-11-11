@@ -3,6 +3,7 @@
 // run is shown as its steps, like Garmin's intervals tab.
 import type { WorkoutLapDto } from '../api/contracts';
 import { t } from '../i18n/i18n.ts';
+import { lapSeconds } from './lapTime.ts';
 
 type StepType = 'warmup' | 'run' | 'recover' | 'rest' | 'cooldown';
 
@@ -15,7 +16,8 @@ const TYPE_LABELS: Readonly<Record<StepType, string>> = { warmup: 'Warm-up', run
 const typeOf = (lap: WorkoutLapDto): StepType => TYPE_BY_INTENSITY[lap.intensity?.trim().toLowerCase()] ?? 'run';
 
 function addUp(laps: ReadonlyArray<WorkoutLapDto>, label: string): LapStep {
-  const timeSeconds = laps.reduce((sum, lap) => sum + lap.timeSeconds, 0);
+  const exactTimeSeconds = laps.reduce((sum, lap) => sum + lapSeconds(lap), 0);
+  const timeSeconds = Math.round(exactTimeSeconds);
   const withHr = laps.filter((lap) => lap.avgHr > 0 && lap.timeSeconds > 0);
   const hrSeconds = withHr.reduce((sum, lap) => sum + lap.timeSeconds, 0);
   return {
@@ -24,6 +26,7 @@ function addUp(laps: ReadonlyArray<WorkoutLapDto>, label: string): LapStep {
     laps,
     distanceKm: Math.round(laps.reduce((sum, lap) => sum + lap.distanceKm, 0) * 100) / 100,
     timeSeconds,
+    exactTimeSeconds: laps.some((lap) => lap.exactTimeSeconds != null && lap.exactTimeSeconds > 0) ? exactTimeSeconds : null,
     time: '',
     // Empty: the pace is worked out from the step's own distance and time.
     avgPace: '',

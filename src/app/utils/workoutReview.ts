@@ -6,6 +6,7 @@ import type { StepBlock } from './plannedVsActualSummary.ts';
 import type { PlanStepSpan } from './planOverlay.ts';
 import { movingTimeAtDistance, timeAtDistance } from './streamAnalysis.ts';
 import { t, tn } from '../i18n/i18n.ts';
+import { lapSeconds } from './lapTime.ts';
 
 function finite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
@@ -436,6 +437,7 @@ const MIN_SUB_KM_METERS = 100;
 const KM_LAP_TOLERANCE_KM = 0.02;
 
 function lapPaceSeconds(lap: WorkoutLapDto): number | null {
+  if (lap.distanceKm > 0 && lap.exactTimeSeconds != null && lap.exactTimeSeconds > 0) return lap.exactTimeSeconds / lap.distanceKm;
   const match = /^(\d+):(\d{2})/.exec(lap.avgPace ?? '');
   if (match) return Number(match[1]) * 60 + Number(match[2]);
   return lap.distanceKm > 0 && lap.timeSeconds > 0 ? lap.timeSeconds / lap.distanceKm : null;
@@ -457,7 +459,7 @@ export function lapSegmentKms(laps: ReadonlyArray<WorkoutLapDto> | null | undefi
     const pace = lapPaceSeconds(lap);
     if (pace == null || !(lap.timeSeconds > 0)) return null;
     const index = position + 1;
-    rows.push({ key: `km-${index}`, index, distanceMeters: Math.round(lap.distanceKm * 1000), timeSeconds: lap.timeSeconds, paceSeconds: pace, avgHr: lap.avgHr > 0 ? Math.round(lap.avgHr) : null });
+    rows.push({ key: `km-${index}`, index, distanceMeters: Math.round(lap.distanceKm * 1000), timeSeconds: lapSeconds(lap), paceSeconds: pace, avgHr: lap.avgHr > 0 ? Math.round(lap.avgHr) : null });
   }
   return rows;
 }
