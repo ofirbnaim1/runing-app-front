@@ -42,7 +42,7 @@ test('a workout is on the watch once sent or when Garmin ids exist', () => {
 test('the content payload trims, uses the suggested code and sends plan steps only', () => {
   const payload = buildContentPayload(value, { clubId: 'club-1', coachEmail: 'coach@example.com' });
   assert.equal(payload.name, 'Easy 45');
-  assert.equal(payload.code, 'EASY·45m·~8.2KM');
+  assert.equal(payload.code, 'EASY·45m');
   assert.equal(payload.workoutType, 'easy');
   assert.equal(payload.description, 'Relax');
   assert.equal(payload.notes, 'Keep it easy');
@@ -59,7 +59,7 @@ test('the library copy request carries the client request id, folder and the edi
   assert.equal(request.clientRequestId, 'req-1');
   assert.equal(request.name, 'Easy 45 (customized)');
   assert.equal(request.folderId, 'f-easy');
-  assert.equal(request.code, 'EASY·45m·~8.2KM');
+  assert.equal(request.code, 'EASY·45m');
   assert.equal(request.description, 'Relax');
   assert.equal(request.workoutType, 'easy');
   // The same inputs give the same id, which is what makes a double click safe on the server.

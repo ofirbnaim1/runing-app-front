@@ -194,6 +194,7 @@ export const assignFlowHe: Dictionary = {
   'For example: the last rep faster if it feels good': 'למשל: את החזרה האחרונה מהר יותר אם מרגישים טוב',
   // The structure strip: one row, warm-up and cool-down at the sides
   'pace {pace}/km': '{pace}/ק"מ',
+  'Total {km}': 'סה"כ {km}',
   'Rest {extent}': 'מנוחה {extent}',
   'Jog {extent}': 'ג׳וג {extent}',
   'Warm-up {extent}': 'חימום {extent}',

@@ -8,7 +8,7 @@ import { useLibraryPrefs } from '../coach-board/useLibraryPrefs';
 import { buildRail, countLevels, narrowRail, orderGroupRows, repChoices, searchRail, type BaseRow, type RailGroup, type RailRow, type RailType } from './library-rail-model';
 import { blocksToSteps, defaultBlocks, isBlockWorkout, stepsToBlocks } from './workout-blocks';
 import type { OfferedWorkoutType } from './workout-code';
-import { estimateWorkoutForAthlete, type AthletePaceContext } from '../coach-board/athlete-estimate';
+import { athletesKmText, estimateWorkoutForAthlete, type AthletePaceContext } from '../coach-board/athlete-estimate';
 import { levelLabel, workoutLevel, type ProposalLevel } from '../coach-board/week-proposal';
 import { FitOneLine } from '../brand/FitOneLine';
 
@@ -26,6 +26,8 @@ type Props = {
   onPick: (source: RailSource) => void;
   /** The row of the workout already chosen (the flow's step 1), lit; its type opens first. */
   pickedKey?: string;
+  /** Whose paces size each row's km: the club's athletes (a range) or the chosen athlete (one number). */
+  kmPaces?: ReadonlyArray<AthletePaceContext>;
   /** "Rebuild" on a workout that does not build in blocks: the full editor. */
   onEdit?: (template: WorkoutTemplate) => void;
   /** The ⋯ on a saved workout's row: duplicate, move to a folder, delete (one menu on the phone and the computer). */
@@ -97,7 +99,7 @@ export function blankRailSource(templates: ReadonlyArray<WorkoutTemplate>, folde
   return blankSource(rail.find((one) => one.type === type) ?? rail.find((one) => one.type === 'intervals'));
 }
 
-export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pickedKey = '', onEdit, rowActions, actions, query: outerQuery, newRef }: Props) {
+export function LibraryRailBrowser({ templates, folders, phone, pace, kmPaces, onPick, pickedKey = '', onEdit, rowActions, actions, query: outerQuery, newRef }: Props) {
   const rail = useMemo(() => buildRail(templates as WorkoutTemplate[], folders), [templates, folders]);
   const [type, setType] = useState<OfferedWorkoutType>('intervals');
   const railType = rail.find((one) => one.type === type) ?? rail[0];
@@ -151,6 +153,18 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
     }
     return map;
   }, [railType, pace]);
+  // Each row's km for the athletes in kmPaces: one number, or the club's low–high (a timed step runs longer for a faster athlete).
+  const kmText = useMemo(() => {
+    const map = new Map<string, string>();
+    if (!kmPaces?.length) return map;
+    for (const group of railType?.groups ?? []) {
+      for (const row of [...group.saved, ...group.bases]) {
+        const km = athletesKmText(rowSteps(row), kmPaces);
+        if (km) map.set(row.key, km);
+      }
+    }
+    return map;
+  }, [railType, kmPaces]);
   // The beginners ladder reads step by step, as the rail model ordered it.
   const ordered = (group: RailGroup<WorkoutTemplate>) => (group.id === 'ladder'
     ? [...group.saved, ...group.bases]
@@ -205,8 +219,13 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, onPick, pi
       <li key={row.key} className={saved ? 'g-rl-li' : undefined}>
         <button type="button" className="g-rl-row" aria-current={active || undefined} onClick={pickRow} data-testid="lr-row">
           <FitOneLine className="g-rl-row-code" dir="ltr">{row.kind === 'saved' ? row.code : row.cell.code}</FitOneLine>
-          {row.kind === 'base' ? (
+          {row.kind === 'base' || kmText.has(row.key) ? (
             <span className="g-rl-row-sub">
+              {kmText.has(row.key) ? (
+                <span className="g-rl-row-km" data-testid="lr-row-km">
+                  <span className="g-num" dir="ltr">{kmText.get(row.key)}</span> {t('km')}
+                </span>
+              ) : null}
               {row.kind === 'base' ? <span>{t('Build from {title}', { title: row.title })}</span> : null}
             </span>
           ) : null}
