@@ -46,6 +46,22 @@ test('a step by feel shows its word, never the pace it was estimated at', () => 
   assert.match(estimateMainPart(feel[0].children ?? [], 25), /^≈ \d+\.\d km$/);
 });
 
+test('a float whose feel arrives only as the resolved effort never reads "Rest"; a bare rest still does', () => {
+  const steps = [step({ stepKey: 'r', stepType: 'repeat', repeatCount: 20, children: [
+    step({ stepKey: 'a', stepType: 'run', durationKind: 'time', durationValue: 1, durationUnit: 'minutes', targetKind: 'effort_label', effortLabel: 'Fast', resolvedPaceSecondsPerKm: 230 }),
+    step({ stepKey: 'b', stepType: 'recover', durationKind: 'time', durationValue: 1, durationUnit: 'minutes', targetKind: 'effort_label', effortLabel: 'Medium', resolvedPaceSecondsPerKm: 270 }),
+  ] }), step({ stepKey: 's', stepType: 'repeat', repeatCount: 4, children: [
+    step({ stepKey: 'c', stepType: 'run', durationValue: 100, durationUnit: 'meters', resolvedPaceSecondsPerKm: 210 }),
+    step({ stepKey: 'd', stepType: 'recover', durationKind: 'time', durationValue: 1, durationUnit: 'minutes' }),
+  ] })];
+  const [main, strides] = buildStepChapters(steps).filter((chapter) => chapter.items.length > 1);
+  assert.equal(main.items[1].effort, 'Medium');
+  assert.doesNotMatch(main.items[1].text, /Rest/);
+  assert.match(strides.items[1].text, /Rest/);
+  const segments = buildStructureSegments(steps);
+  assert.equal(segments.find((segment) => segment.stepType === 'recover')?.effortLabel, 'Medium');
+});
+
 test('step extents read as distance or time', () => {
   assert.match(formatStepExtent({ durationValue: 800, durationUnit: 'meters', advancementType: '' }), /800/);
   assert.match(formatStepExtent({ durationValue: 1500, durationUnit: 'meters', advancementType: '' }), /1\.5/);

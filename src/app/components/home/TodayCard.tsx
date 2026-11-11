@@ -13,7 +13,7 @@ import { CardHeader, CardHeaderAction, GlassCard, ReviewedMark, StatusChip } fro
 import { PLAN_SCORE_TEXT_CLASS } from '../PlanScores';
 import { cn } from '../ui/utils';
 import { t, tn } from '../../i18n/i18n.ts';
-import { FitOneLine } from '../brand/FitOneLine';
+import { breakAtJoints, FitOneLine } from '../brand/FitOneLine';
 
 export type HomeTodayOverview = TodayOverview<AthleteWorkoutListItemDto, WorkoutSummaryListItemDto>;
 
@@ -128,16 +128,16 @@ function TodayStructure({ segments, label, played }: { segments: StructureSegmen
           {chapters.map((chapter) => {
             const room = (Math.max(chapter.weight, 1) / chapterTotal) * width;
             const narrow = width > 0 && chapter.label.length * NAME_CHAR_PX + 8 > room;
+            const name = narrow ? abbreviateChapter(chapter.label) : chapter.label;
+            // A strides sliver is narrower than its word: "Strides" sits centred over it and its neighbours' edges.
+            const spill = narrow && name === 'Strides' && name.length * NAME_CHAR_PX + 8 > room;
             return (
-              <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} style={{ flexGrow: Math.max(chapter.weight, 1), flexBasis: 0 }}>
-                <span className="g-ruler-name">{narrow ? abbreviateChapter(chapter.label) : chapter.label}</span>
+              <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} data-spill={spill ? 'true' : undefined} style={{ flexGrow: Math.max(chapter.weight, 1), flexBasis: 0 }}>
+                <span className="g-ruler-name">{name}</span>
               </span>
             );
           })}
         </div>
-      ) : null}
-      {chapters.some((chapter) => width > 0 && chapter.label.length * NAME_CHAR_PX + 8 > (Math.max(chapter.weight, 1) / chapterTotal) * width) ? (
-        <p className="t-small g-muted m-0 mt-1" data-testid="today-step-names-full">{chapters.map((chapter) => chapter.label).join(' · ')}</p>
       ) : null}
     </div>
   );
@@ -210,7 +210,7 @@ function RunRow({ run, index, onOpen }: { run: TodayRunRow; index: number; onOpe
       >
         <span className="flex min-w-0 items-center gap-2">
           {run.startTime ? <Ltr className="g-small g-muted shrink-0">{run.startTime}</Ltr> : null}
-          <FitOneLine className="text-sm" dir="auto">{title}</FitOneLine>
+          <FitOneLine className="text-sm" minPx={11} dir="auto">{breakAtJoints(title)}</FitOneLine>
           {run.linked ? (
             <span className="inline-flex shrink-0 items-center gap-1 t-caption g-tone-planned" title={t('Linked to a planned workout')}>
               <Link2 aria-hidden="true" className="h-3.5 w-3.5" />
@@ -295,7 +295,7 @@ function PlanRow({ item, primary, stepSegments, stepStructure, onOpenWorkout, ca
       <div className="flex min-w-0 flex-col gap-2.5" data-testid="today-plan" data-plan-state={item.state}>
         <div className="flex min-w-0 items-end justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <h3 className="g-today-title"><FitOneLine dir="auto">{title}</FitOneLine></h3>
+            <h3 className="g-today-title"><FitOneLine minPx={11} dir="auto">{breakAtJoints(title)}</FitOneLine></h3>
             <PlanNumbers workout={workout} withDistance={distanceKm <= 0} />
           </div>
           {distanceKm > 0 ? <BigNumber value={formatDistanceValue(distanceKm)} unit={t('km')} /> : null}
@@ -309,7 +309,7 @@ function PlanRow({ item, primary, stepSegments, stepStructure, onOpenWorkout, ca
     <div className="flex min-w-0 items-center justify-between gap-3 border-t border-[var(--g-hair)] pt-2.5" data-testid="today-plan" data-plan-state={item.state}>
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="flex min-w-0 items-center gap-2">
-          <h3 className="g-h3 m-0 min-w-0"><FitOneLine dir="auto">{title}</FitOneLine></h3>
+          <h3 className="g-h3 m-0 min-w-0"><FitOneLine minPx={11} dir="auto">{breakAtJoints(title)}</FitOneLine></h3>
           {item.state === 'missed' ? <StatusChip status="missed" className="shrink-0" /> : null}
         </span>
         <PlanNumbers workout={workout} withDistance />
@@ -439,17 +439,18 @@ export function TodayCard({
 
         {kind === 'done' ? (
           <div className="flex min-w-0 flex-col gap-2.5" data-testid="today-result">
-            <div className="flex min-w-0 items-end justify-between gap-3">
-              <div className="flex min-w-0 flex-col gap-1">
-                <h3 className="g-today-title" data-testid="today-status-line">
-                  {singleRun || (!hasRuns && resultTitle)
-                    ? (resultTitle || t('Unplanned'))
-                    : statusLineOf(overview)}
-                </h3>
-                {hasRuns ? <Totals overview={overview} /> : null}
+            {/* The name takes the whole width (one line, shrinking only when it must); the numbers and the score share the row under it. */}
+            <h3 className="g-today-title min-w-0" data-testid="today-status-line">
+              {singleRun || (!hasRuns && resultTitle)
+                ? <FitOneLine minPx={11} dir="auto">{breakAtJoints(resultTitle || t('Unplanned'))}</FitOneLine>
+                : statusLineOf(overview)}
+            </h3>
+            {hasRuns || score ? (
+              <div className="flex min-w-0 items-end justify-between gap-3">
+                {hasRuns ? <Totals overview={overview} /> : <span />}
+                {score ? <BigNumber value={score.value} unit={score.unit} className={PLAN_SCORE_TEXT_CLASS[score.tone]} /> : null}
               </div>
-              {score ? <BigNumber value={score.value} unit={score.unit} className={PLAN_SCORE_TEXT_CLASS[score.tone]} /> : null}
-            </div>
+            ) : null}
             {singleRun ? <TodayBlocks segments={stepSegments} structure={stepStructure} played /> : null}
             {overview.runs.length > 1 ? <RunTimeline runs={overview.runs} onOpen={onOpenResult} /> : null}
             {(rateId && onRate) || overview.next ? (

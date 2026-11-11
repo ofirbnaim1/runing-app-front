@@ -35,6 +35,27 @@ test.describe('athlete', () => {
   });
 });
 
+// 2026-11-11: a long run name (a workout code) ran out of the feedback bubble on the run page. It wraps inside now.
+test.describe('athlete long run name', () => {
+  test.use({ storageState: authFile('noa') });
+
+  test('a long run name stays inside the feedback bubble', async ({ page }) => {
+    const longTitle = 'REPS·3K@T+3m›6×(200@R+200)·~12.5KM';
+    await page.route(new RegExp(`/api/workout-threads/activity/${RUN_UNPLANNED}(\\?|$)`), (route) => route.request().method() !== 'GET'
+      ? route.fallback()
+      : route.fulfill({ json: { comments: [{ ...card(true), feedback: { ...card(true).feedback, runTitle: longTitle } }], unreadCount: 0, otherSideLastReadAt: null, maxComments: 50, reactions: ['👍'] } }));
+    await page.goto(`/workout/${RUN_UNPLANNED}`);
+    const bubble = page.locator('[data-comment-id="feedback"]').getByTestId('comment-text');
+    const run = bubble.getByTestId('feedback-card-run');
+    await expect(run).toContainText(longTitle);
+    const [b, r] = [await bubble.boundingBox(), await run.boundingBox()];
+    expect(r!.x).toBeGreaterThanOrEqual(b!.x - 0.5);
+    expect(r!.x + r!.width).toBeLessThanOrEqual(b!.x + b!.width + 0.5);
+    await run.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `test-results/feedback-long-name-${test.info().project.name}.png` });
+  });
+});
+
 test.describe('coach', () => {
   test.use({ storageState: authFile('coach') });
 

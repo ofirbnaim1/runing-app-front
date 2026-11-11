@@ -186,12 +186,15 @@ function chapterDuration(steps: ResolvedWorkoutStep[], rounds: number): string {
 
 function chapterItem(step: ResolvedWorkoutStep, linkKey: string): StepChapterItem {
   const pace = paceOf(step);
+  const effort = pace ? '' : effortOf(step);
+  // A recovery with a pace or a feel beside it is running (1m beside "Medium"): the line shows its length only.
+  const running = isRestStep(step) && Boolean(pace || effort);
   return {
     linkKey,
     intensity: classifyStepIntensity(step, { warmupCooldownAsEasy: true }),
-    text: isRepeat(step) ? repeatTitle(step) : groupPart(step),
+    text: isRepeat(step) ? repeatTitle(step) : running ? formatStepExtent(step) || groupPart(step) : groupPart(step),
     pace,
-    effort: pace ? '' : effortOf(step),
+    effort,
     delta: '',
     faster: false,
   };

@@ -9,7 +9,8 @@ test('hints that were tooltips are now text on the page (a phone has no hover)',
   assert.doesNotMatch(today, /title=\{delivery\.hint/);
   assert.match(today, /data-testid="today-delivery-hint"/);
   assert.doesNotMatch(today, /title=\{chapter\.label\}/);
-  assert.match(today, /data-testid="today-step-names-full"/);
+  // The full-names line under the ruler is gone (2026-11-11): the ruler names its chapters, strides read "Strides".
+  assert.doesNotMatch(today, /data-testid="today-step-names-full"/);
   assert.match(read('components/home/NearestGoalCard.tsx'), /data-testid="home-nearest-goal-priority-hint"/);
   for (const file of ['components/home/NearestGoalCard.tsx', 'components/goals/GoalsTimelineCard.tsx', 'components/goals/GoalsManageSheet.tsx']) {
     assert.doesNotMatch(read(file), /title=\{goalPriorityHint/, file);

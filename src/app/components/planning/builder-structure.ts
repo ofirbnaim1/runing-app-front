@@ -20,6 +20,8 @@ export type StructureSegment = {
   durationUnit?: string;
   advancementType?: string;
   plannedNotes?: string;
+  /** The resolved effort word ("Medium") of an assigned step; marks a float when the notes are missing. */
+  effortLabel?: string;
   /** Resolved target for the athlete ("4:05 /km"); wins over the raw plannedNotes in the hover / tap details. */
   targetText?: string;
   /** Which repetition of a repeat group this block belongs to. */
@@ -177,12 +179,14 @@ function plannedPaceSeconds(step: WorkoutStep): number | undefined {
 }
 
 function stepDetail(step: WorkoutStep) {
+  const effortLabel = ((step as WorkoutStep & { effortLabel?: string | null }).effortLabel || '').trim();
   return {
     paceSecondsPerKm: plannedPaceSeconds(step),
     durationValue: step.durationValue,
     durationUnit: step.durationUnit,
     advancementType: step.advancementType,
     plannedNotes: step.plannedNotes,
+    ...(effortLabel ? { effortLabel } : {}),
     targetText: resolvedTarget(step) || undefined,
   };
 }

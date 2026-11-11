@@ -293,13 +293,18 @@ export function AssignFlow({
     };
   }), [assignments, athletes, weekPlan, weekStart]);
 
-  const chosen = athletes.filter((athlete) => checked.has(athlete.athleteId));
+  const chosen = useMemo(() => athletes.filter((athlete) => checked.has(athlete.athleteId)), [athletes, checked]);
   // The board day's athlete's own paces in the editor and the rail; the club's otherwise.
   // Step 2 shows the paces of whoever it is for: the board day's athlete, or up to 3 already checked (before "שיבוץ").
   const pacesTargets = fixed
     ? athletes.filter((athlete) => athlete.athleteId === presetAthlete)
     : chosen.length <= 3 ? chosen : [];
   const editPace = (fixed && athletes.find((athlete) => athlete.athleteId === presetAthlete)?.pace) || pace;
+  // The rail's km: the board day's athlete alone, else the athletes checked, else the whole club (a range).
+  const railKmPaces = useMemo(() => {
+    const who = fixed ? athletes.filter((athlete) => athlete.athleteId === presetAthlete) : chosen.length ? chosen : athletes;
+    return who.map((athlete) => athlete.pace).filter((one): one is AthletePaceContext => Boolean(one));
+  }, [fixed, athletes, presetAthlete, chosen]);
 
   // The date step: each chosen athlete's own version of the workout (code, km, main pace) and week km.
   const phoneTiles = useMemo(() => {
@@ -727,7 +732,7 @@ export function AssignFlow({
         {step === 1 ? (
           <>
             {fixed && presetName ? <p className="g-af-pick-for g-small g-muted">{t('Choose a workout for {name} · {day}', { name: presetName, day: presetDay })}</p> : null}
-            <LibraryRailBrowser templates={templates} folders={folders} phone={phone} pace={editPace} onPick={choose} pickedKey={workout?.key} />
+            <LibraryRailBrowser templates={templates} folders={folders} phone={phone} pace={editPace} kmPaces={railKmPaces} onPick={choose} pickedKey={workout?.key} />
             {footer(null)}
           </>
         ) : null}

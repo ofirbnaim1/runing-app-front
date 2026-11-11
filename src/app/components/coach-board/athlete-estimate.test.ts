@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AthletePaceAnchors, WorkoutStep } from '../../api/planning-contracts.ts';
-import { estimateWorkoutForAthlete, feelWordOf, resolveTargetPace, runsByFeel, splitWorkoutParts, valueRange } from './athlete-estimate.ts';
+import { athletesKmText, estimateWorkoutForAthlete, feelWordOf, resolveTargetPace, runsByFeel, splitWorkoutParts, valueRange } from './athlete-estimate.ts';
 
 // Paces in the shape of the server's paceAnchors (around VDOT 50).
 const vdot50: AthletePaceAnchors = {
@@ -111,4 +111,16 @@ test('a jog recovery with no target counts at the easy pace, as on the server', 
   assert.equal(estimate.meters, 3 * (2000 + 554));
   const hr = estimateWorkoutForAthlete([step({ durationKind: 'time', durationValue: 600, durationUnit: 'seconds', plannedNotes: '70% hr' })], context);
   assert.equal(hr.meters, 0);
+});
+
+test('the Library km for a group: one number when all run the same, else slowest to fastest; no paces are left out', () => {
+  // 60′ easy: VDOT 50 runs 11.1 km at 5:25, a slower athlete 9.0 km at 6:40.
+  const timed = [step({ durationKind: 'time', durationValue: 60, durationUnit: 'minutes', plannedNotes: 'vdot_easy' })];
+  const slow = { anchors: { ...vdot50, easy: 400 } };
+  assert.equal(athletesKmText(timed, [context]), '11.1');
+  assert.equal(athletesKmText(timed, [context, slow, { anchors: null }]), '9.0–11.1');
+  // An all-distance workout is the same for everyone.
+  assert.equal(athletesKmText([step({ durationValue: 10, plannedNotes: 'vdot_easy' })], [context, slow]), '10.0');
+  assert.equal(athletesKmText(timed, [{ anchors: null }]), '');
+  assert.equal(athletesKmText(timed, []), '');
 });

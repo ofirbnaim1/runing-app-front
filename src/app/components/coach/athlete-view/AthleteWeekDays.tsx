@@ -12,7 +12,7 @@ import { CalendarEventChip } from '../../calendar-events/CalendarEventChip';
 import { eventsOnDate } from '../../calendar-events/calendar-events';
 import { typeColor } from '../../coach-board/mobile-board';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../ui/dropdown-menu';
-import { FitOneLine } from '../../brand/FitOneLine';
+import { breakAtJoints, FitOneLine } from '../../brand/FitOneLine';
 
 export type WeekRowMeta = { code?: string; workoutType?: string };
 
@@ -100,7 +100,7 @@ function WorkoutLine({ row, todayIso, meta, showDay, props, stacked = false }: {
       >
         <span className="flex min-w-0 items-center gap-2">
           {showDay ? <span className="g-small g-sub g-num w-12 shrink-0 font-semibold lg:hidden">{formatShortDay(row.date)}</span> : <span className="w-12 shrink-0 lg:hidden" aria-hidden="true" />}
-          <FitOneLine dir="auto" className="t-body flex-1 font-medium text-g-text">{row.name}</FitOneLine>
+          <FitOneLine minPx={11} dir="auto" className="t-body flex-1 font-medium text-g-text">{breakAtJoints(row.name)}</FitOneLine>
         </span>
         <span className="g-small g-sub flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 lg:ps-0 ps-14">
           {code ? <WorkoutCodeChip code={code} className="h-5 px-2 t-caption" /> : null}

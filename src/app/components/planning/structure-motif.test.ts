@@ -105,11 +105,49 @@ test('a long run without a set: its longest running step is the main chapter', (
   assert.equal(chapters[1].label, 'Run');
 });
 
+// Regression 2026-11-11: a fartlek written step by step (no repeat block) drew a chapter per step on Home,
+// "ה.ר.ה.ר…" under the blocks and a 30-name list below them.
+test('a fartlek without a set: the runs and floats between warm-up and cool-down are one main chapter', () => {
+  const alternation = Array.from({ length: 8 }, (_, index) => [
+    step({ stepKey: `on-${index}`, durationKind: 'distance', durationValue: 1000, durationUnit: 'meters', plannedNotes: '3:50' }),
+    step({ stepKey: `off-${index}`, stepType: 'recover', durationKind: 'distance', durationValue: 800, durationUnit: 'meters', plannedNotes: '4:30' }),
+  ]).flat();
+  const chapters = buildStructureChapters(buildStructureSegments([
+    step({ stepKey: 'wu', stepType: 'warmup', durationValue: 20, durationUnit: 'minutes' }),
+    step({ stepKey: 'strides', stepType: 'repeat', repeatCount: 4, children: [
+      step({ stepKey: 's-on', durationKind: 'distance', durationValue: 100, durationUnit: 'meters', plannedNotes: 'fast' }),
+      step({ stepKey: 's-off', stepType: 'recover', durationValue: 60 }),
+    ] }),
+    step({ stepKey: 'a', durationKind: 'distance', durationValue: 1000, durationUnit: 'meters', plannedNotes: '3:45' }),
+    ...alternation,
+    step({ stepKey: 'cd', stepType: 'cooldown', durationValue: 10, durationUnit: 'minutes' }),
+  ]));
+  assert.deepEqual(chapters.map((chapter) => chapter.label), ['Warmup', '4 × 100 m strides', 'Main part · 9 segments', 'Cooldown']);
+  assert.deepEqual(chapters.map((chapter) => chapter.main), [false, false, true, false]);
+});
+
+test('a rest before the first run stays outside the main chapter; the float after the last run closes it', () => {
+  const chapters = buildStructureChapters(buildStructureSegments([
+    step({ stepKey: 'wu', stepType: 'warmup', durationValue: 10, durationUnit: 'minutes' }),
+    step({ stepKey: 'r0', stepType: 'recover', durationValue: 60 }),
+    step({ stepKey: 'a', durationValue: 300, plannedNotes: '4:00' }),
+    step({ stepKey: 'r1', stepType: 'recover', durationValue: 60 }),
+    step({ stepKey: 'b', durationValue: 300, plannedNotes: '3:55' }),
+    step({ stepKey: 'r2', stepType: 'recover', durationValue: 60 }),
+    step({ stepKey: 'cd', stepType: 'cooldown', durationValue: 10, durationUnit: 'minutes' }),
+  ]));
+  assert.equal(chapters.length, 4);
+  assert.deepEqual(chapters.map((chapter) => chapter.main), [false, false, true, false]);
+  // The rests between the runs neither count nor hide that each run is faster.
+  assert.equal(chapters[2].label, 'Progression · 2 segments');
+});
+
 test('a narrow chapter shortens its name; formulas stay whole', () => {
   assert.equal(abbreviateChapter('Warmup'), 'War.');
   assert.equal(abbreviateChapter('חימום'), 'חימ׳');
   assert.equal(abbreviateChapter('Run'), 'Run');
   assert.equal(abbreviateChapter('2 × 27s'), '2 × 27s');
+  assert.equal(abbreviateChapter('4 × 100 m strides'), 'Strides');
 });
 
 test('a folded step describes every repetition', () => {

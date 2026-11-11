@@ -115,6 +115,7 @@ export function PlanningTemplates() {
   const paceAthletes = useMemo(() => paceAthletesFrom(athletes, scheduleAthleteName), [athletes]);
   const familyAthletes = useMemo(() => paceAthletes.map((athlete) => ({ pace: athlete.context })), [paceAthletes]);
   const familyReference = useMemo(() => referencePace(familyAthletes), [familyAthletes]);
+  const familyPaces = useMemo(() => paceAthletes.map((athlete) => athlete.context), [paceAthletes]);
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -698,6 +699,7 @@ export function PlanningTemplates() {
               folders={folders}
               phone={phone}
               pace={familyReference}
+              kmPaces={familyPaces}
               query={phone ? railQuery : undefined}
               newRef={railNewRef}
               onPick={(source) => navigate(assignPathFromLibrary(location.search, source.template

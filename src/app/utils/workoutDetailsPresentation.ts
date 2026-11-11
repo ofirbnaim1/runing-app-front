@@ -1,6 +1,7 @@
 import { ltr, t, tk } from '../i18n/i18n.ts';
 import type { WorkoutStepGroupDto } from '../api/contracts';
 import { formatDurationUnits, formatPace, formatPaceRange } from './formatters.ts';
+import { lapSeconds } from './lapTime.ts';
 
 export function normalizeWorkoutStepType(intensity: string) {
   switch ((intensity || '').trim().toLowerCase()) {
@@ -183,7 +184,7 @@ export function getActualPaceSecondsForDisplay(group: WorkoutStepGroupDto) {
   }
 
   if (group.actualSummary.distanceKm > 0 && group.actualSummary.timeSeconds > 0) {
-    return group.actualSummary.timeSeconds / group.actualSummary.distanceKm;
+    return lapSeconds(group.actualSummary) / group.actualSummary.distanceKm;
   }
 
   return null;
@@ -262,7 +263,7 @@ export function summarizeMainSetPaces(groups: WorkoutStepGroupDto[], options: Ma
     }
 
     if (group.hasActualData && group.actualSummary.distanceKm > 0 && group.actualSummary.timeSeconds > 0) {
-      actualTimeSeconds += group.actualSummary.timeSeconds;
+      actualTimeSeconds += lapSeconds(group.actualSummary);
       actualDistanceKm += group.actualSummary.distanceKm;
     }
   }
@@ -317,7 +318,7 @@ export function summarizeSupportingPhases(groups: WorkoutStepGroupDto[]): Suppor
     for (const group of phaseGroups) {
       if (!group.hasActualData) continue;
       if (group.actualSummary.distanceKm > 0) distanceKm += group.actualSummary.distanceKm;
-      if (group.actualSummary.timeSeconds > 0) timeSeconds += group.actualSummary.timeSeconds;
+      if (group.actualSummary.timeSeconds > 0) timeSeconds += lapSeconds(group.actualSummary);
     }
 
     return [{

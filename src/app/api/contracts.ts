@@ -529,6 +529,8 @@ export interface WorkoutLapDto {
   distanceKm: number;
   time: string;
   timeSeconds: number;
+  /** The FIT lap timer time with its fraction (Garmin Connect's lap time); null on laps stored before it. */
+  exactTimeSeconds?: number | null;
   avgHr: number;
   avgPace: string;
   workoutStepIndex: number | null;
@@ -540,6 +542,8 @@ export interface WorkoutStepActualSummaryDto {
   lapCount: number;
   distanceKm: number;
   timeSeconds: number;
+  /** The step's laps added up from their exact times; null when none has one. */
+  exactTimeSeconds?: number | null;
   time: string;
   avgPace: string;
   avgHr: number;
