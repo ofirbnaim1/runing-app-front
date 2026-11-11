@@ -69,7 +69,10 @@ export function FitOneLine({ className, children, lines = 1, minPx, ...rest }: H
   return <span ref={ref} className={cn('block min-w-0 max-w-full', lines > 1 ? '[overflow-wrap:anywhere]' : 'whitespace-nowrap', className)} {...rest}>{children}</span>;
 }
 
-/** A workout code may wrap after its joints (+, @, ›, ·), never inside a word or a number: "3×(10m+2m)@T". */
+/**
+ * A workout code may wrap before its joints (+, @, ›, ·, /, →), never inside a word or a number: "3×(10m+2m)@T".
+ * A minus ("T-10s") is shown as a non-breaking hyphen, so the browser never breaks a pace offset in two.
+ */
 export function breakAtJoints(code: string): string {
-  return code.replace(/([+@›·])/g, '​$1');
+  return code.replace(/-/g, '‑').replace(/([+@›·/→])/g, '​$1');
 }

@@ -13,7 +13,7 @@ import { CardHeader, CardHeaderAction, GlassCard, ReviewedMark, StatusChip } fro
 import { PLAN_SCORE_TEXT_CLASS } from '../PlanScores';
 import { cn } from '../ui/utils';
 import { t, tn } from '../../i18n/i18n.ts';
-import { FitOneLine } from '../brand/FitOneLine';
+import { breakAtJoints, FitOneLine } from '../brand/FitOneLine';
 
 export type HomeTodayOverview = TodayOverview<AthleteWorkoutListItemDto, WorkoutSummaryListItemDto>;
 
@@ -210,7 +210,7 @@ function RunRow({ run, index, onOpen }: { run: TodayRunRow; index: number; onOpe
       >
         <span className="flex min-w-0 items-center gap-2">
           {run.startTime ? <Ltr className="g-small g-muted shrink-0">{run.startTime}</Ltr> : null}
-          <FitOneLine className="text-sm" dir="auto">{title}</FitOneLine>
+          <FitOneLine className="text-sm" minPx={11} dir="auto">{breakAtJoints(title)}</FitOneLine>
           {run.linked ? (
             <span className="inline-flex shrink-0 items-center gap-1 t-caption g-tone-planned" title={t('Linked to a planned workout')}>
               <Link2 aria-hidden="true" className="h-3.5 w-3.5" />
@@ -295,7 +295,7 @@ function PlanRow({ item, primary, stepSegments, stepStructure, onOpenWorkout, ca
       <div className="flex min-w-0 flex-col gap-2.5" data-testid="today-plan" data-plan-state={item.state}>
         <div className="flex min-w-0 items-end justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <h3 className="g-today-title"><FitOneLine dir="auto">{title}</FitOneLine></h3>
+            <h3 className="g-today-title"><FitOneLine minPx={11} dir="auto">{breakAtJoints(title)}</FitOneLine></h3>
             <PlanNumbers workout={workout} withDistance={distanceKm <= 0} />
           </div>
           {distanceKm > 0 ? <BigNumber value={formatDistanceValue(distanceKm)} unit={t('km')} /> : null}
@@ -309,7 +309,7 @@ function PlanRow({ item, primary, stepSegments, stepStructure, onOpenWorkout, ca
     <div className="flex min-w-0 items-center justify-between gap-3 border-t border-[var(--g-hair)] pt-2.5" data-testid="today-plan" data-plan-state={item.state}>
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="flex min-w-0 items-center gap-2">
-          <h3 className="g-h3 m-0 min-w-0"><FitOneLine dir="auto">{title}</FitOneLine></h3>
+          <h3 className="g-h3 m-0 min-w-0"><FitOneLine minPx={11} dir="auto">{breakAtJoints(title)}</FitOneLine></h3>
           {item.state === 'missed' ? <StatusChip status="missed" className="shrink-0" /> : null}
         </span>
         <PlanNumbers workout={workout} withDistance />

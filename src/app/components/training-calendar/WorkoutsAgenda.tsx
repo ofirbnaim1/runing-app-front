@@ -15,7 +15,7 @@ import { getEntryTitle } from './TrainingCalendarCell';
 import { kindStyle } from './WorkoutsMonth';
 import { getDayKind, splitDayEntries } from './workouts-screen-model.ts';
 import { plannedPaceSeconds, type AgendaRow } from './agenda-model.ts';
-import { FitOneLine } from '../brand/FitOneLine';
+import { breakAtJoints, FitOneLine } from '../brand/FitOneLine';
 
 /** The id of a day's row, for scrolling to it. */
 export const agendaRowId = (dayKey: string) => `agenda-${dayKey}`;
@@ -117,7 +117,7 @@ export function AgendaEntry({ entry, onOpen }: { entry: WeekEntry; onOpen: (entr
     >
       <span className="g-ag-type" aria-hidden="true" />
       <span className="g-ag-name">
-        <b><FitOneLine dir="auto">{getEntryTitle(entry)}</FitOneLine></b>
+        <b><FitOneLine minPx={11} dir="auto">{breakAtJoints(getEntryTitle(entry))}</FitOneLine></b>
         <AgendaFacts entry={entry} />
       </span>
       {entry.reviewed ? <ReviewedMark className="self-center" /> : null}
