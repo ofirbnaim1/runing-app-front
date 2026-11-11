@@ -87,7 +87,8 @@ const mmss = (seconds: number | null | undefined) => {
   return ltr(hours ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`);
 };
 
-type Cell = { top: string; bottom: string };
+/** `time`: a rest's length as m:ss for the card's Time column (its distance when it has no time). */
+type Cell = { top: string; bottom: string; time?: string };
 type SetCells = { work: Cell | null; rest: Cell | null; after: Cell | null };
 type Row = { warmup: Cell | null; strides: Cell | null; sets: SetCells[]; cooldown: Cell | null; total: Cell; meters: number | null };
 
@@ -97,13 +98,15 @@ const isRestKind = (step: WorkoutStep) => ['rest', 'recover', 'recovery'].includ
 const restCell = (step: WorkoutStep | null, context: AthletePaceContext): Cell | null => {
   if (!step) return null;
   const top = compactExtent(step as never) || '—';
-  if (kindOf(step) === 'rest') return { top, bottom: t('standing') };
+  const seconds = step.durationKind === 'time' ? estimateLeaf(step, context).seconds : null;
+  const time = seconds ? mmss(seconds) : top;
+  if (kindOf(step) === 'rest') return { top, bottom: t('standing'), time };
   const notes = (step.plannedNotes ?? '').trim();
   const feel = feelWordOf(notes);
-  if (!notes || feel === 'easy') return { top, bottom: t('easy jog') };
-  if (feel) return { top, bottom: t(FEEL_LABELS[feel]) };
+  if (!notes || feel === 'easy') return { top, bottom: t('easy jog'), time };
+  if (feel) return { top, bottom: t(FEEL_LABELS[feel]), time };
   const value = resolveTargetPace(notes, context);
-  return { top, bottom: value ? formatPace(value) : t('easy jog') };
+  return { top, bottom: value ? formatPace(value) : t('easy jog'), time };
 };
 
 /** The athlete's numbers for each part: pace over time (the word for a target run by feel), the rest's length over its kind, the total. */
@@ -289,13 +292,15 @@ export function AssignPartsTable({
               {row.sets[index]?.rest ? (
                 <tr className="is-rest">
                   <th scope="row">{t('Rest')}</th>
-                  <td colSpan={2}>{row.sets[index]?.rest?.top} · {row.sets[index]?.rest?.bottom}</td>
+                  <td>{row.sets[index]?.rest?.bottom}</td>
+                  <td>{row.sets[index]?.rest?.time}</td>
                 </tr>
               ) : null}
               {row.sets[index]?.after ? (
                 <tr className="is-rest">
                   <th scope="row">{t('Rest between sets')}</th>
-                  <td colSpan={2}>{row.sets[index]?.after?.top} · {row.sets[index]?.after?.bottom}</td>
+                  <td>{row.sets[index]?.after?.bottom}</td>
+                  <td>{row.sets[index]?.after?.time}</td>
                 </tr>
               ) : null}
             </Fragment>
