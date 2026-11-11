@@ -11,6 +11,7 @@ const places: Array<[string, RegExp]> = [
   ['src/app/components/home/TodayCard.tsx', /<h3 className="g-today-title"><FitOneLine dir="auto">\{title\}<\/FitOneLine><\/h3>/],
   ['src/app/components/home/TodayCard.tsx', /<h3 className="g-h3 m-0 min-w-0"><FitOneLine dir="auto">\{title\}<\/FitOneLine><\/h3>/],
   ['src/app/components/home/TodayCard.tsx', /<FitOneLine className="text-sm" dir="auto">\{title\}<\/FitOneLine>/],
+  ['src/app/components/home/TodayCard.tsx', /<FitOneLine dir="auto">\{resultTitle \|\| t\('Unplanned'\)\}<\/FitOneLine>/],
   ['src/app/components/training-calendar/WorkoutsAgenda.tsx', /<b><FitOneLine dir="auto">\{getEntryTitle\(entry\)\}<\/FitOneLine><\/b>/],
   ['src/app/components/coach-board/MobileWeekBoard.tsx', /<FitOneLine dir="ltr"[^>]*data-testid="mboard-code">/],
   ['src/app/components/coach-board/CoachBoard.tsx', /<FitOneLine dir="ltr"[^>]*data-testid="board-chip-code">/],

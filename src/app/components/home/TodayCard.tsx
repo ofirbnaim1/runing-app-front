@@ -439,17 +439,18 @@ export function TodayCard({
 
         {kind === 'done' ? (
           <div className="flex min-w-0 flex-col gap-2.5" data-testid="today-result">
-            <div className="flex min-w-0 items-end justify-between gap-3">
-              <div className="flex min-w-0 flex-col gap-1">
-                <h3 className="g-today-title" data-testid="today-status-line">
-                  {singleRun || (!hasRuns && resultTitle)
-                    ? (resultTitle || t('Unplanned'))
-                    : statusLineOf(overview)}
-                </h3>
-                {hasRuns ? <Totals overview={overview} /> : null}
+            {/* The name takes the whole width (one line, shrinking only when it must); the numbers and the score share the row under it. */}
+            <h3 className="g-today-title min-w-0" data-testid="today-status-line">
+              {singleRun || (!hasRuns && resultTitle)
+                ? <FitOneLine dir="auto">{resultTitle || t('Unplanned')}</FitOneLine>
+                : statusLineOf(overview)}
+            </h3>
+            {hasRuns || score ? (
+              <div className="flex min-w-0 items-end justify-between gap-3">
+                {hasRuns ? <Totals overview={overview} /> : <span />}
+                {score ? <BigNumber value={score.value} unit={score.unit} className={PLAN_SCORE_TEXT_CLASS[score.tone]} /> : null}
               </div>
-              {score ? <BigNumber value={score.value} unit={score.unit} className={PLAN_SCORE_TEXT_CLASS[score.tone]} /> : null}
-            </div>
+            ) : null}
             {singleRun ? <TodayBlocks segments={stepSegments} structure={stepStructure} played /> : null}
             {overview.runs.length > 1 ? <RunTimeline runs={overview.runs} onOpen={onOpenResult} /> : null}
             {(rateId && onRate) || overview.next ? (

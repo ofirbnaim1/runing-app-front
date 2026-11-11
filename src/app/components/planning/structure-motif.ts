@@ -221,6 +221,7 @@ type Chapter = { key: string; segments: StructureSegment[]; weight: number; grou
 const SIDE_TYPES = new Set(['warmup', 'cooldown', 'recover', 'recovery', 'rest']);
 
 const isSideSegment = (segment: StructureSegment) => SIDE_TYPES.has((segment.stepType || '').trim().toLowerCase()) || segment.intensity === 'recovery';
+const isBookendSegment = (segment: StructureSegment) => ['warmup', 'cooldown'].includes((segment.stepType || '').trim().toLowerCase());
 
 /** Every step strictly faster than the one before it (at least two paced steps). */
 export function isProgression(paces: ReadonlyArray<number | null | undefined>): boolean {
@@ -237,8 +238,10 @@ export function nameRun(paces: ReadonlyArray<number | null | undefined>): string
 
 /** The main part of a workout without a set: "Progression · 6 segments", "1:40:00 · 3:10 to 2:45". */
 function describeRun(segments: StructureSegment[]): { label: string; detail: string } {
-  const paces = segments.map((segment) => segment.paceSecondsPerKm);
-  const label = `${nameRun(paces)} · ${t('{count} segments', { count: segments.length })}`;
+  // The rests between the running steps are part of the stretch but not counted or named by.
+  const running = segments.filter((segment) => !isSideSegment(segment));
+  const paces = running.map((segment) => segment.paceSecondsPerKm);
+  const label = `${nameRun(paces)} · ${t('{count} segments', { count: running.length })}`;
   const timed = segments.every((segment) => segment.durationUnit === 'minutes' || segment.durationUnit === 'seconds');
   const first = paces[0];
   const last = paces[paces.length - 1];
@@ -277,7 +280,9 @@ export function buildStructureChapters(segments: StructureSegment[]): StructureC
   }
 
   // The main chapter is the longest set that is not strides; without one, the longest stretch of consecutive
-  // running steps outside the sets (a progression's six blocks, or the single 16 km step of a long run).
+  // running steps outside the sets (a progression's six blocks, or the single 16 km step of a long run). Rests
+  // between those running steps belong to the stretch, so a fartlek written step by step (run, float, run, float…)
+  // is one main chapter and not a chapter per step.
   const longestSet = chapters.reduce<Chapter | null>((best, chapter) => {
     if (!chapter.groupWeight || isStrideRepetition(chapter.segments.filter((member) => member.repeat?.index === 1))) return best;
     return chapter.groupWeight > (best?.groupWeight ?? 0) ? chapter : best;
@@ -285,11 +290,16 @@ export function buildStructureChapters(segments: StructureSegment[]): StructureC
   let main = longestSet;
   if (!main) {
     const single = (chapter: Chapter) => !chapter.segments[0].groupKey && !isSideSegment(chapter.segments[0]);
+    const inner = (chapter: Chapter) => !chapter.segments[0].groupKey && !isBookendSegment(chapter.segments[0]);
     let best: { start: number; end: number; weight: number } | null = null;
     for (let start = 0; start < chapters.length; start += 1) {
       if (!single(chapters[start])) continue;
       let end = start;
-      while (end + 1 < chapters.length && single(chapters[end + 1])) end += 1;
+      for (let next = start + 1; next < chapters.length && inner(chapters[next]); next += 1) {
+        if (single(chapters[next])) end = next;
+      }
+      // The float after the last run closes the set (up to the cool-down); a rest before the first run does not.
+      while (end + 1 < chapters.length && inner(chapters[end + 1])) end += 1;
       const weight = chapters.slice(start, end + 1).reduce((total, chapter) => total + chapter.weight, 0);
       if (!best || weight > best.weight) best = { start, end, weight };
       start = end;
