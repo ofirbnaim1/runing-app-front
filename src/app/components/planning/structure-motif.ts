@@ -63,9 +63,12 @@ export type StructureChapter = {
 const FLOAT_FEEL_LABELS: Readonly<Record<string, string>> = { medium: 'Medium', med: 'Medium', fast: 'Fast' };
 
 /** "Medium" / "Fast" for a recovery run at a feel above easy (a float, 1m@medium): it is running, never "rest". */
-export function floatFeelOf(step: { stepType?: string | null; plannedNotes?: string | null }): string | null {
+export function floatFeelOf(step: { stepType?: string | null; plannedNotes?: string | null; effortLabel?: string | null }): string | null {
   if (!REST_STEP_TYPES.has((step.stepType || '').trim().toLowerCase())) return null;
-  return FLOAT_FEEL_LABELS[(step.plannedNotes ?? '').trim().toLowerCase()] ?? null;
+  // An assigned workout may carry the feel only as its resolved effort ("Medium"), with no planned notes.
+  return FLOAT_FEEL_LABELS[(step.plannedNotes ?? '').trim().toLowerCase()]
+    ?? FLOAT_FEEL_LABELS[(step.effortLabel ?? '').trim().toLowerCase()]
+    ?? null;
 }
 
 export function isRestSegment(segment: Pick<StructureSegment, 'stepType' | 'intensity'>) {

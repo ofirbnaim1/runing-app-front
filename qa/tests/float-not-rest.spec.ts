@@ -30,6 +30,34 @@ test('a fartlek float at medium effort is never called a rest', async ({ page })
   await list.screenshot({ path: `test-results/float-not-rest-${test.info().project.name}.png` });
 });
 
+// 2026-11-11: an assigned FRTK whose float carries its feel only as the resolved effort (no planned notes) still read
+// "1m מנוחה" beside "בינוני". The float now reads "1m"; the bare rest after a stride, with nothing beside it, keeps "מנוחה".
+test('a float known only by its resolved effort is never called a rest; a bare rest still is', async ({ page }) => {
+  const date = new Date().toISOString().slice(0, 10);
+  await page.route(/\/api\/athlete\/planned-workouts\/qa-float-effort(\?|$)/, (route) => route.fulfill({
+    json: {
+      assignedWorkoutId: 'qa-float-effort', assignmentBatchId: 'qa', athleteId: 'qa', athleteEmail: 'qa@example.com', groupId: null,
+      plannedWorkoutId: 'qa', sourceTemplateId: null, scheduledDate: date, name: 'פארטלק QA', notes: '', code: 'FRTK·20×(1m@fast/1m)',
+      plannedWorkoutKey: 'qa', status: 'scheduled', deliveryStatus: 'sent',
+      resolvedSteps: [{
+        stepKey: 's', stepType: 'repeat', advancementType: 'automatic', durationKind: 'time', durationValue: 0, durationUnit: 'seconds',
+        plannedNotes: '', repeatCount: 4, children: [
+          { ...feel('c', 'run', 'strides', ''), targetKind: 'free_text', durationKind: 'distance', durationValue: 100, durationUnit: 'meters' },
+          { ...feel('d', 'recover', '', ''), targetKind: '' },
+        ],
+      }, {
+        stepKey: 'r', stepType: 'repeat', advancementType: 'automatic', durationKind: 'time', durationValue: 0, durationUnit: 'seconds',
+        plannedNotes: '', repeatCount: 20, children: [feel('a', 'run', '', 'Fast'), feel('b', 'recover', '', 'Medium')],
+      }],
+    },
+  }));
+  await page.goto('/workouts/scheduled/qa-float-effort');
+  const list = page.getByTestId('scheduled-step-list');
+  await expect(list).toContainText('בינוני');
+  await expect(list.getByText('מנוחה')).toHaveCount(1);
+  await list.screenshot({ path: `test-results/float-effort-${test.info().project.name}.png` });
+});
+
 // 2026-11-02: Aviv's FRTK run page still read "מנוחה" in the segments ladder under every 1m@fast. The seeded planned run
 // answers with its recoveries as floats at medium effort; the ladder's rest rows then read "בינוני" and never "מנוחה".
 test('the run page segments ladder calls a float by its feel, never a rest', async ({ page }) => {
