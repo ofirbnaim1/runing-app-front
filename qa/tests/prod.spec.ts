@@ -48,3 +48,16 @@ test('production opens and runs the latest main', async ({ page, request }, info
   const failures = await audit.finish();
   expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
 });
+
+// 2026-11-11: opening the app from a push often showed Safari's "Response served by service worker has
+// redirections". The worker's app shell was index.html; Cloudflare Pages answers /index.html with a 308 to /,
+// so when iOS had evicted the precache the worker fell back to the network and handed Safari a redirected
+// response for the navigation. The shell is now precached and served as / which never redirects.
+test('the service worker serves the app shell from a URL that does not redirect', async ({ request }) => {
+  const sw = await (await request.get(`${PROD}/sw.js`)).text();
+  const shell = sw.match(/createHandlerBoundToURL\("([^"]*)"\)/)?.[1];
+  expect(shell, 'navigation fallback').toBe('/');
+  expect(sw).not.toMatch(/url:"index\.html"/);
+  const res = await request.get(`${PROD}${shell}`, { maxRedirects: 0 });
+  expect(res.status(), 'shell status without following redirects').toBe(200);
+});

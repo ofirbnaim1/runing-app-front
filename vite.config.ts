@@ -37,6 +37,17 @@ export default defineConfig({
         importScripts: ['push-sw.js'],
         // Static pages under /docs (e.g. the coach's workout-review spec) are not app routes.
         navigateFallbackDenylist: [/^\/docs\//],
+        // Cloudflare Pages answers /index.html with a 308 to /. When the precached shell is missing
+        // (iOS evicts SW storage; a push opens a cold app), workbox falls back to the network and
+        // returns that redirected response to a navigation, which Safari refuses with
+        // "Response served by service worker has redirections". Precache and serve the shell as /.
+        navigateFallback: '/',
+        manifestTransforms: [
+          async (entries) => ({
+            manifest: entries.map((entry) => (entry.url === 'index.html' ? { ...entry, url: '/' } : entry)),
+            warnings: [],
+          }),
+        ],
         // The app chunk passed workbox's 2 MiB default; keep it precached so the app still opens offline.
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },
