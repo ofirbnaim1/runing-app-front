@@ -158,3 +158,4 @@ Add a row here with the test that would have caught it.
 | 2026-11-11 | Safari "Response served by service worker has redirections" when opening from a push (shell index.html → 308 on Cloudflare) | `prod.spec.ts` (service worker shell is `/`, no redirect) |
 | 2026-11-11 | Plan vs execution chart: a narrow column read its pace on its side and its label lost "ק"מ" | `plan-vs-run-upright.spec.ts` + `column-text.test.ts` |
 | 2026-11-11 | The athlete's paces card (week proposal, assign flow) wrote a rest as "3m · עמידה" across the Pace and Time columns: the length was not under Time and not m:ss. The kind now sits under Pace and the length as m:ss under Time | `rest-row-columns.spec.ts` (phone + desktop: two cells, kind without a length, m:ss time) |
+| 2026-11-11 | Long run name ran out of the feedback card bubble on the run page | `feedback-in-chat.spec.ts` long run name |
