@@ -13,6 +13,7 @@ const places: Array<[string, RegExp]> = [
   ['src/app/components/home/TodayCard.tsx', /<h3 className="g-today-title"><FitOneLine minPx=\{11\} dir="auto">\{breakAtJoints\(title\)\}<\/FitOneLine><\/h3>/],
   ['src/app/components/home/TodayCard.tsx', /<h3 className="g-h3 m-0 min-w-0"><FitOneLine minPx=\{11\} dir="auto">\{breakAtJoints\(title\)\}<\/FitOneLine><\/h3>/],
   ['src/app/components/home/TodayCard.tsx', /<FitOneLine className="text-sm" minPx=\{11\} dir="auto">\{breakAtJoints\(title\)\}<\/FitOneLine>/],
+  ['src/app/components/home/TodayCard.tsx', /<FitOneLine minPx=\{11\} dir="auto">\{breakAtJoints\(resultTitle \|\| t\('Unplanned'\)\)\}<\/FitOneLine>/],
   ['src/app/components/training-calendar/WorkoutsAgenda.tsx', /<b><FitOneLine minPx=\{11\} dir="auto">\{breakAtJoints\(getEntryTitle\(entry\)\)\}<\/FitOneLine><\/b>/],
   ['src/app/components/coach-board/MobileWeekBoard.tsx', /<FitOneLine dir="ltr" minPx=\{10\}[^>]*data-testid="mboard-code">/],
   ['src/app/components/coach-board/CoachBoard.tsx', /<FitOneLine dir="ltr" minPx=\{10\}[^>]*data-testid="board-chip-code">/],
