@@ -6,6 +6,7 @@ import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 import { paceClock } from '../../../utils/workoutReview.ts';
 import { t } from '../../../i18n/i18n.ts';
 import { formatDurationUnits } from '../../../utils/formatters.ts';
+import { lapSeconds } from '../../../utils/lapTime.ts';
 
 /** The target band sits in the middle of the track: from BAND_START to BAND_END percent, measured from the fast (left) side. */
 export const BAND_START = 37.5;
@@ -172,7 +173,7 @@ export function extraAfterWorkout(plannedVsActual: Pick<WorkoutPlannedVsActualDt
   const laps = (plannedVsActual?.unassignedActualLaps ?? []).filter((lap) => lap.lapIndex > lastPlanLap);
   const distanceKm = laps.reduce((sum, lap) => sum + (lap.distanceKm > 0 ? lap.distanceKm : 0), 0);
   if (distanceKm < MIN_EXTRA_KM) return null;
-  const seconds = laps.reduce((sum, lap) => sum + (lap.timeSeconds > 0 ? lap.timeSeconds : 0), 0);
+  const seconds = laps.reduce((sum, lap) => sum + (lap.timeSeconds > 0 ? lapSeconds(lap) : 0), 0);
   const timed = laps.filter((lap) => lap.avgHr > 0 && lap.timeSeconds > 0);
   const hrSeconds = timed.reduce((sum, lap) => sum + lap.timeSeconds, 0);
   return {

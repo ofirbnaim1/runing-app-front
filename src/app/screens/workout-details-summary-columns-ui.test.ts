@@ -62,7 +62,7 @@ test('real production groups drive repeat, non-repeat, pace, and actual mapping'
   assert.match(summary, /complianceSteps\.get\(group\.stepIndex\)/);
   assert.doesNotMatch(source, /formatWorkoutStepActualMetric\(group, '(?:time|hr)'\)/);
   assert.match(helper, /group\.plannedPace > 0/);
-  assert.match(helper, /group\.actualSummary\.timeSeconds \/ group\.actualSummary\.distanceKm/);
+  assert.match(helper, /lapSeconds\(group\.actualSummary\) \/ group\.actualSummary\.distanceKm/);
 });
 
 test('missing pace and unreliable mapping degrade to an em dash', () => {

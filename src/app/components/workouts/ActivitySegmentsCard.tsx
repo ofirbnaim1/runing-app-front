@@ -15,6 +15,7 @@ import { GlassCard } from '../glass';
 import { cn } from '../ui/utils';
 import { ACTIVITY_ANCHOR_EVENT } from './activity-anchors';
 import { ltr, t } from '../../i18n/i18n.ts';
+import { lapSeconds } from '../../utils/lapTime.ts';
 
 type Props = {
   laps: ReadonlyArray<WorkoutLapDto>;
@@ -29,7 +30,7 @@ const th = 'px-1 py-2 text-center';
 const td = 'whitespace-nowrap px-1 py-3 text-center align-middle t-cell tabular-nums text-g-text-2';
 const subTd = 'whitespace-nowrap px-1 py-2 text-center t-small tabular-nums text-g-muted';
 /** A row's pace as a clock: the column is headed "Pace", and the unit would push it into the heart rate on a phone. */
-const rowPace = (lap: WorkoutLapDto) => lap.avgPace?.trim() || paceClock(lap.distanceKm > 0 ? lap.timeSeconds / lap.distanceKm : null);
+const rowPace = (lap: WorkoutLapDto) => lap.avgPace?.trim() || paceClock(lap.distanceKm > 0 ? lapSeconds(lap) / lap.distanceKm : null);
 
 /** The phone hides the grade column; it writes it under the row's name instead. */
 function PhoneExtra({ parts, className }: { parts: ReadonlyArray<readonly [string, string]>; className?: string }) {
