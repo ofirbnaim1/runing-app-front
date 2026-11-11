@@ -265,3 +265,20 @@ export function valueRange(values: ReadonlyArray<number | null | undefined>): { 
   if (known.length === 0) return null;
   return { low: Math.min(...known), high: Math.max(...known) };
 }
+
+/**
+ * A workout's km for a group of athletes, each at their own paces (decided 2026-11-11): one number when they all
+ * run the same ("10.0"), else slowest to fastest ("9.6–11.5"). Athletes without paces, or whose estimate is not
+ * complete, are left out; empty when nobody is left.
+ */
+export function athletesKmText(steps: ReadonlyArray<WorkoutStep> | null | undefined, paces: ReadonlyArray<AthletePaceContext>): string {
+  const range = valueRange(paces.filter((one) => one.anchors).map((one) => {
+    const estimate = estimateWorkoutForAthlete(steps, one);
+    return estimate.status === 'complete' && estimate.meters > 0 ? estimate.meters : null;
+  }));
+  if (!range) return '';
+  const fmt = (meters: number) => (Math.round(meters / 100) / 10).toFixed(1);
+  const low = fmt(range.low);
+  const high = fmt(range.high);
+  return low === high ? low : `${low}–${high}`;
+}

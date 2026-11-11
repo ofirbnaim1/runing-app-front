@@ -481,6 +481,9 @@ export function AssignFlowReview({
     const steps = own ? blocksToSteps(own) : template.steps;
     const threshold = thresholdOverLimit(steps, athlete.targetKm);
     const caption = mainCaption(steps, athlete.pace ?? { anchors: null });
+    // The whole workout's km at this athlete's paces, so a closed card already says how long it runs.
+    const ownMeters = estimateWorkoutForAthlete(steps, athlete.pace ?? { anchors: null }).meters;
+    const totalKm = ownMeters ? t('Total {km}', { km: formatApproxTotal(formatPlannedDistance(ownMeters / 1000), runsByFeel(steps)) }) : '';
     return {
       athleteId: athlete.athleteId,
       name: athlete.name,
@@ -514,7 +517,7 @@ export function AssignFlowReview({
       peek: {
         open: peek === athlete.athleteId,
         onToggle: () => setPeek((current) => (current === athlete.athleteId ? '' : athlete.athleteId)),
-        summary: [caption.label, caption.pace ? t('pace {pace}/km', { pace: caption.pace }) : ''].filter(Boolean).join(' · '),
+        summary: [caption.label, caption.pace ? t('pace {pace}/km', { pace: caption.pace }) : '', totalKm].filter(Boolean).join(' · '),
         title: own ? `${t('Paces of {name}', { name: athlete.name })} · ${t('after the edit')}` : t('Paces of {name}', { name: athlete.name }),
         action: blocks ? (
           <button type="button" className="g-btn g-btn-sm" onClick={() => setLayer({ athleteId: athlete.athleteId, open: true })} data-testid="assign-flow-athlete-edit">

@@ -385,7 +385,7 @@ test('run/walk athletes: one run/walk session a week, one step up the ladder whe
 test('the code is the one the Library shows: an old generated code gets its paces back', () => {
   const steps = [{ stepKey: 's1', stepType: 'run', advancementType: 'automatic', durationKind: 'time', durationValue: 25, durationUnit: 'minutes', plannedNotes: 'vdot_threshold', repeatCount: null, children: [] }];
   const [template] = toProposalTemplates([{ templateId: 't', name: 'Tempo', code: 'TMPO·25m', workoutType: 'tempo', steps }], {});
-  assert.equal(template.code, 'TMPO·25m@T·~5.8KM');
+  assert.equal(template.code, 'TMPO·25m@T');
 });
 
 test('the Library tags a quality workout with the level the proposal gives it, and nothing on an easy run', () => {
@@ -667,7 +667,7 @@ test('a run written as an offset from the old comfortable pace is never proposed
   const stand = { stepType: 'rest', durationKind: 'time', durationValue: 3, durationUnit: 'minutes', plannedNotes: 'walk' };
   const float = { stepType: 'recover', durationKind: 'time', durationValue: 3, durationUnit: 'minutes', plannedNotes: 'pace +40s' };
   const pool = toProposalTemplates([
-    { templateId: 'old', name: 'TMPO·2×(15m+3mS)·~11.8KM', workoutType: 'tempo', steps: set(run('pace -50s'), stand) },
+    { templateId: 'old', name: 'TMPO·2×(15m+3mS)', workoutType: 'tempo', steps: set(run('pace -50s'), stand) },
     { templateId: 'anchor', name: 'TMPO·2×(15m@T+3mS)', workoutType: 'tempo', steps: set(run('vdot_threshold'), stand) },
     { templateId: 'float', name: 'TMPO·2×(15m@T+3m)', workoutType: 'tempo', steps: set(run('vdot_threshold'), float) },
   ], { thresholdPaceSeconds: 230 });

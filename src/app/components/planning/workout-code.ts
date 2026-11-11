@@ -2,7 +2,7 @@
 // Pure, no React: the builder suggests a code live from the steps and the coach may override it.
 //
 //   Format: TYPE·main block@anchor·total, no spaces around the dots.
-//   INTV·5×(1.5K+90s)@10K·~8.9KM   intervals: 5 reps of 1.5 km at 10K pace, 90 s recovery; ~ marks an estimated total
+//   INTV·5×(1.5K+90s)@10K          intervals: 5 reps of 1.5 km at 10K pace, 90 s recovery (timed step: no total)
 //   TMPO·3×(10m+2m)@T              tempo (threshold included): 3 reps of 10 min at threshold, 2 min recovery
 //   FRTK·10×(1m/1m)                fartlek: / is a running float, not a rest
 //   HILL·8×(60s+↓)                 hills: ↓ is the jog back down
@@ -13,12 +13,11 @@
 //   LONG·18K                       long run (the total is left out when it repeats the block)
 //
 // Notation: K = km, a bare number = meters, m = minutes, s = seconds, N×(...) repeats, + recovery,
-// a W suffix marks a walk and S a standing rest. A total is exact (no ~) only when every step is distance based.
+// a W suffix marks a walk and S a standing rest. Only an all-distance workout carries a total, and it is exact.
 // The anchor is the pace the work steps share (VDOT target or its words): 1500, 3K, 5K, 10K, 15K, HM, M, T, E.
-// The total counts distance steps plus timed steps that have a fixed pace; a timed step without a pace (VDOT,
-// effort, none) adds no distance, so a fully timed workout without paces has no total. It is shared by every athlete,
-// so timed running counts at the nominal pace. A card that uses the athlete's own paces can show a different km,
-// and that is on purpose (decided 2026-11-07): `~10.5KM` in the code beside 11.3 km on the card is not a bug.
+// A timed step runs a different distance for each athlete, so a workout with one has no total in its code
+// (decided 2026-11-11): the Library shows the club's km range under the name, and the server ends each athlete's
+// assigned name with their own estimate (·~14.0KM). An old saved code with ·~X.XKM loses it on the next edit.
 //
 // The prefix always follows the workout type. A workout with no specific type takes its type from its name
 // (English or Hebrew), then from its structure (a repeat block means intervals).
@@ -670,8 +669,8 @@ export function nominalWorkoutKm(steps: ReadonlyArray<WorkoutStep> | null | unde
 /**
  * Suggested code for a workout: `TYPE·main block@anchor·total`. The main block is the main repeat set (5×(1.5K+90s)),
  * else the running between warm-up and cool-down (chained with › when its pace changes). The anchor is the race pace
- * the work shares. The total is the session in KM as the Summary card counts it, with a leading `~` when any step is
- * timed (its distance is estimated or left out). A total that only repeats a plain distance block is left out.
+ * the work shares. The total is the session in KM, only when every step is distance based (a timed step makes it
+ * differ per athlete). A total that only repeats a plain distance block is left out.
  * Easy, long and recovery runs end with `+N strides`. An empty or unmeasurable workout gives the bare prefix.
  */
 export function generateWorkoutCode(
@@ -713,7 +712,8 @@ export function generateWorkoutCode(
   }
   if (block && strides > 0) block += `+${strides} strides`;
   const parts = [prefix, block].filter((part): part is string => Boolean(part));
-  if (block && !repeatsTotal && totalMeters >= 100) parts.push(formatCodeTotal(totalMeters, estimated));
+  // A timed step makes the total depend on each athlete's paces, so the name leaves it out (the km is shown per athlete).
+  if (block && !repeatsTotal && !estimated && totalMeters >= 100) parts.push(formatCodeTotal(totalMeters, false));
   // A long structure keeps its sets and recoveries; the total gives way first.
   if (parts.length > 2 && parts.join(SEPARATOR).length > CODE_MAX_LENGTH) parts.pop();
   return parts.join(SEPARATOR);
