@@ -66,15 +66,13 @@ async function expectOneLine(locator: Locator, needle = 'PROG·16K[8]:1K@T', boa
         text: el.textContent ?? '', font: parseFloat(style.fontSize), overflow: style.textOverflow,
       };
     });
-    expect(facts.text, 'full name').toContain(needle);
+    expect(facts.text.replace(/​/g, '').replace(/‑/g, '-'), 'full name').toContain(needle);
     expect(facts.text).not.toContain('…');
-    if (boardCell) {
-      // Owner, 2026-11-08: a narrow board cell shrinks down to 10px, and only then takes a second line.
-      expect(facts.font, 'readable font').toBeGreaterThanOrEqual(9.5);
-      if (facts.height > facts.line * 1.5) expect(facts.font, 'wraps only at the floor').toBeLessThanOrEqual(10);
-    } else {
-      expect(facts.height, `height ${facts.height} vs line ${facts.line}`).toBeLessThanOrEqual(facts.line * 1.5);
-    }
+    // Owner, 2026-11-08 + 2026-11-11: one line that shrinks down to a readable floor (10px in a narrow board cell,
+    // 11px elsewhere), and only at the floor a second line.
+    const floor = boardCell ? 10 : 11;
+    expect(facts.font, 'readable font').toBeGreaterThanOrEqual(floor - 0.5);
+    if (facts.height > facts.line * 1.5) expect(facts.font, 'wraps only at the floor').toBeLessThanOrEqual(floor);
     expect(facts.scroll, 'scrollWidth').toBeLessThanOrEqual(facts.client + 1);
     expect(facts.overflow).not.toBe('ellipsis');
   }
@@ -126,9 +124,11 @@ test.describe('coach', () => {
     if (await rows.count() > 0) {
       await expect(rows.first()).toBeVisible();
       for (let index = 0; index < Math.min(await rows.count(), 40); index += 1) {
-        const f = await rows.nth(index).evaluate((el) => ({ h: el.getBoundingClientRect().height, l: parseFloat(getComputedStyle(el).lineHeight) || 16, s: el.scrollWidth, c: el.clientWidth, t: el.textContent ?? '' }));
+        const f = await rows.nth(index).evaluate((el) => ({ h: el.getBoundingClientRect().height, l: parseFloat(getComputedStyle(el).lineHeight) || 16, s: el.scrollWidth, c: el.clientWidth, t: el.textContent ?? '', px: parseFloat(getComputedStyle(el).fontSize) }));
+        // 2026-11-11: Library rows shrank to 2px. The floor is 11px; only at the floor may a row wrap.
+        expect(f.px, 'readable library row').toBeGreaterThanOrEqual(10.5);
+        if (f.h > f.l * 1.5) expect(f.px).toBeLessThanOrEqual(11);
         expect(f.t).not.toContain('…');
-        expect(f.h).toBeLessThanOrEqual(f.l * 1.5);
         expect(f.s).toBeLessThanOrEqual(f.c + 1);
       }
       await shot(rows.first(), 'library-row', page);

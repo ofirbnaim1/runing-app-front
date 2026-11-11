@@ -4,7 +4,7 @@ import test from 'node:test';
 
 test('the workout card: the workout shows once, as the card title (no preview with its own name inside)', () => {
   const card = readFileSync(new URL('./BoardWorkoutCard.tsx', import.meta.url), 'utf8');
-  assert.match(card, /title=\{<FitOneLine dir="ltr">\{code\}<\/FitOneLine>\}/);
+  assert.match(card, /title=\{<FitOneLine minPx=\{11\} dir="ltr">\{breakAtJoints\(code\)\}<\/FitOneLine>\}/);
   assert.doesNotMatch(card, /BoardChipPreview/);
   const preview = readFileSync(new URL('./BoardChipPreview.tsx', import.meta.url), 'utf8');
   // Titled: no name line, and the code pill only when it reads differently from the name.

@@ -7,31 +7,33 @@ const read = (relativePath: string) => readFileSync(resolve(process.cwd(), relat
 
 // Owner, 2026-11-08: a long workout name never breaks onto a second line and is never cut with "…" on a workout
 // card. The font shrinks instead (FitOneLine).
+// Owner, 2026-11-11: but it must stay readable (Library rows shrank to 2px). Every workout-name surface shrinks
+// down to a floor (11px on cards and rows, 10px in the narrow board cells) and only below it wraps, at the joints.
 const places: Array<[string, RegExp]> = [
-  ['src/app/components/home/TodayCard.tsx', /<h3 className="g-today-title"><FitOneLine dir="auto">\{title\}<\/FitOneLine><\/h3>/],
-  ['src/app/components/home/TodayCard.tsx', /<h3 className="g-h3 m-0 min-w-0"><FitOneLine dir="auto">\{title\}<\/FitOneLine><\/h3>/],
-  ['src/app/components/home/TodayCard.tsx', /<FitOneLine className="text-sm" dir="auto">\{title\}<\/FitOneLine>/],
-  ['src/app/components/training-calendar/WorkoutsAgenda.tsx', /<b><FitOneLine dir="auto">\{getEntryTitle\(entry\)\}<\/FitOneLine><\/b>/],
-  ['src/app/components/coach-board/MobileWeekBoard.tsx', /<FitOneLine dir="ltr"[^>]*data-testid="mboard-code">/],
-  ['src/app/components/coach-board/CoachBoard.tsx', /<FitOneLine dir="ltr"[^>]*data-testid="board-chip-code">/],
-  ['src/app/components/coach-board/CoachBoard.tsx', /<FitOneLine dir="auto"[^>]*title=\{chip\.name\}>\{breakAtJoints\(chip\.name\)\}<\/FitOneLine>/],
-  ['src/app/components/coach-board/BoardChipParts.tsx', /<FitOneLine dir="auto"[^>]*>\{breakAtJoints\(item\.name\)\}<\/FitOneLine>/],
-  ['src/app/components/coach-board/BoardWorkoutCard.tsx', /title=\{<FitOneLine dir="ltr">\{code\}<\/FitOneLine>\}/],
-  ['src/app/components/coach/athlete-view/AthleteWeekDays.tsx', /<FitOneLine[^>]*>\{row\.name\}<\/FitOneLine>/],
-  ['src/app/components/coach/athlete-view/AthleteHistoryWeeks.tsx', /<FitOneLine[^>]*>\{row\.title\}<\/FitOneLine>/],
-  ['src/app/components/workouts/WorkoutOverviewList.tsx', /<FitOneLine dir="auto">\{row\.title\}<\/FitOneLine>/],
-  ['src/app/components/planning/LibraryRailBrowser.tsx', /<FitOneLine className="g-rl-row-code" dir="ltr">\{row\.kind === 'saved'/],
-  ['src/app/components/planning/LibraryRailBrowser.tsx', /<FitOneLine className="g-rl-row-code" dir="ltr">\{template\.code \|\| template\.name\}/],
+  ['src/app/components/home/TodayCard.tsx', /<h3 className="g-today-title"><FitOneLine minPx=\{11\} dir="auto">\{breakAtJoints\(title\)\}<\/FitOneLine><\/h3>/],
+  ['src/app/components/home/TodayCard.tsx', /<h3 className="g-h3 m-0 min-w-0"><FitOneLine minPx=\{11\} dir="auto">\{breakAtJoints\(title\)\}<\/FitOneLine><\/h3>/],
+  ['src/app/components/home/TodayCard.tsx', /<FitOneLine className="text-sm" minPx=\{11\} dir="auto">\{breakAtJoints\(title\)\}<\/FitOneLine>/],
+  ['src/app/components/training-calendar/WorkoutsAgenda.tsx', /<b><FitOneLine minPx=\{11\} dir="auto">\{breakAtJoints\(getEntryTitle\(entry\)\)\}<\/FitOneLine><\/b>/],
+  ['src/app/components/coach-board/MobileWeekBoard.tsx', /<FitOneLine dir="ltr" minPx=\{10\}[^>]*data-testid="mboard-code">/],
+  ['src/app/components/coach-board/CoachBoard.tsx', /<FitOneLine dir="ltr" minPx=\{10\}[^>]*data-testid="board-chip-code">/],
+  ['src/app/components/coach-board/CoachBoard.tsx', /<FitOneLine dir="auto" minPx=\{10\}[^>]*title=\{chip\.name\}>\{breakAtJoints\(chip\.name\)\}<\/FitOneLine>/],
+  ['src/app/components/coach-board/BoardChipParts.tsx', /<FitOneLine dir="auto" minPx=\{10\}>\{breakAtJoints\(item\.name\)\}<\/FitOneLine>/],
+  ['src/app/components/coach-board/BoardWorkoutCard.tsx', /title=\{<FitOneLine minPx=\{11\} dir="ltr">\{breakAtJoints\(code\)\}<\/FitOneLine>\}/],
+  ['src/app/components/coach/athlete-view/AthleteWeekDays.tsx', /<FitOneLine minPx=\{11\}[^>]*>\{breakAtJoints\(row\.name\)\}<\/FitOneLine>/],
+  ['src/app/components/coach/athlete-view/AthleteHistoryWeeks.tsx', /<FitOneLine minPx=\{11\}[^>]*>\{breakAtJoints\(row\.title\)\}<\/FitOneLine>/],
+  ['src/app/components/workouts/WorkoutOverviewList.tsx', /<FitOneLine minPx=\{11\} dir="auto">\{breakAtJoints\(row\.title\)\}<\/FitOneLine>/],
+  ['src/app/components/planning/LibraryRailBrowser.tsx', /<FitOneLine className="g-rl-row-code" minPx=\{11\} dir="ltr">\{breakAtJoints\(row\.kind === 'saved'/],
+  ['src/app/components/planning/LibraryRailBrowser.tsx', /<FitOneLine className="g-rl-row-code" minPx=\{11\} dir="ltr">\{breakAtJoints\(template\.code \|\| template\.name\)\}/],
 ];
 
-test('a workout name stays on one line and shrinks instead of wrapping or "…"', () => {
+test('a workout name shrinks to one line down to a readable floor, never "…"', () => {
   for (const [place, pattern] of places) assert.match(read(place), pattern, place);
-  // Narrow board cells: shrink to a 10px floor, only then a second line.
-  assert.match(read('src/app/components/coach-board/MobileWeekBoard.tsx'), /<FitOneLine dir="ltr" minPx=\{10\}[^>]*data-testid="mboard-code">/);
-  assert.match(read('src/app/components/coach-board/CoachBoard.tsx'), /<FitOneLine dir="ltr" minPx=\{10\}[^>]*data-testid="board-chip-code">/);
-  assert.match(read('src/app/components/coach-board/CoachBoard.tsx'), /<FitOneLine dir="auto" minPx=\{10\}[^>]*title=\{chip\.name\}>/);
-  assert.match(read('src/app/components/coach-board/BoardChipParts.tsx'), /<FitOneLine dir="auto" minPx=\{10\}>\{breakAtJoints\(item\.name\)\}/);
   assert.match(read('src/app/components/brand/FitOneLine.tsx'), /if \(scaled >= minPx\)/);
   // The phone board cell used to clamp the code to two lines.
   assert.doesNotMatch(read('src/app/components/coach-board/MobileWeekBoard.tsx'), /line-clamp-2[^"]*" data-testid="mboard-code"/);
+});
+
+test('a code wraps only before its joints, never inside "T-10s"', async () => {
+  const source = read('src/app/components/brand/FitOneLine.tsx');
+  assert.ok(source.includes(String.raw`code.replace(/-/g, '‑').replace(/([+@›·/→])/g, '​$1')`));
 });
