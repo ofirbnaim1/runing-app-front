@@ -109,6 +109,27 @@ test('an approved plan of earlier rules says so and offers the update; a current
   });
 });
 
+test('the card offers "apply also to" for a race plan, and a copy names where it came from', async () => {
+  await withCard((card) => {
+    const show = (value: SeasonPlanContextResponse, extra: Record<string, unknown>) =>
+      renderToStaticMarkup(createElement(card as never, { context: value, onOpen: () => undefined, onAddRace: () => undefined, ...extra } as never));
+    const offered = show(context({ plan: plan('approved') }), { onApply: () => undefined });
+    assert.match(offered, /data-testid="season-apply"/);
+    // Its own control, outside the button that opens the season.
+    assert.ok(offered.indexOf('season-apply') > offered.indexOf('</button>'));
+    assert.doesNotMatch(show(context({ plan: plan('approved') }), {}), /data-testid="season-apply"/);
+    // A ladder plan starts from each athlete's own level: it is not applied to others.
+    assert.doesNotMatch(show(context({ plan: { ...plan('approved'), goalKind: 'continuous_5k' } }), { onApply: () => undefined }), /data-testid="season-apply"/);
+
+    const copy = { ...plan('draft'), copiedFromAthleteId: 'x', copiedAt: '2026-11-14T10:00:00Z' };
+    const named = show(context({ plan: copy }), { originName: 'Noa' });
+    assert.match(named, /data-testid="season-origin"/);
+    assert.match(named, /Noa/);
+    assert.match(show(context({ plan: copy }), {}), /data-testid="season-origin"/);
+    assert.doesNotMatch(show(context({ plan: plan('draft') }), { originName: 'Noa' }), /season-origin/);
+  });
+});
+
 test('the card shows the bars filled, what was done this week and a deviation', async () => {
   await withCard((card) => {
     const html = render(card, context({

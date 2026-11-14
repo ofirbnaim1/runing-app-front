@@ -373,6 +373,11 @@ function AthleteViewScreen() {
     () => athletes.find((athlete) => athlete.athleteId === selectedAthleteId) ?? null,
     [athletes, selectedAthleteId],
   );
+  // The club's athletes by id, for "apply also to" on the season card. A name without an address: never the email.
+  const athleteNames = useMemo(
+    () => Object.fromEntries(athletes.map((athlete) => [athlete.athleteId, athlete.displayName || `${athlete.firstName} ${athlete.lastName}`.trim() || t('Athlete')])),
+    [athletes],
+  );
 
   // Races, notes and unavailable spans of the next half year, and up to the shown week when the board is further
   // ahead: the card below and "Next race" in the header.
@@ -791,7 +796,7 @@ function AthleteViewScreen() {
     <div className="g-page-stack flex min-w-0 flex-col">
       <AthletePainCard reports={painReports} onOpen={openRow} />
 
-      <SeasonPlanCard athleteId={selectedAthlete.athleteId} onAddRace={() => setTab('profile')} />
+      <SeasonPlanCard athleteId={selectedAthlete.athleteId} onAddRace={() => setTab('profile')} athleteNames={athleteNames} />
 
       <WeekWorkoutsCard
         weekly={weeklySummary}

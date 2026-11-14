@@ -525,6 +525,10 @@ export function warningText(warning: SeasonPlanWarning): string {
       return t('{race} and {other} are less than a week apart', { race: warning.raceName ?? '', other: warning.otherRaceName ?? '' });
     case 'race_in_sent_week':
       return t('{race} falls in week {week}, which was already sent', { race: warning.raceName ?? '', week: warning.weekNumber ?? '' });
+    case 'blocks_shortened':
+      return tn(warning.count ?? 0, 'Fewer weeks than the source plan: the specific block is one week', 'Fewer weeks than the source plan: the specific block is {count} weeks');
+    case 'other_distance':
+      return t("Another race distance than the source plan's: the sessions are the source's, worth checking");
     case 'rules_updated':
       return t('This plan was computed by the earlier rules and stays as you approved it. Update it from the season card to compute it by the current ones');
     case 'no_start_level':

@@ -3935,6 +3935,17 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
     .g-season-blocks { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   }
 
+  /* "Apply also to": the athletes the season plan is applied to. A table on a computer, cards on a phone. */
+  .g-apply-check { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--g-accent-strong); cursor: pointer; }
+  .g-apply-check:disabled { cursor: default; opacity: 0.4; }
+  .g-apply-input { width: 5rem; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--g-hair); border-radius: 12px; background: rgba(0, 0, 0, 0.22); color: var(--g-text); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; text-align: center; }
+  .g-apply-input:focus { outline: none; border-color: rgba(208, 186, 255, 0.7); box-shadow: 0 0 0 3px rgba(196, 180, 255, 0.16); }
+  .g-apply-input::placeholder { color: var(--g-text-2); opacity: 1; }
+  .g-apply-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; }
+  .g-apply-table td { vertical-align: top; }
+  .g-apply-table td:nth-child(3) { white-space: nowrap; }
+  .g-apply-table tr[data-blocked='true'] td, li[data-blocked='true'] { opacity: 0.55; }
+
   .g-season-week { display: flex; flex-direction: column; gap: 4px; width: 100%; min-width: 0; padding: 12px 14px; text-align: start; color: var(--g-text); background: var(--g-tile-bg); border: var(--g-tile-border); border-radius: var(--g-tile-radius); border-inline-start: 3px solid var(--season-phase); }
   .g-season-table tbody tr { cursor: pointer; }
   .g-season-table tbody tr:hover { background: rgba(255, 255, 255, 0.04); }

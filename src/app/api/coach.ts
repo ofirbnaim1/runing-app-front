@@ -2,6 +2,8 @@ import { apiClient, cachedGet } from './client';
 import type { GarminHistoryReminderResponseDto } from './contracts';
 import type {
   SaveSeasonPlanRequest,
+  SeasonApplyRequest,
+  SeasonApplyResponse,
   SeasonPlanContextResponse,
   SeasonPlanResultResponse,
 } from './planning-contracts';
@@ -143,6 +145,12 @@ export async function approveSeasonPlan(athleteId: string) {
 /** An approved plan computed by earlier rules: computes it again by the current ones and saves it. */
 export async function recomputeSeasonPlan(athleteId: string) {
   const response = await apiClient.post<SeasonPlanResultResponse>(`/api/coach/athletes/${athleteId}/season-plan/recompute`);
+  return response.data;
+}
+
+/** "Apply also to": a preview (save false) or drafts (save true) of this athlete's plan for other athletes. */
+export async function applySeasonPlan(athleteId: string, payload: SeasonApplyRequest) {
+  const response = await apiClient.post<SeasonApplyResponse>(`/api/coach/athletes/${athleteId}/season-plan/apply`, payload);
   return response.data;
 }
 
