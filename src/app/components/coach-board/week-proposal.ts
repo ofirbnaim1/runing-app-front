@@ -311,7 +311,7 @@ type LadderInput = {
   feedback?: WeekProposalHistory['recentFeedback'];
 };
 
-/** From this rating (of 10) a session was a max effort: the next one of its type goes one step lower than its score says. */
+/** From this rating (of 10) a session was a max effort: the next one of its type stays on the same step, never a step up. */
 export const MAX_EFFORT_RPE = 9;
 /** From this rating a run outside the quality days was hard: two of them in a week are worth a note. */
 export const HARD_RUN_RPE = 8;
@@ -477,13 +477,12 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
     const byScore = score >= LADDER_UP_SCORE ? 1 : score >= LADDER_SAME_SCORE ? 0 : -1;
     // The athlete's own rating counts: a session that took a max effort is not followed by a step up.
     const effort = last.executed ? effortOn(input.feedback, last.date) : 0;
-    const maxEffort = effort >= MAX_EFFORT_RPE;
-    const step = maxEffort ? Math.max(-1, byScore - 1) : byScore;
+    // Coach's rule (2026-11-14): the rating holds the step where it is. It never lowers it, and it stops a step up.
+    const held = effort >= MAX_EFFORT_RPE && byScore > 0;
+    const step = held ? 0 : byScore;
     index = at + step;
-    why = maxEffort
-      ? (step === 0
-        ? t('Same step: {score}% last time, rated {rpe} of 10', { score: Math.round(score), rpe: effort })
-        : t('A step down: rated {rpe} of 10 last time', { rpe: effort }))
+    why = held
+      ? t('Same step: {score}% last time, rated {rpe} of 10', { score: Math.round(score), rpe: effort })
       : !last.executed
       ? t('A step down: the last one was not run')
       : step > 0

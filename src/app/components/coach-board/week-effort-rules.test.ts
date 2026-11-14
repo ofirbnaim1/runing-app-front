@@ -30,17 +30,22 @@ const LIBRARY: ProposalTemplate[] = [
 const propose = (extra: Partial<WeekAutofillAthleteContext> = {}, locks?: AthleteLocks) =>
   computeWeekProposal({ athlete: athlete(extra), assignments: [], weekStart: WEEK, today: WEEK, templates: LIBRARY, locks });
 
-test('a session rated as a max effort goes one step lower than its score says', () => {
-  const last = [{ date: day(-6), code: 'INT-B', workoutType: 'intervals', sourceTemplateId: 'int-b', executed: true, score: 80 }];
-  const pick = (rpe: number | null) => pickOnLadder({
-    templates: LIBRARY, workoutType: 'intervals', recent: last, lighter: false,
+test('a session rated as a max effort holds its step: no step up, and no step down for the rating', () => {
+  const run = (score: number) => [{ date: day(-6), code: 'INT-B', workoutType: 'intervals', sourceTemplateId: 'int-b', executed: true, score }];
+  const last = run(80);
+  const pick = (rpe: number | null, recent = last) => pickOnLadder({
+    templates: LIBRARY, workoutType: 'intervals', recent, lighter: false,
     feedback: rpe == null ? [] : [{ date: day(-6), rpe, pain: false, painRegions: [] }],
   })?.templateId;
-  // 80% is "the same step"; with no rating, or a hard but not maximal one, it stays there.
+  // 80% is "the same step": the rating never lowers it.
   assert.equal(pick(null), 'int-b');
-  assert.equal(pick(8), 'int-b');
-  assert.equal(pick(9), 'int-a');
-  assert.equal(pick(10), 'int-a');
+  assert.equal(pick(9), 'int-b');
+  assert.equal(pick(10), 'int-b');
+  // 97% is "a step up": a hard but not maximal rating lets it, a max effort holds it.
+  assert.equal(pick(null, run(97)), 'int-c');
+  assert.equal(pick(8, run(97)), 'int-c');
+  assert.equal(pick(9, run(97)), 'int-b');
+  assert.equal(pick(10, run(97)), 'int-b');
   // A rating of another day does not count.
   assert.equal(pickOnLadder({ templates: LIBRARY, workoutType: 'intervals', recent: last, lighter: false, feedback: [{ date: day(-5), rpe: 10, pain: false, painRegions: [] }] })?.templateId, 'int-b');
 });

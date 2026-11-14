@@ -97,7 +97,6 @@ export const weekProposalHe: Dictionary = {
   'Only {n} free days this week: one quality session, no long run': 'רק {n} ימים פנויים השבוע: אימון איכות אחד, בלי ארוכה',
   'Only {n} free days this week: two quality sessions, no long run': 'רק {n} ימים פנויים השבוע: שני אימוני איכות, בלי ארוכה',
   'Same step: {score}% last time, rated {rpe} of 10': 'אותו שלב: {score}% בפעם הקודמת, דירוג מאמץ {rpe} מתוך 10',
-  'A step down: rated {rpe} of 10 last time': 'שלב אחד למטה: דירוג מאמץ {rpe} מתוך 10 בפעם הקודמת',
   '{count} runs outside the quality days were rated {rpe} of 10 or more last week': '{count} ריצות מחוץ לימי האיכות דורגו {rpe} מתוך 10 ומעלה בשבוע האחרון',
   '{name} was left out: its day is now marked not available': '{name} ירד מהשבוע: היום שלו מסומן עכשיו לא זמין',
   '{km} km of the {target} the recent weeks give': '{km} ק"מ מתוך {target} שהשבועות האחרונים נותנים',
