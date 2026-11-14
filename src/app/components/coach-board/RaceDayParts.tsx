@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import * as HoverCard from '@radix-ui/react-hover-card';
-import { AlertTriangle, ChevronLeft, Flag, Plus, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronLeft, Flag, Plus, RotateCcw, X } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
 import { formatDayLabel } from '../planning/schedule-weeks';
 import {
@@ -257,6 +257,13 @@ export function RaceDayEditor({ plan, edit, athleteName, inSheet = false, busy =
       return parsed ? toRows(removeSegment(parsed, index)) : current.filter((_, at) => at !== index);
     });
   };
+  // ↑ / ↓ swaps a split with its neighbour (its km and pace move together); the plan is the coach's from then on.
+  const moveRow = (index: number, step: -1 | 1) => {
+    const to = index + step;
+    if (to < 0 || to >= rows.length) return;
+    setManual(true);
+    setRows((current) => current.map((row, at) => (at === index ? current[to]! : at === to ? current[index]! : row)));
+  };
   const ranges = segments ? segmentRanges(segments) : [];
   // The default plan keeps its names; the coach's own splits are named by their km.
   const labelOf = (index: number) =>
@@ -319,11 +326,12 @@ export function RaceDayEditor({ plan, edit, athleteName, inSheet = false, busy =
       </div>
 
       <div className="flex min-w-0 flex-col gap-1">
-        <div className="grid max-h-[22rem] min-w-0 grid-cols-[minmax(3.5rem,auto)_1fr_1fr_minmax(3.5rem,auto)_2rem] items-center gap-x-2 gap-y-1.5 overflow-y-auto">
+        <div className="grid max-h-[22rem] min-w-0 grid-cols-[minmax(3.5rem,auto)_1fr_1fr_minmax(3.5rem,auto)_auto_2rem] items-center gap-x-2 gap-y-1.5 overflow-y-auto">
           <span className="t-caption text-g-muted">{t('Segment')}</span>
           <span className="t-caption text-g-muted">{t('Km')}</span>
           <span className="t-caption text-g-muted">{t('Pace')}</span>
           <span className="t-caption text-end text-g-muted">{t('Time')}</span>
+          <span aria-hidden="true" />
           <span aria-hidden="true" />
           {rows.map((row, index) => (
             <RaceRow
@@ -332,6 +340,8 @@ export function RaceDayEditor({ plan, edit, athleteName, inSheet = false, busy =
               row={row}
               cumulative={cumulative[index]}
               onChange={(patch) => changeRow(index, patch)}
+              onUp={index > 0 ? () => moveRow(index, -1) : undefined}
+              onDown={index < rows.length - 1 ? () => moveRow(index, 1) : undefined}
               onRemove={rows.length > 1 ? () => removeRow(index) : undefined}
             />
           ))}
@@ -406,13 +416,32 @@ export function RaceDayEditor({ plan, edit, athleteName, inSheet = false, busy =
   );
 }
 
-function RaceRow({ label, row, cumulative, onChange, onRemove }: { label: string; row: Row; cumulative: number | undefined; onChange: (patch: Partial<Row>) => void; onRemove?: () => void }) {
+const ROW_ICON_BTN = 'flex h-8 w-8 items-center justify-center rounded-full text-g-muted transition-colors hover:bg-white/[0.06] hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent';
+
+function RaceRow({ label, row, cumulative, onChange, onUp, onDown, onRemove }: {
+  label: string;
+  row: Row;
+  cumulative: number | undefined;
+  onChange: (patch: Partial<Row>) => void;
+  onUp?: () => void;
+  onDown?: () => void;
+  onRemove?: () => void;
+}) {
   return (
     <>
       <bdi className="min-w-0 truncate t-small font-medium text-g-text" style={ltrIsolate}>{label}</bdi>
       <input className="g-input g-num min-w-0 text-center text-[16px]" dir="ltr" inputMode="decimal" value={row.km} onChange={(event) => onChange({ km: event.target.value })} aria-label={t('{segment} distance (km)', { segment: label })} />
       <input className="g-input g-num min-w-0 text-center text-[16px]" dir="ltr" inputMode="numeric" value={row.pace} onChange={(event) => onChange({ pace: event.target.value })} aria-label={t('{segment} pace per km', { segment: label })} />
       <bdi className="g-num t-small text-end text-g-text-2" dir="ltr" style={ltrIsolate}>{cumulative != null ? formatDuration(cumulative) : '—'}</bdi>
+      <span className="flex items-center" data-testid="race-move-segment">
+        {/* Both arrows always hold their place, so the column never shifts between the first and the last split. */}
+        <button type="button" className={ROW_ICON_BTN} onClick={onUp} disabled={!onUp} aria-label={t('Move {segment} up', { segment: label })} data-testid="race-move-up">
+          <ArrowUp className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button type="button" className={ROW_ICON_BTN} onClick={onDown} disabled={!onDown} aria-label={t('Move {segment} down', { segment: label })} data-testid="race-move-down">
+          <ArrowDown className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </span>
       {onRemove ? (
         <button type="button" className="flex h-8 w-8 items-center justify-center rounded-full text-g-muted transition-colors hover:bg-white/[0.06] hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent" onClick={onRemove} aria-label={t('Remove {segment}', { segment: label })} data-testid="race-remove-segment">
           <X className="h-4 w-4" aria-hidden="true" />

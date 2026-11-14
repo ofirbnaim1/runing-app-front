@@ -257,14 +257,23 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
 
   // Title "Segments, main part" when there is more than the main part; under it one neutral line:
   // "800 m · 8/10 segments in target · 8.0 km · avg 5:38".
-  const main = ladderSummary(ladder);
-  const isMainPart = ends.length > 0 || blocks.some((block) => block.kind === 'recovery');
+  // A picked type sums that type alone and adds its total time (owner 2026-11-14): "Run" the time run, "Rest" the
+  // time rested, "Warm-up" the warm-up.
+  const picked = typeFilter == null ? null
+    : typeFilter === 'run' ? ladder
+    : restView ? rests.filter((rest) => segmentTypeOf(rest) === typeFilter)
+    : ends.filter((block) => segmentTypeOf(block) === typeFilter);
+  const main = ladderSummary(picked ?? ladder);
+  const ofMain = typeFilter == null || typeFilter === 'run';
+  const isMainPart = ofMain && (ends.length > 0 || blocks.some((block) => block.kind === 'recovery'));
   const summary = [
-    setsName(items) || main.name || null,
-    main.hits ? t('{hits} segments in target', { hits: main.hits }) : null,
+    ofMain ? setsName(items) || main.name || null : null,
+    ofMain && main.hits ? t('{hits} segments in target', { hits: main.hits }) : null,
     main.distanceKm != null ? t('{value} km', { value: main.distanceKm.toFixed(1) }) : null,
     main.avgPace ? t('avg {pace}', { pace: main.avgPace }) : null,
+    picked && main.timeSeconds != null ? t('total time {time}', { time: `⁦${formatDuration(main.timeSeconds)}⁩` }) : null,
   ].filter(Boolean).join(' · ');
+  const showOpenAll = openKeys.length > 1 && (typeFilter == null || typeFilter === 'run');
 
   // The rest after a segment: inside its open row, or a numbered row of its own when the rests are filtered.
   const restRow = (block: StepBlock, rest: StepBlock, number: number | null) => {
@@ -437,33 +446,36 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
   return (
     <GlassCard as="section" id={sectionId} padding="md" className="flex min-w-0 scroll-mt-28 flex-col gap-3" aria-labelledby="review-segments-heading" data-testid="review-segments">
       {/* Always open (user 2026-10-25): the segments are the point of the page, no fold. */}
-      <div className="flex min-w-0 items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <h2 id="review-segments-heading" className="g-h3 m-0">{isMainPart ? t('Segments, main part') : t('Segments')}</h2>
-          <span className="t-caption font-medium text-g-muted" data-testid="review-segments-summary">{summary}</span>
-        </div>
-        {openKeys.length > 1 && (typeFilter == null || typeFilter === 'run') ? (
-          <button
-            type="button"
-            className="g-ladder-chip shrink-0"
-            aria-pressed={allOpen}
-            onClick={() => setOpen(allOpen ? new Set() : new Set(openKeys))}
-            data-testid="review-segments-open-all"
-          >
-            <ChevronsUpDown aria-hidden="true" className="h-3 w-3" />
-            {allOpen ? t('Close all') : t('Open all')}
-          </button>
-        ) : null}
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <h2 id="review-segments-heading" className="g-h3 m-0">{isMainPart ? t('Segments, main part') : t('Segments')}</h2>
+        <span className="t-caption font-medium text-g-muted" data-testid="review-segments-summary">{summary}</span>
       </div>
-      {typeOptions.length > 0 ? (
+      {typeOptions.length > 0 || showOpenAll ? (
+        // One row for the type chips and "open all" at its far end (owner 2026-11-14: it stood above the chips, beside the title).
         // The chips wrap and never scroll (owner 2026-11-04): a scrolling row also dragged up and down, its tap areas stand taller than the row.
-        <div className="flex flex-wrap gap-x-1.5 gap-y-2" role="group" aria-label={t('Show segments')} data-testid="review-segments-type-filter">
-          <button type="button" className="g-ladder-chip shrink-0" aria-pressed={typeFilter == null} onClick={() => setTypeFilter(null)}>{t('All')}</button>
-          {typeOptions.map((chip) => (
-            <button key={chip.key} type="button" className="g-ladder-chip shrink-0" aria-pressed={typeFilter === chip.key} onClick={() => setTypeFilter(typeFilter === chip.key ? null : chip.key)}>
-              <bdi>{chip.label}</bdi><span className="g-ladder-chip-count">{chip.count}</span>
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2" role="group" aria-label={t('Show segments')} data-testid={typeOptions.length > 0 ? 'review-segments-type-filter' : 'review-segments-tools'}>
+          {typeOptions.length > 0 ? (
+            <>
+              <button type="button" className="g-ladder-chip shrink-0" aria-pressed={typeFilter == null} onClick={() => setTypeFilter(null)}>{t('All')}</button>
+              {typeOptions.map((chip) => (
+                <button key={chip.key} type="button" className="g-ladder-chip shrink-0" aria-pressed={typeFilter === chip.key} onClick={() => setTypeFilter(typeFilter === chip.key ? null : chip.key)}>
+                  <bdi>{chip.label}</bdi><span className="g-ladder-chip-count">{chip.count}</span>
+                </button>
+              ))}
+            </>
+          ) : null}
+          {showOpenAll ? (
+            <button
+              type="button"
+              className="g-ladder-chip ms-auto shrink-0"
+              aria-pressed={allOpen}
+              onClick={() => setOpen(allOpen ? new Set() : new Set(openKeys))}
+              data-testid="review-segments-open-all"
+            >
+              <ChevronsUpDown aria-hidden="true" className="h-3 w-3" />
+              {allOpen ? t('Close all') : t('Open all')}
             </button>
-          ))}
+          ) : null}
         </div>
       ) : null}
       <div id="review-segments-body" className="flex min-w-0 flex-col gap-3">

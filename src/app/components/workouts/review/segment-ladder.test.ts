@@ -83,6 +83,9 @@ test('the summary names the length of equal reps once, counts hits, sums distanc
   assert.equal(summary.hits, '8/10');
   assert.equal(summary.distanceKm!.toFixed(1), '8.0');
   assert.equal(summary.avgPace, '5:38');
+  // The total time of the ones done (owner 2026-11-14), for the line of a picked type.
+  assert.equal(summary.timeSeconds, reps.reduce((sum, rep) => sum + (rep.actualTimeSeconds ?? 0), 0));
+  assert.equal(ladderSummary([block({ status: 'not_run', actualTimeSeconds: null })]).timeSeconds, null);
   const mixed = ladderSummary([block({ plannedDistanceKm: 0.4 }), block({ plannedDistanceKm: 2 })]);
   assert.equal(mixed.name, '');
   assert.equal(ladderSummary([block({})]).name, '');

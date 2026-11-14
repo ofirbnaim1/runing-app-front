@@ -210,12 +210,25 @@ function TargetField({ target, onChange }: { target: BlockTarget; onChange: (tar
 
 function RestField({ label, rest, onChange, allowNone = true }: { label: string; rest: BlockRest; onChange: (rest: BlockRest) => void; allowNone?: boolean }) {
   const kinds = REST_KINDS.filter((one) => allowNone || one.kind !== 'none').map((one) => ({ value: one.kind, label: t(one.label) }));
-  const axis = rest.kind !== 'none' && rest.length.kind === 'distance' ? REST_DISTANCE_AXIS : REST_AXIS;
+  const byDistance = rest.kind !== 'none' && rest.length.kind === 'distance';
+  const axis = byDistance ? REST_DISTANCE_AXIS : REST_AXIS;
+  // A recovery is timed (90″) or measured (200 m jog); switching starts at the axis' common value.
+  const units = [
+    { value: 'time' as const, label: t('Time') },
+    { value: 'distance' as const, label: t('Distance') },
+  ];
+  const pickUnit = (unit: 'time' | 'distance') => {
+    if (unit === (byDistance ? 'distance' : 'time')) return;
+    onChange(withRestLength(rest, unit === 'distance' ? { kind: 'distance', meters: 200 } : { kind: 'time', seconds: 90 }));
+  };
   return (
     <>
       <Segments label={label} value={rest.kind} options={kinds} onPick={(kind) => onChange(withRestKind(rest, kind))} />
       {rest.kind === 'none' ? null : (
-        <ChipRow axis={axis} label="" value={lengthToken(rest.length)} onPick={(token) => token !== OPEN_TOKEN && onChange(withRestLength(rest, tokenLength(token)))} />
+        <>
+          <Segments label="" value={byDistance ? 'distance' : 'time'} options={units} onPick={pickUnit} />
+          <ChipRow axis={axis} label="" value={lengthToken(rest.length)} onPick={(token) => token !== OPEN_TOKEN && onChange(withRestLength(rest, tokenLength(token)))} />
+        </>
       )}
       {rest.kind === 'pace' ? <TargetField target={rest.target} onChange={(target) => onChange({ ...rest, target })} /> : null}
     </>

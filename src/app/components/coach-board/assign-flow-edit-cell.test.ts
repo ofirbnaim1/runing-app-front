@@ -82,7 +82,7 @@ test('notes start empty: the Library notes are a draft suggestion with a small a
   const edit = read('src/app/components/coach-board/AssignFlowEdit.tsx');
   assert.match(flow, /const baseNotes = ownNotes \? libraryNotes : '';/);
   assert.match(flow, /const suggestedNotes = ownNotes \? '' : libraryNotes;/);
-  assert.match(flow, /const notesOverride = \{ notes: notesText\.trim\(\) \};/);
+  assert.match(flow, /const notesOverride = \{ notes: notesText\.trim\(\), \.\.\.\(descriptionChanged \? \{ description: descriptionText\.trim\(\) \} : \{\}\) \};/);
   // The Library keeps its own notes; the coach's notes for this assign stay on the assignment.
   assert.match(flow, /code, notes: libraryNotes, steps/);
   assert.match(edit, /suggestedNotes && !\(notes \?\? ''\)\.trim\(\)/);

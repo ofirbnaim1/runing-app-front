@@ -84,6 +84,6 @@ test('the assign flow keeps its change when the coach leaves mid-edit; "שיבו
   assert.match(flow, /const \[edit, setEdit\] = useState\(\(\) => editFor\(initial\)\);/);
   assert.equal(flow.match(/setEdit\(editFor\(next\)\);\s+setNotes\(draftFor\(next\)\?\.notes \?\? null\);/g)?.length, 2);
   assert.match(flow, /if \(summary\) writeLibraryDraft\(owner\.coachEmail, \{ flow: null \}\);/);
-  assert.match(flow, /flow: edited \? \{ key: workout\.key, blocks: edit\.blocks, notes \} : null/);
+  assert.match(flow, /flow: edited \? \{ key: workout\.key, blocks: edit\.blocks, notes, description \} : null/);
   assert.match(flow, /writeLibraryDraft\(owner\.coachEmail, \{ flow: null \}\); onClose\(\); \}\} data-testid="assign-flow-exit-leave"/);
 });
