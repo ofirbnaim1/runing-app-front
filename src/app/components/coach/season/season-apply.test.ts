@@ -1,9 +1,10 @@
 // "Apply also to": which athletes are ticked, in what order they show, and what is sent for each.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { SeasonApplyRow } from '../../../api/planning-contracts.ts';
+import type { SeasonApplyRow, SeasonChangeRow } from '../../../api/planning-contracts.ts';
 import { setLang } from '../../../i18n/i18n.ts';
 import { warningText } from '../../../utils/seasonPlan.ts';
+import { changeLabel, changeText, initialChangePicks } from './season-apply.ts';
 import { blockedText, canApply, createLabel, existingText, initialPicks, matchText, orderRows, toTarget, typedKm } from './season-apply.ts';
 
 setLang('he');
@@ -48,6 +49,18 @@ test('what is sent: the typed numbers, nothing for an empty field, and "replace"
   assert.equal(typedKm('abc'), null);
   assert.equal(typedKm('0'), null);
   assert.equal(typedKm('-4'), null);
+});
+
+test('a change is offered for the copies it would move, and each row says what moves', () => {
+  const change = (athleteId: string, extra: Partial<SeasonChangeRow> = {}): SeasonChangeRow => ({ athleteId, status: 'draft', weeksChanged: 0, saved: false, ...extra });
+  const rows = [change('a', { weeksChanged: 9 }), change('b'), change('c', { weeksChanged: 4, blocked: 'no_target_race' }), change('d', { weeksChanged: 1 })];
+  assert.deepEqual(initialChangePicks(rows), ['a', 'd']);
+  assert.equal(changeText(rows[0], '29 בנוב׳'), '9 שבועות משתנים, מהשבוע של 29 בנוב׳');
+  assert.equal(changeText(rows[3], '6 בדצמ׳'), 'שבוע אחד משתנה, השבוע של 6 בדצמ׳');
+  assert.equal(changeText(rows[1], ''), 'כבר באותו מבנה: אין מה לשנות');
+  assert.match(changeText(rows[2], ''), /מירוץ היעד/);
+  assert.equal(changeLabel(1), 'עדכון תכנית אחת');
+  assert.equal(changeLabel(2), 'עדכון 2 תכניות');
 });
 
 test('the texts of the sheet are Hebrew and say the real thing', () => {

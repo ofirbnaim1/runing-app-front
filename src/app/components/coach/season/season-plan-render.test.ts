@@ -121,6 +121,12 @@ test('the card offers "apply also to" for a race plan, and a copy names where it
     // A ladder plan starts from each athlete's own level: it is not applied to others.
     assert.doesNotMatch(show(context({ plan: { ...plan('approved'), goalKind: 'continuous_5k' } }), { onApply: () => undefined }), /data-testid="season-apply"/);
 
+    // Passing a change on is offered only when plans were made from this one.
+    const both = { onApply: () => undefined, onApplyChange: () => undefined };
+    assert.match(show(context({ plan: plan('approved'), copyCount: 2 }), both), /data-testid="season-apply-change"/);
+    assert.doesNotMatch(show(context({ plan: plan('approved'), copyCount: 0 }), both), /data-testid="season-apply-change"/);
+    assert.doesNotMatch(show(context({ plan: plan('approved') }), both), /data-testid="season-apply-change"/);
+
     const copy = { ...plan('draft'), copiedFromAthleteId: 'x', copiedAt: '2026-11-14T10:00:00Z' };
     const named = show(context({ plan: copy }), { originName: 'Noa' });
     assert.match(named, /data-testid="season-origin"/);

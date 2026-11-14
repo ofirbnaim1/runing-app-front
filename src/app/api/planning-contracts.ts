@@ -1687,6 +1687,29 @@ export interface SeasonPlanContextResponse {
   /** The saved plan against what was assigned and run; none with no saved plan. */
   progress?: SeasonProgress | null;
   today: string;
+  /** How many athletes hold a plan made from this one (missing on an older server = none). */
+  copyCount?: number;
+}
+
+/** "Apply the change also to": this plan's structure, as it is now, on the plans made from it. */
+export interface SeasonChangeRequest {
+  save: boolean;
+  /** Empty on a preview: every plan made from this one is answered. */
+  athleteIds: string[];
+}
+
+export interface SeasonChangeRow {
+  athleteId: string;
+  status: 'draft' | 'approved';
+  blocked?: 'no_target_race' | null;
+  /** Weeks whose sessions or numbers would differ; weeks already run or sent never do. */
+  weeksChanged: number;
+  firstChangedWeek?: string | null;
+  saved: boolean;
+}
+
+export interface SeasonChangeResponse {
+  rows: SeasonChangeRow[];
 }
 
 export interface SeasonStartingPoint {

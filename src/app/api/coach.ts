@@ -4,6 +4,8 @@ import type {
   SaveSeasonPlanRequest,
   SeasonApplyRequest,
   SeasonApplyResponse,
+  SeasonChangeRequest,
+  SeasonChangeResponse,
   SeasonPlanContextResponse,
   SeasonPlanResultResponse,
 } from './planning-contracts';
@@ -151,6 +153,12 @@ export async function recomputeSeasonPlan(athleteId: string) {
 /** "Apply also to": a preview (save false) or drafts (save true) of this athlete's plan for other athletes. */
 export async function applySeasonPlan(athleteId: string, payload: SeasonApplyRequest) {
   const response = await apiClient.post<SeasonApplyResponse>(`/api/coach/athletes/${athleteId}/season-plan/apply`, payload);
+  return response.data;
+}
+
+/** "Apply the change also to": what would change (save false), or the change itself, in the plans made from this one. */
+export async function applySeasonPlanChange(athleteId: string, payload: SeasonChangeRequest) {
+  const response = await apiClient.post<SeasonChangeResponse>(`/api/coach/athletes/${athleteId}/season-plan/apply-change`, payload);
   return response.data;
 }
 

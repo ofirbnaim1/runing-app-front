@@ -1,4 +1,4 @@
-import type { SeasonApplyRow, SeasonApplyTarget } from '../../../api/planning-contracts.ts';
+import type { SeasonApplyRow, SeasonApplyTarget, SeasonChangeRow } from '../../../api/planning-contracts.ts';
 import { t } from '../../../i18n/i18n.ts';
 
 // "Apply also to": what the sheet shows and sends. Pure helpers, tested in season-apply.test.ts.
@@ -57,6 +57,25 @@ export function matchText(row: SeasonApplyRow): string {
   if (!canApply(row)) return blockedText(row) ?? '';
   if (!row.sameDistance) return t('Another race distance');
   return row.suggested ? t('Same distance and a level near it') : t('Same distance, another level');
+}
+
+/** "Apply the change also to": the copies ticked when the sheet opens, every plan the change would move. */
+export function initialChangePicks(rows: readonly SeasonChangeRow[]): string[] {
+  return rows.filter((row) => row.weeksChanged > 0 && !row.blocked).map((row) => row.athleteId);
+}
+
+/** What the change does to one copy, in words. `from` is the first changed week, already formatted. */
+export function changeText(row: SeasonChangeRow, from: string): string {
+  if (row.blocked) return t('The target race of this plan is gone: open the plan to choose one');
+  if (row.weeksChanged === 0) return t('Already the same structure: nothing to change');
+  return row.weeksChanged === 1
+    ? t('One week changes, the week of {date}', { date: from })
+    : t('{count} weeks change, from the week of {date}', { count: row.weeksChanged, date: from });
+}
+
+/** The button that updates the copies. */
+export function changeLabel(count: number): string {
+  return count === 1 ? t('Update one plan') : t('Update {count} plans', { count });
 }
 
 /** The button that makes the drafts. */

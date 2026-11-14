@@ -33,6 +33,45 @@ const context = {
   startingPoint: {}, warnings: [], today: iso(new Date()), plan,
 };
 
+test('a change of structure is passed on to the plans made from a plan, only where the coach ticks', async ({ page }) => {
+  const source = athlete('noa');
+  const moved = athlete('maya');
+  const same = athlete('itay');
+  const requests: Array<{ save: boolean; athleteIds: string[] }> = [];
+  await page.route(`**/api/coach/athletes/${source.athleteId}/season-plan`, (route) => route.fulfill({ json: { ...context, copyCount: 2 } }));
+  await page.route(`**/api/coach/athletes/${source.athleteId}/season-plan/apply-change`, async (route: Route) => {
+    const body = route.request().postDataJSON();
+    requests.push(body);
+    const rows = [
+      { athleteId: moved.athleteId, status: 'approved', weeksChanged: 9, firstChangedWeek: '2026-11-29', saved: body.save },
+      { athleteId: same.athleteId, status: 'draft', weeksChanged: 0, firstChangedWeek: null, saved: false },
+    ];
+    return route.fulfill({ json: { rows: body.save ? rows.filter((row) => body.athleteIds.includes(row.athleteId)) : rows } });
+  });
+
+  await page.goto(`/planning/athlete-view?athleteId=${encodeURIComponent(source.athleteId)}&tab=board`);
+  await page.getByTestId('season-apply-change').click();
+  const sheet = page.getByTestId('season-change-sheet');
+  await expect(sheet).toBeVisible();
+
+  // The plan the change moves is ticked and says how much; the one already the same cannot be ticked.
+  await expect(page.getByTestId(`season-change-pick-${moved.athleteId}`)).toBeChecked();
+  await expect(page.getByTestId(`season-change-row-${moved.athleteId}`)).toContainText('9 שבועות משתנים');
+  await expect(page.getByTestId(`season-change-row-${moved.athleteId}`)).toContainText('מאושרת');
+  await expect(page.getByTestId(`season-change-pick-${same.athleteId}`)).toBeDisabled();
+  await expect(page.getByTestId(`season-change-row-${same.athleteId}`)).toContainText('כבר באותו מבנה');
+  await expect(page.getByTestId('season-change-save')).toHaveText('עדכון תכנית אחת');
+  await page.screenshot({ path: test.info().outputPath('season-change.png'), fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+
+  await page.getByTestId('season-change-save').click();
+  await expect(page.getByTestId('season-change-done')).toContainText('תכנית אחת עודכנה');
+  await expect(page.getByTestId('season-change-done')).toContainText(moved.name);
+  expect(requests.at(-1)).toEqual({ save: true, athleteIds: [moved.athleteId] });
+  await page.getByTestId('season-change-finish').click();
+  await expect(sheet).toBeHidden();
+});
+
 test('the coach applies one plan to athletes with the same goal, each with their own numbers', async ({ page }) => {
   const source = athlete('noa');
   const same = athlete('maya');
