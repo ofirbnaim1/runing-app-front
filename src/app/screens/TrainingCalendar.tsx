@@ -55,11 +55,14 @@ function agendaLine(pin: HTMLElement | null) {
 }
 
 /**
- * A bottom sheet on an iPhone pins the page (body position fixed) and the window stops scrolling: the days
- * neither follow nor take over the selection then, or each month added on top would select the one before it.
+ * A bottom sheet on an iPhone holds the page still: the days neither follow nor take over the selection then,
+ * or each month added on top would select the one before it. In Safari vaul pins the body (position fixed); in
+ * the installed app (standalone) it does not, while the held window still lands at the top, so the open sheet
+ * itself is the sign (the calendar ran back month after month to 2019 there, 2026-11-13).
  */
 function pageScrollLocked() {
-  return document.body.style.position === 'fixed';
+  return document.body.style.position === 'fixed'
+    || document.querySelector('[data-vaul-drawer][data-state="open"]') !== null;
 }
 
 /**
