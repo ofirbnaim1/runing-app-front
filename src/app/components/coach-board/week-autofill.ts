@@ -18,6 +18,8 @@ export const MAX_LONG_KM = 32;
 export const LONG_RUN_SHARE = 0.26;
 export const LONG_RUN_MAX_MINUTES = 165;
 export const EASY_RUN_CAP_SHARE = 0.2;
+/** An easy day is at most this share of the week's long run, or EASY_RUN_CAP_SHARE of the week when that is higher. */
+export const EASY_OF_LONG_SHARE = 0.6;
 export const DOUBLES_MIN_TARGET_KM = 100;
 export const QUALITY_WARN_SHARE = 0.3;
 export const TARGET_JUMP_WARN_RATIO = 1.1;
@@ -158,6 +160,8 @@ export type AutofillResult = {
   raceKm: number;
   /** Set when the week proposal built this week (quality, long and easy runs). */
   proposal?: WeekProposalInfo;
+  /** Km of the target left out: the free days could not take them without stretching a day past its cap. */
+  droppedKm?: number;
 };
 
 // ---- dates ------------------------------------------------------------------------------------------
@@ -245,6 +249,11 @@ export function resolveEasyTarget(context: WeekAutofillAthleteContext): { target
 }
 
 /** Longest long run the athlete can do in 165 minutes at the easy pace, capped at 32 km. */
+/** The most one easy day holds: the higher of 60% of the week's long run and 20% of the week. */
+export function easyDayCapKm(targetKm: number, longKm: number | null | undefined): number {
+  return Math.max(MIN_RUN_KM, Math.round(EASY_RUN_CAP_SHARE * targetKm), Math.round(EASY_OF_LONG_SHARE * (longKm ?? 0)));
+}
+
 export function longRunCapKm(easySlowPaceSeconds: number | null | undefined): number {
   if (!easySlowPaceSeconds || easySlowPaceSeconds <= 0) return MAX_LONG_KM;
   return Math.min(MAX_LONG_KM, Math.floor((LONG_RUN_MAX_MINUTES * 60) / easySlowPaceSeconds));
@@ -432,6 +441,7 @@ export function computeWeekAutofill(input: AutofillInput): AutofillResult {
   const cancelledFree = eligible.filter((date) => !lockedDates.has(date) && cancelled.has(date));
 
   const generated: AutofillSuggestion[] = [];
+  let droppedKm = 0;
   if (gap >= MIN_RUN_KM) {
     const base = {
       gap,
@@ -445,6 +455,7 @@ export function computeWeekAutofill(input: AutofillInput): AutofillResult {
       ]),
       longPresent: input.noLong || kept.some(isLongAssignment) || locked.some((run) => run.kind === 'long'),
       longKm: input.longKm,
+      presentLongKm: Math.max(0, ...kept.filter(isLongAssignment).map(assignmentKm), ...locked.filter((run) => run.kind === 'long').map((run) => run.km)),
       runCaps: input.runCaps,
       today,
       weekStart,
@@ -452,14 +463,16 @@ export function computeWeekAutofill(input: AutofillInput): AutofillResult {
       blocked: new Set((athlete.blockedDates ?? []).map((item) => dateOf(item.date))),
     };
     const firstWarnings: AutofillWarningCode[] = [];
-    const first = generate({ ...base, freeDates, warn: (code) => firstWarnings.push(code) });
+    const firstDrops: number[] = [];
+    const first = generate({ ...base, freeDates, warn: (code) => firstWarnings.push(code), drop: (km) => firstDrops.push(km) });
     // The week must reach its target: when the other days cannot take the cancelled run's km (no room, or no
     // other day at all), the run comes back on its cancelled day.
     const placed = first.reduce((sum, item) => sum + item.km, 0);
     const short = placed < Math.round(gap) - BALANCE_TOLERANCE_KM || firstWarnings.includes('cannot_place');
     if (short && cancelledFree.length > 0) {
-      generated.push(...generate({ ...base, freeDates: [...freeDates, ...cancelledFree].sort(), warn }));
+      generated.push(...generate({ ...base, freeDates: [...freeDates, ...cancelledFree].sort(), warn, drop: (km) => { droppedKm += km; } }));
     } else {
+      droppedKm = firstDrops.reduce((sum, km) => sum + km, 0);
       firstWarnings.forEach(warn);
       generated.push(...first);
     }
@@ -487,6 +500,7 @@ export function computeWeekAutofill(input: AutofillInput): AutofillResult {
     suggestions,
     suggestedKm: suggestions.reduce((sum, item) => sum + item.km, 0),
     warnings,
+    ...(droppedKm > 0 ? { droppedKm: Math.round(droppedKm) } : {}),
   };
 }
 
@@ -557,13 +571,16 @@ type GenerateInput = {
   blocked: Set<string>;
   longKm?: number;
   runCaps?: { easyKm: number; longKm: number };
+  /** Km of a long run the week already holds (assigned or locked): the easy cap reads it. */
+  presentLongKm?: number;
+  /** Called with the km that fit nowhere within the caps. */
+  drop?: (km: number) => void;
 };
 
 function generate(input: GenerateInput): AutofillSuggestion[] {
   const { targetKm, freeDates, athlete, target, qualityDates, warn } = input;
   const total = Math.round(input.gap);
   if (total < MIN_RUN_KM) return [];
-  const capKm = Math.min(Math.max(MIN_RUN_KM, Math.round(EASY_RUN_CAP_SHARE * targetKm)), input.runCaps?.easyKm ?? Infinity);
   const doubles = targetKm >= DOUBLES_MIN_TARGET_KM && !input.runCaps;
   const out: AutofillSuggestion[] = [];
 
@@ -594,6 +611,8 @@ function generate(input: GenerateInput): AutofillSuggestion[] {
       }
     }
   }
+
+  const capKm = Math.min(easyDayCapKm(targetKm, longKm || input.presentLongKm || input.longKm), input.runCaps?.easyKm ?? Infinity);
 
   // The days a long run (existing or suggested) makes lighter.
   const hardDates = new Set<string>([...qualityDates, ...input.longDates]);
@@ -641,23 +660,17 @@ function generate(input: GenerateInput): AutofillSuggestion[] {
     }
   }
 
-  // Whatever is still left goes to the long run up to its cap, then over the easy days with a warning.
-  if (leftover > 0 && longDate && longKm < longCap) {
+  // Whatever is still left goes to the long run up to its cap, unless the week says how long the long run is.
+  if (leftover > 0 && longDate && longKm < longCap && input.longKm == null) {
     const add = Math.min(longCap - longKm, leftover);
     longKm += add;
     leftover -= add;
   }
+  // What the free days cannot take within the caps stays out of the week: a day is never stretched past its cap.
   if (leftover > 0 && !input.runCaps) {
     warn('cannot_place');
-    const dates = Array.from(placed.keys()).sort();
-    if (dates.length > 0) {
-      const extra = splitByWeight(leftover, dates.map(() => 1));
-      dates.forEach((date, index) => placed.set(date, (placed.get(date) ?? 0) + extra[index]));
-      leftover = 0;
-    } else if (longDate) {
-      longKm += leftover;
-      leftover = 0;
-    }
+    input.drop?.(leftover);
+    leftover = 0;
   }
 
   if (longDate && longKm > 0) out.push(makeSuggestion(longDate, longKm, 'long', 'single', target));

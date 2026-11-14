@@ -588,7 +588,25 @@ export function qualityDates(input: {
     if (picked.length >= input.count) break;
     if (QUALITY_DAY_ORDER.includes(dayIndex(date)) && !blocked(date)) picked.push(date);
   }
-  return picked.sort();
+  if (picked.length >= input.count) return picked.sort();
+  // The favourite day can shut out the only pair that fits (Tuesday when just Monday and Wednesday are both free):
+  // look for the largest set of days that keeps the same rules, the most preferred days first.
+  const greedy = [...picked];
+  picked.length = 0;
+  const open = ordered.filter((date) => QUALITY_DAY_ORDER.includes(dayIndex(date)) && !blocked(date));
+  const rank = (dates: readonly string[]) => dates.reduce((sum, date) => sum + QUALITY_DAY_ORDER.indexOf(dayIndex(date)), 0);
+  let best = greedy;
+  const search = (from: number, chosen: string[]) => {
+    if (chosen.length > best.length || (chosen.length === best.length && chosen.length > 0 && rank(chosen) < rank(best))) best = [...chosen];
+    if (chosen.length >= input.count) return;
+    for (let index = from; index < open.length; index++) {
+      const date = open[index];
+      if (chosen.some((item) => Math.abs(Date.parse(item) - Date.parse(date)) <= 86_400_000)) continue;
+      search(index + 1, [...chosen, date]);
+    }
+  };
+  search(0, []);
+  return [...best].sort();
 }
 
 /** The race pace a sharpener runs at for a race of this length. */
@@ -770,6 +788,25 @@ const sameDate = (value: string) => (value || '').slice(0, 10);
  * The proposed week: quality sessions on free days by the layout rules, the long run from the last one, and the
  * autofill's easy runs for the rest of the volume. A "break" week proposes nothing.
  */
+/**
+ * What a week holds by its free days (the days not blocked in the calendar), as the coach set it: 7 days two quality
+ * sessions and the long run, 5 days two quality sessions, 3 days one. Between his rows: 6 like 7, 4 like 3, and with
+ * 2 or fewer easy runs only.
+ */
+export function weekShape(freeDays: number): { quality: number; long: boolean } {
+  if (freeDays >= 6) return { quality: 2, long: true };
+  if (freeDays === 5) return { quality: 2, long: false };
+  if (freeDays >= 3) return { quality: 1, long: false };
+  return { quality: 0, long: false };
+}
+
+/** The week's days the athlete is not blocked on ("not available" in the calendar; a race day is not a blocked day). */
+export function freeDaysOf(blockedDates: WeekAutofillAthleteContext['blockedDates'] | undefined, weekStart: string): number {
+  const days = new Set(Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)));
+  const away = new Set((blockedDates ?? []).filter((item) => item.reason === 'unavailable').map((item) => sameDate(item.date)).filter((date) => days.has(date)));
+  return 7 - away.size;
+}
+
 export function computeWeekProposal(input: ProposalInput): AutofillResult {
   const { athlete, assignments, weekStart, today } = input;
   const mode = input.mode ?? 'normal';
@@ -839,14 +876,27 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   const hasLong = liveLong || (input.locks?.runs ?? []).some((run) => run.kind === 'long');
   // The race is the key session of its week: no long run, and none on a day too close to any race.
   const raceIsLong = Boolean(season && phase !== 'race' && (season.races ?? []).some((race) => race.replacesLong));
-  const noLong = phase === 'race' || raceIsLong;
+  // Days blocked in the calendar shrink the week: fewer free days hold fewer hard sessions.
+  const freeDays = freeDaysOf(athlete.blockedDates, weekStart);
+  const shape = weekShape(freeDays);
+  const raceNoLong = phase === 'race' || raceIsLong;
+  const noLong = raceNoLong || !shape.long;
   const longDate = liveLong || noLong ? null : pickLongDate(free, athlete);
   if (!hasLong && raceIsLong) notes.push(t("No long run this week: the race takes its place, as the season plan says"));
-  else if (!hasLong && noLong) notes.push(t('No long run this week: the race is the key session'));
+  else if (!hasLong && raceNoLong) notes.push(t('No long run this week: the race is the key session'));
   else if (!hasLong && !longDate && !noLong && free.some((date) => [5, 6].includes(dayIndex(date)))) notes.push(t('No long run this week: a race is too close'));
+  if (freeDays <= 5 && mode !== 'no_quality') {
+    notes.push(freeDays <= 2
+      ? t('Only {n} free days this week: easy runs only', { n: freeDays })
+      : freeDays <= 4
+        ? t('Only {n} free days this week: one quality session, no long run', { n: freeDays })
+        : t('Only {n} free days this week: two quality sessions, no long run', { n: freeDays }));
+  }
   const raceDates = Array.from(raceDatesOf(athlete));
   // A season week is as light as the plan made it: the taper and the lighter weeks are already in its numbers.
   const lighter = season ? (volume.deload || mode === 'light' || review.length > 0) : (volume.deload || phase === 'taper' || mode === 'light' || review.length > 0);
+  // A reduction week steps down ONE thing: its volume is already cut, so it keeps both quality sessions.
+  const reductionOnly = volume.deload && phase !== 'taper' && mode !== 'light' && review.length === 0;
   // The real reason the week is lighter, never just "a lighter week".
   const lighterCause = pain?.counts ? painText(pain.report)
     : noRuns ? t('no runs in the last 3 weeks')
@@ -860,7 +910,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   if (sideRace && !season && mode !== 'no_quality') notes.push(t('A C race this week: it takes one quality session\'s place'));
   // A run/walk athlete gets one run/walk session a week instead of quality.
   const runwalk = isRunwalkAthlete(history);
-  const wanted = mode === 'no_quality' ? 0 : Math.max(0, (runwalk ? (phase === 'race' ? 0 : 1) : season ? (phase === 'race' ? 0 : sessions.length) : qualityCountFor(phase, volume.averageKm, maintenanceQuality(history?.lastRaceDate, input.weekStart, lighter))) - coachQuality.length - (sideRace && !runwalk && !season ? 1 : 0));
+  const wanted = mode === 'no_quality' ? 0 : Math.max(0, Math.min(shape.quality, runwalk ? (phase === 'race' ? 0 : 1) : season ? (phase === 'race' ? 0 : sessions.length) : qualityCountFor(phase, volume.averageKm, maintenanceQuality(history?.lastRaceDate, input.weekStart, lighter && !reductionOnly))) - coachQuality.length - (sideRace && !runwalk && !season ? 1 : 0));
   // The caps measure work time against the athlete's week, with their own factor learned from the coach's sessions.
   const minutes = weeklyMinutes(volume.averageKm, athlete.easyTarget.easySlowPaceSeconds);
   const cap: CapBasis = { weeklyMinutes: minutes, factor: learnedCapFactor(history?.recentQuality ?? [], input.templates, minutes).factor };
@@ -1003,6 +1053,9 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     };
   });
   const suggestions = [...longRuns, ...picks].sort((a, b) => a.date.localeCompare(b.date));
+  // Km that fit nowhere within the caps are left out, and the week says so instead of asking for a review.
+  const dropped = result.droppedKm ?? 0;
+  if (dropped > 0) notes.push(t('{km} km instead of {target}: the free days cannot take more', { km: Math.round(volume.km - dropped), target: volume.km }));
   const pickedKm = picks.reduce((sum, pick) => sum + pick.km, 0);
   return {
     ...result,
@@ -1015,6 +1068,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     status: suggestions.length > 0 ? 'ok' : result.status,
     suggestions,
     suggestedKm: result.suggestedKm + pickedKm,
+    warnings: dropped > 0 ? result.warnings.filter((item) => item.code !== 'cannot_place') : result.warnings,
     proposal: info(result.suggestions.find((item) => item.kind === 'long')?.km ?? (hasLong ? longKm : undefined), picks.length + coachQuality.length),
   };
 }

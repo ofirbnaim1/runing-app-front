@@ -217,7 +217,7 @@ export const weekAutofillHe: Dictionary = {
   '{weeks} weeks to {race}': '{weeks} שבועות ל{race}',
   'the race': 'מרוץ',
   '{km} km (strongest of the last 3 weeks {avg})': '{km} ק"מ (השבוע החזק מבין 3 האחרונים {avg})',
-  'Lighter week after 3 building weeks': 'שבוע קל אחרי 3 שבועות עלייה',
+  'Lighter week after 3 building weeks': 'הפחתה אחרי 3 שבועות עלייה',
   'Reported pain in the last 10 days': 'דיווח על כאב ב-10 הימים האחרונים',
   'No runs in the last 3 weeks': 'אין ריצות ב-3 השבועות האחרונים',
   'No weekly target and no recent runs': 'אין יעד שבועי ואין ריצות אחרונות',
