@@ -1396,6 +1396,8 @@ export interface WeekProposalSeason {
   note?: string | null;
   /** A goal with no race: the week is run-walk sessions of ladderStep, in minutes. None for a race plan. */
   goalKind?: SeasonGoalKind | null;
+  /** A training block with no race: raceName is empty and raceDate is the day after the block ends. */
+  noRace?: boolean;
   /** A ladder plan only, in minutes. ladderStep 1–12 in the ladder block, none after it. */
   ladderStep?: number | null;
   /** The coach runs the week before again: same step, every week after moves on by one. */
@@ -1600,6 +1602,11 @@ export interface SeasonPlan {
   raceDistanceKm?: number | null;
   /** A goal with no race: raceGoalId is empty, raceDate is the target date, raceName the coach's words for "other". */
   goalKind?: SeasonGoalKind | null;
+  /**
+   * A training block with no race: raceGoalId and raceName are empty, raceDate is the Sunday after the last week,
+   * and raceDistanceKm is the distance its sessions are chosen for. No taper.
+   */
+  noRace?: boolean;
   /** 0–4, the ladder level the athlete starts at. */
   startLevel?: number | null;
   startModifiers?: SeasonStartModifier[];
@@ -1643,6 +1650,8 @@ export interface SaveSeasonPlanRequest {
   startModifiers?: SeasonStartModifier[];
   startWeek: string;
   deloadEvery: number;
+  /** A training block with no race: this many weeks from startWeek (4-26). raceDistanceKm is then the distance the sessions are for. */
+  noRaceWeeks?: number | null;
   startingWeeklyKm?: number | null;
   startingLongestKm?: number | null;
   peakWeeklyKm?: number | null;

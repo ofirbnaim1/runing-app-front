@@ -223,9 +223,12 @@ export function seasonWhyLines(input: {
   droppedKm?: number;
 }): string[] {
   const { season } = input;
-  const lines = [t('{phase}: week {n} of {total} in the season plan to {race}', {
-    phase: input.phaseLabel, n: season.weekNumber, total: season.totalWeeks, race: season.raceName || t('the race'),
-  })];
+  // A training block has no race to name: saying "to the race" would be false.
+  const lines = [season.noRace
+    ? t('{phase}: week {n} of {total} in the training block', { phase: input.phaseLabel, n: season.weekNumber, total: season.totalWeeks })
+    : t('{phase}: week {n} of {total} in the season plan to {race}', {
+      phase: input.phaseLabel, n: season.weekNumber, total: season.totalWeeks, race: season.raceName || t('the race'),
+    })];
   const dropped = input.droppedKm ?? 0;
   lines.push(dropped > 0
     ? t('{km} km: the season plan gives {target} km, and {dropped} km do not fit the free days', { km: input.volumeKm - dropped, target: input.volumeKm, dropped })

@@ -165,6 +165,21 @@ test('a season week reads the athlete: a max effort holds the tempo, a good run 
   assert.match(week(9)?.why ?? '', /9 מתוך 10/);
 });
 
+test('a week of a training block with no race never speaks of a race', () => {
+  const season = {
+    weekNumber: 4, totalWeeks: 12, phase: 'build', deload: true, recovering: false, postRace: false, raceName: '', raceDate: '2027-02-07', raceDistanceKm: 10, noRace: true,
+    plannedKm: 48, longKm: 16, longRun: 'easy', marathonKmInLong: null, halfMarathonKmInLong: null,
+    keySession: 'tempo_t', keySessionKm: 6, keySessionDay: 1, secondSession: 'none', secondSessionKm: null, secondSessionDay: 3, races: [],
+  } as unknown as WeekAutofillAthleteContext['season'];
+  const result = computeWeekProposal({ athlete: athlete({ season }), assignments: [], weekStart: WEEK, today: WEEK, templates: T_LADDER });
+  const text = [result.proposal!.reason, ...(result.proposal!.whyLines ?? [])].join(' | ');
+  assert.match(text, /בלוק האימונים, בלי מירוץ/);
+  assert.match(text, /בלוק אימונים בלי מירוץ · שבוע 4 מתוך 12/);
+  assert.doesNotMatch(text, /למרוץ|ל מרוץ|לקראת/);
+  // A reduction week of the block: the plan's long run, as it is.
+  assert.equal(result.suggestions.find((item) => item.kind === 'long')?.km, 16);
+});
+
 test('the first week of an athlete with no runs holds no long run on five free days', () => {
   const noRuns = athlete({ history: undefined, targetKm: 40, blockedDates: [{ date: day(0), reason: 'unavailable' }, { date: day(1), reason: 'unavailable' }] as WeekAutofillAthleteContext['blockedDates'] });
   const result = firstWeekAutofill({ athlete: noRuns, assignments: [], weekStart: WEEK, today: WEEK });

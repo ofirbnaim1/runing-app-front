@@ -3,7 +3,7 @@ import { getSeasonPlan, recomputeSeasonPlan } from '../../../api/coach';
 import type { SeasonPlan, SeasonPlanContextResponse, SeasonProgress, SeasonRaceOption } from '../../../api/planning-contracts';
 import { t, tn } from '../../../i18n/i18n.ts';
 import { formatMonthDay } from '../../../utils/coachGlass';
-import { deviationText, goalKindLabel, isLadder, ladderStepText, minutesText, newLadderRequest, phaseLabel, progressByWeek, seasonPosition, shownKm, weekSessions } from '../../../utils/seasonPlan.ts';
+import { blockText, deviationText, goalKindLabel, isLadder, ladderStepText, minutesText, newLadderRequest, phaseLabel, progressByWeek, seasonPosition, shownKm, weekSessions } from '../../../utils/seasonPlan.ts';
 import { CardChevron, GlassCard, KeyValueRow, ToneBadge } from '../../glass';
 import { SeasonApplySheet } from './SeasonApplySheet';
 import { SeasonArc } from './SeasonArc';
@@ -139,7 +139,7 @@ export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace, onRe
     <GlassCard as="section" className="min-w-0" data-testid="season-plan-card">
       <button type="button" className="g-season-open" onClick={() => onOpen(plan.status === 'approved' ? 2 : 0)}>
         {heading}
-        {isLadder(plan) ? goalLine(plan) : raceLine(plan.raceName, plan.raceDistanceKm, target?.daysUntil ?? null)}
+        {isLadder(plan) ? goalLine(plan) : plan.noRace ? <p className="g-small g-muted m-0 min-w-0 break-words" data-testid="season-block-line">{blockText(plan)}</p> : raceLine(plan.raceName, plan.raceDistanceKm, target?.daysUntil ?? null)}
         {plan.status === 'approved' ? <ApprovedBody plan={plan} progress={progress} today={today} /> : <span className="g-small text-g-text">{t('Continue editing')}</span>}
       </button>
       {savedNote ? <p className="g-small g-muted m-0 mt-2" role="status">{t('Season saved. Only the coaching staff can see it.')}</p> : null}

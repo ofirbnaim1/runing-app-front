@@ -119,6 +119,8 @@ export const weekProposalHe: Dictionary = {
   'No structure for this workout': 'אין מבנה לאימון הזה',
   'Season plan: {race} · week {n} of {total} · {km} km': 'תכנית עונה: {race} · שבוע {n} מתוך {total} · {km} ק"מ',
   '{phase}: week {n} of {total} in the season plan to {race}': '{phase}: שבוע {n} מתוך {total} בתכנית העונה ל{race}',
+  '{phase}: week {n} of {total} in the training block': '{phase}: שבוע {n} מתוך {total} בבלוק האימונים, בלי מירוץ',
+  'training block with no race': 'בלוק אימונים בלי מירוץ',
   "{km} km: the week's volume in the season plan": '{km} ק"מ: נפח השבוע בתכנית העונה',
   'Lighter week in the season plan': 'הפחתה לפי תכנית העונה',
   'Recovery week after the race, in the season plan': 'שבוע התאוששות אחרי המירוץ, לפי תכנית העונה',

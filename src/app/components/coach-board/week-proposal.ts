@@ -930,7 +930,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   const info = (longKm?: number, qualityCount = 0, droppedKm = 0, placedSessions: readonly SeasonSession[] = sessions) => ({
     phase: phaseLabel(phase),
     reason: season
-      ? t('Season plan: {race} · week {n} of {total} · {km} km', { race: season.raceName || t('the race'), n: season.weekNumber, total: season.totalWeeks, km: volume.km })
+      ? t('Season plan: {race} · week {n} of {total} · {km} km', { race: season.noRace ? t('training block with no race') : season.raceName || t('the race'), n: season.weekNumber, total: season.totalWeeks, km: volume.km })
       : reasonText({ phase, history, volumeKm: volume.km!, averageKm: volume.averageKm, deload: volume.deload, droppedKm }),
     mode,
     volumeKm: mode === 'break' ? 0 : volume.km! - droppedKm,

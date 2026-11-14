@@ -136,6 +136,19 @@ test('the card offers "apply also to" for a race plan, and a copy names where it
   });
 });
 
+test('a training block with no race names itself, its length and its last day, never a race', async () => {
+  await withCard((card) => {
+    // raceDate is the Sunday after the last week: the block ends the day before.
+    const block = { ...plan('approved'), raceGoalId: '', raceName: '', raceDate: '2026-11-15', noRace: true };
+    const html = render(card, context({ plan: block, races: [], today: '2026-11-03' }));
+    assert.match(html, /data-testid="season-block-line"/);
+    assert.match(html, /Training block with no race · 2 weeks · until/);
+    assert.match(html, /14/);
+    assert.doesNotMatch(html, /Seville/);
+    assert.doesNotMatch(render(card, context({ plan: plan('approved') })), /season-block-line/);
+  });
+});
+
 test('the card shows the bars filled, what was done this week and a deviation', async () => {
   await withCard((card) => {
     const html = render(card, context({

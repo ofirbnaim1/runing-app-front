@@ -134,7 +134,7 @@ export function SeasonApplySheet({ open, onOpenChange, athleteId, plan, sourceNa
             <li key={row.athleteId} className="g-milky flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl p-3">
               <span className="min-w-0">
                 <b className="block min-w-0 break-words">{nameOf(row.athleteId)}</b>
-                <span className="g-small g-muted">{row.raceName} · {row.raceDate ? formatMonthDay(row.raceDate) : ''} · {t('{count} weeks until their race', { count: row.weeks ?? 0 })}</span>
+                <span className="g-small g-muted">{row.raceName || t('Training block with no race')} · {row.raceDate ? formatMonthDay(row.raceDate) : ''} · {t('{count} weeks until their race', { count: row.weeks ?? 0 })}</span>
               </span>
               <Link className="g-btn" to={`/planning/athlete-view?athleteId=${encodeURIComponent(row.athleteId)}&tab=board`} data-testid={`season-apply-open-${row.athleteId}`}>{t('Open the plan')}</Link>
             </li>
@@ -194,7 +194,7 @@ export function SeasonApplySheet({ open, onOpenChange, athleteId, plan, sourceNa
                 </span>
                 {canApply(row) && (picked.has(row.athleteId) || row.existing !== 'none') ? (
                   <>
-                    <span className="g-small g-muted min-w-0 break-words">{row.raceName} · {row.raceDate ? formatMonthDay(row.raceDate) : ''} · {t('{count} weeks until their race', { count: row.weeks ?? 0 })}</span>
+                    <span className="g-small g-muted min-w-0 break-words">{row.raceName || t('Training block with no race')} · {row.raceDate ? formatMonthDay(row.raceDate) : ''} · {t('{count} weeks until their race', { count: row.weeks ?? 0 })}</span>
                     {picked.has(row.athleteId) ? (
                       <span className="g-apply-grid">
                         <label htmlFor={`season-apply-start-${row.athleteId}`} className="g-small g-muted">{t('Starting volume')}</label>{input(row, 'start', t('Starting volume'), row.startingWeeklyKm)}
@@ -229,7 +229,7 @@ export function SeasonApplySheet({ open, onOpenChange, athleteId, plan, sourceNa
       open={open}
       onOpenChange={(next) => { if (!saving) onOpenChange(next); }}
       title={t('Apply also to…')}
-      description={plan.raceName}
+      description={plan.noRace ? t('Training block with no race') : plan.raceName}
       size="xl"
       className="max-w-5xl"
       footer={footer}

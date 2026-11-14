@@ -410,6 +410,13 @@ export function sessionDone(session: SeasonSessionActual): boolean | null {
   return session.status === 'missed' ? false : null;
 }
 
+/** A training block with no race, in words: what it is, how long, and its last day (raceDate is the day after it). */
+export function blockText(plan: Pick<SeasonPlan, 'raceDate' | 'weeks'>): string {
+  const last = new Date(`${plan.raceDate}T00:00:00Z`);
+  last.setUTCDate(last.getUTCDate() - 1);
+  return t('Training block with no race · {count} weeks · until {date}', { count: plan.weeks.length, date: formatMonthDay(last.toISOString().slice(0, 10)) });
+}
+
 export function toSaveRequest(plan: SeasonPlan): SaveSeasonPlanRequest {
   return {
     raceGoalId: plan.raceGoalId,
@@ -422,6 +429,8 @@ export function toSaveRequest(plan: SeasonPlan): SaveSeasonPlanRequest {
     startModifiers: plan.startModifiers ?? [],
     startWeek: plan.startWeek,
     deloadEvery: plan.deloadEvery,
+    // A training block with no race keeps its length: the weeks it has.
+    noRaceWeeks: plan.noRace ? plan.weeks.length : null,
     startingWeeklyKm: plan.startingWeeklyKm ?? null,
     startingLongestKm: plan.startingLongestKm ?? null,
     peakWeeklyKm: plan.peakWeeklyKm ?? null,
