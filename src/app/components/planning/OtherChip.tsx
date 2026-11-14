@@ -18,7 +18,8 @@ function unitsOf(axis: CatalogAxis): Unit[] {
     case 'time':
       return values.some((value) => value >= 300) ? ['min', 's'] : ['s', 'min'];
     case 'rest':
-      return axis.values.some((token) => token.startsWith('d')) ? ['s', 'm', 'walk'] : ['s', 'min', 'walk', 'stand'];
+      // A measured recovery (200 m jog) is typed in meters or km; a timed one in seconds or minutes.
+      return axis.values.some((token) => token.startsWith('d')) ? ['m', 'km'] : ['s', 'min', 'walk', 'stand'];
     case 'anchor':
       return ['pace'];
     case 'offset':
@@ -39,6 +40,9 @@ const UNIT_LABELS: Record<Unit, string> = {
   pace: tk('/km'),
   percent: '%',
 };
+/** Seconds and minutes read "s" / "m" in English, like the watch; only the word units are translated (minutes never turn into "מ'", the meters sign). */
+const LITERAL_UNITS: ReadonlySet<Unit> = new Set(['s', 'min', 'count', 'percent']);
+const unitLabel = (unit: Unit) => (LITERAL_UNITS.has(unit) ? UNIT_LABELS[unit] : t(UNIT_LABELS[unit]));
 
 /** "4:05" or "245" seconds per km. */
 function paceSeconds(text: string): number {
@@ -53,8 +57,10 @@ function boundsText(axis: CatalogAxis): string {
   switch (axis.kind) {
     case 'distance':
       return t('{min}–{max} m', { min, max });
-    case 'time':
     case 'rest':
+      if (axis.values.some((token) => token.startsWith('d'))) return t('{min}–{max} m', { min, max });
+      return t('{min}–{max} seconds', { min, max });
+    case 'time':
       return t('{min}–{max} seconds', { min, max });
     case 'anchor':
       return `${clock(min)}–${clock(max)}`;
@@ -123,12 +129,12 @@ export function OtherChip({ axis, onAdd, className }: { axis: CatalogAxis; onAdd
         <span className="g-lf-other-units" role="radiogroup" aria-label={t('Unit')}>
           {units.map((one) => (
             <button key={one} type="button" role="radio" aria-checked={unit === one} className={cn(unit === one && 'is-on')} onClick={() => setUnit(one)}>
-              {t(UNIT_LABELS[one])}
+              {unitLabel(one)}
             </button>
           ))}
         </span>
       ) : (
-        <span className="g-lf-other-unit">{t(UNIT_LABELS[unit])}</span>
+        <span className="g-lf-other-unit">{unitLabel(unit)}</span>
       )}
       <button type="submit" className="g-lf-icon-btn" aria-label={t('Add')}><Check size={14} /></button>
       <button type="button" className="g-lf-icon-btn" aria-label={t('Cancel')} onClick={close}><X size={14} /></button>

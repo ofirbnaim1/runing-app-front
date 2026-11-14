@@ -16,6 +16,7 @@ import { WORKOUT_TYPE_LABELS } from '../planning/library-folders';
 import { blocksCode, blocksToSteps, stepsToBlocks, type WorkoutBlock } from '../planning/workout-blocks';
 import { LibraryRailBrowser, blankRailSource, type RailSource } from '../planning/LibraryRailBrowser';
 import { sameCodeTemplate, saveWorkoutToLibrary } from '../planning/library-save';
+import { describeWorkout } from '../planning/workout-description';
 import { readLibraryDraft, writeLibraryDraft } from '../planning/library-draft';
 import type { CoachBoardAthlete } from './board-grid';
 import { createPendingAssignment, removeAssignments, resolvePending } from './board-drop';
@@ -144,7 +145,7 @@ export function AssignFlow({
     const kind = normalizeWorkoutType(workoutType);
     return {
       key: `a:${found.assignedWorkoutId}`,
-      template: { ...base, name: found.name, code: found.code ?? '', workoutType, notes: found.notes ?? '', steps: found.resolvedSteps ?? [] },
+      template: { ...base, name: found.name, code: found.code ?? '', workoutType, notes: found.notes ?? '', description: found.description ?? base.description, steps: found.resolvedSteps ?? [] },
       boardOnly: !found.sourceTemplateId && (kind === 'easy' || kind === 'recovery'),
       saved: Boolean(library),
       blank: false,
@@ -190,6 +191,8 @@ export function AssignFlow({
   const [adjustments, setAdjustments] = useState<Map<string, WorkoutBlock[]>>(new Map());
   // The editor's notes for this assign; null = the workout's own notes, unchanged.
   const [notes, setNotes] = useState<string | null>(() => draftFor(initial)?.notes ?? null);
+  // The coach's own description for this assign; null = the text the workout carries (or the app writes from the blocks).
+  const [description, setDescription] = useState<string | null>(() => draftFor(initial)?.description ?? null);
   const [dayForAll, setDayForAll] = useState(copyFlow ? '' : preset?.date ?? '');
   const [overrides, setOverrides] = useState<Map<string, string>>(new Map());
   // The coach chose another workout, other athletes or other days (the editor's changes are told from the blocks).
@@ -219,6 +222,7 @@ export function AssignFlow({
       setWorkout(next);
       setEdit(editFor(next));
       setNotes(draftFor(next)?.notes ?? null);
+      setDescription(draftFor(next)?.description ?? null);
     } else if (templates.length > 0) {
       presetDone.current = true;
       setStep(1);
@@ -237,6 +241,7 @@ export function AssignFlow({
       setWorkout(next);
       setEdit(editFor(next));
       setNotes(draftFor(next)?.notes ?? null);
+      setDescription(draftFor(next)?.description ?? null);
     } else if (assignments.length > 0) {
       copyDone.current = true;
       setMode('assign');
@@ -272,13 +277,24 @@ export function AssignFlow({
   const suggestedNotes = ownNotes ? '' : libraryNotes;
   const notesText = notes ?? baseNotes;
   const notesChanged = notes !== null && notes.trim() !== baseNotes.trim();
-  const edited = Boolean(workout && ((edit.blocks && liveCode !== edit.firstCode) || notesChanged));
+  // The description the athlete and the watch read: the workout's own while it is unchanged, otherwise the text the
+  // app writes from the blocks (a Library workout with the same code keeps its own). An easy run on the board has none.
+  const autoDescription = useMemo(() => {
+    if (!workout || workout.boardOnly) return '';
+    const own = (workout.template.description ?? '').trim();
+    if (!changed && (workout.saved || ownNotes) && own) return own;
+    const same = changed ? (sameCodeTemplate(templates, liveCode)?.description ?? '').trim() : '';
+    return same || describeWorkout(workoutType, edit.blocks);
+  }, [changed, edit.blocks, liveCode, ownNotes, templates, workout, workoutType]);
+  const descriptionText = description ?? autoDescription;
+  const descriptionChanged = description !== null && description.trim() !== autoDescription.trim();
+  const edited = Boolean(workout && ((edit.blocks && liveCode !== edit.firstCode) || notesChanged || descriptionChanged));
   const dirty = touched || edited || adjustments.size > 0;
   // The change outlives leaving the flow; "שיבוץ" and "Leave without assigning" end it, an untouched workout clears it.
   useEffect(() => {
     if (summary) writeLibraryDraft(owner.coachEmail, { flow: null });
-    else if (workout) writeLibraryDraft(owner.coachEmail, { flow: edited ? { key: workout.key, blocks: edit.blocks, notes } : null });
-  }, [edit.blocks, edited, notes, owner.coachEmail, summary, workout]);
+    else if (workout) writeLibraryDraft(owner.coachEmail, { flow: edited ? { key: workout.key, blocks: edit.blocks, notes, description } : null });
+  }, [description, edit.blocks, edited, notes, owner.coachEmail, summary, workout]);
 
   const reviewAthletes = useMemo<ReviewAthlete[]>(() => athletes.map((athlete) => {
     const week = weekPlan(athlete.athleteId);
@@ -385,6 +401,7 @@ export function AssignFlow({
       setEdit(editStart(next));
       setAdjustments(new Map());
       setNotes(null);
+      setDescription(null);
       if (next.key !== startKey) setTouched(true);
       replaceUrl(next, nextMode);
     }
@@ -458,7 +475,7 @@ export function AssignFlow({
       const ownCode = own ? blocksCode(workoutType, own) : '';
       const steps = own ? toPlanSteps(blocksToSteps(own)) : changed && edit.blocks ? toPlanSteps(blocksToSteps(edit.blocks)) : saved.steps;
       const updated = await updateAssignmentContent(target.assignedWorkoutId, {
-        ...templateContentPayload({ ...saved, notes: notesText.trim() }, owner),
+        ...templateContentPayload({ ...saved, notes: notesText.trim(), ...(descriptionChanged ? { description: descriptionText.trim() } : {}) }, owner),
         ...(own ? { name: ownCode, code: ownCode } : {}),
         steps,
       });
@@ -534,7 +551,7 @@ export function AssignFlow({
       }),
     }));
     if (!copy || copy.kind === 'template') onUsed(copy?.id ?? saved.templateId);
-    const notesOverride = { notes: notesText.trim() };
+    const notesOverride = { notes: notesText.trim(), ...(descriptionChanged ? { description: descriptionText.trim() } : {}) };
     const post = (body: CreateWorkoutAssignmentRequest) => (copy?.kind === 'planned'
       ? assignPlannedWorkout(copy.id, body)
       : assignWorkoutTemplate(copy?.id ?? saved.templateId, body));
@@ -609,6 +626,7 @@ export function AssignFlow({
     setEdit(editStart(null));
     setStartKey('');
     setNotes(null);
+    setDescription(null);
     setAdjustments(new Map());
     setDayForAll(copyFlow ? '' : preset?.date ?? '');
     setOverrides(new Map());
@@ -751,6 +769,7 @@ export function AssignFlow({
               notes={notesText}
               onNotesChange={setNotes}
               suggestedNotes={suggestedNotes}
+              {...(workout.boardOnly ? {} : { description: descriptionText, autoDescription, onDescriptionChange: setDescription })}
               tips={workout.template.coachTips}
               athletePaces={pacesTargets.length ? (
                 <section className="g-af-edit-paces" aria-label={t('Athlete paces')} data-testid="assign-flow-edit-paces">
