@@ -23,19 +23,9 @@ function dismissWeek(weekStart: string) {
   } catch { /* The card simply comes back next time. */ }
 }
 
-/** The coach's personal line to one athlete, set apart under the message for everyone (Home card and the
- * coach's preview of it). */
-export function PlanReadyPersonalNote({ text }: { text: string }) {
-  return (
-    <div className="g-pr-personal" data-testid="plan-ready-personal-note">
-      <small>{t('Personal')}</small>
-      <span className="whitespace-pre-line break-words">{text}</span>
-    </div>
-  );
-}
-
 /** "The plan for the week is ready" from the coach: on Home for the week it was sent for, until the athlete closes
- * it. The text is the coach's message for everyone, with the athlete's personal line under it when there is one. */
+ * it. The owner (2026-11-14): the text is only the coach's personal text to this athlete when there is one, else
+ * the message for everyone. */
 export function PlanReadyHomeCard({ weekStart, onOpenWeek }: { weekStart: string; onOpenWeek: () => void }) {
   const [card, setCard] = useState<PlanReadyCard | null>(null);
 
@@ -57,6 +47,7 @@ export function PlanReadyHomeCard({ weekStart, onOpenWeek }: { weekStart: string
   }, [weekStart]);
 
   if (!card) return null;
+  const message = card.personalNote?.trim() || card.message;
   return (
     <GlassCard as="section" padding="sm" aria-label={t('The plan for the week is ready')} data-testid="plan-ready-home-card">
       <div className="flex min-w-0 items-start gap-3">
@@ -71,8 +62,7 @@ export function PlanReadyHomeCard({ weekStart, onOpenWeek }: { weekStart: string
               {t('Weekly volume target: {km} km', { km: Math.round(card.targetKm) })}
             </span>
           ) : null}
-          {card.message ? <span className="t-small whitespace-pre-line break-words" data-testid="plan-ready-home-message">{card.message}</span> : null}
-          {card.personalNote ? <PlanReadyPersonalNote text={card.personalNote} /> : null}
+          {message ? <span className="t-small whitespace-pre-line break-words" data-testid="plan-ready-home-message">{message}</span> : null}
           <button type="button" onClick={onOpenWeek} className="mt-1 inline-flex w-fit items-center gap-1 bg-transparent p-0 text-start text-[var(--g-accent)] t-small font-semibold">
             {t('To the week plan')}<ChevronLeft aria-hidden="true" className="h-4 w-4 ltr:rotate-180" />
           </button>

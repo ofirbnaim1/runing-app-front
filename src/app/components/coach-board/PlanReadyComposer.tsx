@@ -8,7 +8,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { cn } from '../ui/utils';
 import { describeBoardDay, formatWeekRange } from '../planning/assignment-board';
 import { planReadyHeading, planReadyTitle } from '../home/plan-ready-card.ts';
-import { PlanReadyPersonalNote } from '../home/PlanReadyHomeCard';
 
 // "The plan is ready": once the week is scheduled, one message per athlete — a push and/or a card on their
 // Home. The text is the coach's own: the message written for everyone reaches every athlete, and the coach may add
@@ -214,14 +213,14 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: Pla
             </div>
             {current ? (
               <>
-                <label className="g-pr-label" htmlFor="plan-ready-text">{t('A personal line for {name}', { name: current.name })}</label>
+                <label className="g-pr-label" htmlFor="plan-ready-text">{t('A personal text for {name}',{ name: current.name })}</label>
                 <textarea
                   id="plan-ready-text"
                   className="g-pr-message"
                   rows={4}
                   value={edits.get(current.athleteId) ?? ''}
                   maxLength={500}
-                  placeholder={t('Optional. Added under the message for everyone, only {name} sees it.', { name: current.name })}
+                  placeholder={t('Optional. Shown alone on the Home card of {name}, instead of the message for everyone. The notification stays the message for everyone.',{ name: current.name })}
                   onChange={(event) => setEdits((all) => new Map(all).set(current.athleteId, event.target.value))}
                   data-testid="plan-ready-text"
                 />
@@ -236,8 +235,7 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: Pla
                   <div className="g-pr-home" data-testid="plan-ready-home-preview">
                     <small className="g-muted">{planReadyHeading(coachName)}</small>
                     <b>{planReadyTitle(weekStart)}</b>
-                    {note.trim() || !currentPersonal ? <span className="whitespace-pre-line">{note.trim() || '—'}</span> : null}
-                    {currentPersonal ? <PlanReadyPersonalNote text={currentPersonal} /> : null}
+                    <span className="whitespace-pre-line">{currentPersonal.trim() || note.trim() || '—'}</span>
                     <span className="g-pr-link">{t('To the week plan')} ›</span>
                   </div>
                 ) : null}
