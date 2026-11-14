@@ -150,9 +150,9 @@ test('the ladder steps up after 90%+, stays at 70-89%, steps down when missed; f
 
 test('quality days avoid the long run, each other and the 3 days before a race', () => {
   const free = [0, 1, 2, 3, 4, 6].map(day);
-  assert.deepEqual(qualityDates({ free, longDate: day(6), hardDates: new Set(), raceDates: [], count: 2 }), [day(2), day(4)].sort());
-  // Thursday is next to the Friday long run: Tuesday and Sunday instead.
-  assert.deepEqual(qualityDates({ free, longDate: day(5), hardDates: new Set(), raceDates: [], count: 2 }), [day(0), day(2)]);
+  assert.deepEqual(qualityDates({ free, longDate: day(6), hardDates: new Set(), raceDates: [], count: 2 }), [day(1), day(3)]);
+  // Monday and Wednesday also stay clear of a Friday long run.
+  assert.deepEqual(qualityDates({ free, longDate: day(5), hardDates: new Set(), raceDates: [], count: 2 }), [day(1), day(3)]);
   assert.deepEqual(qualityDates({ free, longDate: day(6), hardDates: new Set([day(3)]), raceDates: [], count: 2 }), [day(1)]);
   assert.deepEqual(qualityDates({ free, longDate: null, hardDates: new Set(), raceDates: [day(4)], count: 1 }), [day(0)]);
 });
@@ -161,7 +161,7 @@ test('the week after a race: one quality from the Library, the long run from the
   const result = propose({ athlete: { history: history({ lastRaceDate: day(-3) }) } });
   const quality = result.suggestions.filter((item) => item.kind === 'quality');
   assert.equal(quality.length, 1);
-  assert.equal(dayIndex(quality[0].date), 2);
+  assert.equal(dayIndex(quality[0].date), 1);
   assert.ok(quality[0].templateId);
   assert.deepEqual(quality[0].target, { mode: 'none' });
   const long = result.suggestions.find((item) => item.kind === 'long');

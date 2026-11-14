@@ -59,6 +59,9 @@ test('five blocked days: easy runs only on the two days left, no day over its ca
 
   const km = await rowKm(page);
   expect(km.length).toBe(2);
+  // 'Why this week' says the volume the week really holds.
+  await expect(page.getByText(/לא נכנסים בימים הפנויים/).first()).toBeVisible();
+  await expect(page.getByText('85 ק"מ: השבוע החזק מבין 3 האחרונים היה 85 ק"מ')).toHaveCount(0);
   // 85 km a week, last long run 31 km: the higher of 20% of the week (17) and 60% of the long run (19).
   for (const value of km) expect(value).toBeLessThanOrEqual(19);
   await expect(page.locator('.g-wp-dr:visible', { hasText: 'ריצה ארוכה' })).toHaveCount(0);

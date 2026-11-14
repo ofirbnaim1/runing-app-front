@@ -90,6 +90,13 @@ test('REGRESSION 2026-11-14: five blocked days never give 53 km easy and a 32 km
   assert.equal(result.warnings.some((item) => item.code === 'cannot_place'), false);
   assert.ok(result.proposal!.notes.some((note) => note.includes('רק 2 ימים פנויים')));
   assert.ok(result.proposal!.notes.some((note) => note.includes('ק"מ במקום')));
+  // Every text about the week says what it really holds, never the volume that did not fit.
+  const placed = result.suggestions.reduce((sum, item) => sum + item.km, 0);
+  assert.equal(result.proposal!.volumeKm, placed);
+  assert.ok(result.proposal!.whyLines.some((line) => line.startsWith(placed + ' ק"מ:') && line.includes('לא נכנסים בימים הפנויים')));
+  assert.equal(result.proposal!.whyLines.some((line) => line.startsWith(result.proposal!.volumeKm + (result.droppedKm ?? 0) + ' ק"מ:')), false);
+  // No long run this week: the cap is 20% of the week, not 60% of a long run that is not there.
+  for (const run of easy) assert.ok(run.km <= 17);
 });
 
 test('five free days hold two quality sessions and no long run; three hold one', () => {

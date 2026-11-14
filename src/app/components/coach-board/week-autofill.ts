@@ -454,7 +454,7 @@ export function computeWeekAutofill(input: AutofillInput): AutofillResult {
         ...locked.filter((run) => run.kind === 'long').map((run) => run.date),
       ]),
       longPresent: input.noLong || kept.some(isLongAssignment) || locked.some((run) => run.kind === 'long'),
-      longKm: input.longKm,
+      longKm: input.noLong ? undefined : input.longKm,
       presentLongKm: Math.max(0, ...kept.filter(isLongAssignment).map(assignmentKm), ...locked.filter((run) => run.kind === 'long').map((run) => run.km)),
       runCaps: input.runCaps,
       today,
@@ -667,8 +667,8 @@ function generate(input: GenerateInput): AutofillSuggestion[] {
     leftover -= add;
   }
   // What the free days cannot take within the caps stays out of the week: a day is never stretched past its cap.
-  if (leftover > 0 && !input.runCaps) {
-    warn('cannot_place');
+  if (leftover > 0) {
+    if (!input.runCaps) warn('cannot_place');
     input.drop?.(leftover);
     leftover = 0;
   }

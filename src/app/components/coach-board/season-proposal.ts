@@ -191,12 +191,17 @@ export function seasonWhyLines(input: {
   longKm: number | undefined;
   sessions: readonly SeasonSession[];
   mode: 'normal' | 'light' | 'no_quality' | 'break';
+  /** Km of the plan's week that fit nowhere. */
+  droppedKm?: number;
 }): string[] {
   const { season } = input;
   const lines = [t('{phase}: week {n} of {total} in the season plan to {race}', {
     phase: input.phaseLabel, n: season.weekNumber, total: season.totalWeeks, race: season.raceName || t('the race'),
   })];
-  lines.push(t("{km} km: the week's volume in the season plan", { km: input.volumeKm }));
+  const dropped = input.droppedKm ?? 0;
+  lines.push(dropped > 0
+    ? t('{km} km: the season plan gives {target} km, and {dropped} km do not fit the free days', { km: input.volumeKm - dropped, target: input.volumeKm, dropped })
+    : t("{km} km: the week's volume in the season plan", { km: input.volumeKm }));
   if (season.recovering) lines.push(t('Recovery week after the race, in the season plan'));
   else if (season.deload) lines.push(t('Lighter week in the season plan'));
   if (input.mode === 'light') lines.push(t('You chose a light week'));
