@@ -92,6 +92,23 @@ test('an approved season shows where the athlete is and a week without numbers s
   });
 });
 
+test('an approved plan of earlier rules says so and offers the update; a current one, a draft, and a card with no update do not', async () => {
+  await withCard((card) => {
+    const old = { warnings: [{ code: 'rules_updated' }] } as Partial<SeasonPlanContextResponse>;
+    const offer = (value: SeasonPlanContextResponse, extra: Record<string, unknown> = { onRecompute: () => undefined }) =>
+      renderToStaticMarkup(createElement(card as never, { context: value, onOpen: () => undefined, onAddRace: () => undefined, ...extra } as never));
+    const html = offer(context({ plan: plan('approved'), ...old }));
+    assert.match(html, /data-testid="season-rules-updated"/);
+    assert.match(html, /data-testid="season-recompute"/);
+    // The update is its own control, outside the button that opens the season.
+    assert.ok(html.indexOf('season-recompute') > html.indexOf('</button>'));
+    assert.doesNotMatch(offer(context({ plan: plan('approved') })), /season-rules-updated/);
+    assert.doesNotMatch(offer(context({ plan: plan('draft'), ...old })), /season-rules-updated/);
+    assert.doesNotMatch(offer(context({ plan: plan('approved'), ...old }), {}), /season-rules-updated/);
+    assert.match(offer(context({ plan: plan('approved') }), { onRecompute: () => undefined, recompute: 'done' }), /data-testid="season-recomputed"/);
+  });
+});
+
 test('the card shows the bars filled, what was done this week and a deviation', async () => {
   await withCard((card) => {
     const html = render(card, context({

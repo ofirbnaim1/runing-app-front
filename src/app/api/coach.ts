@@ -140,6 +140,12 @@ export async function approveSeasonPlan(athleteId: string) {
   return response.data;
 }
 
+/** An approved plan computed by earlier rules: computes it again by the current ones and saves it. */
+export async function recomputeSeasonPlan(athleteId: string) {
+  const response = await apiClient.post<SeasonPlanResultResponse>(`/api/coach/athletes/${athleteId}/season-plan/recompute`);
+  return response.data;
+}
+
 export async function deleteSeasonPlan(athleteId: string) {
   await apiClient.delete(`/api/coach/athletes/${athleteId}/season-plan`);
 }

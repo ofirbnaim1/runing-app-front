@@ -525,6 +525,8 @@ export function warningText(warning: SeasonPlanWarning): string {
       return t('{race} and {other} are less than a week apart', { race: warning.raceName ?? '', other: warning.otherRaceName ?? '' });
     case 'race_in_sent_week':
       return t('{race} falls in week {week}, which was already sent', { race: warning.raceName ?? '', week: warning.weekNumber ?? '' });
+    case 'rules_updated':
+      return t('This plan was computed by the earlier rules and stays as you approved it. Update it from the season card to compute it by the current ones');
     case 'no_start_level':
       return t('Choose an opening level to lay out the ladder');
     case 'ladder_not_reached':

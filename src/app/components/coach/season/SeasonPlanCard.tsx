@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getSeasonPlan } from '../../../api/coach';
+import { getSeasonPlan, recomputeSeasonPlan } from '../../../api/coach';
 import type { SeasonPlan, SeasonPlanContextResponse, SeasonProgress, SeasonRaceOption } from '../../../api/planning-contracts';
 import { t, tn } from '../../../i18n/i18n.ts';
 import { formatMonthDay } from '../../../utils/coachGlass';
@@ -13,6 +13,9 @@ export type SeasonPlanCardViewProps = {
   savedNote?: boolean;
   onOpen: (step: SeasonStep) => void;
   onAddRace: () => void;
+  /** Computes an approved plan of earlier rules again; without it the card never offers the update. */
+  onRecompute?: () => void;
+  recompute?: 'busy' | 'done' | 'failed' | null;
 };
 
 function raceLine(name: string, distanceKm: number | null | undefined, daysUntil: number | null) {
@@ -88,7 +91,7 @@ function ApprovedBody({ plan, progress, today }: { plan: SeasonPlan; progress?: 
 }
 
 /** The card itself, with no loading of its own, so each state renders in a test. */
-export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace }: SeasonPlanCardViewProps) {
+export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace, onRecompute, recompute }: SeasonPlanCardViewProps) {
   const { plan, draft, races, progress, today } = context;
   const target: SeasonRaceOption | undefined = races.find((race) => race.goalId === (plan ?? draft)?.raceGoalId);
   const heading = (
@@ -132,6 +135,17 @@ export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace }: Se
         {plan.status === 'approved' ? <ApprovedBody plan={plan} progress={progress} today={today} /> : <span className="g-small text-g-text">{t('Continue editing')}</span>}
       </button>
       {savedNote ? <p className="g-small g-muted m-0 mt-2" role="status">{t('Season saved. Only the coaching staff can see it.')}</p> : null}
+      {plan.status === 'approved' && context.warnings.some((warning) => warning.code === 'rules_updated') && onRecompute ? (
+        <div className="mt-3 flex min-w-0 flex-col gap-2 border-t border-g-hair pt-3" data-testid="season-rules-updated">
+          <p className="g-small m-0 min-w-0 break-words">{t('Computed by the earlier rules. It stays as you approved it until you update it.')}</p>
+          <p className="g-small g-muted m-0 min-w-0 break-words">{t('New: a reduction week cuts volume only, the long run and the sessions keep their size.')}</p>
+          <button type="button" className="g-btn self-start" onClick={onRecompute} disabled={recompute === 'busy'} data-testid="season-recompute">
+            {recompute === 'busy' ? t('Updating…') : t('Update by the current rules')}
+          </button>
+          {recompute === 'failed' ? <p className="g-small g-warn m-0" role="alert">{t('Could not update the season plan')}</p> : null}
+        </div>
+      ) : null}
+      {recompute === 'done' ? <p className="g-small g-muted m-0 mt-2" role="status" data-testid="season-recomputed">{t('Season updated by the current rules. Weeks already run or sent did not change.')}</p> : null}
     </GlassCard>
   );
 }
@@ -156,11 +170,25 @@ export function SeasonPlanCard({ athleteId, onAddRace }: { athleteId: string; on
     }
   }, [athleteId]);
 
+  const [recompute, setRecompute] = useState<'busy' | 'done' | 'failed' | null>(null);
+
   useEffect(() => {
     setContext(null);
     setSavedNote(false);
+    setRecompute(null);
     void load();
   }, [load]);
+
+  const update = useCallback(async () => {
+    setRecompute('busy');
+    try {
+      await recomputeSeasonPlan(athleteId);
+      await load();
+      setRecompute('done');
+    } catch {
+      setRecompute('failed');
+    }
+  }, [athleteId, load]);
 
   if (failed) {
     return (
@@ -177,8 +205,10 @@ export function SeasonPlanCard({ athleteId, onAddRace }: { athleteId: string; on
       <SeasonPlanCardView
         context={context}
         savedNote={savedNote}
-        onOpen={(next) => { setSavedNote(false); setStep(next); }}
+        onOpen={(next) => { setSavedNote(false); setRecompute(null); setStep(next); }}
         onAddRace={onAddRace}
+        onRecompute={() => void update()}
+        recompute={recompute}
       />
       {step !== null ? (
         <SeasonPlanSheet

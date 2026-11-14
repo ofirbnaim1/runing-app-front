@@ -104,6 +104,13 @@ export const seasonHe: Dictionary = {
   'Key session': 'אימון מפתח',
   'Second session': 'אימון שני',
   'Season saved. Only the coaching staff can see it.': 'העונה נשמרה. היא גלויה רק לצוות המאמנים.',
+  'This plan was computed by the earlier rules and stays as you approved it. Update it from the season card to compute it by the current ones': 'התכנית חושבה לפי הכללים הקודמים, והיא נשארת כפי שאישרת. עדכון מכרטיס תכנית העונה יחשב אותה לפי הכללים הנוכחיים',
+  'Computed by the earlier rules. It stays as you approved it until you update it.': 'חושבה לפי הכללים הקודמים. היא נשארת כפי שאישרת עד שתעדכן.',
+  'New: a reduction week cuts volume only, the long run and the sessions keep their size.': 'חדש: שבוע הפחתה מוריד רק נפח, והארוכה והאימונים נשארים בגודלם.',
+  'Update by the current rules': 'עדכון לפי הכללים הנוכחיים',
+  'Updating…': 'מעדכן…',
+  'Season updated by the current rules. Weeks already run or sent did not change.': 'העונה עודכנה לפי הכללים הנוכחיים. שבועות שכבר רצו או נשלחו לא השתנו.',
+  'Could not update the season plan': 'לא הצלחנו לעדכן את תכנית העונה',
 
   Structure: 'מבנה',
   'Quality by block': 'איכות לפי בלוק',
