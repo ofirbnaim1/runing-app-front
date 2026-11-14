@@ -12,7 +12,8 @@ import { PlanReadyPersonalNote } from '../home/PlanReadyHomeCard';
 
 // "The plan is ready": once the week is scheduled, one message per athlete — a push and/or a card on their
 // Home. The text is the coach's own: the message written for everyone reaches every athlete, and the coach may add
-// a personal line for any one athlete under it (never instead of it). Nothing is composed for them. The roster shows each athlete's week (runs, km, quality) to check before
+// a personal line for any one athlete under it on the Home card (never instead of it). The notification carries the
+// message for everyone only. Nothing is composed for them. The roster shows each athlete's week (runs, km, quality) to check before
 // sending. Athletes without workouts this week start unchecked; a second send in the same week asks first.
 
 export type PlanReadyComposerProps = {
@@ -105,7 +106,8 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: Pla
   const chosen = lines.filter((line) => checked.has(line.athleteId));
   const current = useMemo(() => lines.find((line) => line.athleteId === selected) ?? null, [lines, selected]);
   const canSend = chosen.length > 0 && (push || homeCard) && !sending && !loading
-    && chosen.every((line) => note.trim().length > 0 || personalOf(line).length > 0);
+    // The notification carries only the message for everyone; the card may carry a personal line alone.
+    && (push ? note.trim().length > 0 : chosen.every((line) => note.trim().length > 0 || personalOf(line).length > 0));
   const currentPersonal = current ? personalOf(current) : '';
 
   const send = async () => {
@@ -227,7 +229,7 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: Pla
                   <div className="g-pr-push" data-testid="plan-ready-push-preview">
                     <small className="g-muted">{t('Notification')}</small>
                     <b>{t('The weekly plan is ready')}</b>
-                    <span className="whitespace-pre-line">{[note.trim(), currentPersonal].filter(Boolean).join('\n\n') || '—'}</span>
+                    <span className="whitespace-pre-line">{note.trim() || '—'}</span>
                   </div>
                 ) : null}
                 {homeCard ? (

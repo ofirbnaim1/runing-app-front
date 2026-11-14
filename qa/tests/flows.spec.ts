@@ -450,6 +450,10 @@ test.describe('plan is ready', () => {
     await expect(noaLine).toContainText('אישי');
     await expect(preview).toContainText(everyone);
     await expect(preview.getByTestId('plan-ready-personal-note')).toContainText(own);
+    // The notification is the message for everyone only.
+    const pushPreview = composer.getByTestId('plan-ready-push-preview');
+    await expect(pushPreview).toContainText(everyone);
+    await expect(pushPreview).not.toContainText(own);
 
     // Only Noa, card only.
     for (const line of await composer.getByTestId('plan-ready-roster-line').all()) {

@@ -119,7 +119,7 @@ export const assignFlowHe: Dictionary = {
   'Loading the athletes...': 'טוען את הספורטאים...',
   'What {name} gets': 'מה {name} מקבל/ת',
   'A personal line for {name}': 'תוספת אישית ל{name}',
-  'Optional. Added under the message for everyone, only {name} sees it.': 'לא חובה. מתווספת מתחת להודעה לכולם, ורק {name} רואה אותה.',
+  'Optional. Added under the message for everyone, only {name} sees it.': 'לא חובה. מופיעה בכרטיס במסך הבית מתחת להודעה לכולם, ורק {name} רואה אותה.',
   'Personal': 'אישי',
   'On the watch': 'בשעון',
   'Easy runs only': 'ריצות קלות בלבד',
