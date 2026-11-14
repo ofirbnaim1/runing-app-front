@@ -24,7 +24,8 @@ function dismissWeek(weekStart: string) {
 }
 
 /** "The plan for the week is ready" from the coach: on Home for the week it was sent for, until the athlete closes
- * it. The text is the athlete's own, composed on the server from their week when the coach sent it. */
+ * it. The owner (2026-11-14): the text is only the coach's personal text to this athlete when there is one, else
+ * the message for everyone. */
 export function PlanReadyHomeCard({ weekStart, onOpenWeek }: { weekStart: string; onOpenWeek: () => void }) {
   const [card, setCard] = useState<PlanReadyCard | null>(null);
 
@@ -46,6 +47,7 @@ export function PlanReadyHomeCard({ weekStart, onOpenWeek }: { weekStart: string
   }, [weekStart]);
 
   if (!card) return null;
+  const message = card.personalNote?.trim() || card.message;
   return (
     <GlassCard as="section" padding="sm" aria-label={t('The plan for the week is ready')} data-testid="plan-ready-home-card">
       <div className="flex min-w-0 items-start gap-3">
@@ -60,7 +62,7 @@ export function PlanReadyHomeCard({ weekStart, onOpenWeek }: { weekStart: string
               {t('Weekly volume target: {km} km', { km: Math.round(card.targetKm) })}
             </span>
           ) : null}
-          <span className="t-small whitespace-pre-line break-words" data-testid="plan-ready-home-message">{card.message}</span>
+          {message ? <span className="t-small whitespace-pre-line break-words" data-testid="plan-ready-home-message">{message}</span> : null}
           <button type="button" onClick={onOpenWeek} className="mt-1 inline-flex w-fit items-center gap-1 bg-transparent p-0 text-start text-[var(--g-accent)] t-small font-semibold">
             {t('To the week plan')}<ChevronLeft aria-hidden="true" className="h-4 w-4 ltr:rotate-180" />
           </button>

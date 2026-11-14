@@ -6,7 +6,7 @@ import { t } from '../../../i18n/i18n.ts';
 import { BottomSheet, GlassLoadingState, SegmentedControl } from '../../glass';
 import { useIsDesktopDialog } from '../../ui/bottom-sheet';
 import { formatDuration } from '../../coach-board/race-plan.ts';
-import { daysUntilText, raceDayText, raceDistanceLabel, racePace, readinessPercent } from '../../../utils/raceForecast.ts';
+import { daysUntilText, raceDayText, raceDistanceLabel, racePace, forecastBasis } from '../../../utils/raceForecast.ts';
 import {
   CalibrationLine,
   ApprovedSplits,
@@ -116,11 +116,7 @@ export function RaceForecastDetailSheet({ clubId, item, onOpenChange, onApproved
         <span className="g-small g-muted">{t('Pace {pace} per km', { pace: racePace(rangeTileSeconds(forecast, tile), race.distanceKm) })}</span>
       </div>
       <span className="g-small g-muted">
-        {t('Based on 12 weeks · {runs} steady runs · {blocks} key blocks · readiness {percent}%', {
-          runs: String(forecast.steadyRuns),
-          blocks: String(forecast.blocks.length),
-          percent: String(readinessPercent(forecast)),
-        })}
+        {forecastBasis(forecast)}
       </span>
     </div>
   ) : null;

@@ -11,7 +11,7 @@ export type RailOpenDraft = { key: string; type: OfferedWorkoutType; blocks: Wor
 /** The full editor, open: the workout it edits (null = a new one) and the form as the coach left it. */
 export type EditorDraft = { templateId: string | null; form: WorkoutBuilderValue };
 /** The assign flow's workout (its key: `t:<templateId>`, `f:<form>`, `a:<assignment>`, …), its blocks and notes. */
-export type FlowDraft = { key: string; blocks: WorkoutBlock[] | null; notes: string | null };
+export type FlowDraft = { key: string; blocks: WorkoutBlock[] | null; notes: string | null; description?: string | null };
 export type LibraryDraft = { rail?: RailOpenDraft | null; editor?: EditorDraft | null; flow?: FlowDraft | null };
 
 const storageKey = (coachEmail: string) => `rc.library.draft.${coachEmail.trim().toLowerCase()}`;

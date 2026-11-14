@@ -110,6 +110,8 @@ export interface CalendarEvent {
   notes: string;
   racePriority?: RacePriority | null;
   distanceKm?: number | null;
+  /** Race only: total climb of the course in metres; the forecast is slowed by it. */
+  courseAscentM?: number | null;
   /** h:mm:ss or mm:ss. */
   goalTime?: string | null;
   status: CalendarEventStatus;
@@ -137,6 +139,7 @@ export interface CalendarEventInput {
   groupId?: string | null;
   racePriority?: RacePriority | null;
   distanceKm?: number | null;
+  courseAscentM?: number | null;
   goalTime?: string | null;
   /** Coach only: confirms a suggested race. */
   status?: CalendarEventStatus;

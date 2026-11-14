@@ -26,10 +26,20 @@ export interface RaceForecastReadiness {
   longestKm: number;
   needLongKm: number;
   missedWeeks: number;
+  /** Model 4: share of the readiness penalty that applies (0 when the evidence is at the race distance). */
+  distanceShare?: number | null;
 }
 
 export interface RaceForecastEffort {
-  kind: 'pr' | 'race_like';
+  /** race = a calendar race with its result (model 4). */
+  kind: 'pr' | 'race' | 'race_like';
+  eventId?: string | null;
+  title?: string | null;
+  /** Climb of the run and its time on a flat course; null without climb data (model 4). */
+  ascentM?: number | null;
+  flatSeconds?: number | null;
+  /** The race time at the forecast distance this effort alone is worth (model 4). */
+  equivalentSeconds?: number | null;
   date?: string | null;
   km: number;
   seconds: number;
@@ -61,6 +71,8 @@ export interface RaceForecastLadder {
   readinessSeconds: number;
   /** ≥ 0: missed weeks. */
   continuitySeconds: number;
+  /** ≥ 0: the climb of the race course (model 4). */
+  courseSeconds?: number;
 }
 
 export interface RaceForecastSteadyRun {
@@ -70,6 +82,31 @@ export interface RaceForecastSteadyRun {
   seconds: number;
   avgHr: number;
   vdot: number;
+  ascentM?: number | null;
+  flatSeconds?: number | null;
+}
+
+/** How heart rate is read for this athlete (model 4). */
+export interface RaceForecastHrModel {
+  maxHr: number;
+  profileMaxHr?: number | null;
+  /** Second highest run max of 6 months. */
+  observedMaxHr?: number | null;
+  restingHr?: number | null;
+  /** Effort is multiplied by this; above 1 = harder than the heart rate shows. */
+  ratio: number;
+  /** Own race results behind the ratio. */
+  races: number;
+  priorRatio: number;
+}
+
+/** A run or session that was looked at and did not count (model 4). */
+export interface RaceForecastSkipped {
+  source: 'key' | 'all';
+  date: string;
+  activityId?: string | null;
+  name?: string | null;
+  reason: 'steps_differ' | 'slower_than_plan' | 'no_hr' | 'hr_low' | 'hr_high' | string;
 }
 
 /** One planned run step of a key session: all its reps, without the rests. */
@@ -81,6 +118,8 @@ export interface RaceForecastMainPart {
   /** Seconds per km slower than the anchor (progressions: M+15s); 0 when on the anchor. */
   offsetSeconds: number;
   actualPaceSeconds: number;
+  /** The pace on a flat course; null without climb data (model 4). */
+  flatPaceSeconds?: number | null;
   targetPaceSeconds: number;
   vdot: number;
 }
@@ -124,6 +163,14 @@ export interface RaceForecast {
   uncalibratedSeconds?: number | null;
   /** Personal calibration from the athlete's own race results; null until the first result. */
   calibration?: RaceForecastCalibration | null;
+  hrModel?: RaceForecastHrModel | null;
+  /** The model time on a flat course, before the race course's climb (model 4). */
+  flatSeconds?: number | null;
+  courseAscentM?: number | null;
+  skipped?: RaceForecastSkipped[] | null;
+  /** model | history: the range comes from the gaps of this model's earlier forecasts. */
+  rangeSource?: 'model' | 'history' | string | null;
+  rangeRaces?: number | null;
 }
 
 /** How much the athlete's past races moved the forecast (positive = slower). */

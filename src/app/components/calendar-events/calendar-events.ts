@@ -155,6 +155,8 @@ export type EventForm = {
   racePriority: RacePriority;
   distanceKm: string;
   goalTime: string;
+  /** Total climb of the race course in metres; '' = not given. */
+  courseAscentM: string;
   /** Coach: '' club-wide, 'athlete' or 'group'. */
   audience: '' | 'athlete' | 'group';
   athleteId: string;
@@ -171,6 +173,7 @@ export function createEventForm(date: string, seed: Partial<EventForm> = {}): Ev
     racePriority: 'B',
     distanceKm: '',
     goalTime: '',
+    courseAscentM: '',
     audience: '',
     athleteId: '',
     groupId: '',
@@ -187,6 +190,7 @@ export function eventToForm(event: CalendarEvent): EventForm {
     racePriority: event.racePriority ?? 'B',
     distanceKm: event.distanceKm ? String(event.distanceKm) : '',
     goalTime: event.goalTime ?? '',
+    courseAscentM: event.courseAscentM ? String(event.courseAscentM) : '',
     audience: event.athleteId ? 'athlete' : event.groupId ? 'group' : '',
     athleteId: event.athleteId ?? '',
     groupId: event.groupId ?? '',
@@ -225,6 +229,8 @@ export function validateEventForm(form: EventForm, canTarget: boolean): string {
     if (raceGoalTimeRequired(form, canTarget) && !form.goalTime.trim()) return t('Pick a goal time.');
     if (!(Number(distance) > 0 && Number(distance) <= 1000)) return t('Enter the distance in km, for example 21.1.');
     if (form.goalTime.trim() && !GOAL_TIME.test(form.goalTime.trim())) return t('Enter the goal time as h:mm:ss or mm:ss.');
+    const climb = form.courseAscentM.trim();
+    if (climb && !(/^\d{1,5}$/.test(climb) && Number(climb) <= 10000)) return t('Enter the course climb in metres, for example 180.');
   }
   if (canTarget) {
     if (form.audience === 'athlete' && !form.athleteId) return t('Choose an athlete.');
@@ -247,6 +253,7 @@ export function buildEventInput(form: EventForm, canTarget: boolean, status?: 'c
     input.racePriority = form.racePriority;
     input.distanceKm = form.distanceKm.trim() ? Number(form.distanceKm) : null;
     input.goalTime = form.goalTime.trim() || null;
+    input.courseAscentM = Number(form.courseAscentM.trim()) > 0 ? Number(form.courseAscentM.trim()) : null;
   }
   if (canTarget) {
     input.athleteId = form.audience === 'athlete' ? form.athleteId : null;

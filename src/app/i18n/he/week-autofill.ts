@@ -194,6 +194,8 @@ export const weekAutofillHe: Dictionary = {
   '{count} seconds': { one: 'שנייה אחת', two: '2 שניות', other: '{count} שניות' },
   'Add segment': 'הוספת מקטע',
   'Remove {segment}': 'הסרת {segment}',
+  'Move {segment} up': 'הזזת {segment} למעלה',
+  'Move {segment} down': 'הזזת {segment} למטה',
   'Up to {count} segments': 'עד {count} מקטעים',
   'Re-plan from the goal': 'חשב מחדש לפי היעד',
   'Warm-up as a separate run, before the race': 'חימום כאימון נפרד, לפני התחרות',

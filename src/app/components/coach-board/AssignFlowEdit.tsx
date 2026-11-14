@@ -36,13 +36,21 @@ export type AssignFlowEditProps = {
   onNotesChange?: (notes: string) => void;
   /** The Library workout's notes: shown as a draft until the coach approves it, never sent on its own. */
   suggestedNotes?: string;
+  /**
+   * The workout's description, the fixed text the athlete and the watch read (written from the blocks, or the Library
+   * workout's own). Left out where there is none to edit (an easy run on the board, one athlete's version).
+   */
+  description?: string;
+  /** The text the app writes for the workout as it is now; "חזרה לטקסט האוטומטי" puts it back. */
+  autoDescription?: string;
+  onDescriptionChange?: (description: string | null) => void;
   /** The Library workout's professional tips, under the notes. */
   tips?: ReadonlyArray<WorkoutTemplateCoachTip>;
   /** The chosen athletes' own paces for the workout as edited, before "שיבוץ" (2026-11-03). */
   athletePaces?: ReactNode;
 };
 
-export function AssignFlowEdit({ scope, code, workoutType, steps, blocks, onBlocksChange, duplicateName, pace, paceName, notes, onNotesChange, suggestedNotes, tips, athletePaces }: AssignFlowEditProps) {
+export function AssignFlowEdit({ scope, code, workoutType, steps, blocks, onBlocksChange, duplicateName, pace, paceName, notes, onNotesChange, suggestedNotes, description, autoDescription = '', onDescriptionChange, tips, athletePaces }: AssignFlowEditProps) {
   const type = normalizeWorkoutType(workoutType);
   const seconds = useMemo(() => estimateWorkoutForAthlete(steps, pace).seconds, [steps, pace]);
   const meta = [type ? t(WORKOUT_TYPE_LABELS[type]) : '', seconds ? t('About {time}', { time: ltr(formatDurationUnits(Math.round(seconds / 60) * 60)) }) : '']
@@ -94,6 +102,33 @@ export function AssignFlowEdit({ scope, code, workoutType, steps, blocks, onBloc
         </div>
       )}
       {!blocks ? athletePaces : null}
+      {onDescriptionChange ? (
+        <div className="g-af-edit-notes" data-testid="assign-flow-description">
+          <label htmlFor="assign-flow-description-input">{t('Workout description')}</label>
+          <textarea
+            id="assign-flow-description-input"
+            className="g-input g-af-notes-input"
+            rows={3}
+            maxLength={1000}
+            value={description ?? ''}
+            onChange={(event) => onDescriptionChange(event.target.value)}
+            placeholder={t('No description. The athlete sees only the workout.')}
+            data-testid="assign-flow-description-input"
+          />
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="g-small g-muted min-w-0 flex-1">
+              {(description ?? '').trim() === autoDescription.trim()
+                ? t('Written by the app from the blocks; the athlete and the watch see it. You can change it.')
+                : t('Your own text. The athlete and the watch see it.')}
+            </span>
+            {autoDescription && (description ?? '').trim() !== autoDescription.trim() ? (
+              <button type="button" className="g-btn g-btn-sm" onClick={() => onDescriptionChange(null)} data-testid="assign-flow-description-reset">
+                {t('Back to the written text')}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
       {onNotesChange ? (
         <div className="g-af-edit-notes">
           <label htmlFor="assign-flow-notes-input">{t('Coach notes')}</label>

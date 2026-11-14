@@ -4,7 +4,7 @@ import type {
   RaceForecastItem,
   RaceForecastSignalKey,
 } from '../api/race-forecasts.ts';
-import { t } from '../i18n/i18n.ts';
+import { t, tn } from '../i18n/i18n.ts';
 import { formatDurationUnits } from './formatters.ts';
 import {
   buildNegativeSplit,
@@ -75,9 +75,9 @@ export function confidenceTone(confidence: RaceForecastConfidence | string): 'go
 }
 
 export function signalLabel(key: RaceForecastSignalKey | string): string {
-  if (key === 'pr') return t('Records and races');
+  if (key === 'pr') return t('Races and records');
   if (key === 'key') return t('Key sessions');
-  return t('All runs');
+  return t('Steady runs');
 }
 
 /** "ההצעה איטית ב-1m30s" next to the athlete's goal; '' without one. */
@@ -197,7 +197,7 @@ export function equivalentSeconds(vdot: number, km: number): number {
   return Math.round((lo + hi) / 2);
 }
 
-export type LadderRungKey = RaceForecastSignalKey | 'blend' | 'shift' | 'floor' | 'readiness' | 'gaps' | 'calibration' | 'forecast';
+export type LadderRungKey = RaceForecastSignalKey | 'blend' | 'shift' | 'floor' | 'readiness' | 'gaps' | 'course' | 'calibration' | 'forecast';
 
 /**
  * One rung of the "from the sources to the forecast" ladder. A source carries its own time and weight; a step
@@ -205,7 +205,7 @@ export type LadderRungKey = RaceForecastSignalKey | 'blend' | 'shift' | 'floor' 
  */
 export type LadderRung =
   | { key: RaceForecastSignalKey; kind: 'source'; seconds: number; weight: number; count: number; coverage: number }
-  | { key: 'shift' | 'floor' | 'readiness' | 'gaps' | 'calibration'; kind: 'step'; seconds: number }
+  | { key: 'shift' | 'floor' | 'readiness' | 'gaps' | 'course' | 'calibration'; kind: 'step'; seconds: number }
   | { key: 'blend' | 'forecast'; kind: 'total'; seconds: number };
 
 /**
@@ -229,6 +229,10 @@ export function forecastLadder(forecast: RaceForecast): LadderRung[] | null {
   rungs.push(
     { key: 'readiness', kind: 'step', seconds: steps.readinessSeconds },
     { key: 'gaps', kind: 'step', seconds: steps.continuitySeconds },
+  );
+  // The race course's climb shows only when one was given.
+  if (forecast.courseAscentM) rungs.push({ key: 'course', kind: 'step', seconds: steps.courseSeconds ?? 0 });
+  rungs.push(
     { key: 'calibration', kind: 'step', seconds: forecast.calibration?.seconds ?? 0 },
     { key: 'forecast', kind: 'total', seconds: forecast.forecastSeconds },
   );
@@ -240,6 +244,20 @@ export function defaultLadderRung(rungs: readonly LadderRung[]): LadderRungKey {
   const sources = rungs.filter((rung) => rung.kind === 'source');
   if (sources.length === 0) return 'blend';
   return sources.reduce((best, rung) => ((rung as { weight: number }).weight > (best as { weight: number }).weight ? rung : best)).key;
+}
+
+/** "2 מירוצים ושיאים · 7 אימוני מפתח · 14 ריצות רגילות": what the forecast rests on, source by source. */
+export function forecastBasis(forecast: RaceForecast): string {
+  const count = (key: RaceForecastSignalKey) => forecast.signals.find((signal) => signal.key === key)?.count ?? 0;
+  const parts: string[] = [];
+  if (count('pr') > 0) parts.push(tn(count('pr'), '{count} race or record', '{count} races and records'));
+  if (count('key') > 0) {
+    parts.push(forecast.mainParts
+      ? tn(count('key'), '{count} key session counted', '{count} key sessions counted')
+      : tn(count('key'), '{count} fast block', '{count} fast blocks'));
+  }
+  if (count('all') > 0) parts.push(tn(count('all'), '{count} steady run', '{count} steady runs'));
+  return parts.join(' · ');
 }
 
 /** "4.11" of an ISO date. */

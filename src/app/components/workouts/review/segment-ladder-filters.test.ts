@@ -84,9 +84,12 @@ test('the card offers the type chips and "open all" only when there is something
     const chipRow = html.match(/<div class="([^"]*)" role="group"[^>]*review-segments-type-filter/)?.[1] ?? '';
     assert.match(chipRow, /flex-wrap/);
     assert.doesNotMatch(chipRow, /overflow/);
-    assert.equal((html.match(/class="g-ladder-chip shrink-0"/g) ?? []).length, 4);
+    assert.equal((html.match(/class="g-ladder-chip shrink-0"/g) ?? []).length, 3);
     assert.match(html, /aria-pressed="true"/);
-    assert.match(html, /data-testid="review-segments-open-all"/);
+    // "Open all" is the last chip of the filter row, not a button beside the title (owner 2026-11-14).
+    const row = html.match(/review-segments-type-filter"[^>]*>(.*?)<\/div>/)?.[1] ?? '';
+    assert.match(row, /data-testid="review-segments-open-all"/);
+    assert.ok(html.indexOf('review-segments-summary') < html.indexOf('review-segments-open-all'));
     // Closed by default: no float row until a chevron opens it.
     assert.doesNotMatch(html, /review-segment-\d+-rest"/);
     const plain = renderToStaticMarkup(createElement(SegmentsTable, { blocks: [block({ stepIndex: 1 }), block({ stepIndex: 2, key: 'x' })] }));
