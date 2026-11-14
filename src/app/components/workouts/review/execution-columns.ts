@@ -134,12 +134,18 @@ function targetPaceOf(block: StepBlock): number | null {
   return targets.length > 0 ? targets.reduce((sum, value) => sum + value, 0) / targets.length : null;
 }
 
-/** Signed distance of a value outside the block's accepted range, 0 inside it, null without a target. */
+/**
+ * How far a value missed the target, signed; 0 inside the accepted range, null without a target. Measured from the
+ * target the panel shows (as the server measures a whole step), not from the range widened by the tolerance: a km at
+ * 5:04 against a target of 5:12 is 8 s fast, not 3 (owner 2026-11-14). Whole numbers, so it adds up with the paces shown.
+ */
 export function valueDeviation(value: number | null | undefined, block: StepBlock): number | null {
   const range = acceptedRange(block);
-  if (!range || !finite(value)) return null;
-  if (value < range.low) return value - range.low;
-  return value > range.high ? value - range.high : 0;
+  if (!range || !finite(value) || !finite(block.targetFast) || !finite(block.targetSlow)) return null;
+  if (value >= range.low && value <= range.high) return 0;
+  if (value < range.low) return Math.round(value) - Math.round(Math.min(block.targetFast, block.targetSlow));
+  // An easy, one-sided target has no slow side of its own: past the accepted range counts from that range.
+  return Math.round(value) - Math.round(block.oneSided ? range.high : Math.max(block.targetFast, block.targetSlow));
 }
 
 function columnText(pace: number | null, hr: number | null): string {
@@ -368,7 +374,9 @@ export function defaultGroupIndex(groups: ReadonlyArray<ChartGroup>, view: Pick<
   return first >= 0 ? first : null;
 }
 
-const AXIS_TICK_STEPS = [30, 60, 120];
+const AXIS_TICK_STEP = 30;
+/** A pace this many times slower than the run's middle pace is not running or walking: it stays off the axis. */
+const AXIS_OUTLIER_FACTOR = 2.5;
 
 /**
  * The pace axis of the columns. It reaches well below the slowest column, so a calm km is still a real column and the
@@ -385,8 +393,14 @@ export function buildChartAxis(groups: ReadonlyArray<ChartGroup>): ChartAxis | n
     }
   }
   if (paces.length === 0) return null;
-  const min = Math.min(...paces);
-  const max = Math.max(...paces);
+  // A column that barely moved (a standing warm-up lap, a few metres of GPS) has a pace of hours per km. Left on the
+  // axis it flattened every real column and piled dozens of tick labels into a grey smear (owner 2026-11-14): such a
+  // pace is left out and its column sits at the floor.
+  const sorted = [...paces].sort((left, right) => left - right);
+  const cap = sorted[Math.floor((sorted.length - 1) / 2)] * AXIS_OUTLIER_FACTOR;
+  const kept = sorted.filter((pace) => pace <= cap);
+  const min = kept[0];
+  const max = kept[kept.length - 1];
   const range = max - min;
   const fast = min - Math.max(8, range * 0.06);
   const slow = max + Math.max(75, range * 0.45);
@@ -395,7 +409,9 @@ export function buildChartAxis(groups: ReadonlyArray<ChartGroup>): ChartAxis | n
     for (let pace = Math.ceil((fast + 6) / step) * step; pace < slow - 12; pace += step) ticks.push(pace);
     return ticks;
   };
-  const step = AXIS_TICK_STEPS.find((candidate) => ticksFor(candidate).length <= 3) ?? AXIS_TICK_STEPS[AXIS_TICK_STEPS.length - 1];
+  // Never more than three labels, however wide the axis: the step doubles until they fit.
+  let step = AXIS_TICK_STEP;
+  while (ticksFor(step).length > 3) step *= 2;
   return { fast, slow, ticks: ticksFor(step) };
 }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildChartAxis, buildChartGroups, chartSteps, DEFAULT_CHART_VIEW, defaultGroupIndex, groupSummary, groupVisible, paceShare, readChartView, repLengthCode, saveChartView } from './execution-columns.ts';
+import { buildChartAxis, buildChartGroups, chartSteps, DEFAULT_CHART_VIEW, defaultGroupIndex, groupSummary, groupVisible, paceShare, readChartView, repLengthCode, saveChartView, valueDeviation } from './execution-columns.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 
 let step = 0;
@@ -44,7 +44,8 @@ test('a rep of 2 km or more pops alone with a column per km, and the recovery af
   assert.equal(groups[1].columns.length, 1);
   assert.equal(groups[1].filter, null, 'a recovery between two main parts stays in the default view');
   assert.deepEqual(groups[0].columns.map((column) => column.tone), ['good', 'good', 'slow']);
-  assert.equal(groups[0].columns[2].mark, '+2″');
+  // Counted from the target shown (240–250), not from the range widened by the tolerance.
+  assert.equal(groups[0].columns[2].mark, '+5″');
 });
 
 test('the 2 km line: 1.5 km reps are a set, 2 km reps are not', () => {
@@ -147,4 +148,37 @@ test('a narrow column numbers the short last km like the others; its meters stay
   const [group] = buildChartGroups([warm, block({ repNumber: 1, plannedDistanceKm: 5, actualDistanceKm: 5 })]);
   assert.deepEqual(group.columns.map((column) => column.short), ['1', '2', '3', '4']);
   assert.match(group.columns[3].label, /670/);
+});
+
+// 2026-11-14 (owner): "km 2 at 5:04, target 5:12, how is that 3 s fast?" The gap was counted from the range widened by
+// the tolerance while the panel shows the target itself.
+test('a km outside the range counts its gap from the target shown, not from the widened range', () => {
+  const target = block({ targetFast: 312, targetSlow: 312, tolerance: 5 });
+  assert.equal(valueDeviation(304, target), -8);
+  assert.equal(valueDeviation(308, target), 0, 'inside the tolerance is in range');
+  assert.equal(valueDeviation(320, target), 8);
+  const timed = block({ targetFast: 380, targetSlow: 380, tolerance: 5 });
+  assert.equal(valueDeviation(392, timed), 12);
+  assert.equal(valueDeviation(368, timed), -12);
+  assert.equal(valueDeviation(375, timed), 0);
+  const range = block({ targetFast: 310, targetSlow: 320, tolerance: 5 });
+  assert.equal(valueDeviation(304, range), -6);
+  assert.equal(valueDeviation(327, range), 7);
+  const [rep] = buildChartGroups([longRep(1, [232, 245, 258])]);
+  assert.deepEqual(rep.columns.map((column) => column.mark), ['−8″', '✓', '+8″']);
+});
+
+// 2026-11-14 (owner): a grey smear beside the chart. One column that barely moved had a pace of hours per km, the axis
+// stretched to it and drew dozens of labels on top of each other.
+test('a pace of hours per km never stretches the axis or multiplies its labels', () => {
+  const stuck = block({ kind: 'warmup', repNumber: null, status: 'none', plannedDistanceKm: 1, actualDistanceKm: 0.01, actualTimeSeconds: 300, targetUnit: null, targetFast: null, targetSlow: null, actualPaceSeconds: 30000, deviation: null });
+  const calm = buildChartAxis(buildChartGroups([warmup(), block({ repNumber: 1 }), recovery(), block({ repNumber: 2 })]));
+  const axis = buildChartAxis(buildChartGroups([stuck, warmup(), block({ repNumber: 1 }), recovery(), block({ repNumber: 2 })]));
+  assert.deepEqual(axis, calm);
+  assert.equal(paceShare(axis!, 30000), 0.1, 'the stuck column sits at the floor');
+  // A slow but real walk stays on the axis, and the labels still never pile up.
+  const walk = block({ kind: 'warmup', repNumber: null, status: 'none', plannedDistanceKm: 1, actualDistanceKm: 1, actualTimeSeconds: 540, targetUnit: null, targetFast: null, targetSlow: null, actualPaceSeconds: 540, deviation: null });
+  const wide = buildChartAxis(buildChartGroups([walk, block({ repNumber: 1 }), recovery(), block({ repNumber: 2 })]));
+  assert.ok(wide!.slow > 540);
+  assert.ok(wide!.ticks.length >= 1 && wide!.ticks.length <= 3, String(wide!.ticks));
 });
