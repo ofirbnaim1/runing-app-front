@@ -22,9 +22,10 @@ test('builder fixes 2026-11-14', async (t) => {
         ? { ...work, rest: { kind: 'jog', length: { kind: 'distance', meters: 200 } } }
         : block));
       const html = renderToStaticMarkup(createElement(BlockBuilder, { blocks: measured, onChange: () => {}, code: 'INT', duplicateName: null }));
-      assert.match(html, />זמן</, 'time option');
-      assert.match(html, />מרחק</, 'distance option');
-      assert.match(html, /aria-checked="true"[^>]*>מרחק</, 'distance chosen for a 200 m jog');
+      // The test run renders the source (English) strings.
+      assert.match(html, />Time</, 'time option');
+      assert.match(html, />Distance</, 'distance option');
+      assert.match(html, /aria-checked="true"[^>]*>Distance</, 'distance chosen for a 200 m jog');
     });
 
     await t.test('the description is shown, marked as written by the app, and can go back to it', () => {
@@ -32,11 +33,11 @@ test('builder fixes 2026-11-14', async (t) => {
       const common = { scope: 'For Dana', code: 'INT · 10×400m@I', workoutType: 'Intervals', steps, blocks: null, onBlocksChange: () => {}, pace: { anchors: null } };
       const auto = renderToStaticMarkup(createElement(AssignFlowEdit, { ...common, description: 'Speed work.', autoDescription: 'Speed work.', onDescriptionChange: () => {} }));
       assert.match(auto, /data-testid="assign-flow-description-input"[^>]*>Speed work\.</);
-      assert.match(auto, /נכתב אוטומטית מהבלוקים/);
+      assert.match(auto, /Written by the app from the blocks/);
       assert.doesNotMatch(auto, /assign-flow-description-reset/);
       const own = renderToStaticMarkup(createElement(AssignFlowEdit, { ...common, description: 'My own words', autoDescription: 'Speed work.', onDescriptionChange: () => {} }));
       assert.match(own, /assign-flow-description-reset/);
-      assert.match(own, /חזרה לטקסט האוטומטי/);
+      assert.match(own, /Back to the written text/);
       const none = renderToStaticMarkup(createElement(AssignFlowEdit, common));
       assert.doesNotMatch(none, /assign-flow-description/, 'no field where there is nothing to edit');
     });
