@@ -282,6 +282,16 @@ export function CoachBoard({
   const [editing, setEditing] = useState<{ athleteId: string; date: string; km?: true } | null>(() => parseOpenCard(readAddressParam(OPEN_CARD_PARAM)));
   useEffect(() => { replaceAddressParam(OPEN_CARD_PARAM, editing ? `${editing.date}~${editing.athleteId}` : null); }, [editing]);
   const [raceEditing, setRaceEditing] = useState<{ athleteId: string; date: string } | null>(null);
+  // Another week closes what was open: a card or editor of the week left hides with it, and must not reopen by
+  // itself on the way back ("השבוע" used to bring back an athlete's open workout card).
+  const shownWeek = useRef(weekStart);
+  useEffect(() => {
+    if (shownWeek.current === weekStart) return;
+    shownWeek.current = weekStart;
+    setCardId(null);
+    setEditing(null);
+    setRaceEditing(null);
+  }, [weekStart]);
   const [targetsOpen, setTargetsOpen] = useState(false);
   const athleteName = useCallback(
     (athleteId: string) => athletes.find((athlete) => athlete.athleteId === athleteId)?.name ?? t('the athlete'),

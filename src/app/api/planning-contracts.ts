@@ -588,6 +588,8 @@ export interface CreateWorkoutAssignmentRequest extends PlanningOwnershipInput {
   adjustments?: AssignmentAthleteAdjustment[];
   /** Assign flow: the coach's notes for this assign only (omitted keeps the Library workout's notes). */
   notes?: string;
+  /** Assign flow: the coach's own workout description for this assign (omitted keeps the workout's own). */
+  description?: string;
 }
 
 export interface AssignmentAthleteAdjustment {
