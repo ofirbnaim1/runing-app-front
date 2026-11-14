@@ -3417,9 +3417,6 @@ input[type='date'] {
   .g-pr-push, .g-pr-home { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 12px; font-size: 13px; border: 1px solid var(--g-hair); background: var(--g-card-bg); }
   .g-pr-push { border-radius: 16px; }
   .g-pr-home { border-color: rgba(95, 212, 154, 0.3); }
-  /* The coach's personal line, under the message for everyone (coach preview and the athlete's Home card). */
-  .g-pr-personal { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding: 8px 10px; border-radius: 10px; border-inline-start: 3px solid var(--g-accent); background: rgba(227, 160, 255, 0.08); font-size: 13px; }
-  .g-pr-personal small { font-size: 12px; font-weight: 700; color: var(--g-accent); }
   .g-pr-link { color: var(--g-accent); font-weight: 600; font-size: 12px; margin-top: 2px; }
   .g-pr-confirm { padding: 8px 12px; border-radius: 10px; background: rgba(247, 209, 132, 0.10); color: var(--g-warning); font-size: 13px; }
 }
