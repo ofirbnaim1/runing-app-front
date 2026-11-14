@@ -114,6 +114,8 @@ export type LadderSummary = {
   distanceKm: number | null;
   /** Their average pace "5:38"; '' when unknown. */
   avgPace: string;
+  /** Total time of the ones done, seconds (a standing rest counts too); null when unknown. */
+  timeSeconds: number | null;
 };
 
 /** The work segments make the ladder; a workout without work steps shows all of its non-rest steps. */
@@ -192,7 +194,9 @@ export function ladderSummary(ladder: ReadonlyArray<StepBlock>): LadderSummary {
   const meters = run.reduce((sum, block) => sum + (block.actualDistanceKm ?? 0) * 1000, 0);
   const pacedMeters = run.reduce((sum, block) => sum + paceMeters(block), 0);
   const seconds = run.every((block) => finite(block.actualTimeSeconds)) ? run.reduce((sum, block) => sum + (block.actualTimeSeconds ?? 0), 0) : null;
+  const total = ladder.reduce((sum, block) => sum + (block.status !== 'not_run' && finite(block.actualTimeSeconds) && block.actualTimeSeconds > 0 ? block.actualTimeSeconds : 0), 0);
   return {
+    timeSeconds: total > 0 ? Math.round(total) : null,
     name,
     hits: judged.length > 0 ? `${inRange}/${judged.length}` : '',
     distanceKm: run.length > 0 ? meters / 1000 : null,

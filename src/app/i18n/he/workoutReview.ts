@@ -157,6 +157,7 @@ export const workoutReviewHe: Dictionary = {
   '{hits} segments in target': '{hits} מקטעים ביעד',
   '{value} km': '{value} ק"מ',
   'avg {pace}': 'ממוצע {pace}',
+  'total time {time}': 'זמן כולל {time}',
   'In target': 'ביעד',
   Strides: 'Strides',
   'HR {value}': 'דופק {value}',
