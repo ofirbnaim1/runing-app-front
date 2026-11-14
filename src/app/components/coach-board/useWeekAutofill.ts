@@ -36,6 +36,7 @@ import {
   type ProposalMode,
   type QualityCustom,
   type SuggestionEdit,
+  approvedWeekKm,
 } from './week-autofill.ts';
 import { computeWeekProposal, editQualityLock, firstWeekAutofill, frozenQuality, type ProposalTemplate } from './week-proposal.ts';
 import { allCatalogCandidates, isCatalogPick } from './week-proposal-catalog.ts';
@@ -644,6 +645,21 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
         if (extension.sent && updated?.deliveryStatus === 'failed') watchFailed = true;
       }
 
+      // One number for the week: the coach's target of this week becomes what was approved, so the board and the
+      // athlete's screens never show a target the week does not hold. The standing target is not touched.
+      const targetSync = included
+        .filter((item) => !item.targetIsProposal && item.targetKm != null && Math.abs(approvedWeekKm(item) - item.targetKm) >= 1)
+        .map((item) => ({ athleteId: item.athleteId, targetKm: approvedWeekKm(item), before: item.targetKm! }));
+      let targetFailed = false;
+      if (targetSync.length > 0 && !pickFailed) {
+        try {
+          mergeAthletes(await saveWeekAutofillSettings({ ...owner, weekStart, items: targetSync.map((item) => ({ athleteId: item.athleteId, targetKm: item.targetKm, targetThisWeekOnly: true })) }));
+        } catch {
+          targetFailed = true;
+        }
+      }
+      const targetSynced = targetSync.length > 0 && !pickFailed && !targetFailed;
+
       setLocks((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !ids.includes(id))));
       setRebalance((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !ids.includes(id))));
       const parts: string[] = [];
@@ -656,6 +672,10 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
       }
       if (watchFailed) parts.push(t('The watch was not updated, try sending again.'));
       if (pickFailed) parts.push(t('Some quality sessions were not scheduled, try again.'));
+      if (targetSynced) parts.push(targetSync.length === 1
+        ? t('The week target is now {km} km, as approved.', { km: targetSync[0].targetKm })
+        : t('{count} week targets now match what was approved.', { count: targetSync.length }));
+      if (targetFailed) parts.push(t('The week target was not updated.'));
       const canUndo = Boolean(batchId) || extended.length > 0 || pickedIds.length > 0;
       showToast({
         message: parts.join(' '),
@@ -664,6 +684,8 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
           ? () => {
             void (async () => {
               try {
+                // The target goes back with the runs.
+                if (targetSynced) mergeAthletes(await saveWeekAutofillSettings({ ...owner, weekStart, items: targetSync.map((item) => ({ athleteId: item.athleteId, targetKm: item.before, targetThisWeekOnly: true })) }));
                 if (pickedIds.length > 0) {
                   await Promise.all(pickedIds.map((id) => cancelAssignment(id, owner)));
                   onAssignmentsChange((current) => current.filter((item) => !pickedIds.includes(item.assignedWorkoutId)));
@@ -694,7 +716,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     } finally {
       setBusyIds((current) => current.filter((id) => !ids.includes(id)));
     }
-  }, [assignPicks, assignments, contextByAthlete, loadContext, onAssignmentsChange, onReload, owner, rebalance, restoreRuns, results, showToast, undoApproval, weekStart]);
+  }, [assignPicks, assignments, contextByAthlete, loadContext, mergeAthletes, onAssignmentsChange, onReload, owner, rebalance, restoreRuns, results, showToast, undoApproval, weekStart]);
 
   /**
    * "אישור ההצעה" on the workout card: only this day's suggestion. The week's other quality sessions stay as shown

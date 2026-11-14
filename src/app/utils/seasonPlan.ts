@@ -410,6 +410,13 @@ export function sessionDone(session: SeasonSessionActual): boolean | null {
   return session.status === 'missed' ? false : null;
 }
 
+/** A training block with no race, in words: what it is, how long, and its last day (raceDate is the day after it). */
+export function blockText(plan: Pick<SeasonPlan, 'raceDate' | 'weeks'>): string {
+  const last = new Date(`${plan.raceDate}T00:00:00Z`);
+  last.setUTCDate(last.getUTCDate() - 1);
+  return t('Training block with no race · {count} weeks · until {date}', { count: plan.weeks.length, date: formatMonthDay(last.toISOString().slice(0, 10)) });
+}
+
 export function toSaveRequest(plan: SeasonPlan): SaveSeasonPlanRequest {
   return {
     raceGoalId: plan.raceGoalId,
@@ -422,6 +429,8 @@ export function toSaveRequest(plan: SeasonPlan): SaveSeasonPlanRequest {
     startModifiers: plan.startModifiers ?? [],
     startWeek: plan.startWeek,
     deloadEvery: plan.deloadEvery,
+    // A training block with no race keeps its length: the weeks it has.
+    noRaceWeeks: plan.noRace ? plan.weeks.length : null,
     startingWeeklyKm: plan.startingWeeklyKm ?? null,
     startingLongestKm: plan.startingLongestKm ?? null,
     peakWeeklyKm: plan.peakWeeklyKm ?? null,
@@ -525,6 +534,12 @@ export function warningText(warning: SeasonPlanWarning): string {
       return t('{race} and {other} are less than a week apart', { race: warning.raceName ?? '', other: warning.otherRaceName ?? '' });
     case 'race_in_sent_week':
       return t('{race} falls in week {week}, which was already sent', { race: warning.raceName ?? '', week: warning.weekNumber ?? '' });
+    case 'blocks_shortened':
+      return tn(warning.count ?? 0, 'Fewer weeks than the source plan: the specific block is one week', 'Fewer weeks than the source plan: the specific block is {count} weeks');
+    case 'other_distance':
+      return t("Another race distance than the source plan's: the sessions are the source's, worth checking");
+    case 'rules_updated':
+      return t('This plan was computed by the earlier rules and stays as you approved it. Update it from the season card to compute it by the current ones');
     case 'no_start_level':
       return t('Choose an opening level to lay out the ladder');
     case 'ladder_not_reached':

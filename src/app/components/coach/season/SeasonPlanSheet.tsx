@@ -39,6 +39,7 @@ import {
   weekSessions,
   weekTags,
   blocksForDistance,
+  blockText,
   emptyPlanOf,
   goalKindLabel,
   isLadder,
@@ -74,6 +75,9 @@ const STEP_LABELS = [() => t('Structure'), () => t('Quality by block'), () => t(
 const PREVIEW_DELAY_MS = 300;
 const OTHER_RACE = 'other';
 const NO_RACE = 'no_race';
+const BLOCK = 'training_block';
+/** The lengths offered for a training block with no race, in weeks: three weeks up and a reduction, 2 to 4 times. */
+const BLOCK_WEEKS = [8, 12, 16];
 const OTHER_DISTANCE = 'other';
 const RACE_DISTANCES = [5, 10, 15, 21.1, 42.2];
 const SAME_AS_BLOCK = 'block';
@@ -421,22 +425,38 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
   const openWeek = (week: SeasonWeek) => (progress.get(week.weekStart)?.finished ? setViewing(week) : setEditing(week));
 
   const ladder = isLadder(form);
+  // A training block with no race: a number of weeks and the distance its sessions are for, in place of a race.
+  const block = !ladder && (form.noRaceWeeks ?? 0) > 0;
   const raceOptions = [
     ...races.map((race) => ({ value: race.goalId, label: race.name })),
+    { value: BLOCK, label: t('Training block with no race') },
     { value: NO_RACE, label: t('Goal with no race') },
     { value: OTHER_RACE, label: t('Other') },
   ];
-  const targetRace = ladder ? undefined : races.find((race) => race.goalId === form.raceGoalId);
-  const targetName = ladder ? goalKindLabel(form.goalKind, form.goalOther) : targetRace?.name ?? plan.raceName;
+  const targetRace = ladder || block ? undefined : races.find((race) => race.goalId === form.raceGoalId);
+  const targetName = ladder ? goalKindLabel(form.goalKind, form.goalOther) : block ? t('Training block with no race') : targetRace?.name ?? plan.raceName;
   // A goal with no race keeps the date the coach had; a fresh one lands about 15 weeks out, where the ladder fits.
   const toNoRace = () => update({
     raceGoalId: '',
     raceDistanceKm: null,
+    noRaceWeeks: null,
     goalKind: form.goalKind ?? 'continuous_5k',
     targetDate: form.targetDate ?? (plan.raceDate > form.startWeek ? plan.raceDate : shiftWeek(form.startWeek, 15)),
     blocks: [],
     deloadEvery: 0,
   });
+  const toBlock = () => update({
+    raceGoalId: '',
+    goalKind: null,
+    targetDate: null,
+    goalOther: null,
+    noRaceWeeks: form.noRaceWeeks || BLOCK_WEEKS[1],
+    raceDistanceKm: form.raceDistanceKm ?? targetRace?.distanceKm ?? 10,
+    blocks: [],
+    deloadEvery: form.deloadEvery || 4,
+  });
+  const blockWeekOptions = [...new Set([...BLOCK_WEEKS, ...(block ? [form.noRaceWeeks!] : [])])].sort((a, b) => a - b)
+    .map((weeks) => ({ value: String(weeks), label: t('{count} weeks long', { count: weeks }) }));
   const raceKm = form.raceDistanceKm ?? targetRace?.distanceKm ?? null;
   const typedDistance = distanceText !== null || (raceKm != null && !RACE_DISTANCES.includes(raceKm));
   const distanceOptions = [
@@ -534,26 +554,43 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
                     {missing.map((warning) => <li key={warning.code}>{warningText(warning)}</li>)}
                   </ul>
                 ) : null}
-                <GroupedSection title={ladder ? t('The goal') : t('Season race')} note={t("Races are added on the athlete's profile.")}>
+                <GroupedSection title={ladder || block ? t('The goal') : t('Season race')} note={t("Races are added on the athlete's profile.")}>
                   <GroupedRow label={t('Target race')} value={ladder ? t('Goal with no race') : targetName} open={openRow === 'race'} onToggle={() => toggleRow('race')}>
                     <ChoiceChips
                       ariaLabel={t('Target race')}
                       options={raceOptions}
-                      value={ladder ? NO_RACE : form.raceGoalId}
+                      value={ladder ? NO_RACE : block ? BLOCK : form.raceGoalId}
                       onChange={(raceGoalId) => {
                         if (raceGoalId === OTHER_RACE) onAddRace();
                         else if (raceGoalId === NO_RACE) { setDistanceText(null); toNoRace(); }
+                        else if (raceGoalId === BLOCK) { setDistanceText(null); toBlock(); }
                         else {
                           setDistanceText(null);
-                          update({ raceGoalId, raceDistanceKm: null, blocks: [], goalKind: null, targetDate: null, goalOther: null });
+                          update({ raceGoalId, raceDistanceKm: null, noRaceWeeks: null, blocks: [], goalKind: null, targetDate: null, goalOther: null });
                         }
                       }}
                     />
                   </GroupedRow>
                   {ladder ? <LadderGoalRows form={form} update={update} openRow={openRow} onToggle={toggleRow} /> : null}
-                  {targetRace?.distanceOpen ? (
+                  {block ? (
                     <GroupedRow
-                      label={t('Season race distance')}
+                      label={t('Block length')}
+                      value={t('{count} weeks long', { count: form.noRaceWeeks ?? 0 })}
+                      open={openRow === 'block-weeks'}
+                      onToggle={() => toggleRow('block-weeks')}
+                      data-testid="season-block-weeks"
+                    >
+                      <ChoiceChips
+                        ariaLabel={t('Block length')}
+                        options={blockWeekOptions}
+                        value={String(form.noRaceWeeks ?? '')}
+                        onChange={(value) => update({ noRaceWeeks: Number(value), blocks: [] })}
+                      />
+                    </GroupedRow>
+                  ) : null}
+                  {targetRace?.distanceOpen || block ? (
+                    <GroupedRow
+                      label={block ? t('Sessions for the distance') : t('Season race distance')}
                       value={raceKm != null ? `${shownKm(raceKm)} ${t('km')}` : t('Not set')}
                       open={openRow === 'distance'}
                       onToggle={() => toggleRow('distance')}
@@ -573,7 +610,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
                       />
                     </GroupedRow>
                   ) : null}
-                  {targetRace?.distanceOpen && typedDistance ? (
+                  {(targetRace?.distanceOpen || block) && typedDistance ? (
                     <GroupedInputRow
                       label={t('Distance in km')}
                       value={distanceText ?? String(raceKm ?? '')}
@@ -684,7 +721,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
               )}
               <p className="g-small g-muted m-0 inline-flex items-center gap-1.5">
                 <Flag aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                {ladder ? goalKindLabel(plan.goalKind, plan.raceName) : plan.raceName} · {formatMonthDay(plan.raceDate)}
+                {ladder ? <>{goalKindLabel(plan.goalKind, plan.raceName)} · {formatMonthDay(plan.raceDate)}</> : plan.noRace ? blockText(plan) : <>{plan.raceName} · {formatMonthDay(plan.raceDate)}</>}
               </p>
               <p className="g-small g-muted m-0">{t('Nothing here reaches the athlete.')}</p>
               {saved ? (

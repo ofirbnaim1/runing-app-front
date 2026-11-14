@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getSeasonPlan } from '../../../api/coach';
+import { getSeasonPlan, recomputeSeasonPlan } from '../../../api/coach';
 import type { SeasonPlan, SeasonPlanContextResponse, SeasonProgress, SeasonRaceOption } from '../../../api/planning-contracts';
 import { t, tn } from '../../../i18n/i18n.ts';
 import { formatMonthDay } from '../../../utils/coachGlass';
-import { deviationText, goalKindLabel, isLadder, ladderStepText, minutesText, newLadderRequest, phaseLabel, progressByWeek, seasonPosition, shownKm, weekSessions } from '../../../utils/seasonPlan.ts';
+import { blockText, deviationText, goalKindLabel, isLadder, ladderStepText, minutesText, newLadderRequest, phaseLabel, progressByWeek, seasonPosition, shownKm, weekSessions } from '../../../utils/seasonPlan.ts';
 import { CardChevron, GlassCard, KeyValueRow, ToneBadge } from '../../glass';
+import { SeasonApplySheet } from './SeasonApplySheet';
 import { SeasonArc } from './SeasonArc';
+import { SeasonChangeSheet } from './SeasonChangeSheet';
 import { SeasonPlanSheet, type SeasonStep } from './SeasonPlanSheet';
 
 export type SeasonPlanCardViewProps = {
@@ -13,6 +15,15 @@ export type SeasonPlanCardViewProps = {
   savedNote?: boolean;
   onOpen: (step: SeasonStep) => void;
   onAddRace: () => void;
+  /** Computes an approved plan of earlier rules again; without it the card never offers the update. */
+  onRecompute?: () => void;
+  recompute?: 'busy' | 'done' | 'failed' | null;
+  /** Opens "apply also to"; without it the card does not offer it. */
+  onApply?: () => void;
+  /** Opens "apply the change also to"; offered only when plans were made from this one. */
+  onApplyChange?: () => void;
+  /** The athlete whose plan this one was made from, when the plan carries a line of origin. */
+  originName?: string;
 };
 
 function raceLine(name: string, distanceKm: number | null | undefined, daysUntil: number | null) {
@@ -88,7 +99,7 @@ function ApprovedBody({ plan, progress, today }: { plan: SeasonPlan; progress?: 
 }
 
 /** The card itself, with no loading of its own, so each state renders in a test. */
-export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace }: SeasonPlanCardViewProps) {
+export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace, onRecompute, recompute, onApply, onApplyChange, originName }: SeasonPlanCardViewProps) {
   const { plan, draft, races, progress, today } = context;
   const target: SeasonRaceOption | undefined = races.find((race) => race.goalId === (plan ?? draft)?.raceGoalId);
   const heading = (
@@ -128,16 +139,50 @@ export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace }: Se
     <GlassCard as="section" className="min-w-0" data-testid="season-plan-card">
       <button type="button" className="g-season-open" onClick={() => onOpen(plan.status === 'approved' ? 2 : 0)}>
         {heading}
-        {isLadder(plan) ? goalLine(plan) : raceLine(plan.raceName, plan.raceDistanceKm, target?.daysUntil ?? null)}
+        {isLadder(plan) ? goalLine(plan) : plan.noRace ? <p className="g-small g-muted m-0 min-w-0 break-words" data-testid="season-block-line">{blockText(plan)}</p> : raceLine(plan.raceName, plan.raceDistanceKm, target?.daysUntil ?? null)}
         {plan.status === 'approved' ? <ApprovedBody plan={plan} progress={progress} today={today} /> : <span className="g-small text-g-text">{t('Continue editing')}</span>}
       </button>
       {savedNote ? <p className="g-small g-muted m-0 mt-2" role="status">{t('Season saved. Only the coaching staff can see it.')}</p> : null}
+      {plan.copiedFromAthleteId && plan.copiedAt ? (
+        <p className="g-small g-muted m-0 mt-2 min-w-0 break-words" data-testid="season-origin">
+          {originName
+            ? t('Made from the plan of {name} · {date}', { name: originName, date: formatMonthDay(plan.copiedAt.slice(0, 10)) })
+            : t("Made from another athlete's plan · {date}", { date: formatMonthDay(plan.copiedAt.slice(0, 10)) })}
+        </p>
+      ) : null}
+      {onApply && !isLadder(plan) ? (
+        <span className="mt-3 flex min-w-0 flex-wrap gap-2">
+          <button type="button" className="g-btn" onClick={onApply} data-testid="season-apply">{t('Apply also to…')}</button>
+          {onApplyChange && (context.copyCount ?? 0) > 0 ? (
+            <button type="button" className="g-btn" onClick={onApplyChange} data-testid="season-apply-change">{t('Apply the change also to…')}</button>
+          ) : null}
+        </span>
+      ) : null}
+      {plan.status === 'approved' && context.warnings.some((warning) => warning.code === 'rules_updated') && onRecompute ? (
+        <div className="mt-3 flex min-w-0 flex-col gap-2 border-t border-g-hair pt-3" data-testid="season-rules-updated">
+          <p className="g-small m-0 min-w-0 break-words">{t('Computed by the earlier rules. It stays as you approved it until you update it.')}</p>
+          <p className="g-small g-muted m-0 min-w-0 break-words">{t('New: a reduction week cuts volume only, the long run and the sessions keep their size.')}</p>
+          <button type="button" className="g-btn self-start" onClick={onRecompute} disabled={recompute === 'busy'} data-testid="season-recompute">
+            {recompute === 'busy' ? t('Updating…') : t('Update by the current rules')}
+          </button>
+          {recompute === 'failed' ? <p className="g-small g-warn m-0" role="alert">{t('Could not update the season plan')}</p> : null}
+        </div>
+      ) : null}
+      {recompute === 'done' ? <p className="g-small g-muted m-0 mt-2" role="status" data-testid="season-recomputed">{t('Season updated by the current rules. Weeks already run or sent did not change.')}</p> : null}
     </GlassCard>
   );
 }
 
 /** The athlete board's season card and its sheet. Coach-only: the athlete has no route to any of this. */
-export function SeasonPlanCard({ athleteId, onAddRace }: { athleteId: string; onAddRace: () => void }) {
+export function SeasonPlanCard({ athleteId, onAddRace, athleteNames }: {
+  athleteId: string;
+  onAddRace: () => void;
+  /** The club's athletes by id: the names "apply also to" lists. Without them the card does not offer it. */
+  athleteNames?: Readonly<Record<string, string>>;
+}) {
+  const [applying, setApplying] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const nameOf = useCallback((id: string) => athleteNames?.[id] ?? t('Athlete'), [athleteNames]);
   const [context, setContext] = useState<SeasonPlanContextResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [step, setStep] = useState<SeasonStep | null>(null);
@@ -156,11 +201,25 @@ export function SeasonPlanCard({ athleteId, onAddRace }: { athleteId: string; on
     }
   }, [athleteId]);
 
+  const [recompute, setRecompute] = useState<'busy' | 'done' | 'failed' | null>(null);
+
   useEffect(() => {
     setContext(null);
     setSavedNote(false);
+    setRecompute(null);
     void load();
   }, [load]);
+
+  const update = useCallback(async () => {
+    setRecompute('busy');
+    try {
+      await recomputeSeasonPlan(athleteId);
+      await load();
+      setRecompute('done');
+    } catch {
+      setRecompute('failed');
+    }
+  }, [athleteId, load]);
 
   if (failed) {
     return (
@@ -177,9 +236,33 @@ export function SeasonPlanCard({ athleteId, onAddRace }: { athleteId: string; on
       <SeasonPlanCardView
         context={context}
         savedNote={savedNote}
-        onOpen={(next) => { setSavedNote(false); setStep(next); }}
+        onOpen={(next) => { setSavedNote(false); setRecompute(null); setStep(next); }}
         onAddRace={onAddRace}
+        onRecompute={() => void update()}
+        recompute={recompute}
+        onApply={athleteNames && context.plan ? () => setApplying(true) : undefined}
+        onApplyChange={athleteNames && context.plan ? () => setChanging(true) : undefined}
+        originName={context.plan?.copiedFromAthleteId ? athleteNames?.[context.plan.copiedFromAthleteId] : undefined}
       />
+      {changing && context.plan ? (
+        <SeasonChangeSheet
+          open
+          onOpenChange={(next) => { if (!next) setChanging(false); }}
+          athleteId={athleteId}
+          sourceName={nameOf(athleteId)}
+          nameOf={nameOf}
+        />
+      ) : null}
+      {applying && context.plan ? (
+        <SeasonApplySheet
+          open
+          onOpenChange={(next) => { if (!next) setApplying(false); }}
+          athleteId={athleteId}
+          plan={context.plan}
+          sourceName={nameOf(athleteId)}
+          nameOf={nameOf}
+        />
+      ) : null}
       {step !== null ? (
         <SeasonPlanSheet
           open

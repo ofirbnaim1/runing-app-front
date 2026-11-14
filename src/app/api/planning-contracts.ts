@@ -1396,6 +1396,8 @@ export interface WeekProposalSeason {
   note?: string | null;
   /** A goal with no race: the week is run-walk sessions of ladderStep, in minutes. None for a race plan. */
   goalKind?: SeasonGoalKind | null;
+  /** A training block with no race: raceName is empty and raceDate is the day after the block ends. */
+  noRace?: boolean;
   /** A ladder plan only, in minutes. ladderStep 1–12 in the ladder block, none after it. */
   ladderStep?: number | null;
   /** The coach runs the week before again: same step, every week after moves on by one. */
@@ -1421,6 +1423,8 @@ export interface WeekProposalHistory {
   painDates: string[];
   /** Runs of the last 10 days with the athlete's feedback, oldest first (missing on an older server). */
   recentFeedback?: Array<{ date: string; rpe: number; pain: boolean; painLevel?: number | null; painRegions: string[] }>;
+  /** Effort ratings of the 14 days before the week, oldest first (missing on an older server). */
+  recentEffort?: Array<{ date: string; rpe: number }>;
   nextRace: { date: string; title?: string | null; distanceKm?: number | null; priority?: string | null; weeksOut: number } | null;
   /** Latest confirmed race of the 14 days before the week start. */
   lastRaceDate?: string | null;
@@ -1598,6 +1602,11 @@ export interface SeasonPlan {
   raceDistanceKm?: number | null;
   /** A goal with no race: raceGoalId is empty, raceDate is the target date, raceName the coach's words for "other". */
   goalKind?: SeasonGoalKind | null;
+  /**
+   * A training block with no race: raceGoalId and raceName are empty, raceDate is the Sunday after the last week,
+   * and raceDistanceKm is the distance its sessions are chosen for. No taper.
+   */
+  noRace?: boolean;
   /** 0–4, the ladder level the athlete starts at. */
   startLevel?: number | null;
   startModifiers?: SeasonStartModifier[];
@@ -1624,6 +1633,9 @@ export interface SeasonPlan {
   approvedByEmail?: string | null;
   updatedAt: string;
   updatedByEmail: string;
+  /** The plan was made from another athlete's plan: whose, and when. A line of origin only, nothing links the plans. */
+  copiedFromAthleteId?: string | null;
+  copiedAt?: string | null;
 }
 
 export interface SaveSeasonPlanRequest {
@@ -1638,6 +1650,8 @@ export interface SaveSeasonPlanRequest {
   startModifiers?: SeasonStartModifier[];
   startWeek: string;
   deloadEvery: number;
+  /** A training block with no race: this many weeks from startWeek (4-26). raceDistanceKm is then the distance the sessions are for. */
+  noRaceWeeks?: number | null;
   startingWeeklyKm?: number | null;
   startingLongestKm?: number | null;
   peakWeeklyKm?: number | null;
@@ -1682,6 +1696,29 @@ export interface SeasonPlanContextResponse {
   /** The saved plan against what was assigned and run; none with no saved plan. */
   progress?: SeasonProgress | null;
   today: string;
+  /** How many athletes hold a plan made from this one (missing on an older server = none). */
+  copyCount?: number;
+}
+
+/** "Apply the change also to": this plan's structure, as it is now, on the plans made from it. */
+export interface SeasonChangeRequest {
+  save: boolean;
+  /** Empty on a preview: every plan made from this one is answered. */
+  athleteIds: string[];
+}
+
+export interface SeasonChangeRow {
+  athleteId: string;
+  status: 'draft' | 'approved';
+  blocked?: 'no_target_race' | null;
+  /** Weeks whose sessions or numbers would differ; weeks already run or sent never do. */
+  weeksChanged: number;
+  firstChangedWeek?: string | null;
+  saved: boolean;
+}
+
+export interface SeasonChangeResponse {
+  rows: SeasonChangeRow[];
 }
 
 export interface SeasonStartingPoint {
@@ -1746,4 +1783,47 @@ export interface SeasonProgress {
 export interface SeasonPlanResultResponse {
   plan: SeasonPlan;
   warnings: SeasonPlanWarning[];
+}
+
+/** "Apply also to": one athlete's season plan as the pattern for others, each computed from their own numbers. */
+export interface SeasonApplyTarget {
+  athleteId: string;
+  /** What the coach typed for this athlete; empty = read from the athlete. */
+  startingWeeklyKm?: number | null;
+  peakWeeklyKm?: number | null;
+  /** The athlete already has a plan: replaced only when the coach said so. */
+  replaceExisting?: boolean;
+}
+
+export interface SeasonApplyRequest {
+  /** False: a preview, nothing is saved. */
+  save: boolean;
+  /** Empty on a preview: every other athlete of the club is answered. */
+  targets: SeasonApplyTarget[];
+}
+
+export type SeasonApplyBlocked = 'no_target_race' | 'no_weeks' | 'has_plan';
+
+export interface SeasonApplyRow {
+  athleteId: string;
+  blocked?: SeasonApplyBlocked | null;
+  existing: 'none' | 'draft' | 'approved';
+  /** Same race distance and a peak near the source's: ticked from the start. */
+  suggested: boolean;
+  sameDistance: boolean;
+  raceName?: string | null;
+  raceDate?: string | null;
+  raceDistanceKm?: number | null;
+  weeks?: number | null;
+  startingWeeklyKm?: number | null;
+  peakWeeklyKm?: number | null;
+  topWeekKm?: number | null;
+  topLongKm?: number | null;
+  vdot?: number | null;
+  warnings: SeasonPlanWarning[];
+  saved: boolean;
+}
+
+export interface SeasonApplyResponse {
+  rows: SeasonApplyRow[];
 }

@@ -92,6 +92,63 @@ test('an approved season shows where the athlete is and a week without numbers s
   });
 });
 
+test('an approved plan of earlier rules says so and offers the update; a current one, a draft, and a card with no update do not', async () => {
+  await withCard((card) => {
+    const old = { warnings: [{ code: 'rules_updated' }] } as Partial<SeasonPlanContextResponse>;
+    const offer = (value: SeasonPlanContextResponse, extra: Record<string, unknown> = { onRecompute: () => undefined }) =>
+      renderToStaticMarkup(createElement(card as never, { context: value, onOpen: () => undefined, onAddRace: () => undefined, ...extra } as never));
+    const html = offer(context({ plan: plan('approved'), ...old }));
+    assert.match(html, /data-testid="season-rules-updated"/);
+    assert.match(html, /data-testid="season-recompute"/);
+    // The update is its own control, outside the button that opens the season.
+    assert.ok(html.indexOf('season-recompute') > html.indexOf('</button>'));
+    assert.doesNotMatch(offer(context({ plan: plan('approved') })), /season-rules-updated/);
+    assert.doesNotMatch(offer(context({ plan: plan('draft'), ...old })), /season-rules-updated/);
+    assert.doesNotMatch(offer(context({ plan: plan('approved'), ...old }), {}), /season-rules-updated/);
+    assert.match(offer(context({ plan: plan('approved') }), { onRecompute: () => undefined, recompute: 'done' }), /data-testid="season-recomputed"/);
+  });
+});
+
+test('the card offers "apply also to" for a race plan, and a copy names where it came from', async () => {
+  await withCard((card) => {
+    const show = (value: SeasonPlanContextResponse, extra: Record<string, unknown>) =>
+      renderToStaticMarkup(createElement(card as never, { context: value, onOpen: () => undefined, onAddRace: () => undefined, ...extra } as never));
+    const offered = show(context({ plan: plan('approved') }), { onApply: () => undefined });
+    assert.match(offered, /data-testid="season-apply"/);
+    // Its own control, outside the button that opens the season.
+    assert.ok(offered.indexOf('season-apply') > offered.indexOf('</button>'));
+    assert.doesNotMatch(show(context({ plan: plan('approved') }), {}), /data-testid="season-apply"/);
+    // A ladder plan starts from each athlete's own level: it is not applied to others.
+    assert.doesNotMatch(show(context({ plan: { ...plan('approved'), goalKind: 'continuous_5k' } }), { onApply: () => undefined }), /data-testid="season-apply"/);
+
+    // Passing a change on is offered only when plans were made from this one.
+    const both = { onApply: () => undefined, onApplyChange: () => undefined };
+    assert.match(show(context({ plan: plan('approved'), copyCount: 2 }), both), /data-testid="season-apply-change"/);
+    assert.doesNotMatch(show(context({ plan: plan('approved'), copyCount: 0 }), both), /data-testid="season-apply-change"/);
+    assert.doesNotMatch(show(context({ plan: plan('approved') }), both), /data-testid="season-apply-change"/);
+
+    const copy = { ...plan('draft'), copiedFromAthleteId: 'x', copiedAt: '2026-11-14T10:00:00Z' };
+    const named = show(context({ plan: copy }), { originName: 'Noa' });
+    assert.match(named, /data-testid="season-origin"/);
+    assert.match(named, /Noa/);
+    assert.match(show(context({ plan: copy }), {}), /data-testid="season-origin"/);
+    assert.doesNotMatch(show(context({ plan: plan('draft') }), { originName: 'Noa' }), /season-origin/);
+  });
+});
+
+test('a training block with no race names itself, its length and its last day, never a race', async () => {
+  await withCard((card) => {
+    // raceDate is the Sunday after the last week: the block ends the day before.
+    const block = { ...plan('approved'), raceGoalId: '', raceName: '', raceDate: '2026-11-15', noRace: true };
+    const html = render(card, context({ plan: block, races: [], today: '2026-11-03' }));
+    assert.match(html, /data-testid="season-block-line"/);
+    assert.match(html, /Training block with no race · 2 weeks · until/);
+    assert.match(html, /14/);
+    assert.doesNotMatch(html, /Seville/);
+    assert.doesNotMatch(render(card, context({ plan: plan('approved') })), /season-block-line/);
+  });
+});
+
 test('the card shows the bars filled, what was done this week and a deviation', async () => {
   await withCard((card) => {
     const html = render(card, context({
