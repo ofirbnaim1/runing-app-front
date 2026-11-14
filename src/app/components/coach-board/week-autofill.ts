@@ -249,6 +249,11 @@ export function resolveEasyTarget(context: WeekAutofillAthleteContext): { target
 }
 
 /** Longest long run the athlete can do in 165 minutes at the easy pace, capped at 32 km. */
+/** What the week holds once its suggestions are approved: the planned and done runs, the race days and the suggestions. */
+export function approvedWeekKm(result: Pick<AutofillResult, 'plannedQualityKm' | 'plannedAutofillKm' | 'unplannedKm' | 'raceKm' | 'suggestedKm'>): number {
+  return Math.round(result.plannedQualityKm + result.plannedAutofillKm + result.unplannedKm + result.raceKm + result.suggestedKm);
+}
+
 /** The most one easy day holds: the higher of 60% of the week's long run and 20% of the week. */
 export function easyDayCapKm(targetKm: number, longKm: number | null | undefined): number {
   return Math.max(MIN_RUN_KM, Math.round(EASY_RUN_CAP_SHARE * targetKm), Math.round(EASY_OF_LONG_SHARE * (longKm ?? 0)));

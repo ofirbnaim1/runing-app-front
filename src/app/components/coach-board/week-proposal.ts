@@ -103,6 +103,8 @@ export function firstWeekAutofill(input: AutofillInput): AutofillResult {
     ...input,
     athlete: { ...input.athlete, targetKm: target != null && target > NO_HISTORY_MAX_KM ? NO_HISTORY_MAX_KM : target },
     runCaps: noHistoryRunCaps(input.athlete.easyTarget.easySlowPaceSeconds),
+    // Five free days or fewer hold no long run, as in every proposed week.
+    noLong: input.noLong || !weekShape(freeDaysOf(input.athlete.blockedDates, input.weekStart)).long,
   });
 }
 const LADDER_UP_SCORE = 90;
@@ -305,7 +307,30 @@ type LadderInput = {
   cap?: CapBasis;
   /** The goal race's pace (5K, 10K, HM, M): in the specific phase, the ladder keeps to workouts at it when it has some. */
   racePace?: string;
+  /** The athlete's effort ratings: a session rated as a max effort is never followed by a step up. */
+  feedback?: WeekProposalHistory['recentFeedback'];
 };
+
+/** From this rating (of 10) a session was a max effort: the next one of its type goes one step lower than its score says. */
+export const MAX_EFFORT_RPE = 9;
+/** From this rating a run outside the quality days was hard: two of them in a week are worth a note. */
+export const HARD_RUN_RPE = 8;
+
+/** The highest effort rating given on a day, 0 when the athlete rated nothing. */
+function effortOn(feedback: WeekProposalHistory['recentFeedback'] | undefined, date: string | undefined): number {
+  if (!date) return 0;
+  return (feedback ?? []).filter((item) => sameDate(item.date) === sameDate(date)).reduce((max, item) => Math.max(max, item.rpe), 0);
+}
+
+/** Runs of the 7 days before the week, outside the quality days, that the athlete rated hard. */
+export function hardRatedRuns(history: WeekProposalHistory | undefined, weekStart: string): number {
+  const quality = new Set((history?.recentQuality ?? []).map((item) => sameDate(item.date)));
+  const from = addDays(weekStart, -7);
+  return (history?.recentFeedback ?? []).filter((item) => {
+    const date = sameDate(item.date);
+    return date >= from && date < weekStart && item.rpe >= HARD_RUN_RPE && !quality.has(date);
+  }).length;
+}
 
 // ח3: levels, worked out from the numbers, never tagged by hand.
 export type ProposalLevel = 'beginner' | 'intermediate' | 'advanced';
@@ -449,9 +474,17 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
     : t('First time in 6 weeks: a low step');
   if (last && at >= 0) {
     const score = last.executed ? last.score ?? LADDER_SAME_SCORE : 0;
-    const step = score >= LADDER_UP_SCORE ? 1 : score >= LADDER_SAME_SCORE ? 0 : -1;
+    const byScore = score >= LADDER_UP_SCORE ? 1 : score >= LADDER_SAME_SCORE ? 0 : -1;
+    // The athlete's own rating counts: a session that took a max effort is not followed by a step up.
+    const effort = last.executed ? effortOn(input.feedback, last.date) : 0;
+    const maxEffort = effort >= MAX_EFFORT_RPE;
+    const step = maxEffort ? Math.max(-1, byScore - 1) : byScore;
     index = at + step;
-    why = !last.executed
+    why = maxEffort
+      ? (step === 0
+        ? t('Same step: {score}% last time, rated {rpe} of 10', { score: Math.round(score), rpe: effort })
+        : t('A step down: rated {rpe} of 10 last time', { rpe: effort }))
+      : !last.executed
       ? t('A step down: the last one was not run')
       : step > 0
         ? t('A step up: {score}% last time', { score: Math.round(score) })
@@ -837,6 +870,8 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   const pain = painEffect(history);
   if (pain?.counts) review.push(painText(pain.report));
   else if (pain) notes.push(t('Mild {pain}, pain-free runs since: no change', { pain: painText(pain.report) }));
+  const hardRuns = hardRatedRuns(history, weekStart);
+  if (hardRuns >= 2) notes.push(t('{count} runs outside the quality days were rated {rpe} of 10 or more last week', { count: hardRuns, rpe: HARD_RUN_RPE }));
   const noRuns = !history || (average(history.recentWeeksKm) == null && history.lastLongKm == null);
   if (noRuns) review.push(t('No runs in the last 3 weeks'));
   // Nothing to grow from: a careful first week, never the coach's full target split over two days.
@@ -902,9 +937,8 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   }
   const raceDates = Array.from(raceDatesOf(athlete));
   // A season week is as light as the plan made it: the taper and the lighter weeks are already in its numbers.
-  const lighter = season ? (volume.deload || mode === 'light' || review.length > 0) : (volume.deload || phase === 'taper' || mode === 'light' || review.length > 0);
-  // A reduction week steps down ONE thing: its volume is already cut, so it keeps both quality sessions.
-  const reductionOnly = volume.deload && phase !== 'taper' && mode !== 'light' && review.length === 0;
+  // A reduction week is not a lighter one: its volume is cut and nothing else (the sessions and the long run keep their size).
+  const lighter = season ? (season.recovering || mode === 'light' || review.length > 0) : (phase === 'taper' || mode === 'light' || review.length > 0);
   // The real reason the week is lighter, never just "a lighter week".
   const lighterCause = pain?.counts ? painText(pain.report)
     : noRuns ? t('no runs in the last 3 weeks')
@@ -918,11 +952,12 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   if (sideRace && !season && mode !== 'no_quality') notes.push(t('A C race this week: it takes one quality session\'s place'));
   // A run/walk athlete gets one run/walk session a week instead of quality.
   const runwalk = isRunwalkAthlete(history);
-  const wanted = mode === 'no_quality' ? 0 : Math.max(0, Math.min(runwalk ? 1 : shape.quality, runwalk ? (phase === 'race' ? 0 : 1) : season ? (phase === 'race' ? 0 : sessions.length) : qualityCountFor(phase, volume.averageKm, maintenanceQuality(history?.lastRaceDate, input.weekStart, lighter && !reductionOnly))) - coachQuality.length - (sideRace && !runwalk && !season ? 1 : 0));
+  const wanted = mode === 'no_quality' ? 0 : Math.max(0, Math.min(runwalk ? 1 : shape.quality, runwalk ? (phase === 'race' ? 0 : 1) : season ? (phase === 'race' ? 0 : sessions.length) : qualityCountFor(phase, volume.averageKm, maintenanceQuality(history?.lastRaceDate, input.weekStart, lighter))) - coachQuality.length - (sideRace && !runwalk && !season ? 1 : 0));
   // The caps measure work time against the athlete's week, with their own factor learned from the coach's sessions.
   const minutes = weeklyMinutes(volume.averageKm, athlete.easyTarget.easySlowPaceSeconds);
   const cap: CapBasis = { weeklyMinutes: minutes, factor: learnedCapFactor(history?.recentQuality ?? [], input.templates, minutes).factor };
   const picks: AutofillSuggestion[] = [];
+  const awayDates = new Set((athlete.blockedDates ?? []).filter((item) => item.reason === 'unavailable').map((item) => sameDate(item.date)));
   // The season plan's sessions that were really placed this week (all of them until the placing says otherwise).
   let placedSeason: SeasonSession[] = [...sessions];
   const lockedQuality = mode === 'no_quality' ? undefined : input.locks?.quality;
@@ -931,7 +966,9 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     const byId = new Map(input.templates.map((template) => [template.templateId, template]));
     for (const item of lockedQuality) {
       const template = byId.get(item.templateId);
-      if (template && days.has(item.date)) picks.push(toPick(item.date, template, item.locked ? t('Your choice') : item.why, item.locked, item.custom));
+      if (!template || !days.has(item.date)) continue;
+      if (awayDates.has(item.date)) { notes.push(t('{name} was left out: its day is now marked not available', { name: template.code || template.name })); continue; }
+      picks.push(toPick(item.date, template, item.locked ? t('Your choice') : item.why, item.locked, item.custom));
     }
   } else if (season && !runwalk && wanted > 0) {
     // The plan's sessions on the plan's days when they are free and clear; otherwise the next clear day.
@@ -970,7 +1007,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     for (const date of dates) {
       const pick = runwalk ? runwalkPick({ templates: input.templates, recent, lighter }) : types
         .filter((type) => !used.has(type))
-        .map((type) => ladderPick({ templates: input.templates, workoutType: type, recent, lighter, lighterCause, level: athleteLevel(volume.averageKm), cap, racePace }))
+        .map((type) => ladderPick({ templates: input.templates, workoutType: type, recent, lighter, lighterCause, level: athleteLevel(volume.averageKm), cap, racePace, feedback: history?.recentFeedback }))
         .find((item) => item != null);
       if (!pick) break;
       used.add(normalizeWorkoutType(pick.template.workoutType));
