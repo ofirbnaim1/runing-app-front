@@ -73,7 +73,7 @@ const PRIORITY_HINTS: Record<RacePriority, () => string> = {
   C: () => t('Training race'),
 };
 
-type RowKey = 'date' | 'endDate' | 'distance' | 'goalTime' | 'priority' | 'notes';
+type RowKey = 'date' | 'endDate' | 'distance' | 'goalTime' | 'climb' | 'priority' | 'notes';
 
 const isPreset = (value: string) => (DISTANCE_PRESETS as readonly string[]).includes(value.trim());
 
@@ -334,6 +334,28 @@ export function CalendarEventDialog({
                 value={form.goalTime}
                 onChange={(goalTime) => patch({ goalTime })}
               />
+            </GroupedRow>
+            <GroupedRow
+              label={t('Course climb')}
+              value={form.courseAscentM.trim() ? <bdi dir="ltr">{t('{meters} m', { meters: form.courseAscentM.trim() })}</bdi> : ''}
+              placeholder={t('Optional')}
+              open={openRow === 'climb'}
+              onToggle={() => toggle('climb')}
+              data-testid="calendar-event-climb"
+            >
+              <label className="flex min-w-0 flex-col gap-1.5">
+                <span className="g-label">{t('Total climb of the course (m)')}</span>
+                <input
+                  className="g-glist-input g-glist-input-wide"
+                  inputMode="numeric"
+                  dir="ltr"
+                  value={form.courseAscentM}
+                  onChange={(e) => patch({ courseAscentM: e.target.value.replace(/[^0-9]/g, '').slice(0, 5) })}
+                  placeholder="180"
+                  data-testid="calendar-event-climb-input"
+                />
+              </label>
+              <span className="g-small g-muted">{t('The time forecast is slowed by the climb. Leave empty for a flat course.')}</span>
             </GroupedRow>
             <GroupedRow
               label={t('Priority')}
