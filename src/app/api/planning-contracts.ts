@@ -600,10 +600,10 @@ export interface AssignmentAthleteAdjustment {
 /** POST /api/coach/plan-ready: "the plan for the week is ready" to the chosen athletes. */
 export interface SendPlanReadyRequest {
   weekStart: string;
-  /** The coach's own line, added to every composed text (optional). */
+  /** The message for everyone: every chosen athlete gets it, in the push and on the Home card. */
   note: string;
-  /** The text per athlete exactly as the coach saw it (composed on the server, or edited). */
-  messages: PlanReadyAthleteMessage[];
+  /** A personal line per athlete, added under the message for everyone (never instead of it). */
+  personalNotes: PlanReadyAthleteMessage[];
   athleteIds: string[];
   push: boolean;
   homeCard: boolean;
@@ -651,7 +651,10 @@ export interface AthletePlanReadyResponse {
 /** The athlete's own text, frozen at the send; coachName is empty on broadcasts from before 2026-11-01. */
 export interface PlanReadyCard {
   weekStart: string;
+  /** The message for everyone (on cards sent before 2026-11-14: the athlete's whole text). */
   message: string;
+  /** The coach's personal line to this athlete, shown under the message; empty when none. */
+  personalNote?: string;
   coachName?: string;
   sentAt: string;
   /** The weekly km target of the card's own week (the one the coach sees on the board); null when none. */
