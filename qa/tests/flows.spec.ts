@@ -437,18 +437,23 @@ test.describe('plan is ready', () => {
     await expect(text).toHaveValue('');
     await expect(composer.getByTestId('plan-ready-send')).toBeDisabled();
 
-    // The message for everyone is Noa's text, as written.
+    // The message for everyone reaches Noa as written; her personal box stays empty.
     const everyone = `האימונים כבר בשעון ${Date.now()}. שבוע מוצלח! 💪`;
     await composer.getByTestId('plan-ready-note').fill(everyone);
-    await expect(text).toHaveValue(everyone);
+    await expect(text).toHaveValue('');
     const preview = composer.getByTestId('plan-ready-home-preview');
     await expect(preview).toContainText(everyone);
 
-    // Her text rewritten by the coach stays hers.
-    const own = `טקסט משלי לנועה ${Date.now()}. שבוע מוצלח! 💪`;
+    // 2026-11-14 owner: a personal line is ADDED under the message for everyone, never instead of it.
+    const own = `טקסט משלי לנועה ${Date.now()}.`;
     await text.fill(own);
-    await expect(noaLine).toContainText('נערך');
-    await expect(preview).toContainText(own);
+    await expect(noaLine).toContainText('אישי');
+    await expect(preview).toContainText(everyone);
+    await expect(preview.getByTestId('plan-ready-personal-note')).toContainText(own);
+    // The notification is the message for everyone only.
+    const pushPreview = composer.getByTestId('plan-ready-push-preview');
+    await expect(pushPreview).toContainText(everyone);
+    await expect(pushPreview).not.toContainText(own);
 
     // Only Noa, card only.
     for (const line of await composer.getByTestId('plan-ready-roster-line').all()) {
@@ -470,7 +475,8 @@ test.describe('plan is ready', () => {
       await home.goto('/dashboard');
       const card = home.getByTestId('plan-ready-home-card');
       await expect(card).toBeVisible();
-      await expect(card.getByTestId('plan-ready-home-message')).toHaveText(own);
+      await expect(card.getByTestId('plan-ready-home-message')).toHaveText(everyone);
+      await expect(card.getByTestId('plan-ready-personal-note')).toContainText(own);
       await expect(card).toContainText(/התכנית לשבוע ⁦?\d+–\d+⁩? ב\S+ מוכנה|התכנית לשבוע .+ – .+ מוכנה/);
       await expect(card).not.toContainText('מהמאמן/ת');
     } finally {

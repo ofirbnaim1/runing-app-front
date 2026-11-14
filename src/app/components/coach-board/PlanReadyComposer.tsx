@@ -8,10 +8,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { cn } from '../ui/utils';
 import { describeBoardDay, formatWeekRange } from '../planning/assignment-board';
 import { planReadyHeading, planReadyTitle } from '../home/plan-ready-card.ts';
+import { PlanReadyPersonalNote } from '../home/PlanReadyHomeCard';
 
 // "The plan is ready": once the week is scheduled, one message per athlete — a push and/or a card on their
-// Home. The text is the coach's own: the message written for everyone, which the coach may rewrite for any one
-// athlete. Nothing is composed for them. The roster shows each athlete's week (runs, km, quality) to check before
+// Home. The text is the coach's own: the message written for everyone reaches every athlete, and the coach may add
+// a personal line for any one athlete under it on the Home card (never instead of it). The notification carries the
+// message for everyone only. Nothing is composed for them. The roster shows each athlete's week (runs, km, quality) to check before
 // sending. Athletes without workouts this week start unchecked; a second send in the same week asks first.
 
 export type PlanReadyComposerProps = {
@@ -49,7 +51,7 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: Pla
   const [lines, setLines] = useState<PlanReadyAthletePreview[]>([]);
   const [loading, setLoading] = useState(false);
   const [note, setNote] = useState('');
-  // The coach's own rewrite per athlete; it survives a change of the message for everyone.
+  // The coach's personal line per athlete, added under the message for everyone.
   const [edits, setEdits] = useState<Map<string, string>>(new Map());
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState('');
@@ -100,10 +102,13 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: Pla
     if (next.has(athleteId)) next.delete(athleteId); else next.add(athleteId);
     return next;
   });
-  const textOf = (line: PlanReadyAthletePreview) => edits.get(line.athleteId) ?? note;
+  const personalOf = (line: PlanReadyAthletePreview) => (edits.get(line.athleteId) ?? '').trim();
   const chosen = lines.filter((line) => checked.has(line.athleteId));
   const current = useMemo(() => lines.find((line) => line.athleteId === selected) ?? null, [lines, selected]);
-  const canSend = chosen.length > 0 && (push || homeCard) && !sending && !loading && chosen.every((line) => textOf(line).trim().length > 0);
+  const canSend = chosen.length > 0 && (push || homeCard) && !sending && !loading
+    // The notification carries only the message for everyone; the card may carry a personal line alone.
+    && (push ? note.trim().length > 0 : chosen.every((line) => note.trim().length > 0 || personalOf(line).length > 0));
+  const currentPersonal = current ? personalOf(current) : '';
 
   const send = async () => {
     if (!canSend) return;
@@ -118,8 +123,10 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: Pla
         weekStart,
         note: note.trim(),
         athleteIds: chosen.map((line) => line.athleteId),
-        // Exactly what the coach saw for each athlete: the message for everyone or their own edit.
-        messages: chosen.map((line) => ({ athleteId: line.athleteId, message: textOf(line).trim() })),
+        // Only the personal lines: the server adds each under the message for everyone.
+        personalNotes: chosen
+          .filter((line) => personalOf(line).length > 0)
+          .map((line) => ({ athleteId: line.athleteId, message: personalOf(line) })),
         push,
         homeCard,
       });
@@ -182,7 +189,7 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: Pla
                         {tn(line.runs, '{count} run', '{count} runs')} · {ltr(String(Math.round(line.km)))} {t('km')}
                         {line.qualityCount > 0 ? ` · ${tn(line.qualityCount, '{count} quality workout', '{count} quality workouts')}` : ''}
                       </span>
-                      {edits.has(line.athleteId) ? <span className="g-pr-edited"><Pencil size={11} />{t('Edited')}</span> : null}
+                      {personalOf(line) ? <span className="g-pr-edited"><Pencil size={11} />{t('Personal')}</span> : null}
                     </button>
                     <span className={cn('g-pr-status', `is-${lineStatus}`)} title={line.onWatch ? t('On the watch') : undefined}>
                       {lineStatus === 'ready' ? <CheckCircle2 size={13} /> : <AlertTriangle size={13} />}
@@ -207,37 +214,30 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: Pla
             </div>
             {current ? (
               <>
-                <label className="g-pr-label" htmlFor="plan-ready-text">{t('The text, as {name} will read it', { name: current.name })}</label>
+                <label className="g-pr-label" htmlFor="plan-ready-text">{t('A personal line for {name}', { name: current.name })}</label>
                 <textarea
                   id="plan-ready-text"
                   className="g-pr-message"
-                  rows={5}
-                  value={textOf(current)}
+                  rows={4}
+                  value={edits.get(current.athleteId) ?? ''}
                   maxLength={500}
+                  placeholder={t('Optional. Added under the message for everyone, only {name} sees it.', { name: current.name })}
                   onChange={(event) => setEdits((all) => new Map(all).set(current.athleteId, event.target.value))}
                   data-testid="plan-ready-text"
                 />
-                {edits.has(current.athleteId) ? (
-                  <button
-                    type="button"
-                    className="g-link g-small self-start"
-                    onClick={() => setEdits((all) => { const next = new Map(all); next.delete(current.athleteId); return next; })}
-                  >
-                    {t('Back to the message for everyone')}
-                  </button>
-                ) : null}
                 {push ? (
-                  <div className="g-pr-push">
+                  <div className="g-pr-push" data-testid="plan-ready-push-preview">
                     <small className="g-muted">{t('Notification')}</small>
                     <b>{t('The weekly plan is ready')}</b>
-                    <span className="whitespace-pre-line">{textOf(current).trim() || '—'}</span>
+                    <span className="whitespace-pre-line">{note.trim() || '—'}</span>
                   </div>
                 ) : null}
                 {homeCard ? (
                   <div className="g-pr-home" data-testid="plan-ready-home-preview">
                     <small className="g-muted">{planReadyHeading(coachName)}</small>
                     <b>{planReadyTitle(weekStart)}</b>
-                    <span className="whitespace-pre-line">{textOf(current).trim() || '—'}</span>
+                    {note.trim() || !currentPersonal ? <span className="whitespace-pre-line">{note.trim() || '—'}</span> : null}
+                    {currentPersonal ? <PlanReadyPersonalNote text={currentPersonal} /> : null}
                     <span className="g-pr-link">{t('To the week plan')} ›</span>
                   </div>
                 ) : null}

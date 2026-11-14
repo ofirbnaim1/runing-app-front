@@ -23,8 +23,19 @@ function dismissWeek(weekStart: string) {
   } catch { /* The card simply comes back next time. */ }
 }
 
+/** The coach's personal line to one athlete, set apart under the message for everyone (Home card and the
+ * coach's preview of it). */
+export function PlanReadyPersonalNote({ text }: { text: string }) {
+  return (
+    <div className="g-pr-personal" data-testid="plan-ready-personal-note">
+      <small>{t('Personal')}</small>
+      <span className="whitespace-pre-line break-words">{text}</span>
+    </div>
+  );
+}
+
 /** "The plan for the week is ready" from the coach: on Home for the week it was sent for, until the athlete closes
- * it. The text is the athlete's own, composed on the server from their week when the coach sent it. */
+ * it. The text is the coach's message for everyone, with the athlete's personal line under it when there is one. */
 export function PlanReadyHomeCard({ weekStart, onOpenWeek }: { weekStart: string; onOpenWeek: () => void }) {
   const [card, setCard] = useState<PlanReadyCard | null>(null);
 
@@ -60,7 +71,8 @@ export function PlanReadyHomeCard({ weekStart, onOpenWeek }: { weekStart: string
               {t('Weekly volume target: {km} km', { km: Math.round(card.targetKm) })}
             </span>
           ) : null}
-          <span className="t-small whitespace-pre-line break-words" data-testid="plan-ready-home-message">{card.message}</span>
+          {card.message ? <span className="t-small whitespace-pre-line break-words" data-testid="plan-ready-home-message">{card.message}</span> : null}
+          {card.personalNote ? <PlanReadyPersonalNote text={card.personalNote} /> : null}
           <button type="button" onClick={onOpenWeek} className="mt-1 inline-flex w-fit items-center gap-1 bg-transparent p-0 text-start text-[var(--g-accent)] t-small font-semibold">
             {t('To the week plan')}<ChevronLeft aria-hidden="true" className="h-4 w-4 ltr:rotate-180" />
           </button>
