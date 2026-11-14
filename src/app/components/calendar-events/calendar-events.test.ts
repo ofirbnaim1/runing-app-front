@@ -128,12 +128,17 @@ test('the request: race details only for races, audience only for the coach', ()
   const race = createEventForm('2026-10-20', { type: 'race', title: ' Half ', racePriority: 'A', distanceKm: '21.1', goalTime: ' 1:45:00 ', audience: 'athlete', athleteId: 'a1', endDate: '2026-10-25' });
   assert.deepEqual(buildEventInput(race, true), {
     type: 'race', title: 'Half', date: '2026-10-20', endDate: null, notes: '',
-    racePriority: 'A', distanceKm: 21.1, goalTime: '1:45:00', athleteId: 'a1', groupId: null,
+    racePriority: 'A', distanceKm: 21.1, goalTime: '1:45:00', courseAscentM: null, athleteId: 'a1', groupId: null,
   });
   assert.deepEqual(buildEventInput(race, false), {
     type: 'race', title: 'Half', date: '2026-10-20', endDate: null, notes: '',
-    racePriority: 'A', distanceKm: 21.1, goalTime: '1:45:00',
+    racePriority: 'A', distanceKm: 21.1, goalTime: '1:45:00', courseAscentM: null,
   });
+  // 2026-11-14: the course climb (metres) slows the race forecast; empty = a flat course.
+  assert.equal(buildEventInput({ ...race, courseAscentM: ' 180 ' }, false).courseAscentM, 180);
+  assert.equal(validateEventForm({ ...race, courseAscentM: '18o' }, true), 'Enter the course climb in metres, for example 180.');
+  assert.equal(validateEventForm({ ...race, courseAscentM: '20000' }, true), 'Enter the course climb in metres, for example 180.');
+  assert.equal(eventToForm(event({ type: 'race', distanceKm: 10, courseAscentM: 240 })).courseAscentM, '240');
   const trip = createEventForm('2026-10-20', { type: 'unavailable', endDate: '2026-10-24', audience: 'group', groupId: 'g1' });
   assert.deepEqual(buildEventInput(trip, true, 'confirmed'), {
     type: 'unavailable', title: '', date: '2026-10-20', endDate: '2026-10-24', notes: '', athleteId: null, groupId: 'g1', status: 'confirmed',

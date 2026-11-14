@@ -373,18 +373,19 @@ export function confidenceReason(confidence: RaceForecast['confidence'], firstNa
 /** "איך מחושב החיזוי" + "איך נמדד הדיוק": the copy of the i button. */
 export function RaceForecastExplainer() {
   const how = [
-    [t('The data.'), t('Runs of the last 12 weeks from Garmin, with laps and heart rate, the max heart rate from the profile and the personal records.')],
-    [t('One fitness measure (VDOT).'), t("Jack Daniels' measure. A VDOT is computed from each run, and the race time comes from the blended VDOT.")],
-    [t('Three sources.'), t('Records and efforts at race intensity (30%), key sessions: fast blocks of 8m and more, by pace and heart rate (50%), and all steady runs at moderate heart rate (20%). A source with little data gets less weight. When the sources disagree, the forecast leans to the careful side.')],
-    [t('Readiness for the distance.'), t('The average km of 8 weeks and the longest run of 10 weeks, against what the distance needs. Partial readiness adds up to 8% to the time, and each missed week adds 0.5%.')],
-    [t('Range and confidence.'), t('The range follows the gap between the sources and the amount of data. Confidence grows as races where the forecast hit add up.')],
+    [t('The data.'), t('Runs from Garmin with laps, heart rate and climb, the planned sessions, the race results from the calendar, and the heart rates and personal records in the profile.')],
+    [t('Three sources.'), t('Races and records: race results of the last 12 months, personal records, and all-out runs (35%). Key sessions: the main parts of the planned sessions of the last 6 weeks, the pace run against the pace planned (50%). Steady runs: runs of 20 minutes and more of the last 6 weeks, by pace and heart rate (15%, and less when the other two are full). A source with little data weighs less.')],
+    [t('Hills.'), t('Every run is first put on a flat course: a metre climbed counts as 4 metres of running, a metre descended returns 2. A race course with a climb slows the forecast the same way.')],
+    [t('Heart rate.'), t("Heart rate is read per athlete. In a race the true effort is known, so each race result corrects how the athlete's heart rate is read. Without a race of their own, the club's races are used.")],
+    [t('Readiness for the distance.'), t('The average km of 8 weeks and the longest run of 10 weeks, against what the distance needs. A shortfall adds up to 8% to the time, less when the evidence is from the same distance. A missed week adds up to 0.8%, more when it is near the race.')],
+    [t('Range and confidence.'), t("The range is at least 2.5% each way. It widens when the sources disagree, when data is thin, and to the size of the gaps in the club's earlier races.")],
   ];
   const accuracy = [
-    t('The forecast is locked the day before the race and does not change after it.'),
+    t('The forecast is locked on the race day and does not change after it.'),
     t('Gap is the difference between the forecast and the result, in percent of the result.'),
     t('Within the range: the result landed between the conservative and the ambitious time.'),
     t("Each race result of the last 12 months calibrates the athlete's next forecasts: the gap counts up to 4%, a newer race weighs more, and the share grows from half (one race) to three quarters (three races and more)."),
-    t('Not taken into account: weather, course and tapering before the race.'),
+    t('Not taken into account: weather and tapering before the race.'),
   ];
   return (
     <div className="flex min-w-0 flex-col gap-4">

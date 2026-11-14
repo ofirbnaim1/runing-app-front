@@ -12,6 +12,7 @@ import {
   defaultLadderRung,
   equivalentSeconds,
   forecastImpacts,
+  forecastBasis,
   forecastLadder,
   formatPercent,
   shortDate,
@@ -122,6 +123,22 @@ test('the ladder runs from the sources to the forecast and its steps add up', ()
 
   const shifted = forecastLadder({ ...base, ladder: { ...base.ladder!, shiftSeconds: 12, floorApplied: true, floorSeconds: -12 } })!;
   assert.deepEqual(shifted.slice(2, 5).map((rung) => rung.key), ['blend', 'shift', 'floor']);
+
+  // Model 4: a race course with a climb adds its own rung, and the steps still add up.
+  const hilly = forecastLadder({ ...base, forecastSeconds: 2570, courseAscentM: 180, flatSeconds: 2490, ladder: { ...base.ladder!, courseSeconds: 50 } })!;
+  assert.deepEqual(hilly.map((rung) => rung.key), ['key', 'all', 'blend', 'readiness', 'gaps', 'course', 'calibration', 'forecast']);
+  assert.equal(hilly.find((rung) => rung.key === 'blend')!.seconds + hilly.filter((rung) => rung.kind === 'step').reduce((sum, rung) => sum + rung.seconds, 0), 2570);
+});
+
+test('the summary line names what the forecast rests on, source by source', () => {
+  const base = forecast();
+  const signals = [
+    { key: 'pr', vdot: 50, timeSeconds: 2480, weight: 0.35, coverage: 1, count: 2 },
+    { key: 'key', vdot: 50, timeSeconds: 2480, weight: 0.5, coverage: 1, count: 7 },
+    { key: 'all', vdot: 48, timeSeconds: 2570, weight: 0.15, coverage: 1, count: 1 },
+  ] as RaceForecast['signals'];
+  assert.equal(forecastBasis({ ...base, signals, mainParts: [] }), '2 races and records · 7 key sessions counted · 1 steady run');
+  assert.equal(forecastBasis({ ...base, signals: signals.slice(1), mainParts: null }), '7 fast blocks · 1 steady run');
 });
 
 test('equivalentSeconds follows the Daniels table', () => {

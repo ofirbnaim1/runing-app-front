@@ -6,7 +6,7 @@ import { t } from '../../../i18n/i18n.ts';
 import { BottomSheet, GlassLoadingState } from '../../glass';
 import { useIsDesktopDialog } from '../../ui/bottom-sheet';
 import { formatDuration } from '../../coach-board/race-plan.ts';
-import { FORECAST_DISTANCES, parseForecastKm, raceDistanceLabel, racePace, readinessPercent, type LadderRungKey } from '../../../utils/raceForecast.ts';
+import { FORECAST_DISTANCES, parseForecastKm, raceDistanceLabel, racePace, forecastBasis, type LadderRungKey } from '../../../utils/raceForecast.ts';
 import { approveRaceGoal } from '../../../api/race-forecasts';
 import { CalibrationLine, ConfidenceBadge, ForecastBreakdown, GoalAdjuster, RangeTiles, rangeTileSeconds, type RangeTileKey, ReadinessLine, VdotChart } from './RaceForecastParts';
 
@@ -191,17 +191,7 @@ export function AthleteForecastSheet({ clubId, athlete, onOpenChange, onSetRace,
                 <span className="g-small g-muted">{t('Pace {pace} per km', { pace: racePace(rangeTileSeconds(forecast, tile), state.result.distanceKm) })}</span>
               </div>
               <span className="g-small g-muted">
-                {forecast.mainParts
-                  ? t('Based on 12 weeks · {runs} steady runs · {sessions} sessions with main parts · readiness {percent}%', {
-                    runs: String(forecast.steadyRuns),
-                    sessions: String(forecast.mainParts.length),
-                    percent: String(readinessPercent(forecast)),
-                  })
-                  : t('Based on 12 weeks · {runs} steady runs · {blocks} key blocks · readiness {percent}%', {
-                    runs: String(forecast.steadyRuns),
-                    blocks: String(forecast.blocks.length),
-                    percent: String(readinessPercent(forecast)),
-                  })}
+                {forecastBasis(forecast)}
               </span>
             </div>
 

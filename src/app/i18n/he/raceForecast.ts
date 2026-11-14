@@ -224,4 +224,92 @@ export const raceForecastHe: Dictionary = {
   Equivalent: 'שווה ערך',
   Full: 'מלא',
   'No effect': 'ללא השפעה',
+  // Model 4 (2026-11-14): race results as evidence, heart rate per athlete, flat-course equivalent, honest range
+  'Races and records': 'מירוצים ושיאים',
+  'Steady runs': 'ריצות רגילות',
+  '{count} races and records': { one: 'מירוץ או שיא אחד', other: '{count} מירוצים ושיאים' },
+  '{count} key sessions counted': { one: 'אימון מפתח אחד', other: '{count} אימוני מפתח' },
+  '{count} fast blocks': { one: 'קטע מהיר אחד', other: '{count} קטעים מהירים' },
+  '{count} steady runs': { one: 'ריצה רגילה אחת', other: '{count} ריצות רגילות' },
+  '{count} fast blocks of 8 minutes and more': { one: 'קטע מהיר אחד של 8 דקות ומעלה', other: '{count} קטעים מהירים של 8 דקות ומעלה' },
+  'Recent race': 'מירוץ אחרון',
+  'Not slower than a recent race': 'לא איטי ממירוץ אחרון',
+  'The race course': 'מסלול המירוץ',
+  '{meters} m of climb': "{meters} מ' עלייה",
+  'on the flat': 'במישור',
+  'On a flat course': 'במסלול מישורי',
+  'By the weight of each source': 'לפי המשקל של כל מקור',
+  'By this source alone': 'לפי המקור הזה לבד',
+  'Worth at {distance}': 'שווה ל{distance}',
+  'Personal record': 'שיא אישי',
+  'Race result': 'מירוץ',
+  'All-out run': 'ריצה במאמץ מלא',
+  'Race results of the last 12 months, personal records, and all-out runs (heart rate 92% and up) of the last 6 months. A newer effort, closer to the distance, weighs more.':
+    'תוצאות מירוצים מ-12 החודשים האחרונים, שיאים אישיים, וריצות במאמץ מלא (דופק 92% ומעלה) מ-6 החודשים האחרונים. ראיה חדשה יותר וקרובה יותר למרחק שוקלת יותר.',
+  'The main parts of the key sessions of the last 6 weeks: the pace run against the pace planned. Every session weighs the same.':
+    'החלקים המרכזיים באימוני המפתח מ-6 השבועות האחרונים: הקצב בפועל מול הקצב המתוכנן. כל אימון שוקל אותו דבר.',
+  'No planned key session could be read, so fast blocks of 8 minutes and more from the last 6 weeks stand in, by pace and heart rate.':
+    'לא נמצא אימון מפתח מתוכנן שאפשר לקרוא, ולכן במקומו נספרים קטעים מהירים של 8 דקות ומעלה מ-6 השבועות האחרונים, לפי קצב ודופק.',
+  'Runs of 20 minutes and more at 72–90% of the max heart rate, from the last 6 weeks. Pace and heart rate are turned into fitness, and the middle value counts.':
+    'ריצות של 20 דקות ומעלה ב-72–90% מהדופק המרבי, מ-6 השבועות האחרונים. הקצב והדופק מתורגמים לכושר, והערך האמצעי הוא שנספר.',
+  'The weighted average of the three sources. A source with little data weighs less, and the steady runs weigh less the more races and key sessions there are.':
+    'הממוצע המשוקלל של שלושת המקורות. מקור עם מעט נתונים שוקל פחות, והריצות הרגילות שוקלות פחות ככל שיש יותר מירוצים ואימוני מפתח.',
+  'The sources are far from each other, so the forecast leans to the careful side: {amount} added.':
+    'המקורות רחוקים זה מזה, ולכן החיזוי נוטה לצד הזהיר: נוספו {amount}.',
+  'A race or an all-out run of the last 6 weeks: the forecast is not slower than what it shows.':
+    'מירוץ או ריצה במאמץ מלא מ-6 השבועות האחרונים: החיזוי לא איטי ממה שהם מראים.',
+  'The average km of 8 weeks and the longest run of 10 weeks, against what the distance needs. A shortfall adds up to 8% to the time, and less when the evidence is from the same distance or a longer one.':
+    'ממוצע הק"מ ב-8 שבועות והריצה הארוכה ביותר ב-10 שבועות, מול מה שהמרחק דורש. חוסר מוסיף עד 8% לזמן, ופחות כשהראיות הן מאותו מרחק או ממרחק ארוך יותר.',
+  'A week under 40% of the 8-week average counts as missed (the 5 weeks before the last one). A missed week adds up to 0.8%: more when it is near the race and when it is emptier.':
+    'שבוע מתחת ל-40% מממוצע 8 השבועות נחשב שבוע חסר (5 השבועות שלפני האחרון). שבוע חסר מוסיף עד 0.8%: יותר כשהוא קרוב למירוץ וכשהוא ריק יותר.',
+  'The total climb of the race course. A metre climbed counts as 4 metres of flat running and a metre descended returns 2; the first 5 metres per km do not count.':
+    'העלייה המצטברת של מסלול המירוץ. כל מטר עלייה נספר כ-4 מטרים של ריצה במישור, וכל מטר ירידה מחזיר 2. 5 המטרים הראשונים לכל ק"מ לא נספרים.',
+  "The athlete's race results of the last 12 months against their forecasts, both on a flat course: the gap counts up to 4%, a newer race weighs more.":
+    'תוצאות המירוצים של הספורטאי/ת מ-12 החודשים האחרונים מול החיזוי שלהן, שתיהן במסלול מישורי: הפער נספר עד 4%, ומירוץ חדש יותר שוקל יותר.',
+  'The model time plus the personal calibration. The range follows the gaps of the {count} earlier races this model forecast in the club, and is never under 2.5%.':
+    'זמן המודל ועוד הכיול האישי. הטווח נקבע לפי הפערים ב-{count} המירוצים הקודמים שהמודל הזה חזה במועדון, ולא פחות מ-2.5%.',
+  'The model time plus the personal calibration. The range is at least 2.5% each way, and widens when the sources disagree or data is thin.':
+    'זמן המודל ועוד הכיול האישי. הטווח הוא 2.5% לפחות לכל כיוון, ומתרחב כשהמקורות רחוקים זה מזה או כשיש מעט נתונים.',
+  'the watch ran a different number of steps than the plan': 'מספר הצעדים בשעון שונה מהתכנית',
+  'run more than 10% slower than planned': 'בוצע ביותר מ-10% לאט מהמתוכנן',
+  'no heart rate': 'בלי דופק',
+  'heart rate above 90% of max': 'דופק מעל 90% מהמרבי',
+  'heart rate under 72% of max': 'דופק מתחת ל-72% מהמרבי',
+  'Not counted: {date} · {name} · {reason}': 'לא נספר: {date} · {name} · {reason}',
+  'Not counted: {list}': 'לא נספרו: {list}',
+  higher: 'גבוה',
+  lower: 'נמוך',
+  'Heart rate is read by {count} races of the athlete: the real effort is {percent} {words} than the heart rate shows.': {
+    one: 'הדופק נקרא לפי מירוץ אחד של הספורטאי/ת: המאמץ בפועל {words} ב-{percent} ממה שהדופק מראה.',
+    other: 'הדופק נקרא לפי {count} מירוצים של הספורטאי/ת: המאמץ בפועל {words} ב-{percent} ממה שהדופק מראה.',
+  },
+  "Heart rate is read by the club's races: the real effort is {percent} {words} than the heart rate shows.":
+    'הדופק נקרא לפי מירוצי המועדון: המאמץ בפועל {words} ב-{percent} ממה שהדופק מראה.',
+  'A max heart rate of {observed} was measured in the runs, above the profile ({profile}); the forecast uses {observed}.':
+    'בריצות נמדד דופק מרבי {observed}, גבוה מהפרופיל ({profile}); החיזוי מחושב לפי {observed}.',
+  'No resting heart rate in the profile, so the heart rate is read less exactly.':
+    'אין דופק מנוחה בפרופיל, ולכן קריאת הדופק פחות מדויקת.',
+  // The i button
+  'Runs from Garmin with laps, heart rate and climb, the planned sessions, the race results from the calendar, and the heart rates and personal records in the profile.':
+    'הריצות מ-Garmin עם הקפות, דופק ועלייה, האימונים המתוכננים, תוצאות המירוצים מהיומן, והדפקים והשיאים האישיים שבפרופיל.',
+  'Races and records: race results of the last 12 months, personal records, and all-out runs (35%). Key sessions: the main parts of the planned sessions of the last 6 weeks, the pace run against the pace planned (50%). Steady runs: runs of 20 minutes and more of the last 6 weeks, by pace and heart rate (15%, and less when the other two are full). A source with little data weighs less.':
+    'מירוצים ושיאים: תוצאות מירוצים מ-12 החודשים האחרונים, שיאים אישיים וריצות במאמץ מלא (35%). אימוני מפתח: החלקים המרכזיים של האימונים המתוכננים מ-6 השבועות האחרונים, הקצב בפועל מול המתוכנן (50%). ריצות רגילות: ריצות של 20 דקות ומעלה מ-6 השבועות האחרונים, לפי קצב ודופק (15%, ופחות כששני המקורות האחרים מלאים). מקור עם מעט נתונים שוקל פחות.',
+  'Hills.': 'עליות.',
+  'Every run is first put on a flat course: a metre climbed counts as 4 metres of running, a metre descended returns 2. A race course with a climb slows the forecast the same way.':
+    'כל ריצה מתורגמת קודם למסלול מישורי: כל מטר עלייה נספר כ-4 מטרים של ריצה, וכל מטר ירידה מחזיר 2. מסלול מירוץ עם עלייה מאט את החיזוי באותה דרך.',
+  'Heart rate.': 'דופק.',
+  "Heart rate is read per athlete. In a race the true effort is known, so each race result corrects how the athlete's heart rate is read. Without a race of their own, the club's races are used.":
+    'הדופק נקרא לכל ספורטאי/ת בנפרד. במירוץ המאמץ האמיתי ידוע, ולכן כל תוצאת מירוץ מתקנת את קריאת הדופק של הספורטאי/ת. בלי מירוץ משלהם, הקריאה נשענת על מירוצי המועדון.',
+  'The average km of 8 weeks and the longest run of 10 weeks, against what the distance needs. A shortfall adds up to 8% to the time, less when the evidence is from the same distance. A missed week adds up to 0.8%, more when it is near the race.':
+    'ממוצע הק"מ ב-8 שבועות והריצה הארוכה ביותר ב-10 שבועות, מול מה שהמרחק דורש. חוסר מוסיף עד 8% לזמן, ופחות כשהראיות הן מאותו מרחק. שבוע חסר מוסיף עד 0.8%, ויותר כשהוא קרוב למירוץ.',
+  "The range is at least 2.5% each way. It widens when the sources disagree, when data is thin, and to the size of the gaps in the club's earlier races.":
+    'הטווח הוא 2.5% לפחות לכל כיוון. הוא מתרחב כשהמקורות רחוקים זה מזה, כשיש מעט נתונים, ועד גודל הפערים במירוצים הקודמים במועדון.',
+  'The forecast is locked on the race day and does not change after it.': 'החיזוי ננעל ביום המירוץ, ולא משתנה אחריו.',
+  'Not taken into account: weather and tapering before the race.': 'לא נלקחים בחשבון: מזג אוויר והורדת עומס לפני המירוץ.',
+  // The race form: course climb
+  'Course climb': 'עלייה במסלול',
+  '{meters} m': "{meters} מ'",
+  'Total climb of the course (m)': 'עלייה מצטברת במסלול (מטרים)',
+  'The time forecast is slowed by the climb. Leave empty for a flat course.': 'חיזוי הזמן מואט לפי העלייה. במסלול מישורי משאירים ריק.',
+  'Enter the course climb in metres, for example 180.': 'מזינים את העלייה במסלול במטרים, לדוגמה 180.',
 };
