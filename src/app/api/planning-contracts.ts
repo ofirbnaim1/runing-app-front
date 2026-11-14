@@ -1421,6 +1421,8 @@ export interface WeekProposalHistory {
   painDates: string[];
   /** Runs of the last 10 days with the athlete's feedback, oldest first (missing on an older server). */
   recentFeedback?: Array<{ date: string; rpe: number; pain: boolean; painLevel?: number | null; painRegions: string[] }>;
+  /** Effort ratings of the 14 days before the week, oldest first (missing on an older server). */
+  recentEffort?: Array<{ date: string; rpe: number }>;
   nextRace: { date: string; title?: string | null; distanceKm?: number | null; priority?: string | null; weeksOut: number } | null;
   /** Latest confirmed race of the 14 days before the week start. */
   lastRaceDate?: string | null;

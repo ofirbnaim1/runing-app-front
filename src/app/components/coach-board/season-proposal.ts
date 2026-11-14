@@ -114,10 +114,26 @@ function codeAnchor(code: string): string | null {
  * The Library workout for a season session: of its type, at its pace when the Library has one, the one whose main
  * part is nearest the plan's km. The coach's own code for the week wins over all of it.
  */
-export function seasonPick(templates: readonly ProposalTemplate[], session: SeasonSession): { template: ProposalTemplate; why: string } | null {
+/** How far from the plan's km the athlete's own step may take a season session. */
+export const SEASON_STEP_BAND = 0.2;
+
+/** The athlete's last session of the type: the Library workout they got, and the step their run and rating give. */
+export type SeasonLast = { templateId: string; step: -1 | 0 | 1; why: string };
+
+export function seasonPick(templates: readonly ProposalTemplate[], session: SeasonSession, last?: SeasonLast | null, lowerCause?: string): { template: ProposalTemplate; why: string } | null {
+  const pick = seasonStep(templates, session, last);
+  if (!pick) return null;
+  if (!lowerCause || pick.pool.length === 0) return { template: pick.template, why: pick.why };
+  // One step down for a cause of the week (a tired athlete): the next smaller workout of the same kind and pace.
+  const smaller = pick.pool.filter((item) => item.mainVolume < pick.template.mainVolume);
+  if (smaller.length === 0) return { template: pick.template, why: pick.why };
+  return { template: smaller[smaller.length - 1], why: `${pick.why} · ${t('one step down: {cause}', { cause: lowerCause })}` };
+}
+
+function seasonStep(templates: readonly ProposalTemplate[], session: SeasonSession, last?: SeasonLast | null): { template: ProposalTemplate; why: string; pool: ProposalTemplate[] } | null {
   if (session.code) {
     const own = templates.find((template) => template.code === session.code || template.name === session.code);
-    if (own) return { template: own, why: t('Season plan: {kind}, your code for this week', { kind: session.label }) };
+    if (own) return { template: own, why: t('Season plan: {kind}, your code for this week', { kind: session.label }), pool: [] };
   }
   if (!session.library) return null;
   const ofType = templates.filter((template) => !template.sharpener && !template.longEasy && !template.longFinish
@@ -133,7 +149,19 @@ export function seasonPick(templates: readonly ProposalTemplate[], session: Seas
   const why = wanted == null
     ? t('Season plan: {kind}', { kind: session.label })
     : t('Season plan: {kind}, {km} km of work', { kind: session.label, km: session.km });
-  return { template, why };
+  // The athlete's own step: from the workout they last got of this type, one step by their run and their rating,
+  // kept near the plan's km so the plan still sets the size of the week's work.
+  const done = last ? templates.find((item) => item.templateId === last.templateId) : undefined;
+  if (!last || !done || normalizeWorkoutType(done.workoutType) !== session.library.type) return { template, why, pool: sorted };
+  const exact = sorted.findIndex((item) => item.templateId === last.templateId);
+  const at = exact >= 0 ? exact : sorted.reduce((best, item, index) => (Math.abs(item.mainVolume - done.mainVolume) < Math.abs(sorted[best].mainVolume - done.mainVolume) ? index : best), 0);
+  const stepped = sorted[Math.max(0, Math.min(sorted.length - 1, at + last.step))];
+  if (wanted == null) return { template: stepped, why: `${why} · ${last.why}`, pool: sorted };
+  const near = sorted.filter((item) => Math.abs(item.mainVolume - wanted) <= wanted * SEASON_STEP_BAND);
+  const band = near.length > 0 ? near : [template];
+  if (band.includes(stepped)) return { template: stepped, why: `${why} · ${last.why}`, pool: sorted };
+  const held = band.reduce((best, item) => (Math.abs(item.mainVolume - stepped.mainVolume) < Math.abs(best.mainVolume - stepped.mainVolume) ? item : best), band[0]);
+  return { template: held, why: `${why} · ${t("{step}, kept within {percent}% of the plan's size", { step: last.why, percent: Math.round(SEASON_STEP_BAND * 100) })}`, pool: sorted };
 }
 
 export type SeasonLongChoice = { template: ProposalTemplate; why: string } | null;

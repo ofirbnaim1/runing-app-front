@@ -323,13 +323,28 @@ function effortOn(feedback: WeekProposalHistory['recentFeedback'] | undefined, d
 }
 
 /** Runs of the 7 days before the week, outside the quality days, that the athlete rated hard. */
-export function hardRatedRuns(history: WeekProposalHistory | undefined, weekStart: string): number {
+export function hardRatedRuns(history: WeekProposalHistory | undefined, weekStart: string, weeksBack = 1): number {
   const quality = new Set((history?.recentQuality ?? []).map((item) => sameDate(item.date)));
-  const from = addDays(weekStart, -7);
-  return (history?.recentFeedback ?? []).filter((item) => {
+  const from = addDays(weekStart, -7 * weeksBack);
+  const to = addDays(weekStart, -7 * (weeksBack - 1));
+  // The two weeks of ratings when the server sends them; an older server sends the last 10 days only.
+  return (history?.recentEffort ?? history?.recentFeedback ?? []).filter((item) => {
     const date = sameDate(item.date);
-    return date >= from && date < weekStart && item.rpe >= HARD_RUN_RPE && !quality.has(date);
+    return date >= from && date < to && item.rpe >= HARD_RUN_RPE && !quality.has(date);
   }).length;
+}
+
+/** How many hard-rated easy runs make a week count. */
+export const HARD_RUNS_A_WEEK = 2;
+
+/**
+ * Two weeks in a row with hard-rated runs outside the quality days: the athlete is tired, or the easy pace is too
+ * fast. Coach's rule (2026-11-14): the next quality session goes one step down. One such week is a note only.
+ * Read only from the two weeks of ratings: a server that does not send them never triggers it.
+ */
+export function tiredTwoWeeks(history: WeekProposalHistory | undefined, weekStart: string): boolean {
+  if (!history?.recentEffort) return false;
+  return hardRatedRuns(history, weekStart, 1) >= HARD_RUNS_A_WEEK && hardRatedRuns(history, weekStart, 2) >= HARD_RUNS_A_WEEK;
 }
 
 // ח3: levels, worked out from the numbers, never tagged by hand.
@@ -449,6 +464,42 @@ function codeRacePace(code: string): string | null {
   return match ? match[1].toUpperCase() : null;
 }
 
+/**
+ * Where the next session of a type goes from the last one: a step up, the same step, or a step down, and why.
+ * The score decides; a max-effort rating holds the step (coach's rule, 2026-11-14: never a step up, never lower for it).
+ */
+export function stepFromLast(
+  last: WeekProposalHistory['recentQuality'][number],
+  feedback: WeekProposalHistory['recentFeedback'] | undefined,
+): { step: -1 | 0 | 1; why: string } {
+  const score = last.executed ? last.score ?? LADDER_SAME_SCORE : 0;
+  const byScore = score >= LADDER_UP_SCORE ? 1 : score >= LADDER_SAME_SCORE ? 0 : -1;
+  const effort = last.executed ? effortOn(feedback, last.date) : 0;
+  const held = effort >= MAX_EFFORT_RPE && byScore > 0;
+  const step = held ? 0 : byScore;
+  const why = held
+    ? t('Same step: {score}% last time, rated {rpe} of 10', { score: Math.round(score), rpe: effort })
+    : !last.executed
+      ? t('A step down: the last one was not run')
+      : step > 0
+        ? t('A step up: {score}% last time', { score: Math.round(score) })
+        : step === 0
+          ? t('Same step: {score}% last time', { score: Math.round(score) })
+          : t('A step down: {score}% last time', { score: Math.round(score) });
+  return { step, why };
+}
+
+/** The last session of a type the athlete got from the Library, as the season pick reads it. */
+export function lastOfType(
+  recent: WeekProposalHistory['recentQuality'],
+  workoutType: string,
+  feedback: WeekProposalHistory['recentFeedback'] | undefined,
+): { templateId: string; step: -1 | 0 | 1; why: string } | null {
+  const last = [...recent].reverse().find((item) => normalizeWorkoutType(item.workoutType) === workoutType);
+  if (!last?.sourceTemplateId) return null;
+  return { templateId: last.sourceTemplateId, ...stepFromLast(last, feedback) };
+}
+
 function ladderPick(input: LadderInput): { template: ProposalTemplate; why: string } | null {
   const all = ladderFor(input.templates, input.workoutType);
   // The goal race's pace first: its own ladder when the type has 2+ workouts at it.
@@ -473,23 +524,9 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
     ? t('First time in 6 weeks: the first {level} step', { level: levelLabel(input.level) })
     : t('First time in 6 weeks: a low step');
   if (last && at >= 0) {
-    const score = last.executed ? last.score ?? LADDER_SAME_SCORE : 0;
-    const byScore = score >= LADDER_UP_SCORE ? 1 : score >= LADDER_SAME_SCORE ? 0 : -1;
-    // The athlete's own rating counts: a session that took a max effort is not followed by a step up.
-    const effort = last.executed ? effortOn(input.feedback, last.date) : 0;
-    // Coach's rule (2026-11-14): the rating holds the step where it is. It never lowers it, and it stops a step up.
-    const held = effort >= MAX_EFFORT_RPE && byScore > 0;
-    const step = held ? 0 : byScore;
+    const { step, why: stepWhy } = stepFromLast(last, input.feedback);
     index = at + step;
-    why = held
-      ? t('Same step: {score}% last time, rated {rpe} of 10', { score: Math.round(score), rpe: effort })
-      : !last.executed
-      ? t('A step down: the last one was not run')
-      : step > 0
-        ? t('A step up: {score}% last time', { score: Math.round(score) })
-        : step === 0
-          ? t('Same step: {score}% last time', { score: Math.round(score) })
-          : t('A step down: {score}% last time', { score: Math.round(score) });
+    why = stepWhy;
     // A step up stays within one level above the athlete's.
     if (step > 0 && own >= 0 && index < ladder.length && rank(ladder[index]) > own + 1) {
       index = at;
@@ -870,7 +907,10 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   if (pain?.counts) review.push(painText(pain.report));
   else if (pain) notes.push(t('Mild {pain}, pain-free runs since: no change', { pain: painText(pain.report) }));
   const hardRuns = hardRatedRuns(history, weekStart);
-  if (hardRuns >= 2) notes.push(t('{count} runs outside the quality days were rated {rpe} of 10 or more last week', { count: hardRuns, rpe: HARD_RUN_RPE }));
+  const tired = tiredTwoWeeks(history, weekStart);
+  const tiredCause = t('easy runs rated {rpe} of 10 or more two weeks in a row', { rpe: HARD_RUN_RPE });
+  if (tired) notes.push(t('Runs outside the quality days were rated {rpe} of 10 or more two weeks in a row: the first quality session is one step down. Worth checking the easy pace.', { rpe: HARD_RUN_RPE }));
+  else if (hardRuns >= HARD_RUNS_A_WEEK) notes.push(t('{count} runs outside the quality days were rated {rpe} of 10 or more last week', { count: hardRuns, rpe: HARD_RUN_RPE }));
   const noRuns = !history || (average(history.recentWeeksKm) == null && history.lastLongKm == null);
   if (noRuns) review.push(t('No runs in the last 3 weeks'));
   // Nothing to grow from: a careful first week, never the coach's full target split over two days.
@@ -985,7 +1025,9 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
         clearDays: (race) => (smallRaces.has(race) ? SMALL_RACE_CLEAR_DAYS : RACE_CLEAR_DAYS),
       });
       if (!date) { notes.push(t('No clear day this week for {kind} from the season plan', { kind: session.label })); continue; }
-      const pick = seasonPick(input.templates, session);
+      // The plan sets the kind and its size; the athlete's last one of that type sets the step around it.
+      const last = session.library ? lastOfType(history?.recentQuality ?? [], session.library.type, history?.recentFeedback) : null;
+      const pick = seasonPick(input.templates, session, last, tired && placed.length === 0 ? tiredCause : undefined);
       if (!pick) { notes.push(t('Season plan: {kind} has no Library workout, pick one by hand', { kind: session.label })); continue; }
       placed.push(date);
       placedSeason.push(session);
@@ -1006,7 +1048,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     for (const date of dates) {
       const pick = runwalk ? runwalkPick({ templates: input.templates, recent, lighter }) : types
         .filter((type) => !used.has(type))
-        .map((type) => ladderPick({ templates: input.templates, workoutType: type, recent, lighter, lighterCause, level: athleteLevel(volume.averageKm), cap, racePace, feedback: history?.recentFeedback }))
+        .map((type) => ladderPick({ templates: input.templates, workoutType: type, recent, ...(tired && !lighter && used.size === 0 ? { lighter: true, lighterCause: tiredCause } : { lighter, lighterCause }), level: athleteLevel(volume.averageKm), cap, racePace, feedback: history?.recentFeedback }))
         .find((item) => item != null);
       if (!pick) break;
       used.add(normalizeWorkoutType(pick.template.workoutType));

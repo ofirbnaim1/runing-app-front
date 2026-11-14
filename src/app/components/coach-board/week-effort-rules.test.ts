@@ -6,7 +6,8 @@ import test from 'node:test';
 import type { WeekAutofillAthleteContext, WeekProposalHistory } from '../../api/planning-contracts.ts';
 import { setLang } from '../../i18n/i18n.ts';
 import { addDays, approvedWeekKm, type AthleteLocks } from './week-autofill.ts';
-import { computeWeekProposal, firstWeekAutofill, hardRatedRuns, pickOnLadder, proposalLongKm, type ProposalTemplate } from './week-proposal.ts';
+import { seasonPick, type SeasonLast, type SeasonSession } from './season-proposal.ts';
+import { computeWeekProposal, firstWeekAutofill, hardRatedRuns, pickOnLadder, tiredTwoWeeks, proposalLongKm, type ProposalTemplate } from './week-proposal.ts';
 
 setLang('he');
 
@@ -89,6 +90,79 @@ test('a session the coach chose is left out when its day became not available', 
   const quality = result.suggestions.filter((item) => item.kind === 'quality');
   assert.deepEqual(quality.map((item) => item.date), [day(3)]);
   assert.ok(result.proposal!.notes.some((note) => note.includes('INT-B') && note.includes('לא זמין')));
+});
+
+test('hard-rated easy runs two weeks in a row lower the first quality session; one week is a note only', () => {
+  const rated = (...days: number[]) => days.map((offset) => ({ date: day(offset), rpe: 8 }));
+  const last = [
+    { date: day(-6), code: 'INT-B', workoutType: 'intervals', sourceTemplateId: 'int-b', executed: true, score: 80 },
+    { date: day(-4), code: 'TMP-B', workoutType: 'tempo', sourceTemplateId: 'tmp-b', executed: true, score: 80 },
+  ];
+  const oneWeek = history({ recentQuality: last, recentEffort: rated(-2, -3) });
+  const twoWeeks = history({ recentQuality: last, recentEffort: rated(-2, -3, -9, -11) });
+  assert.equal(tiredTwoWeeks(oneWeek, WEEK), false);
+  assert.equal(tiredTwoWeeks(twoWeeks, WEEK), true);
+  // A hard rating on a quality day is expected, and an older server (no two weeks of ratings) never triggers it.
+  assert.equal(tiredTwoWeeks(history({ recentQuality: last, recentEffort: rated(-6, -3, -9, -11) }), WEEK), false);
+  assert.equal(tiredTwoWeeks(history({ recentQuality: last, recentFeedback: rated(-2, -3, -9, -11).map((item) => ({ ...item, pain: false, painRegions: [] })) }), WEEK), false);
+
+  const twoLadders = LIBRARY.filter((item) => item.workoutType !== 'fartlek');
+  const quality = (data: WeekProposalHistory) => computeWeekProposal({ athlete: athlete({ history: data }), assignments: [], weekStart: WEEK, today: WEEK, templates: twoLadders })
+    .suggestions.filter((item) => item.kind === 'quality');
+  // 80% keeps both sessions on their step; two tired weeks take the first session one step down, and say why.
+  const calm = quality(oneWeek);
+  const tired = quality(twoWeeks);
+  assert.deepEqual(calm.map((item) => item.templateId).sort(), ['int-b', 'tmp-b']);
+  assert.equal(tired.length, 2);
+  assert.equal(tired[0].templateId, calm[0].templateId === 'int-b' ? 'int-a' : 'tmp-a');
+  assert.equal(tired[1].templateId, calm[1].templateId);
+  assert.match(tired[0].why ?? '', /שבועיים ברצף/);
+  assert.doesNotMatch(tired[1].why ?? '', /שבועיים ברצף/);
+  assert.ok(propose({ history: twoWeeks }).proposal!.notes.some((note) => note.includes('שבועיים ברצף')));
+  assert.ok(propose({ history: oneWeek }).proposal!.notes.some((note) => note.includes('2 ריצות מחוץ לימי האיכות')));
+});
+
+// Stage 2 of the season model: the plan sets the kind and its size, the athlete's last run of the type sets the step.
+const T_LADDER: ProposalTemplate[] = [5, 6, 7, 8, 10].map((km) => ({ ...template(`t-${km}`, 'tempo', km * 1000), code: `TMPO·${km}K@T` }));
+const tempoSession = (km: number): SeasonSession => ({ role: 'key', kind: 'tempo_t', label: 'טמפו T', km, day: 1, library: { type: 'tempo', pace: 'T' } });
+
+test('a season session takes its step from the last run of the type, near the plan size', () => {
+  const pick = (last: SeasonLast | null) => seasonPick(T_LADDER, tempoSession(7), last);
+  // No run of this type yet: the workout nearest the plan's km, as before.
+  assert.equal(pick(null)?.template.templateId, 't-7');
+  // A step up from the last one, the same step, and a rating that held it.
+  assert.equal(pick({ templateId: 't-7', step: 1, why: 'up' })?.template.templateId, 't-8');
+  assert.equal(pick({ templateId: 't-7', step: 0, why: 'held' })?.template.templateId, 't-7');
+  assert.equal(pick({ templateId: 't-6', step: 0, why: 'same' })?.template.templateId, 't-6');
+  // The plan still sets the size: a step that lands more than 20% from the plan's km is held at the edge, and says so.
+  const low = pick({ templateId: 't-5', step: -1, why: 'down' });
+  assert.equal(low?.template.templateId, 't-6');
+  assert.match(low!.why, /20%/);
+  assert.equal(pick({ templateId: 't-10', step: 1, why: 'up' })?.template.templateId, 't-8');
+  // A workout of another type says nothing about this one.
+  assert.equal(seasonPick([...T_LADDER, ...LIBRARY], tempoSession(7), { templateId: 'int-b', step: 1, why: 'up' })?.template.templateId, 't-7');
+});
+
+test('a season week reads the athlete: a max effort holds the tempo, a good run steps it up', () => {
+  const season = {
+    weekNumber: 7, totalWeeks: 16, phase: 'build', deload: false, recovering: false, postRace: false, raceName: 'Tiberias', raceDate: '2027-02-27', raceDistanceKm: 42.2,
+    plannedKm: 70, longKm: 18, longRun: 'easy', marathonKmInLong: null, halfMarathonKmInLong: null,
+    keySession: 'tempo_t', keySessionKm: 7, keySessionDay: 1, secondSession: 'none', secondSessionKm: null, secondSessionDay: 3, races: [],
+  } as unknown as WeekAutofillAthleteContext['season'];
+  const week = (rpe: number | null) => computeWeekProposal({
+    athlete: athlete({
+      season,
+      history: history({
+        recentQuality: [{ date: day(-6), code: 'TMPO·7K@T', workoutType: 'tempo', sourceTemplateId: 't-7', executed: true, score: 96 }],
+        recentFeedback: rpe == null ? [] : [{ date: day(-6), rpe, pain: false, painRegions: [] }],
+      }),
+    }),
+    assignments: [], weekStart: WEEK, today: WEEK, templates: T_LADDER,
+  }).suggestions.find((item) => item.kind === 'quality');
+  assert.equal(week(null)?.templateId, 't-8');
+  assert.match(week(null)?.why ?? '', /96%/);
+  assert.equal(week(9)?.templateId, 't-7');
+  assert.match(week(9)?.why ?? '', /9 מתוך 10/);
 });
 
 test('the first week of an athlete with no runs holds no long run on five free days', () => {
