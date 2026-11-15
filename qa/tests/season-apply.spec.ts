@@ -131,3 +131,50 @@ test('the coach applies one plan to athletes with the same goal, each with their
   await page.getByTestId('season-apply-finish').click();
   await expect(sheet).toBeHidden();
 });
+
+// 2026-11-15: two bugs found walking the flow for two athletes. "פתיחה" on the created draft changed the address
+// only: the screen stayed on the first athlete with the sheet open. And a start typed right before a peak sent two
+// requests whose answers could land in the wrong order, leaving the row on the older numbers.
+test('the created draft opens the other athlete, and the newest numbers of a row win', async ({ page }) => {
+  const source = athlete('noa');
+  const target = athlete('maya');
+  const row = (extra: Record<string, unknown> = {}) => ({
+    athleteId: target.athleteId, existing: 'none', suggested: true, sameDistance: true, warnings: [], saved: false,
+    raceName: 'מרתון טבריה', raceDate: '2027-02-27', raceDistanceKm: 42.2, weeks: 16, startingWeeklyKm: 40, peakWeeklyKm: 64, topWeekKm: 64, topLongKm: 30, ...extra,
+  });
+  await page.route(`**/api/coach/athletes/${source.athleteId}/season-plan`, (route) => route.fulfill({ json: context }));
+  await page.route(`**/api/coach/athletes/${target.athleteId}/season-plan`, (route) => route.fulfill({
+    json: { ...context, plan: { ...plan, status: 'draft', approvedAt: null, copiedFromAthleteId: source.athleteId, copiedAt: '2026-11-15T08:00:00Z' } },
+  }));
+  await page.route(`**/api/coach/athletes/${source.athleteId}/season-plan/apply`, async (route: Route) => {
+    const body = route.request().postDataJSON();
+    if (body.targets.length === 0) return route.fulfill({ json: { rows: [row()] } });
+    const typed = body.targets[0] as { startingWeeklyKm?: number | null; peakWeeklyKm?: number | null };
+    // The request with the start alone is answered late, after the one that also holds the peak.
+    if (!body.save && typed.peakWeeklyKm == null) await new Promise((resolve) => setTimeout(resolve, 1500));
+    return route.fulfill({ json: { rows: [row({ peakWeeklyKm: typed.peakWeeklyKm ?? 64, topWeekKm: typed.peakWeeklyKm ?? 55, saved: body.save })] } });
+  });
+
+  await page.goto(`/planning/athlete-view?athleteId=${encodeURIComponent(source.athleteId)}&tab=board`);
+  await page.getByTestId('season-apply').click();
+  const line = page.getByTestId(`season-apply-row-${target.athleteId}`);
+  await expect(line).toBeVisible();
+
+  const start = page.getByTestId(`season-apply-start-${target.athleteId}`);
+  const peak = page.getByTestId(`season-apply-peak-${target.athleteId}`);
+  await start.fill('36');
+  await start.blur();
+  await peak.fill('70');
+  await peak.blur();
+  await expect(line).toContainText('70');
+  // The late answer (top week 55) has arrived by now and must not replace the newer one.
+  await page.waitForTimeout(2000);
+  await expect(line).toContainText('70');
+  await expect(line).not.toContainText('55');
+
+  await page.getByTestId('season-apply-create').click();
+  await page.getByTestId(`season-apply-open-${target.athleteId}`).click();
+  await expect(page.getByTestId('season-apply-sheet')).toBeHidden();
+  await expect(page.getByTestId('athlete-header')).toContainText(target.name);
+  await expect(page.getByTestId('season-origin')).toBeVisible();
+});

@@ -65,11 +65,16 @@ export function SeasonApplySheet({ open, onOpenChange, athleteId, plan, sourceNa
   });
 
   // A typed starting point or peak: that athlete's row is computed again, so the numbers shown are the plan's.
+  // Only the newest answer for an athlete lands: start typed and then peak sends two requests, and the first
+  // answer can come back last and bring the row back to "no numbers".
+  const refreshRun = useRef<Record<string, number>>({});
   const refresh = async (row: SeasonApplyRow, edit: ApplyEdit) => {
+    const mine = (refreshRun.current[row.athleteId] ?? 0) + 1;
+    refreshRun.current[row.athleteId] = mine;
     try {
       const answer = await applySeasonPlan(athleteId, { save: false, targets: [toTarget(row, edit)] });
       const fresh = answer.rows[0];
-      if (fresh) setRows((before) => before?.map((item) => (item.athleteId === fresh.athleteId ? fresh : item)) ?? before);
+      if (fresh && refreshRun.current[row.athleteId] === mine) setRows((before) => before?.map((item) => (item.athleteId === fresh.athleteId ? fresh : item)) ?? before);
     } catch {
       // The row keeps what it showed; saving computes it again on the server.
     }
