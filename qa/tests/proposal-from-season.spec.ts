@@ -47,6 +47,14 @@ test('the proposal of a season week is the plan\'s week, and says so', async ({ 
   const athleteId = await seasonOnFirstAthlete(page);
   await page.goto(`/planning/proposal?week=${week}`);
   await expect.poll(athleteId, { timeout: 15_000 }).not.toBe('');
+  // 2026-11-15: on the phone the season badge ran over the athlete's name in the list. The badges wrap under it.
+  const head = page.getByTestId('proposal-card-head').filter({ has: page.locator('.g-proposal-season') }).first();
+  if (await head.isVisible()) {
+    const name = await head.locator(':scope > :first-child').boundingBox();
+    const badge = await head.locator('.g-proposal-season').boundingBox();
+    const apart = name!.x + name!.width <= badge!.x + 1 || badge!.x + badge!.width <= name!.x + 1 || name!.y + name!.height <= badge!.y + 1 || badge!.y + badge!.height <= name!.y + 1;
+    expect(apart, 'the name and the season badge do not overlap').toBe(true);
+  }
   await page.goto(`/planning/proposal?week=${week}&athlete=${athleteId()}`);
 
   await expect(page.locator('.g-proposal-season:visible').first()).toContainText('תכנית עונה · שבוע 7 מתוך 24');
@@ -56,4 +64,10 @@ test('the proposal of a season week is the plan\'s week, and says so', async ({ 
   await expect(why).toContainText('ארוכה 22 ק"מ לפי תכנית העונה, 6 ק"מ בקצב M');
   await expect(page.getByText(/^66$/).first()).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('proposal-from-season.png'), fullPage: true });
+
+  // 2026-11-15: a proposed workout opens with its structure strip above the athlete's paces.
+  await page.locator('button.g-wp-dr:visible', { has: page.locator('.g-type-tag-sm') }).first().click();
+  const pinned = page.getByTestId('wp-pinned-paces');
+  await expect(pinned.getByTestId('proposal-workout-peek')).toContainText('קצבים מתוכננים');
+  await expect(pinned.locator('table, [data-athlete-id]').first()).toBeVisible();
 });

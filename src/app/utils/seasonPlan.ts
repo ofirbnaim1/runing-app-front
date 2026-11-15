@@ -431,6 +431,7 @@ export function toSaveRequest(plan: SeasonPlan): SaveSeasonPlanRequest {
     deloadEvery: plan.deloadEvery,
     // A training block with no race keeps its length: the weeks it has.
     noRaceWeeks: plan.noRace ? plan.weeks.length : null,
+    targetFollowsPlan: plan.targetFollowsPlan ?? false,
     startingWeeklyKm: plan.startingWeeklyKm ?? null,
     startingLongestKm: plan.startingLongestKm ?? null,
     peakWeeklyKm: plan.peakWeeklyKm ?? null,

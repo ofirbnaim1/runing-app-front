@@ -677,6 +677,23 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
                   <GroupedInputRow label={t('Taper weeks')} inputMode="numeric" value={String(blockByPhase('taper')?.weeks ?? 0)} onChange={(value) => setBlockWeeks('taper', value)} />
                   <GroupedInputRow label={t('Lighter week every')} inputMode="numeric" unit={t('weeks')} value={String(form.deloadEvery)} onChange={(value) => { const every = Number(value); if (Number.isInteger(every) && every >= 0 && every <= 8) update({ deloadEvery: every }); }} />
                   <GroupedInputRow label={t('Peak weekly volume')} note={t('The peak of this plan only. It starts from the weekly target of the athlete, which does not change from here.')} inputMode="decimal" unit={t('km')} value={peakKm} onChange={(value) => { setPeakKm(value); update({ peakWeeklyKm: parseKm(value) }); }} />
+                  <GroupedRow
+                    label={t('Weekly goal follows the plan')}
+                    value={form.targetFollowsPlan ? t('Yes') : t('No')}
+                    note={form.targetFollowsPlan
+                      ? t('Once the season is approved, the weekly goal of each week is that week\'s volume here: on the board, in the weekly targets and on the athlete\'s Home. A goal you type for one week still wins for that week.')
+                      : t('The weekly goal stays what is set in the weekly targets.')}
+                    open={openRow === 'target-follows'}
+                    onToggle={() => toggleRow('target-follows')}
+                    data-testid="season-target-follows"
+                  >
+                    <ChoiceChips
+                      ariaLabel={t('Weekly goal follows the plan')}
+                      options={[{ value: 'yes', label: t('Yes') }, { value: 'no', label: t('No') }]}
+                      value={form.targetFollowsPlan ? 'yes' : 'no'}
+                      onChange={(value) => update({ targetFollowsPlan: value === 'yes' })}
+                    />
+                  </GroupedRow>
                   <GroupedInputRow label={t('Peak long run')} inputMode="decimal" unit={t('km')} placeholder={plan.computedPeakLongKm != null ? String(plan.computedPeakLongKm) : undefined} value={peakLong} onChange={(value) => { setPeakLong(value); update({ peakLongKm: parseKm(value) }); }} />
                 </GroupedSection>}
               </div>

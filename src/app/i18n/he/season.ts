@@ -287,4 +287,11 @@ export const seasonHe: Dictionary = {
   'Save week': 'שמירת השבוע',
   'Could not save the season. Try again.': 'לא הצלחנו לשמור את העונה. כדאי לנסות שוב.',
   'These blocks do not fit the weeks until the race.': 'הבלוקים האלה לא נכנסים בשבועות עד המירוץ.',
+  'Weekly goal follows the plan': 'היעד השבועי עוקב אחרי התכנית',
+  'Once the season is approved, the weekly goal of each week is that week\'s volume here: on the board, in the weekly targets and on the athlete\'s Home. A goal you type for one week still wins for that week.': 'אחרי אישור העונה, היעד השבועי של כל שבוע הוא הנפח של אותו שבוע כאן: בלוח, ביעדים השבועיים ובמסך הבית של הספורטאי/ת. יעד שמקלידים לשבוע מסוים גובר באותו שבוע.',
+  'The weekly goal stays what is set in the weekly targets.': 'היעד השבועי נשאר מה שנקבע ביעדים השבועיים.',
+  'Back to the week': 'חזרה לשבוע',
+  'An easy run with no pace target and no parts.': 'ריצה קלה, בלי יעד קצב ובלי חלקים.',
+  'This run has no parts: one stretch at an easy effort.': 'לריצה הזו אין חלקים: רצף אחד במאמץ קל.',
+  'For reading only. The week is changed and sent from the week proposal.': 'לקריאה בלבד. את השבוע משנים ושולחים ממסך "שבוע מוצע".',
 };

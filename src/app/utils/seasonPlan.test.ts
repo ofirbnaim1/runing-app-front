@@ -122,6 +122,9 @@ test('only a real change of distance clears the coach\'s blocks', () => {
 
 test('a plan saves the distance the coach set for its race', () => {
   assert.equal(toSaveRequest({ ...plan([]), raceDistanceKm: 15 }).raceDistanceKm, 15);
+  // The weekly goal following the plan is the plan's own setting: it is sent back as it was, off when never set.
+  assert.equal(toSaveRequest({ ...plan([]), targetFollowsPlan: true }).targetFollowsPlan, true);
+  assert.equal(toSaveRequest(plan([])).targetFollowsPlan, false);
   assert.notEqual(warningText({ code: 'no_race_distance' }), '');
   assert.deepEqual(missingForNumbers([{ code: 'no_race_distance' }, { code: 'peak_not_reached', count: 70 }]).map((w) => w.code), ['no_race_distance']);
 });

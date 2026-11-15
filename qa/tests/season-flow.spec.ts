@@ -29,8 +29,8 @@ async function api<T = unknown>(method: string, url: string, body?: unknown) {
 }
 
 type Event = { eventId?: string; id?: string; title?: string; type?: string };
-type Week = { number: number; plannedKm: number | null; sources: Record<string, string> };
-type Saved = { status: string; raceName: string; weeks: Week[] };
+type Week = { number: number; weekStart: string; plannedKm: number | null; sources: Record<string, string> };
+type Saved = { status: string; raceName: string; weeks: Week[]; targetFollowsPlan?: boolean };
 // `plan` is the saved plan; `draft` is the server's ready draft when no plan is saved.
 type Context = { plan: Saved | null; draft: Saved | null };
 
@@ -90,6 +90,12 @@ test('a season is built, saved, edited, approved and deleted against the server'
     await sheet.getByLabel('הארוכה הכי גדולה').fill('18');
     await expect(page.getByTestId('season-missing')).toBeHidden();
 
+    // 2026-11-15: the weekly goal follows the plan, when the coach says so.
+    const follows = page.getByTestId('season-target-follows');
+    await follows.locator('button').first().click();
+    await follows.getByText('כן', { exact: true }).click();
+    await expect(follows).toContainText('אחרי אישור העונה');
+
     // Structure, then the session table the server fills, then the review of the computed weeks.
     await expect(page.getByTestId('season-next')).toBeEnabled();
     await page.getByTestId('season-next').click();
@@ -107,6 +113,21 @@ test('a season is built, saved, edited, approved and deleted against the server'
 
     // The coach's own number for one week stays theirs.
     await weekRow(page, 2).click();
+    await expect(page.getByTestId('season-week-editor')).toBeVisible();
+
+    // 2026-11-15: a proposed workout of the week opens, read only, and closing it is one step back to the week.
+    const proposed = page.getByTestId('season-week-preview').locator('button.g-wp-dr');
+    await expect(proposed.first()).toBeVisible({ timeout: 30_000 });
+    const withParts = proposed.filter({ has: page.locator('.g-type-tag-sm') });
+    const hasParts = await withParts.count() > 0;
+    await (hasParts ? withParts : proposed).first().click();
+    const workout = page.getByTestId('season-workout-sheet');
+    await expect(workout).toBeVisible();
+    if (hasParts) await expect(workout.getByTestId('proposal-workout-peek')).toContainText('קצבים מתוכננים');
+    expect(await workout.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: `test-results/season-workout-${test.info().project.name}.png` });
+    await page.getByTestId('season-workout-close').click();
+    await expect(workout).toBeHidden();
     await expect(page.getByTestId('season-week-editor')).toBeVisible();
     await page.getByTestId('season-week-km').locator('input').fill('55');
     await page.getByTestId('season-week-save').click();
@@ -126,7 +147,15 @@ test('a season is built, saved, edited, approved and deleted against the server'
     await page.reload();
     await expect(card).toContainText(RACE_TITLE);
     await expect(card).toContainText(/שבוע \d+ מתוך \d+|מתחילה ב/);
-    expect((await server.read()).plan?.status).toBe('approved');
+    const approved = (await server.read()).plan!;
+    expect(approved.status).toBe('approved');
+    // The goal of a week the plan holds is now that week's volume, the same number the board reads.
+    expect(approved.targetFollowsPlan).toBe(true);
+    const third = approved.weeks[2];
+    const board = await api<{ athletes: { targetKm: number | null; targetFromSeason?: boolean }[] }>(
+      'GET', `/api/coach/week-autofill/context?clubId=qa-club&weekStart=${third.weekStart.slice(0, 10)}&athleteIds=${who.athleteId}`);
+    expect(board.athletes[0].targetFromSeason).toBe(true);
+    expect(board.athletes[0].targetKm).toBe(third.plannedKm);
     await page.screenshot({ path: `test-results/season-flow-card-${test.info().project.name}.png` });
 
     // Deleted from the review step: the card offers to build again.

@@ -6,7 +6,7 @@ import { BottomSheet, CardChevron, GlassCard, GlassEmptyState, GlassErrorState, 
 import { useIsDesktopDialog } from '../components/ui/bottom-sheet';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { BoardToast } from '../components/coach-board/BoardToast';
-import { AssignPartsTable } from '../components/coach-board/AssignFlowReview';
+import { ProposalWorkoutPeek } from '../components/coach-board/ProposalWorkoutPeek';
 import { WorkoutTypeTag } from '../components/coach-board/LibraryRecipeCard';
 import { typeColor } from '../components/coach-board/mobile-board.ts';
 import { PaceChain, RaceDayEditor } from '../components/coach-board/RaceDayParts';
@@ -43,7 +43,7 @@ function StatusBadges({ api, row }: { api: WeekProposalsApi; row: ProposalRow })
   const info = api.autofill.results.get(row.athleteId)?.proposal;
   const phase = info?.phase;
   return (
-    <span className="flex shrink-0 flex-wrap items-center gap-1.5">
+    <span className="flex min-w-0 flex-wrap items-center gap-1.5">
       {info?.season ? <ToneBadge tone="neutral" className="g-proposal-season">{t('Season plan · week {n} of {total}', { n: info.season.weekNumber, total: info.season.totalWeeks })}</ToneBadge> : null}
       {phase ? <ToneBadge tone="neutral">{phase}</ToneBadge> : null}
       <ToneBadge tone={statusTone(row.status)}>{statusLabel(row.status)}</ToneBadge>
@@ -64,8 +64,11 @@ function ProposalCard({ api, row, selected, onOpen }: { api: WeekProposalsApi; r
     <GlassCard padding="md" className="g-wp-card min-w-0" data-selected={selected || undefined}>
       <button type="button" className="flex w-full min-w-0 flex-col gap-2 text-start" onClick={onOpen} aria-current={selected || undefined}>
         <span className="flex min-w-0 items-center gap-2">
-          <FitOneLine className="g-body flex-1 font-semibold text-g-text">{row.name}</FitOneLine>
-          <StatusBadges api={api} row={row} />
+          {/* The badges go under the name when the row is too narrow for both (the season badge is long on a phone). */}
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2" data-testid="proposal-card-head">
+            <FitOneLine className="g-body flex-[1_1_9rem] font-semibold text-g-text">{row.name}</FitOneLine>
+            <StatusBadges api={api} row={row} />
+          </span>
           <CardChevron />
         </span>
         <ProposalStrip weekStart={api.weekStart} cells={row.cells} />
@@ -317,7 +320,6 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
   }, [templates]);
   const moveDates = target && run ? api.autofill.moveTargets(target.athleteId, target.date) : [];
   const open = Boolean(target && row && run);
-  const desktop = useIsDesktopDialog();
   const steps = useMemo(() => (run?.kind === 'quality' || run?.kind === 'long' ? run.custom?.steps ?? api.workoutSteps(run.templateId) : []), [api.workoutSteps, run?.custom, run?.kind, run?.templateId]);
   // The sheet's title names the athlete, so the paces card is headed by the workout itself.
   const picked = ladder.find((item) => item.templateId === run?.templateId);
@@ -361,9 +363,7 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
               {/* The paces stay pinned while the ladder scrolls under them: a pick swaps the table in place. */}
               {steps.length > 0 ? (
                 <div className="g-wp-pinned" data-testid="wp-pinned-paces">
-                  <span className="g-small g-muted">{t('Planned paces')}</span>
-                  <AssignPartsTable steps={steps} compact cards={!desktop}
-                    sections={[{ key: 'athlete', name: '', members: [{ athleteId: row.athleteId, name: pickedName, steps, pace: api.paceOf(row.athleteId) }] }]} />
+                  <ProposalWorkoutPeek steps={steps} pace={api.paceOf(row.athleteId)} athleteId={row.athleteId} name={pickedName} />
                 </div>
               ) : null}
               <span className="g-small g-muted">{t('The {type} ladder: your Library and the catalog', { type: workoutTypeLabel(type) || type })}</span>
@@ -397,9 +397,7 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
               {/* The long run is a Library workout: its planned paces, like a quality session's. */}
               {run.kind === 'long' && steps.length > 0 ? (
                 <div className="g-wp-pinned" data-testid="wp-pinned-paces">
-                  <span className="g-small g-muted">{t('Planned paces')}</span>
-                  <AssignPartsTable steps={steps} compact cards={!desktop}
-                    athleteId={row.athleteId} athleteName={row.name} title={pickedName} />
+                  <ProposalWorkoutPeek steps={steps} pace={api.paceOf(row.athleteId)} athleteId={row.athleteId} name={pickedName} />
                 </div>
               ) : null}
               <div className="g-wp-gr" data-static="">
