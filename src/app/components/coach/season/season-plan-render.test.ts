@@ -109,23 +109,13 @@ test('an approved plan of earlier rules says so and offers the update; a current
   });
 });
 
-test('the card offers "apply also to" for a race plan, and a copy names where it came from', async () => {
+test('a plan is built per athlete: the card never offers to apply it to others, and an older copy names where it came from', async () => {
   await withCard((card) => {
     const show = (value: SeasonPlanContextResponse, extra: Record<string, unknown>) =>
       renderToStaticMarkup(createElement(card as never, { context: value, onOpen: () => undefined, onAddRace: () => undefined, ...extra } as never));
-    const offered = show(context({ plan: plan('approved') }), { onApply: () => undefined });
-    assert.match(offered, /data-testid="season-apply"/);
-    // Its own control, outside the button that opens the season.
-    assert.ok(offered.indexOf('season-apply') > offered.indexOf('</button>'));
-    assert.doesNotMatch(show(context({ plan: plan('approved') }), {}), /data-testid="season-apply"/);
-    // A ladder plan starts from each athlete's own level: it is not applied to others.
-    assert.doesNotMatch(show(context({ plan: { ...plan('approved'), goalKind: 'continuous_5k' } }), { onApply: () => undefined }), /data-testid="season-apply"/);
-
-    // Passing a change on is offered only when plans were made from this one.
-    const both = { onApply: () => undefined, onApplyChange: () => undefined };
-    assert.match(show(context({ plan: plan('approved'), copyCount: 2 }), both), /data-testid="season-apply-change"/);
-    assert.doesNotMatch(show(context({ plan: plan('approved'), copyCount: 0 }), both), /data-testid="season-apply-change"/);
-    assert.doesNotMatch(show(context({ plan: plan('approved') }), both), /data-testid="season-apply-change"/);
+    // 2026-11-15: "apply also to" was removed (an online coach tailors each athlete's plan). Not offered, also for a
+    // plan that copies were made from.
+    assert.doesNotMatch(show(context({ plan: plan('approved'), copyCount: 2 }), {}), /season-apply/);
 
     const copy = { ...plan('draft'), copiedFromAthleteId: 'x', copiedAt: '2026-11-14T10:00:00Z' };
     const named = show(context({ plan: copy }), { originName: 'Noa' });

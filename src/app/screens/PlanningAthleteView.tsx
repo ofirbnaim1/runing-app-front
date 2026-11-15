@@ -297,8 +297,11 @@ function buildOverviewRows(
 export function PlanningAthleteView() {
   const [searchParams] = useSearchParams();
   if (searchParams.get('view') === 'group') return <Navigate to="/planning/athletes?tab=groups" replace />;
-  if (!readAthleteViewParams(searchParams.toString()).athleteId) return <Navigate to="/planning/athletes" replace />;
-  return <AthleteViewScreen />;
+  const { athleteId } = readAthleteViewParams(searchParams.toString());
+  if (!athleteId) return <Navigate to="/planning/athletes" replace />;
+  // The screen reads who it shows once, when it opens. A link from one athlete to another (the season sheet's
+  // "open the plan") changes only the address, so the screen is opened again for the new athlete.
+  return <AthleteViewScreen key={athleteId} />;
 }
 
 function AthleteViewScreen() {

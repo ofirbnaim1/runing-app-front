@@ -5,9 +5,7 @@ import { t, tn } from '../../../i18n/i18n.ts';
 import { formatMonthDay } from '../../../utils/coachGlass';
 import { blockText, deviationText, goalKindLabel, isLadder, ladderStepText, minutesText, newLadderRequest, phaseLabel, progressByWeek, seasonPosition, shownKm, weekSessions } from '../../../utils/seasonPlan.ts';
 import { CardChevron, GlassCard, KeyValueRow, ToneBadge } from '../../glass';
-import { SeasonApplySheet } from './SeasonApplySheet';
 import { SeasonArc } from './SeasonArc';
-import { SeasonChangeSheet } from './SeasonChangeSheet';
 import { SeasonPlanSheet, type SeasonStep } from './SeasonPlanSheet';
 
 export type SeasonPlanCardViewProps = {
@@ -18,10 +16,6 @@ export type SeasonPlanCardViewProps = {
   /** Computes an approved plan of earlier rules again; without it the card never offers the update. */
   onRecompute?: () => void;
   recompute?: 'busy' | 'done' | 'failed' | null;
-  /** Opens "apply also to"; without it the card does not offer it. */
-  onApply?: () => void;
-  /** Opens "apply the change also to"; offered only when plans were made from this one. */
-  onApplyChange?: () => void;
   /** The athlete whose plan this one was made from, when the plan carries a line of origin. */
   originName?: string;
 };
@@ -99,7 +93,7 @@ function ApprovedBody({ plan, progress, today }: { plan: SeasonPlan; progress?: 
 }
 
 /** The card itself, with no loading of its own, so each state renders in a test. */
-export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace, onRecompute, recompute, onApply, onApplyChange, originName }: SeasonPlanCardViewProps) {
+export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace, onRecompute, recompute, originName }: SeasonPlanCardViewProps) {
   const { plan, draft, races, progress, today } = context;
   const target: SeasonRaceOption | undefined = races.find((race) => race.goalId === (plan ?? draft)?.raceGoalId);
   const heading = (
@@ -150,14 +144,6 @@ export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace, onRe
             : t("Made from another athlete's plan · {date}", { date: formatMonthDay(plan.copiedAt.slice(0, 10)) })}
         </p>
       ) : null}
-      {onApply && !isLadder(plan) ? (
-        <span className="mt-3 flex min-w-0 flex-wrap gap-2">
-          <button type="button" className="g-btn" onClick={onApply} data-testid="season-apply">{t('Apply also to…')}</button>
-          {onApplyChange && (context.copyCount ?? 0) > 0 ? (
-            <button type="button" className="g-btn" onClick={onApplyChange} data-testid="season-apply-change">{t('Apply the change also to…')}</button>
-          ) : null}
-        </span>
-      ) : null}
       {plan.status === 'approved' && context.warnings.some((warning) => warning.code === 'rules_updated') && onRecompute ? (
         <div className="mt-3 flex min-w-0 flex-col gap-2 border-t border-g-hair pt-3" data-testid="season-rules-updated">
           <p className="g-small m-0 min-w-0 break-words">{t('Computed by the earlier rules. It stays as you approved it until you update it.')}</p>
@@ -177,12 +163,9 @@ export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace, onRe
 export function SeasonPlanCard({ athleteId, onAddRace, athleteNames }: {
   athleteId: string;
   onAddRace: () => void;
-  /** The club's athletes by id: the names "apply also to" lists. Without them the card does not offer it. */
+  /** The club's athletes by id: names the athlete an older plan was made from. Plans are built per athlete. */
   athleteNames?: Readonly<Record<string, string>>;
 }) {
-  const [applying, setApplying] = useState(false);
-  const [changing, setChanging] = useState(false);
-  const nameOf = useCallback((id: string) => athleteNames?.[id] ?? t('Athlete'), [athleteNames]);
   const [context, setContext] = useState<SeasonPlanContextResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [step, setStep] = useState<SeasonStep | null>(null);
@@ -240,29 +223,8 @@ export function SeasonPlanCard({ athleteId, onAddRace, athleteNames }: {
         onAddRace={onAddRace}
         onRecompute={() => void update()}
         recompute={recompute}
-        onApply={athleteNames && context.plan ? () => setApplying(true) : undefined}
-        onApplyChange={athleteNames && context.plan ? () => setChanging(true) : undefined}
         originName={context.plan?.copiedFromAthleteId ? athleteNames?.[context.plan.copiedFromAthleteId] : undefined}
       />
-      {changing && context.plan ? (
-        <SeasonChangeSheet
-          open
-          onOpenChange={(next) => { if (!next) setChanging(false); }}
-          athleteId={athleteId}
-          sourceName={nameOf(athleteId)}
-          nameOf={nameOf}
-        />
-      ) : null}
-      {applying && context.plan ? (
-        <SeasonApplySheet
-          open
-          onOpenChange={(next) => { if (!next) setApplying(false); }}
-          athleteId={athleteId}
-          plan={context.plan}
-          sourceName={nameOf(athleteId)}
-          nameOf={nameOf}
-        />
-      ) : null}
       {step !== null ? (
         <SeasonPlanSheet
           open
