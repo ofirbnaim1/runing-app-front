@@ -58,6 +58,7 @@ function forAthlete(athleteId: string) {
     }),
     cleanUp: async () => {
       await api('DELETE', season).catch(() => undefined);
+      await api('DELETE', '/api/coach/season-defaults?distanceKm=42.2').catch(() => undefined);
       await removeTestRaces();
     },
   };
@@ -94,6 +95,13 @@ test('a season is built, saved, edited, approved and deleted against the server'
     await sheet.getByLabel('הארוכה הכי גדולה').fill('18');
     await expect(page.getByTestId('season-missing')).toBeHidden();
 
+    // 2026-11-15: closing with something typed and not saved asks first, and "stay" keeps everything.
+    await sheet.getByRole('button', { name: 'ביטול', exact: true }).click();
+    await expect(page.getByTestId('season-close-leave')).toBeVisible();
+    await page.getByTestId('season-close-stay').click();
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByLabel('נפח שיא')).toHaveValue('70');
+
     // 2026-11-15: the weekly goal follows the plan, when the coach says so.
     const follows = page.getByTestId('season-target-follows');
     await follows.locator('button').first().click();
@@ -104,6 +112,12 @@ test('a season is built, saved, edited, approved and deleted against the server'
     await expect(page.getByTestId('season-next')).toBeEnabled();
     await page.getByTestId('season-next').click();
     await expect(page.getByTestId('season-block-build')).toBeVisible();
+    // 2026-11-15: the letters are explained, and this structure can be kept as the coach's own default.
+    await expect(page.getByTestId('season-letters')).toContainText('קצב סף');
+    await page.getByTestId('season-default-save').click();
+    await expect(page.getByTestId('season-default-saved')).toBeVisible();
+    await expect(page.getByTestId('season-default-apply')).toBeVisible();
+    await page.screenshot({ path: `test-results/season-flow-default-${test.info().project.name}.png` });
     await page.getByTestId('season-next').click();
     await expect(weekRow(page, 1)).toBeVisible();
     const shownWeeks = await sheet.locator('.g-season-week, tbody tr[data-phase]').count();
@@ -120,6 +134,7 @@ test('a season is built, saved, edited, approved and deleted against the server'
     await expect(page.getByTestId('season-week-editor')).toBeVisible();
 
     // 2026-11-15: a proposed workout of the week opens, read only, and closing it is one step back to the week.
+    await expect(page.getByTestId('season-preview-estimate')).toContainText('הערכה');
     const proposed = page.getByTestId('season-week-preview').locator('button.g-wp-dr');
     await expect(proposed.first()).toBeVisible({ timeout: 30_000 });
     const withParts = proposed.filter({ has: page.locator('.g-type-tag-sm') });

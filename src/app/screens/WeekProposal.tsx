@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Check, Eye, Minus, Plus, Undo2, X } from 'lucide-react';
-import { t } from '../i18n/i18n.ts';
+import { t, tn } from '../i18n/i18n.ts';
 import { BottomSheet, CardChevron, GlassCard, GlassEmptyState, GlassErrorState, GlassLoadingState, PageHeader, ToneBadge } from '../components/glass';
 import { useIsDesktopDialog } from '../components/ui/bottom-sheet';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { resolveBackNavigation } from '../navigation/backNavigation';
 import { BoardToast } from '../components/coach-board/BoardToast';
+import { GarminBulkSend } from '../components/coach-board/GarminBulkSend';
+import { countPendingGarmin } from '../components/coach-board/garmin-bulk';
 import { ProposalWorkoutPeek } from '../components/coach-board/ProposalWorkoutPeek';
 import { WorkoutTypeTag } from '../components/coach-board/LibraryRecipeCard';
 import { typeColor } from '../components/coach-board/mobile-board.ts';
@@ -47,6 +49,28 @@ function DeltaLine({ row }: { row: ProposalRow }) {
   if (row.planKm == null) return <>{deltaText(row.km, row.averageKm)}</>;
   const text = planDeltaText(row.km, row.planKm);
   return <span className={text === t('By the season plan') ? 'g-wp-ok' : 'g-wp-warn'} data-testid="proposal-plan-delta">{text}</span>;
+}
+
+/**
+ * Approving schedules the week; for an athlete with a watch the workouts stay drafts until they are sent. The
+ * send is its own step, and it is right here: the drafts of this week and the button that sends them.
+ */
+function DraftsLine({ api }: { api: WeekProposalsApi }) {
+  const week = new Set(weekDates(api.weekStart));
+  const count = countPendingGarmin(
+    api.assignments.filter((item) => api.garminAthleteIds.has(item.athleteId) && isLiveAssignment(item) && week.has(item.scheduledDate.slice(0, 10))),
+    api.today,
+  );
+  if (count === 0) return null;
+  return (
+    <GlassCard padding="md" className="flex min-w-0 flex-wrap items-center justify-between gap-2" data-testid="proposal-drafts">
+      <span className="g-small min-w-0 flex-[1_1_12rem] break-words">
+        <b className="text-g-text">{tn(count, 'One approved workout is still a draft', '{count} approved workouts are still drafts')}</b>
+        {' · '}{t('The athlete sees a draft only after it is sent.')}
+      </span>
+      <GarminBulkSend assignments={api.assignments} today={api.today} onAssignmentsChange={api.onAssignmentsChange} onReload={api.reloadAssignments} />
+    </GlassCard>
+  );
 }
 
 function StatusBadges({ api, row }: { api: WeekProposalsApi; row: ProposalRow }) {
@@ -301,7 +325,7 @@ function Decision({ api, row }: { api: WeekProposalsApi; row: ProposalRow }) {
           <X aria-hidden="true" />{t('Reject')}
         </button>
         <button type="button" className="g-btn g-btn-accent min-w-0 flex-1" disabled={busy} onClick={() => void api.approve([row.athleteId])}>
-          <Check aria-hidden="true" />{t('Approve and send')}
+          <Check aria-hidden="true" />{t('Approve')}
         </button>
       </>
     );
@@ -365,7 +389,7 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
   return (
     <BottomSheet open={open} onOpenChange={(next) => { if (!next) onClose(); }} size="md"
       title={row && target ? `${row.name} · ${weekday(target.date)} ${shortDate(target.date)}` : ''}
-      footer={<button type="button" className="g-btn g-btn-accent w-full" onClick={onClose}>{t('Done')}</button>}>
+      footer={<button type="button" className="g-btn g-btn-accent w-full" onClick={onClose} data-testid="proposal-edit-close">{t('Close')}</button>}>
       {open && run && target && row ? (
         <div className="flex min-w-0 flex-col gap-3">
           {run.kind === 'quality' ? (
@@ -584,6 +608,7 @@ export function WeekProposal() {
   return (
     <div className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-10 pt-safe lg:px-0 lg:pb-0 lg:pt-0" data-testid="week-proposal">
       <PageHeader leading={back} title={title} subtitle={subtitle} />
+      {api.load.status === 'ready' ? <DraftsLine api={api} /> : null}
       {body}
       <EditSheet api={api} target={editing} onTarget={setEditing} onClose={() => setEditing(null)} />
       <PreviewSheet api={api} row={preview ? api.proposals.find((item) => item.athleteId === preview) : undefined} onClose={() => setPreview(null)} />

@@ -199,6 +199,9 @@ export function useWeekProposals(weekStart: string) {
     }
   }, [assignments, autofill, loadAssignments, showToast, weekStart]);
 
+  // Only an athlete who gets workouts on the watch has drafts: everyone else sees a scheduled workout at once.
+  const garminAthleteIds = useMemo(() => new Set(active.filter((athlete) => athlete.garminConnected === true).map((athlete) => athlete.athleteId)), [active]);
+
   const counts = useMemo(() => countStatuses(proposals.map((row) => row.status)), [proposals]);
   // The context loads after the lists: until it does, every week would look "planned by you".
   const ready = load.status === 'ready' && (autofill.context !== null || autofill.contextError !== '');
@@ -218,6 +221,9 @@ export function useWeekProposals(weekStart: string) {
     autofill,
     approve,
     assignments,
+    onAssignmentsChange,
+    reloadAssignments: onReload,
+    garminAthleteIds,
     toast,
     dismissToast,
   };

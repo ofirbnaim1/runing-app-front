@@ -43,7 +43,7 @@ export function statusLabel(status: ProposalStatus): string {
   switch (status) {
     case 'review': return t('To review');
     case 'ready': return t('Ready');
-    case 'approved': return t('Approved · sent');
+    case 'approved': return t('Week approved');
     case 'rejected': return t('Rejected');
     default: return t('Planned by you');
   }

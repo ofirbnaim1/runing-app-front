@@ -284,6 +284,7 @@ export function SeasonPlanCard({ athleteId, onAddRace, athleteNames, athlete, gr
           onAddRace={athlete ? addRace : () => { setStep(null); onAddRace(); }}
           onOpenProfile={onOpenProfile ? () => { setStep(null); onOpenProfile(); } : undefined}
           pickRaceId={pickedRace}
+          onOpenProposal={toProposal}
           seed={context.plan || context.draft ? null : newLadderRequest(context.today)}
         />
       ) : null}

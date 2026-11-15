@@ -135,7 +135,7 @@ export function ProposalDayRows({ weekStart, assignments, suggestions, racePlans
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                     <WorkoutTypeTag workoutType={type} className="g-type-tag-sm" />
-                    <span className="g-caption g-muted">{approved ? t('Approved · sent') : t('Scheduled by you')}</span>
+                    <span className="g-caption g-muted">{approved ? t('Week approved') : t('Scheduled by you')}</span>
                   </span>
                   {item.assignment.code ? <bdi dir="ltr" className="g-num g-small text-g-text-2 text-start">{item.assignment.code}</bdi> : null}
                 </span>

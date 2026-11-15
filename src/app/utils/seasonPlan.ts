@@ -1,6 +1,7 @@
 import type {
   SaveSeasonPlanRequest,
   SeasonBlock,
+  SeasonDefault,
   SeasonDeviation,
   SeasonGoalKind,
   SeasonPhase,
@@ -381,6 +382,40 @@ export function arcBars(plan: SeasonPlan, progress?: SeasonProgress | null): Arc
       fill: started && !pending && planned! > 0 ? Math.min(1, doneOf(actual!) / planned!) : null,
       status: actual?.status ?? null,
       donePercent: actual?.donePercent ?? null,
+    };
+  });
+}
+
+/** The coach's default for a race distance, if they saved one. */
+export function seasonDefaultFor(defaults: readonly SeasonDefault[] | null | undefined, distanceKm: number | null | undefined): SeasonDefault | undefined {
+  if (distanceKm == null) return undefined;
+  return (defaults ?? []).find((item) => Math.abs(item.distanceKm - distanceKm) < 0.05);
+}
+
+/**
+ * A plan's blocks with the coach's default laid over them: the session kinds of each block, and the weeks of the
+ * specific and taper blocks when the season is long enough to leave a build block. The build weeks are never
+ * taken from a default: they are what is left until the race.
+ */
+export function applySeasonDefault(blocks: readonly SeasonBlock[], value: SeasonDefault): SeasonBlock[] {
+  const total = blocks.reduce((sum, block) => sum + block.weeks, 0);
+  const wanted = value.blocks.filter((block) => block.phase !== 'build').reduce((sum, block) => sum + block.weeks, 0);
+  const fits = wanted > 0 && wanted < total;
+  return blocks.map((block) => {
+    const from = value.blocks.find((item) => item.phase === block.phase);
+    if (!from) return block;
+    return {
+      ...block,
+      weeks: fits && block.phase !== 'build' ? from.weeks : block.weeks,
+      keySession: from.keySession || block.keySession,
+      secondSession: from.secondSession || block.secondSession,
+      longRun: from.longRun || block.longRun,
+      keySessionOther: from.keySessionOther ?? null,
+      secondSessionOther: from.secondSessionOther ?? null,
+      longRunOther: from.longRunOther ?? null,
+      keySessionAlternates: from.keySessionAlternates ?? [],
+      secondSessionAlternates: from.secondSessionAlternates ?? [],
+      longRunInLightWeek: from.longRunInLightWeek ?? null,
     };
   });
 }

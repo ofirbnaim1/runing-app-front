@@ -172,6 +172,38 @@ test('the review groups the weeks by block and says the shared long run once', a
   assert.notEqual(weekSessions(season, season.weeks[1]).longRun, groups[0].longRun);
 });
 
+test("the coach's default gives a new plan its session kinds and block lengths, never the build weeks or any number", async () => {
+  const { applySeasonDefault, seasonDefaultFor } = await import('./seasonPlan.ts');
+  const blocks = [
+    { phase: 'build' as const, weeks: 9, keySession: 'tempo_t', secondSession: 'intervals', longRun: 'easy' },
+    { phase: 'specific' as const, weeks: 6, keySession: 'tempo_m', secondSession: 'intervals', longRun: 'easy' },
+    { phase: 'taper' as const, weeks: 3, keySession: 'tempo_m', secondSession: 'none', longRun: 'easy' },
+  ];
+  const mine = {
+    distanceKm: 42.2,
+    deloadEvery: 3,
+    blocks: [
+      { phase: 'build' as const, weeks: 0, keySession: 'progression', secondSession: 'hills', longRun: 'progressive_finish', keySessionAlternates: ['tempo_t'] },
+      { phase: 'taper' as const, weeks: 2, keySession: 'tempo_m', secondSession: 'none', longRun: 'easy' },
+    ],
+  };
+  assert.equal(seasonDefaultFor([mine], 42.2), mine);
+  assert.equal(seasonDefaultFor([mine], 21.1), undefined);
+  assert.equal(seasonDefaultFor(null, 42.2), undefined);
+
+  const applied = applySeasonDefault(blocks, mine);
+  assert.deepEqual(applied.map((block) => block.weeks), [9, 6, 2]);
+  assert.equal(applied[0].keySession, 'progression');
+  assert.deepEqual(applied[0].keySessionAlternates, ['tempo_t']);
+  // A block the default does not hold stays as the server made it.
+  assert.equal(applied[1].keySession, 'tempo_m');
+
+  // A season too short for the default's specific and taper weeks keeps its own lengths and takes the kinds.
+  const short = applySeasonDefault(blocks.map((block) => ({ ...block, weeks: block.phase === 'taper' ? 1 : 0 })), mine);
+  assert.deepEqual(short.map((block) => block.weeks), [0, 0, 1]);
+  assert.equal(short[0].longRun, 'progressive_finish');
+});
+
 test('position reads before, during and after the season', () => {
   const season = plan([week(1, '2026-11-01'), week(2, '2026-11-08')]);
   assert.equal(seasonPosition(season, '2026-10-30').state, 'before');

@@ -18,6 +18,8 @@ export type SeasonWeekPreviewProps = {
   plan: SeasonPlan;
   /** The week as the coach is editing it: every change shows here at once. */
   week: SeasonWeek;
+  /** Opens the weekly approval on this athlete and week: where a proposed workout is really chosen and changed. */
+  onOpenProposal?: (weekStart: string) => void;
 };
 
 type Loaded = {
@@ -38,7 +40,7 @@ type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; da
  * The workouts the weekly proposal will suggest for this season week, drawn exactly as the "שבוע מוצע" screen draws a
  * week: the same engine, the athlete's own paces and Library, and the same strip and day rows. Nothing is saved.
  */
-export function SeasonWeekPreview({ plan, week }: SeasonWeekPreviewProps) {
+export function SeasonWeekPreview({ plan, week, onOpenProposal }: SeasonWeekPreviewProps) {
   const { clubId, coachEmail } = getPlanningSession();
   const [state, setState] = useState<State>({ status: 'loading' });
   const weekStart = week.weekStart.slice(0, 10);
@@ -84,6 +86,10 @@ export function SeasonWeekPreview({ plan, week }: SeasonWeekPreviewProps) {
       : firstWeekAutofill(input);
   }, [data, season]);
   const cells = useMemo(() => (data ? proposedCells(data.weekStart, data.assignments, result) : []), [data, result]);
+  // The weekly approval takes this week and the next one: only there a workout is really chosen, so only those
+  // weeks lead to it, and only once the plan is approved (a draft does not feed the proposal).
+  const canOpenProposal = Boolean(onOpenProposal && data && plan.status === 'approved'
+    && data.weekStart >= addDays(data.today, -6) && data.weekStart <= addDays(data.today, 7));
   // The proposed workout the coach opened: its structure and the athlete's paces, read only.
   const [openId, setOpenId] = useState<string | null>(null);
   const opened = openId ? (result?.suggestions ?? []).find((item) => item.id === openId) : undefined;
@@ -97,6 +103,7 @@ export function SeasonWeekPreview({ plan, week }: SeasonWeekPreviewProps) {
       <div className="flex min-w-0 flex-col gap-0.5">
         <h3 className="g-body font-semibold text-g-text">{t('Workouts the proposal will suggest')}</h3>
         <span className="g-caption g-muted">{t("With the athlete's paces and your Library, as on the week proposal. Nothing is saved.")}</span>
+        <span className="g-caption g-muted" data-testid="season-preview-estimate">{t('An estimate. The final choice is made each week, by what was run before it.')}</span>
       </div>
       {state.status === 'loading' ? (
         <GlassCard padding="md"><span className="g-small g-muted">{t('Loading the week…')}</span></GlassCard>
@@ -142,7 +149,13 @@ export function SeasonWeekPreview({ plan, week }: SeasonWeekPreviewProps) {
             ) : (
               <span className="g-small g-muted">{opened.kind === 'easy' ? t('An easy run with no pace target and no parts.') : t('This run has no parts: one stretch at an easy effort.')}</span>
             )}
-            <span className="g-caption g-muted">{t('For reading only. The week is changed and sent from the week proposal.')}</span>
+            {canOpenProposal ? (
+              <button type="button" className="g-btn self-start" onClick={() => onOpenProposal!(data.weekStart)} data-testid="season-workout-to-proposal">
+                {t('Change it in the proposed week')}
+              </button>
+            ) : (
+              <span className="g-caption g-muted">{t('For reading only. The workout is chosen for good in its own week, in the proposed week.')}</span>
+            )}
           </div>
         </BottomSheet>
       ) : null}

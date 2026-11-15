@@ -8,6 +8,8 @@ import type {
   SeasonChangeResponse,
   SeasonPlanContextResponse,
   SeasonPlanResultResponse,
+  SeasonBlock,
+  SeasonDefaultsResponse,
 } from './planning-contracts';
 import type { CoachDayReportResponse } from './day-report-contracts';
 import type {
@@ -160,6 +162,22 @@ export async function applySeasonPlan(athleteId: string, payload: SeasonApplyReq
 export async function applySeasonPlanChange(athleteId: string, payload: SeasonChangeRequest) {
   const response = await apiClient.post<SeasonChangeResponse>(`/api/coach/athletes/${athleteId}/season-plan/apply-change`, payload);
   return response.data;
+}
+
+/** The coach's own default structures, one per race distance. */
+export async function getSeasonDefaults() {
+  const response = await apiClient.get<SeasonDefaultsResponse>('/api/coach/season-defaults');
+  return response.data.items ?? [];
+}
+
+export async function saveSeasonDefault(payload: { distanceKm: number; blocks: SeasonBlock[]; deloadEvery: number }) {
+  const response = await apiClient.put<SeasonDefaultsResponse>('/api/coach/season-defaults', payload);
+  return response.data.items ?? [];
+}
+
+export async function deleteSeasonDefault(distanceKm: number) {
+  const response = await apiClient.delete<SeasonDefaultsResponse>('/api/coach/season-defaults', { params: { distanceKm } });
+  return response.data.items ?? [];
 }
 
 export async function deleteSeasonPlan(athleteId: string) {

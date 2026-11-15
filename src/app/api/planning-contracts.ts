@@ -1786,6 +1786,18 @@ export interface SeasonProgress {
   deviation?: SeasonDeviation | null;
 }
 
+/** "My default": the structure a coach's new season plan for this distance starts from. Never numbers. */
+export interface SeasonDefault {
+  distanceKm: number;
+  blocks: SeasonBlock[];
+  deloadEvery: number;
+  updatedAt?: string;
+}
+
+export interface SeasonDefaultsResponse {
+  items: SeasonDefault[];
+}
+
 export interface SeasonPlanResultResponse {
   plan: SeasonPlan;
   warnings: SeasonPlanWarning[];

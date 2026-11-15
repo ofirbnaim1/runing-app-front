@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Flag } from 'lucide-react';
 import {
   approveSeasonPlan,
+  deleteSeasonDefault,
   deleteSeasonPlan,
+  getSeasonDefaults,
+  saveSeasonDefault,
   previewSeasonPlan,
   saveSeasonPlan,
 } from '../../../api/coach';
@@ -14,6 +17,7 @@ import type {
   SeasonPlanContextResponse,
   SeasonPlanWarning,
   SeasonWeek,
+  SeasonDefault,
   SeasonWeekProgress,
 } from '../../../api/planning-contracts';
 import { t, tn } from '../../../i18n/i18n.ts';
@@ -45,6 +49,8 @@ import {
   isLadder,
   seasonReviewGroups,
   type SeasonReviewGroup,
+  applySeasonDefault,
+  seasonDefaultFor,
 } from '../../../utils/seasonPlan.ts';
 import { LadderBlockRows, LadderGoalRows, LadderStartSection, LadderStructure, LadderWeekListRow, LadderWeeksTable } from './LadderParts';
 import { BottomSheet, ChoiceChips, GroupedInputRow, GroupedRow, GroupedSection, KeyValueRow, MultiChoiceChips, SheetFooterStatus } from '../../glass';
@@ -75,6 +81,8 @@ export type SeasonPlanSheetProps = {
   pickRaceId?: string | null;
   /** The athlete's profile, where a missing easy pace is set. Without it the missing line has no button. */
   onOpenProfile?: () => void;
+  /** Opens the weekly approval on this athlete and week: where a proposed workout is really chosen. */
+  onOpenProposal?: (weekStart: string) => void;
 };
 
 const STEP_LABELS = [() => t('Structure'), () => t('Quality by block'), () => t('Review')];
@@ -331,7 +339,7 @@ function BlockRows({
  * The coach builds and edits one athlete's season: structure, quality per block, then the weeks. Moving to the
  * weeks saves a draft, so nothing typed is lost; a change to a week saves at once. Coach-only.
  */
-export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startStep, onSaved, onAddRace, seed, pickRaceId, onOpenProfile }: SeasonPlanSheetProps) {
+export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startStep, onSaved, onAddRace, seed, pickRaceId, onOpenProfile, onOpenProposal }: SeasonPlanSheetProps) {
   const initial = context.plan ?? context.draft ?? (seed ? emptyPlanOf(seed) : null);
   const isDesktop = useIsDesktopDialog();
   const [step, setStep] = useState<SeasonStep>(startStep);
@@ -356,6 +364,34 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
   const previewRun = useRef(0);
   const [previewLost, setPreviewLost] = useState(false);
   const [previewTry, setPreviewTry] = useState(0);
+  // Something typed and not saved yet: closing asks first. Saving a draft clears it.
+  const touched = useRef(false);
+  const [confirmClose, setConfirmClose] = useState(false);
+  // The coach's own default structures, one per race distance; null until loaded.
+  const [defaults, setDefaults] = useState<SeasonDefault[] | null>(null);
+  const [defaultNote, setDefaultNote] = useState<'applied' | 'saved' | 'failed' | null>(null);
+  const [defaultBusy, setDefaultBusy] = useState(false);
+  const appliedFor = useRef<number | null>(null);
+  const blocksTouched = useRef(false);
+
+  useEffect(() => {
+    let alive = true;
+    getSeasonDefaults()
+      .then((items) => { if (alive) setDefaults(items); })
+      .catch(() => { if (alive) setDefaults([]); });
+    return () => { alive = false; };
+  }, []);
+
+  // A plan not saved yet starts from the coach's default for its distance, once, and says so. A plan that was
+  // saved, and blocks the coach already changed, are never touched.
+  useEffect(() => {
+    if (!defaults || saved || !form || !plan || isLadder(form) || form.blocks.length === 0 || blocksTouched.current) return;
+    const mine = seasonDefaultFor(defaults, plan.raceDistanceKm ?? form.raceDistanceKm);
+    if (!mine || appliedFor.current === mine.distanceKm) return;
+    appliedFor.current = mine.distanceKm;
+    setForm((current) => (current ? { ...current, blocks: applySeasonDefault(current.blocks, mine), deloadEvery: mine.deloadEvery } : current));
+    setDefaultNote('applied');
+  }, [defaults, saved, form, plan]);
 
   // A preview answers for the form as it was: only the newest one may land.
   useEffect(() => {
@@ -393,6 +429,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
   useEffect(() => {
     if (!pickRaceId || pickedRace.current === pickRaceId || !races.some((race) => race.goalId === pickRaceId)) return;
     pickedRace.current = pickRaceId;
+    touched.current = true;
     setDistanceText(null);
     setStep(0);
     setForm((current) => (current && current.raceGoalId !== pickRaceId
@@ -407,10 +444,22 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
 
   if (!form || !plan) return null;
 
-  const update = (patch: Partial<SaveSeasonPlanRequest>) => setForm((current) => (current ? { ...current, ...patch } : current));
+  const update = (patch: Partial<SaveSeasonPlanRequest>) => {
+    touched.current = true;
+    setForm((current) => (current ? { ...current, ...patch } : current));
+  };
+  // Closing with something typed and not saved asks first; a saved plan and an untouched sheet close at once.
+  const requestClose = () => {
+    if (saving) return;
+    if (touched.current && !editing && !viewing) setConfirmClose(true);
+    else onOpenChange(false);
+  };
   const toggleRow = (row: string) => setOpenRow((current) => (current === row ? '' : row));
   const blockByPhase = (phase: SeasonPhase) => form.blocks.find((block) => block.phase === phase);
-  const setBlock = (next: SeasonBlock) => update({ blocks: form.blocks.map((block) => (block.phase === next.phase ? next : block)) });
+  const setBlock = (next: SeasonBlock) => {
+    blocksTouched.current = true;
+    update({ blocks: form.blocks.map((block) => (block.phase === next.phase ? next : block)) });
+  };
   const setBlockWeeks = (phase: SeasonPhase, value: string) => {
     const weeks = Number(value);
     const block = blockByPhase(phase);
@@ -428,6 +477,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
       setWarnings(result.warnings);
       setForm(toSaveRequest(result.plan));
       setSaved(true);
+      touched.current = false;
       onSaved(result.plan, false);
       return true;
     } catch {
@@ -551,7 +601,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
   } else if (step === 0) {
     footer = (
       <>
-        <button type="button" className="g-btn" onClick={() => (fromReview ? void goToReview() : onOpenChange(false))} disabled={saving || (fromReview && Boolean(error))}>{fromReview ? t('Back') : t('Cancel')}</button>
+        <button type="button" className="g-btn" onClick={() => (fromReview ? void goToReview() : requestClose())} disabled={saving || (fromReview && Boolean(error))}>{fromReview ? t('Back') : t('Cancel')}</button>
         <button type="button" className="g-btn g-btn-accent" onClick={() => setStep(1)} disabled={Boolean(error)} data-testid="season-next">{t('Next')}</button>
       </>
     );
@@ -584,6 +634,50 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
     );
   }
 
+  if (confirmClose) {
+    footer = (
+      <>
+        <span className="basis-full md:basis-auto md:me-auto">
+          <SheetFooterStatus tone="warn">{t('Leave without saving? What you typed will be lost.')}</SheetFooterStatus>
+        </span>
+        <button type="button" className="g-btn" onClick={() => setConfirmClose(false)} data-testid="season-close-stay">{t('Stay')}</button>
+        <button type="button" className="g-btn" onClick={() => { setConfirmClose(false); onOpenChange(false); }} data-testid="season-close-leave">{t('Leave without saving')}</button>
+      </>
+    );
+  }
+
+  // "My default": the structure of this plan, kept for the next plan of the same distance.
+  const defaultKm = ladder ? null : plan.raceDistanceKm ?? raceKm;
+  const myDefault = seasonDefaultFor(defaults, defaultKm);
+  const runDefault = async (work: () => Promise<SeasonDefault[]>, note: 'saved' | null) => {
+    setDefaultBusy(true);
+    try {
+      setDefaults(await work());
+      setDefaultNote(note);
+    } catch {
+      setDefaultNote('failed');
+    } finally {
+      setDefaultBusy(false);
+    }
+  };
+  const saveDefault = () => {
+    if (defaultKm == null) return;
+    // What is saved is what this plan already holds: it is not laid over the plan again.
+    appliedFor.current = Math.round(defaultKm * 10) / 10;
+    blocksTouched.current = true;
+    void runDefault(() => saveSeasonDefault({ distanceKm: defaultKm, blocks: form.blocks, deloadEvery: form.deloadEvery }), 'saved');
+  };
+  const applyDefault = () => {
+    if (!myDefault) return;
+    blocksTouched.current = true;
+    update({ blocks: applySeasonDefault(form.blocks, myDefault), deloadEvery: myDefault.deloadEvery });
+    setDefaultNote('applied');
+  };
+  const removeDefault = () => {
+    if (defaultKm == null) return;
+    void runDefault(() => deleteSeasonDefault(defaultKm), null);
+  };
+
   const shownWeek = viewing ?? editing;
   const title = shownWeek ? t('Week {number}', { number: shownWeek.number }) : t('Season plan');
   const description = shownWeek ? weekDates(shownWeek.weekStart) : targetName;
@@ -592,7 +686,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
   return (
     <BottomSheet
       open={open}
-      onOpenChange={(next) => { if (!saving) onOpenChange(next); }}
+      onOpenChange={(next) => { if (next) onOpenChange(true); else requestClose(); }}
       title={title}
       description={description}
       size="xl"
@@ -606,7 +700,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
         ladder ? <LadderWeekEditor plan={plan} week={editing} onChange={setEditing} /> : (
           <div className="g-season-split">
             <SeasonWeekEditor plan={plan} week={editing} onChange={setEditing} />
-            <div className="g-season-preview min-w-0"><SeasonWeekPreview plan={plan} week={editing} /></div>
+            <div className="g-season-preview min-w-0"><SeasonWeekPreview plan={plan} week={editing} onOpenProposal={onOpenProposal} /></div>
           </div>
         )
       ) : (
@@ -792,7 +886,30 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
               </div>
               {ladder
                 ? <p className="g-small g-muted m-0">{t('A rest day between every two sessions. Four sessions only after 3 clean weeks.')}</p>
-                : <p className="g-small g-muted m-0">{t('In a race week the race takes the place of the key session.')}</p>}
+                : (
+                  <>
+                    <p className="g-small g-muted m-0">{t('In a race week the race takes the place of the key session.')}</p>
+                    <p className="g-small g-muted m-0" data-testid="season-letters">{t('T is threshold pace (tempo). M is marathon pace.')}</p>
+                    {defaultKm != null && defaults ? (
+                      <div className="flex min-w-0 flex-col gap-2 border-t border-g-hair pt-3" data-testid="season-default">
+                        <span className="g-label">{t('My default')}</span>
+                        {defaultNote === 'applied' ? <p className="g-small m-0" role="status" data-testid="season-default-applied">{t('This plan started from your default for {km} km.', { km: shownKm(defaultKm) })}</p> : null}
+                        {defaultNote === 'saved' ? <p className="g-small m-0" role="status" data-testid="season-default-saved">{t("Saved. A new plan for {km} km starts from this structure. The numbers stay each athlete's own.", { km: shownKm(defaultKm) })}</p> : null}
+                        {defaultNote === 'failed' ? <p className="g-small m-0 text-missed" role="alert">{t('Could not save the default. Try again.')}</p> : null}
+                        {myDefault && defaultNote == null ? <p className="g-small g-muted m-0">{t('You have a default for {km} km.', { km: shownKm(defaultKm) })}</p> : null}
+                        <div className="flex min-w-0 flex-wrap gap-2">
+                          <button type="button" className="g-btn g-btn-sm" onClick={saveDefault} disabled={defaultBusy} data-testid="season-default-save">{t('Save as my default for {km} km', { km: shownKm(defaultKm) })}</button>
+                          {myDefault ? (
+                            <>
+                              <button type="button" className="g-btn g-btn-sm" onClick={applyDefault} disabled={defaultBusy} data-testid="season-default-apply">{t('Apply it here')}</button>
+                              <button type="button" className="g-btn g-btn-sm" onClick={removeDefault} disabled={defaultBusy} data-testid="season-default-delete">{t('Delete my default')}</button>
+                            </>
+                          ) : null}
+                        </div>
+                      </div>
+                    ) : null}
+                  </>
+                )}
             </div>
           ) : null}
 
@@ -817,6 +934,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
                 <Flag aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                 {ladder ? <>{goalKindLabel(plan.goalKind, plan.raceName)} · {formatMonthDay(plan.raceDate)}</> : plan.noRace ? blockText(plan) : <>{plan.raceName} · {formatMonthDay(plan.raceDate)}</>}
               </p>
+              {ladder ? null : <p className="g-small g-muted m-0">{t('T is threshold pace (tempo). M is marathon pace.')}</p>}
               <p className="g-small g-muted m-0">{t('Nothing here reaches the athlete. The workouts are approved and sent one week at a time, in the proposed week, so each week fits what was run before it.')}</p>
               {saved ? (
                 confirmDelete ? (

@@ -23,6 +23,12 @@ test('week proposal screen: approve, reject and restore go through the board aut
   assert.match(screen, /api\.approve\(\[row\.athleteId\]\)/);
   assert.match(screen, /api\.approve\(readyIds\)/);
   assert.doesNotMatch(screen, /api\.autofill\.approve\(/);
+  // Approving does not send to the watch: the button and the status say "approved", never "sent", and the drafts
+  // of the week are sent from this screen, for athletes with a watch only.
+  assert.doesNotMatch(screen, /Approve and send|Approved · sent/);
+  assert.match(screen, /api\.garminAthleteIds\.has\(item\.athleteId\)/);
+  assert.match(screen, /<GarminBulkSend /);
+  assert.doesNotMatch(read('../components/coach-board/week-proposal-view.ts'), /Approved · sent/);
   const hook = read('../components/coach-board/useWeekProposals.ts');
   assert.match(hook, /fresh = await loadAssignments\(\)/);
   assert.match(hook, /return await autofill\.approve\(athleteIds\)/);
