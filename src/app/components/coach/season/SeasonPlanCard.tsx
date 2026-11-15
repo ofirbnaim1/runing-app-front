@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { getSeasonPlan, recomputeSeasonPlan } from '../../../api/coach';
-import type { SeasonPlan, SeasonPlanContextResponse, SeasonProgress, SeasonRaceOption } from '../../../api/planning-contracts';
+import type { Athlete, AthleteGroup, SeasonPlan, SeasonPlanContextResponse, SeasonProgress, SeasonRaceOption } from '../../../api/planning-contracts';
+import type { CalendarEvent } from '../../../api/range-events-contracts';
+import { withBackNavigation } from '../../../navigation/backNavigation';
+import { CalendarEventDialog } from '../../calendar-events/CalendarEventDialog';
+import { weekRangeText } from '../../coach-board/week-proposal-view.ts';
 import { t, tn } from '../../../i18n/i18n.ts';
 import { formatMonthDay } from '../../../utils/coachGlass';
-import { blockText, deviationText, goalKindLabel, isLadder, ladderStepText, minutesText, newLadderRequest, phaseLabel, progressByWeek, seasonPosition, shownKm, weekSessions } from '../../../utils/seasonPlan.ts';
+import { blockText, deviationText, goalKindLabel, isLadder, ladderStepText, minutesText, newLadderRequest, phaseLabel, progressByWeek, seasonNextStep, seasonPosition, shownKm, weekSessions } from '../../../utils/seasonPlan.ts';
 import { CardChevron, GlassCard, KeyValueRow, ToneBadge } from '../../glass';
 import { SeasonArc } from './SeasonArc';
 import { SeasonPlanSheet, type SeasonStep } from './SeasonPlanSheet';
@@ -18,6 +23,8 @@ export type SeasonPlanCardViewProps = {
   recompute?: 'busy' | 'done' | 'failed' | null;
   /** The athlete whose plan this one was made from, when the plan carries a line of origin. */
   originName?: string;
+  /** Opens the weekly approval ("שבוע מוצע") on this athlete for the given week; without it the card shows no next step. */
+  onNextStep?: (weekStart: string) => void;
 };
 
 function raceLine(name: string, distanceKm: number | null | undefined, daysUntil: number | null) {
@@ -93,8 +100,9 @@ function ApprovedBody({ plan, progress, today }: { plan: SeasonPlan; progress?: 
 }
 
 /** The card itself, with no loading of its own, so each state renders in a test. */
-export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace, onRecompute, recompute, originName }: SeasonPlanCardViewProps) {
+export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace, onRecompute, recompute, originName, onNextStep }: SeasonPlanCardViewProps) {
   const { plan, draft, races, progress, today } = context;
+  const nextStep = plan && onNextStep ? seasonNextStep(plan, progress, today) : null;
   const target: SeasonRaceOption | undefined = races.find((race) => race.goalId === (plan ?? draft)?.raceGoalId);
   const heading = (
     <span className="flex min-w-0 items-center justify-between gap-3">
@@ -137,6 +145,21 @@ export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace, onRe
         {plan.status === 'approved' ? <ApprovedBody plan={plan} progress={progress} today={today} /> : <span className="g-small text-g-text">{t('Continue editing')}</span>}
       </button>
       {savedNote ? <p className="g-small g-muted m-0 mt-2" role="status">{t('Season saved. Only the coaching staff can see it.')}</p> : null}
+      {nextStep ? (
+        <div className="mt-3 flex min-w-0 flex-col gap-2 border-t border-g-hair pt-3" data-testid="season-next-step" data-state={nextStep.state}>
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <p className="g-small m-0 min-w-0 flex-[1_1_12rem] break-words font-semibold">
+              {nextStep.state === 'waiting'
+                ? t('The workouts of {range} wait for your approval', { range: weekRangeText(nextStep.weekStart) })
+                : t('The workouts of {range} are already scheduled', { range: weekRangeText(nextStep.weekStart) })}
+            </p>
+            <button type="button" className={nextStep.state === 'waiting' ? 'g-btn g-btn-accent g-btn-sm' : 'g-btn g-btn-sm'} onClick={() => onNextStep!(nextStep.weekStart)} data-testid="season-to-proposal">
+              {nextStep.state === 'waiting' ? t('To the proposed week') : t('View the week')}
+            </button>
+          </div>
+          {nextStep.state === 'waiting' ? <p className="g-small g-muted m-0 min-w-0 break-words">{t('The season becomes workouts one week at a time, so each week fits what was run the week before.')}</p> : null}
+        </div>
+      ) : null}
       {plan.copiedFromAthleteId && plan.copiedAt ? (
         <p className="g-small g-muted m-0 mt-2 min-w-0 break-words" data-testid="season-origin">
           {originName
@@ -160,9 +183,16 @@ export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace, onRe
 }
 
 /** The athlete board's season card and its sheet. Coach-only: the athlete has no route to any of this. */
-export function SeasonPlanCard({ athleteId, onAddRace, athleteNames }: {
+export function SeasonPlanCard({ athleteId, onAddRace, athleteNames, athlete, groups, onEventSaved, onOpenProfile }: {
   athleteId: string;
+  /** Where races are added when the card cannot add one itself (no athlete given). */
   onAddRace: () => void;
+  /** With the athlete, "add a goal" opens the race form right here, priority A chosen, and comes back to the plan. */
+  athlete?: Athlete;
+  groups?: ReadonlyArray<AthleteGroup>;
+  onEventSaved?: (event: CalendarEvent, previous: CalendarEvent | null) => void;
+  /** The athlete's profile: where a missing easy pace is set. */
+  onOpenProfile?: () => void;
   /** The club's athletes by id: names the athlete an older plan was made from. Plans are built per athlete. */
   athleteNames?: Readonly<Record<string, string>>;
 }) {
@@ -170,6 +200,11 @@ export function SeasonPlanCard({ athleteId, onAddRace, athleteNames }: {
   const [failed, setFailed] = useState(false);
   const [step, setStep] = useState<SeasonStep | null>(null);
   const [savedNote, setSavedNote] = useState(false);
+  const [addingRace, setAddingRace] = useState(false);
+  // The race just added from here: the plan sheet opens on it.
+  const [pickedRace, setPickedRace] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const location = useLocation();
   const loadRun = useRef(0);
 
   // Only the newest answer lands: moving to another athlete must never show the last athlete's plan.
@@ -190,8 +225,16 @@ export function SeasonPlanCard({ athleteId, onAddRace, athleteNames }: {
     setContext(null);
     setSavedNote(false);
     setRecompute(null);
+    setAddingRace(false);
+    setPickedRace(null);
     void load();
   }, [load]);
+
+  const addRace = athlete ? () => setAddingRace(true) : onAddRace;
+  const toProposal = (weekStart: string) => navigate(
+    `/planning/proposal?week=${weekStart}&athlete=${encodeURIComponent(athleteId)}`,
+    { state: withBackNavigation({}, { to: `${location.pathname}${location.search}`, label: 'Athlete' }) },
+  );
 
   const update = useCallback(async () => {
     setRecompute('busy');
@@ -220,7 +263,8 @@ export function SeasonPlanCard({ athleteId, onAddRace, athleteNames }: {
         context={context}
         savedNote={savedNote}
         onOpen={(next) => { setSavedNote(false); setRecompute(null); setStep(next); }}
-        onAddRace={onAddRace}
+        onAddRace={addRace}
+        onNextStep={toProposal}
         onRecompute={() => void update()}
         recompute={recompute}
         originName={context.plan?.copiedFromAthleteId ? athleteNames?.[context.plan.copiedFromAthleteId] : undefined}
@@ -237,8 +281,30 @@ export function SeasonPlanCard({ athleteId, onAddRace, athleteNames }: {
           context={context}
           startStep={step}
           onSaved={(_plan, approvedNow) => { if (approvedNow) setSavedNote(true); }}
-          onAddRace={() => { setStep(null); onAddRace(); }}
+          onAddRace={athlete ? addRace : () => { setStep(null); onAddRace(); }}
+          onOpenProfile={onOpenProfile ? () => { setStep(null); onOpenProfile(); } : undefined}
+          pickRaceId={pickedRace}
           seed={context.plan || context.draft ? null : newLadderRequest(context.today)}
+        />
+      ) : null}
+      {athlete ? (
+        <CalendarEventDialog
+          open={addingRace}
+          onOpenChange={setAddingRace}
+          mode="coach"
+          event={null}
+          initialDate={context.today}
+          initialAthleteId={athlete.athleteId}
+          initialPriority="A"
+          athletes={[athlete]}
+          groups={groups ?? []}
+          onSaved={(saved, previous) => {
+            onEventSaved?.(saved, previous);
+            setPickedRace(saved.type === 'race' ? saved.eventId : null);
+            // The plan is built on the new race: the sheet opens (or stays open) with it chosen.
+            void load().then(() => setStep((current) => current ?? 0));
+          }}
+          onDeleted={() => undefined}
         />
       ) : null}
     </>

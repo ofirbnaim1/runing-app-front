@@ -92,6 +92,31 @@ test('an approved season shows where the athlete is and a week without numbers s
   });
 });
 
+test('an approved season says what comes next: the week that waits for the weekly approval, with the way there', async () => {
+  await withCard((card) => {
+    const show = (value: SeasonPlanContextResponse, extra: Record<string, unknown> = { onNextStep: () => undefined }) =>
+      renderToStaticMarkup(createElement(card as never, { context: value, onOpen: () => undefined, onAddRace: () => undefined, ...extra } as never));
+    // Tuesday of week 1, nothing scheduled: this week is still the one to approve.
+    const first = show(context({ plan: plan('approved'), today: '2026-11-03' }));
+    assert.match(first, /data-testid="season-next-step" data-state="waiting"/);
+    assert.match(first, /1–7\.11/);
+    assert.match(first, /data-testid="season-to-proposal"/);
+    // The way there is its own control, outside the button that opens the season.
+    assert.ok(first.indexOf('season-to-proposal') > first.indexOf('</button>'));
+    // Thursday: next week is the one, and once it holds workouts the line is quiet.
+    assert.match(show(context({ plan: plan('approved'), today: '2026-11-05' })), /8–14\.11/);
+    const scheduled = show(context({
+      plan: plan('approved'),
+      today: '2026-11-05',
+      progress: { weeks: [{ number: 2, weekStart: '2026-11-08', finished: false, assignedKm: 40, doneKm: 0 }] },
+    }));
+    assert.match(scheduled, /data-state="scheduled"/);
+    // A draft has no next step yet, and a card with no way to the proposal shows none.
+    assert.doesNotMatch(show(context({ plan: plan('draft'), today: '2026-11-03' })), /season-next-step/);
+    assert.doesNotMatch(show(context({ plan: plan('approved'), today: '2026-11-03' }), {}), /season-next-step/);
+  });
+});
+
 test('an approved plan of earlier rules says so and offers the update; a current one, a draft, and a card with no update do not', async () => {
   await withCard((card) => {
     const old = { warnings: [{ code: 'rules_updated' }] } as Partial<SeasonPlanContextResponse>;

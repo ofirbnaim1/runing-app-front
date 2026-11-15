@@ -63,8 +63,8 @@ function forAthlete(athleteId: string) {
   };
 }
 
-/** Week N of the review: a button on the phone, a table row on the computer. */
-const weekRow = (page: Page, n: number): Locator => page.locator(`[data-testid="season-week-${n}"], tbody tr[data-phase]:nth-child(${n})`);
+/** Week N of the review: a compact row on the phone, a table row on the computer (block rows sit between them). */
+const weekRow = (page: Page, n: number): Locator => page.getByTestId(`season-week-${n}`);
 
 test('a season is built, saved, edited, approved and deleted against the server', async ({ page }) => {
   test.setTimeout(150_000);
@@ -85,6 +85,10 @@ test('a season is built, saved, edited, approved and deleted against the server'
     // The QA athletes have no weekly target and under three weeks of runs: the coach types the peak and the
     // starting point, and the first step stops saying what is missing.
     await expect(page.getByTestId('season-missing')).toBeVisible();
+    // 2026-11-15: every missing number leads to where it is fixed, and the peak field itself says it is missing.
+    await page.getByTestId('season-fix-no_weekly_target').click();
+    await expect(page.getByTestId('season-peak-km').locator('input')).toBeFocused();
+    await expect(page.getByTestId('season-peak-km')).toContainText('חסר');
     await sheet.getByLabel('נפח שיא').fill('70');
     await sheet.getByLabel('נפח שבועי').fill('36');
     await sheet.getByLabel('הארוכה הכי גדולה').fill('18');
@@ -157,6 +161,19 @@ test('a season is built, saved, edited, approved and deleted against the server'
     expect(board.athletes[0].targetFromSeason).toBe(true);
     expect(board.athletes[0].targetKm).toBe(third.plannedKm);
     await page.screenshot({ path: `test-results/season-flow-card-${test.info().project.name}.png` });
+
+    // 2026-11-15: the approved season says what comes next and leads there: the weekly approval, on this athlete
+    // and on the week that waits. The week is measured against the plan, and Back returns to the athlete.
+    const next = page.getByTestId('season-next-step');
+    await expect(next).toBeVisible();
+    await page.getByTestId('season-to-proposal').click();
+    await expect(page).toHaveURL(/\/planning\/proposal\?week=\d{4}-\d{2}-\d{2}&athlete=/);
+    await expect(page.getByTestId('week-proposal')).toBeVisible();
+    await expect(page.getByTestId('proposal-plan-delta').first()).toBeVisible({ timeout: 30_000 });
+    await page.screenshot({ path: `test-results/season-flow-proposal-${test.info().project.name}.png` });
+    await page.getByRole('button', { name: /^חזרה/ }).first().click();
+    await expect(page).toHaveURL(/\/planning\/athlete-view/);
+    await expect(card).toContainText(RACE_TITLE);
 
     // Deleted from the review step: the card offers to build again.
     await card.getByRole('button').first().click();

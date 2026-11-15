@@ -6,6 +6,7 @@ import {
   cellsKm,
   countStatuses,
   deltaText,
+  planDeltaText,
   proposalStatus,
   proposalWeekStart,
   proposedCells,
@@ -95,11 +96,19 @@ test('delta against the 3-week average', () => {
   assert.notEqual(deltaText(50, null), deltaText(50, 50));
 });
 
-test('the proposal shows from Thursday, for next week', () => {
-  assert.equal(proposalWeekStart('2026-10-28'), null); // Wednesday
+test('a season week is measured against the plan, not the recent average', () => {
+  assert.equal(planDeltaText(52, 52), planDeltaText(53, 52));
+  assert.match(planDeltaText(60, 52), /8/);
+  assert.match(planDeltaText(40, 52), /12/);
+  assert.notEqual(planDeltaText(60, 52), planDeltaText(44, 52));
+});
+
+test('the proposal shows every day, for next week', () => {
+  assert.equal(proposalWeekStart('2026-10-25'), WEEK); // Sunday: a season built today finds its weekly approval
+  assert.equal(proposalWeekStart('2026-10-28'), WEEK); // Wednesday
   assert.equal(proposalWeekStart('2026-10-29'), WEEK); // Thursday
   assert.equal(proposalWeekStart('2026-10-31'), WEEK); // Saturday
-  assert.equal(proposalWeekStart('2026-11-01'), null); // Sunday: the new week started
+  assert.equal(proposalWeekStart('2026-11-01'), '2026-11-08'); // Sunday: the new week started
   assert.equal(weekRangeText(WEEK), '1–7.11');
   assert.equal(weekRangeText('2026-11-29'), '29.11–5.12');
 });

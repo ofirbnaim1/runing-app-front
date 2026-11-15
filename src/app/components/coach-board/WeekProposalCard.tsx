@@ -8,10 +8,9 @@ import { proposalWeekStart, weekRangeText } from './week-proposal-view.ts';
 
 export const WEEK_PROPOSAL_PATH = '/planning/proposal';
 
-// Coach Today, from Thursday: next week's proposals as one row inside "Needs you"; the row opens "שבוע מוצע".
+// Coach Today, every day: next week's proposals as one row inside "Needs you"; the row opens "שבוע מוצע".
 export function WeekProposalCard() {
-  const weekStart = proposalWeekStart(todayIsoDate());
-  return weekStart ? <WeekProposalLine weekStart={weekStart} inline /> : null;
+  return <WeekProposalLine weekStart={proposalWeekStart(todayIsoDate())} inline />;
 }
 
 /** Nothing to approve yet: a quiet line that still leads to "שבוע מוצע", so the screen stays reachable. */
@@ -25,10 +24,9 @@ function NoProposalsLine() {
   );
 }
 
-// Athletes tab (roster), from Thursday: one line that opens "שבוע מוצע".
+// Athletes tab (roster), every day: one line that opens "שבוע מוצע".
 export function WeekProposalRow() {
-  const weekStart = proposalWeekStart(todayIsoDate());
-  return weekStart ? <WeekProposalLine weekStart={weekStart} /> : null;
+  return <WeekProposalLine weekStart={proposalWeekStart(todayIsoDate())} />;
 }
 
 function WeekProposalLine({ weekStart, inline = false }: { weekStart: string; inline?: boolean }) {

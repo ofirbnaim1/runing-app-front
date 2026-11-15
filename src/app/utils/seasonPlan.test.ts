@@ -141,6 +141,37 @@ test('a week of its own overrides its block', () => {
   assert.equal(sessions.longRun, 'Easy');
 });
 
+test('after an approved season the next step is the week to approve: this week while young and empty, else next week', async () => {
+  const { seasonNextStep } = await import('./seasonPlan.ts');
+  const season = { ...plan([week(1, '2026-11-01'), week(2, '2026-11-08')]), status: 'approved' as const };
+  const held = (weekStart: string) => ({ weeks: [{ number: 1, weekStart, finished: false, assignedKm: 30, doneKm: 0 }] });
+  assert.deepEqual(seasonNextStep(season, null, '2026-11-01'), { weekStart: '2026-11-01', state: 'waiting' }); // Sunday
+  assert.deepEqual(seasonNextStep(season, null, '2026-11-03'), { weekStart: '2026-11-01', state: 'waiting' }); // Tuesday
+  assert.deepEqual(seasonNextStep(season, null, '2026-11-04'), { weekStart: '2026-11-08', state: 'waiting' }); // Wednesday
+  assert.deepEqual(seasonNextStep(season, held('2026-11-01'), '2026-11-01'), { weekStart: '2026-11-08', state: 'waiting' });
+  assert.deepEqual(seasonNextStep(season, held('2026-11-08'), '2026-11-05'), { weekStart: '2026-11-08', state: 'scheduled' });
+  // Before the season: the week before it opens points at the first week. After its last week: nothing.
+  assert.deepEqual(seasonNextStep(season, null, '2026-10-28'), { weekStart: '2026-11-01', state: 'waiting' });
+  assert.equal(seasonNextStep(season, null, '2026-10-20'), null);
+  assert.equal(seasonNextStep(season, null, '2026-11-12'), null);
+  assert.equal(seasonNextStep({ ...season, status: 'draft' }, null, '2026-11-03'), null);
+});
+
+test('the review groups the weeks by block and says the shared long run once', async () => {
+  const { seasonReviewGroups } = await import('./seasonPlan.ts');
+  const season = plan([
+    week(1, '2026-11-01'),
+    week(2, '2026-11-08', { longRun: 'easy' }),
+    week(3, '2026-11-15'),
+    week(4, '2026-11-22', { phase: 'taper' }),
+  ]);
+  const groups = seasonReviewGroups(season);
+  assert.deepEqual(groups.map((group) => [group.phase, group.weeks.length]), [['build', 3], ['taper', 1]]);
+  // Two of the three build weeks share the block's long run: that is the one said on the block.
+  assert.equal(groups[0].longRun, weekSessions(season, season.weeks[0]).longRun);
+  assert.notEqual(weekSessions(season, season.weeks[1]).longRun, groups[0].longRun);
+});
+
 test('position reads before, during and after the season', () => {
   const season = plan([week(1, '2026-11-01'), week(2, '2026-11-08')]);
   assert.equal(seasonPosition(season, '2026-10-30').state, 'before');

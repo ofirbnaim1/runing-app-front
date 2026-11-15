@@ -18,8 +18,14 @@ test('week proposal: coach route, Home card from Thursday, nothing changes the m
 
 test('week proposal screen: approve, reject and restore go through the board autofill hook', () => {
   const screen = read('./WeekProposal.tsx');
-  assert.match(screen, /api\.autofill\.approve\(\[row\.athleteId\]\)/);
-  assert.match(screen, /api\.autofill\.approve\(readyIds\)/);
+  // Approving reads the week again first (a week already scheduled from another window is never scheduled twice),
+  // then goes through the board autofill hook.
+  assert.match(screen, /api\.approve\(\[row\.athleteId\]\)/);
+  assert.match(screen, /api\.approve\(readyIds\)/);
+  assert.doesNotMatch(screen, /api\.autofill\.approve\(/);
+  const hook = read('../components/coach-board/useWeekProposals.ts');
+  assert.match(hook, /fresh = await loadAssignments\(\)/);
+  assert.match(hook, /return await autofill\.approve\(athleteIds\)/);
   assert.match(screen, /api\.autofill\.rejectWeeks\(\[row\.athleteId\]\)/);
   assert.match(screen, /api\.autofill\.restoreRejections\(row\.athleteId\)/);
   // Easy runs carry no pace target; the athlete preview hides the proposal wording.

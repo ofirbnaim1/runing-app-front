@@ -385,6 +385,64 @@ export function arcBars(plan: SeasonPlan, progress?: SeasonProgress | null): Arc
   });
 }
 
+export type SeasonReviewGroup = {
+  phase: SeasonPhase;
+  weeks: SeasonWeek[];
+  /** The long run most weeks of the block share: said once on the block, and only a week that differs repeats its own. */
+  longRun: string;
+};
+
+/**
+ * The season's weeks as the review shows them: one group per run of weeks in the same block, so what the block
+ * holds in common is said once and each week is a single short row.
+ */
+export function seasonReviewGroups(plan: SeasonPlan): SeasonReviewGroup[] {
+  const groups: SeasonReviewGroup[] = [];
+  for (const week of plan.weeks) {
+    const last = groups[groups.length - 1];
+    if (last && last.phase === week.phase) last.weeks.push(week);
+    else groups.push({ phase: week.phase, weeks: [week], longRun: '' });
+  }
+  for (const group of groups) {
+    const counts = new Map<string, number>();
+    for (const week of group.weeks) {
+      const text = weekSessions(plan, week).longRun;
+      if (text) counts.set(text, (counts.get(text) ?? 0) + 1);
+    }
+    group.longRun = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+  }
+  return groups;
+}
+
+/** Through Tuesday a week that holds nothing can still be approved as a week; later the next one is the one to look at. */
+const LAST_DAY_FOR_THIS_WEEK = 2;
+
+export type SeasonNextStep = {
+  weekStart: string;
+  /** waiting: nothing scheduled in that week yet, the weekly approval is the next step. */
+  state: 'waiting' | 'scheduled';
+};
+
+/**
+ * What comes after an approved season: its weeks become workouts one week at a time, in the weekly approval
+ * ("שבוע מוצע"). The week to look at is this week while it is still young and empty, else next week; none once
+ * the plan has no such week.
+ */
+export function seasonNextStep(plan: SeasonPlan, progress: SeasonProgress | null | undefined, todayIso: string): SeasonNextStep | null {
+  if (plan.status !== 'approved') return null;
+  const today = new Date(`${todayIso}T00:00:00Z`);
+  const day = today.getUTCDay();
+  today.setUTCDate(today.getUTCDate() - day);
+  const current = today.toISOString().slice(0, 10);
+  const next = shiftWeek(current, 1);
+  const byWeek = progressByWeek(progress);
+  const inPlan = (weekStart: string) => plan.weeks.some((week) => week.weekStart === weekStart);
+  const scheduled = (weekStart: string) => (byWeek.get(weekStart)?.assignedKm ?? 0) > 0;
+  if (inPlan(current) && day <= LAST_DAY_FOR_THIS_WEEK && !scheduled(current)) return { weekStart: current, state: 'waiting' };
+  if (!inPlan(next)) return null;
+  return { weekStart: next, state: scheduled(next) ? 'scheduled' : 'waiting' };
+}
+
 export function progressByWeek(progress?: SeasonProgress | null): Map<string, SeasonWeekProgress> {
   return new Map((progress?.weeks ?? []).map((week) => [week.weekStart, week]));
 }

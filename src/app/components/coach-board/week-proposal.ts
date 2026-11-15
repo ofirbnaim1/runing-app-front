@@ -919,7 +919,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     volume.km = NO_HISTORY_MAX_KM;
   }
   const runCaps = noRuns && !season ? noHistoryRunCaps(athlete.easyTarget.easySlowPaceSeconds) : undefined;
-  const seasonInfo = season ? { weekNumber: season.weekNumber, totalWeeks: season.totalWeeks, raceName: season.raceName } : null;
+  const seasonInfo = season ? { weekNumber: season.weekNumber, totalWeeks: season.totalWeeks, raceName: season.raceName, plannedKm: season.plannedKm } : null;
   const sessions: SeasonSession[] = season ? seasonSessions(season) : [];
 
   const plain = computeWeekAutofill(input);
@@ -1158,10 +1158,15 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     status: suggestions.length > 0 ? 'ok' : result.status,
     suggestions,
     suggestedKm: result.suggestedKm + pickedKm,
-    warnings: dropped > 0 ? result.warnings.filter((item) => item.code !== 'cannot_place') : result.warnings,
+    // The season plan already decided the week's volume and its sessions: the week is measured against the plan,
+    // so the alerts that compare it to the weeks before (quality share, a jump in the target) do not apply.
+    warnings: result.warnings.filter((item) => !(dropped > 0 && item.code === 'cannot_place') && !(season && SEASON_SILENT_WARNINGS.has(item.code))),
     proposal: info(longRuns.find((item) => item.kind === 'long')?.km ?? (hasLong ? longKm : undefined), picks.length + coachQuality.length, dropped, placedSeason),
   };
 }
+
+/** Alerts measured against the weeks before: silent in a week the approved season plan built. */
+const SEASON_SILENT_WARNINGS: ReadonlySet<string> = new Set(['quality_over_30', 'target_jump']);
 
 /** Over this share apart, the coach's weekly target and the season plan's week disagree: worth a look before approving. */
 const TARGET_VS_SEASON_SHARE = 0.1;

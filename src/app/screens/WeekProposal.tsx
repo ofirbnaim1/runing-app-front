@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Check, Eye, Minus, Plus, Undo2, X } from 'lucide-react';
 import { t } from '../i18n/i18n.ts';
 import { BottomSheet, CardChevron, GlassCard, GlassEmptyState, GlassErrorState, GlassLoadingState, PageHeader, ToneBadge } from '../components/glass';
 import { useIsDesktopDialog } from '../components/ui/bottom-sheet';
 import { PageBackNavigation } from '../components/PageBackNavigation';
+import { resolveBackNavigation } from '../navigation/backNavigation';
 import { BoardToast } from '../components/coach-board/BoardToast';
 import { ProposalWorkoutPeek } from '../components/coach-board/ProposalWorkoutPeek';
 import { WorkoutTypeTag } from '../components/coach-board/LibraryRecipeCard';
@@ -18,7 +19,7 @@ import { DayName, Km, ProposalDayRows, ProposalStats, ProposalStrip, suggestionT
 import { warningText } from '../components/coach-board/week-autofill-view.ts';
 import { PROPOSAL_MODES, PROPOSAL_MODE_LABELS, ladderFor, levelLabel, templateLevel, withWeekRace } from '../components/coach-board/week-proposal.ts';
 import { isCatalogPick } from '../components/coach-board/week-proposal-catalog.ts';
-import { deltaText, proposalWeekStart, shortDate, statusLabel, statusTone, weekRangeText, type ProposalStatus, type StripCell } from '../components/coach-board/week-proposal-view.ts';
+import { deltaText, planDeltaText, proposalWeekStart, shortDate, statusLabel, statusTone, weekRangeText, type ProposalStatus, type StripCell } from '../components/coach-board/week-proposal-view.ts';
 import { describeBoardDay, todayIsoDate } from '../components/planning/assignment-board';
 import { shiftWeeks } from '../components/planning/schedule-weeks';
 import { normalizeWorkoutType } from '../components/planning/workout-code.ts';
@@ -34,10 +35,19 @@ import { FitOneLine } from '../components/brand/FitOneLine';
 // the athlete's week is its own page (?athlete=); on desktop it opens in a side panel beside the list.
 
 type Filter = 'all' | 'review' | 'ready' | 'approved';
+/** The athlete's page: the season card's "to the proposed week" comes from there, and Back returns there. */
+const ATHLETE_ORIGIN = { to: '/planning/athlete-view', label: 'Athlete' };
 type EditTarget = { athleteId: string; date: string; suggestionId: string };
 
 const weekday = (date: string) => describeBoardDay(date)?.weekday ?? '';
 const live = (status: ProposalStatus) => status === 'review' || status === 'ready';
+
+/** How the week compares: against the season plan when the plan built it, else against the recent weeks. */
+function DeltaLine({ row }: { row: ProposalRow }) {
+  if (row.planKm == null) return <>{deltaText(row.km, row.averageKm)}</>;
+  const text = planDeltaText(row.km, row.planKm);
+  return <span className={text === t('By the season plan') ? 'g-wp-ok' : 'g-wp-warn'} data-testid="proposal-plan-delta">{text}</span>;
+}
 
 function StatusBadges({ api, row }: { api: WeekProposalsApi; row: ProposalRow }) {
   const info = api.autofill.results.get(row.athleteId)?.proposal;
@@ -73,7 +83,7 @@ function ProposalCard({ api, row, selected, onOpen }: { api: WeekProposalsApi; r
         </span>
         <ProposalStrip weekStart={api.weekStart} cells={row.cells} />
         <span className="g-small flex min-w-0 flex-wrap justify-between gap-x-3 text-g-text-2">
-          <span><b className="g-num text-g-text">{t('{km} km', { km: row.km })}</b> · {deltaText(row.km, row.averageKm)}</span>
+          <span><b className="g-num text-g-text">{t('{km} km', { km: row.km })}</b> · <DeltaLine row={row} /></span>
           <span className="g-num">
             {t('{count} quality', { count: row.qualityCount })}
             {row.longKm ? ` · ${t('long {km}', { km: row.longKm })}` : ''}
@@ -238,7 +248,7 @@ function AthleteDetail({ api, row, onEdit, onPreview }: { api: WeekProposalsApi;
       <GlassCard padding="md" className="flex min-w-0 flex-col gap-3">
         <StatusBadges api={api} row={row} />
         <ProposalStats km={row.km} quality={row.qualityCount} longKm={row.longKm} />
-        <span className="g-small text-g-text-2">{deltaText(row.km, row.averageKm)}</span>
+        <span className="g-small text-g-text-2"><DeltaLine row={row} /></span>
         <div className="g-wp-cmp">
           <span className="g-caption g-muted">{t('Week before')}</span>
           <ProposalStrip weekStart={shiftWeeks(api.weekStart, -1)} cells={row.previousCells} faint />
@@ -290,7 +300,7 @@ function Decision({ api, row }: { api: WeekProposalsApi; row: ProposalRow }) {
         <button type="button" className="g-btn min-w-0 flex-1" disabled={busy} onClick={() => void api.autofill.rejectWeeks([row.athleteId])}>
           <X aria-hidden="true" />{t('Reject')}
         </button>
-        <button type="button" className="g-btn g-btn-accent min-w-0 flex-1" disabled={busy} onClick={() => void api.autofill.approve([row.athleteId])}>
+        <button type="button" className="g-btn g-btn-accent min-w-0 flex-1" disabled={busy} onClick={() => void api.approve([row.athleteId])}>
           <Check aria-hidden="true" />{t('Approve and send')}
         </button>
       </>
@@ -490,9 +500,10 @@ function PreviewSheet({ api, row, onClose }: { api: WeekProposalsApi; row: Propo
 
 export function WeekProposal() {
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const desktop = useIsDesktopDialog();
   const today = todayIsoDate();
-  const weekStart = params.get('week') || proposalWeekStart(today) || shiftWeeks(today, 1);
+  const weekStart = params.get('week') || proposalWeekStart(today);
   const api = useWeekProposals(weekStart);
   const athleteId = params.get('athlete');
   const row = athleteId ? api.proposals.find((item) => item.athleteId === athleteId) : undefined;
@@ -504,23 +515,25 @@ export function WeekProposal() {
     if (id) next.set('athlete', id);
     else next.delete('athlete');
     // On a phone the athlete is its own page: back returns to the list.
-    setParams(next, { replace: desktop || !id });
+    setParams(next, { replace: desktop || !id, state: location.state });
     if (!desktop) window.scrollTo(0, 0);
   };
 
   const readyIds = api.proposals.filter((item) => item.status === 'ready').map((item) => item.athleteId);
   const approveReady = (
     <button type="button" className="g-btn g-btn-accent w-full" disabled={readyIds.length === 0 || api.autofill.busyIds.length > 0}
-      onClick={() => void api.autofill.approve(readyIds)}>
+      onClick={() => void api.approve(readyIds)}>
       <Check aria-hidden="true" />
       {readyIds.length > 0 ? t('Approve {count} ready', { count: readyIds.length }) : t('No ready weeks')}
     </button>
   );
 
   const phoneAthlete = !desktop && athleteId;
-  const back = phoneAthlete
+  const origins = [ATHLETE_ORIGIN];
+  const fromAthlete = resolveBackNavigation(location.state, { to: '/planning', label: 'Today' }, origins).label === ATHLETE_ORIGIN.label;
+  const back = phoneAthlete && !fromAthlete
     ? <button type="button" className="g-btn g-btn-sm" onClick={() => openAthlete(null)}>{t('Week proposal')}</button>
-    : <PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} />;
+    : <PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} allowedOrigins={origins} />;
   const title = phoneAthlete ? row?.name ?? t('Week proposal') : t('Week proposal');
   const subtitle = phoneAthlete
     ? goalLine(api, athleteId)

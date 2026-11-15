@@ -799,7 +799,15 @@ function AthleteViewScreen() {
     <div className="g-page-stack flex min-w-0 flex-col">
       <AthletePainCard reports={painReports} onOpen={openRow} />
 
-      <SeasonPlanCard athleteId={selectedAthlete.athleteId} onAddRace={() => setTab('profile')} athleteNames={athleteNames} />
+      <SeasonPlanCard
+        athleteId={selectedAthlete.athleteId}
+        onAddRace={() => setTab('profile')}
+        athleteNames={athleteNames}
+        athlete={selectedAthlete}
+        groups={groups}
+        onEventSaved={athleteEvents.applySaved}
+        onOpenProfile={() => setTab('profile')}
+      />
 
       <WeekWorkoutsCard
         weekly={weeklySummary}
