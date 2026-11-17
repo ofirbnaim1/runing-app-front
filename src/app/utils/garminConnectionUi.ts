@@ -103,6 +103,20 @@ export function isGarminHealthExportBlocked(garmin: HealthPermissionSource | nul
   return isGarminLinked(garmin);
 }
 
+/**
+ * Connected, and the server asks the athlete to log in to Garmin once more so the connection moves to
+ * the club's own Garmin app. Absent (older server) means no.
+ */
+export function isGarminAppMoveNeeded(
+  garmin: Pick<GarminConnectionStatusDto, 'connected' | 'status' | 'appMoveNeeded'> | null | undefined,
+): boolean {
+  if (!garmin || garmin.appMoveNeeded !== true) {
+    return false;
+  }
+
+  return isGarminLinked(garmin);
+}
+
 export function navigateToGarminConnection(navigate: (path: string) => void) {
   navigate(GARMIN_CONNECT_PATH);
 }

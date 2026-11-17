@@ -143,7 +143,7 @@ test('Home, You and Connect Garmin show the workout-permission warning when it a
   // Connect Garmin: the warning, and the primary button reads "Reconnect Garmin".
   assert.match(connect, /const workoutImportBlocked = isGarminWorkoutImportBlocked\(garmin\);/);
   assert.match(connect, /\{workoutImportBlocked \? \(\s*<GarminWorkoutPermissionWarning \/>/);
-  assert.match(connect, /const stayWhileConnected = workoutImportBlocked \|\| explicitReconnect;/);
+  assert.match(connect, /const stayWhileConnected = workoutImportBlocked \|\| explicitReconnect \|\| appMoveNeeded;/);
   assert.match(connect, /const reconnecting = resolveGarminConnectionUi\(garmin\)\.kind === 'reconnect' \|\| stayWhileConnected;/);
 });
 

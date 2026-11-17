@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   GARMIN_CONNECT_PATH,
   GARMIN_RECONNECT_PATH,
   GARMIN_WORKOUT_PERMISSION_WARNING,
   isExplicitGarminReconnect,
+  isGarminAppMoveNeeded,
   isGarminWorkoutImportBlocked,
   navigateToGarminConnection,
   navigateToGarminReconnect,
@@ -96,6 +98,29 @@ test('the workout-permission warning shows only for a connected athlete with Wor
   assert.equal(isGarminWorkoutImportBlocked(garmin('reconnect_required', false, false)), false);
   assert.equal(isGarminWorkoutImportBlocked(null), false);
   assert.equal(isGarminWorkoutImportBlocked(undefined), false);
+});
+
+test('the move to the new Garmin connection is asked only of a connected athlete the server flagged', () => {
+  const garmin = (value: string, connected: boolean, appMoveNeeded?: boolean) => ({ status: value, connected, appMoveNeeded });
+
+  assert.equal(isGarminAppMoveNeeded(garmin('connected', true, true)), true);
+  assert.equal(isGarminAppMoveNeeded(garmin('syncing', false, true)), true);
+  // Already moved, or an older server that does not send the field.
+  assert.equal(isGarminAppMoveNeeded(garmin('connected', true, false)), false);
+  assert.equal(isGarminAppMoveNeeded(garmin('connected', true)), false);
+  // Not connected: the Connect / Reconnect prompts cover it.
+  assert.equal(isGarminAppMoveNeeded(garmin('disconnected', false, true)), false);
+  assert.equal(isGarminAppMoveNeeded(garmin('reconnect_required', false, true)), false);
+  assert.equal(isGarminAppMoveNeeded(null), false);
+  assert.equal(isGarminAppMoveNeeded(undefined), false);
+});
+
+test('Home shows the move card and it opens the reconnect screen, which stays open for it', () => {
+  const home = readFileSync(new URL('../screens/Home.tsx', import.meta.url), 'utf8');
+  const connect = readFileSync(new URL('../screens/ConnectGarmin.tsx', import.meta.url), 'utf8');
+
+  assert.match(home, /\{isGarminAppMoveNeeded\(garmin\) \? \(\s*<GarminAppMoveCard onReconnect=\{\(\) => navigateToGarminReconnect\(navigate\)\} \/>/);
+  assert.match(connect, /const stayWhileConnected = workoutImportBlocked \|\| explicitReconnect \|\| appMoveNeeded;/);
 });
 
 test('the workout-permission warning text is the agreed copy', () => {

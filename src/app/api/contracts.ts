@@ -36,6 +36,9 @@ export interface GarminConnectionStatusDto {
   historicalExportAllowed?: boolean | null;
   // Server-computed Home notice, already without the notices the athlete dismissed for good.
   historyNotice?: GarminHistoryNotice | null;
+  // True while a connected athlete still has to log in to Garmin once more so the connection moves to
+  // the club's own Garmin app. Absent on an older server.
+  appMoveNeeded?: boolean;
 }
 
 export type GarminHistoryNotice = 'missing' | 'syncing';
