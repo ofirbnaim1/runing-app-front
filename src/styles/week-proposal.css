@@ -10,6 +10,7 @@
 .g-wp-sd-day { color: var(--g-muted); font-size: 0.65rem; }
 .g-wp-card[data-selected] { border-color: color-mix(in srgb, var(--g-accent) 55%, transparent); }
 .g-wp-warn { color: var(--g-partial); }
+.g-wp-ok { color: var(--g-good, var(--g-accent)); font-weight: 600; }
 .g-wp-flag { border-color: color-mix(in srgb, var(--g-partial) 40%, transparent); }
 .g-wp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .g-wp-stats > span { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px;

@@ -31,6 +31,7 @@ export const weekAutofillHe: Dictionary = {
   'Edit weekly target': 'עריכת יעד שבועי',
   'Weekly target (km)': 'יעד שבועי (ק"מ)',
   'Continues from the previous week': 'ממשיך מהשבוע הקודם',
+  'From the season plan. A change here is for this week only': 'מתכנית העונה. שינוי כאן חל על השבוע הזה בלבד',
   '{km} quality': '{km} איכות',
   '{km} approved': '{km} אושרו',
   '{km} suggested': '{km} מוצע',

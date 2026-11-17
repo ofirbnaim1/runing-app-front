@@ -122,6 +122,9 @@ test('only a real change of distance clears the coach\'s blocks', () => {
 
 test('a plan saves the distance the coach set for its race', () => {
   assert.equal(toSaveRequest({ ...plan([]), raceDistanceKm: 15 }).raceDistanceKm, 15);
+  // The weekly goal following the plan is the plan's own setting: it is sent back as it was, off when never set.
+  assert.equal(toSaveRequest({ ...plan([]), targetFollowsPlan: true }).targetFollowsPlan, true);
+  assert.equal(toSaveRequest(plan([])).targetFollowsPlan, false);
   assert.notEqual(warningText({ code: 'no_race_distance' }), '');
   assert.deepEqual(missingForNumbers([{ code: 'no_race_distance' }, { code: 'peak_not_reached', count: 70 }]).map((w) => w.code), ['no_race_distance']);
 });
@@ -136,6 +139,69 @@ test('a week of its own overrides its block', () => {
   const sessions = weekSessions(own, own.weeks[0]);
   assert.equal(sessions.key, 'INT · 5×1K');
   assert.equal(sessions.longRun, 'Easy');
+});
+
+test('after an approved season the next step is the week to approve: this week while young and empty, else next week', async () => {
+  const { seasonNextStep } = await import('./seasonPlan.ts');
+  const season = { ...plan([week(1, '2026-11-01'), week(2, '2026-11-08')]), status: 'approved' as const };
+  const held = (weekStart: string) => ({ weeks: [{ number: 1, weekStart, finished: false, assignedKm: 30, doneKm: 0 }] });
+  assert.deepEqual(seasonNextStep(season, null, '2026-11-01'), { weekStart: '2026-11-01', state: 'waiting' }); // Sunday
+  assert.deepEqual(seasonNextStep(season, null, '2026-11-03'), { weekStart: '2026-11-01', state: 'waiting' }); // Tuesday
+  assert.deepEqual(seasonNextStep(season, null, '2026-11-04'), { weekStart: '2026-11-08', state: 'waiting' }); // Wednesday
+  assert.deepEqual(seasonNextStep(season, held('2026-11-01'), '2026-11-01'), { weekStart: '2026-11-08', state: 'waiting' });
+  assert.deepEqual(seasonNextStep(season, held('2026-11-08'), '2026-11-05'), { weekStart: '2026-11-08', state: 'scheduled' });
+  // Before the season: the week before it opens points at the first week. After its last week: nothing.
+  assert.deepEqual(seasonNextStep(season, null, '2026-10-28'), { weekStart: '2026-11-01', state: 'waiting' });
+  assert.equal(seasonNextStep(season, null, '2026-10-20'), null);
+  assert.equal(seasonNextStep(season, null, '2026-11-12'), null);
+  assert.equal(seasonNextStep({ ...season, status: 'draft' }, null, '2026-11-03'), null);
+});
+
+test('the review groups the weeks by block and says the shared long run once', async () => {
+  const { seasonReviewGroups } = await import('./seasonPlan.ts');
+  const season = plan([
+    week(1, '2026-11-01'),
+    week(2, '2026-11-08', { longRun: 'easy' }),
+    week(3, '2026-11-15'),
+    week(4, '2026-11-22', { phase: 'taper' }),
+  ]);
+  const groups = seasonReviewGroups(season);
+  assert.deepEqual(groups.map((group) => [group.phase, group.weeks.length]), [['build', 3], ['taper', 1]]);
+  // Two of the three build weeks share the block's long run: that is the one said on the block.
+  assert.equal(groups[0].longRun, weekSessions(season, season.weeks[0]).longRun);
+  assert.notEqual(weekSessions(season, season.weeks[1]).longRun, groups[0].longRun);
+});
+
+test("the coach's default gives a new plan its session kinds and block lengths, never the build weeks or any number", async () => {
+  const { applySeasonDefault, seasonDefaultFor } = await import('./seasonPlan.ts');
+  const blocks = [
+    { phase: 'build' as const, weeks: 9, keySession: 'tempo_t', secondSession: 'intervals', longRun: 'easy' },
+    { phase: 'specific' as const, weeks: 6, keySession: 'tempo_m', secondSession: 'intervals', longRun: 'easy' },
+    { phase: 'taper' as const, weeks: 3, keySession: 'tempo_m', secondSession: 'none', longRun: 'easy' },
+  ];
+  const mine = {
+    distanceKm: 42.2,
+    deloadEvery: 3,
+    blocks: [
+      { phase: 'build' as const, weeks: 0, keySession: 'progression', secondSession: 'hills', longRun: 'progressive_finish', keySessionAlternates: ['tempo_t'] },
+      { phase: 'taper' as const, weeks: 2, keySession: 'tempo_m', secondSession: 'none', longRun: 'easy' },
+    ],
+  };
+  assert.equal(seasonDefaultFor([mine], 42.2), mine);
+  assert.equal(seasonDefaultFor([mine], 21.1), undefined);
+  assert.equal(seasonDefaultFor(null, 42.2), undefined);
+
+  const applied = applySeasonDefault(blocks, mine);
+  assert.deepEqual(applied.map((block) => block.weeks), [9, 6, 2]);
+  assert.equal(applied[0].keySession, 'progression');
+  assert.deepEqual(applied[0].keySessionAlternates, ['tempo_t']);
+  // A block the default does not hold stays as the server made it.
+  assert.equal(applied[1].keySession, 'tempo_m');
+
+  // A season too short for the default's specific and taper weeks keeps its own lengths and takes the kinds.
+  const short = applySeasonDefault(blocks.map((block) => ({ ...block, weeks: block.phase === 'taper' ? 1 : 0 })), mine);
+  assert.deepEqual(short.map((block) => block.weeks), [0, 0, 1]);
+  assert.equal(short[0].longRun, 'progressive_finish');
 });
 
 test('position reads before, during and after the season', () => {

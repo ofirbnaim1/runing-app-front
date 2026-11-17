@@ -1,6 +1,7 @@
 import type {
   SaveSeasonPlanRequest,
   SeasonBlock,
+  SeasonDefault,
   SeasonDeviation,
   SeasonGoalKind,
   SeasonPhase,
@@ -385,6 +386,98 @@ export function arcBars(plan: SeasonPlan, progress?: SeasonProgress | null): Arc
   });
 }
 
+/** The coach's default for a race distance, if they saved one. */
+export function seasonDefaultFor(defaults: readonly SeasonDefault[] | null | undefined, distanceKm: number | null | undefined): SeasonDefault | undefined {
+  if (distanceKm == null) return undefined;
+  return (defaults ?? []).find((item) => Math.abs(item.distanceKm - distanceKm) < 0.05);
+}
+
+/**
+ * A plan's blocks with the coach's default laid over them: the session kinds of each block, and the weeks of the
+ * specific and taper blocks when the season is long enough to leave a build block. The build weeks are never
+ * taken from a default: they are what is left until the race.
+ */
+export function applySeasonDefault(blocks: readonly SeasonBlock[], value: SeasonDefault): SeasonBlock[] {
+  const total = blocks.reduce((sum, block) => sum + block.weeks, 0);
+  const wanted = value.blocks.filter((block) => block.phase !== 'build').reduce((sum, block) => sum + block.weeks, 0);
+  const fits = wanted > 0 && wanted < total;
+  return blocks.map((block) => {
+    const from = value.blocks.find((item) => item.phase === block.phase);
+    if (!from) return block;
+    return {
+      ...block,
+      weeks: fits && block.phase !== 'build' ? from.weeks : block.weeks,
+      keySession: from.keySession || block.keySession,
+      secondSession: from.secondSession || block.secondSession,
+      longRun: from.longRun || block.longRun,
+      keySessionOther: from.keySessionOther ?? null,
+      secondSessionOther: from.secondSessionOther ?? null,
+      longRunOther: from.longRunOther ?? null,
+      keySessionAlternates: from.keySessionAlternates ?? [],
+      secondSessionAlternates: from.secondSessionAlternates ?? [],
+      longRunInLightWeek: from.longRunInLightWeek ?? null,
+    };
+  });
+}
+
+export type SeasonReviewGroup = {
+  phase: SeasonPhase;
+  weeks: SeasonWeek[];
+  /** The long run most weeks of the block share: said once on the block, and only a week that differs repeats its own. */
+  longRun: string;
+};
+
+/**
+ * The season's weeks as the review shows them: one group per run of weeks in the same block, so what the block
+ * holds in common is said once and each week is a single short row.
+ */
+export function seasonReviewGroups(plan: SeasonPlan): SeasonReviewGroup[] {
+  const groups: SeasonReviewGroup[] = [];
+  for (const week of plan.weeks) {
+    const last = groups[groups.length - 1];
+    if (last && last.phase === week.phase) last.weeks.push(week);
+    else groups.push({ phase: week.phase, weeks: [week], longRun: '' });
+  }
+  for (const group of groups) {
+    const counts = new Map<string, number>();
+    for (const week of group.weeks) {
+      const text = weekSessions(plan, week).longRun;
+      if (text) counts.set(text, (counts.get(text) ?? 0) + 1);
+    }
+    group.longRun = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+  }
+  return groups;
+}
+
+/** Through Tuesday a week that holds nothing can still be approved as a week; later the next one is the one to look at. */
+const LAST_DAY_FOR_THIS_WEEK = 2;
+
+export type SeasonNextStep = {
+  weekStart: string;
+  /** waiting: nothing scheduled in that week yet, the weekly approval is the next step. */
+  state: 'waiting' | 'scheduled';
+};
+
+/**
+ * What comes after an approved season: its weeks become workouts one week at a time, in the weekly approval
+ * ("שבוע מוצע"). The week to look at is this week while it is still young and empty, else next week; none once
+ * the plan has no such week.
+ */
+export function seasonNextStep(plan: SeasonPlan, progress: SeasonProgress | null | undefined, todayIso: string): SeasonNextStep | null {
+  if (plan.status !== 'approved') return null;
+  const today = new Date(`${todayIso}T00:00:00Z`);
+  const day = today.getUTCDay();
+  today.setUTCDate(today.getUTCDate() - day);
+  const current = today.toISOString().slice(0, 10);
+  const next = shiftWeek(current, 1);
+  const byWeek = progressByWeek(progress);
+  const inPlan = (weekStart: string) => plan.weeks.some((week) => week.weekStart === weekStart);
+  const scheduled = (weekStart: string) => (byWeek.get(weekStart)?.assignedKm ?? 0) > 0;
+  if (inPlan(current) && day <= LAST_DAY_FOR_THIS_WEEK && !scheduled(current)) return { weekStart: current, state: 'waiting' };
+  if (!inPlan(next)) return null;
+  return { weekStart: next, state: scheduled(next) ? 'scheduled' : 'waiting' };
+}
+
 export function progressByWeek(progress?: SeasonProgress | null): Map<string, SeasonWeekProgress> {
   return new Map((progress?.weeks ?? []).map((week) => [week.weekStart, week]));
 }
@@ -431,6 +524,7 @@ export function toSaveRequest(plan: SeasonPlan): SaveSeasonPlanRequest {
     deloadEvery: plan.deloadEvery,
     // A training block with no race keeps its length: the weeks it has.
     noRaceWeeks: plan.noRace ? plan.weeks.length : null,
+    targetFollowsPlan: plan.targetFollowsPlan ?? false,
     startingWeeklyKm: plan.startingWeeklyKm ?? null,
     startingLongestKm: plan.startingLongestKm ?? null,
     peakWeeklyKm: plan.peakWeeklyKm ?? null,

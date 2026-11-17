@@ -230,6 +230,9 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
                         onChange={(event) => patch(row.athleteId, { target: event.target.value })}
                         aria-label={t('Target for {name} (km)', { name: row.name })}
                       />
+                      {ctx?.targetFromSeason && draft.target === String(ctx.targetKm ?? '') ? (
+                        <span className="mt-0.5 block t-caption text-g-muted" data-testid="target-from-season">{t('From the season plan. A change here is for this week only')}</span>
+                      ) : null}
                       {ctx?.targetIsCarried && draft.target === String(ctx.targetKm ?? '') ? (
                         <span className="mt-0.5 block t-caption text-g-muted">{t('Continues from the previous week')}</span>
                       ) : null}

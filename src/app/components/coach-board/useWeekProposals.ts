@@ -8,7 +8,8 @@ import { shiftWeeks } from '../planning/schedule-weeks';
 import { referencePace } from './assign-flow';
 import type { BoardToastState } from './BoardToast';
 import { useWeekAutofill } from './useWeekAutofill';
-import { addDays } from './week-autofill.ts';
+import { t } from '../../i18n/i18n.ts';
+import { addDays, isLiveAssignment } from './week-autofill.ts';
 import type { ProposalTemplate } from './week-proposal.ts';
 import { proposalPool, proposalWorkoutSteps } from './week-proposal-catalog.ts';
 import type { AthletePaceContext } from './athlete-estimate';
@@ -39,9 +40,20 @@ export type ProposalRow = {
   previousCells: Array<StripCell | null>;
   km: number;
   averageKm: number | null;
+  /** The approved season plan's km for this week, when the plan built it. */
+  planKm: number | null;
   qualityCount: number;
   longKm: number | null;
 };
+
+/** The week's live assignments of the given athletes, as a set of ids. */
+function liveWeekIds(items: readonly AssignedWorkout[], athleteIds: ReadonlySet<string>, weekStart: string): Set<string> {
+  const end = addDays(weekStart, 6);
+  return new Set(items
+    .filter((item) => athleteIds.has(item.athleteId) && isLiveAssignment(item))
+    .filter((item) => item.scheduledDate.slice(0, 10) >= weekStart && item.scheduledDate.slice(0, 10) <= end)
+    .map((item) => item.assignedWorkoutId));
+}
 
 type LoadState = { status: 'loading' } | { status: 'ready' } | { status: 'error'; message: string };
 
@@ -150,12 +162,45 @@ export function useWeekProposals(weekStart: string) {
         previousCells: weekCells(previousWeek, mine),
         km: cellsKm(cells),
         averageKm: recentAverageKm(context),
+        planKm: result?.proposal?.season?.plannedKm ?? null,
         qualityCount: qualityCount(cells),
         longKm: longKmOf(result, cells),
       };
     });
     return list.sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.name.localeCompare(b.name, 'he'));
   }, [assignments, autofill.contextByAthlete, autofill.results, previousWeek, rows, weekStart]);
+
+  // Approving a week twice (a second window, a second coach) would schedule it twice. Before anything is written
+  // the week is read again: when it already holds workouts this screen has not seen, they are shown instead and
+  // nothing is approved, so the coach decides on the week as it really is.
+  const approving = useRef(false);
+  const approve = useCallback(async (athleteIds: readonly string[]) => {
+    if (approving.current) return false;
+    approving.current = true;
+    try {
+      const ids = new Set(athleteIds);
+      let fresh: AssignedWorkout[];
+      try {
+        fresh = await loadAssignments();
+      } catch {
+        showToast({ message: t('Could not check the week before approving. Try again.'), tone: 'error' });
+        return false;
+      }
+      const known = liveWeekIds(assignments, ids, weekStart);
+      const changed = [...liveWeekIds(fresh, ids, weekStart)].some((id) => !known.has(id));
+      if (changed) {
+        setAssignments(fresh);
+        showToast({ message: t('This week was already scheduled from another window. Nothing was approved: the week is shown as it is now.'), tone: 'error' });
+        return false;
+      }
+      return await autofill.approve(athleteIds);
+    } finally {
+      approving.current = false;
+    }
+  }, [assignments, autofill, loadAssignments, showToast, weekStart]);
+
+  // Only an athlete who gets workouts on the watch has drafts: everyone else sees a scheduled workout at once.
+  const garminAthleteIds = useMemo(() => new Set(active.filter((athlete) => athlete.garminConnected === true).map((athlete) => athlete.athleteId)), [active]);
 
   const counts = useMemo(() => countStatuses(proposals.map((row) => row.status)), [proposals]);
   // The context loads after the lists: until it does, every week would look "planned by you".
@@ -174,7 +219,11 @@ export function useWeekProposals(weekStart: string) {
     workoutSteps,
     paceOf,
     autofill,
+    approve,
     assignments,
+    onAssignmentsChange,
+    reloadAssignments: onReload,
+    garminAthleteIds,
     toast,
     dismissToast,
   };

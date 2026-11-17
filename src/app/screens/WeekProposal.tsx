@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Check, Eye, Minus, Plus, Undo2, X } from 'lucide-react';
-import { t } from '../i18n/i18n.ts';
+import { t, tn } from '../i18n/i18n.ts';
 import { BottomSheet, CardChevron, GlassCard, GlassEmptyState, GlassErrorState, GlassLoadingState, PageHeader, ToneBadge } from '../components/glass';
 import { useIsDesktopDialog } from '../components/ui/bottom-sheet';
 import { PageBackNavigation } from '../components/PageBackNavigation';
+import { resolveBackNavigation } from '../navigation/backNavigation';
 import { BoardToast } from '../components/coach-board/BoardToast';
-import { AssignPartsTable } from '../components/coach-board/AssignFlowReview';
+import { GarminBulkSend } from '../components/coach-board/GarminBulkSend';
+import { countPendingGarmin } from '../components/coach-board/garmin-bulk';
+import { ProposalWorkoutPeek } from '../components/coach-board/ProposalWorkoutPeek';
 import { WorkoutTypeTag } from '../components/coach-board/LibraryRecipeCard';
 import { typeColor } from '../components/coach-board/mobile-board.ts';
 import { PaceChain, RaceDayEditor } from '../components/coach-board/RaceDayParts';
@@ -18,7 +21,7 @@ import { DayName, Km, ProposalDayRows, ProposalStats, ProposalStrip, suggestionT
 import { warningText } from '../components/coach-board/week-autofill-view.ts';
 import { PROPOSAL_MODES, PROPOSAL_MODE_LABELS, ladderFor, levelLabel, templateLevel, withWeekRace } from '../components/coach-board/week-proposal.ts';
 import { isCatalogPick } from '../components/coach-board/week-proposal-catalog.ts';
-import { deltaText, proposalWeekStart, shortDate, statusLabel, statusTone, weekRangeText, type ProposalStatus, type StripCell } from '../components/coach-board/week-proposal-view.ts';
+import { deltaText, planDeltaText, proposalWeekStart, shortDate, statusLabel, statusTone, weekRangeText, type ProposalStatus, type StripCell } from '../components/coach-board/week-proposal-view.ts';
 import { describeBoardDay, todayIsoDate } from '../components/planning/assignment-board';
 import { shiftWeeks } from '../components/planning/schedule-weeks';
 import { normalizeWorkoutType } from '../components/planning/workout-code.ts';
@@ -34,16 +37,47 @@ import { FitOneLine } from '../components/brand/FitOneLine';
 // the athlete's week is its own page (?athlete=); on desktop it opens in a side panel beside the list.
 
 type Filter = 'all' | 'review' | 'ready' | 'approved';
+/** The athlete's page: the season card's "to the proposed week" comes from there, and Back returns there. */
+const ATHLETE_ORIGIN = { to: '/planning/athlete-view', label: 'Athlete' };
 type EditTarget = { athleteId: string; date: string; suggestionId: string };
 
 const weekday = (date: string) => describeBoardDay(date)?.weekday ?? '';
 const live = (status: ProposalStatus) => status === 'review' || status === 'ready';
 
+/** How the week compares: against the season plan when the plan built it, else against the recent weeks. */
+function DeltaLine({ row }: { row: ProposalRow }) {
+  if (row.planKm == null) return <>{deltaText(row.km, row.averageKm)}</>;
+  const text = planDeltaText(row.km, row.planKm);
+  return <span className={text === t('By the season plan') ? 'g-wp-ok' : 'g-wp-warn'} data-testid="proposal-plan-delta">{text}</span>;
+}
+
+/**
+ * Approving schedules the week; for an athlete with a watch the workouts stay drafts until they are sent. The
+ * send is its own step, and it is right here: the drafts of this week and the button that sends them.
+ */
+function DraftsLine({ api }: { api: WeekProposalsApi }) {
+  const week = new Set(weekDates(api.weekStart));
+  const count = countPendingGarmin(
+    api.assignments.filter((item) => api.garminAthleteIds.has(item.athleteId) && isLiveAssignment(item) && week.has(item.scheduledDate.slice(0, 10))),
+    api.today,
+  );
+  if (count === 0) return null;
+  return (
+    <GlassCard padding="md" className="flex min-w-0 flex-wrap items-center justify-between gap-2" data-testid="proposal-drafts">
+      <span className="g-small min-w-0 flex-[1_1_12rem] break-words">
+        <b className="text-g-text">{tn(count, 'One approved workout is still a draft', '{count} approved workouts are still drafts')}</b>
+        {' · '}{t('The athlete sees a draft only after it is sent.')}
+      </span>
+      <GarminBulkSend assignments={api.assignments} today={api.today} onAssignmentsChange={api.onAssignmentsChange} onReload={api.reloadAssignments} />
+    </GlassCard>
+  );
+}
+
 function StatusBadges({ api, row }: { api: WeekProposalsApi; row: ProposalRow }) {
   const info = api.autofill.results.get(row.athleteId)?.proposal;
   const phase = info?.phase;
   return (
-    <span className="flex shrink-0 flex-wrap items-center gap-1.5">
+    <span className="flex min-w-0 flex-wrap items-center gap-1.5">
       {info?.season ? <ToneBadge tone="neutral" className="g-proposal-season">{t('Season plan · week {n} of {total}', { n: info.season.weekNumber, total: info.season.totalWeeks })}</ToneBadge> : null}
       {phase ? <ToneBadge tone="neutral">{phase}</ToneBadge> : null}
       <ToneBadge tone={statusTone(row.status)}>{statusLabel(row.status)}</ToneBadge>
@@ -64,13 +98,16 @@ function ProposalCard({ api, row, selected, onOpen }: { api: WeekProposalsApi; r
     <GlassCard padding="md" className="g-wp-card min-w-0" data-selected={selected || undefined}>
       <button type="button" className="flex w-full min-w-0 flex-col gap-2 text-start" onClick={onOpen} aria-current={selected || undefined}>
         <span className="flex min-w-0 items-center gap-2">
-          <FitOneLine className="g-body flex-1 font-semibold text-g-text">{row.name}</FitOneLine>
-          <StatusBadges api={api} row={row} />
+          {/* The badges go under the name when the row is too narrow for both (the season badge is long on a phone). */}
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2" data-testid="proposal-card-head">
+            <FitOneLine className="g-body flex-[1_1_9rem] font-semibold text-g-text">{row.name}</FitOneLine>
+            <StatusBadges api={api} row={row} />
+          </span>
           <CardChevron />
         </span>
         <ProposalStrip weekStart={api.weekStart} cells={row.cells} />
         <span className="g-small flex min-w-0 flex-wrap justify-between gap-x-3 text-g-text-2">
-          <span><b className="g-num text-g-text">{t('{km} km', { km: row.km })}</b> · {deltaText(row.km, row.averageKm)}</span>
+          <span><b className="g-num text-g-text">{t('{km} km', { km: row.km })}</b> · <DeltaLine row={row} /></span>
           <span className="g-num">
             {t('{count} quality', { count: row.qualityCount })}
             {row.longKm ? ` · ${t('long {km}', { km: row.longKm })}` : ''}
@@ -235,7 +272,7 @@ function AthleteDetail({ api, row, onEdit, onPreview }: { api: WeekProposalsApi;
       <GlassCard padding="md" className="flex min-w-0 flex-col gap-3">
         <StatusBadges api={api} row={row} />
         <ProposalStats km={row.km} quality={row.qualityCount} longKm={row.longKm} />
-        <span className="g-small text-g-text-2">{deltaText(row.km, row.averageKm)}</span>
+        <span className="g-small text-g-text-2"><DeltaLine row={row} /></span>
         <div className="g-wp-cmp">
           <span className="g-caption g-muted">{t('Week before')}</span>
           <ProposalStrip weekStart={shiftWeeks(api.weekStart, -1)} cells={row.previousCells} faint />
@@ -287,8 +324,8 @@ function Decision({ api, row }: { api: WeekProposalsApi; row: ProposalRow }) {
         <button type="button" className="g-btn min-w-0 flex-1" disabled={busy} onClick={() => void api.autofill.rejectWeeks([row.athleteId])}>
           <X aria-hidden="true" />{t('Reject')}
         </button>
-        <button type="button" className="g-btn g-btn-accent min-w-0 flex-1" disabled={busy} onClick={() => void api.autofill.approve([row.athleteId])}>
-          <Check aria-hidden="true" />{t('Approve and send')}
+        <button type="button" className="g-btn g-btn-accent min-w-0 flex-1" disabled={busy} onClick={() => void api.approve([row.athleteId])}>
+          <Check aria-hidden="true" />{t('Approve')}
         </button>
       </>
     );
@@ -317,7 +354,6 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
   }, [templates]);
   const moveDates = target && run ? api.autofill.moveTargets(target.athleteId, target.date) : [];
   const open = Boolean(target && row && run);
-  const desktop = useIsDesktopDialog();
   const steps = useMemo(() => (run?.kind === 'quality' || run?.kind === 'long' ? run.custom?.steps ?? api.workoutSteps(run.templateId) : []), [api.workoutSteps, run?.custom, run?.kind, run?.templateId]);
   // The sheet's title names the athlete, so the paces card is headed by the workout itself.
   const picked = ladder.find((item) => item.templateId === run?.templateId);
@@ -353,7 +389,7 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
   return (
     <BottomSheet open={open} onOpenChange={(next) => { if (!next) onClose(); }} size="md"
       title={row && target ? `${row.name} · ${weekday(target.date)} ${shortDate(target.date)}` : ''}
-      footer={<button type="button" className="g-btn g-btn-accent w-full" onClick={onClose}>{t('Done')}</button>}>
+      footer={<button type="button" className="g-btn g-btn-accent w-full" onClick={onClose} data-testid="proposal-edit-close">{t('Close')}</button>}>
       {open && run && target && row ? (
         <div className="flex min-w-0 flex-col gap-3">
           {run.kind === 'quality' ? (
@@ -361,9 +397,7 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
               {/* The paces stay pinned while the ladder scrolls under them: a pick swaps the table in place. */}
               {steps.length > 0 ? (
                 <div className="g-wp-pinned" data-testid="wp-pinned-paces">
-                  <span className="g-small g-muted">{t('Planned paces')}</span>
-                  <AssignPartsTable steps={steps} compact cards={!desktop}
-                    sections={[{ key: 'athlete', name: '', members: [{ athleteId: row.athleteId, name: pickedName, steps, pace: api.paceOf(row.athleteId) }] }]} />
+                  <ProposalWorkoutPeek steps={steps} pace={api.paceOf(row.athleteId)} athleteId={row.athleteId} name={pickedName} />
                 </div>
               ) : null}
               <span className="g-small g-muted">{t('The {type} ladder: your Library and the catalog', { type: workoutTypeLabel(type) || type })}</span>
@@ -397,9 +431,7 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
               {/* The long run is a Library workout: its planned paces, like a quality session's. */}
               {run.kind === 'long' && steps.length > 0 ? (
                 <div className="g-wp-pinned" data-testid="wp-pinned-paces">
-                  <span className="g-small g-muted">{t('Planned paces')}</span>
-                  <AssignPartsTable steps={steps} compact cards={!desktop}
-                    athleteId={row.athleteId} athleteName={row.name} title={pickedName} />
+                  <ProposalWorkoutPeek steps={steps} pace={api.paceOf(row.athleteId)} athleteId={row.athleteId} name={pickedName} />
                 </div>
               ) : null}
               <div className="g-wp-gr" data-static="">
@@ -492,9 +524,10 @@ function PreviewSheet({ api, row, onClose }: { api: WeekProposalsApi; row: Propo
 
 export function WeekProposal() {
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const desktop = useIsDesktopDialog();
   const today = todayIsoDate();
-  const weekStart = params.get('week') || proposalWeekStart(today) || shiftWeeks(today, 1);
+  const weekStart = params.get('week') || proposalWeekStart(today);
   const api = useWeekProposals(weekStart);
   const athleteId = params.get('athlete');
   const row = athleteId ? api.proposals.find((item) => item.athleteId === athleteId) : undefined;
@@ -506,23 +539,25 @@ export function WeekProposal() {
     if (id) next.set('athlete', id);
     else next.delete('athlete');
     // On a phone the athlete is its own page: back returns to the list.
-    setParams(next, { replace: desktop || !id });
+    setParams(next, { replace: desktop || !id, state: location.state });
     if (!desktop) window.scrollTo(0, 0);
   };
 
   const readyIds = api.proposals.filter((item) => item.status === 'ready').map((item) => item.athleteId);
   const approveReady = (
     <button type="button" className="g-btn g-btn-accent w-full" disabled={readyIds.length === 0 || api.autofill.busyIds.length > 0}
-      onClick={() => void api.autofill.approve(readyIds)}>
+      onClick={() => void api.approve(readyIds)}>
       <Check aria-hidden="true" />
       {readyIds.length > 0 ? t('Approve {count} ready', { count: readyIds.length }) : t('No ready weeks')}
     </button>
   );
 
   const phoneAthlete = !desktop && athleteId;
-  const back = phoneAthlete
+  const origins = [ATHLETE_ORIGIN];
+  const fromAthlete = resolveBackNavigation(location.state, { to: '/planning', label: 'Today' }, origins).label === ATHLETE_ORIGIN.label;
+  const back = phoneAthlete && !fromAthlete
     ? <button type="button" className="g-btn g-btn-sm" onClick={() => openAthlete(null)}>{t('Week proposal')}</button>
-    : <PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} />;
+    : <PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} allowedOrigins={origins} />;
   const title = phoneAthlete ? row?.name ?? t('Week proposal') : t('Week proposal');
   const subtitle = phoneAthlete
     ? goalLine(api, athleteId)
@@ -573,6 +608,7 @@ export function WeekProposal() {
   return (
     <div className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-10 pt-safe lg:px-0 lg:pb-0 lg:pt-0" data-testid="week-proposal">
       <PageHeader leading={back} title={title} subtitle={subtitle} />
+      {api.load.status === 'ready' ? <DraftsLine api={api} /> : null}
       {body}
       <EditSheet api={api} target={editing} onTarget={setEditing} onClose={() => setEditing(null)} />
       <PreviewSheet api={api} row={preview ? api.proposals.find((item) => item.athleteId === preview) : undefined} onClose={() => setPreview(null)} />

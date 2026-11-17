@@ -727,7 +727,9 @@ test('a season week is built from the plan: its volume, its long run with the ma
   const result = proposeSeason();
   const info = result.proposal!;
   assert.equal(info.volumeKm, 66);
-  assert.deepEqual(info.season, { weekNumber: 7, totalWeeks: 24, raceName: 'Seville' });
+  assert.deepEqual(info.season, { weekNumber: 7, totalWeeks: 24, raceName: 'Seville', plannedKm: 66 });
+  // The plan decided the volume and the sessions: the alerts that measure the week against the weeks before stay silent.
+  assert.deepEqual(result.warnings.filter((item) => ['quality_over_30', 'target_jump'].includes(item.code)), []);
   assert.equal(info.phase, 'בנייה');
   const long = result.suggestions.find((item) => item.kind === 'long')!;
   assert.equal(long.km, 22);

@@ -172,6 +172,22 @@ test('a step the server called missed but that has data is done in part, not "no
   assert.equal(none.partial, false);
 });
 
+test('a step the watch only touched (under 10 m and 10 s) is not run: no pace from a few metres (owner 2026-11-17)', () => {
+  // Stop pressed right after the main part: the cool-down got 4 m in 3.6 s, a 14:53 pace with no km.
+  const sliver = group(9, 'cooldown', {
+    plannedDistanceKm: 0, plannedTimeSeconds: 900, actualPace: 893,
+    actualSummary: { lapCount: 1, distanceKm: 0, timeSeconds: 3.6, time: '', avgPace: '', avgHr: 130 } as never,
+  });
+  const [block] = buildStepBlocks([sliver], new Map());
+  assert.equal(block.status, 'not_run');
+  assert.equal(block.actualPaceSeconds, null);
+  assert.equal(block.actualDistanceKm, null);
+  assert.equal(block.avgHr, null);
+  // A short real step stays: 30 s on the spot (no distance) or 20 m are run.
+  const still = group(9, 'cooldown', { actualPace: 0, actualSummary: { lapCount: 1, distanceKm: 0, timeSeconds: 30, time: '', avgPace: '', avgHr: 120 } as never });
+  assert.notEqual(buildStepBlocks([still], new Map())[0].status, 'not_run');
+});
+
 test('a step cut short with the lap button is marked endedByLap; a full step or one without a manual lap is not', () => {
   const lap = (lapIndex: number, lapTrigger: string) => ({ lapIndex, lapTrigger }) as never;
   const timed = { durationType: 'time', plannedDistanceKm: 0, plannedTimeSeconds: 480 };

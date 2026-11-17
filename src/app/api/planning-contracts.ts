@@ -1340,6 +1340,8 @@ export interface WeekAutofillAthleteContext {
   targetKm: number | null;
   /** True when no history entry exists exactly for this week (the target continues from an earlier week). */
   targetIsCarried: boolean;
+  /** True when the goal is the week's volume in the approved season plan (the plan drives the weekly goal). */
+  targetFromSeason?: boolean;
   /** What the week returns to without a one-week exception; also the season's peak volume. */
   standingTargetKm: number | null;
   previousWeekTargetKm: number | null;
@@ -1636,6 +1638,8 @@ export interface SeasonPlan {
   /** The plan was made from another athlete's plan: whose, and when. A line of origin only, nothing links the plans. */
   copiedFromAthleteId?: string | null;
   copiedAt?: string | null;
+  /** The athlete's weekly km goal follows the plan: once approved, a week's goal is that week's volume here. */
+  targetFollowsPlan?: boolean;
 }
 
 export interface SaveSeasonPlanRequest {
@@ -1652,6 +1656,8 @@ export interface SaveSeasonPlanRequest {
   deloadEvery: number;
   /** A training block with no race: this many weeks from startWeek (4-26). raceDistanceKm is then the distance the sessions are for. */
   noRaceWeeks?: number | null;
+  /** The athlete's weekly km goal follows the plan's weeks once it is approved. */
+  targetFollowsPlan?: boolean;
   startingWeeklyKm?: number | null;
   startingLongestKm?: number | null;
   peakWeeklyKm?: number | null;
@@ -1778,6 +1784,18 @@ export interface SeasonDeviation {
 export interface SeasonProgress {
   weeks: SeasonWeekProgress[];
   deviation?: SeasonDeviation | null;
+}
+
+/** "My default": the structure a coach's new season plan for this distance starts from. Never numbers. */
+export interface SeasonDefault {
+  distanceKm: number;
+  blocks: SeasonBlock[];
+  deloadEvery: number;
+  updatedAt?: string;
+}
+
+export interface SeasonDefaultsResponse {
+  items: SeasonDefault[];
 }
 
 export interface SeasonPlanResultResponse {

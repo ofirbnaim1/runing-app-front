@@ -43,7 +43,7 @@ export function statusLabel(status: ProposalStatus): string {
   switch (status) {
     case 'review': return t('To review');
     case 'ready': return t('Ready');
-    case 'approved': return t('Approved · sent');
+    case 'approved': return t('Week approved');
     case 'rejected': return t('Rejected');
     default: return t('Planned by you');
   }
@@ -162,10 +162,21 @@ export function longKmOf(result: AutofillResult | undefined, cells: ReadonlyArra
   return cells.find((cell) => cell?.type === 'long')?.km ?? null;
 }
 
-/** The proposal looks at next week from Thursday (and Friday and Saturday); earlier in the week there is none. */
-export function proposalWeekStart(today: string): string | null {
-  if (dayIndex(today) < 4) return null;
+/**
+ * The proposal looks at next week, on every day of the week: the coach who builds a season on a Sunday finds the
+ * weekly approval at once. Sending stays one week at a time.
+ */
+export function proposalWeekStart(today: string): string {
   return addDays(today, 7 - dayIndex(today));
+}
+
+/** "At the plan's {km} km", or how far the proposed week is from the season plan's week. */
+export function planDeltaText(km: number, plannedKm: number): string {
+  const gap = Math.round(km - plannedKm);
+  if (Math.abs(gap) <= Math.max(1, Math.round(plannedKm * 0.05))) return t('By the season plan');
+  return gap > 0
+    ? t('{km} km over the season plan ({plan} km)', { km: gap, plan: plannedKm })
+    : t('{km} km under the season plan ({plan} km)', { km: Math.abs(gap), plan: plannedKm });
 }
 
 /** "1–7.11", or "29.11–5.12" across months. */

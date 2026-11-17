@@ -1,6 +1,6 @@
 // Cards of the completed-workout review (approved sketch, sections 03-07): insights, the coach's suggested
 // recommendation, the athlete's coach note, the data tiles and the segments ladder (sketch E4).
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { ChevronDown, ChevronsUpDown, Zap } from 'lucide-react';
 import type { WorkoutCommentDto, WorkoutStreamDto } from '../../../api/contracts';
 import { fetchWorkoutThread, postWorkoutComment } from '../../../api/workout-threads';
@@ -271,7 +271,8 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
     ofMain && main.hits ? t('{hits} segments in target', { hits: main.hits }) : null,
     main.distanceKm != null ? t('{value} km', { value: main.distanceKm.toFixed(1) }) : null,
     main.avgPace ? t('avg {pace}', { pace: main.avgPace }) : null,
-    picked && main.timeSeconds != null ? t('total time {time}', { time: `⁦${formatDuration(main.timeSeconds)}⁩` }) : null,
+    // "All" too (owner 2026-11-17): the time the main part's segments took, beside their average.
+    main.timeSeconds != null ? t('total time {time}', { time: `⁦${formatDuration(main.timeSeconds)}⁩` }) : null,
   ].filter(Boolean).join(' · ');
   const showOpenAll = openKeys.length > 1 && (typeFilter == null || typeFilter === 'run');
 
@@ -450,45 +451,42 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
         <h2 id="review-segments-heading" className="g-h3 m-0">{isMainPart ? t('Segments, main part') : t('Segments')}</h2>
         <span className="t-caption font-medium text-g-muted" data-testid="review-segments-summary">{summary}</span>
       </div>
-      {typeOptions.length > 0 || showOpenAll ? (
-        // One row for the type chips and "open all" at its far end (owner 2026-11-14: it stood above the chips, beside the title).
-        // The chips wrap and never scroll (owner 2026-11-04): a scrolling row also dragged up and down, its tap areas stand taller than the row.
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2" role="group" aria-label={t('Show segments')} data-testid={typeOptions.length > 0 ? 'review-segments-type-filter' : 'review-segments-tools'}>
-          {typeOptions.length > 0 ? (
-            <>
-              <button type="button" className="g-ladder-chip shrink-0" aria-pressed={typeFilter == null} onClick={() => setTypeFilter(null)}>{t('All')}</button>
-              {typeOptions.map((chip) => (
-                <button key={chip.key} type="button" className="g-ladder-chip shrink-0" aria-pressed={typeFilter === chip.key} onClick={() => setTypeFilter(typeFilter === chip.key ? null : chip.key)}>
-                  <bdi>{chip.label}</bdi><span className="g-ladder-chip-count">{chip.count}</span>
-                </button>
-              ))}
-            </>
-          ) : null}
-          {showOpenAll ? (
-            <button
-              type="button"
-              className="g-ladder-chip ms-auto shrink-0"
-              aria-pressed={allOpen}
-              onClick={() => setOpen(allOpen ? new Set() : new Set(openKeys))}
-              data-testid="review-segments-open-all"
-            >
-              <ChevronsUpDown aria-hidden="true" className="h-3 w-3" />
-              {allOpen ? t('Close all') : t('Open all')}
+      {typeOptions.length > 0 ? (
+        // The type chips on an even grid, equal widths in full rows (owner 2026-11-17: a loose wrap left one chip
+        // hanging). They wrap and never scroll (owner 2026-11-04): a scrolling row also dragged up and down.
+        <div className="g-ladder-chips" style={chipColumns(typeOptions.length + 1)} role="group" aria-label={t('Show segments')} data-testid="review-segments-type-filter">
+          <button type="button" className="g-ladder-chip" aria-pressed={typeFilter == null} onClick={() => setTypeFilter(null)}>{t('All')}</button>
+          {typeOptions.map((chip) => (
+            <button key={chip.key} type="button" className="g-ladder-chip" aria-pressed={typeFilter === chip.key} onClick={() => setTypeFilter(typeFilter === chip.key ? null : chip.key)}>
+              <bdi>{chip.label}</bdi><span className="g-ladder-chip-count">{chip.count}</span>
             </button>
-          ) : null}
+          ))}
         </div>
       ) : null}
       <div id="review-segments-body" className="flex min-w-0 flex-col gap-3">
           {showLadder ? (<>
           <div className="g-ladder" data-testid="review-segments-table">
-            <div className="g-ladder-row g-ladder-head" aria-hidden="true">
-              <span className="g-ladder-chev" />
-              <span className="g-ladder-num" />
-              <span className="g-ladder-label">{t('Segment')}</span>
+            <div className="g-ladder-row g-ladder-head">
+              {/* "Open all" heads the chevron column it works on (owner 2026-11-17: in the chips row it broke their order). */}
+              {showOpenAll ? (
+                <button
+                  type="button"
+                  className={cn('g-ladder-chev g-ladder-open-all', allOpen && 'is-open')}
+                  aria-pressed={allOpen}
+                  aria-label={allOpen ? t('Close all') : t('Open all')}
+                  title={allOpen ? t('Close all') : t('Open all')}
+                  onClick={() => setOpen(allOpen ? new Set() : new Set(openKeys))}
+                  data-testid="review-segments-open-all"
+                >
+                  <ChevronsUpDown aria-hidden="true" className="h-3.5 w-3.5" />
+                </button>
+              ) : <span className="g-ladder-chev" aria-hidden="true" />}
+              <span className="g-ladder-num" aria-hidden="true" />
+              <span className="g-ladder-label" aria-hidden="true">{t('Segment')}</span>
               {/* Physical order: fast on the left, slow on the right, in either text direction. */}
-              <span className="g-ladder-scale" dir="ltr"><span>{t('Fast')}</span><span className="text-g-accent">{t('Target')}</span><span>{t('Slow')}</span></span>
-              <span className="g-ladder-pace">{t('Pace')}</span>
-              <span className="g-ladder-hr">{t('HR')}</span>
+              <span className="g-ladder-scale" dir="ltr" aria-hidden="true"><span>{t('Fast')}</span><span className="text-g-accent">{t('Target')}</span><span>{t('Slow')}</span></span>
+              <span className="g-ladder-pace" aria-hidden="true">{t('Pace')}</span>
+              <span className="g-ladder-hr" aria-hidden="true">{t('HR')}</span>
             </div>
             {restView
               ? items.flatMap((item, position) => (item.kind === 'single' ? [item.block] : item.blocks).flatMap((block) => {
@@ -507,7 +505,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
             <ul className="m-0 flex list-none flex-col p-0" data-testid="review-segments-ends">
               {shownEnds.map((entry) => entry.kind === 'strides' ? (() => {
                 const { row } = entry;
-                // The word "strides" with their total distance and time (owner 2026-11-02); no count, pace or heart rate.
+                // The word "strides" with their total distance and time (owner 2026-11-02) and heart rate (2026-11-17); no count or pace.
                 return (
                   <li key={row.key} className="g-ladder-row g-ladder-end" data-testid={`review-strides-${row.stepIndex}`}>
                     <span className="g-ladder-chev" aria-hidden="true" />
@@ -515,7 +513,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
                     <span className="min-w-0 flex-1 truncate text-base font-semibold text-g-text"><bdi>{t('strides')}</bdi></span>
                     <bdi className="g-ladder-end-dist t-cell tabular-nums text-g-text-2" data-testid={`review-strides-distance-${row.stepIndex}`}>{row.distanceKm != null ? t('{value} km', { value: formatDistanceValue(row.distanceKm) }) : '—'}</bdi>
                     <bdi dir="ltr" className="g-ladder-pace text-g-text-2" data-testid={`review-strides-time-${row.stepIndex}`}>{row.timeSeconds != null ? formatDurationUnits(row.timeSeconds) : '—'}</bdi>
-                    <span className="g-ladder-hr" aria-hidden="true" />
+                    <span className="g-ladder-hr" data-testid={`review-strides-hr-${row.stepIndex}`}>{row.avgHr ?? '—'}</span>
                   </li>
                 );
               })() : (() => { const { block } = entry; return (
@@ -543,6 +541,15 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
         </div>
     </GlassCard>
   );
+}
+
+/**
+ * Columns of the type chips: one row on a computer; on a phone full rows only (4 → 2+2, 5 → 3+2, 6 → 3+3), since
+ * "התאוששות 6" needs a third of the card.
+ */
+function chipColumns(count: number): CSSProperties {
+  const phone = count <= 3 ? count : count === 4 ? 2 : 3;
+  return { '--chip-cols': phone, '--chip-cols-wide': count } as CSSProperties;
 }
 
 /**
