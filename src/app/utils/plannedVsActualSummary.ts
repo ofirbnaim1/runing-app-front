@@ -247,13 +247,18 @@ export function buildStepBlocks(
       targetFast = Math.min(low, high);
       targetSlow = Math.max(low, high);
     }
-    const hasActual = group.hasActualData && group.hasReliableMapping !== false;
+    // A step the watch only touched, under 10 m and 10 s (Stop pressed right after the step before), is not run: its
+    // pace came from a few metres and its distance rounds to nothing (owner 2026-11-17: a cool-down with a pace and no km).
+    const sliver = group.hasActualData
+      && (group.actualSummary?.distanceKm ?? 0) < SLIVER_KM
+      && (group.actualSummary?.timeSeconds ?? 0) < SLIVER_SECONDS;
+    const hasActual = group.hasActualData && group.hasReliableMapping !== false && !sliver;
     const actualPace = hasActual ? getActualPaceSecondsForDisplay(group) : null;
     // "Not done" only when nothing was recorded: a step the server called missed (older rule, under 50%)
     // but that has data is judged here by its pace and shown as done in part.
     const ranSome = hasActual && (positive(group.actualSummary?.distanceKm) != null || positive(group.actualSummary?.timeSeconds) != null);
     const judgedStep = step?.result === 'missed' && ranSome ? null : step;
-    const status = resolveStepStatus(group, judgedStep, { actualPaceSeconds: actualPace, range: paceRange });
+    const status = sliver ? 'not_run' : resolveStepStatus(group, judgedStep, { actualPaceSeconds: actualPace, range: paceRange });
     const deviation = status === 'not_run' || targetUnit === null
       ? null
       : status === 'in_range' ? 0 : finite(judgedStep?.deviationSeconds) ? judgedStep.deviationSeconds : null;
@@ -297,6 +302,9 @@ export function buildStepBlocks(
     return { ...block, widthPercent: widths[index], completionShare: share, partial, endedByLap: partial && block.endedByLap, workLabel };
   });
 }
+
+const SLIVER_KM = 0.01;
+const SLIVER_SECONDS = 10;
 
 // The watch ends a timed or distance step early only when the lap button is pressed (FIT lap trigger "Manual").
 function lastLapIsManual(group: WorkoutStepGroupDto): boolean {

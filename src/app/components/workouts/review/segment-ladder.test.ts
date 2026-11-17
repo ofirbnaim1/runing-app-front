@@ -146,6 +146,8 @@ test('the card shows the one neutral summary line, without the target', async ()
     assert.doesNotMatch(html, /review-segments-summary"[^>]*>(חלק מרכזי|Main part)/);
     const summaryLine = html.match(/data-testid="review-segments-summary">([^<]*)</)?.[1] ?? '';
     assert.doesNotMatch(summaryLine, /5:35–5:45/);
+    // "All" ends with the main part's total time too (owner 2026-11-17), not only a picked type.
+    assert.match(summaryLine, /(total time|זמן כולל) ⁦45:00⁩$/);
     const body = renderToStaticMarkup(createElement(SegmentsTable, { blocks }));
     assert.equal((body.match(/class="g-ladder-row g-ladder-rep/g) ?? []).length, 10);
     assert.match(body, /data-testid="review-segments-legend"/);
@@ -155,7 +157,7 @@ test('the card shows the one neutral summary line, without the target', async ()
     // Fast on the left in either direction; no chevron where there is nothing to open, no rests line.
     assert.match(body, /class="g-ladder-dot"[^>]*style="left:/);
     assert.doesNotMatch(body, /<button[^>]*class="g-ladder-chev"/);
-    assert.match(body, /<span class="g-ladder-label">מקטע<\/span>|<span class="g-ladder-label">Segment<\/span>/);
+    assert.match(body, /<span class="g-ladder-label" aria-hidden="true">(מקטע|Segment)<\/span>/);
     const withRest = [blocks[1], block({ key: 'rest', stepIndex: 2, kind: 'recovery', repNumber: null, actualTimeSeconds: 60 }), blocks[2]];
     const restBody = renderToStaticMarkup(createElement(SegmentsTable, { blocks: withRest }));
     assert.equal((restBody.match(/<button[^>]*class="g-ladder-chev"/g) ?? []).length, 1);
@@ -258,9 +260,14 @@ test('strides never appear in the segments ladder (owner rule 2026-10-31)', () =
   const totals = stridesRows([timed(3, 1), timed(5, 2), timed(7, 3), { ...timed(9, 4), status: 'not_run' as const }]);
   assert.equal(totals[0].distanceKm, 0.3);
   assert.equal(totals[0].timeSeconds, 63);
+  // Their heart rate, weighted by time (owner 2026-11-17); none when no stride has one.
+  const withHr = stridesRows([{ ...timed(3, 1), avgHr: 140 }, { ...timed(5, 2), actualTimeSeconds: 42, avgHr: 152 }, { ...timed(7, 3), avgHr: null }]);
+  assert.equal(withHr[0].avgHr, 148);
+  assert.equal(stridesRows([{ ...timed(3, 1), avgHr: null }])[0].avgHr, null);
   const source = readFileSync(new URL('./ReviewCards.tsx', import.meta.url), 'utf8');
   const stridesLi = source.slice(source.indexOf('data-testid={`review-strides-'), source.indexOf('</li>', source.indexOf('data-testid={`review-strides-')));
-  assert.doesNotMatch(stridesLi, /paceClock|avgHr|×/);
+  assert.doesNotMatch(stridesLi, /paceClock|×/);
+  assert.match(stridesLi, /row\.avgHr/);
   assert.match(stridesLi, /<bdi>\{t\('strides'\)\}<\/bdi><\/span>/);
   assert.match(stridesLi, /row\.distanceKm/);
   assert.match(stridesLi, /formatDurationUnits\(row\.timeSeconds\)/);

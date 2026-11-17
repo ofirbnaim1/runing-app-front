@@ -80,16 +80,17 @@ test('the card offers the type chips and "open all" only when there is something
     ];
     const html = renderToStaticMarkup(createElement(SegmentsTable, { blocks }));
     assert.match(html, /data-testid="review-segments-type-filter"/);
-    // The row stays put under a finger: chips wrap, nothing scrolls.
-    const chipRow = html.match(/<div class="([^"]*)" role="group"[^>]*review-segments-type-filter/)?.[1] ?? '';
-    assert.match(chipRow, /flex-wrap/);
-    assert.doesNotMatch(chipRow, /overflow/);
-    assert.equal((html.match(/class="g-ladder-chip shrink-0"/g) ?? []).length, 3);
+    // The row stays put under a finger: an even grid of chips, nothing scrolls (owner 2026-11-17: no hanging chip).
+    const chipRow = html.match(/<div class="([^"]*)" style="([^"]*)" role="group"[^>]*review-segments-type-filter/);
+    assert.equal(chipRow?.[1], 'g-ladder-chips');
+    assert.match(chipRow?.[2] ?? '', /--chip-cols:3;--chip-cols-wide:3/);
+    assert.equal((html.match(/class="g-ladder-chip"/g) ?? []).length, 3);
     assert.match(html, /aria-pressed="true"/);
-    // "Open all" is the last chip of the filter row, not a button beside the title (owner 2026-11-14).
+    // "Open all" heads the chevron column of the table, out of the chips row (owner 2026-11-17).
     const row = html.match(/review-segments-type-filter"[^>]*>(.*?)<\/div>/)?.[1] ?? '';
-    assert.match(row, /data-testid="review-segments-open-all"/);
-    assert.ok(html.indexOf('review-segments-summary') < html.indexOf('review-segments-open-all'));
+    assert.doesNotMatch(row, /review-segments-open-all/);
+    const head = html.match(/<div class="g-ladder-row g-ladder-head">(.*?)<\/div>/)?.[1] ?? '';
+    assert.match(head, /^<button[^>]*class="g-ladder-chev g-ladder-open-all"[^>]*data-testid="review-segments-open-all"/);
     // Closed by default: no float row until a chevron opens it.
     assert.doesNotMatch(html, /review-segment-\d+-rest"/);
     const plain = renderToStaticMarkup(createElement(SegmentsTable, { blocks: [block({ stepIndex: 1 }), block({ stepIndex: 2, key: 'x' })] }));

@@ -130,7 +130,7 @@ export function ladderBlocks(blocks: ReadonlyArray<StepBlock>): StepBlock[] {
  * The strides of the run, one row per group of consecutive strides (one repeat), listed under the ladder beside the
  * warm-up and cool-down (owner's rule 2026-10-31: strides are never segments, whatever the workout type).
  */
-export type StridesRow = { key: string; stepIndex: number; blocks: StepBlock[]; done: number; distanceKm: number | null; timeSeconds: number | null };
+export type StridesRow = { key: string; stepIndex: number; blocks: StepBlock[]; done: number; distanceKm: number | null; timeSeconds: number | null; avgHr: number | null };
 
 export function stridesRows(blocks: ReadonlyArray<StepBlock>): StridesRow[] {
   const rows: StridesRow[] = [];
@@ -140,7 +140,7 @@ export function stridesRows(blocks: ReadonlyArray<StepBlock>): StridesRow[] {
     const last = rows[rows.length - 1];
     const lastParent = last ? (last.blocks[0].repeat?.parentStepIndex ?? null) : undefined;
     if (last && lastParent === parent && (parent != null || last.blocks[last.blocks.length - 1].stepIndex === block.stepIndex - 1)) last.blocks.push(block);
-    else rows.push({ key: `strides-${block.stepIndex}`, stepIndex: block.stepIndex, blocks: [block], done: 0, distanceKm: null, timeSeconds: null });
+    else rows.push({ key: `strides-${block.stepIndex}`, stepIndex: block.stepIndex, blocks: [block], done: 0, distanceKm: null, timeSeconds: null, avgHr: null });
   }
   for (const row of rows) {
     const run = row.blocks.filter((block) => block.status !== 'not_run' && block.status !== 'none');
@@ -150,6 +150,10 @@ export function stridesRows(blocks: ReadonlyArray<StepBlock>): StridesRow[] {
     const timed = run.filter((block) => finite(block.actualTimeSeconds) && block.actualTimeSeconds > 0);
     row.distanceKm = km.length > 0 ? Math.round(km.reduce((sum, block) => sum + (block.actualDistanceKm ?? 0), 0) * 100) / 100 : null;
     row.timeSeconds = timed.length > 0 ? Math.round(timed.reduce((sum, block) => sum + (block.actualTimeSeconds ?? 0), 0)) : null;
+    // Their heart rate too (owner 2026-11-17: every row under the ladder has one), weighted by each stride's time.
+    const hr = timed.filter((block) => finite(block.avgHr) && block.avgHr > 0);
+    const hrSeconds = hr.reduce((sum, block) => sum + (block.actualTimeSeconds ?? 0), 0);
+    row.avgHr = hrSeconds > 0 ? Math.round(hr.reduce((sum, block) => sum + (block.avgHr ?? 0) * (block.actualTimeSeconds ?? 0), 0) / hrSeconds) : null;
   }
   return rows;
 }

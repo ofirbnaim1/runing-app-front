@@ -2710,6 +2710,15 @@ input[type='date'] {
   .g-ladder-chip[aria-pressed='true'] { color: var(--g-text); background: color-mix(in srgb, var(--g-accent) 16%, transparent); border-color: color-mix(in srgb, var(--g-accent) 40%, transparent); }
   .g-ladder-chip:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
   .g-ladder-chip-count { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--g-muted); }
+  /* The chips on an even grid (owner 2026-11-17): equal widths, full rows on a phone, one row on a computer. */
+  .g-ladder-chips { display: grid; grid-template-columns: repeat(var(--chip-cols, 3), minmax(0, 1fr)); gap: 8px 6px; }
+  .g-ladder-chips .g-ladder-chip { justify-content: center; min-width: 0; }
+  @media (min-width: 768px) { .g-ladder-chips { grid-template-columns: repeat(var(--chip-cols-wide, 6), minmax(0, 9rem)); } }
+  /* "Open all" heads the chevron column; a soft accent while every row is open. */
+  .g-ladder-head button.g-ladder-open-all { color: var(--g-muted); border-radius: 8px; transition: color .15s, background .15s; }
+  .g-ladder-head button.g-ladder-open-all:hover { color: var(--g-text); }
+  .g-ladder-head button.g-ladder-open-all.is-open { color: var(--g-accent); }
+  .g-ladder-head button.g-ladder-open-all:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 1px; }
   .g-ladder-group.is-inner.is-open > .g-ladder-rep { background: color-mix(in srgb, var(--g-accent) 10%, transparent); }
   .g-ladder-set.is-open > .g-ladder-rep { border-radius: 12px 12px 0 0; background: color-mix(in srgb, var(--g-accent) 10%, transparent); }
   /* A quiet line between the weeks of a month: dates and km in the middle, hairlines both sides. */
