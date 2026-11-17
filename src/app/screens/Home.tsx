@@ -29,7 +29,8 @@ import {
 } from '../components/glass';
 import { hasCoachWorkspace, isGlobalOwner, useSession } from '../session-provider';
 import { formatAppDate } from '../utils/formatters';
-import { GARMIN_HEALTH_PERMISSION_WARNING, isGarminHealthExportBlocked, isGarminWorkoutImportBlocked, navigateToGarminConnection, navigateToGarminReconnect, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
+import { GarminAppMoveCard } from '../components/home/GarminAppMoveCard';
+import { GARMIN_HEALTH_PERMISSION_WARNING, isGarminAppMoveNeeded, isGarminHealthExportBlocked, isGarminWorkoutImportBlocked, navigateToGarminConnection, navigateToGarminReconnect, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 import { OldDomainNotice } from '../components/OldDomainNotice';
 import { BoardToast, type BoardToastState } from '../components/coach-board/BoardToast';
 import { PlanReadyHomeCard } from '../components/home/PlanReadyHomeCard';
@@ -381,6 +382,10 @@ export function Home() {
             {garminConnectionUi.actionLabel}
           </button>
         </GlassCard>
+      ) : null}
+
+      {isGarminAppMoveNeeded(garmin) ? (
+        <GarminAppMoveCard onReconnect={() => navigateToGarminReconnect(navigate)} />
       ) : null}
 
       {isGarminWorkoutImportBlocked(garmin) ? (

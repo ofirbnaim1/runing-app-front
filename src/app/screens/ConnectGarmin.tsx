@@ -7,7 +7,7 @@ import { LoadingState } from '../components/LoadingState';
 import { GlassCard } from '../components/glass';
 import { GarminScreenFrame, GarminStateIcon } from '../components/auth/GarminScreenFrame';
 import { resolveAuthenticatedRoute, useSession } from '../session-provider';
-import { isExplicitGarminReconnect, isGarminWorkoutImportBlocked, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
+import { isExplicitGarminReconnect, isGarminAppMoveNeeded, isGarminWorkoutImportBlocked, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
 import { loginRedirectState } from '../navigation/postLoginRedirect.ts';
 import { t, tk } from '../i18n/i18n.ts';
@@ -30,7 +30,9 @@ export function ConnectGarmin() {
   // "Reconnect Garmin" (?reconnect=1, e.g. after Garmin rejected a push with 401/403), stays here.
   const workoutImportBlocked = isGarminWorkoutImportBlocked(garmin);
   const explicitReconnect = isExplicitGarminReconnect(location.search);
-  const stayWhileConnected = workoutImportBlocked || explicitReconnect;
+  // Asked by the server to move to the club's own Garmin app: connected, and still has to log in again.
+  const appMoveNeeded = isGarminAppMoveNeeded(garmin);
+  const stayWhileConnected = workoutImportBlocked || explicitReconnect || appMoveNeeded;
   const reconnecting = resolveGarminConnectionUi(garmin).kind === 'reconnect' || stayWhileConnected;
 
   useEffect(() => {
@@ -118,7 +120,9 @@ export function ConnectGarmin() {
       ) : reconnecting ? (
         <p className="m-0 flex items-start gap-3 rounded-g-md border border-[rgba(245,199,107,0.35)] bg-[rgba(245,199,107,0.08)] p-3.5 t-small text-g-text" role="status">
           <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-[var(--g-partial)]" aria-hidden="true" />
-          {t('Your Garmin access expired. Runs that already synced are still here.')}
+          {appMoveNeeded
+            ? t('We moved to a new Garmin connection. Runs that already synced are still here.')
+            : t('Your Garmin access expired. Runs that already synced are still here.')}
         </p>
       ) : null}
 
