@@ -4,6 +4,8 @@ import { authFile, RUN_WITH_PLAN } from './qa-env';
 // 2026-11-14 (owner, from the phone): five gaps on the run page.
 //  1. A picked segment type did not say how long it lasted: the summary line now ends with its total time.
 //  2. "פתיחת הכול" stood above the type chips, beside the title: it is the last chip of their row.
+// 2026-11-17 (owner): the chips wrapped loosely with "פתיחת הכול" hanging beside a lone chip. The chips now stand
+//  on an even grid, "open all" heads the table's chevron column, and "הכול" also ends with the total time.
 //  3+4. A km read "3 s fast" at 5:04 against a target of 5:12: the gap was counted from the range widened by the
 //       tolerance. It is counted from the target the panel shows.
 //  5. A grey smear beside the chart: an absurd pace stretched the axis into dozens of labels (unit test
@@ -31,15 +33,21 @@ test('a picked segment type sums its time, and "open all" sits in the chips row'
   const summary = page.getByTestId('review-segments-summary');
   const chips = page.getByTestId('review-segments-type-filter');
   await expect(chips).toBeVisible();
-  await expect(summary).not.toContainText('זמן כולל');
+  // "All" carries the main part's total time too (owner 2026-11-17).
+  await expect(summary).toContainText(/זמן כולל\s*\S*\d+:\d\d/);
 
   const openAll = page.getByTestId('review-segments-open-all');
   if ((await openAll.count()) > 0) {
-    // Inside the chips row and below the summary line, never beside the title.
-    await expect(chips.getByTestId('review-segments-open-all')).toBeVisible();
-    const [button, line] = [await openAll.boundingBox(), await summary.boundingBox()];
-    expect(button!.y).toBeGreaterThan(line!.y + line!.height - 1);
+    // Heads the chevron column of the table (owner 2026-11-17), out of the chips row and never beside the title.
+    await expect(chips.getByTestId('review-segments-open-all')).toHaveCount(0);
+    await expect(page.locator('.g-ladder-head').getByTestId('review-segments-open-all')).toBeVisible();
   }
+  // The chips stand on an even grid: every chip of a row starts on the same top line and is as wide as the others.
+  const boxes = await chips.getByRole('button').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect()).map((r) => ({ y: Math.round(r.y), w: Math.round(r.width) })));
+  expect(new Set(boxes.map((box) => box.w)).size).toBe(1);
+  const perRow = [...boxes.reduce((rows, box) => rows.set(box.y, (rows.get(box.y) ?? 0) + 1), new Map<number, number>()).values()];
+  expect(perRow.every((count) => count === perRow[0] || count === perRow[0] - 1)).toBe(true);
+  await card.screenshot({ path: `test-results/segments-chips-grid-${test.info().project.name}.png` });
 
   await chips.getByRole('button', { name: /^ריצה/ }).click();
   await expect(summary).toContainText(/זמן כולל\s*\S*\d+:\d\d/);
@@ -52,7 +60,7 @@ test('a picked segment type sums its time, and "open all" sits in the chips row'
   await expect(summary).not.toHaveText(runLine!);
   await expect(summary).not.toContainText('מקטעים ביעד');
   await chips.getByRole('button', { name: 'הכול', exact: true }).click();
-  await expect(summary).not.toContainText('זמן כולל');
+  await expect(summary).toContainText('זמן כולל');
 });
 
 test('the gap on a column adds up with the pace and the target beside it, and the axis keeps to three labels', async ({ page }) => {
@@ -98,4 +106,49 @@ test('the gap on a column adds up with the pace and the target beside it, and th
   }
   test.info().annotations.push({ type: 'columns checked', description: String(checked) });
   await page.getByTestId('execution-profile').screenshot({ path: `test-results/run-page-fixes-chart-${test.info().project.name}.png` });
+});
+
+test('five step types stand on full rows of equal chips, as on the owner\'s interval run (2026-11-17)', async ({ page }) => {
+  // Warm-up, run, recovery, cool-down and "All": five chips, 3 + 2 on a phone, one row on a computer.
+  await page.route(new RegExp(`/api/workouts/${RUN_WITH_PLAN}(\\?|$)`), async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const groups = body.plannedVsActual?.groups ?? [];
+    groups.forEach((group: { intensity: string; plannedNotes: string }, index: number) => {
+      if (index === 0) Object.assign(group, { intensity: 'Warmup' });
+      else if (index === groups.length - 1) Object.assign(group, { intensity: 'Cooldown' });
+      else if (index % 2 === 0) Object.assign(group, { intensity: 'Recovery', plannedNotes: '' });
+    });
+    await route.fulfill({ response, json: body });
+  });
+  await page.goto(`/workout/${RUN_WITH_PLAN}`);
+  const chips = page.getByTestId('review-segments-type-filter');
+  await expect(chips).toBeVisible();
+  const boxes = await chips.getByRole('button').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect()).map((r) => ({ y: Math.round(r.y), w: Math.round(r.width) })));
+  expect(boxes.length).toBeGreaterThanOrEqual(4);
+  expect(new Set(boxes.map((box) => box.w)).size).toBe(1);
+  const rows = new Set(boxes.map((box) => box.y)).size;
+  expect(rows).toBe(test.info().project.name === 'phone' && boxes.length > 3 ? 2 : 1);
+  await page.getByTestId('review-segments').screenshot({ path: `test-results/segments-five-chips-${test.info().project.name}.png` });
+});
+
+test('a cool-down the watch only touched reads "—" across, not a pace with no km (owner 2026-11-17)', async ({ page }) => {
+  // Stop pressed right after the main part: the watch gives the cool-down 4 m in 3.6 s, a 14:53 pace and a 130 HR.
+  await page.route(new RegExp(`/api/workouts/${RUN_WITH_PLAN}(\\?|$)`), async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const groups = body.plannedVsActual?.groups ?? [];
+    groups.push({
+      ...groups[groups.length - 1], stepIndex: 99, intensity: 'Cooldown', plannedNotes: '', actualPace: 893, actualPaceDisplay: '14:53', actualLaps: [],
+      actualSummary: { lapCount: 1, distanceKm: 0, measuredDistanceKm: 0.004, timeSeconds: 3.6, time: '0:04', avgPace: '14:53', avgHr: 130 },
+    });
+    await route.fulfill({ response, json: body });
+  });
+  await page.goto(`/workout/${RUN_WITH_PLAN}`);
+  const row = page.getByTestId('review-segments-ends').getByTestId('review-segment-99');
+  await expect(row).toBeVisible();
+  await expect(row.locator('.g-ladder-pace')).toHaveText('—');
+  await expect(row.locator('.g-ladder-hr')).toHaveText('—');
+  await expect(row).not.toContainText('14:53');
+  await page.getByTestId('review-segments').screenshot({ path: `test-results/segments-sliver-cooldown-${test.info().project.name}.png` });
 });
