@@ -18,9 +18,9 @@ test('the full km label stays while it fits the column and its gap', () => {
   assert.equal(columnLabel('ק"מ 4', '4', 12, 11), '4');
 });
 
-test('a rep too thin for one line keeps its pace upright on two lines', () => {
-  const fit = columnNumberFit('4:22', 19, 12.5, 9.5);
-  assert.deepEqual(fit.lines, ['4:', '22']);
-  assert.ok(fit.size >= 9.5, `got ${fit.size}`);
+// 2026-11-18: the 1K reps of a long fartlek read "5:" over "23" on the phone. A pace is one line or none.
+test('a pace is never split over two lines: a rep too thin for one line shows none', () => {
+  assert.deepEqual(columnNumberFit('4:22', 19, 12.5, 9.5), { size: 0, lines: ['4:22'] });
+  assert.deepEqual(columnNumberFit('5:23', 15, 12.5, 9.5).lines, ['5:23']);
   assert.deepEqual(columnNumberFit('6:06', 60, 14, 9.5), { size: 14, lines: ['6:06'] });
 });

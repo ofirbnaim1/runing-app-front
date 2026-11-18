@@ -1934,6 +1934,9 @@ input[type='date'] {
     transition: opacity 0.18s ease, transform 0.18s ease;
   }
 
+  /* A long workout code wraps at its joints at 11px: three tight lines still fit the 48px bar the anchor bar sits under. */
+  .g-collapsed-bar .g-h3 { line-height: 1.2; }
+
   .g-collapsed-bar[data-visible='true'] {
     opacity: 1;
     transform: none;
