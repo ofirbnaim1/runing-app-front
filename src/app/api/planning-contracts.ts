@@ -823,6 +823,8 @@ export type CoachAttentionReason =
   | 'garmin_reconnect'
   | 'no_recent_run'
   | 'app_moved'
+  | 'garmin_move_pending'
+  | 'garmin_moved'
   | 'test_run_requested'
   | 'away_conflict'
   | 'race_soon'

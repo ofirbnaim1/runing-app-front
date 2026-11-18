@@ -29,7 +29,11 @@ export const ATTENTION_REASON_ORDER = [
   'low_adherence',
   'low_compliance',
   'garmin_reconnect',
+  // Still connected through the previous Garmin app: has to approve the club's own one (the Home card).
+  'garmin_move_pending',
   'no_recent_run',
+  // Info only: the athlete approved the club's own Garmin app in the last 7 days.
+  'garmin_moved',
   // Info only: the athlete installed the app from coachofir.com with notifications on.
   'app_moved',
 ] as const;
@@ -66,7 +70,9 @@ const REASON_INFO: Record<string, Omit<AttentionReasonInfo, 'reason'>> = {
   low_adherence: { label: tk('Skipping sessions'), action: tk('Talk about the plan'), tone: 'partial' },
   low_compliance: { label: tk('Runs off target'), action: tk('Review the target paces'), tone: 'partial' },
   garmin_reconnect: { label: tk('Garmin disconnected'), action: tk('Ask them to reconnect Garmin'), tone: 'partial' },
+  garmin_move_pending: { label: tk('Not on the new Garmin connection yet'), action: tk('Ask them to approve the new Garmin connection'), tone: 'partial' },
   no_recent_run: { label: tk('No run in 7 days'), action: tk('Check in'), tone: 'neutral' },
+  garmin_moved: { label: tk('Moved to the new Garmin connection'), action: tk('Nothing to do'), tone: 'neutral' },
   app_moved: { label: tk('Moved to the new address'), action: tk('Nothing to do'), tone: 'neutral' },
 };
 
