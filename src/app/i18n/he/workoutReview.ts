@@ -156,6 +156,7 @@ export const workoutReviewHe: Dictionary = {
   // segments ladder (sketch E4)
   '{hits} segments in target': '{hits} מקטעים ביעד',
   '{value} km': '{value} ק"מ',
+  km: 'ק"מ',
   'avg {pace}': 'ממוצע {pace}',
   'total time {time}': 'זמן כולל {time}',
   'In target': 'ביעד',

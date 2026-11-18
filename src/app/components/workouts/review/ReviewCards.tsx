@@ -17,11 +17,12 @@ import {
   type ReviewInsight,
   type ReviewInsights,
 } from '../../../utils/workoutReview';
-import { formatAppDate, formatDistanceValue, formatDuration, formatDurationUnits } from '../../../utils/formatters';
+import { formatAppDate, formatDuration } from '../../../utils/formatters';
+import { formatLapTenths } from '../../../utils/lapTime';
 import { GlassCard, ToneBadge } from '../../glass';
 import { cn } from '../../ui/utils';
 import { blockName, describePartial } from './ExecutionProfile';
-import { dotPosition, endBlocks, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, segmentLengthLabel, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, stridesRows, targetTip, valueTone, type ExtraRun, type LadderItem } from './segment-ladder';
+import { dotPosition, endBlocks, ladderBlocks, ladderItems, ladderSummary, plannedLengthLabel, restAfter, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, stridesRows, targetTip, valueTone, type ExtraRun, type LadderItem } from './segment-ladder';
 import { CommentImage } from '../WorkoutThread';
 import { effortWord, floatName, isRestType, segmentTypeOf, typeChips, type SegmentType } from './segment-ladder-filters';
 import { t } from '../../../i18n/i18n.ts';
@@ -200,6 +201,64 @@ type SegmentsProps = {
 const DOT_FILL = { good: 'var(--g-good)', fast: 'var(--g-fast)', slow: 'var(--g-slow)' } as const;
 const PACE_TONE = { good: 'text-g-text', fast: 'g-tone-fast', slow: 'g-tone-slow' } as const;
 
+/** A segment's time as Garmin Connect lists a lap: tenths under two minutes ("0:23.4"), m:ss above ("5:05"). */
+function segmentClock(seconds: number | null | undefined): string {
+  if (seconds == null || !Number.isFinite(seconds) || seconds <= 0) return '—';
+  return formatLapTenths({ timeSeconds: Math.round(seconds), exactTimeSeconds: seconds }) ?? formatDuration(seconds);
+}
+
+function finiteSum(values: ReadonlyArray<number | null | undefined>): number | null {
+  const known = values.filter((value): value is number => value != null && Number.isFinite(value) && value > 0);
+  return known.length > 0 ? known.reduce((sum, value) => sum + value, 0) : null;
+}
+
+const setTime = (blocks: ReadonlyArray<StepBlock>) => finiteSum(blocks.filter((block) => block.status !== 'not_run').map((block) => block.actualTimeSeconds));
+const setDistance = (blocks: ReadonlyArray<StepBlock>) => finiteSum(blocks.filter((block) => block.status !== 'not_run').map((block) => block.actualDistanceKm));
+
+/**
+ * The time and distance columns of a row (owner 2026-11-18, as Garmin lists its laps): every segment shows both. The
+ * one the plan set (1 km → distance, 3 min → time) stands out; a short note (the effort word, a float's feel, a set's
+ * length, the plan of a segment not run) sits under it.
+ */
+/** A set is bold on the side all its steps were planned by; a mixed set stays plain. */
+function setLead(blocks: StepBlock[]): 'time' | 'distance' | null {
+  if (blocks.length && blocks.every((b) => (b.plannedDistanceKm ?? 0) > 0)) return 'distance';
+  if (blocks.length && blocks.every((b) => (b.plannedTimeSeconds ?? 0) > 0)) return 'time';
+  return null;
+}
+
+function TimeDistance(props: {
+  block?: StepBlock;
+  seconds?: number | null;
+  km?: number | null;
+  lead?: 'time' | 'distance' | null;
+  note?: string | null;
+  timeTestId?: string;
+  distanceTestId?: string;
+}) {
+  const { block, note, timeTestId, distanceTestId } = props;
+  const ran = block ? block.status !== 'not_run' : true;
+  const seconds = block ? (ran ? block.actualTimeSeconds : null) : props.seconds;
+  const km = block ? (ran ? block.actualDistanceKm : null) : props.km;
+  const lead = props.lead !== undefined ? props.lead
+    : block && block.plannedDistanceKm != null && block.plannedDistanceKm > 0 ? 'distance'
+    : block && block.plannedTimeSeconds != null && block.plannedTimeSeconds > 0 ? 'time'
+    : null;
+  const noteUnder = note ? <span className="g-ladder-cell-note"><bdi>{note}</bdi></span> : null;
+  return (
+    <>
+      <span className={cn('g-ladder-time', lead === 'time' && 'is-lead')} data-testid={timeTestId}>
+        <bdi dir="ltr">{segmentClock(seconds)}</bdi>
+        {lead !== 'distance' ? noteUnder : null}
+      </span>
+      <span className={cn('g-ladder-dist', lead === 'distance' && 'is-lead')} data-testid={distanceTestId}>
+        <bdi dir="ltr">{km != null && Number.isFinite(km) && km > 0 ? km.toFixed(2) : '—'}</bdi>
+        {lead === 'distance' ? noteUnder : null}
+      </span>
+    </>
+  );
+}
+
 /**
  * The segments card (sketches E4 + R4, 2026-10-21): a row per work segment with its number, its planned length and a
  * dot against that segment's own target band, the fast side on the left; the target and its range show only on hover
@@ -269,7 +328,8 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
   const summary = [
     ofMain ? setsName(items) || main.name || null : null,
     ofMain && main.hits ? t('{hits} segments in target', { hits: main.hits }) : null,
-    main.distanceKm != null ? t('{value} km', { value: main.distanceKm.toFixed(1) }) : null,
+    // To the hundredth, as the rows and Garmin sum it (owner 2026-11-18: 8 × 1.00 + 4 × 0.51 is 10.04, not 10.0).
+    main.distanceKm != null ? t('{value} km', { value: main.distanceKm.toFixed(2) }) : null,
     main.avgPace ? t('avg {pace}', { pace: main.avgPace }) : null,
     // "All" too (owner 2026-11-17): the time the main part's segments took, beside their average.
     main.timeSeconds != null ? t('total time {time}', { time: `⁦${formatDuration(main.timeSeconds)}⁩` }) : null,
@@ -289,7 +349,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
         <div key={`rest-${block.key}`} className="g-ladder-row g-ladder-rep g-ladder-float" data-testid={`review-segment-${block.stepIndex}-rest`}>
           <span className="g-ladder-chev" aria-hidden="true" />
           <span className="g-ladder-num">{number != null ? <span>{number}</span> : null}</span>
-          <span className="g-ladder-label"><bdi>{[plannedLengthLabel(rest), floatName(rest.floatFeel)].filter((part) => part && part !== '—').join(' ')}</bdi></span>
+          <TimeDistance block={rest} note={floatName(rest.floatFeel)} />
           <LadderTrack
             position={mark?.position ?? null}
             tone={tone}
@@ -302,17 +362,13 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
         </div>
       );
     }
-    // A plain rest: its actual time under its name in the segment column, so pace and HR stay under their headings.
-    const actual = rest.actualTimeSeconds != null ? <bdi dir="ltr">{formatDuration(Math.round(rest.actualTimeSeconds))}</bdi> : null;
+    // A plain rest: its time and distance in their columns, the word "Rest" where a segment has its target bar.
     return (
     <div key={`rest-${block.key}`} className={cn('g-ladder-row g-ladder-rest', number == null ? 'g-ladder-lap' : 'g-ladder-rep')} data-testid={`review-segment-${block.stepIndex}-rest`}>
       <span className="g-ladder-chev" aria-hidden="true" />
       <span className="g-ladder-num">{number != null ? <span>{number}</span> : null}</span>
-      <span className="g-ladder-label g-ladder-set-label">
-        <bdi>{t('Rest')}</bdi>
-        {actual ? <span className="g-ladder-set-parts" data-testid={`review-segment-${block.stepIndex}-rest-actual`}>{actual}</span> : null}
-      </span>
-      <span className="g-ladder-track" aria-hidden="true" />
+      <TimeDistance block={rest} timeTestId={`review-segment-${block.stepIndex}-rest-actual`} />
+      <span className="g-ladder-track g-ladder-track-word"><bdi>{t('Rest')}</bdi></span>
       <bdi dir="ltr" className="g-ladder-pace font-medium text-g-muted">{rest.actualPaceSeconds != null ? paceClock(rest.actualPaceSeconds) : '—'}</bdi>
       <span className="g-ladder-hr">{rest.avgHr != null ? Math.round(rest.avgHr) : '—'}</span>
     </div>
@@ -348,7 +404,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
             </button>
           ) : <span className="g-ladder-chev" aria-hidden="true" />}
           <span className="g-ladder-num">{number != null ? <span>{number}</span> : null}</span>
-          <span className="g-ladder-label"><bdi>{[segmentLengthLabel(block), effortWord(block)].filter(Boolean).join(' ')}</bdi></span>
+          <TimeDistance block={block} note={ran ? effortWord(block) : plannedLengthLabel(block)} />
           <LadderTrack
             position={mark?.position ?? null}
             tone={tone}
@@ -368,8 +424,8 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
               return (
                 <div key={km.key} className="g-ladder-row g-ladder-lap" data-testid={`review-segment-${block.stepIndex}-km-${km.index}`}>
                   <span className="g-ladder-chev" aria-hidden="true" />
-                  <span className="g-ladder-num" />
-                  <span className="g-ladder-label"><bdi>{lapLabel(km.index, km.distanceMeters)}</bdi></span>
+                  <span className="g-ladder-num g-ladder-lap-num">{km.index}</span>
+                  <TimeDistance seconds={km.timeSeconds} km={km.distanceMeters / 1000} lead={null} />
                   <LadderTrack
                     lap
                     position={dotPosition(lapValue, block)}
@@ -409,8 +465,8 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
             <ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 transition-transform motion-reduce:transition-none', isOpen && 'rotate-180')} />
           </button>
           <span className="g-ladder-num"><span>{number}</span></span>
-          {/* A set shows only its length; its steps (2+1+1+1) are behind the chevron. */}
-          <span className="g-ladder-label g-ladder-set-label"><bdi>{label}</bdi></span>
+          {/* A set shows its time and distance with its length under them; its steps (2+1+1+1) are behind the chevron. */}
+          <TimeDistance seconds={setTime(item.blocks)} km={setDistance(item.blocks)} lead={setLead(item.blocks)} note={label} />
           <span className="g-ladder-track">
             <span className="g-ladder-line" aria-hidden="true" />
             <span className="g-ladder-band" aria-hidden="true" />
@@ -482,7 +538,9 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
                 </button>
               ) : <span className="g-ladder-chev" aria-hidden="true" />}
               <span className="g-ladder-num" aria-hidden="true" />
-              <span className="g-ladder-label" aria-hidden="true">{t('Segment')}</span>
+              {/* Time and distance of every segment, as Garmin Connect lists its laps (owner 2026-11-18). */}
+              <span className="g-ladder-time" aria-hidden="true">{t('Time')}</span>
+              <span className="g-ladder-dist" aria-hidden="true">{t('Distance')}<span className="g-ladder-cell-note">{t('km')}</span></span>
               {/* Physical order: fast on the left, slow on the right, in either text direction. */}
               <span className="g-ladder-scale" dir="ltr" aria-hidden="true"><span>{t('Fast')}</span><span className="text-g-accent">{t('Target')}</span><span>{t('Slow')}</span></span>
               <span className="g-ladder-pace" aria-hidden="true">{t('Pace')}</span>
@@ -510,9 +568,9 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
                   <li key={row.key} className="g-ladder-row g-ladder-end" data-testid={`review-strides-${row.stepIndex}`}>
                     <span className="g-ladder-chev" aria-hidden="true" />
                     <span className="g-ladder-num" aria-hidden="true"><i className="g-ladder-end-dot" /></span>
-                    <span className="min-w-0 flex-1 truncate text-base font-semibold text-g-text"><bdi>{t('strides')}</bdi></span>
-                    <bdi className="g-ladder-end-dist t-cell tabular-nums text-g-text-2" data-testid={`review-strides-distance-${row.stepIndex}`}>{row.distanceKm != null ? t('{value} km', { value: formatDistanceValue(row.distanceKm) }) : '—'}</bdi>
-                    <bdi dir="ltr" className="g-ladder-pace text-g-text-2" data-testid={`review-strides-time-${row.stepIndex}`}>{row.timeSeconds != null ? formatDurationUnits(row.timeSeconds) : '—'}</bdi>
+                    <TimeDistance seconds={row.timeSeconds} km={row.distanceKm} lead={null} timeTestId={`review-strides-time-${row.stepIndex}`} distanceTestId={`review-strides-distance-${row.stepIndex}`} />
+                    <span className="g-ladder-end-name"><bdi>{t('strides')}</bdi></span>
+                    <span className="g-ladder-pace" aria-hidden="true" />
                     <span className="g-ladder-hr" data-testid={`review-strides-hr-${row.stepIndex}`}>{row.avgHr ?? '—'}</span>
                   </li>
                 );
@@ -520,8 +578,8 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
                 <li key={block.key} className="g-ladder-row g-ladder-end" data-testid={`review-segment-${block.stepIndex}`}>
                   <span className="g-ladder-chev" aria-hidden="true" />
                   <span className="g-ladder-num" aria-hidden="true"><i className="g-ladder-end-dot" /></span>
-                  <span className="min-w-0 flex-1 truncate text-base font-semibold text-g-text">{blockName(block)}</span>
-                  <bdi className="g-ladder-end-dist t-cell tabular-nums text-g-text-2">{block.actualDistanceKm != null ? t('{value} km', { value: formatDistanceValue(block.actualDistanceKm) }) : '—'}</bdi>
+                  <TimeDistance seconds={block.status === 'not_run' ? null : block.actualTimeSeconds} km={block.status === 'not_run' ? null : block.actualDistanceKm} lead={null} />
+                  <span className="g-ladder-end-name">{blockName(block)}</span>
                   <bdi dir="ltr" className="g-ladder-pace font-bold text-g-text">{block.status === 'not_run' ? '—' : paceClock(block.actualPaceSeconds)}</bdi>
                   <span className="g-ladder-hr">{block.avgHr != null ? Math.round(block.avgHr) : '—'}</span>
                 </li>
@@ -530,8 +588,8 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
                 <li className="g-ladder-row g-ladder-end" data-testid="review-segment-extra">
                   <span className="g-ladder-chev" aria-hidden="true" />
                   <span className="g-ladder-num" aria-hidden="true"><i className="g-ladder-end-dot" /></span>
-                  <span className="min-w-0 flex-1 truncate text-base font-semibold text-g-text">{t('After the workout')}</span>
-                  <bdi className="g-ladder-end-dist t-cell tabular-nums text-g-text-2">{t('{value} km', { value: formatDistanceValue(shownExtra.distanceKm) })}</bdi>
+                  <TimeDistance seconds={shownExtra.paceSeconds != null ? shownExtra.paceSeconds * shownExtra.distanceKm : null} km={shownExtra.distanceKm} lead={null} />
+                  <span className="g-ladder-end-name">{t('After the workout')}</span>
                   <bdi dir="ltr" className="g-ladder-pace font-bold text-g-text">{paceClock(shownExtra.paceSeconds)}</bdi>
                   <span className="g-ladder-hr">{shownExtra.avgHr ?? '—'}</span>
                 </li>
