@@ -15,4 +15,8 @@ export const garminHistoryHe: Dictionary = {
   "Don't show again": "אל תציג שוב",
   "Moved to the new address": "עבר/ה לכתובת החדשה",
   "Nothing to do": "אין מה לעשות",
+  // The move to the club's own Garmin app, on the coach's "to handle" list.
+  "Not on the new Garmin connection yet": "לא עבר/ה לחיבור החדש של Garmin",
+  "Ask them to approve the new Garmin connection": "לבקש לאשר את החיבור החדש ל-Garmin",
+  "Moved to the new Garmin connection": "עבר/ה לחיבור החדש של Garmin",
 };
