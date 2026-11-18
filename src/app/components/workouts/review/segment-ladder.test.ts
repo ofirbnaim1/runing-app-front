@@ -146,6 +146,8 @@ test('the card shows the one neutral summary line, without the target', async ()
     assert.doesNotMatch(html, /review-segments-summary"[^>]*>(חלק מרכזי|Main part)/);
     const summaryLine = html.match(/data-testid="review-segments-summary">([^<]*)</)?.[1] ?? '';
     assert.doesNotMatch(summaryLine, /5:35–5:45/);
+    // The km total is exact to two places, like the watch (owner 2026-11-18: 10.04, not 10.0).
+    assert.match(summaryLine, / 8\.00 /);
     // "All" ends with the main part's total time too (owner 2026-11-17), not only a picked type.
     assert.match(summaryLine, /(total time|זמן כולל) ⁦45:00⁩$/);
     const body = renderToStaticMarkup(createElement(SegmentsTable, { blocks }));
@@ -157,7 +159,11 @@ test('the card shows the one neutral summary line, without the target', async ()
     // Fast on the left in either direction; no chevron where there is nothing to open, no rests line.
     assert.match(body, /class="g-ladder-dot"[^>]*style="left:/);
     assert.doesNotMatch(body, /<button[^>]*class="g-ladder-chev"/);
-    assert.match(body, /<span class="g-ladder-label" aria-hidden="true">(מקטע|Segment)<\/span>/);
+    // Every row shows time and distance like Garmin's laps (owner 2026-11-18); the planned one is bold.
+    assert.match(body, /<span class="g-ladder-time" aria-hidden="true">(זמן|Time)<\/span>/);
+    assert.match(body, /<span class="g-ladder-dist" aria-hidden="true">(מרחק|Distance)/);
+    assert.match(body, /data-testid="review-segment-1">.*?<span class="g-ladder-time"><bdi dir="ltr">4:30<\/bdi><\/span><span class="g-ladder-dist is-lead"><bdi dir="ltr">0\.80<\/bdi>/);
+    assert.doesNotMatch(body, /class="g-ladder-label/);
     const withRest = [blocks[1], block({ key: 'rest', stepIndex: 2, kind: 'recovery', repNumber: null, actualTimeSeconds: 60 }), blocks[2]];
     const restBody = renderToStaticMarkup(createElement(SegmentsTable, { blocks: withRest }));
     assert.equal((restBody.match(/<button[^>]*class="g-ladder-chev"/g) ?? []).length, 1);
@@ -167,7 +173,8 @@ test('the card shows the one neutral summary line, without the target', async ()
       actualDistanceKm: minutes * 0.22, actualTimeSeconds: minutes * 60, repeat: { parentStepIndex: 10, iteration: 1, count: 1 },
     });
     const setBody = renderToStaticMarkup(createElement(SegmentsTable, { blocks: [step(11, 2), step(12, 1), step(13, 1), step(14, 1)] }));
-    assert.match(setBody, /class="g-ladder-label g-ladder-set-label"><bdi>5m/);
+    assert.match(setBody, /class="g-ladder-time is-lead"><bdi dir="ltr">5:00<\/bdi><span class="g-ladder-cell-note"><bdi>5m/);
+    assert.match(setBody, /class="g-ladder-dist"><bdi dir="ltr">1\.10<\/bdi>/);
     assert.doesNotMatch(setBody, /class="g-ladder-set-parts"/);
     assert.doesNotMatch(setBody, /<bdi>2\+1\+1\+1<\/bdi>/);
   } finally {
@@ -270,5 +277,5 @@ test('strides never appear in the segments ladder (owner rule 2026-10-31)', () =
   assert.match(stridesLi, /row\.avgHr/);
   assert.match(stridesLi, /<bdi>\{t\('strides'\)\}<\/bdi><\/span>/);
   assert.match(stridesLi, /row\.distanceKm/);
-  assert.match(stridesLi, /formatDurationUnits\(row\.timeSeconds\)/);
+  assert.match(stridesLi, /seconds=\{row\.timeSeconds\}/);
 });
