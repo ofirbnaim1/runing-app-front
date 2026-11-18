@@ -380,7 +380,7 @@ const AXIS_OUTLIER_FACTOR = 2.5;
 
 /**
  * The pace axis of the columns. It reaches well below the slowest column, so a calm km is still a real column and the
- * differences at the top read as differences in height. Fixed per run: a filter never rescales it.
+ * differences at the top read as differences in height. The flat chart builds it from the groups it shows.
  */
 export function buildChartAxis(groups: ReadonlyArray<ChartGroup>): ChartAxis | null {
   const paces: number[] = [];

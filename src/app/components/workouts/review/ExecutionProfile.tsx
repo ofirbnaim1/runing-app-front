@@ -1,8 +1,9 @@
-// "Plan vs execution" (sketch NofhsvHV… approved 2026-11-07): the run as 3D columns in the look of the season chart, one
-// column per km of a long segment and one per rep of a short set. A tap pops the whole segment forward with every
+// "Plan vs execution": flat columns as wide as their time and as tall as their pace, the target range a dashed box inside
+// each (option ג of sketch 1iQ1eyzp…, owner 2026-11-18; it replaced the 3D columns of 2026-11-07). One column per km
+// of a long segment and one per rep of a short set. A tap brings the whole segment forward with every
 // column's number on it; a second tap opens one km or rep. By default only the main segment shows; the chips bring in
 // the warm-up, cool-down and strides, and switch the colour between result and segment type (kept per device).
-// Charts run right to left. What is a column and what pops together: execution-columns.ts; the drawing: executionChart3d.ts.
+// Charts run right to left. What is a column and what pops together: execution-columns.ts; the drawing: executionChart.ts (flat, width true to time).
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { WorkoutStreamPointDto, WorkoutStreamZoneBoundDto } from '../../../api/contracts';
@@ -14,7 +15,7 @@ import {
   buildChartAxis, buildChartGroups, chartSteps, defaultGroupIndex, groupSummary, groupVisible, readChartView, saveChartView, segmentLength, stridesLength,
   type ChartColumn, type ChartGroup, type ChartStep, type ChartView, type ColumnTone,
 } from './execution-columns';
-import { CHART_COLORS, ExecutionChart3D } from './executionChart3d';
+import { CHART_COLORS, ExecutionChart } from './executionChart';
 import { stridesRows } from './segment-ladder';
 import { cn } from '../../ui/utils';
 import { t } from '../../../i18n/i18n.ts';
@@ -106,11 +107,11 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
   });
 
   const stageRef = useRef<HTMLDivElement>(null);
-  const chart = useRef<ExecutionChart3D | null>(null);
+  const chart = useRef<ExecutionChart | null>(null);
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
-    const drawn = new ExecutionChart3D(stage, t('min/km'), (group, column) => setSelection(group === null ? null : { group, column }));
+    const drawn = new ExecutionChart(stage, t('min/km'), (group, column) => setSelection(group === null ? null : { group, column }));
     chart.current = drawn;
     return () => { drawn.destroy(); chart.current = null; };
   }, []);
