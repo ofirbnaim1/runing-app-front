@@ -32,7 +32,7 @@ export const ATTENTION_REASON_ORDER = [
   // Still connected through the previous Garmin app: has to approve the club's own one (the Home card).
   'garmin_move_pending',
   'no_recent_run',
-  // Info only: the athlete approved the club's own Garmin app in the last 7 days.
+  // Info only: the athlete approved the club's own Garmin app. Stays until the coach marks it; the mark is for good.
   'garmin_moved',
   // Info only: the athlete installed the app from coachofir.com with notifications on.
   'app_moved',
