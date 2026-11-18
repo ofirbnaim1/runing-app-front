@@ -20,17 +20,11 @@ export function columnNumberSize(text: string, width: number, full: number, min:
 }
 
 /**
- * How a column writes its number: one upright line while it fits, else a pace splits at its colon into two short lines
- * ("4:" over "22") so a rep of a set keeps it; size 0 when not even that fits.
+ * How a column writes its number: always one upright line, smaller down to `min`; size 0 when the column is too thin
+ * for that (a tap shows the pace in the panel). Owner, 2026-11-18: a pace is never split ("5:" over "23" read broken).
  */
 export function columnNumberFit(text: string, width: number, full: number, min: number): { size: number; lines: string[] } {
-  const one = columnNumberSize(text, width, full, min);
-  if (one) return { size: one, lines: [text] };
-  const colon = text.indexOf(':');
-  if (colon < 1) return { size: 0, lines: [text] };
-  const lines = [text.slice(0, colon + 1), text.slice(colon + 1)];
-  const wider = lines.reduce((a, b) => (textWidth(b, 1) > textWidth(a, 1) ? b : a));
-  return { size: columnNumberSize(wider, width + 2, full, min), lines };
+  return { size: columnNumberSize(text, width, full, min), lines: [text] };
 }
 
 /** The label under a column: the full one ("ק"מ 4", "670 מ'") while it fits the column and its gap, else the short one. */

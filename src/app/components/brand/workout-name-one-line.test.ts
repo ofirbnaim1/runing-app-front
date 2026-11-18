@@ -25,6 +25,10 @@ const places: Array<[string, RegExp]> = [
   ['src/app/components/workouts/WorkoutOverviewList.tsx', /<FitOneLine minPx=\{11\} dir="auto">\{breakAtJoints\(row\.title\)\}<\/FitOneLine>/],
   ['src/app/components/planning/LibraryRailBrowser.tsx', /<FitOneLine className="g-rl-row-code" minPx=\{11\} dir="ltr">\{breakAtJoints\(row\.kind === 'saved'/],
   ['src/app/components/planning/LibraryRailBrowser.tsx', /<FitOneLine className="g-rl-row-code" minPx=\{11\} dir="ltr">\{breakAtJoints\(template\.code \|\| template\.name\)\}/],
+  // 2026-11-18: the run page name in the coach top bar shrank to ~6px (the bars had no floor). Bars and page title too.
+  ['src/app/components/shell/CoachTopBar.tsx', /<FitOneLine className="g-topbar-title" minPx=\{12\} dir="auto"[^>]*>\{breakAtJoints\(title \|\| fallbackTitle\)\}<\/FitOneLine>/],
+  ['src/app/components/glass/PageHeader.tsx', /<FitOneLine className="g-h3" minPx=\{11\} dir="auto">\{breakAtJoints\(text\)\}<\/FitOneLine>/],
+  ['src/app/components/glass/PageHeader.tsx', /<FitOneLine minPx=\{14\} dir="auto">\{typeof title === 'string' \? breakAtJoints\(title\) : title\}<\/FitOneLine>/],
 ];
 
 test('a workout name shrinks to one line down to a readable floor, never "…"', () => {

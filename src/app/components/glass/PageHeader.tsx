@@ -2,7 +2,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../ui/utils';
 import { FixedLayer } from '../shell/FixedLayer';
 import { clearPageTitle, setPageTitle } from '../shell/pageTitle';
-import { FitOneLine } from '../brand/FitOneLine';
+import { breakAtJoints, FitOneLine } from '../brand/FitOneLine';
+
+/** The words as typed: the joints' zero-width spaces and non-breaking hyphens go back to plain text. */
+function plainTitle(text: string): string {
+  return text.replace(/​/g, '').replace(/‑/g, '-').trim();
+}
 
 export type PageHeaderProps = {
   /** Same words as the menu item of the screen. */
@@ -33,7 +38,7 @@ export function PageHeader({ title, subtitle, eyebrow, actions, leading, classNa
 
   // Publish the words on show (coach top bar, collapsed bar) and keep them in sync with the title.
   useEffect(() => {
-    const value = titleRef.current?.textContent?.trim() ?? '';
+    const value = plainTitle(titleRef.current?.textContent ?? '');
     setText(value);
     setPageTitle(value);
     return () => clearPageTitle(value);
@@ -58,7 +63,7 @@ export function PageHeader({ title, subtitle, eyebrow, actions, leading, classNa
       <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className={cn('flex min-w-0 flex-col gap-1', oneLineTitle && 'w-full')}>
           {eyebrow ? <FitOneLine className="g-label">{eyebrow}</FitOneLine> : null}
-          <h1 ref={titleRef} className={cn('g-h1 g-page-title', !oneLineTitle && 'break-words')} id={titleId}>{oneLineTitle ? <FitOneLine>{title}</FitOneLine> : title}</h1>
+          <h1 ref={titleRef} className={cn('g-h1 g-page-title', !oneLineTitle && 'break-words')} id={titleId}>{oneLineTitle ? <FitOneLine minPx={14} dir="auto">{typeof title === 'string' ? breakAtJoints(title) : title}</FitOneLine> : title}</h1>
           {subtitle ? <p className="g-sub g-body m-0">{subtitle}</p> : null}
         </div>
         {actions ? <div className="flex min-w-0 flex-wrap items-center gap-2.5">{actions}</div> : null}
@@ -66,7 +71,8 @@ export function PageHeader({ title, subtitle, eyebrow, actions, leading, classNa
       {text ? (
         <FixedLayer>
           <div className="g-collapsed-bar" data-visible={collapsed ? 'true' : 'false'} data-glass="collapsed-bar" aria-hidden="true">
-            <FitOneLine className="g-h3">{text}</FitOneLine>
+            {/* 2026-11-18: a long workout code shrank here until it could not be read; it stops at 11px and wraps at its joints. */}
+            <FitOneLine className="g-h3" minPx={11} dir="auto">{breakAtJoints(text)}</FitOneLine>
           </div>
         </FixedLayer>
       ) : null}
