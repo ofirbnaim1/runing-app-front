@@ -37,9 +37,11 @@ test('step 3: a tap on an athlete opens their paces, and "Edit only for" opens t
   // Saving the general workout back clears the athlete's own version.
   assert.match(review, /onAdjust\(layer\.athleteId, JSON\.stringify\(next\) === JSON\.stringify\(blocks\) \? null : next\)/);
   assert.match(review, /scope=\{t\('Only for \{name\} · the other athletes do not change'/);
-  // The layer: the same editor, no notes, nothing in the header, cancel with changes asks first.
+  // The layer: the same editor, notes only when given (a suggestion, 2026-11-21; never the flow's athlete version),
+  // nothing in the header, cancel with changes asks first.
   assert.match(layer, /<AssignFlowEdit/);
-  assert.doesNotMatch(layer, /onNotesChange/);
+  assert.match(layer, /onNotesChange=\{notes === undefined \? undefined : setNotesDraft\}/);
+  assert.doesNotMatch(review, /notes=/);
   assert.match(layer, /dismissible=\{false\}/);
   assert.match(layer, /if \(changed\) setConfirm\(true\); else onCancel\(\);/);
   assert.match(layer, /title=\{t\('Discard your changes\?'\)\}/);
@@ -73,7 +75,7 @@ test('the one editor turns fixed paces into VDOT paces measured on the athlete i
 
 test('the one editor names an unchanged workout as its card does, and by its blocks once they change', () => {
   const layer = read('src/app/components/coach-board/AssignEditLayer.tsx');
-  assert.match(layer, /code=\{!changed && code \? code : blocksCode\(workoutType, draft\)\}/);
+  assert.match(layer, /code=\{!blocksChanged && code \? code : blocksCode\(workoutType, draft\)\}/);
   assert.equal(read('src/app/components/coach-board/BoardWorkoutCard.tsx').match(/code=\{code\}/g)?.length, 2);
   assert.match(read('src/app/components/coach-board/AssignFlowReview.tsx'), /code=\{adjustments\.has\(layer\.athleteId\) \? undefined : liveWorkoutCode\(template\)\}/);
 });
