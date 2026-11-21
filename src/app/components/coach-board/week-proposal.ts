@@ -898,7 +898,10 @@ function toPick(date: string, template: ProposalTemplate, why: string | undefine
   if (!custom) return pick;
   // The builder's version: its own code, name and km on the board, so the easy runs rebalance around it.
   const km = nominalWorkoutKm(custom.steps);
-  return { ...pick, code: custom.code || custom.name || pick.code, name: custom.name || pick.name, km: km > 0 ? Math.max(1, Math.round(km)) : pick.km, custom };
+  // A generated code saved in the tab's draft before a code fix is regenerated from its steps, so approval sends the new form.
+  const live = custom.code ? liveWorkoutCode({ code: custom.code, workoutType: codeTypeOf(custom.code) || pick.workoutType, steps: custom.steps, name: custom.name }) : '';
+  const fresh = live && live !== custom.code ? { ...custom, code: live } : custom;
+  return { ...pick, code: fresh.code || fresh.name || pick.code, name: fresh.name || pick.name, km: km > 0 ? Math.max(1, Math.round(km)) : pick.km, custom: fresh };
 }
 
 const sameDate = (value: string) => (value || '').slice(0, 10);

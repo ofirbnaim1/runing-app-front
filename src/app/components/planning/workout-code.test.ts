@@ -205,6 +205,14 @@ test('the total is the nominal km: distances, timed steps at their pace (fixed o
   assert.equal(generateWorkoutCode('intervals', steps), 'INTV·2×(1K+60s)+2m›4×(400+60s+1K+60s+400+4m)›10m@3:50');
   assert.equal(generateWorkoutCode('tempo', [minutes(10, 'warmup'), paced(20, '4:00'), minutes(10, 'cooldown')]), 'TMPO·20m@4:00');
 });
+test('liveWorkoutCode refreshes a hill code saved with ↓ on the jog between blocks (2026-11-21)', () => {
+  const steps = [minutes(20, 'warmup'), repeat(6, [seconds(45), seconds(75, 'recover')]), minutes(5, 'recover'), repeat(6, [seconds(30), seconds(75, 'recover')]), minutes(10, 'cooldown')];
+  const generated = generateWorkoutCode('hills', steps);
+  const old = generated.replace('+5m›', '+5m↓›');
+  assert.notEqual(old, generated);
+  assert.equal(liveWorkoutCode({ code: old, workoutType: 'hills', steps }), generated);
+});
+
 test('liveWorkoutCode refreshes a generated code and keeps a hand-written one', () => {
   const steps = [minutes(15, 'warmup'), repeat(5, [meters(1500, 'interval'), seconds(90, 'recovery')]), km(2, 'cooldown')];
   const name = 'Intervals 1500*5';

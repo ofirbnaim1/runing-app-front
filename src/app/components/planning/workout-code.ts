@@ -779,6 +779,8 @@ export function liveWorkoutCode(workout: {
     normalizeCodeText(code)
       .replace(/^(thrs|mpce|half)\b/, 'tmpo')
       .replace(/@[a-z0-9:]+(?:[+-]\d+s|\d+%)?/g, '')
+      // Hill codes from before 2026-11-21 wrote the jog between two blocks with ↓ too: +5m↓›6×(…) counts as +5m›6×(…).
+      .replace(/↓(?=›)/g, '')
       // Hill codes from before the jog-down time (2026-10-31): 8×(60s+↓) counts as 8×(60s+90s↓).
       .replace(/\+[\d.]+[a-z]*↓/g, '+↓')
       // Progressions from before "@ before every pace": 6K E›3K T›2K@10K.
