@@ -48,7 +48,13 @@ test('the run/walk ladder goes from the most walking up, one step each', () => {
   assert.ok(ladder.length >= 10);
   assert.deepEqual(ladder.map((item) => item.runwalkStep), ladder.map((_, index) => index));
   assert.match(ladder[0].templateId, /rnw-30-90/);
-  assert.match(ladder[ladder.length - 1].templateId, /rnw-600-60/);
+  // After the last ratio (10m / 1m walk) the beginners ladder goes on to non-stop running.
+  const lastRatio = ladder.findIndex((item) => /rnw-600-60/.test(item.templateId));
+  assert.deepEqual(ladder.slice(lastRatio).map((item) => Math.round(item.longestRunSeconds / 60)), [10, 12, 16, 22, 30, 40]);
+  assert.match(ladder[ladder.length - 1].templateId, /lad-c-nonstop/);
+  assert.equal(ladder[0].longestRunSeconds, 30);
   const pool = proposalPool([], { anchors: null, thresholdPaceSeconds: 240 });
-  assert.equal(pool.filter((item) => item.runwalkStep != null).length, ladder.length);
+  const onLadder = pool.filter((item) => item.runwalkStep != null);
+  assert.equal(onLadder.length, ladder.length);
+  assert.ok(onLadder.every((item) => (item.longestRunSeconds ?? 0) > 0));
 });

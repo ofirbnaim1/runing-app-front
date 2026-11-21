@@ -58,6 +58,8 @@ export type ProposalTemplate = {
   sharpener?: string;
   /** A step of the run/walk ladder (ח4), from the most walking up: the run/walk athletes' weekly session. */
   runwalkStep?: number;
+  /** The ladder step's longest running without a walk, in seconds: where an athlete's own sessions place them. */
+  longestRunSeconds?: number;
 };
 
 export type ProposalInput = AutofillInput & {
@@ -706,14 +708,39 @@ export function sharpenerPick(input: {
   return null;
 }
 
-/** A run/walk athlete: ran a run/walk workout the coach gave in the last 6 weeks. */
+/** Out of run/walk: this many done sessions with 30 minutes of running without a walk. */
+const RUNWALK_DONE_SECONDS = 30 * 60;
+const RUNWALK_DONE_SESSIONS = 2;
+/** The sessions that place an athlete on the ladder by their own running: the last few done ones. */
+const RUNWALK_PLACE_SESSIONS = 3;
+
+type RecentSession = WeekProposalHistory['recentQuality'][number];
+const passedSession = (item: RecentSession) => item.executed && (item.score == null || item.score >= LADDER_SAME_SCORE);
+
+/** The longest running without a walk of the athlete's last done sessions (any type), in seconds; 0 when unknown. */
+function doneRunSeconds(recent: readonly RecentSession[]): number {
+  return recent
+    .filter((item) => passedSession(item) && (item.longestRunSeconds ?? 0) > 0)
+    .slice(-RUNWALK_PLACE_SESSIONS)
+    .reduce((best, item) => Math.max(best, item.longestRunSeconds ?? 0), 0);
+}
+
+/**
+ * A run/walk athlete: ran a run/walk workout the coach gave in the last 6 weeks, and has not yet run 30 minutes
+ * without a walk in two done sessions (then the regular proposal takes over).
+ */
 export function isRunwalkAthlete(history: WeekProposalHistory | undefined): boolean {
-  return (history?.recentQuality ?? []).some((item) => normalizeWorkoutType(item.workoutType) === RUNWALK);
+  const recent = history?.recentQuality ?? [];
+  if (!recent.some((item) => normalizeWorkoutType(item.workoutType) === RUNWALK)) return false;
+  const nonStop = recent.filter((item) => passedSession(item) && (item.longestRunSeconds ?? 0) >= RUNWALK_DONE_SECONDS).length;
+  return nonStop < RUNWALK_DONE_SESSIONS;
 }
 
 /**
  * ח4: the run/walk athlete's weekly session, one step a week up an ordered ladder (more running each step).
- * Run last week → the next step; not run, under 70% or a lighter week → the same step; none on the ladder → the first.
+ * Run last week → the next step; not run, under 70% or a lighter week → the same step. The athlete's own running
+ * places them too: a session the coach built (not on the ladder) with 22 minutes without a walk puts them on the
+ * highest step that runs no longer than that, and the step above it is proposed. Nothing known → the first step.
  */
 export function runwalkPick(input: { templates: readonly ProposalTemplate[]; recent: WeekProposalHistory['recentQuality']; lighter: boolean }): { template: ProposalTemplate; why: string } | null {
   const ladder = input.templates.filter((item) => item.runwalkStep != null).sort((a, b) => a.runwalkStep! - b.runwalkStep!);
@@ -722,8 +749,21 @@ export function runwalkPick(input: { templates: readonly ProposalTemplate[]; rec
   const at = last
     ? ladder.findIndex((item) => item.templateId === last.sourceTemplateId || (item.code.trim() !== '' && item.code.trim() === (last.code ?? '').trim()))
     : -1;
+  const ran = doneRunSeconds(input.recent);
+  const byRun = ran > 0 ? ladder.reduce((found, item, index) => ((item.longestRunSeconds ?? Infinity) <= ran ? index : found), -1) : -1;
+  if (byRun >= 0 && byRun > at) {
+    const minutes = Math.round(ran / 60);
+    // A lighter week, or the latest session not run (or under 70%): the step of what was run, not above it.
+    const latest = input.recent[input.recent.length - 1];
+    if (input.lighter || (latest && !passedSession(latest))) return { template: ladder[byRun], why: t('Run/walk ladder: the step of the {minutes} minutes run without a walk', { minutes }) };
+    const next = Math.min(ladder.length - 1, byRun + 1);
+    return {
+      template: ladder[next],
+      why: next > byRun ? t('Run/walk ladder: one step above the {minutes} minutes run without a walk', { minutes }) : t('Run/walk ladder: the top step'),
+    };
+  }
   if (!last || at < 0) return { template: ladder[0], why: t('Run/walk ladder: the first step') };
-  const passed = last.executed && (last.score == null || last.score >= LADDER_SAME_SCORE);
+  const passed = passedSession(last);
   if (!passed || input.lighter) {
     return { template: ladder[at], why: !last.executed ? t('Run/walk ladder: the same step, the last one was not run') : t('Run/walk ladder: the same step') };
   }

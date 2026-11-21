@@ -382,6 +382,32 @@ test('run/walk athletes: one run/walk session a week, one step up the ladder whe
   assert.equal(result.proposal?.volumeKm, result.suggestions[0].km);
 });
 
+// Regression 2026-11-21: an athlete running 15–22 minutes without a walk in the coach's own sessions (not on the
+// ladder) was offered the ladder's first step, 15 × (30s run + 90s walk).
+test('run/walk athletes are placed by the running they did, not only by a ladder workout', () => {
+  const runs = [30, 60, 600, 960, 1320, 1800, 2400];
+  const ladder = runs.map((seconds, step) => ({ ...template(`rw-${step}`, 'runwalk', 3000, 4), runwalkStep: step, longestRunSeconds: seconds }));
+  const own = (date: number, longest: number, executed = true, type = 'runwalk') => ({ date: day(date), code: `OWN-${date}`, workoutType: type, sourceTemplateId: `own-${date}`, executed, score: null, longestRunSeconds: longest });
+  const chen = [own(-9, 900), own(-7, 600), own(-4, 1320, true, 'fartlek'), own(-2, 900, false), own(-1, 1080)];
+  // 22 minutes run without a walk → the step above the 22-minute one: 30 minutes non-stop, never the first step.
+  const pick = runwalkPick({ templates: ladder, recent: chen, lighter: false });
+  assert.equal(pick?.template.templateId, 'rw-5');
+  assert.match(pick!.why, /22/);
+  // A lighter week stays on the step of what was run.
+  assert.equal(runwalkPick({ templates: ladder, recent: chen, lighter: true })?.template.templateId, 'rw-4');
+  // The latest session not run: the same step, not above it.
+  assert.equal(runwalkPick({ templates: ladder, recent: [...chen, own(0, 1800, false)], lighter: false })?.template.templateId, 'rw-4');
+  // A ladder workout above the athlete's own running keeps the ladder's own rule.
+  const onLadder = [own(-4, 600), { date: day(-1), code: 'RW-5', workoutType: 'runwalk', sourceTemplateId: 'rw-5', executed: true, score: 90, longestRunSeconds: 1800 }];
+  assert.equal(runwalkPick({ templates: ladder, recent: onLadder, lighter: false })?.template.templateId, 'rw-6');
+  // Nothing known about the running: the first step, as before.
+  assert.equal(runwalkPick({ templates: ladder, recent: [own(-1, 0)], lighter: false })?.template.templateId, 'rw-0');
+  // Two done sessions of 30 minutes without a walk: no longer a run/walk athlete.
+  assert.equal(isRunwalkAthlete(history({ recentQuality: chen })), true);
+  assert.equal(isRunwalkAthlete(history({ recentQuality: [...chen, own(1, 1800), own(2, 1900)] })), false);
+  assert.equal(isRunwalkAthlete(history({ recentQuality: [...chen, own(1, 1800), own(2, 1900, false)] })), true);
+});
+
 test('the code is the one the Library shows: an old generated code gets its paces back', () => {
   const steps = [{ stepKey: 's1', stepType: 'run', advancementType: 'automatic', durationKind: 'time', durationValue: 25, durationUnit: 'minutes', plannedNotes: 'vdot_threshold', repeatCount: null, children: [] }];
   const [template] = toProposalTemplates([{ templateId: 't', name: 'Tempo', code: 'TMPO·25m', workoutType: 'tempo', steps }], {});
