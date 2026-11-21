@@ -171,7 +171,8 @@ const ALLOWED_LATIN = new Set([
   'Repetitions',
 ]);
 // Quoted names from Garmin's own English screens, and the hosting region in the privacy policy.
-const QUOTED_EXTERNAL_NAMES = /Workout import|Daily health stats|Amazon Web Services|eu-central-\d/g;
+// "Garmin Connect" is the name of Garmin's phone app.
+const QUOTED_EXTERNAL_NAMES = /Workout import|Daily health stats|Amazon Web Services|Garmin Connect|eu-central-\d/g;
 
 test('Hebrew dictionary values hold no untranslated English words', () => {
   const found: string[] = [];

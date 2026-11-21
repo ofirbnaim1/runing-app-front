@@ -3,7 +3,7 @@ import { Check, Copy, Share2 } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
 import { cn } from '../ui/utils';
 import { AppSelect, BottomSheet } from '../glass';
-import { buildInviteMessage } from '../../utils/athletesScreen.ts';
+import { buildInviteMessage, splitInviteBold } from '../../utils/athletesScreen.ts';
 
 export type NewAthleteStep = 0 | 1 | 2;
 
@@ -161,6 +161,16 @@ export function NewAthleteSheet(props: NewAthleteSheetProps) {
                 </button>
               ) : null}
             </div>
+            <section className="g-tile flex min-w-0 flex-col gap-2 p-3" aria-label={t('The message that will be sent')} data-testid="invite-preview">
+              <span className="g-caption g-muted">{t('The message that will be sent')}</span>
+              <div className="g-small min-w-0 whitespace-pre-wrap break-words leading-relaxed" dir="auto">
+                {message.split('\n').map((line, index) => (
+                  <div key={index} className={line ? undefined : 'h-2'}>
+                    {splitInviteBold(line).map((part, partIndex) => (part.bold ? <strong key={partIndex}>{part.text}</strong> : <span key={partIndex}>{part.text}</span>))}
+                  </div>
+                ))}
+              </div>
+            </section>
             {created.groupWarning ? <p className="g-small m-0 text-missed" role="alert">{created.groupWarning}</p> : null}
           </div>
         ) : null}
