@@ -1725,7 +1725,7 @@ export function PlanningAthletes() {
         onOpenChange={(open) => { if (!open) setRaceFromForecast(null); }}
         mode="coach"
         event={null}
-        initialDate={todayIso}
+        initialDate=""
         initialAthleteId={raceFromForecast?.athleteId}
         initialRace={raceFromForecast ? { distanceKm: raceFromForecast.distanceKm, goalTime: raceFromForecast.goalTime } : undefined}
         athletes={athletes}

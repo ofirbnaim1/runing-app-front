@@ -30,6 +30,8 @@ import {
   eventToForm,
   missingEventFields,
   raceGoalTimeRequired,
+  sameRaceAs,
+  shortRaceDate,
   validateEventForm,
   type EventForm,
 } from './calendar-events';
@@ -59,6 +61,8 @@ export type CalendarEventDialogProps = {
   initialPriority?: RacePriority;
   athletes?: ReadonlyArray<Athlete>;
   groups?: ReadonlyArray<AthleteGroup>;
+  /** The calendar's events: a new race under the name and distance of a coming one asks to update that one. */
+  existingEvents?: ReadonlyArray<CalendarEvent>;
   onSaved: (event: CalendarEvent, previous: CalendarEvent | null) => void;
   onDeleted: (eventId: string) => void;
 };
@@ -91,6 +95,7 @@ export function CalendarEventDialog({
   initialPriority,
   athletes = [],
   groups = [],
+  existingEvents = [],
   onSaved,
   onDeleted,
 }: CalendarEventDialogProps) {
@@ -101,6 +106,8 @@ export function CalendarEventDialog({
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // The coming race the new one repeats: the footer asks whether to update it instead of adding a second.
+  const [duplicate, setDuplicate] = useState<CalendarEvent | null>(null);
   const [openRow, setOpenRow] = useState<RowKey | null>(null);
   const [otherDistance, setOtherDistance] = useState(false);
   const gateRef = useRef(createAsyncActionGate());
@@ -118,7 +125,9 @@ export function CalendarEventDialog({
     setError('');
     setSaving(false);
     setConfirmDelete(false);
-    setOpenRow(null);
+    setDuplicate(null);
+    // No day yet (a new goal): its calendar opens first, the day is the first thing chosen.
+    setOpenRow(next.date ? null : 'date');
     setOtherDistance(Boolean(next.distanceKm.trim()) && !isPreset(next.distanceKm));
     // Every opening starts from the given event or day.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -133,11 +142,23 @@ export function CalendarEventDialog({
   const editing = Boolean(event);
   const suggested = isCoach && event?.status === 'suggested';
 
-  const save = (status?: 'confirmed') => gateRef.current.run(async () => {
+  /**
+   * Saves the form. `target` is the race written over: the edited one, or the coming race a new one repeats
+   * once the coach chose to update it. `asNew` skips the repeat question (the coach chose a second race).
+   */
+  const save = (status?: 'confirmed', options: { target?: CalendarEvent | null; asNew?: boolean } = {}) => gateRef.current.run(async () => {
     const problem = validateEventForm(form, isCoach);
     if (problem) {
       setError(problem);
       return;
+    }
+    const target = options.target !== undefined ? options.target : event;
+    if (!target && !options.asNew) {
+      const repeat = sameRaceAs(form, existingEvents, isCoach, toLocalIsoDay());
+      if (repeat) {
+        setDuplicate(repeat);
+        return;
+      }
     }
     try {
       setSaving(true);
@@ -146,13 +167,14 @@ export function CalendarEventDialog({
       let saved: CalendarEvent;
       if (isCoach) {
         const { clubId } = getPlanningSession();
-        saved = event
-          ? await updateCoachCalendarEvent(clubId, event.eventId, input)
+        saved = target
+          ? await updateCoachCalendarEvent(clubId, target.eventId, input)
           : await createCoachCalendarEvent(clubId, input);
       } else {
-        saved = event ? await updateAthleteCalendarEvent(event.eventId, input) : await createAthleteCalendarEvent(input);
+        saved = target ? await updateAthleteCalendarEvent(target.eventId, input) : await createAthleteCalendarEvent(input);
       }
-      onSaved(saved, event);
+      setDuplicate(null);
+      onSaved(saved, target);
       onOpenChange(false);
     } catch (err) {
       setError(toApiError(err).message);
@@ -181,6 +203,7 @@ export function CalendarEventDialog({
   const patch = (next: Partial<EventForm>) => {
     setForm((current) => ({ ...current, ...next }));
     setError('');
+    setDuplicate(null);
   };
   const toggle = (row: RowKey) => setOpenRow((current) => (current === row ? null : row));
   const isRace = form.type === 'race';
@@ -197,7 +220,19 @@ export function CalendarEventDialog({
   const missing = missingEventFields(form, isCoach);
   const goalTimeRequired = raceGoalTimeRequired(form, isCoach);
 
-  const footer = confirmDelete ? (
+  const footer = duplicate ? (
+    <div className="flex w-full min-w-0 flex-col gap-2 rounded-g-md border border-g-hair bg-white/[0.04] p-3" role="group" aria-label={t('A goal with this name already exists')} data-testid="calendar-event-duplicate">
+      <p className="m-0 min-w-0 break-words text-sm text-g-text">
+        {t('{name} is already a goal for {date}. Update it?', { name: duplicate.title.trim(), date: shortRaceDate(duplicate.date) })}
+      </p>
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" className="g-btn" onClick={() => void save(undefined, { asNew: true })} disabled={saving} data-testid="calendar-event-save-new">{t('Save as another goal')}</button>
+        <button type="button" className="g-btn g-btn-accent" onClick={() => void save(undefined, { target: duplicate })} disabled={saving} data-testid="calendar-event-update-existing">
+          {saving ? t('Saving...') : t('Update the goal')}
+        </button>
+      </div>
+    </div>
+  ) : confirmDelete ? (
     <div className="flex w-full min-w-0 flex-col gap-2 rounded-g-md border border-missed/40 bg-missed/10 p-3" role="group" aria-label={t('Confirm delete')}>
       <p className="m-0 text-sm text-g-text">{goalVariant ? t('Delete this goal? This cannot be undone.') : t('Delete this event? This cannot be undone.')}</p>
       <div className="flex flex-wrap justify-end gap-2">
@@ -262,8 +297,10 @@ export function CalendarEventDialog({
           />
           <GroupedRow
             label={isRace ? t('Race day') : t('First day')}
-            value={formatLongDate(form.date)}
-            note={isRace ? goalDateHint(form.date, today) || undefined : undefined}
+            value={form.date ? formatLongDate(form.date) : ''}
+            placeholder={t('Required')}
+            note={isRace && form.date ? goalDateHint(form.date, today) || undefined : undefined}
+            data-testid="calendar-event-date"
             open={openRow === 'date'}
             onToggle={() => toggle('date')}
           >

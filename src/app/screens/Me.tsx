@@ -17,7 +17,6 @@ import type { CalendarEvent } from '../api/range-events-contracts';
 import { isGlobalOwner, resolveCoachOwnerRoleLabel, useSession } from '../session-provider';
 import { deviceAllowsSwitching } from '../saved-accounts';
 import { formatUserRole } from '../utils/formatters';
-import { toLocalIsoDay } from '../utils/coachGlass';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { t } from '../i18n/i18n.ts';
 import { COACH_HEALTH_DECLARATIONS_PATH } from '../utils/healthDeclaration.ts';
@@ -290,7 +289,7 @@ export function Me() {
           mode="athlete"
           variant="goal"
           event={goalEvent}
-          initialDate={toLocalIsoDay()}
+          initialDate=""
           onSaved={() => setGoalsReload((value) => value + 1)}
           onDeleted={() => setGoalsReload((value) => value + 1)}
         />

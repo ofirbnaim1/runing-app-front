@@ -24,6 +24,8 @@ import {
   daysInSpan,
   validateEventForm,
   missingEventFields,
+  sameRaceAs,
+  shortRaceDate,
 } from './calendar-events.ts';
 
 function event(overrides: Partial<CalendarEvent>): CalendarEvent {
@@ -97,6 +99,28 @@ test('an event is on an athlete calendar when it is theirs, club-wide, or for th
   const all = [event({ eventId: 'own', athleteId: 'a1' }), event({ eventId: 'other', athleteId: 'a2' }), event({ eventId: 'group', groupId: 'g1' }), event({ eventId: 'club' })];
   assert.deepEqual(eventsForAthlete(all, 'a1', groups).map((item) => item.eventId), ['own', 'group', 'club']);
   assert.deepEqual(eventsForAthlete(all, 'a2', groups).map((item) => item.eventId), ['other', 'club']);
+});
+
+test('2026-11-21: a new goal has no day until the coach picks one, and a repeat of a coming race is caught', () => {
+  // A goal with no day is missing it, first in the list: it never lands on today by itself.
+  const blank = createEventForm('', { type: 'race', title: 'Tel Aviv Half', distanceKm: '21.1', audience: 'athlete', athleteId: 'a1' });
+  assert.deepEqual(missingEventFields(blank, true), ['Race day', 'Goal time']);
+  assert.match(validateEventForm(blank, true), /Pick a date/);
+
+  assert.equal(shortRaceDate('2027-02-26'), '26/2/27');
+  assert.equal(shortRaceDate(''), '');
+
+  const coming = event({ eventId: 'r1', type: 'race', title: 'Tel Aviv Half ', date: '2026-11-27', distanceKm: 21.1, athleteId: 'a1' });
+  const form = { ...blank, title: 'tel aviv half', date: '2027-02-26', goalTime: '1:45:00' };
+  const today = '2026-11-21';
+  assert.equal(sameRaceAs(form, [coming], true, today)?.eventId, 'r1');
+  // Another distance, another athlete, a race already run, a club race: a different race.
+  assert.equal(sameRaceAs({ ...form, distanceKm: '10' }, [coming], true, today), null);
+  assert.equal(sameRaceAs({ ...form, athleteId: 'a2' }, [coming], true, today), null);
+  assert.equal(sameRaceAs(form, [{ ...coming, date: '2026-11-01' }], true, today), null);
+  assert.equal(sameRaceAs({ ...form, audience: '' }, [coming], true, today), null);
+  // An athlete's own list is theirs already.
+  assert.equal(sameRaceAs({ ...form, audience: '', athleteId: '' }, [coming], false, today)?.eventId, 'r1');
 });
 
 test('the form: required fields, spans, race details', () => {
