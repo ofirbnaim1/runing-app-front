@@ -145,6 +145,8 @@ test('the ladder steps up after 90%+, stays at 70-89%, steps down when missed; f
   assert.equal(pick(recent(null, false)), 'int-a');
   assert.equal(pick([]), 'int-a');
   assert.equal(pick(recent(95), true), 'int-b');
+  // A session from an approved proposal is climbed from like the coach's own.
+  assert.equal(pick([{ ...recent(95)[0], fromProposal: true }]), 'int-c');
   assert.equal(pickOnLadder({ templates: LIBRARY, workoutType: 'tempo', recent: [], lighter: false })?.templateId, 'tmp-a');
 });
 
@@ -454,6 +456,8 @@ test('the cap factor is learned from the coach\'s own sessions: the median again
   assert.equal(learnedCapFactor([session('t9', 'tempo', 9), session('t9', 'tempo', 2)], [huge], minutes).factor, 2);
   const tiny = { ...template('t1', 'tempo', 1000), mainSeconds: 300 };
   assert.equal(learnedCapFactor([session('t1', 'tempo', 9), session('t1', 'tempo', 2)], [tiny], minutes).factor, 0.8);
+  // An approved proposal is not the coach's own pick: it does not teach the cap.
+  assert.deepEqual(learnedCapFactor([session('t7', 'tempo', 9), { ...session('i5', 'intervals', 4), fromProposal: true }], [tempo, intervals], minutes), { factor: 1.3, sessions: 1 });
 });
 
 test('a tempo with under 1 km of work is not proposed (saved with the wrong main step)', () => {
@@ -570,6 +574,8 @@ test("the coach's most given type leads, then the goal race's order", () => {
   assert.deepEqual(typeOrder(['tempo', 'progression', 'fartlek'], [intervals(-10), intervals(-17)], WEEK), ['intervals', 'tempo', 'progression', 'fartlek']);
   // One session is not a habit yet.
   assert.deepEqual(typeOrder(['tempo', 'progression'], [intervals(-10)], WEEK), ['tempo', 'progression']);
+  // Two approved proposals are the proposal's habit, not the coach's.
+  assert.deepEqual(typeOrder(['tempo', 'progression'], [{ ...intervals(-10), fromProposal: true }, { ...intervals(-17), fromProposal: true }], WEEK), ['tempo', 'progression']);
   // Done last week too: the coach's own type stays first, the goal race's type done last week goes last.
   const tempo = { ...intervals(-4), workoutType: 'tempo' };
   assert.deepEqual(typeOrder(['tempo', 'progression'], [intervals(-3), intervals(-10), tempo], WEEK), ['intervals', 'progression', 'tempo']);

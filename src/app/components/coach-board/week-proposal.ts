@@ -416,7 +416,8 @@ export function learnedCapFactor(
   minutes: number | null | undefined,
 ): { factor: number; sessions: number } {
   const byId = new Map(templates.map((template) => [template.templateId, template]));
-  const ratios = recent.flatMap((item) => {
+  // The coach's own picks only: a session from an approved proposal would teach the proposal its own choice.
+  const ratios = recent.filter((item) => !item.fromProposal).flatMap((item) => {
     const template = item.sourceTemplateId ? byId.get(item.sourceTemplateId) : undefined;
     const type = normalizeWorkoutType(item.workoutType);
     if (!template || template.sharpener || !QUALITY_TYPES.has(type)) return [];
@@ -618,9 +619,10 @@ const FAVOURITE_MIN = 2;
  */
 export function typeOrder(types: readonly string[], recent: WeekProposalHistory['recentQuality'], weekStart: string): string[] {
   const counts = new Map<string, number>();
+  // The coach's favourite is what the coach gave, not what the proposal gave and the coach approved.
   for (const item of recent) {
     const type = normalizeWorkoutType(item.workoutType);
-    if (QUALITY_TYPES.has(type)) counts.set(type, (counts.get(type) ?? 0) + 1);
+    if (QUALITY_TYPES.has(type) && !item.fromProposal) counts.set(type, (counts.get(type) ?? 0) + 1);
   }
   const favourite = [...counts.entries()]
     .filter(([, count]) => count >= FAVOURITE_MIN)
