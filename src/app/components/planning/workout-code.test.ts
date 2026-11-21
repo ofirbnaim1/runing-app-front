@@ -68,6 +68,13 @@ test('timed steps count at their nominal pace, so a fully timed workout has an e
   assert.equal(generateWorkoutCode('hills', [minutes(10, 'warmup'), repeat(8, [seconds(60), seconds(90, 'recover')])]), 'HILL·8×(60s+90s↓)');
 });
 
+test('the jog between two blocks of hills has no down arrow, only the jog after each climb does', () => {
+  const steps = [minutes(20, 'warmup'), repeat(6, [seconds(45), seconds(75, 'recover')]), minutes(5, 'recover'), repeat(6, [seconds(30), seconds(75, 'recover')]), minutes(10, 'cooldown')];
+  const code = generateWorkoutCode('hills', steps);
+  assert.ok(code.includes('5m') && !code.includes('5m↓'), code);
+  assert.ok(code.includes('45s+75s↓'), code);
+});
+
 test('reps over a kilometre are written in K and a timed recovery joins the repetition', () => {
   assert.equal(generateWorkoutCode('intervals', [repeat(3, [km(2), minutes(2, 'recover')])]), 'INTV·3×(2K+2m)');
   assert.equal(generateWorkoutCode('intervals', [repeat(3, [meters(1600), minutes(2, 'recover')])]), 'INTV·3×(1.6K+2m)');

@@ -406,7 +406,8 @@ function sequenceBlock(steps: ReadonlyArray<WorkoutStep>, style: RecoveryStyle):
   for (const step of core) {
     if (isRecovery(step)) {
       const last = units[units.length - 1];
-      if (last && !last.rest) last.rest = recoveryText(step, style);
+      // A hill's ↓ is the jog back down after each climb; the jog between two blocks of hills is on the flat: +5m (2026-11-21).
+      if (last && !last.rest) last.rest = recoveryText(step, style === 'downhill' && !last.leaf ? 'plus' : style);
       continue;
     }
     if (isRepeat(step)) {
