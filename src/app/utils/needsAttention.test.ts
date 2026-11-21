@@ -27,7 +27,6 @@ test('every backend reason has a human label and a short action', () => {
     'race_to_approve',
     'missed_key_session',
     'away_conflict',
-    'test_run_requested',
     'race_soon',
     'missed_workouts',
     'no_upcoming_plan',

@@ -49,8 +49,6 @@ export const onboardingHe: Dictionary = {
   'All done, everything is ready': 'סיימנו, הכול מוכן',
 
   // Coach side
-  'Asked for a test run': 'ביקש/ה ריצת מבחן',
-  'Schedule a test run': 'תיאום ריצת מבחן',
   'Sign-up result, older than six months · provisional paces': 'תוצאה מההרשמה, מלפני יותר מחצי שנה · קצבים זמניים',
   'Entered by the athlete at sign-up': 'הוזן בהרשמה',
   'Easy pace from sign-up {pace} · VDOT {vdot}': 'קצב קל מההרשמה {pace} · VDOT {vdot}',
