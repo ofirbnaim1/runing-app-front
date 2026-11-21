@@ -5,7 +5,8 @@ import { t } from '../../i18n/i18n';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { cn } from '../ui/utils';
 import { useLibraryPrefs } from '../coach-board/useLibraryPrefs';
-import { buildRail, countLevels, narrowRail, orderGroupRows, repChoices, searchRail, type BaseRow, type RailGroup, type RailRow, type RailType } from './library-rail-model';
+import { workoutMeasure, type WorkoutMeasure } from './library-groups';
+import { buildRail, countLevels, filterRail, narrowRail, orderGroupRows, repChoices, searchRail, type BaseRow, type RailGroup, type RailRow, type RailType } from './library-rail-model';
 import { blocksToSteps, defaultBlocks, isBlockWorkout, stepsToBlocks } from './workout-blocks';
 import type { OfferedWorkoutType } from './workout-code';
 import { athletesKmText, estimateWorkoutForAthlete, type AthletePaceContext } from '../coach-board/athlete-estimate';
@@ -78,6 +79,11 @@ function FoldArrow({ className, open, label, onClick }: { className: string; ope
 }
 
 const LEVELS: ProposalLevel[] = ['beginner', 'intermediate', 'advanced'];
+const MEASURES: ReadonlyArray<{ id: WorkoutMeasure; label: string }> = [
+  { id: 'distance', label: 'By distance' },
+  { id: 'time', label: 'By time' },
+  { id: 'mixed', label: 'Distance and time' },
+];
 
 const rowSteps = (row: RailRow<WorkoutTemplate>) => (row.kind === 'saved' ? row.template.steps as WorkoutStep[] : row.cell.steps);
 
@@ -107,6 +113,7 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, kmPaces, o
   const query = outerQuery ?? ownQuery;
   const [pick, setPick] = useState<{ rep?: string; group?: string }>({});
   const [level, setLevel] = useState<ProposalLevel | null>(null);
+  const [measure, setMeasure] = useState<WorkoutMeasure | null>(null);
   const [railFolded, setRailFolded] = useState(false);
   // Favorites and recently used workouts, remembered in this browser; the chip lists them across every type.
   const prefs = useLibraryPrefs();
@@ -132,19 +139,33 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, kmPaces, o
     }
     return map;
   }, [railType, pace]);
-  // The rows the search and the group (or rep) chip leave; the level chips count only these, so a level's number
-  // is what tapping it shows, and a level with nothing here has no chip.
+  // Each row's main part by distance, by time or both (every type, owner 2026-11-21).
+  const measures = useMemo(() => {
+    const map = new Map<string, WorkoutMeasure | null>();
+    for (const group of railType?.groups ?? []) {
+      for (const row of [...group.saved, ...group.bases]) map.set(row.key, workoutMeasure(row.cls.type, rowSteps(row)));
+    }
+    return map;
+  }, [railType]);
+  // The rows the search and the group (or rep) chip leave, then the distance/time chip, then the level chip. Each
+  // row of chips counts what the filters before it leave, so a chip's number is what tapping it shows, and a chip
+  // with nothing behind it is not shown.
   const narrowed = useMemo(() => (railType ? narrowRail(searchRail(railType, query), pick) : []), [railType, query, pick]);
-  const levelCounts = useMemo(() => countLevels(narrowed, (row) => levels.get(row.key)), [narrowed, levels]);
+  const measureCounts = useMemo(() => countLevels(narrowed, (row) => measures.get(row.key)), [narrowed, measures]);
+  // The chips show only when they split the list: two kinds or more.
+  const hasMeasures = measureCounts.size > 1;
+  const activeMeasure = hasMeasures && measure && measureCounts.has(measure) ? measure : null;
+  const measured = useMemo(
+    () => (activeMeasure ? filterRail(narrowed, (row) => measures.get(row.key) === activeMeasure) : narrowed),
+    [narrowed, activeMeasure, measures],
+  );
+  const levelCounts = useMemo(() => countLevels(measured, (row) => levels.get(row.key)), [measured, levels]);
   const hasLevels = levelCounts.size > 0;
   const activeLevel = level && levelCounts.has(level) ? level : null;
-  const groups = useMemo(() => {
-    if (!activeLevel) return narrowed;
-    const keep = (row: RailRow<WorkoutTemplate>) => levels.get(row.key) === activeLevel;
-    return narrowed
-      .map((group) => ({ ...group, saved: group.saved.filter(keep), bases: group.bases.filter(keep) }))
-      .filter((group) => group.saved.length + group.bases.length > 0);
-  }, [narrowed, activeLevel, levels]);
+  const groups = useMemo(
+    () => (activeLevel ? filterRail(measured, (row) => levels.get(row.key) === activeLevel) : measured),
+    [measured, activeLevel, levels],
+  );
   // Each row's whole workout in km, for the order (the club's reference pace sizes the timed parts).
   const kms = useMemo(() => {
     const map = new Map<string, number>();
@@ -186,6 +207,7 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, kmPaces, o
     setShowFavorites(false);
     setPick({});
     setLevel(null);
+    setMeasure(null);
   };
 
   const railNav = (
@@ -302,7 +324,7 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, kmPaces, o
           ))}
         </section>
       ))}
-      {railType?.old.length && !query.trim() && !pick.rep && !pick.group ? (
+      {railType?.old.length && !query.trim() && !pick.rep && !pick.group && !activeMeasure ? (
         <section className="g-rl-group is-old" aria-label={t('Not filed automatically')}>
           <header className="g-rl-group-head"><span>{t('Not filed automatically')}</span><span className="g-rl-type-count g-num">{railType.old.length}</span></header>
           <ul className="g-rl-rows">
@@ -343,7 +365,7 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, kmPaces, o
 
   // The phone's filter: exact rep lengths for intervals, the groups for the other types.
   const chips = railType ? (railType.type === 'intervals'
-    ? repChoices(railType).map((one) => ({ id: one.rep, label: one.label, on: pick.rep === one.rep, set: () => setPick(pick.rep === one.rep ? {} : { rep: one.rep }) }))
+    ? repChoices(railType).filter((one) => !measure || measure === 'mixed' || one.rep.startsWith(measure === 'distance' ? 'd' : 't')).map((one) => ({ id: one.rep, label: one.label, on: pick.rep === one.rep, set: () => setPick(pick.rep === one.rep ? {} : { rep: one.rep }) }))
     : railType.groups.map((group) => ({ id: group.id, label: group.label, on: pick.group === group.id, set: () => setPick(pick.group === group.id ? {} : { group: group.id }) }))) : [];
 
   // Level filter (quality types): tap a level to see only it, tap it again for every level.
@@ -354,6 +376,18 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, kmPaces, o
         <button key={one} type="button" className="g-lf-chip" aria-pressed={activeLevel === one} onClick={() => setLevel(activeLevel === one ? null : one)}>
           <span className="g-rl-level-dot" data-level={one} aria-hidden="true" />
           {levelLabel(one)} <span className="g-num g-muted">{levelCounts.get(one)}</span>
+        </button>
+      ))}
+    </div>
+  ) : null;
+
+  // Distance or time (every type): tap one to see only it, tap it again (or "All") for both.
+  const measureChips = hasMeasures ? (
+    <div className="g-rl-chips" role="group" aria-label={t('By distance or time')} data-testid="lr-measures">
+      <button type="button" className="g-lf-chip" aria-pressed={!activeMeasure} onClick={() => setMeasure(null)}>{t('All')}</button>
+      {MEASURES.filter((one) => measureCounts.has(one.id)).map((one) => (
+        <button key={one.id} type="button" className="g-lf-chip" aria-pressed={activeMeasure === one.id} onClick={() => setMeasure(activeMeasure === one.id ? null : one.id)} data-measure={one.id}>
+          {t(one.label)} <span className="g-num g-muted">{measureCounts.get(one.id)}</span>
         </button>
       ))}
     </div>
@@ -377,6 +411,7 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, kmPaces, o
           {actions}
           {outerQuery === undefined ? searchBox : null}
           {favoritesChip}
+          {showFavorites ? null : measureChips}
           {showFavorites ? null : chipRow}
           {showFavorites ? null : levelChips}
           {groupList(groups)}
@@ -392,6 +427,7 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, kmPaces, o
         {actions}
         {searchBox}
         {favoritesChip}
+        {showFavorites ? null : measureChips}
         {showFavorites ? null : chipRow}
         {showFavorites ? null : levelChips}
         {groupList(groups)}

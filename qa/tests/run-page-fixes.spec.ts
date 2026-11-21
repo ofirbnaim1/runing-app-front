@@ -61,6 +61,15 @@ test('a picked segment type sums its time, and "open all" sits in the chips row'
   await expect(summary).not.toContainText('מקטעים ביעד');
   await chips.getByRole('button', { name: 'הכול', exact: true }).click();
   await expect(summary).toContainText('זמן כולל');
+  // 2026-11-21 (owner): the line under the title follows the chip. "All" sums the whole list (runs and floats), so
+  // it differs from "Run"; the rest line leads with its own count and length, never the run segments' length.
+  await expect(summary).not.toHaveText(runLine!);
+  const allKm = Number((await summary.textContent())!.match(/(\d+\.\d\d) ק"מ/)![1]);
+  const runKm = Number(runLine!.match(/(\d+\.\d\d) ק"מ/)![1]);
+  expect(allKm).toBeGreaterThan(runKm);
+  await chips.getByRole('button', { name: /בינוני/ }).click();
+  await expect(summary).toHaveText(/^(\d+ × |\d+ מקטעים · )?[^·]*\d/);
+  await card.screenshot({ path: `test-results/segments-summary-float-${test.info().project.name}.png` });
 });
 
 test('the gap on a column adds up with the pace and the target beside it, and the axis keeps to three labels', async ({ page }) => {
