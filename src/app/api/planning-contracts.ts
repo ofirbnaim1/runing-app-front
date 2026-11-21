@@ -1384,6 +1384,13 @@ export interface WeekProposalSeason {
   longRunOther?: string | null;
   marathonKmInLong: number | null;
   halfMarathonKmInLong: number | null;
+  /** The long's fast part pace (M, HM, M_HM, T, M_T, every_km, hills, other); null for a shape with none. */
+  longRunPace?: string | null;
+  longRunPaceOther?: string | null;
+  /** Km at that pace in this week's long. */
+  longFastKm?: number | null;
+  /** An easy long that ends with Strides. */
+  longRunStrides?: boolean;
   keySession: string | null;
   keySessionOther?: string | null;
   keySessionCode?: string | null;
@@ -1528,6 +1535,14 @@ export interface SeasonBlock {
   secondSessionAlternates?: string[];
   /** The long run of a lighter week; none = the block's. */
   longRunInLightWeek?: string | null;
+  /** The pace of the long's fast part, for the shapes that have one. */
+  longRunPace?: string | null;
+  longRunPaceOther?: string | null;
+  /** Km at that pace each week; with longRunFastKmTo it grows across the block. */
+  longRunFastKm?: number | null;
+  longRunFastKmTo?: number | null;
+  /** An easy long ends with Strides. */
+  longRunStrides?: boolean;
   /** A ladder plan only: sessions a week, 2–4 (none = 3). */
   sessions?: number | null;
 }
@@ -1581,6 +1596,10 @@ export interface SeasonWeek {
   keySessionTurn?: string | null;
   secondSessionTurn?: string | null;
   longRunTurn?: string | null;
+  /** This week's pace of the long's fast part; none = the block's. */
+  longRunPace?: string | null;
+  /** Km at that pace this week (from the block, or the coach's own). */
+  longFastKm?: number | null;
   note?: string | null;
   /** A ladder plan only, in minutes. ladderStep 1–12 in the ladder block, none after it. */
   ladderStep?: number | null;
