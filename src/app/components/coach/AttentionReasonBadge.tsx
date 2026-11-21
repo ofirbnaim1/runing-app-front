@@ -9,7 +9,6 @@ import {
   Clock,
   CloudOff,
   FileHeart,
-  Gauge,
   HeartPulse,
   MessageCircle,
   MessageSquareText,
@@ -44,7 +43,6 @@ const REASON_ICONS: Record<string, LucideIcon> = {
   app_moved: ArrowRightLeft,
   garmin_move_pending: Watch,
   garmin_moved: ArrowRightLeft,
-  test_run_requested: Gauge,
 };
 
 export function AttentionReasonIcon({ reason, className }: { reason: string; className?: string }) {
