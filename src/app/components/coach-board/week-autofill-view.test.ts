@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { WeekAutofillAthleteContext } from '../../api/planning-contracts.ts';
 import { setLang } from '../../i18n/i18n.ts';
 import { approvalBarText, ghostDetail, ghostLabel, parseHrInput, parseKmInput, qualityLine, summarizeApproval, warningText } from './week-autofill-view.ts';
-import { adjustTarget, buildSettingsItems, draftFromContext } from './weekly-targets.ts';
+import { adjustTarget, buildSettingsItems, draftFromContext, easyHrBand, easyHrOf } from './weekly-targets.ts';
 import type { AutofillResult } from './week-autofill.ts';
 
 setLang('he');
@@ -88,4 +88,17 @@ test('quick actions adjust from the typed target, else last week', () => {
   assert.equal(adjustTarget({ ...draftFromContext(context), target: '100' }, context, 1.05), 105);
   assert.equal(adjustTarget({ ...draftFromContext(context), target: '' }, context, 0.9), 68);
   assert.equal(adjustTarget(undefined, undefined, 1.05), null);
+});
+
+test('easy heart-rate band is 70% of the athlete own max HR, 5 bpm wide', () => {
+  assert.deepEqual(easyHrBand(184), { low: 124, high: 129 });
+  assert.deepEqual(easyHrBand(187), { low: 126, high: 131 });
+  assert.deepEqual(easyHrBand(194), { low: 131, high: 136 });
+  assert.deepEqual(easyHrBand(177), { low: 119, high: 124 });
+  assert.equal(easyHrBand(null), null);
+  assert.equal(easyHrBand(40), null);
+  const base = ctx();
+  const withMax = { ...base, easyTarget: { ...base.easyTarget, hrLow: 131, hrHigh: 136, maxHr: 194 } };
+  assert.deepEqual(easyHrOf(withMax), { low: 131, high: 136 });
+  assert.equal(easyHrOf(undefined), undefined);
 });

@@ -805,7 +805,9 @@ function AthleteViewScreen() {
         athleteNames={athleteNames}
         athlete={selectedAthlete}
         groups={groups}
+        events={eventsForAthlete(athleteEvents.events, selectedAthlete.athleteId, groups)}
         onEventSaved={athleteEvents.applySaved}
+        onEventDeleted={athleteEvents.applyDeleted}
         onOpenProfile={() => setTab('profile')}
       />
 

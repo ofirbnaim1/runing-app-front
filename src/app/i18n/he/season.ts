@@ -164,6 +164,8 @@ export const seasonHe: Dictionary = {
   Review: 'סקירה',
   'Season race': 'המירוץ',
   'Target race': 'מירוץ יעד',
+  'Wrong day or time?': 'האם התאריך או הזמן לא נכונים?',
+  'Edit the goal': 'עריכת היעד',
   'Season race distance': 'מרחק המירוץ',
   'Set the race distance to compute the weeks': 'כדי לחשב את השבועות צריך להגדיר את מרחק המירוץ',
   'Easy with Strides': 'קל עם Strides',

@@ -120,7 +120,6 @@ export interface CompleteOnboardingRequestDto {
 export interface CompleteOnboardingResponseDto {
   completed: boolean;
   paceSource: OnboardingPaceSource | '';
-  testRunRequested: boolean;
 }
 
 export interface AuthMeDto {

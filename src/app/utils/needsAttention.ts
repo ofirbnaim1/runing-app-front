@@ -20,8 +20,6 @@ export const ATTENTION_REASON_ORDER = [
   'missed_key_session',
   // Away days ("לא אהיה זמין") with scheduled workouts, then a race within 7 days.
   'away_conflict',
-  // A new athlete finished the onboarding without a recent result and asks for a test run.
-  'test_run_requested',
   'race_soon',
   'missed_workouts',
   'no_upcoming_plan',
@@ -62,7 +60,6 @@ const REASON_INFO: Record<string, Omit<AttentionReasonInfo, 'reason'>> = {
   race_to_approve: { label: tk('Race to approve'), action: tk('Approve the race'), tone: 'planned' },
   missed_key_session: { label: tk('Missed a key session'), action: tk('Check in'), tone: 'missed' },
   away_conflict: { label: tk('Away on scheduled days'), action: tk('Move the workouts'), tone: 'partial' },
-  test_run_requested: { label: tk('Asked for a test run'), action: tk('Schedule a test run'), tone: 'planned' },
   race_soon: { label: tk('Race soon'), action: tk('Open the race plan'), tone: 'planned' },
   missed_workouts: { label: tk('Missed workouts'), action: tk('Check in about the missed runs'), tone: 'missed' },
   no_upcoming_plan: { label: tk('Nothing planned next week'), action: tk('Schedule workouts'), tone: 'planned' },
@@ -184,7 +181,6 @@ export function getAttentionShortAction(reason: string | null | undefined): stri
     case 'no_upcoming_plan': return t('Schedule');
     case 'garmin_reconnect': return t('Remind');
     case 'away_conflict': return t('Move');
-    case 'test_run_requested': return t('Schedule');
     case 'race_soon': return t('Race-day plan');
     case 'no_recent_run': return t('Message');
     case 'app_moved': return t('Open');
@@ -261,9 +257,6 @@ export function getAttentionLink(reason: string | null | undefined, athleteId: s
     case 'race_to_approve':
       // The athlete page opens the suggested race itself, with "Confirm race"; confirming returns to where the coach came from.
       return { to: `/planning/athlete-view?athleteId=${id}&focus=race`, label: t('Approve the race') };
-    case 'test_run_requested':
-      // The board, on that athlete, where the coach schedules the test run.
-      return { to: `/planning/assignments?athleteId=${id}`, label: t('Schedule a test run') };
     case 'race_soon':
       // The race workout and its race-day plan live on the board: with the race's day (newer backend) the board
       // opens on it with the race-day plan already open; without it, on that athlete.

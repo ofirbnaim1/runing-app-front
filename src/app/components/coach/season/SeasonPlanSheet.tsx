@@ -16,12 +16,20 @@ import type {
   SeasonPlan,
   SeasonPlanContextResponse,
   SeasonPlanWarning,
+  SeasonRaceOption,
   SeasonWeek,
   SeasonDefault,
   SeasonWeekProgress,
 } from '../../../api/planning-contracts';
 import { t, tn } from '../../../i18n/i18n.ts';
 import { formatMonthDay } from '../../../utils/coachGlass';
+import { shortRaceDate } from '../../calendar-events/calendar-events';
+
+/** "Tel Aviv Half · 26/2/27": the race's name and day, so two races of one name never look the same. */
+export const raceChipLabel = (race: Pick<SeasonRaceOption, 'name' | 'date'>) => {
+  const day = shortRaceDate(race.date);
+  return day ? `${race.name} · ${day}` : race.name;
+};
 import {
   applyWeekEdit,
   kmText,
@@ -75,6 +83,10 @@ export type SeasonPlanSheetProps = {
   onSaved: (plan: SeasonPlan | null, approvedNow: boolean) => void;
   /** The chooser's "Other": races are added on the athlete's profile. */
   onAddRace: () => void;
+  /** Opens the chosen race itself (day, time, delete), so fixing it never adds a second race. */
+  onEditRace?: (goalId: string) => void;
+  /** Whether the race can open for editing here (it is on the athlete's calendar). */
+  canEditRace?: (goalId: string) => boolean;
   /** No plan and no race: the sheet starts from this, a goal with no race. */
   seed?: SaveSeasonPlanRequest | null;
   /** A race just added from here: it becomes the plan's target race as soon as the races list holds it. */
@@ -339,7 +351,7 @@ function BlockRows({
  * The coach builds and edits one athlete's season: structure, quality per block, then the weeks. Moving to the
  * weeks saves a draft, so nothing typed is lost; a change to a week saves at once. Coach-only.
  */
-export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startStep, onSaved, onAddRace, seed, pickRaceId, onOpenProfile, onOpenProposal }: SeasonPlanSheetProps) {
+export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startStep, onSaved, onAddRace, onEditRace, canEditRace, seed, pickRaceId, onOpenProfile, onOpenProposal }: SeasonPlanSheetProps) {
   const initial = context.plan ?? context.draft ?? (seed ? emptyPlanOf(seed) : null);
   const isDesktop = useIsDesktopDialog();
   const [step, setStep] = useState<SeasonStep>(startStep);
@@ -532,13 +544,15 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
   // A training block with no race: a number of weeks and the distance its sessions are for, in place of a race.
   const block = !ladder && (form.noRaceWeeks ?? 0) > 0;
   const raceOptions = [
-    ...races.map((race) => ({ value: race.goalId, label: race.name })),
+    // Name and day: two races under one name (a fixed day) still read apart.
+    ...races.map((race) => ({ value: race.goalId, label: raceChipLabel(race) })),
     { value: BLOCK, label: t('Training block with no race') },
     { value: NO_RACE, label: t('Goal with no race') },
     { value: OTHER_RACE, label: t('Other') },
   ];
   const targetRace = ladder || block ? undefined : races.find((race) => race.goalId === form.raceGoalId);
-  const targetName = ladder ? goalKindLabel(form.goalKind, form.goalOther) : block ? t('Training block with no race') : targetRace?.name ?? plan.raceName;
+  const targetName = ladder ? goalKindLabel(form.goalKind, form.goalOther) : block ? t('Training block with no race') : targetRace ? raceChipLabel(targetRace) : plan.raceName;
+  const editableRace = targetRace && onEditRace && canEditRace?.(targetRace.goalId) ? targetRace : null;
   // A goal with no race keeps the date the coach had; a fresh one lands about 15 weeks out, where the ladder fits.
   const toNoRace = () => update({
     raceGoalId: '',
@@ -742,6 +756,16 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
                       }}
                     />
                   </GroupedRow>
+                  {editableRace ? (
+                    <div className="g-glist-item">
+                      <div className="g-glist-row">
+                        <span className="g-glist-label min-w-0 break-words">{t('Wrong day or time?')}</span>
+                        <button type="button" className="g-btn g-btn-sm shrink-0" onClick={() => onEditRace!(editableRace.goalId)} data-testid="season-edit-goal">
+                          {t('Edit the goal')}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
                   {ladder ? <LadderGoalRows form={form} update={update} openRow={openRow} onToggle={toggleRow} /> : null}
                   {block ? (
                     <GroupedRow
@@ -810,7 +834,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
                     <div className="g-glist-row">
                       <span className="g-glist-label">{t('Prep races')}</span>
                       <span className="g-glist-value">
-                        {prepRaces.length ? prepRaces.map((race) => race.name).join(' · ') : <span className="g-glist-empty">{t('None')}</span>}
+                        {prepRaces.length ? prepRaces.map(raceChipLabel).join(', ') : <span className="g-glist-empty">{t('None')}</span>}
                       </span>
                     </div>
                   </div>}

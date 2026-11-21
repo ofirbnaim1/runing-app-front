@@ -208,6 +208,8 @@ export function raceGoalTimeRequired(form: EventForm, canTarget: boolean): boole
 /** The required fields still empty, in the order of the sheet (shown in its footer). */
 export function missingEventFields(form: EventForm, canTarget: boolean): string[] {
   const missing: string[] = [];
+  // A new goal opens with no day: the coach picks it, so a goal never lands on today by itself.
+  if (!form.date) missing.push(form.type === 'race' ? t('Race day') : t('First day'));
   if (form.type !== 'unavailable' && !form.title.trim()) missing.push(t('Name'));
   if (form.type === 'race' && !form.distanceKm.trim()) missing.push(t('Distance'));
   if (raceGoalTimeRequired(form, canTarget) && !form.goalTime.trim()) missing.push(t('Goal time'));
@@ -237,6 +239,32 @@ export function validateEventForm(form: EventForm, canTarget: boolean): string {
     if (form.audience === 'group' && !form.groupId) return t('Choose a group.');
   }
   return '';
+}
+
+/** "26/2/27": a race's day, short enough to sit beside its name on a chip. */
+export function shortRaceDate(iso: string): string {
+  const [year, month, day] = iso.split('-').map(Number);
+  return year && month && day ? `${day}/${month}/${String(year).slice(-2)}` : '';
+}
+
+const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+
+/**
+ * A coming race of the same athlete under the same name and distance as the new one: saving it most likely
+ * meant fixing that race (its day, its time), not adding a second one. Null when there is none. The coach
+ * matches by the athlete the race is for; an athlete's own list is already theirs.
+ */
+export function sameRaceAs(form: EventForm, events: ReadonlyArray<CalendarEvent>, canTarget: boolean, today: string): CalendarEvent | null {
+  if (form.type !== 'race' || !form.title.trim()) return null;
+  if (canTarget && (form.audience !== 'athlete' || !form.athleteId)) return null;
+  const km = Number(form.distanceKm);
+  return events.find((event) =>
+    event.type === 'race'
+    && event.date >= today
+    && (!canTarget || event.athleteId === form.athleteId)
+    && sameName(event.title, form.title)
+    && Number(event.distanceKm ?? 0) === km,
+  ) ?? null;
 }
 
 /** The request body. Athletes never send an audience; the server fixes it to themselves. */

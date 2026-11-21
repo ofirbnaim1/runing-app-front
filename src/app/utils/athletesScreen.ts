@@ -162,15 +162,58 @@ export function reasonChipText(chip: ReasonChip): string {
   return chip.extra > 0 ? `${chip.label} +${chip.extra}` : chip.label;
 }
 
-/** The message the coach copies or shares with a new athlete. Link, email, then the temporary password. */
+/**
+ * The invitation the coach copies or shares: sign-in details, then how to install the app (iPhone in
+ * Safari or Chrome, Android in Chrome), first sign-in, the first steps and what comes next.
+ * *Bold* uses WhatsApp's own marks; the sheet preview renders them as bold.
+ */
 export function buildInviteMessage(input: { link: string; email: string; temporaryPassword?: string | null; name?: string }): string {
-  const lines = [
-    input.name ? t('Hi {name}, you were added to the club.', { name: input.name }) : t('You were added to the club.'),
-    t('Sign in: {link}', { link: input.link }),
-    t('Email: {email}', { email: input.email }),
+  const password = input.temporaryPassword?.trim() ?? '';
+  const blocks: string[][] = [
+    [input.name ? t('Hi {name} 👋', { name: input.name }) : t('Hi 👋'), t('I added you to my training app 🏃')],
+    [
+      `*${t('Your details')}*`,
+      t('Link: {link}', { link: input.link }),
+      t('Email: {email}', { email: input.email }),
+      ...(password ? [t('Temporary password: {password} (valid for 24 hours)', { password })] : []),
+    ],
+    [
+      `*${t('1. Install (once)')}*`,
+      t('iPhone, in Safari or Chrome:'),
+      `• ${t('Open the link')}`,
+      `• ${t('Tap the Share button (a square with an arrow up)')}`,
+      `  ${t('Safari: in the middle of the bottom bar. Not there? Tap ⋯ and then "Share"')}`,
+      `  ${t('Chrome: on the right of the address bar')}`,
+      `• ${t('Scroll down the list and choose "Add to Home Screen" ← "Add"')}`,
+    ],
+    [
+      t('Android, in Chrome:'),
+      `• ${t('Open the link')}`,
+      `• ${t('Tap the three dots at the top')}`,
+      `• ${t('Choose "Install app" or "Add to Home Screen"')}`,
+    ],
+    [t('From now on open the app only from the icon on the Home Screen. Notifications arrive only from there.')],
+    ...(password ? [[`*${t('2. First sign-in')}*`, t('Sign in with the email and the temporary password, then choose a new password.')]] : []),
+    [
+      `*${password ? t('3. First steps') : t('2. First steps')}*`,
+      `• ${t('Garmin: sign in to your Garmin account and approve *all* permissions, including sending workouts to the watch')}`,
+      `• ${t('Latest result: enter your latest race (distance, time and date)')}`,
+      `• ${t('Notifications: allow them, to know when next week is ready and to get my messages')}`,
+    ],
+    [
+      `*${password ? t('4. What next') : t('3. What next')}*`,
+      t('Run with your Garmin watch every time, and let it sync to Garmin Connect on the phone. The workouts I send appear in the app and on the watch.'),
+    ],
+    [t('Something not working? Send me a screenshot 🙂')],
   ];
-  if (input.temporaryPassword?.trim()) lines.push(t('Temporary password: {password}', { password: input.temporaryPassword.trim() }));
-  return lines.join('\n');
+  return blocks.map((lines) => lines.join('\n')).join('\n\n');
+}
+
+/** One line of the invitation for the sheet preview: WhatsApp's *bold* marks become bold parts. */
+export function splitInviteBold(line: string): Array<{ text: string; bold: boolean }> {
+  return line.split(/(\*[^*\n]+\*)/).filter(Boolean).map((part) => (
+    part.length > 2 && part.startsWith('*') && part.endsWith('*') ? { text: part.slice(1, -1), bold: true } : { text: part, bold: false }
+  ));
 }
 
 export const LONG_PRESS_MS = 500;

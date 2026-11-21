@@ -183,14 +183,17 @@ export function SeasonPlanCardView({ context, savedNote, onOpen, onAddRace, onRe
 }
 
 /** The athlete board's season card and its sheet. Coach-only: the athlete has no route to any of this. */
-export function SeasonPlanCard({ athleteId, onAddRace, athleteNames, athlete, groups, onEventSaved, onOpenProfile }: {
+export function SeasonPlanCard({ athleteId, onAddRace, athleteNames, athlete, groups, events = [], onEventSaved, onEventDeleted, onOpenProfile }: {
   athleteId: string;
   /** Where races are added when the card cannot add one itself (no athlete given). */
   onAddRace: () => void;
   /** With the athlete, "add a goal" opens the race form right here, priority A chosen, and comes back to the plan. */
   athlete?: Athlete;
   groups?: ReadonlyArray<AthleteGroup>;
+  /** The athlete's calendar events: the season's race opens from here for editing, and a repeat of it is caught. */
+  events?: ReadonlyArray<CalendarEvent>;
   onEventSaved?: (event: CalendarEvent, previous: CalendarEvent | null) => void;
+  onEventDeleted?: (eventId: string) => void;
   /** The athlete's profile: where a missing easy pace is set. */
   onOpenProfile?: () => void;
   /** The club's athletes by id: names the athlete an older plan was made from. Plans are built per athlete. */
@@ -201,6 +204,8 @@ export function SeasonPlanCard({ athleteId, onAddRace, athleteNames, athlete, gr
   const [step, setStep] = useState<SeasonStep | null>(null);
   const [savedNote, setSavedNote] = useState(false);
   const [addingRace, setAddingRace] = useState(false);
+  // A saved race opened for editing from the plan sheet: fixing it never makes a second record.
+  const [editingRace, setEditingRace] = useState<CalendarEvent | null>(null);
   // The race just added from here: the plan sheet opens on it.
   const [pickedRace, setPickedRace] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -226,11 +231,19 @@ export function SeasonPlanCard({ athleteId, onAddRace, athleteNames, athlete, gr
     setSavedNote(false);
     setRecompute(null);
     setAddingRace(false);
+    setEditingRace(null);
     setPickedRace(null);
     void load();
   }, [load]);
 
   const addRace = athlete ? () => setAddingRace(true) : onAddRace;
+  const raceEvent = (goalId: string) => events.find((event) => event.eventId === goalId && event.type === 'race') ?? null;
+  const editRace = athlete
+    ? (goalId: string) => {
+        const race = raceEvent(goalId);
+        if (race) setEditingRace(race);
+      }
+    : undefined;
   const toProposal = (weekStart: string) => navigate(
     `/planning/proposal?week=${weekStart}&athlete=${encodeURIComponent(athleteId)}`,
     { state: withBackNavigation({}, { to: `${location.pathname}${location.search}`, label: 'Athlete' }) },
@@ -282,6 +295,8 @@ export function SeasonPlanCard({ athleteId, onAddRace, athleteNames, athlete, gr
           startStep={step}
           onSaved={(_plan, approvedNow) => { if (approvedNow) setSavedNote(true); }}
           onAddRace={athlete ? addRace : () => { setStep(null); onAddRace(); }}
+          onEditRace={editRace}
+          canEditRace={(goalId) => Boolean(athlete && raceEvent(goalId))}
           onOpenProfile={onOpenProfile ? () => { setStep(null); onOpenProfile(); } : undefined}
           pickRaceId={pickedRace}
           onOpenProposal={toProposal}
@@ -290,22 +305,31 @@ export function SeasonPlanCard({ athleteId, onAddRace, athleteNames, athlete, gr
       ) : null}
       {athlete ? (
         <CalendarEventDialog
-          open={addingRace}
-          onOpenChange={setAddingRace}
+          open={addingRace || editingRace !== null}
+          onOpenChange={(next) => {
+            if (next) return;
+            setAddingRace(false);
+            setEditingRace(null);
+          }}
           mode="coach"
-          event={null}
-          initialDate={context.today}
+          event={editingRace}
+          initialDate=""
           initialAthleteId={athlete.athleteId}
           initialPriority="A"
           athletes={[athlete]}
           groups={groups ?? []}
+          existingEvents={events}
           onSaved={(saved, previous) => {
             onEventSaved?.(saved, previous);
             setPickedRace(saved.type === 'race' ? saved.eventId : null);
-            // The plan is built on the new race: the sheet opens (or stays open) with it chosen.
+            // The plan is built on the new (or fixed) race: the sheet opens (or stays open) with it chosen.
             void load().then(() => setStep((current) => current ?? 0));
           }}
-          onDeleted={() => undefined}
+          onDeleted={(eventId) => {
+            onEventDeleted?.(eventId);
+            // The plan's race is gone: the season context comes back without it.
+            void load();
+          }}
         />
       ) : null}
     </>

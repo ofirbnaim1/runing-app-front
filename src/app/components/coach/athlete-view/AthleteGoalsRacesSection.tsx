@@ -190,9 +190,10 @@ export function AthleteGoalsRacesSection({ athlete, groups, events, today, vdot,
         onOpenChange={(open) => { if (!open) setDialog(null); }}
         mode="coach"
         event={dialog?.event ?? null}
-        initialDate={today}
+        initialDate=""
         initialAthleteId={athlete.athleteId}
         athletes={[athlete]}
+        existingEvents={events}
         groups={athleteGroups}
         onSaved={(saved) => {
           onSaved(saved);

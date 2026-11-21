@@ -10,6 +10,7 @@ import {
   parseRosterColumns,
   pickReasonChip,
   reasonChipText,
+  splitInviteBold,
   resolveAthletesTab,
   toggleRosterColumn,
   formatNextWorkout,
@@ -115,7 +116,21 @@ test('invite message carries link and email, and the password only when there is
   assert.ok(withPassword.includes('https://x.test/login') && withPassword.includes('a@b.c') && withPassword.includes('Pw1'));
   const without = buildInviteMessage({ link: 'https://x.test/login', email: 'a@b.c', temporaryPassword: '' });
   assert.ok(!without.includes('Pw1'));
-  assert.equal(without.split('\n').length, 3);
+});
+
+test('invite message explains install on iPhone (Safari or Chrome) and Android, and numbers the steps by the password', () => {
+  const withPassword = buildInviteMessage({ link: 'https://x.test/login', email: 'a@b.c', temporaryPassword: 'Pw1', name: 'Dana' });
+  for (const key of ['iPhone, in Safari or Chrome:', 'Android, in Chrome:', '2. First sign-in', '3. First steps', '4. What next']) {
+    assert.ok(withPassword.includes(key), key);
+  }
+  const without = buildInviteMessage({ link: 'https://x.test/login', email: 'a@b.c', temporaryPassword: '' });
+  assert.ok(!without.includes('First sign-in') && without.includes('2. First steps') && without.includes('3. What next'));
+});
+
+test('invite preview turns WhatsApp *bold* marks into bold parts', () => {
+  assert.deepEqual(splitInviteBold('*Your details*'), [{ text: 'Your details', bold: true }]);
+  assert.deepEqual(splitInviteBold('approve *all* now'), [{ text: 'approve ', bold: false }, { text: 'all', bold: true }, { text: ' now', bold: false }]);
+  assert.deepEqual(splitInviteBold('• no marks'), [{ text: '• no marks', bold: false }]);
 });
 
 test('the computer\'s "to handle" never shows a race: it lives under the nearest goal', () => {
