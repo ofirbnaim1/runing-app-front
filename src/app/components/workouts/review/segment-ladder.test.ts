@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { BAND_END, BAND_START, dotPosition, segmentMark, endBlocks, extraAfterWorkout, ladderBlocks, ladderItems, ladderSummary, stridesRows, lapLabel, plannedLengthLabel, restAfter, segmentLengthLabel, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone } from './segment-ladder.ts';
+import { BAND_END, BAND_START, dotPosition, segmentMark, endBlocks, extraAfterWorkout, ladderBlocks, ladderItems, ladderSummary, stridesRows, lapLabel, plannedLengthLabel, restAfter, segmentLengthLabel, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone, wholeSummary } from './segment-ladder.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 
 const pace = { targetUnit: 'pace' as const, targetFast: 335, targetSlow: 345, oneSided: false };
@@ -91,6 +91,20 @@ test('the summary names the length of equal reps once, counts hits, sums distanc
   assert.equal(ladderSummary([block({})]).name, '');
 });
 
+test('"All" sums every step run and the running after the workout (owner 2026-11-21)', () => {
+  const steps = [
+    block({ stepIndex: 0, kind: 'warmup', actualDistanceKm: 3, actualTimeSeconds: 1080 }),
+    block({ stepIndex: 1, actualDistanceKm: 1, actualTimeSeconds: 240 }),
+    block({ stepIndex: 2, kind: 'recovery', actualDistanceKm: 0.2, actualTimeSeconds: 90 }),
+    block({ stepIndex: 3, status: 'not_run', actualDistanceKm: 1, actualTimeSeconds: 240 }),
+  ];
+  const all = wholeSummary(steps, { distanceKm: 0.8, paceSeconds: 330, avgHr: 150 });
+  assert.equal(all.distanceKm!.toFixed(2), '5.00');
+  assert.equal(all.timeSeconds, 1080 + 240 + 90 + 264);
+  assert.equal(all.avgPace, '5:35');
+  assert.deepEqual(wholeSummary([], null), { distanceKm: null, timeSeconds: null, avgPace: '' });
+});
+
 test('the ladder holds the work, the ends list the warm-up and cool-down, each rep finds the rest after it', () => {
   const blocks = [
     block({ stepIndex: 0, kind: 'warmup', repNumber: null }),
@@ -138,18 +152,23 @@ test('the card shows the one neutral summary line, without the target', async ()
     ];
     const html = renderToStaticMarkup(createElement(SegmentsTable, { blocks }));
     assert.match(html, /data-testid="review-segments-summary"/);
-    assert.match(html, /800 [^·]* · 8\/10 /);
     assert.doesNotMatch(html, /10 ×/);
     assert.match(html, /5:38/);
-    // With a warm-up around the work the title names the main part; the summary line no longer repeats it.
-    assert.match(html, /<h2 id="review-segments-heading" class="g-h3 m-0">(מקטעים חלק מרכזי|Segments, main part)<\/h2>/);
-    assert.doesNotMatch(html, /review-segments-summary"[^>]*>(חלק מרכזי|Main part)/);
+    // "All" lists the warm-up too, so the title is plain and the line sums the whole workout (owner 2026-11-21);
+    // "Segments, main part" and the "800 m" lead belong to the "Run" chip.
+    assert.match(html, /<h2 id="review-segments-heading" class="g-h3 m-0">(מקטעים|Segments)<\/h2>/);
     const summaryLine = html.match(/data-testid="review-segments-summary">([^<]*)</)?.[1] ?? '';
     assert.doesNotMatch(summaryLine, /5:35–5:45/);
-    // The km total is exact to two places, like the watch (owner 2026-11-18: 10.04, not 10.0).
-    assert.match(summaryLine, / 8\.00 /);
-    // "All" ends with the main part's total time too (owner 2026-11-17), not only a picked type.
-    assert.match(summaryLine, /(total time|זמן כולל) ⁦45:00⁩$/);
+    assert.match(summaryLine, /^8\/10 /);
+    // The km total is exact to two places, like the watch (owner 2026-11-18: 10.04, not 10.0): 10 reps + warm-up.
+    assert.match(summaryLine, / 8\.80 /);
+    assert.match(summaryLine, /(total time|זמן כולל) ⁦49:30⁩$/);
+    // One type only (no chips): the ladder is the whole list, its line keeps the length lead and the main part's sums.
+    const reps = blocks.slice(1);
+    const plain = renderToStaticMarkup(createElement(SegmentsTable, { blocks: reps })).match(/data-testid="review-segments-summary">([^<]*)</)?.[1] ?? '';
+    assert.match(plain, /^800 [^·]* · 8\/10 /);
+    assert.match(plain, / 8\.00 /);
+    assert.match(plain, /(total time|זמן כולל) ⁦45:00⁩$/);
     const body = renderToStaticMarkup(createElement(SegmentsTable, { blocks }));
     assert.equal((body.match(/class="g-ladder-row g-ladder-rep/g) ?? []).length, 10);
     assert.match(body, /data-testid="review-segments-legend"/);
