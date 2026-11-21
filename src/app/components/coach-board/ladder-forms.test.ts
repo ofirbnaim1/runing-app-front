@@ -59,8 +59,10 @@ test('the ladder forms sit in their own group, open with 3 minutes of walking an
   }
   // A ladder session the proposal assigned lands in the same group.
   assert.equal(classifyWorkout('runwalk', ladderVariety(6)!.custom.steps).group, 'ladder');
-  const ratios = runwalkCandidates();
-  assert.ok(ratios.every((item) => !item.templateId.includes('lad-')));
+  // The proposal's run/walk ladder takes only the top of the beginners ladder (past the last ratio), never the pyramids or long sessions.
+  const proposal = runwalkCandidates();
+  assert.deepEqual(proposal.filter((item) => item.templateId.includes('lad-')).map((item) => item.templateId.match(/lad-[\w-]+/)?.[0]),
+    ['lad-9', 'lad-10', 'lad-11', 'lad-12', 'lad-c-nonstop']);
 });
 
 test('the Library lists the ladder step by step: regular, pyramid, long, then the after-ladder blocks', () => {

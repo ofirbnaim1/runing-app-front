@@ -145,6 +145,8 @@ test('the ladder steps up after 90%+, stays at 70-89%, steps down when missed; f
   assert.equal(pick(recent(null, false)), 'int-a');
   assert.equal(pick([]), 'int-a');
   assert.equal(pick(recent(95), true), 'int-b');
+  // A session from an approved proposal is climbed from like the coach's own.
+  assert.equal(pick([{ ...recent(95)[0], fromProposal: true }]), 'int-c');
   assert.equal(pickOnLadder({ templates: LIBRARY, workoutType: 'tempo', recent: [], lighter: false })?.templateId, 'tmp-a');
 });
 
@@ -382,6 +384,32 @@ test('run/walk athletes: one run/walk session a week, one step up the ladder whe
   assert.equal(result.proposal?.volumeKm, result.suggestions[0].km);
 });
 
+// Regression 2026-11-21: an athlete running 15–22 minutes without a walk in the coach's own sessions (not on the
+// ladder) was offered the ladder's first step, 15 × (30s run + 90s walk).
+test('run/walk athletes are placed by the running they did, not only by a ladder workout', () => {
+  const runs = [30, 60, 600, 960, 1320, 1800, 2400];
+  const ladder = runs.map((seconds, step) => ({ ...template(`rw-${step}`, 'runwalk', 3000, 4), runwalkStep: step, longestRunSeconds: seconds }));
+  const own = (date: number, longest: number, executed = true, type = 'runwalk') => ({ date: day(date), code: `OWN-${date}`, workoutType: type, sourceTemplateId: `own-${date}`, executed, score: null, longestRunSeconds: longest });
+  const chen = [own(-9, 900), own(-7, 600), own(-4, 1320, true, 'fartlek'), own(-2, 900, false), own(-1, 1080)];
+  // 22 minutes run without a walk → the step above the 22-minute one: 30 minutes non-stop, never the first step.
+  const pick = runwalkPick({ templates: ladder, recent: chen, lighter: false });
+  assert.equal(pick?.template.templateId, 'rw-5');
+  assert.match(pick!.why, /22/);
+  // A lighter week stays on the step of what was run.
+  assert.equal(runwalkPick({ templates: ladder, recent: chen, lighter: true })?.template.templateId, 'rw-4');
+  // The latest session not run: the same step, not above it.
+  assert.equal(runwalkPick({ templates: ladder, recent: [...chen, own(0, 1800, false)], lighter: false })?.template.templateId, 'rw-4');
+  // A ladder workout above the athlete's own running keeps the ladder's own rule.
+  const onLadder = [own(-4, 600), { date: day(-1), code: 'RW-5', workoutType: 'runwalk', sourceTemplateId: 'rw-5', executed: true, score: 90, longestRunSeconds: 1800 }];
+  assert.equal(runwalkPick({ templates: ladder, recent: onLadder, lighter: false })?.template.templateId, 'rw-6');
+  // Nothing known about the running: the first step, as before.
+  assert.equal(runwalkPick({ templates: ladder, recent: [own(-1, 0)], lighter: false })?.template.templateId, 'rw-0');
+  // Two done sessions of 30 minutes without a walk: no longer a run/walk athlete.
+  assert.equal(isRunwalkAthlete(history({ recentQuality: chen })), true);
+  assert.equal(isRunwalkAthlete(history({ recentQuality: [...chen, own(1, 1800), own(2, 1900)] })), false);
+  assert.equal(isRunwalkAthlete(history({ recentQuality: [...chen, own(1, 1800), own(2, 1900, false)] })), true);
+});
+
 test('the code is the one the Library shows: an old generated code gets its paces back', () => {
   const steps = [{ stepKey: 's1', stepType: 'run', advancementType: 'automatic', durationKind: 'time', durationValue: 25, durationUnit: 'minutes', plannedNotes: 'vdot_threshold', repeatCount: null, children: [] }];
   const [template] = toProposalTemplates([{ templateId: 't', name: 'Tempo', code: 'TMPO·25m', workoutType: 'tempo', steps }], {});
@@ -428,6 +456,8 @@ test('the cap factor is learned from the coach\'s own sessions: the median again
   assert.equal(learnedCapFactor([session('t9', 'tempo', 9), session('t9', 'tempo', 2)], [huge], minutes).factor, 2);
   const tiny = { ...template('t1', 'tempo', 1000), mainSeconds: 300 };
   assert.equal(learnedCapFactor([session('t1', 'tempo', 9), session('t1', 'tempo', 2)], [tiny], minutes).factor, 0.8);
+  // An approved proposal is not the coach's own pick: it does not teach the cap.
+  assert.deepEqual(learnedCapFactor([session('t7', 'tempo', 9), { ...session('i5', 'intervals', 4), fromProposal: true }], [tempo, intervals], minutes), { factor: 1.3, sessions: 1 });
 });
 
 test('a tempo with under 1 km of work is not proposed (saved with the wrong main step)', () => {
@@ -544,6 +574,8 @@ test("the coach's most given type leads, then the goal race's order", () => {
   assert.deepEqual(typeOrder(['tempo', 'progression', 'fartlek'], [intervals(-10), intervals(-17)], WEEK), ['intervals', 'tempo', 'progression', 'fartlek']);
   // One session is not a habit yet.
   assert.deepEqual(typeOrder(['tempo', 'progression'], [intervals(-10)], WEEK), ['tempo', 'progression']);
+  // Two approved proposals are the proposal's habit, not the coach's.
+  assert.deepEqual(typeOrder(['tempo', 'progression'], [{ ...intervals(-10), fromProposal: true }, { ...intervals(-17), fromProposal: true }], WEEK), ['tempo', 'progression']);
   // Done last week too: the coach's own type stays first, the goal race's type done last week goes last.
   const tempo = { ...intervals(-4), workoutType: 'tempo' };
   assert.deepEqual(typeOrder(['tempo', 'progression'], [intervals(-3), intervals(-10), tempo], WEEK), ['intervals', 'progression', 'tempo']);

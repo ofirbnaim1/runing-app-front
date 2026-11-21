@@ -69,10 +69,43 @@ export function sharpenerCandidates(): Array<CatalogCandidate & { sharpener: Cat
   return sharpeners;
 }
 
-/** ח4: the run/walk ladder, 30 minutes each: from the most walking up, a longer run at the same share next. */
-let runwalk: Array<CatalogCandidate & { runwalkStep: number }> | null = null;
+/**
+ * The beginners-ladder steps past the last ratio (10m / 1m walk), up to non-stop running: 2 × 12m, 16m, 22m, 30m,
+ * then 40m. Without them an athlete already running 20 minutes had no step above 10 minutes.
+ */
+const LADDER_TOP_FORMS = ['lad-9', 'lad-10', 'lad-11', 'lad-12', 'lad-c-nonstop'];
 
-export function runwalkCandidates(): Array<CatalogCandidate & { runwalkStep: number }> {
+/**
+ * The longest running without a walk or rest, in seconds: run steps one after another add up (a pickup at the end),
+ * warm-up and cool-down are left out. Steps by distance count at 6:00/km.
+ */
+export function longestRunSeconds(steps: readonly WorkoutStep[] | null | undefined): number {
+  let best = 0;
+  let current = 0;
+  const close = () => { best = Math.max(best, current); current = 0; };
+  const walk = (nodes: readonly WorkoutStep[]) => {
+    for (const step of nodes) {
+      if (step.stepType === 'repeat') {
+        for (let i = 0; i < Math.max(1, step.repeatCount ?? 1); i++) walk(step.children ?? []);
+        continue;
+      }
+      if (step.stepType !== 'run') { close(); continue; }
+      const value = Number(step.durationValue) || 0;
+      current += step.durationUnit === 'minutes' ? value * 60
+        : step.durationUnit === 'seconds' ? value
+          : step.durationUnit === 'km' ? value * 360
+            : step.durationUnit === 'meters' ? value * 0.36 : 0;
+    }
+  };
+  walk(steps ?? []);
+  close();
+  return Math.round(best);
+}
+
+/** ח4: the run/walk ladder, 30 minutes each: from the most walking up, a longer run at the same share next. */
+let runwalk: Array<CatalogCandidate & { runwalkStep: number; longestRunSeconds: number }> | null = null;
+
+export function runwalkCandidates(): Array<CatalogCandidate & { runwalkStep: number; longestRunSeconds: number }> {
   if (runwalk) return runwalk;
   const share = (cell: CatalogCell) => {
     const on = tokenNumber(cell.params.on ?? 's0');
@@ -84,8 +117,14 @@ export function runwalkCandidates(): Array<CatalogCandidate & { runwalkStep: num
     .map((form) => catalogCell(form, withDefaults(form)))
     .filter((cell) => !cell.cap && cell.km > 0)
     .sort((x, y) => share(x) - share(y) || tokenNumber(x.params.on ?? 's0') - tokenNumber(y.params.on ?? 's0'));
-  runwalk = cells.map((cell, index) => ({
+  const top = LADDER_TOP_FORMS
+    .map((id) => catalogForm(id))
+    .filter((form): form is NonNullable<typeof form> => form != null)
+    .map((form) => catalogCell(form, withDefaults(form)))
+    .filter((cell) => !cell.cap && cell.km > 0);
+  runwalk = [...cells, ...top].map((cell, index) => ({
     templateId: `${CATALOG_PICK_PREFIX}${cell.key}`, name: cell.code, code: cell.code, workoutType: 'runwalk', steps: cell.steps, runwalkStep: index,
+    longestRunSeconds: longestRunSeconds(cell.steps),
   }));
   return runwalk;
 }
@@ -190,10 +229,11 @@ export function withSharpeners(library: readonly ProposalTemplate[], catalog: re
 }
 
 /** The run/walk ladder for the pool, a Library workout with the same code standing in (ח4). */
-export function withRunwalk(library: readonly ProposalTemplate[], catalog: readonly ProposalTemplate[], steps: ReadonlyMap<string, number>): ProposalTemplate[] {
+export function withRunwalk(library: readonly ProposalTemplate[], catalog: readonly ProposalTemplate[], steps: ReadonlyMap<string, number>, longest?: ReadonlyMap<string, number>): ProposalTemplate[] {
   const marked = standIns(library, catalog, (item) => {
     const step = steps.get(item.templateId);
-    return step == null ? null : { runwalkStep: step };
+    const run = longest?.get(item.templateId);
+    return step == null ? null : { runwalkStep: step, ...(run != null ? { longestRunSeconds: run } : {}) };
   });
   // A Library workout on the ladder is there once, as its step.
   const onLadder = new Set(marked.map((item) => item.templateId));
@@ -243,7 +283,8 @@ export function proposalPool(
   const ladder = runwalkCandidates();
   const steps = new Map(ladder.map((item) => [item.templateId, item.runwalkStep]));
   const pool = withSharpeners(withCatalog(own, toProposalTemplates(catalogCandidates(), pace)), toProposalTemplates(race, pace), anchors);
-  return [...withRunwalk(pool, toProposalTemplates(ladder, pace), steps), ...proposalLongFinishes(library), ...proposalLongEasies(library)];
+  const longest = new Map(ladder.map((item) => [item.templateId, item.longestRunSeconds]));
+  return [...withRunwalk(pool, toProposalTemplates(ladder, pace), steps, longest),...proposalLongFinishes(library), ...proposalLongEasies(library)];
 }
 
 /** The steps of a proposed quality workout: a Library one, or a catalog / sharpener / run-walk / long-run form. */
