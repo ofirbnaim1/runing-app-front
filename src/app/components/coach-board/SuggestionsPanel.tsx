@@ -7,6 +7,7 @@ import { formatDayLabel } from '../planning/schedule-weeks';
 import type { WeekAutofillApi } from './useWeekAutofill';
 import type { ProposalMode } from './week-autofill.ts';
 import { SuggestionEditor, WeekMeter } from './WeekAutofillParts';
+import { easyHrOf } from './weekly-targets.ts';
 import { RaceDayEditor, RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { ghostDetail, ghostLabel, warningText } from './week-autofill-view.ts';
 import { PROPOSAL_MODES, PROPOSAL_MODE_LABELS } from './week-proposal.ts';
@@ -355,6 +356,7 @@ function SuggestionCard({
                       days={autofill.moveTargets(card.athleteId, date)}
                       onSave={(edit) => { autofill.editSuggestion(card.athleteId, edit); setEditDate(null); }}
                       onDelete={() => { void autofill.rejectDay(card.athleteId, date); setEditDate(null); }}
+                      easyHr={easyHrOf(autofill.contextByAthlete.get(card.athleteId))}
                     />
                   </div>
                 ) : null}

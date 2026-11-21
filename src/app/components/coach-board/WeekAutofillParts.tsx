@@ -275,9 +275,11 @@ export type SuggestionEditorProps = {
   days: ReadonlyArray<string>;
   onSave: (edit: SuggestionEdit) => void;
   onDelete: () => void;
+  /** The athlete's own easy heart-rate band (70% of max HR), where a run switched to heart rate starts. */
+  easyHr?: { low: number; high: number };
 };
 
-export function SuggestionEditor({ athleteName, inSheet = false, targetKm, date, group, days, onSave, onDelete }: SuggestionEditorProps) {
+export function SuggestionEditor({ athleteName, inSheet = false, targetKm, date, group, days, onSave, onDelete, easyHr }: SuggestionEditorProps) {
   const first = group[0];
   const evening = group.find((item) => item.slot === 'evening');
   const main = group.find((item) => item.slot !== 'evening') ?? first;
@@ -289,8 +291,8 @@ export function SuggestionEditor({ athleteName, inSheet = false, targetKm, date,
   const initialTarget = first?.target ?? { mode: 'none' as const };
   const [mode, setMode] = useState<'none' | 'pace' | 'hr'>(initialTarget.mode);
   const [pace, setPace] = useState(initialTarget.mode === 'pace' ? formatPaceInput(initialTarget.paceSeconds) : '');
-  const [hrLow, setHrLow] = useState(String(initialTarget.mode === 'hr' ? initialTarget.hrLow : 150));
-  const [hrHigh, setHrHigh] = useState(String(initialTarget.mode === 'hr' ? initialTarget.hrHigh : 155));
+  const [hrLow, setHrLow] = useState(String(initialTarget.mode === 'hr' ? initialTarget.hrLow : (easyHr?.low ?? 150)));
+  const [hrHigh, setHrHigh] = useState(String(initialTarget.mode === 'hr' ? initialTarget.hrHigh : (easyHr?.high ?? 155)));
   const [error, setError] = useState('');
 
   const dayOptions = useMemo(() => days.map((value) => ({ value, label: formatDayLabel(value) })), [days]);

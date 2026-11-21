@@ -105,6 +105,7 @@ import { describeContentSave, isOnAthleteWatch, replaceAssignment as mergeAssign
 import { liveWorkoutCode } from '../planning/workout-code';
 import { useWeekAutofill } from './useWeekAutofill';
 import { AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock, SuggestionEditor } from './WeekAutofillParts';
+import { easyHrOf } from './weekly-targets';
 import { RaceDayEditor, RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { WeeklyTargetsSheet } from './WeeklyTargetsSheet';
 import { ghostLabel } from './week-autofill-view.ts';
@@ -1041,6 +1042,7 @@ export function CoachBoard({
         days={autofill.moveTargets(athleteId, date)}
         onSave={(edit) => { autofill.editSuggestion(athleteId, edit); setEditing(null); }}
         onDelete={() => { autofill.deleteSuggestionDay(athleteId, date); setEditing(null); }}
+        easyHr={easyHrOf(autofill.contextByAthlete.get(athleteId))}
       />
     );
   };

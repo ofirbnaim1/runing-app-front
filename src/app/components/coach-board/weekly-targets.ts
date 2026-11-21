@@ -14,14 +14,31 @@ export type TargetDraft = {
   hrHigh: string;
 };
 
+/** Easy runs by heart rate: the ceiling is 70% of the athlete's own max HR, the band the 5 bpm below it
+ * (the server's WeekAutofillSettings.EasyHrBandFor). Null when the max HR is missing or not plausible. */
+export function easyHrBand(maxHr: number | null | undefined): { low: number; high: number } | null {
+  if (maxHr == null || !Number.isFinite(maxHr) || maxHr < 120 || maxHr > 230) return null;
+  const high = Math.round(maxHr * 0.7);
+  return { low: high - 5, high };
+}
+
+/** The band a run switched to heart rate starts from: the athlete's saved band, else 70% of max HR. */
+export function easyHrOf(ctx: WeekAutofillAthleteContext | undefined): { low: number; high: number } | undefined {
+  const easy = ctx?.easyTarget;
+  if (!easy) return undefined;
+  if (Number.isFinite(easy.hrLow) && Number.isFinite(easy.hrHigh) && easy.hrLow < easy.hrHigh) return { low: easy.hrLow, high: easy.hrHigh };
+  return easyHrBand(easy.maxHr) ?? undefined;
+}
+
 export function draftFromContext(ctx: WeekAutofillAthleteContext | undefined): TargetDraft {
+  const band = easyHrBand(ctx?.easyTarget?.maxHr);
   return {
     target: ctx?.targetKm != null ? String(ctx.targetKm) : '',
     restWeek: [...(ctx?.restDaysThisWeek ?? ctx?.restDays ?? [])].sort(),
     restStanding: [...(ctx?.restDays ?? [])].sort(),
     easyMode: ctx?.easyTarget?.mode ?? 'none',
-    hrLow: String(ctx?.easyTarget?.hrLow ?? 150),
-    hrHigh: String(ctx?.easyTarget?.hrHigh ?? 155),
+    hrLow: String(ctx?.easyTarget?.hrLow ?? band?.low ?? 150),
+    hrHigh: String(ctx?.easyTarget?.hrHigh ?? band?.high ?? 155),
   };
 }
 
