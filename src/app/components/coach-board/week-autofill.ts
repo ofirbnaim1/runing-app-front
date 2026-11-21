@@ -59,7 +59,8 @@ export type AutofillSuggestion = {
 };
 
 /** A quality pick reshaped in the builder for one athlete: sent as the assign's adjustment. */
-export type QualityCustom = { steps: WorkoutStep[]; name: string; code: string };
+/** `notes`: the coach's notes for this athlete, sent with the assign; left out keeps the Library workout's notes. */
+export type QualityCustom = { steps: WorkoutStep[]; name: string; code: string; notes?: string };
 
 export type ProposalMode = 'normal' | 'light' | 'no_quality' | 'break';
 

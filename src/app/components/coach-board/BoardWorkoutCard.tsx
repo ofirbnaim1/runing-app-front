@@ -261,6 +261,8 @@ export type BoardProposalCardProps = {
   onReject: () => void;
   onReplace?: () => void;
   onDuplicate?: () => void;
+  /** The Library workout's notes, shown and edited in עריכה until the coach writes his own. */
+  libraryNotes?: string;
 };
 
 /**
@@ -268,7 +270,7 @@ export type BoardProposalCardProps = {
  * אישור ההצעה makes it a workout waiting to be sent, and דחיית ההצעה rejects this day only (with an undo).
  */
 export function BoardProposalCard({
-  run, athleteName, pace, steps, planTable, days, today, busy, onClose, onSaveEdit, onEditRun, onMove, onApprove, onReject, onReplace, onDuplicate,
+  run, athleteName, pace, steps, planTable, days, today, busy, onClose, onSaveEdit, onEditRun, onMove, onApprove, onReject, onReplace, onDuplicate, libraryNotes,
 }: BoardProposalCardProps) {
   const [editing, setEditing] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -290,11 +292,21 @@ export function BoardProposalCard({
   const summary = cellSummary({ steps, code, pace, estimatedMeters: run.km * 1000 });
   const canMove = days.some((date) => date !== run.date);
 
-  const save = (next: WorkoutBlock[]) => {
+  // The notes the editor opens with: the coach's own for this athlete, else the Library workout's.
+  const shownNotes = run.custom?.notes ?? libraryNotes ?? '';
+  const save = (next: WorkoutBlock[], nextNotes: string | undefined) => {
     setEditing(false);
-    if (JSON.stringify(next) === JSON.stringify(blocks)) return;
-    const nextCode = blocksCode(run.workoutType ?? '', next);
-    onSaveEdit({ name: nextCode || run.name || code, code: nextCode, steps: toPlanSteps(blocksToSteps(next)) });
+    const blocksChanged = JSON.stringify(next) !== JSON.stringify(blocks);
+    const notes = (nextNotes ?? '').trim();
+    const notesChanged = notes !== shownNotes.trim();
+    if (!blocksChanged && !notesChanged) return;
+    const nextCode = blocksChanged ? blocksCode(run.workoutType ?? '', next) : run.custom?.code ?? run.code ?? code;
+    onSaveEdit({
+      name: blocksChanged ? nextCode || run.name || code : run.custom?.name ?? run.name ?? code,
+      code: nextCode,
+      steps: blocksChanged || !run.custom ? toPlanSteps(blocksToSteps(next)) : run.custom.steps,
+      ...(notesChanged || run.custom?.notes !== undefined ? { notes } : {}),
+    });
   };
   const openMove = () => {
     setMoveDay(run.date);
@@ -333,6 +345,14 @@ export function BoardProposalCard({
             <span className="t-small text-g-muted">{t('No structure for this workout')}</span>
           )}
 
+          {/* The notes the athlete will read once approved; עריכה changes them. */}
+          {shownNotes.trim() ? (
+            <section className="g-workout-card-notes" aria-label={t('Coach notes')} data-testid="board-proposal-card-notes">
+              <span className="t-small font-semibold text-g-text">{t('Coach notes')}</span>
+              <p className="g-workout-card-notes-text m-0">{shownNotes.trim()}</p>
+            </section>
+          ) : null}
+
           <div className="g-workout-card-acts">
             {blocks || onEditRun ? (
               <button type="button" className="g-btn" onClick={() => { if (onEditRun) onEditRun(); else setEditing(true); }} data-testid="board-proposal-card-edit">
@@ -362,6 +382,7 @@ export function BoardProposalCard({
           workoutType={run.workoutType ?? ''}
           code={code}
           blocks={blocks}
+          notes={shownNotes}
           pace={pace ?? { anchors: null }}
           paceName={athleteName}
           onCancel={() => setEditing(false)}

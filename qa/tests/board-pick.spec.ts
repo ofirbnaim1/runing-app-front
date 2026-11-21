@@ -113,9 +113,14 @@ test('a proposed key session: the one card fits, a reload reopens it, the coach 
   await expect(layer).toBeVisible();
   await expect(layer.getByTestId('assign-edit-layer-note')).toHaveText('זו הצעה. השינוי נשמר בהצעה ויישלח רק אחרי אישור.');
   await layer.getByTestId('bb-reps').filter({ visible: true }).last().locator('button').last().click();
+  // 2026-11-21: the coach's notes are in עריכה too, and the card shows them.
+  const notes = layer.getByTestId('assign-flow-notes-input');
+  await expect(notes).toBeVisible();
+  await notes.fill('הערה לבדיקה');
   await layer.getByTestId('assign-edit-layer-save').click();
   await expect(layer).toBeHidden();
   await expect(page.getByTestId('board-proposal-card-custom')).toHaveText('הגרסה שלך לספורטאי/ת');
+  await expect(page.getByTestId('board-proposal-card-notes')).toContainText('הערה לבדיקה');
 
   // A reload reopens the same card from the address, with the coach's version.
   await page.reload();
