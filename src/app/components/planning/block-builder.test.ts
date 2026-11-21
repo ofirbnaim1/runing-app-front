@@ -86,6 +86,13 @@ test('the summary line reads the block', () => {
   assert.match(summary, /@I −5s|@I -5s/);
 });
 
+test('every length in the summary is its own bidi island, so "2m … 5m" never swap around a Hebrew word', () => {
+  setLang('en');
+  const work = { kind: 'work' as const, reps: 4, length: minutes(2), target: { kind: 'effort' as const, effort: 'fast' as const }, rest: { kind: 'pace' as const, length: minutes(5), target: { kind: 'effort' as const, effort: 'medium' as const } }, sets: 1, setRest: { kind: 'none' as const } };
+  const summary = blockSummary(work);
+  assert.match(summary, /⁨4 × 2m⁩ ⁨Fast⁩ · ⁨5m⁩ ⁨Medium⁩/);
+});
+
 test('the builder renders the blocks, the locked code (no Garmin counter tag) and the add chips', async () => {
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
