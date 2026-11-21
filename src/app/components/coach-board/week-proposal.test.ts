@@ -334,12 +334,31 @@ test('the builder version of a quality session stays on a move, sets its own km 
   const custom = { name: 'My version', code: 'TMPO · 15K@T', steps };
   const edited = editQualityLock(EMPTY_LOCKS, first.suggestions, pick.date, { custom });
   const own = propose({ locks: edited }).suggestions.find((item) => item.kind === 'quality')!;
-  assert.deepEqual([own.code, own.km, own.templateId, own.custom?.steps.length], ['TMPO · 15K@T', 15, pick.templateId, 1]);
+  // A generated code is shown in its current form (the spaces go), as the Library shows it.
+  assert.deepEqual([own.code, own.km, own.templateId, own.custom?.steps.length], ['TMPO·15K@T', 15, pick.templateId, 1]);
   const to = pick.date === day(3) ? day(1) : day(3);
   const moved = editQualityLock(edited, [own], pick.date, { date: to });
-  assert.equal(moved.quality!.find((item) => item.date === to)?.custom, custom);
+  assert.equal(moved.quality!.find((item) => item.date === to)?.custom?.steps, steps);
   const swapped = editQualityLock(edited, [own], pick.date, { templateId: 'pr-a' });
   assert.equal(swapped.quality!.find((item) => item.date === pick.date)?.custom, undefined);
+});
+
+test('a hill version saved in the draft with ↓ on the jog between blocks comes back with the fixed code (2026-11-21)', () => {
+  const first = propose();
+  const pick = first.suggestions.find((item) => item.kind === 'quality')!;
+  const step = (stepType: string, value: number, unit: string, children: never[] = []) =>
+    ({ stepKey: `${stepType}${value}${unit}`, stepType, advancementType: 'automatic', durationKind: unit === 'repeat' ? '' : 'time', durationValue: unit === 'repeat' ? null : value, durationUnit: unit === 'repeat' ? '' : unit, plannedNotes: stepType === 'run' ? 'fast' : '', repeatCount: unit === 'repeat' ? value : null, children }) as never;
+  const steps = [
+    step('warmup', 20, 'minutes'),
+    step('repeat', 6, 'repeat', [step('run', 45, 'seconds'), step('recover', 75, 'seconds')]),
+    step('recover', 5, 'minutes'),
+    step('repeat', 6, 'repeat', [step('run', 30, 'seconds'), step('recover', 75, 'seconds')]),
+    step('cooldown', 10, 'minutes'),
+  ] as never[];
+  const custom = { name: 'Michael hills', code: 'HILL·6×(45s@fast+75s↓)+5m↓›6×(30s@fast+75s↓)', steps };
+  const own = propose({ locks: editQualityLock(EMPTY_LOCKS, first.suggestions, pick.date, { custom }) }).suggestions.find((item) => item.kind === 'quality')!;
+  assert.ok(own.custom?.code.includes('+5m›') && !own.custom.code.includes('5m↓'), own.custom?.code);
+  assert.equal(own.code, own.custom?.code);
 });
 
 test('levels come from the numbers: the workout from Daniels work time, the athlete from recent km', () => {

@@ -15,6 +15,7 @@ import {
   parseTarget,
   isBlockWorkout,
   stepsToBlocks,
+  type BlockTarget,
   type WorkoutBlock,
 } from './workout-blocks.ts';
 
@@ -70,6 +71,19 @@ test('two quality blocks write both in the code; Daniels warns on too little res
   ];
   assert.match(blocksCode('tempo', blocks), /^TMPO·2K@T\+2m›4×\(400@R\+20s\)$/);
   assert.equal(blockWarnings(blocks).length, 1);
+});
+
+test('two blocks of hills: the jog between them has no down arrow (2026-11-21)', () => {
+  const fast: BlockTarget = { kind: 'effort', effort: 'fast' } as BlockTarget;
+  const blocks: WorkoutBlock[] = [
+    { kind: 'warmup', length: minutes(20), target: { kind: 'anchor', anchor: 'E', offsetSeconds: 0, percent: 100 }, strides: true },
+    { kind: 'work', reps: 6, length: { kind: 'time', seconds: 45 }, target: fast, rest: { kind: 'jog', length: { kind: 'time', seconds: 75 } }, sets: 1, setRest: NO_REST },
+    { kind: 'rest', rest: { kind: 'jog', length: minutes(5) } },
+    { kind: 'work', reps: 6, length: { kind: 'time', seconds: 30 }, target: fast, rest: { kind: 'jog', length: { kind: 'time', seconds: 75 } }, sets: 1, setRest: NO_REST },
+    { kind: 'cooldown', length: minutes(10), target: { kind: 'anchor', anchor: 'E', offsetSeconds: 0, percent: 100 } },
+  ];
+  const code = blocksCode('hills', blocks);
+  assert.ok(code.includes('6×(45s@fast+75s↓)') && code.includes('5m') && !code.includes('5m↓'), code);
 });
 
 test('steps the builder cannot show are an old structure', () => {
