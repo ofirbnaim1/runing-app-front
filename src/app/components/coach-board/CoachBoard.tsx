@@ -1626,6 +1626,7 @@ export function CoachBoard({
         athleteName={editing ? athleteName(editing.athleteId) : ''}
         pace={editing ? athleteById.get(editing.athleteId)?.pace : undefined}
         steps={proposalPick ? pickSteps(proposalPick) : []}
+        libraryNotes={proposalPick?.templateId ? activeTemplates.find((item) => item.templateId === proposalPick.templateId)?.notes ?? '' : ''}
         planTable={editing && proposalPick ? pickTable(editing.athleteId, proposalPick) : null}
         days={editing && proposalPick ? autofill.moveTargets(editing.athleteId, editing.date) : []}
         today={today}

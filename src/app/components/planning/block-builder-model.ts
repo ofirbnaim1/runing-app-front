@@ -212,34 +212,39 @@ export function withRestLength(rest: BlockRest, length: BlockLength): BlockRest 
 export function restText(rest: BlockRest): string {
   if (rest.kind === 'none') return t('no rest');
   const label = REST_KINDS.find((one) => one.kind === rest.kind)?.label ?? '';
-  return rest.kind === 'pace' ? `${lengthText(rest.length)} ${targetText(rest.target)}` : `${lengthText(rest.length)} ${t(label)}`;
+  // Each length is its own bidi island: otherwise "2m" and "5m" of one line join across a Hebrew word
+  // into one left-to-right run and show swapped ("4 × 2m מהיר · 5m בינוני").
+  return `${isolate(lengthText(rest.length))} ${rest.kind === 'pace' ? isolate(targetText(rest.target)) : t(label)}`;
 }
 
 // ── Blocks ──────────────────────────────────────────────────────────────────────────────────────────
 
 /** Latin targets inside a Hebrew line keep their own order ("@I −5″" never turns into "I −5″@"). */
-const isolate = (text: string) => (text ? `\u2068${text}\u2069` : '');
+function isolate(text: string): string {
+  return text ? `⁨${text}⁩` : '';
+}
 
 /** The line under a block's name: "5 × 1 ק"מ @I · 3′ ריצה", "2 סטים · …". */
 export function blockSummary(block: WorkoutBlock): string {
   const parts: string[] = [];
   switch (block.kind) {
     case 'warmup':
-      parts.push(`${lengthText(block.length)} ${isolate(targetText(block.target))}`.trim());
+      parts.push(`${isolate(lengthText(block.length))} ${isolate(targetText(block.target))}`.trim());
       if (block.strides) parts.push(isolate(t('Strides 4×100 m')));
       break;
     case 'cooldown':
-      parts.push(`${lengthText(block.length)} ${isolate(targetText(block.target))}`.trim());
+      parts.push(`${isolate(lengthText(block.length))} ${isolate(targetText(block.target))}`.trim());
       break;
     case 'rest':
       parts.push(restText(block.rest));
       break;
     case 'work':
-      parts.push(`${block.reps > 1 ? `${block.reps} × ` : ''}${lengthText(block.length)} ${isolate(targetText(block.target))}`.trim());
+      // "4 × 2m" stays one unit, read as written.
+      parts.push(`${isolate(`${block.reps > 1 ? `${block.reps} × ` : ''}${lengthText(block.length)}`)} ${isolate(targetText(block.target))}`.trim());
       if (block.reps > 1 || block.rest.kind !== 'none') parts.push(restText(block.rest));
       break;
     case 'ladder':
-      parts.push(block.rungs.map((rung) => lengthText(rung.length)).join(' · '));
+      parts.push(block.rungs.map((rung) => isolate(lengthText(rung.length))).join(' · '));
       break;
   }
   if ((block.kind === 'work' || block.kind === 'ladder') && block.sets > 1) {

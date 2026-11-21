@@ -26,12 +26,15 @@ export type AssignEditLayerProps = {
   saving?: boolean;
   /** Why the last save failed, shown above the buttons. */
   error?: string;
+  /** The coach's notes, under the blocks; left out = no notes field (the card edits them on its own). */
+  notes?: string;
   onCancel: () => void;
-  onSave: (blocks: WorkoutBlock[]) => void;
+  onSave: (blocks: WorkoutBlock[], notes: string | undefined) => void;
 };
 
-export function AssignEditLayer({ open, scope, note, workoutType, code, blocks, pace, paceName, saving = false, error, onCancel, onSave }: AssignEditLayerProps) {
+export function AssignEditLayer({ open, scope, note, workoutType, code, blocks, notes, pace, paceName, saving = false, error, onCancel, onSave }: AssignEditLayerProps) {
   const [draft, setDraft] = useState(blocks);
+  const [notesDraft, setNotesDraft] = useState(notes);
   const [confirm, setConfirm] = useState(false);
   // Each opening starts from the blocks given; closing keeps the draft so the sheet leaves as it was.
   const [wasOpen, setWasOpen] = useState(open);
@@ -39,10 +42,12 @@ export function AssignEditLayer({ open, scope, note, workoutType, code, blocks, 
     setWasOpen(open);
     if (open) {
       setDraft(blocks);
+      setNotesDraft(notes);
       setConfirm(false);
     }
   }
-  const changed = JSON.stringify(draft) !== JSON.stringify(blocks);
+  const blocksChanged = JSON.stringify(draft) !== JSON.stringify(blocks);
+  const changed = blocksChanged || (notesDraft ?? '') !== (notes ?? '');
   const cancel = () => {
     if (saving) return;
     if (changed) setConfirm(true); else onCancel();
@@ -63,20 +68,22 @@ export function AssignEditLayer({ open, scope, note, workoutType, code, blocks, 
           <>
             {error ? <p className="g-edit-layer-error" role="alert" data-testid="assign-edit-layer-error">{error}</p> : null}
             <button type="button" className="g-btn" onClick={cancel} disabled={saving} data-testid="assign-edit-layer-cancel">{t('Cancel')}</button>
-            <button type="button" className="g-btn g-btn-accent" onClick={() => onSave(draft)} disabled={saving} data-testid="assign-edit-layer-save">{saving ? t('Saving…') : t('Save')}</button>
+            <button type="button" className="g-btn g-btn-accent" onClick={() => onSave(draft, notesDraft)} disabled={saving} data-testid="assign-edit-layer-save">{saving ? t('Saving…') : t('Save')}</button>
           </>
         )}
       >
         {note ? <p className="g-edit-layer-note" data-testid="assign-edit-layer-note">{note}</p> : null}
         <AssignFlowEdit
           scope={scope}
-          code={!changed && code ? code : blocksCode(workoutType, draft)}
+          code={!blocksChanged && code ? code : blocksCode(workoutType, draft)}
           workoutType={workoutType}
           steps={blocksToSteps(draft)}
           blocks={draft}
           onBlocksChange={setDraft}
           pace={pace}
           paceName={paceName}
+          notes={notesDraft}
+          onNotesChange={notes === undefined ? undefined : setNotesDraft}
         />
       </BottomSheet>
       <BottomSheet

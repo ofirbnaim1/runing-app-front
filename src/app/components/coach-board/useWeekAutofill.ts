@@ -565,6 +565,8 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
         athleteId,
         // The builder's version for this athlete only: the Library workout stays as it is.
         adjustments: run.custom ? [{ athleteId, name: run.custom.name, code: run.custom.code, steps: run.custom.steps }] : undefined,
+        // The coach's notes written in the suggestion's editor (one athlete per call, so they are this athlete's).
+        ...(run.custom?.notes !== undefined ? { notes: run.custom.notes } : {}),
       }))));
     const saved = await Promise.allSettled([...saving.values()]);
     const created = saved.flatMap((item) => (item.status === 'fulfilled' ? [item.value] : []));
