@@ -108,6 +108,13 @@ export function countLevels<R extends { key: string }, L extends string>(
   return counts;
 }
 
+/** The groups with only the rows `keep` leaves; a group left empty is dropped. */
+export function filterRail<T extends RailTemplate>(groups: RailGroup<T>[], keep: (row: RailRow<T>) => boolean): RailGroup<T>[] {
+  return groups
+    .map((group) => ({ ...group, saved: group.saved.filter(keep), bases: group.bases.filter(keep) }))
+    .filter((group) => group.saved.length + group.bases.length > 0);
+}
+
 /** Every type with its groups; a type with nothing saved and no catalog shape is left out. */
 export function buildRail<T extends RailTemplate>(
   templates: ReadonlyArray<T>,

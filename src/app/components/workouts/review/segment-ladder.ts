@@ -208,6 +208,25 @@ export function ladderSummary(ladder: ReadonlyArray<StepBlock>): LadderSummary {
   };
 }
 
+/**
+ * The whole workout as "All" lists it (owner 2026-11-21: the line under the title follows the picked chip): every step
+ * run plus the running after the workout, its km, time and their average, as the watch sums the activity.
+ */
+export function wholeSummary(blocks: ReadonlyArray<StepBlock>, extra: ExtraRun | null | undefined): Pick<LadderSummary, 'distanceKm' | 'avgPace' | 'timeSeconds'> {
+  const ran = blocks.filter((block) => block.status !== 'not_run');
+  let meters = ran.reduce((sum, block) => sum + (finite(block.actualDistanceKm) && block.actualDistanceKm > 0 ? block.actualDistanceKm * 1000 : 0), 0);
+  let seconds = ran.reduce((sum, block) => sum + (finite(block.actualTimeSeconds) && block.actualTimeSeconds > 0 ? block.actualTimeSeconds : 0), 0);
+  if (extra && extra.distanceKm > 0) {
+    meters += extra.distanceKm * 1000;
+    if (extra.paceSeconds != null && extra.paceSeconds > 0) seconds += extra.paceSeconds * extra.distanceKm;
+  }
+  return {
+    distanceKm: meters > 0 ? meters / 1000 : null,
+    timeSeconds: seconds > 0 ? Math.round(seconds) : null,
+    avgPace: meters > 0 && seconds > 0 ? paceClock(seconds / (meters / 1000)) : '',
+  };
+}
+
 /** The rest that follows a work segment (the recovery step right after it), or null when the next step is not a rest. */
 export function restAfter(blocks: ReadonlyArray<StepBlock>, block: StepBlock): StepBlock | null {
   const next = blocks[blocks.indexOf(block) + 1];

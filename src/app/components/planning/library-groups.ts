@@ -249,6 +249,32 @@ export function mainSteps(steps: ReadonlyArray<WorkoutStep>): WorkoutStep[] {
   return steps.slice(start, end);
 }
 
+export type WorkoutMeasure = 'distance' | 'time' | 'mixed';
+const EASY_DAY_TYPES: ReadonlySet<OfferedWorkoutType> = new Set(['easy', 'recovery', 'long', 'runwalk']);
+
+/**
+ * How the workout's main part is measured (the library's distance/time filter, owner 2026-11-21): every running step
+ * of the main part in km or meters, every one in minutes or seconds, or both. Strides blocks do not count unless they
+ * are all there is; a workout with no main part reads its whole run; null when no running step is measured.
+ * Which running decides: in the easy-day types (easy, recovery, long, run-walk) the easy running, so pick-ups added to
+ * a 40′ easy run keep it a timed run; in every other type the fast running, so a 1′ jog between 200 m reps keeps them
+ * a distance session.
+ */
+export function workoutMeasure(type: OfferedWorkoutType, steps: ReadonlyArray<WorkoutStep>): WorkoutMeasure | null {
+  const main = mainSteps(steps);
+  const all = [runSteps(main.filter((one) => !isStridesBlock(one))), runSteps(main), runSteps(steps)].find((list) => list.length) ?? [];
+  const easyDay = EASY_DAY_TYPES.has(type);
+  // Easy days: the continuous easy run first (a 100 m jog back inside a pick-up block is not it).
+  const continuous = easyDay ? main.filter((step) => kindOf(step) === 'run' && isEasyRun(step)) : [];
+  const deciding = continuous.length ? continuous : all.filter((step) => isEasyRun(step) === easyDay);
+  const runs = deciding.length ? deciding : all;
+  const kinds = new Set(runs.map((step) => lengthToken(step).charAt(0)).filter(Boolean));
+  if (kinds.has('d') && kinds.has('t')) return 'mixed';
+  if (kinds.has('d')) return 'distance';
+  if (kinds.has('t')) return 'time';
+  return null;
+}
+
 /** The main repeat: the one with the most running (count × runs); a Strides block only when there is nothing else. */
 function mainRepeat(main: ReadonlyArray<WorkoutStep>): WorkoutStep | null {
   const all = main.filter((step) => kindOf(step) === 'repeat');

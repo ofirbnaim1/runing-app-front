@@ -22,7 +22,7 @@ import { formatLapTenths } from '../../../utils/lapTime';
 import { GlassCard, ToneBadge } from '../../glass';
 import { cn } from '../../ui/utils';
 import { blockName, describePartial } from './ExecutionProfile';
-import { dotPosition, endBlocks, ladderBlocks, ladderItems, ladderSummary, plannedLengthLabel, restAfter, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, stridesRows, targetTip, valueTone, type ExtraRun, type LadderItem } from './segment-ladder';
+import { dotPosition, endBlocks, ladderBlocks, ladderItems, ladderSummary, plannedLengthLabel, restAfter, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, stridesRows, targetTip, valueTone, wholeSummary, type ExtraRun, type LadderItem } from './segment-ladder';
 import { CommentImage } from '../WorkoutThread';
 import { effortWord, floatName, isRestType, segmentTypeOf, typeChips, type SegmentType } from './segment-ladder-filters';
 import { t } from '../../../i18n/i18n.ts';
@@ -314,25 +314,32 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
   const shownEnds = typeFilter == null ? endRows : endRows.filter((entry) => entry.kind === 'end' && segmentTypeOf(entry.block) === typeFilter);
   const shownExtra = typeFilter == null ? extra : null;
 
-  // Title "Segments, main part" when there is more than the main part; under it one neutral line:
-  // "800 m · 8/10 segments in target · 8.0 km · avg 5:38".
-  // A picked type sums that type alone and adds its total time (owner 2026-11-14): "Run" the time run, "Rest" the
-  // time rested, "Warm-up" the warm-up.
-  const picked = typeFilter == null ? null
-    : typeFilter === 'run' ? ladder
+  // One neutral line under the title, following the picked chip (owner 2026-11-21):
+  // "All" the whole workout as listed: "8/10 segments in target · 14.20 km · avg 5:10 · total time 1:13:20";
+  // "Run" the main part (title "Segments, main part"): "800 m · 8/10 segments in target · 8.00 km · avg 5:38 · …";
+  // a rest type its rests: "6 × 90 sec · 0.60 km · avg 7:30 · total time 9:00"; a warm-up or cool-down itself.
+  // Without chips (one type only) the ladder is the whole list, so "All" sums it as before.
+  const picked = typeFilter === 'run' || typeOptions.length === 0 ? ladder
     : restView ? rests.filter((rest) => segmentTypeOf(rest) === typeFilter)
     : ends.filter((block) => segmentTypeOf(block) === typeFilter);
-  const main = ladderSummary(picked ?? ladder);
-  const ofMain = typeFilter == null || typeFilter === 'run';
-  const isMainPart = ofMain && (ends.length > 0 || blocks.some((block) => block.kind === 'recovery'));
+  const main = ladderSummary(ladder);
+  const ofMain = typeFilter === 'run' || typeOptions.length === 0;
+  const own = typeFilter == null && typeOptions.length > 0 ? wholeSummary(blocks, extra) : ladderSummary(picked);
+  const isMainPart = typeFilter === 'run' && (ends.length > 0 || blocks.some((block) => block.kind === 'recovery'));
+  const restLead = () => {
+    const lengths = new Set(picked.map(plannedLengthLabel));
+    const [length] = [...lengths];
+    if (picked.length === 1) return length || null;
+    return lengths.size === 1 && length ? `${picked.length} × ${length}` : t('{count} segments', { count: picked.length });
+  };
+  const lead = ofMain ? setsName(items) || main.name || null : restView && picked.length > 0 ? restLead() : null;
   const summary = [
-    ofMain ? setsName(items) || main.name || null : null,
-    ofMain && main.hits ? t('{hits} segments in target', { hits: main.hits }) : null,
+    lead,
+    (typeFilter == null || ofMain) && main.hits ? t('{hits} segments in target', { hits: main.hits }) : null,
     // To the hundredth, as the rows and Garmin sum it (owner 2026-11-18: 8 × 1.00 + 4 × 0.51 is 10.04, not 10.0).
-    main.distanceKm != null ? t('{value} km', { value: main.distanceKm.toFixed(2) }) : null,
-    main.avgPace ? t('avg {pace}', { pace: main.avgPace }) : null,
-    // "All" too (owner 2026-11-17): the time the main part's segments took, beside their average.
-    main.timeSeconds != null ? t('total time {time}', { time: `⁦${formatDuration(main.timeSeconds)}⁩` }) : null,
+    own.distanceKm != null ? t('{value} km', { value: own.distanceKm.toFixed(2) }) : null,
+    own.avgPace ? t('avg {pace}', { pace: own.avgPace }) : null,
+    own.timeSeconds != null ? t('total time {time}', { time: `⁦${formatDuration(own.timeSeconds)}⁩` }) : null,
   ].filter(Boolean).join(' · ');
   const showOpenAll = openKeys.length > 1 && (typeFilter == null || typeFilter === 'run');
 
