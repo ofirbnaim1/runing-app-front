@@ -51,6 +51,15 @@ async function openWeek(page: Page, phone: boolean) {
   await openPanel(page);
   const show = page.getByRole('button', { name: 'הצגת הצעות' });
   if (await show.count()) await show.first().click();
+  // Days a former run rejected and never put back come back first, so the week holds its proposed key sessions.
+  const restore = page.getByTestId('card-restore');
+  await expect(page.getByTestId('card-quality-pick').or(restore).first()).toBeAttached({ timeout: 15_000 });
+  await page.waitForLoadState('networkidle');
+  while (await restore.count()) {
+    const left = await restore.count();
+    await restore.first().click();
+    await expect(restore).toHaveCount(left - 1);
+  }
   if (phone) {
     await expect(page.getByTestId('card-quality-pick').first()).toBeAttached({ timeout: 15_000 });
     await page.keyboard.press('Escape');
@@ -166,4 +175,37 @@ test('the suggestions panel opens the same paces card for a key session', async 
   await row.scrollIntoViewIfNeeded();
   await row.click();
   await expectCardFits(page);
+});
+
+// Regression: "דחיית ההצעה" saved, yet the key session jumped to the day before, so it looked like nothing happened.
+test('rejecting a proposed key session takes it off the week', async ({ page }, info) => {
+  test.setTimeout(180_000);
+  await openWeek(page, info.project.name === 'phone');
+  const quality = () => page.locator('[data-ghost-chip*="quality"]').count();
+  const before = await quality();
+  const chip = page.locator('[data-ghost-chip*="quality"]').first();
+  await chip.scrollIntoViewIfNeeded();
+  await chip.click();
+  const card = page.getByTestId('board-proposal-card');
+  await expect(card).toBeVisible();
+  await card.getByTestId('board-proposal-card-reject').click();
+  await expect(card).toBeHidden();
+  // One proposed key session fewer, not the same one moved to another day.
+  await expect.poll(quality).toBe(before - 1);
+  // Put the week back for the next runs.
+  await page.getByRole('button', { name: 'ביטול פעולה' }).first().click();
+  await expect.poll(quality).toBe(before);
+});
+
+test('"החלפת אימון" on a proposal opens the Library pick for that athlete and day', async ({ page }, info) => {
+  test.setTimeout(180_000);
+  await openWeek(page, info.project.name === 'phone');
+  const chip = page.locator('[data-ghost-chip*="quality"]').first();
+  await chip.scrollIntoViewIfNeeded();
+  await chip.click();
+  const card = page.getByTestId('board-proposal-card');
+  await expect(card).toBeVisible();
+  await card.getByTestId('board-proposal-card-replace').click();
+  await expect(page).toHaveURL(/from=proposal/);
+  await expect(page.getByText(/^ל־/).first()).toBeVisible({ timeout: 15_000 });
 });

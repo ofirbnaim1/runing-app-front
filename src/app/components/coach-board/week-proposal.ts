@@ -994,8 +994,10 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   const coachQuality = live.filter((item) => !isAutofillOrigin(item) && (QUALITY_TYPES.has(normalizeWorkoutType(item.workoutType)) || normalizeWorkoutType(item.workoutType) === RUNWALK));
   const rejected = new Set(input.rejectedDates ?? []);
   const skip = new Set(input.locks?.skipDates ?? []);
+  // The key sessions are placed as if nothing was rejected: a rejected day drops its session, it never moves it to
+  // another day (QA 2026-11-21: "דחיית ההצעה" seemed to do nothing, the session came back one day earlier).
   const free = eligibleDates({ athlete, assignments, weekStart, today, ignore: new Set(input.removableIds ? Array.from(input.removableIds) : []) })
-    .filter((date) => !rejected.has(date) && !skip.has(date) && !(input.locks?.runs ?? []).some((run) => run.date === date));
+    .filter((date) => !skip.has(date) && !(input.locks?.runs ?? []).some((run) => run.date === date));
   const liveLong = live.some((item) => (item.workoutType ?? '').toLowerCase() === 'long');
   const hasLong = liveLong || (input.locks?.runs ?? []).some((run) => run.kind === 'long');
   // The race is the key session of its week: no long run, and none on a day too close to any race.
@@ -1004,8 +1006,12 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   const freeDays = freeDaysOf(athlete.blockedDates, weekStart);
   const shape = weekShape(freeDays);
   const raceNoLong = phase === 'race' || raceIsLong;
-  const noLong = raceNoLong || !shape.long;
-  const longDate = liveLong || noLong ? null : pickLongDate(free, athlete);
+  const placedLong = liveLong || raceNoLong || !shape.long ? null : pickLongDate(free, athlete);
+  // A rejected long run: no long run this week, not one on another day.
+  const longRejected = !hasLong && placedLong != null && rejected.has(placedLong);
+  const noLong = raceNoLong || !shape.long || longRejected;
+  // The sessions keep the places they had around the long run's day, rejected or not.
+  const longDate = placedLong;
   if (!hasLong && raceIsLong) notes.push(t("No long run this week: the race takes its place, as the season plan says"));
   else if (!hasLong && raceNoLong) notes.push(t('No long run this week: the race is the key session'));
   else if (!hasLong && !longDate && !noLong && free.some((date) => [5, 6].includes(dayIndex(date)))) notes.push(t('No long run this week: a race is too close'));
@@ -1108,6 +1114,10 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
       if (sharpener) picks.push(toPick(sharpener.date, sharpener.template, t('Race week: a short sharpener {days} days before the race', { days: sharpener.daysBefore }), false));
     }
     if (wanted > 0 && picks.length < wanted) notes.push(t('Not enough free days or Library workouts for every quality session'));
+  }
+  // The coach rejected these sessions: they leave the week.
+  for (let index = picks.length - 1; index >= 0; index--) {
+    if (rejected.has(picks[index].date)) picks.splice(index, 1);
   }
 
   // A run/walk athlete gets the run/walk session only: no easy or long runs around it.
@@ -1234,8 +1244,9 @@ function ladderProposal(input: ProposalInput, season: NonNullable<WeekAutofillAt
   const wanted = mode === 'break' ? [] : all.slice(0, Math.max(0, all.length - own.length));
   const rejected = new Set(input.rejectedDates ?? []);
   const skip = new Set(input.locks?.skipDates ?? []);
+  // Placed as if nothing was rejected, so a rejected session leaves the week instead of moving to another day.
   const free = eligibleDates({ athlete, assignments, weekStart, today, ignore: new Set(input.removableIds ? Array.from(input.removableIds) : []) })
-    .filter((date) => !rejected.has(date) && !skip.has(date));
+    .filter((date) => !skip.has(date));
   const dates = ladderDates({ weekStart, free, hardDates: new Set(own.map((item) => sameDate(item.scheduledDate))), count: wanted.length });
   const notes: string[] = [];
   if (dates.length < wanted.length) notes.push(t('Not enough free days for every session with a rest day between them'));
@@ -1246,7 +1257,7 @@ function ladderProposal(input: ProposalInput, season: NonNullable<WeekAutofillAt
     const type = season.ladderStep != null ? 'runwalk' : item.kind === 'long' ? 'long' : 'easy';
     const templateId = ladderTemplateId(input.templates, type);
     const template = input.templates.find((one) => one.templateId === templateId);
-    if (!template || !dates[index]) return;
+    if (!template || !dates[index] || rejected.has(dates[index])) return;
     const pick = toPick(dates[index], template, item.why, false, item.custom);
     picks.push({ ...pick, workoutType: type });
   });

@@ -87,7 +87,7 @@ const LIBRARY: ProposalTemplate[] = [
   template('pr-a', 'progression', 8000),
 ];
 
-const propose = (input: { athlete?: Partial<WeekAutofillAthleteContext>; assignments?: AutofillAssignment[]; mode?: 'normal' | 'light' | 'no_quality' | 'break'; locks?: AthleteLocks } = {}) =>
+const propose = (input: { athlete?: Partial<WeekAutofillAthleteContext>; assignments?: AutofillAssignment[]; mode?: 'normal' | 'light' | 'no_quality' | 'break'; locks?: AthleteLocks; rejectedDates?: string[] } = {}) =>
   computeWeekProposal({
     athlete: athlete(input.athlete),
     assignments: input.assignments ?? [],
@@ -96,7 +96,30 @@ const propose = (input: { athlete?: Partial<WeekAutofillAthleteContext>; assignm
     templates: LIBRARY,
     mode: input.mode,
     locks: input.locks,
+    rejectedDates: input.rejectedDates,
   });
+
+// QA 2026-11-21: "דחיית ההצעה" on a key session seemed to do nothing: the session came back one day earlier.
+test('a rejected key session leaves the week; the other sessions keep their days', () => {
+  const base = propose({ athlete: { targetKm: 50 } });
+  const quality = base.suggestions.filter((item) => item.kind === 'quality');
+  assert.ok(quality.length >= 1);
+  const gone = quality[0].date;
+  const after = propose({ athlete: { targetKm: 50 }, rejectedDates: [gone] });
+  const left = after.suggestions.filter((item) => item.kind === 'quality');
+  assert.equal(left.length, quality.length - 1);
+  assert.deepEqual(left.map((item) => `${item.date}:${item.templateId}`), quality.slice(1).map((item) => `${item.date}:${item.templateId}`));
+  assert.equal(after.suggestions.some((item) => item.date === gone), false);
+});
+
+test('a rejected long run leaves the week instead of moving to another day', () => {
+  const base = propose({ athlete: { targetKm: 50 } });
+  const long = base.suggestions.find((item) => item.kind === 'long');
+  assert.ok(long);
+  const after = propose({ athlete: { targetKm: 50 }, rejectedDates: [long.date] });
+  assert.equal(after.suggestions.some((item) => item.kind === 'long'), false);
+  assert.equal(after.suggestions.some((item) => item.date === long.date), false);
+});
 
 const race = (weeksOut: number, distanceKm = 21.1) => ({ date: day(weeksOut * 7 + 6), title: 'מרוץ', distanceKm, priority: 'A', weeksOut });
 

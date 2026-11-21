@@ -1098,6 +1098,14 @@ export function CoachBoard({
       onUsed={prefs.markUsed}
       weekPlan={weekPlanOf}
       notify={notifyFlow}
+      onAssigned={(placed) => {
+        // "Replace workout" on a suggestion: the assigned workout takes that day, so the suggestion leaves it quietly
+        // (rejected on the server) instead of hopping to another day of the week.
+        if (assignPreset?.from !== 'proposal' || !assignPreset.athleteId || !assignPreset.date) return;
+        const { athleteId, date } = assignPreset;
+        if (date < weekStart || date >= addDays(weekStart, 7)) return;
+        if (placed.some((item) => item.athleteId === athleteId && item.date === date)) void autofill.rejectDay(athleteId, date, true);
+      }}
       onClose={() => {
         const card = assignPreset?.from === 'card' ? assignPreset.replace || assignPreset.duplicate : '';
         // Opened from a page that said where it was (an athlete's peek, the athlete page): one step back, to exactly
@@ -1647,6 +1655,13 @@ export function CoachBoard({
           if (!editing) return;
           setEditing(null);
           void autofill.rejectDay(editing.athleteId, editing.date);
+        }}
+        onReplace={() => {
+          if (!editing) return;
+          const { athleteId, date } = editing;
+          setEditing(null);
+          // The Library pick for this athlete and day; the suggestion gives way only once a workout is really assigned.
+          navigate(buildAssignFlowPath({ week: weekStart, athleteId, date, from: 'proposal' }));
         }}
       />
 

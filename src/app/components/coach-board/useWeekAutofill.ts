@@ -339,7 +339,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
    * Saves the rejections of several athletes in one call (optimistic, rolled back on an error). The toast
    * offers Undo, which saves what was there before.
    */
-  const saveRejections = useCallback(async (changes: ReadonlyArray<{ athleteId: string } & WeekRejection>, message: string, undoable = true): Promise<boolean> => {
+  const saveRejections = useCallback(async (changes: ReadonlyArray<{ athleteId: string } & WeekRejection>, message: string | null, undoable = true): Promise<boolean> => {
     if (changes.length === 0) return false;
     const before = changes.map((change) => ({ athleteId: change.athleteId, ...rejectionOf(contextByAthlete.get(change.athleteId)) }));
     const patch = (items: ReadonlyArray<{ athleteId: string } & WeekRejection>) => items.forEach((item) => (
@@ -358,6 +358,8 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
       showToast({ message: t('Could not save: {message}', { message: toApiError(err).message }), tone: 'error' });
       return false;
     }
+    // A quiet save (the day's suggestion gave way to a workout the coach assigned): nothing to announce or undo.
+    if (message == null) return true;
     showToast({
       message,
       tone: 'success',
@@ -403,13 +405,13 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
   }, [contextByAthlete, dropLocks, rows, saveRejections]);
 
   /** ✕ on one run: rejects that day only; the other runs stay as they are. */
-  const rejectDay = useCallback((athleteId: string, date: string) => {
+  const rejectDay = useCallback((athleteId: string, date: string, quiet = false) => {
     dropLocks([athleteId], date);
     const current = rejectionOf(contextByAthlete.get(athleteId));
     if (current.dates.includes(date)) return Promise.resolve(false);
     return saveRejections(
       [{ athleteId, all: current.all, dates: [...current.dates, date].sort() }],
-      t('Rejected the run of {day}.', { day: formatDayLabel(date) }),
+      quiet ? null : t('Rejected the run of {day}.', { day: formatDayLabel(date) }),
     );
   }, [contextByAthlete, dropLocks, saveRejections]);
 
