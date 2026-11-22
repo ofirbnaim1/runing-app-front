@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
@@ -82,6 +82,13 @@ test('Hebrew labels inside a chart keep their own direction, and pace axes have 
   for (const name of ['PaceTrendCard', 'CompareCard']) {
     assert.match(card(name), /const axis = paceAxis\(paces\);/, `${name} uses paceAxis`);
     assert.match(card(name), /domain=\{axis\}/, `${name} passes the round axis`);
+  }
+});
+
+test('no Hebrew text uses the non-word "נרץ" / "נרצו" / "נרצה" anywhere in the app', () => {
+  const dir = resolve(process.cwd(), 'src/app/i18n/he');
+  for (const file of readdirSync(dir).filter((name) => name.endsWith('.ts'))) {
+    assert.doesNotMatch(read(`src/app/i18n/he/${file}`), /נרץ|נרצו|נרצה|נרצים/, file);
   }
 });
 
