@@ -24,7 +24,7 @@ export const onboardingHe: Dictionary = {
 
   // No result
   'Do you know your threshold pace?': 'האם ידוע לך קצב הסף שלך?',
-  'The pace you can hold for about an hour of hard running.': 'הקצב שאפשר להחזיק בריצה מאומצת של כשעה.',
+  'The pace you can hold for about an hour of hard running.': 'קצב בעצימות גבוהה, שאפשר להחזיק לאורך כשעה.',
   'No, I will enter my easy pace': 'לא, אזין קצב קל',
   'Threshold pace (per km)': 'קצב סף (לק"מ)',
   'Easy pace (per km)': 'קצב קל (לק"מ)',
@@ -35,13 +35,12 @@ export const onboardingHe: Dictionary = {
   'Choose one of the options.': 'יש לבחור אחת מהאפשרויות.',
 
   // Notifications
-  'You will get a notification when your coach sends a new workout or a message.':
-    'תגיע אליך התראה כשהמאמן שולח אימון חדש או הודעה.',
-  'Turning on...': 'מפעיל...',
-  'You can change the notification settings at any time in your personal settings, in You.':
-    'אפשר לשנות את הגדרות ההתראות בכל עת בהגדרות האישיות, במסך אני.',
-  'On iPhone, notifications work only from the app on the home screen: in Safari tap Share, then "Add to Home Screen", and open the app from there.':
-    'באייפון, התראות עובדות רק מהאפליקציה שבמסך הבית: בספארי לוחצים על שיתוף, אחר כך על "הוספה למסך הבית", ופותחים את האפליקציה משם.',
+  'Turning on...': 'מפעילים...',
+  'So you never miss what your coach sends.': 'כדי שלא יתפספס שום דבר שהמאמן שולח.',
+  'A new week or a new workout': 'שבוע חדש או אימון חדש',
+  'A message from your coach': 'הודעה מהמאמן',
+  'You can change it any time, in You': 'אפשר לשנות בכל עת, במסך אני',
+  'Type the digits, the colon comes by itself.': 'מקלידים ספרות, הנקודתיים נוספות לבד.',
   'This browser does not support notifications. You can turn them on later from your phone, in You.':
     'הדפדפן הזה לא תומך בהתראות. אפשר להפעיל אותן בהמשך מהטלפון, במסך אני.',
 

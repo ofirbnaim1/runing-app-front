@@ -13,6 +13,7 @@ import {
   setNoSport,
   toggleRestDay,
   toggleSport,
+  typePaceText,
   type IntakeScreenContext,
 } from './intake.ts';
 
@@ -113,4 +114,14 @@ test('numbers accept a comma and stay in range; saved results come back as rows'
   assert.deepEqual(resultDrafts([{ distance: 'half', timeSeconds: 5432, date: '2026-01-01' }]), [
     { distance: 'half', time: '1:30:32', timeSeconds: 5432, date: '2026-01-01' },
   ]);
+});
+
+test('a pace typed on the phone keypad gets its colon by itself (2026-11-22 QA: no colon on the numeric keypad)', () => {
+  assert.equal(typePaceText('4'), '4');
+  assert.equal(typePaceText('41'), '41');
+  assert.equal(typePaceText('415'), '4:15');
+  assert.equal(typePaceText('1015'), '10:15');
+  assert.equal(typePaceText('4:15'), '4:15', 'a typed colon (computer) stays one colon');
+  assert.equal(typePaceText('4:1'), '41', 'deleting the last digit drops the colon');
+  assert.equal(typePaceText('12345'), '12:34', 'four digits at most');
 });

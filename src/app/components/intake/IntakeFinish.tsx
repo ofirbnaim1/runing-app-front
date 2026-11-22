@@ -1,52 +1,69 @@
-import { Check, Loader2 } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Activity, Bell, CalendarCheck, Check, ClipboardList, Loader2, Watch } from 'lucide-react';
 import { GlassCard } from '../glass';
 import { ClubBrand } from '../brand/ClubBrand';
 import { t } from '../../i18n/i18n.ts';
-import { formatShortDay, formatWeekdayName } from '../../utils/athleteWeek';
 
 export type IntakeFinishProps = {
   coachName: string;
-  firstWeekBy: string;
   weekSent: boolean;
-  /** First run: the Garmin and watch lines belong to the whole path, not only to the questionnaire. */
+  /** First run: the watch and runs lines belong to the whole path, not only to the questionnaire. */
   firstRun: boolean;
   onHome: () => void;
   busy?: boolean;
 };
 
-/** "What happens now": the last screen after the questionnaire, the same in the first run and from the Home card. */
-export function IntakeFinish({ coachName, firstWeekBy, weekSent, firstRun, onHome, busy = false }: IntakeFinishProps) {
+type Step = { done: boolean; icon: ReactNode; title: string; text: string; testId: string };
+
+/**
+ * "What happens now": the last screen after the questionnaire, the same in the first run and from the Home card.
+ * No date for the first week (the coach decides when) and no claim about past runs (the new Garmin app brings
+ * no history): only what is true for everyone.
+ */
+export function IntakeFinish({ coachName, weekSent, firstRun, onHome, busy = false }: IntakeFinishProps) {
   const coach = coachName.trim();
-  const when = firstWeekBy ? `${formatWeekdayName(firstWeekBy)}, ${formatShortDay(firstWeekBy)}` : '';
-  const steps: { done: boolean; text: string; testId: string }[] = [
-    { done: true, text: coach ? t('The questionnaire was sent to {coach}', { coach }) : t('The questionnaire was sent to your coach'), testId: 'intake-finish-sent' },
-    ...(firstRun ? [{ done: true, text: t('Your runs from Garmin are already syncing'), testId: 'intake-finish-garmin' }] : []),
+  const steps: Step[] = [
     {
-      done: weekSent,
-      text: weekSent ? t('Your first week is waiting for you') : when ? t('Your first week arrives by {when}, with a notification', { when }) : t('Your first week arrives soon, with a notification'),
-      testId: 'intake-finish-week',
+      done: true,
+      icon: <Check />,
+      title: t('The questionnaire was sent'),
+      text: coach ? t('The answers are with {coach}', { coach }) : t('The answers are with your coach'),
+      testId: 'intake-finish-sent',
     },
-    ...(firstRun ? [{ done: false, text: t('The workouts also appear on your watch'), testId: 'intake-finish-watch' }] : []),
+    weekSent
+      ? { done: true, icon: <CalendarCheck />, title: t('Your first week is ready'), text: t('It is waiting for you on the Home page'), testId: 'intake-finish-week' }
+      : { done: false, icon: <ClipboardList />, title: t('Your coach builds your first week'), text: t('From your answers and your goal'), testId: 'intake-finish-week' },
+    ...(weekSent ? [] : [{ done: false, icon: <Bell />, title: t('A notification when it is ready'), text: t('The workouts show on the Home page'), testId: 'intake-finish-notify' }]),
+    ...(firstRun
+      ? [
+          { done: false, icon: <Watch />, title: t('The workouts go to your watch'), text: t('Every workout reaches your Garmin by itself'), testId: 'intake-finish-watch' },
+          { done: false, icon: <Activity />, title: t('Your runs come back here'), text: t('After every run, its data shows in the app'), testId: 'intake-finish-runs' },
+        ]
+      : []),
   ];
 
   return (
-    <GlassCard as="section" padding="lg" className="flex w-full max-w-[720px] min-w-0 flex-col gap-5" aria-labelledby="intake-finish-title" data-testid="intake-finish">
-      {firstRun ? <ClubBrand hero /> : null}
-      <div className="flex min-w-0 flex-col gap-1">
-        <h2 id="intake-finish-title" className="g-h2 m-0">{t('What happens now')}</h2>
-        <p className="t-body m-0 text-g-text-2">{t('It is all with your coach now. This is how it goes on:')}</p>
+    <GlassCard as="section" padding="lg" className="g-intake-finish flex w-full max-w-[720px] min-w-0 flex-col gap-6" aria-labelledby="intake-finish-title" data-testid="intake-finish">
+      <ClubBrand hero />
+      <div className="flex min-w-0 flex-col items-center gap-3 text-center">
+        <span className="g-intake-finish-badge" aria-hidden="true"><Check /></span>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <h2 id="intake-finish-title" className="g-h2 m-0">{t('Thank you, that is all')}</h2>
+          <p className="t-body m-0 text-g-text-2">{t('From here your coach takes it on. This is what comes next:')}</p>
+        </div>
       </div>
-      <ol className="m-0 flex list-none flex-col gap-3 p-0">
-        {steps.map((step, index) => (
-          <li key={step.testId} className="flex min-w-0 items-center gap-3" data-testid={step.testId}>
-            <span className="g-intake-step" data-done={step.done ? 'true' : undefined} aria-hidden="true">
-              {step.done ? <Check /> : <span className="g-num">{index + 1}</span>}
+      <ol className="g-intake-timeline m-0 list-none p-0">
+        {steps.map((step) => (
+          <li key={step.testId} className="g-intake-timeline-row" data-done={step.done ? 'true' : undefined} data-testid={step.testId}>
+            <span className="g-intake-step" data-done={step.done ? 'true' : undefined} aria-hidden="true">{step.icon}</span>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="t-body font-semibold text-g-text">{step.title}</span>
+              <span className="t-small g-muted">{step.text}</span>
             </span>
-            <span className="t-body min-w-0 text-g-text">{step.text}</span>
           </li>
         ))}
       </ol>
-      <button type="button" className="g-btn g-btn-accent min-h-12 self-stretch sm:self-start" disabled={busy} onClick={onHome} data-testid="intake-finish-home">
+      <button type="button" className="g-btn g-btn-accent min-h-12 self-stretch" disabled={busy} onClick={onHome} data-testid="intake-finish-home">
         {busy ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
         {t('To the Home page')}
       </button>

@@ -43,7 +43,7 @@ test.describe('athlete', () => {
     });
     await page.goto('/intake');
     await expect(page.getByTestId('intake-intro')).toBeVisible();
-    await expect(page.getByTestId('intake-intro')).toContainText('נכיר קצת');
+    await expect(page.getByTestId('intake-intro')).toContainText('נעים להכיר');
     await shot(page, '0-intro', project);
     await next(page);
 
@@ -64,7 +64,7 @@ test.describe('athlete', () => {
     // 2. Time for training
     await expect(page.getByTestId('intake-screen-2')).toBeVisible();
     await radio(page, 'כמה שעות בשבוע אפשר להקדיש לספורט?', '5–7');
-    await chip(page, 'יום מנוחה מועדף · אפשר כמה', 'ו׳');
+    await chip(page, 'יום מנוחה מועדף · אפשר לבחור כמה', 'ו׳');
     await radio(page, 'האם יש לך גישה לחדר כושר?', 'לא');
     await shot(page, '2-time', project);
     await next(page);
@@ -105,7 +105,9 @@ test.describe('athlete', () => {
     await shot(page, '6-goal', project);
     await next(page);
 
-    await expect(page.getByText('מה קורה עכשיו')).toBeVisible();
+    await expect(page.getByTestId('intake-finish')).toContainText('תודה, סיימנו!');
+    // No date for the first week and no claim about past Garmin runs (2026-11-22 QA).
+    await expect(page.getByTestId('intake-finish')).not.toContainText('מסתנכרנות');
     await shot(page, '7-finish', project);
   });
 });

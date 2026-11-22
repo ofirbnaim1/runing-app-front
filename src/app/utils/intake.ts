@@ -242,6 +242,15 @@ function secondsToClock(total: number): string {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
 }
 
+/**
+ * A pace typed on a phone: the numeric keypad has no colon, so the digits are enough ("415" → "4:15"). Whatever is
+ * typed, only the digits count, up to four, and the last two are the seconds.
+ */
+export function typePaceText(text: string): string {
+  const digits = text.replace(/\D/g, '').slice(0, 4);
+  return digits.length < 3 ? digits : `${digits.slice(0, -2)}:${digits.slice(-2)}`;
+}
+
 /** A number the athlete typed ("72", "72.5", "72,5"), or null. */
 export function parseIntakeNumber(text: string, { min, max, integer = false }: { min: number; max: number; integer?: boolean }): number | null {
   const value = Number(text.trim().replace(',', '.'));

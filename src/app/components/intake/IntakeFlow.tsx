@@ -37,6 +37,7 @@ import {
   setNoSport,
   toggleRestDay,
   toggleSport,
+  typePaceText,
   type IntakeScreenContext,
   type PaceAnswer,
   type ResultDraft,
@@ -250,7 +251,8 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
             <span className="g-intake-icon" aria-hidden="true"><ClipboardList /></span>
             <h2 id="intake-intro-title" className="g-h2 m-0">{t('Let’s get to know you')}</h2>
           </div>
-          <p className="t-body m-0 text-g-text-2">{t('The plan is built around your life. A few short questions help your coach see where to start.')}</p>
+          <p className="t-body m-0 text-g-text-2">{t('So the plan fits you exactly, your coach would like to know you a little: your routine, your sport background and what you want to reach.')}</p>
+          <p className="t-body m-0 text-g-text-2">{t('There are no right or wrong answers. Answer as it really is.')}</p>
           {loaded.welcomeText.trim() ? (
             <figure className="g-intake-welcome m-0" data-testid="intake-welcome">
               <Quote className="h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
@@ -492,14 +494,17 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
                         inputMode="numeric"
                         placeholder={pace.choice === 'easy' ? '6:15' : '4:45'}
                         value={pace.text}
-                        onChange={(event) => setPace((current) => ({ ...current, text: event.target.value }))}
+                        onChange={(event) => setPace((current) => ({ ...current, text: typePaceText(event.target.value) }))}
                         aria-invalid={Boolean(paceValue?.error) || undefined}
                       />
                       {paceValue?.error ? (
                         <span className="t-small text-[var(--g-negative)]">{paceValue.error}</span>
-                      ) : pace.choice === 'easy' ? (
-                        <span className="t-small g-muted">{t('A pace you can hold a conversation at while running.')}</span>
-                      ) : null}
+                      ) : (
+                        <span className="t-small g-muted">
+                          {pace.choice === 'easy' ? t('A pace you can hold a conversation at while running.') : t('The pace you can hold for about an hour of hard running.')}
+                          {' '}{t('Type the digits, the colon comes by itself.')}
+                        </span>
+                      )}
                     </label>
                   ) : null}
                 </div>

@@ -4059,6 +4059,27 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
   .g-intake-step[data-done='true'] { border-color: rgba(95, 212, 154, 0.45); background: rgba(95, 212, 154, 0.14); color: var(--g-good); }
   .g-intake-step svg { width: 15px; height: 15px; }
 
+  /* Finish card: a calm success badge, then a timeline whose rows hang on one thin line. */
+  .g-intake-finish { background-image: radial-gradient(120% 60% at 50% 0%, rgba(227, 160, 255, 0.1), transparent 70%); }
+  .g-intake-finish-badge {
+    display: grid; width: 64px; height: 64px; place-items: center; border-radius: 50%;
+    border: 1px solid rgba(95, 212, 154, 0.45); background: rgba(95, 212, 154, 0.12); color: var(--g-good);
+    box-shadow: 0 0 0 8px rgba(95, 212, 154, 0.06), 0 10px 30px rgba(95, 212, 154, 0.16);
+  }
+  .g-intake-finish-badge svg { width: 30px; height: 30px; }
+  .g-intake-timeline { display: flex; min-width: 0; flex-direction: column; gap: 6px; padding: 14px 16px; border: 1px solid var(--g-hair); border-radius: 18px; background: rgba(255, 255, 255, 0.04); }
+  .g-intake-timeline-row { position: relative; display: flex; min-width: 0; align-items: flex-start; gap: 14px; padding: 6px 0; }
+  .g-intake-timeline-row + .g-intake-timeline-row::before {
+    content: ''; position: absolute; inset-inline-start: 17px; top: -10px; height: 16px; width: 2px; border-radius: 2px; background: var(--g-hair);
+  }
+  .g-intake-timeline .g-intake-step { width: 36px; height: 36px; color: var(--g-accent); border-color: rgba(227, 160, 255, 0.28); background: rgba(227, 160, 255, 0.08); }
+  .g-intake-timeline .g-intake-step[data-done='true'] { border-color: rgba(95, 212, 154, 0.45); background: rgba(95, 212, 154, 0.14); color: var(--g-good); }
+  .g-intake-timeline .g-intake-step svg { width: 17px; height: 17px; }
+
+  /* Onboarding notifications: the same row as the finish timeline, one size of icon and of text. */
+  .g-push-rows { display: flex; min-width: 0; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .g-push-rows > li { display: flex; min-width: 0; align-items: center; gap: 14px; }
+
   /* Opaque, no blur: a sticky bar with backdrop-filter shakes on iOS while the page scrolls. */
   .g-intake-footer {
     position: sticky;

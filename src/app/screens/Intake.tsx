@@ -27,7 +27,7 @@ export function Intake() {
       <ClubBrand className="max-w-[720px]" />
       <PageHeader title={t('Intake questionnaire')} />
       {sent ? (
-        <IntakeFinish firstRun={false} coachName={sent.coachName} firstWeekBy={sent.firstWeekBy} weekSent={sent.weekSent} onHome={() => void home()} busy={leaving} />
+        <IntakeFinish firstRun={false} coachName={sent.coachName} weekSent={sent.weekSent} onHome={() => void home()} busy={leaving} />
       ) : (
         <IntakeFlow mode="standalone" onExit={() => navigate(-1)} onSubmitted={(response) => setSent(response)} />
       )}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertCircle, Bell, Check, Loader2, Settings, Smartphone, Watch } from 'lucide-react';
+import { AlertCircle, Bell, CalendarDays, Check, Loader2, MessageCircle, Settings, Watch } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { completeOnboarding, requestGarminAuthorizationUrl } from '../api/runcompare';
 import { fetchPushConfig } from '../api/notifications';
@@ -203,25 +203,28 @@ export function Onboarding() {
               <GarminStateIcon tone="accent" size={48}><Bell /></GarminStateIcon>
               <div className="flex min-w-0 flex-col gap-1">
                 <h2 id="onboarding-push-title" className="g-h2 m-0">{t('Notifications from your coach')}</h2>
-                <p className="t-small g-muted m-0">{t('You will get a notification when your coach sends a new workout or a message.')}</p>
+                <p className="t-body m-0 text-g-text-2">{t('So you never miss what your coach sends.')}</p>
               </div>
             </div>
-            <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-              <li className="flex items-start gap-2.5 t-small g-muted" data-testid="onboarding-push-ios">
-                <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
-                {t('On iPhone, notifications work only from the app on the home screen: in Safari tap Share, then "Add to Home Screen", and open the app from there.')}
-              </li>
-              {pushPossible || pushEnv.isIos ? null : (
-                <li className="flex items-start gap-2.5 t-small g-muted">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
-                  {t('This browser does not support notifications. You can turn them on later from your phone, in You.')}
+            {/* The iPhone install steps are in the invite already: here only what a notification brings. */}
+            <ul className="g-push-rows g-milky g-intake-q">
+              {([
+                [CalendarDays, 'A new week or a new workout'],
+                [MessageCircle, 'A message from your coach'],
+                [Settings, 'You can change it any time, in You'],
+              ] as const).map(([Icon, text]) => (
+                <li key={text} data-testid={Icon === Settings ? 'onboarding-push-settings' : undefined}>
+                  <span className="g-intake-step" aria-hidden="true"><Icon /></span>
+                  <span className="t-body min-w-0 text-g-text">{t(text)}</span>
                 </li>
-              )}
-              <li className="flex items-start gap-2.5 t-small g-muted" data-testid="onboarding-push-settings">
-                <Settings className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
-                {t('You can change the notification settings at any time in your personal settings, in You.')}
-              </li>
+              ))}
             </ul>
+            {pushPossible || pushEnv.isIos ? null : (
+              <p className="t-small g-muted m-0 flex items-start gap-2.5">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
+                {t('This browser does not support notifications. You can turn them on later from your phone, in You.')}
+              </p>
+            )}
           </GlassCard>
 
           <ErrorLine message={submitError} />
@@ -247,7 +250,6 @@ export function Onboarding() {
           <IntakeFinish
             firstRun
             coachName={intake?.coachName ?? ''}
-            firstWeekBy={intake?.firstWeekBy ?? ''}
             weekSent={intake?.weekSent ?? false}
             onHome={() => void enterApp()}
           />

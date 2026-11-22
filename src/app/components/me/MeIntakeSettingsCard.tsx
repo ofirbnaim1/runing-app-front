@@ -2,14 +2,12 @@ import { useEffect, useState } from 'react';
 import { ChevronDown, ClipboardList, Loader2 } from 'lucide-react';
 import { fetchIntakeSettings, saveIntakeSettings, type CoachIntakeSettingsDto } from '../../api/coach';
 import { toApiError } from '../../api/client';
-import { ChoiceChips, GlassCard, GroupedInputRow } from '../glass';
+import { GlassCard, GroupedInputRow } from '../glass';
 import { t } from '../../i18n/i18n.ts';
 
-const FIRST_WEEK_DAYS = ['2', '3', '5', '7'] as const;
-
 /**
- * Coach "אני": what the new athlete sees in the intake — the welcome line on the intro, the coach's name, and by when
- * the first week arrives (finish screen). Folded to one row until opened.
+ * Coach "אני": what the new athlete sees in the intake — the welcome line on the intro and the coach's name.
+ * Folded to one row until opened.
  */
 export function MeIntakeSettingsCard({ rowClass }: { rowClass: string }) {
   const [open, setOpen] = useState(false);
@@ -84,17 +82,6 @@ export function MeIntakeSettingsCard({ rowClass }: { rowClass: string }) {
                   maxLength={40}
                 />
               </div>
-              <section className="g-glist-sec min-w-0">
-                <h3 className="g-glist-title">{t('The first week arrives within (days)')}</h3>
-                <div className="g-milky g-intake-q">
-                  <ChoiceChips
-                    ariaLabel={t('The first week arrives within (days)')}
-                    value={String(settings.firstWeekDays)}
-                    onChange={(value) => setSettings({ ...settings, firstWeekDays: Number(value) })}
-                    options={FIRST_WEEK_DAYS.map((value) => ({ value, label: value }))}
-                  />
-                </div>
-              </section>
               <div className="flex items-center justify-end gap-3">
                 {message ? <span role="status" className={`g-small ${message.tone === 'ok' ? 'text-actual' : 'text-missed'}`}>{message.text}</span> : null}
                 <button type="button" className="g-btn g-btn-accent g-btn-sm" disabled={!dirty || busy} onClick={() => void save()} data-testid="me-intake-save">
