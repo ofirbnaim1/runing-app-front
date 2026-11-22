@@ -373,11 +373,12 @@ export function personalRecordApprovalLabel(status: string | null | undefined): 
 
 /** Approval status of the four saved personal records, keyed like the profile form fields. */
 export function personalRecordStatuses(
-  records: { fiveKm?: { approvalStatus?: string | null }; tenKm?: { approvalStatus?: string | null }; halfMarathon?: { approvalStatus?: string | null }; marathon?: { approvalStatus?: string | null } } | null | undefined,
-): Record<'pb5k' | 'pb10k' | 'pbHalf' | 'pbMarathon', string> {
+  records: { fiveKm?: { approvalStatus?: string | null }; tenKm?: { approvalStatus?: string | null }; fifteenKm?: { approvalStatus?: string | null }; halfMarathon?: { approvalStatus?: string | null }; marathon?: { approvalStatus?: string | null } } | null | undefined,
+): Record<'pb5k' | 'pb10k' | 'pb15k' | 'pbHalf' | 'pbMarathon', string> {
   return {
     pb5k: records?.fiveKm?.approvalStatus || '',
     pb10k: records?.tenKm?.approvalStatus || '',
+    pb15k: records?.fifteenKm?.approvalStatus || '',
     pbHalf: records?.halfMarathon?.approvalStatus || '',
     pbMarathon: records?.marathon?.approvalStatus || '',
   };

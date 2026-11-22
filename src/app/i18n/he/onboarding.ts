@@ -8,6 +8,7 @@ export const onboardingHe: Dictionary = {
   'Notifications': 'התראות',
   '5 km': '5 ק"מ',
   '10 km': '10 ק"מ',
+  '15 km': '15 ק"מ',
   'Getting started': 'מתחילים',
   'A few short steps and you are in.': 'עוד כמה צעדים קצרים ונכנסים לאפליקציה.',
 

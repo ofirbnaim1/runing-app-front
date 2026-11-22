@@ -21,6 +21,7 @@ export function isOnboardingRequired(auth: Pick<AuthMeDto, 'onboarding'> | null 
 export const ONBOARDING_DISTANCES: readonly { value: OnboardingDistance; label: string }[] = [
   { value: '5k', label: tk('5 km') },
   { value: '10k', label: tk('10 km') },
+  { value: '15k', label: tk('15 km') },
   { value: 'half', label: tk('Half marathon') },
   { value: 'marathon', label: tk('Marathon') },
 ];

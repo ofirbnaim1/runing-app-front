@@ -3,6 +3,7 @@
 // "main segment", and a progression run shows "progression" instead of "consistency".
 // v4 (2026-10-19): the reps count lives only in the sentence; its fact gives way to average HR and pace, and the
 // progression pillar is gone (the sentence already says it).
+// v5 (2026-11-22): the consistency pillar is gone too. The score is pace accuracy and completion by segment only.
 import { useId, useState, type ReactNode } from 'react';
 import { Info } from 'lucide-react';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary';
@@ -76,7 +77,7 @@ export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm,
           </div>
           {scoreInfoOpen ? (
             <p id={scoreInfoId} className="t-caption m-0 leading-relaxed text-g-muted" data-testid="score-info-text">
-              {t('A score from 0 to 100 for how well the run matched the plan: pace accuracy 50%, completion 30%, consistency 20%.')}
+              {t('A score from 0 to 100 for how well the run matched the plan, by segment: pace accuracy 62.5% and completion 37.5%.')}
             </p>
           ) : null}
           {sentence ? <p className="m-0 text-base leading-relaxed text-g-text-2" data-testid="review-sentence">{sentence}</p> : null}
@@ -98,14 +99,6 @@ export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm,
       <div className="flex flex-col gap-2.5" data-testid="review-pillars">
         <Pillar label={t('Pace accuracy')} value={pillars.pace} info={t('How close you ran to the target pace in each segment. Inside the range is full marks; the further off, the lower.')} />
         <Pillar label={t('Completion')} value={pillars.completion} info={t('How much of the planned segments you ran, by their time or distance.')} />
-        {progression ? null : (
-          <Pillar
-            label={t('Consistency')}
-            value={pillars.consistency}
-            display={pillars.consistencySeconds != null ? `±${pillars.consistencySeconds}s` : undefined}
-            info={t('How even your reps were. ±5s means the fastest and slowest reps were 10 seconds per km apart. Smaller is better.')}
-          />
-        )}
       </div>
     </GlassCard>
   );

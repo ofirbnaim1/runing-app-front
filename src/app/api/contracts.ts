@@ -105,7 +105,7 @@ export interface OnboardingGateDto {
   required: boolean;
 }
 
-export type OnboardingDistance = '5k' | '10k' | 'half' | 'marathon';
+export type OnboardingDistance = '5k' | '10k' | '15k' | 'half' | 'marathon';
 export type OnboardingNoResultChoice = 'threshold' | 'easy';
 export type OnboardingPaceSource = 'recent_result' | 'old_result' | OnboardingNoResultChoice;
 
@@ -336,6 +336,7 @@ export interface PersonalRecordEntryDto {
 export interface PersonalRecordSetDto {
   fiveKm: PersonalRecordEntryDto;
   tenKm: PersonalRecordEntryDto;
+  fifteenKm: PersonalRecordEntryDto;
   halfMarathon: PersonalRecordEntryDto;
   marathon: PersonalRecordEntryDto;
 }
@@ -375,6 +376,7 @@ export interface MyProfileDto {
   personalBests: {
     fiveKm: number | null;
     tenKm: number | null;
+    fifteenKm: number | null;
     halfMarathon: number | null;
     marathon: number | null;
   };
@@ -411,6 +413,7 @@ export interface UpdateMyProfileRequestDto {
   personalBests: {
     fiveKm: number | null;
     tenKm: number | null;
+    fifteenKm: number | null;
     halfMarathon: number | null;
     marathon: number | null;
   };
@@ -1124,12 +1127,9 @@ export interface WorkoutComplianceDto extends ComplianceSummaryDto {
   accuracyActualDistanceKm?: number | null;
   mappingReliable?: boolean | null;
   rulesVersion?: number | null;
-  /** Rules v4 score parts (0-100); ScorePercent = 0.5 pace + 0.3 completion + 0.2 consistency. Null when a part does not apply. */
+  /** Score parts (0-100); ScorePercent = 0.625 pace + 0.375 completion (rules v13). Null when a part does not apply. */
   paceScore?: number | null;
   completionScore?: number | null;
-  consistencyScore?: number | null;
-  /** Rules v4: half the spread of the rep paces in s/km (shown as ±6″); null with fewer than two reps. */
-  consistencySeconds?: number | null;
   steps?: WorkoutComplianceStepDto[] | null;
 }
 
@@ -1170,7 +1170,7 @@ export interface VdotSummaryDto {
   isProvisional?: boolean;
   sourceDate?: string | null;
   /** The personal record the VDOT comes from: its distance and time. */
-  sourceDistance?: '5k' | '10k' | 'half' | 'marathon' | null;
+  sourceDistance?: '5k' | '10k' | '15k' | 'half' | 'marathon' | null;
   sourceTimeSeconds?: number | null;
   updatedAt?: string | null;
 }

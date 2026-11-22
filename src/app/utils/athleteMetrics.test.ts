@@ -189,8 +189,8 @@ test('personal record approval status: pending and rejected get a label, confirm
   assert.equal(personalRecordApprovalLabel('rejected'), 'Not approved by the coach');
   assert.equal(personalRecordApprovalLabel(''), null);
   assert.equal(personalRecordApprovalLabel(undefined), null);
-  assert.deepEqual(personalRecordStatuses({ fiveKm: { approvalStatus: 'pending' }, tenKm: {} }), { pb5k: 'pending', pb10k: '', pbHalf: '', pbMarathon: '' });
-  assert.deepEqual(personalRecordStatuses(null), { pb5k: '', pb10k: '', pbHalf: '', pbMarathon: '' });
+  assert.deepEqual(personalRecordStatuses({ fiveKm: { approvalStatus: 'pending' }, tenKm: {} }), { pb5k: 'pending', pb10k: '', pb15k: '', pbHalf: '', pbMarathon: '' });
+  assert.deepEqual(personalRecordStatuses(null), { pb5k: '', pb10k: '', pb15k: '', pbHalf: '', pbMarathon: '' });
 });
 
 test('a race that beats the record gets the personal-record tag with its distance; other proposals do not', () => {
