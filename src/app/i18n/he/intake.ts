@@ -129,7 +129,7 @@ export const intakeHe: Dictionary = {
   'A notification when it is ready': 'התראה כשהשבוע מוכן',
   'The workouts show on the Home page': 'האימונים יופיעו בדף הבית',
   'The workouts go to your watch': 'האימונים נשלחים לשעון',
-  'Every workout reaches your Garmin by itself': 'כל אימון מגיע לשעון Garmin שלך לבד',
+  'Every workout reaches your Garmin by itself': 'כל האימונים נשלחים לשעון שלך',
   'Your runs come back here': 'הריצות חוזרות לכאן',
   'After every run, its data shows in the app': 'אחרי כל ריצה, הנתונים שלה מופיעים באפליקציה',
   'To the Home page': 'לדף הבית',
