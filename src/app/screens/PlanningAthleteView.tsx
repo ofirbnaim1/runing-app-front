@@ -61,6 +61,7 @@ import {
 import { AthleteActionsMenu } from '../components/coach/athlete-view/AthleteActionsMenu';
 import { AthletePerformancePanel } from '../components/coach/athlete-view/AthletePerformancePanel';
 import { AthleteProfilePanel } from '../components/coach/athlete-view/AthleteProfilePanel';
+import { AthleteIntakePanel } from '../components/coach/athlete-view/AthleteIntakePanel';
 import { AthleteConversationsTab, conversationKey, type ConversationRow } from '../components/coach/athlete-view/AthleteConversationsTab';
 import { parseThreadKey } from '../utils/needsAttention';
 import { AthleteHeader } from '../components/coach/athlete-view/AthleteHeader';
@@ -960,11 +961,16 @@ function AthleteViewScreen() {
     />
   ) : null;
 
+  const intakePanel = selectedAthlete ? (
+    <AthleteIntakePanel athleteId={selectedAthlete.athleteId} athleteName={athleteDisplay(selectedAthlete)} />
+  ) : null;
+
   const panels: Record<AthleteViewTab, ReactNode> = {
     board: boardPanel,
     performance: performancePanel,
     conversations: conversationsPanel,
     profile: profilePanel,
+    intake: intakePanel,
   };
 
   return (

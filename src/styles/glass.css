@@ -4040,3 +4040,44 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
   .g-lshape-fold > summary { padding: 11px 12px; color: var(--g-text-2); font-size: 14px; cursor: pointer; }
   .g-lshape-fold > .g-lshape-weeks { padding: 0 12px 6px; }
 }
+
+/* Intake questionnaire (onboarding step "היכרות" and the Home card): one milky card per question, chips inside, a
+   sticky Back / Continue footer. */
+@layer components {
+  .g-intake-q { display: flex; min-width: 0; flex-direction: column; gap: 10px; padding: 14px 16px; }
+  .g-intake-q-invalid { box-shadow: inset 0 0 0 1px rgba(255, 122, 92, 0.45); }
+  .g-intake-q .g-glist-input-wide { height: 44px; }
+  .g-intake-days .g-choice { min-width: 44px; padding: 0 12px; }
+  .g-intake-dots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+  .g-intake-dots > span { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); }
+  .g-intake-dots > span[data-on='true'] { background: var(--g-accent); }
+  .g-intake-icon { display: grid; width: 48px; height: 48px; flex-shrink: 0; place-items: center; border-radius: 16px; background: rgba(227, 160, 255, 0.12); color: var(--g-accent); }
+  .g-intake-icon svg { width: 22px; height: 22px; }
+  .g-intake-welcome { display: flex; min-width: 0; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid rgba(227, 160, 255, 0.22); border-radius: 14px; background: rgba(227, 160, 255, 0.06); }
+  .g-intake-result { display: flex; min-width: 0; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--g-hair); border-radius: 14px; background: rgba(0, 0, 0, 0.14); }
+  .g-intake-step { display: grid; width: 28px; height: 28px; flex-shrink: 0; place-items: center; border: 1px solid var(--g-hair); border-radius: 50%; color: var(--g-text-2); font-size: 13px; font-weight: 600; }
+  .g-intake-step[data-done='true'] { border-color: rgba(95, 212, 154, 0.45); background: rgba(95, 212, 154, 0.14); color: var(--g-good); }
+  .g-intake-step svg { width: 15px; height: 15px; }
+
+  /* Opaque, no blur: a sticky bar with backdrop-filter shakes on iOS while the page scrolls. */
+  .g-intake-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-inline: -16px;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgb(22, 20, 28), rgb(17, 16, 22));
+    border-top: 1px solid var(--g-hair);
+  }
+  /* From the Home card the phone dock is on screen: the footer sits above it. */
+  @media (max-width: 1023px) {
+    .g-intake-footer[data-dock='true'] { bottom: calc(var(--g-dock-bottom) + var(--g-dock-item) + 2 * var(--g-dock-pad)); padding-bottom: 10px; }
+  }
+  @media (min-width: 1024px) {
+    .g-intake-footer { position: static; margin-inline: 0; padding: 4px 0 0; background: none; border-top: 0; }
+  }
+}

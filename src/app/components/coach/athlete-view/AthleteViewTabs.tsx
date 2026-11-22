@@ -8,6 +8,7 @@ const TAB_LABEL: Record<AthleteViewTab, string> = {
   performance: tk('Performance'),
   conversations: tk('Conversations'),
   profile: tk('Profile'),
+  intake: tk('Intake'),
 };
 
 export function athleteTabId(tab: AthleteViewTab) {
@@ -25,7 +26,7 @@ type Props = {
   unreadCount?: number;
 };
 
-/** The four tabs of the athlete view. Tab semantics with arrow-key movement; the URL stores the choice. */
+/** The five tabs of the athlete view. Tab semantics with arrow-key movement; the URL stores the choice. */
 export function AthleteViewTabs({ value, onChange, unreadCount = 0 }: Props) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
 

@@ -132,6 +132,7 @@ export function getReasonSeverity(reason: string, facts: SeverityFacts = {}, now
     case 'feedback_note':
     case 'workout_to_review':
     case 'race_to_approve':
+    case 'intake_submitted':
     case 'missed_workouts':
     case 'race_soon':
     case 'load_spike':

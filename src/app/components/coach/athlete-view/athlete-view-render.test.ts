@@ -19,11 +19,11 @@ async function withServer<T>(run: (server: Awaited<ReturnType<typeof createServe
   }
 }
 
-test('the tabs render four tab buttons, mark the selected one and count unread conversations', async () => {
+test('the tabs render five tab buttons, mark the selected one and count unread conversations', async () => {
   await withServer(async (server) => {
     const ui = await server.ssrLoadModule('/src/app/components/coach/athlete-view/AthleteViewTabs.tsx');
     const html = renderToStaticMarkup(createElement(ui.AthleteViewTabs as never, { value: 'conversations', onChange: () => undefined, unreadCount: 2 } as never));
-    assert.equal(html.match(/role="tab"/g)?.length, 4);
+    assert.equal(html.match(/role="tab"/g)?.length, 5);
     assert.match(html, /role="tablist"/);
     assert.match(html, /id="athlete-tab-conversations"[^>]*aria-selected="true"/);
     assert.match(html, /aria-selected="false"[^>]*tabindex="-1"/);
@@ -155,9 +155,9 @@ test('edit, password reset and delete live only in the header menu of the athlet
   assert.match(read('src/app/screens/PlanningAthletes.tsx'), /searchParams\.get\('edit'\)/);
 });
 
-test('the screen is split into the four tabs and remembers the tab in the URL', () => {
+test('the screen is split into the five tabs and remembers the tab in the URL', () => {
   const view = read('src/app/screens/PlanningAthleteView.tsx');
-  for (const panel of ['boardPanel', 'performancePanel', 'conversationsPanel', 'profilePanel']) assert.match(view, new RegExp(`const ${panel} =`));
+  for (const panel of ['boardPanel', 'performancePanel', 'conversationsPanel', 'profilePanel', 'intakePanel']) assert.match(view, new RegExp(`const ${panel} =`));
   assert.match(view, /athleteViewTabSearch\(\s*tab,/);
   assert.match(view, /pt-safe/);
   // The performance and profile tabs are their own components; the screen only passes data.

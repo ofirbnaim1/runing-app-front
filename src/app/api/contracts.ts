@@ -122,11 +122,96 @@ export interface CompleteOnboardingResponseDto {
   paceSource: OnboardingPaceSource | '';
 }
 
+/** The intake questionnaire ("היכרות") in auth/me: needed = never submitted, requested = the coach asked for an update. */
+export interface IntakeAuthStatusDto {
+  needed: boolean;
+  requested: boolean;
+}
+
+export type IntakeDistance = OnboardingDistance;
+
+export interface IntakeResultDto {
+  distance: IntakeDistance;
+  timeSeconds: number;
+  /** yyyy-MM-dd */
+  date: string;
+}
+
+/**
+ * Every answer of the six intake screens. Choice answers are stable keys (never display text); every field is
+ * optional on the server, the screens decide what is required. Days are 0 = Sunday ... 6 = Saturday.
+ */
+export interface IntakeAnswersDto {
+  city?: string | null;
+  occupation?: string | null;
+  heightCm?: number | null;
+  weightKg?: number | null;
+  sleepHours?: 'lt6' | '6-7' | '7-8' | 'gt8' | null;
+  weeklySportHours?: 'lt3' | '3-5' | '5-7' | '7-10' | 'gt10' | null;
+  restDays?: number[];
+  noRestPreference?: boolean;
+  gymAccess?: boolean | null;
+  commitments?: string | null;
+  sports?: string[];
+  sportsOther?: string | null;
+  mainSport?: string | null;
+  mainSportYears?: 'lt1' | '1-3' | '3-5' | '5-10' | 'gt10' | null;
+  noSport?: boolean;
+  ranBefore?: boolean | null;
+  runningBackground?: string | null;
+  ranLast3Months?: boolean | null;
+  runsPerWeek?: '1' | '2' | '3' | '4' | '5' | '6+' | null;
+  weeklyKm?: number | null;
+  longestRunKm?: number | null;
+  results?: IntakeResultDto[];
+  injured?: boolean | null;
+  /** Body-map region codes (the same codes as the pain report). */
+  injuryPoints?: string[];
+  injuryText?: string | null;
+  strength?: boolean | null;
+  strengthFrequency?: '1' | '2' | '3+' | null;
+  strengthText?: string | null;
+  shoesAge?: 'lt3m' | '3-6m' | '6-12m' | 'gt1y' | 'none' | null;
+  goalKind?: 'race' | 'improve' | 'start' | 'comeback' | 'health' | 'other' | null;
+  goalOther?: string | null;
+  raceName?: string | null;
+  /** yyyy-MM-dd */
+  raceDate?: string | null;
+  raceTargetSeconds?: number | null;
+  difficulties?: string | null;
+  notes?: string | null;
+}
+
+/** GET/PUT /api/me/intake, POST /api/me/intake/submit. */
+export interface AthleteIntakeResponseDto {
+  status: 'draft' | 'submitted';
+  /** The last saved screen (1-6), 0 before the first save. */
+  step: number;
+  submittedAt?: string | null;
+  requestedAt?: string | null;
+  answers: IntakeAnswersDto;
+  /** The coach's welcome line on the intro screen; empty when none. */
+  welcomeText: string;
+  coachName: string;
+  /** yyyy-MM-dd: when the first week arrives (finish screen). */
+  firstWeekBy: string;
+  /** A workout of the coming week was already sent. */
+  weekSent: boolean;
+  onboardingPending: boolean;
+}
+
+export interface SaveIntakeRequestDto {
+  step: number;
+  answers: IntakeAnswersDto;
+}
+
 export interface AuthMeDto {
   isAuthenticated: boolean;
   mustChangePassword: boolean;
   /** Absent or null: no onboarding (coaches, athletes who joined before it existed, or already done). */
   onboarding?: OnboardingGateDto | null;
+  /** Athletes only; absent on an older backend. */
+  intake?: IntakeAuthStatusDto | null;
   /** S10-02. Absent or null: no gate (coaches, or enforcement is off). */
   healthDeclaration?: HealthDeclarationGateDto | null;
   isGlobalOwner?: boolean;

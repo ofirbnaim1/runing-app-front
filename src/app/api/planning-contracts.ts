@@ -814,6 +814,7 @@ export type CoachAttentionReason =
   | 'new_comment'
   | 'workout_to_review'
   | 'race_to_approve'
+  | 'intake_submitted'
   | 'missed_key_session'
   | 'missed_workouts'
   | 'no_upcoming_plan'

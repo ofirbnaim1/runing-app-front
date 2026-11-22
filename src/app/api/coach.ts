@@ -1,5 +1,47 @@
 import { apiClient, cachedGet } from './client';
-import type { GarminHistoryReminderResponseDto } from './contracts';
+import type { GarminHistoryReminderResponseDto, IntakeAnswersDto } from './contracts';
+
+/** An athlete's intake answers for the coach. `answers` only once submitted. */
+export interface CoachIntakeDto {
+  status: 'none' | 'draft' | 'submitted';
+  submittedAt?: string | null;
+  requestedAt?: string | null;
+  /** "app", or "sheet" for answers imported from the old Google Form. */
+  origin: 'app' | 'sheet' | string;
+  answers?: IntakeAnswersDto | null;
+  /** What the submit filled on the profile: city, occupation, weekly_km, notes, records, rest_days, goal. */
+  applied: string[];
+  flags: { kind: 'injury' | 'shoes' | 'sleep' | string; level: 'red' | 'gold' | string }[];
+}
+
+export interface CoachIntakeSettingsDto {
+  welcomeText: string;
+  coachDisplayName: string;
+  /** Days from the submit to the first week (finish screen). */
+  firstWeekDays: number;
+}
+
+export async function fetchAthleteIntake(athleteId: string) {
+  const response = await apiClient.get<CoachIntakeDto>(`/api/coach/athletes/${encodeURIComponent(athleteId)}/intake`);
+  return response.data;
+}
+
+export async function requestAthleteIntakeUpdate(athleteId: string) {
+  const response = await apiClient.post<{ requestedAt: string; notified: boolean }>(
+    `/api/coach/athletes/${encodeURIComponent(athleteId)}/intake/request-update`,
+  );
+  return response.data;
+}
+
+export async function fetchIntakeSettings() {
+  const response = await apiClient.get<CoachIntakeSettingsDto>('/api/coach/intake-settings');
+  return response.data;
+}
+
+export async function saveIntakeSettings(settings: CoachIntakeSettingsDto) {
+  const response = await apiClient.put<CoachIntakeSettingsDto>('/api/coach/intake-settings', settings);
+  return response.data;
+}
 import type {
   SaveSeasonPlanRequest,
   SeasonApplyRequest,

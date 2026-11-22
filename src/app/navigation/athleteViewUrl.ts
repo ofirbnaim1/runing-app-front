@@ -31,12 +31,12 @@ export function athleteViewSearch(state: AthleteViewUrlState, currentSearch = ''
 }
 
 // ---------------------------------------------------------------------------------------------
-// Tabs of the athlete view: board · performance · conversations · profile. The URL remembers the tab
+// Tabs of the athlete view: board · performance · conversations · profile · intake. The URL remembers the tab
 // (?tab=…). Old links used other words for the same places, so they still land on the right tab.
 
-export type AthleteViewTab = 'board' | 'performance' | 'conversations' | 'profile';
+export type AthleteViewTab = 'board' | 'performance' | 'conversations' | 'profile' | 'intake';
 
-export const ATHLETE_VIEW_TABS: readonly AthleteViewTab[] = ['board', 'performance', 'conversations', 'profile'];
+export const ATHLETE_VIEW_TABS: readonly AthleteViewTab[] = ['board', 'performance', 'conversations', 'profile', 'intake'];
 export const DEFAULT_ATHLETE_VIEW_TAB: AthleteViewTab = 'board';
 
 const TAB_ALIASES: Record<string, AthleteViewTab> = {
@@ -56,6 +56,8 @@ const TAB_ALIASES: Record<string, AthleteViewTab> = {
   profile: 'profile',
   goals: 'profile',
   details: 'profile',
+  intake: 'intake',
+  questionnaire: 'intake',
 };
 
 /** The tab named by a query string; the board when absent or unknown. */

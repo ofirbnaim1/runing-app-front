@@ -61,7 +61,7 @@ export const athletesScreenHe: Dictionary = {
   "2. First steps": "2. שלבי הפתיחה",
   "3. First steps": "3. שלבי הפתיחה",
   "Garmin: sign in to your Garmin account and approve *all* permissions, including sending workouts to the watch": "חיבור Garmin: מתחברים לחשבון Garmin ומאשרים את *כל* ההרשאות, כולל שליחת אימונים לשעון",
-  "Latest result: enter your latest race (distance, time and date)": "התוצאה האחרונה: מזינים את המרוץ האחרון שלך (מרחק, זמן ותאריך)",
+  "Intake: a few short questions about you, your running and your goal (about 4 minutes)": "היכרות: כמה שאלות קצרות עליך, על הריצה ועל היעד (כ-4 דקות)",
   "Notifications: allow them, to know when next week is ready and to get my messages": "התראות: מאשרים, כדי לדעת כשהשבוע הבא מוכן ולקבל הודעות ממני",
   "3. What next": "3. מה הלאה",
   "4. What next": "4. מה הלאה",

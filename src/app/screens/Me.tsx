@@ -8,6 +8,7 @@ import { GoalsManageSheet } from '../components/goals/GoalsManageSheet';
 import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
 import { coachRowClass, MeClubSection } from '../components/me/MeClubSection';
 import { PushNotificationsCard } from '../components/PushNotificationsCard';
+import { MeIntakeSettingsCard } from '../components/me/MeIntakeSettingsCard';
 import { ProfileEditor, type ProfileEditorScope } from '../components/me/ProfileEditor';
 import { MeAccountCard, MeAccountsCard, MeCoachSettings, MeIdentityCard, MeRunnerCard, MeZonesCard } from '../components/me/MeSections';
 import { fetchMyProfile, fetchMyTrainingProfile } from '../api/runcompare';
@@ -214,6 +215,7 @@ export function Me() {
     <div className="flex min-w-0 flex-col gap-[var(--g-space-section)]">
       {showAccounts ? <MeAccountsCard pinned currentEmail={authContext?.user?.email} onSwitch={switchAccount} onAdd={addAccount} /> : null}
       <PushNotificationsCard audience="coach" layout="row" />
+      <MeIntakeSettingsCard rowClass={coachRowClass} />
       <MeCoachSettings
         rowClass={coachRowClass}
         showOwner={isGlobalOwner(authContext)}

@@ -51,7 +51,9 @@ test('every first-run step shows the club logo and name, large on the last card'
   assert.match(read('src/app/screens/HealthDeclaration.tsx'), /required \? <ClubBrand className="max-w-\[720px\]" \/>/);
   const onboarding = read('src/app/screens/Onboarding.tsx');
   assert.match(onboarding, /stage !== 'done' \? <ClubBrand className="max-w-\[720px\]" \/>/);
-  assert.match(onboarding, /<ClubBrand hero \/>/);
+  // The last card is the intake finish ("מה קורה עכשיו"), with the large brand on the first run.
+  assert.match(onboarding, /<IntakeFinish\s+firstRun/);
+  assert.match(read('src/app/components/intake/IntakeFinish.tsx'), /firstRun \? <ClubBrand hero \/>/);
 });
 
 test('an athlete name is never cut with an ellipsis either: one line that shrinks, or two in a narrow cell (QA R2)', () => {
