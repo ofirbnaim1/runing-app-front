@@ -52,7 +52,8 @@ export const metricsHe: Dictionary = {
   "New personal record!": "שיא אישי חדש!",
   "Your personal record was updated in your profile": "השיא עודכן בפרופיל שלך",
   "Nice!": "יופי!",
-  "The athlete updated the profile": "הספורטאי/ת עדכן/ה את הפרופיל",
+  "{who} updated the profile on {entered}": "{who} עדכן/ה את הפרופיל ב-{entered}",
+  "{who} updated the profile": "{who} עדכן/ה את הפרופיל",
 
   // Validation
   "Pace must be between {min} and {max} per km.": "הקצב צריך להיות בין {min} ל-{max} לק\"מ.",
@@ -70,7 +71,11 @@ export const metricsHe: Dictionary = {
   "{source}, approved by the coach": "{source}, באישור המאמן/ת",
 
   // Athlete profile
-  "Personal record entered by the athlete": "שיא אישי שהזין הספורטאי",
+  "{who} entered a personal record in the profile on {entered}": "{who} הזין/ה שיא אישי בפרופיל ב-{entered}",
+  "{who} entered a personal record in the profile": "{who} הזין/ה שיא אישי בפרופיל",
+  "{distance} in {time}": "{distance} ב-{time}",
+  "{result}, run on {date}": "{result}, שנרץ ב-{date}",
+  "The athlete": "הספורטאי/ת",
   "Waiting for coach approval": "ממתין לאישור המאמן",
   "Not approved by the coach": "לא אושר על ידי המאמן",
   "Your personal record was sent to your coach for approval. Your training paces will update once it is approved.": "השיא האישי נשלח לאישור המאמן. קצבי האימון יתעדכנו לאחר האישור.",

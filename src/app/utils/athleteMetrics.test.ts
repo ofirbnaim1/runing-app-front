@@ -75,7 +75,24 @@ test('the reason line comes from the evidence', () => {
   );
   assert.equal(describeProposalReason(proposal({ evidence: { days: 'x' as never } })), 'Garmin resting HR average');
   assert.equal(describeProposalReason(proposal({ metric: 'maxHr', reason: 'activity_max_hr', evidence: { date: '2026-10-12', maxHr: 191 } })), 'Measured in a run on 12/10/2026');
-  assert.equal(describeProposalReason(proposal({ source: 'athlete', reason: 'athlete_edit', evidence: null })), 'The athlete updated the profile');
+  assert.equal(describeProposalReason(proposal({ source: 'athlete', reason: 'athlete_edit', evidence: null })), 'Dana Levi updated the profile on 15/10/2026');
+  assert.equal(describeProposalReason(proposal({ athleteName: null, createdAt: '', source: 'athlete', reason: 'athlete_edit', evidence: null })), 'The athlete updated the profile');
+});
+
+test('a sign-up result says who entered it, when, the result itself and why the pace is provisional', () => {
+  const signUp = proposal({
+    metric: 'thresholdPaceSeconds',
+    source: 'athlete',
+    reason: 'onboarding_result',
+    createdAt: '2026-11-21T09:00:00Z',
+    evidence: { origin: 'onboarding', date: '2026-02-27', distanceKm: 42.195, timeSeconds: 12070, vdot: 46, testRunRequested: true },
+  });
+  assert.equal(
+    describeProposalReason(signUp),
+    'Dana Levi entered a result when signing up to the app on 21/11/2026: Marathon in 3:21:10, run on 27/02/2026. The pace is worked out from this result (VDOT 46). The result is more than six months old, so the pace is provisional.',
+  );
+  const easy = proposal({ source: 'athlete', reason: 'athlete_edit', createdAt: '2026-11-21T09:00:00Z', evidence: { origin: 'onboarding', easyPaceSeconds: 360, vdot: 38 } });
+  assert.equal(describeProposalReason(easy), 'Dana Levi entered this when signing up to the app on 21/11/2026: easy pace 6:00 (VDOT 38).');
 });
 
 test('entries are parsed within the server ranges', () => {
@@ -162,9 +179,9 @@ test('an athlete-entered personal record names the athlete, distance, time and d
     source: 'athlete',
     evidence: { origin: 'personal_record', athleteEntered: true, date: '2026-10-12', distanceKm: 10, timeSeconds: 2480, vdot: 50 },
   });
-  assert.equal(describeProposalReason(entered), 'Personal record entered by the athlete · 10 km · 41:20 · 12.10');
+  assert.equal(describeProposalReason(entered), 'Dana Levi entered a personal record in the profile on 15/10/2026: 10 km in 41:20, run on 12/10/2026.');
   const half = proposal({ reason: 'race_result', evidence: { origin: 'personal_record', athleteEntered: true, date: '2026-09-01', distanceKm: 21.0975, timeSeconds: 5400 } });
-  assert.equal(describeProposalReason(half), 'Personal record entered by the athlete · 21.1 km · 1:30:00 · 01.09');
+  assert.equal(describeProposalReason(half), 'Dana Levi entered a personal record in the profile on 15/10/2026: Half marathon in 1:30:00, run on 01/09/2026.');
 });
 
 test('personal record approval status: pending and rejected get a label, confirmed or missing do not', () => {
