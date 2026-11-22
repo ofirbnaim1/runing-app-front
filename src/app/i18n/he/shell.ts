@@ -554,6 +554,7 @@ export const shellHe: Dictionary = {
   "Current password is required.": "נדרשת סיסמה נוכחית.",
   "New password is required.": "נדרשת סיסמה חדשה.",
   "New password must be at least {min} characters.": "הסיסמה החדשה חייבת להכיל לפחות {min} תווים.",
+  "Must be at least {min} characters": "חייבת להכיל לפחות {min} תווים",
   "New password and confirmation do not match.": "הסיסמה החדשה והאימות אינם תואמים.",
   "Could not prepare profile image upload. Please try again.": "לא ניתן להכין את העלאת תמונת הפרופיל. אפשר לנסות שוב.",
   "Could not upload profile image. Please try again or save without changing the image.": "לא ניתן להעלות את תמונת הפרופיל. אפשר לנסות שוב או לשמור בלי לשנות את התמונה.",

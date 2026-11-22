@@ -64,22 +64,55 @@ test.describe('athlete', () => {
     // 1. About you
     await expect(page.getByTestId('intake-screen-1')).toBeVisible();
     await expect(page.getByTestId('intake-progress')).toHaveText(/1.*6/);
-    // A second run (an update) opens on the answers already sent; a first run stops on the missing sleep answer.
-    if (!(await page.getByTestId('intake-screen-1').locator('[role="radio"][aria-checked="true"]').count())) {
-      await next(page);
-      await expect(page.getByTestId('intake-screen-1').locator('[role="alert"]').first()).toBeVisible();
-    }
+    await expect(page.getByTestId('intake-screen-1')).toContainText('כמה פרטים בסיסיים');
+    // The birth year may come from the profile: empty it to see "המשך" stop on the first missing answer (council v6).
+    const birthYear = page.getByTestId('intake-birth-year').locator('input');
+    await birthYear.fill('');
+    await next(page);
+    const birthSex = page.getByTestId('intake-birth-sex');
+    await expect(birthSex).toHaveAttribute('data-invalid', 'true');
+    await expect(birthSex.locator('[role="alert"]')).toHaveText('יש למלא שנת לידה.');
+    await expect(birthSex).toBeInViewport();
+    // Numbers open the number keypad, with "הבא" on it.
+    await expect(birthYear).toHaveAttribute('inputmode', 'numeric');
+    await expect(birthYear).toHaveAttribute('enterkeyhint', 'next');
+    await expect(page.getByTestId('intake-body-size').locator('input').first()).toHaveAttribute('inputmode', 'numeric');
+    // Height and weight side by side on the computer, one under the other on the phone.
+    const sizeColumns = await page.getByTestId('intake-body-size').locator('.g-glist').evaluate((list) => getComputedStyle(list).gridTemplateColumns.split(' ').length);
+    expect(sizeColumns).toBe(project === 'desktop' ? 2 : 1);
+    // The bar with "חזרה" and "המשך" stays at the bottom while the page scrolls, 52px buttons.
+    const footer = page.getByTestId('intake-footer');
+    expect(await footer.evaluate((bar) => getComputedStyle(bar).position)).toBe('sticky');
+    expect(Math.round((await page.getByTestId('intake-next').boundingBox())!.height)).toBeGreaterThanOrEqual(52);
     await page.getByLabel('עיר מגורים').fill('חיפה');
     await page.getByLabel('עיסוק').fill('מורה');
-    await radio(page, 'כמה שעות ישנים בלילה, בממוצע?', '7–8');
-    await shot(page, '1-about', project);
+    await birthYear.fill('2020');
     await next(page);
+    await expect(birthSex.locator('[role="alert"]')).toHaveText('שנת הלידה לא תקינה.');
+    await birthYear.fill('1991');
+    await radio(page, 'מין', 'נקבה');
+    // Questions in the singular, without a verb (council v6).
+    await radio(page, 'כמה שעות שינה בלילה, בממוצע?', '7–8');
+    await shot(page, '1-about', project);
+    // Enter in a field goes on, like "המשך".
+    await birthYear.press('Enter');
 
     // 2. Time for training
     await expect(page.getByTestId('intake-screen-2')).toBeVisible();
-    await radio(page, 'כמה שעות בשבוע אפשר להקדיש לספורט?', '5–7');
-    await chip(page, 'יום מנוחה מועדף · אפשר לבחור כמה', 'ו׳');
+    await expect(page.getByTestId('intake-screen-2')).not.toContainText('יום מנוחה');
+    await radio(page, 'כמה שעות בשבוע יש לך לספורט?', '5–7');
     await radio(page, 'האם יש לך גישה לחדר כושר?', 'לא');
+    await next(page);
+    await expect(page.getByTestId('intake-run-days').locator('[role="alert"]')).toHaveText('יש לבחור לפחות יום אחד.');
+    await expect(page.getByTestId('intake-long-run-day')).toHaveCount(0);
+    for (const day of ['א׳', 'ג׳', 'ה׳', 'ו׳']) await chip(page, 'באילו ימים אפשר לרוץ? · אפשר לבחור כמה', day);
+    await expect(page.getByTestId('intake-run-days-count')).toHaveText('4 ימים בשבוע');
+    // The long-run day offers only the days picked, and "אין העדפה".
+    const longRun = page.getByRole('radiogroup', { name: 'איזה יום מתאים לריצה הארוכה?' }).getByRole('radio');
+    await expect(longRun).toHaveText(['א׳', 'ג׳', 'ה׳', 'ו׳', 'אין העדפה']);
+    await next(page);
+    await expect(page.getByTestId('intake-long-run-day')).toHaveAttribute('data-invalid', 'true');
+    await radio(page, 'איזה יום מתאים לריצה הארוכה?', 'ו׳');
     await shot(page, '2-time', project);
     await next(page);
 
@@ -97,16 +130,44 @@ test.describe('athlete', () => {
     await expect(page.getByTestId('intake-screen-4')).toBeVisible();
     await radio(page, 'האם רצת בשלושת החודשים האחרונים?', 'כן');
     await radio(page, 'כמה ריצות בשבוע?', '4');
-    await page.getByLabel('ק"מ בשבוע, בממוצע').fill('35');
+    await page.getByLabel('ק"מ בשבוע בחודש האחרון').fill('35');
+    await page.getByTestId('intake-peak-km').locator('input').fill('45');
+    await radio(page, 'כמה שבועות רצופים רצת?', '8–12');
     await radio(page, 'האם יש לך תוצאה ממרוץ או מריצה מדודה?', 'כן');
     await radio(page, 'מרחק', '10 ק"מ');
+    await radio(page, 'המסלול', 'עם עליות');
     await shot(page, '4-running', project);
+    // Without a result: the easy pace is required, "לא יודע/ת" is an answer too (council v6).
     await radio(page, 'האם יש לך תוצאה ממרוץ או מריצה מדודה?', 'לא');
+    await next(page);
+    await expect(page.getByTestId('intake-easy-pace')).toHaveAttribute('data-invalid', 'true');
+    await expect(page.getByTestId('intake-easy-pace').locator('[role="alert"]')).toHaveText('יש למלא קצב, למשל 6:15, או לבחור "לא יודע/ת".');
+    await chip(page, 'לא יודע/ת', 'לא יודע/ת');
+    await expect(page.getByTestId('intake-easy-pace-input')).toHaveCount(0);
+    // A threshold pace the athlete knows is a self-estimate the coach checks; digits get the colon by themselves.
+    await radio(page, 'האם ידוע לך קצב הסף שלך?', 'כן');
+    await expect(page.getByTestId('intake-self-estimate')).toHaveText('הערכה עצמית · אבדוק אותה');
+    const threshold = page.getByTestId('intake-threshold-input');
+    await expect(threshold).toHaveAttribute('inputmode', 'numeric');
+    await threshold.fill('445');
+    await expect(threshold).toHaveValue('4:45');
+    // The max heart rate: a measured one only, between 120 and 230.
+    await radio(page, 'האם ידוע לך דופק מקסימלי שנמדד בפועל?', 'כן');
+    const maxHr = page.getByTestId('intake-max-hr-input').locator('input');
+    await maxHr.fill('300');
+    await next(page);
+    await expect(page.getByTestId('intake-max-hr').locator('[role="alert"]')).toHaveText('יש למלא דופק בין 120 ל-230.');
+    await maxHr.fill('188');
+    await shot(page, '4-running-no-result', project);
     await next(page);
 
     // 5. Body and health
     await expect(page.getByTestId('intake-screen-5')).toBeVisible();
+    await next(page);
+    await expect(page.getByTestId('intake-pain-now')).toHaveAttribute('data-invalid', 'true');
+    await radio(page, 'האם יש כאב או הגבלה כרגע?', 'לא');
     await radio(page, 'האם נפצעת בעבר מפעילות ספורט?', 'לא');
+    await expect(page.getByTestId('intake-care-notice')).toHaveCount(0);
     await radio(page, 'האם יש לך אימוני כוח או חיזוקים?', 'כן');
     await radio(page, 'באיזו תדירות?', 'פעם בשבוע');
     await radio(page, 'מתי החלפת נעלי ריצה לאחרונה?', 'יותר משנה');
@@ -129,12 +190,80 @@ test.describe('athlete', () => {
     await shot(page, '6-goal', project);
     await next(page);
 
-    await expect(page.getByTestId('intake-finish')).toContainText('תודה, סיימנו!');
+    const finish = page.getByTestId('intake-finish');
+    await expect(finish).toContainText('תודה, זה הכול!');
+    await expect(finish).toContainText('מכאן אני ממשיך. כך זה יתקדם:');
+    // A short toast says the questionnaire was sent (council v6).
+    await expect(page.getByTestId('board-toast')).toContainText('השאלון נשלח');
+    // Three steps, one under the other: the week, the notification, the watch.
+    await expect(page.getByTestId('intake-finish-week')).toBeVisible();
+    await expect(page.getByTestId('intake-finish-watch')).toContainText('האימונים נשלחים לשעון');
     // No date for the first week and no claim about past Garmin runs (2026-11-22 QA).
-    await expect(page.getByTestId('intake-finish')).not.toContainText('מסתנכרנות');
-    await expect(page.getByTestId('intake-finish')).toContainText('התשובות אצלי');
-    await expect(page.getByTestId('club-brand-hero').locator('svg, img')).toHaveCount(1);
+    await expect(finish).not.toContainText('מסתנכרנות');
+    await expect(finish).not.toContainText('התשובות אצלי');
+    // The club logo is a small row on top, the ✓ is the hero of this card.
+    await expect(page.getByTestId('club-brand-hero')).toHaveCount(0);
+    await expect(finish.getByTestId('club-brand')).toBeVisible();
+    await expect(finish.locator('.g-intake-finish-badge')).toBeVisible();
     await shot(page, '7-finish', project);
+  });
+
+  test('an old result, pain now, a recent injury and another race distance', async ({ page }, info) => {
+    const project = info.project.name;
+    const old = new Date(Date.now() - 400 * 86_400_000).toISOString().slice(0, 10);
+    // A draft saved on screen 4, with a result older than a year; nothing is written to the server here.
+    await page.route('**/api/me/intake', async (route) => {
+      if (route.request().method() !== 'GET') return route.fulfill({ json: { status: 'draft' } });
+      const response = await route.fetch();
+      return route.fulfill({
+        response,
+        json: {
+          ...(await response.json()),
+          status: 'draft',
+          step: 4,
+          answers: {
+            city: 'חיפה', birthYear: 1991, sex: 'female', sleepHours: '7-8', weeklySportHours: '5-7', runDays: [0, 2, 4, 5], longRunDay: 5, gymAccess: false,
+            sports: ['running'], mainSport: 'running', mainSportYears: '3-5', ranBefore: true, ranLast3Months: false, lastRan: '6-12m',
+            results: [{ distance: '10k', timeSeconds: 3000, date: old, route: 'flat' }],
+          },
+        },
+      });
+    });
+    await page.goto('/intake');
+    await expect(page.getByTestId('intake-screen-4')).toBeVisible();
+    // Not running lately: "מתי רצת לאחרונה?" instead of the weekly volume.
+    await expect(page.getByTestId('intake-last-ran')).toBeVisible();
+    await expect(page.getByTestId('intake-volume')).toHaveCount(0);
+    await expect(page.getByTestId('intake-old-result')).toContainText('התוצאה בת יותר משנה');
+    await shot(page, 'b4-old-result', project);
+    await next(page);
+
+    // Pain right now asks where, and brings the careful-start notice.
+    await expect(page.getByTestId('intake-screen-5')).toBeVisible();
+    await radio(page, 'האם יש כאב או הגבלה כרגע?', 'קל');
+    await expect(page.getByRole('textbox', { name: 'כאב כרגע' })).toBeVisible();
+    await expect(page.getByTestId('intake-care-notice')).toContainText('אתחיל בזהירות');
+    await radio(page, 'האם יש כאב או הגבלה כרגע?', 'לא');
+    await expect(page.getByTestId('intake-care-notice')).toHaveCount(0);
+    // A past injury asks since when; within 3 months it brings the notice back.
+    await radio(page, 'האם נפצעת בעבר מפעילות ספורט?', 'כן');
+    await radio(page, 'האם יש לך אימוני כוח או חיזוקים?', 'לא');
+    await radio(page, 'מתי החלפת נעלי ריצה לאחרונה?', 'פחות מ-3 חודשים');
+    await next(page);
+    await expect(page.getByTestId('intake-injured').locator('[role="alert"]')).toHaveText('יש לבחור ממתי.');
+    await radio(page, 'ממתי?', 'עד 3 חודשים');
+    await expect(page.getByTestId('intake-care-notice')).toBeVisible();
+    await shot(page, 'b5-care', project);
+    await next(page);
+
+    // A race with another distance asks to write it.
+    await expect(page.getByTestId('intake-screen-6')).toBeVisible();
+    await radio(page, 'מה היעד שלך?', 'מרוץ מסוים');
+    await radio(page, 'איזה מקצה?', 'אחר');
+    await next(page);
+    await expect(page.getByTestId('intake-race').locator('[role="alert"]')).toHaveText('יש לכתוב את המקצה.');
+    await page.getByRole('textbox', { name: 'איזה מקצה?' }).fill('25 ק"מ שטח');
+    await shot(page, 'b6-race', project);
   });
 });
 
@@ -148,6 +277,14 @@ test.describe('coach', () => {
     await expect(panel).toBeVisible();
     await expect(panel).toContainText('חיפה');
     await expect(panel).toContainText('★ ריצה');
+    // The council v6 answers reach the coach: birth year and sex, run days and the long run, the paces and max HR.
+    await expect(panel).toContainText('שנת לידה ומין');
+    await expect(panel).toContainText('1991');
+    await expect(panel).toContainText('באילו ימים אפשר לרוץ?');
+    await expect(panel).toContainText('איזה יום מתאים לריצה הארוכה?');
+    await expect(panel).toContainText('4:45');
+    await expect(panel).toContainText('188');
+    await expect(panel).toContainText('איזו תוצאה לשפר?');
     // Shoes older than a year are flagged.
     await expect(page.getByTestId('athlete-intake-flags')).toContainText('יותר משנה');
     await shot(page, '8-coach-tab', info.project.name);

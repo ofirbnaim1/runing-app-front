@@ -4045,7 +4045,6 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
    sticky Back / Continue footer. */
 @layer components {
   .g-intake-q { display: flex; min-width: 0; flex-direction: column; gap: 10px; padding: 14px 16px; }
-  .g-intake-q-invalid { box-shadow: inset 0 0 0 1px rgba(255, 122, 92, 0.45); }
   .g-intake-q .g-glist-input-wide { height: 44px; }
   .g-intake-days .g-choice { min-width: 44px; padding: 0 12px; }
   .g-intake-dots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
@@ -4076,7 +4075,28 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
   .g-intake-timeline .g-intake-step[data-done='true'] { border-color: rgba(95, 212, 154, 0.45); background: rgba(95, 212, 154, 0.14); color: var(--g-good); }
   .g-intake-timeline .g-intake-step svg { width: 17px; height: 17px; }
 
-  /* Opaque, no blur: a sticky bar with backdrop-filter shakes on iOS while the page scrolls. */
+  /* The first question still missing an answer after "Continue": a clear red ring, the page scrolls to it. */
+  .g-intake-q-invalid { box-shadow: inset 0 0 0 1px rgba(255, 128, 128, 0.75), 0 0 0 3px rgba(255, 128, 128, 0.16); }
+  /* Short fields side by side on a computer (height / weight). */
+  @media (min-width: 1024px) {
+    .g-glist.g-intake-two { display: grid; grid-template-columns: 1fr 1fr; }
+    .g-glist.g-intake-two > * + * { border-top: 0; border-inline-start: 1px solid var(--g-hair); }
+  }
+  .g-intake-selfest {
+    display: inline-block; margin-inline-start: 6px; padding: 1px 8px; border: 1px solid rgba(255, 190, 90, 0.4); border-radius: 999px;
+    background: rgba(255, 190, 90, 0.08); color: #ffcf7a; font-size: 12px; font-weight: 600; white-space: nowrap;
+  }
+  .g-intake-oldnote { margin: 0; padding: 8px 12px; border: 1px solid rgba(255, 190, 90, 0.3); border-radius: 12px; background: rgba(255, 190, 90, 0.07); color: #ffd99a; font-size: 13px; line-height: 1.5; }
+  .g-intake-notice { display: flex; min-width: 0; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid rgba(245, 199, 107, 0.35); border-radius: 16px; background: rgba(245, 199, 107, 0.1); font-size: 14px; line-height: 1.5; }
+  .g-intake-notice svg { width: 18px; height: 18px; flex-shrink: 0; margin-top: 2px; color: var(--g-warning); }
+  .g-hd-count { color: var(--g-text-2); font-size: 13px; white-space: nowrap; }
+  @media (prefers-reduced-motion: no-preference) {
+    .g-intake-finish-badge[data-pop='true'] { animation: g-intake-pop 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+    @keyframes g-intake-pop { from { transform: scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
+  }
+
+  /* No blur: a sticky bar with backdrop-filter shakes on iOS while the page scrolls. The gradient fades the page
+     under the buttons; the bar stays at the bottom on every screen, phone and computer. */
   .g-intake-footer {
     position: sticky;
     bottom: 0;
@@ -4086,15 +4106,15 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
     align-items: center;
     gap: 10px;
     margin-inline: -16px;
-    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-    background: linear-gradient(180deg, rgb(22, 20, 28), rgb(17, 16, 22));
-    border-top: 1px solid var(--g-hair);
+    padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(17, 16, 22, 0), rgb(17, 16, 22) 32%);
   }
+  .g-intake-footer .g-btn { min-height: 52px; }
   /* From the Home card the phone dock is on screen: the footer sits above it. */
   @media (max-width: 1023px) {
     .g-intake-footer[data-dock='true'] { bottom: calc(var(--g-dock-bottom) + var(--g-dock-item) + 2 * var(--g-dock-pad)); padding-bottom: 10px; }
   }
   @media (min-width: 1024px) {
-    .g-intake-footer { position: static; margin-inline: 0; padding: 4px 0 0; background: none; border-top: 0; }
+    .g-intake-footer { margin-inline: 0; padding: 18px 0 16px; }
   }
 }

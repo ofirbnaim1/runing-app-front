@@ -106,7 +106,8 @@ export interface OnboardingGateDto {
 }
 
 export type OnboardingDistance = '5k' | '10k' | '15k' | 'half' | 'marathon';
-export type OnboardingNoResultChoice = 'threshold' | 'easy';
+/** "unknown": no result and no pace the athlete knows; nothing is proposed, the coach sets the paces. */
+export type OnboardingNoResultChoice = 'threshold' | 'easy' | 'unknown';
 export type OnboardingPaceSource = 'recent_result' | 'old_result' | OnboardingNoResultChoice;
 
 export interface CompleteOnboardingRequestDto {
@@ -135,6 +136,8 @@ export interface IntakeResultDto {
   timeSeconds: number;
   /** yyyy-MM-dd */
   date: string;
+  /** Optional: where it was run. */
+  route?: 'flat' | 'hills' | 'track' | 'other' | null;
 }
 
 /**
@@ -146,8 +149,18 @@ export interface IntakeAnswersDto {
   occupation?: string | null;
   heightCm?: number | null;
   weightKg?: number | null;
+  /** Kept in the answers only (the profile's date of birth is never invented from it). */
+  birthYear?: number | null;
+  /** male / female fill an empty profile gender; "other" stays in the answers. */
+  sex?: 'male' | 'female' | 'other' | null;
   sleepHours?: 'lt6' | '6-7' | '7-8' | 'gt8' | null;
   weeklySportHours?: 'lt3' | '3-5' | '5-7' | '7-10' | 'gt10' | null;
+  /** The days the athlete can run; the days left out become the profile's rest days when it has none. */
+  runDays?: number[];
+  /** One of runDays; Friday / Saturday fills an empty profile long-run day. */
+  longRunDay?: number | null;
+  noLongRunPreference?: boolean;
+  /** Older drafts only (before runDays). */
   restDays?: number[];
   noRestPreference?: boolean;
   gymAccess?: boolean | null;
@@ -160,13 +173,29 @@ export interface IntakeAnswersDto {
   ranBefore?: boolean | null;
   runningBackground?: string | null;
   ranLast3Months?: boolean | null;
+  /** With ranLast3Months false. */
+  lastRan?: '3-6m' | '6-12m' | '1-3y' | 'gt3y' | 'never' | null;
   runsPerWeek?: '1' | '2' | '3' | '4' | '5' | '6+' | null;
+  /** Km per week in the last month. */
   weeklyKm?: number | null;
+  peakWeeklyKm?: number | null;
   longestRunKm?: number | null;
+  consecutiveWeeks?: 'lt4' | '4-8' | '8-12' | 'gt12' | null;
   results?: IntakeResultDto[];
+  /** Without a result: seconds per km, or "I don't know". Kept for the coach, never applied by itself. */
+  easyPaceSeconds?: number | null;
+  easyPaceUnknown?: boolean;
+  thresholdKnown?: boolean | null;
+  /** A self-estimate the coach checks. */
+  thresholdPaceSeconds?: number | null;
+  maxHrKnown?: boolean | null;
+  maxHr?: number | null;
+  painNow?: 'none' | 'mild' | 'limits' | null;
+  painText?: string | null;
   injured?: boolean | null;
   /** Body-map region codes (the same codes as the pain report). */
   injuryPoints?: string[];
+  injurySince?: 'lt3m' | '3-12m' | 'gt1y' | null;
   injuryText?: string | null;
   strength?: boolean | null;
   strengthFrequency?: '1' | '2' | '3+' | null;
@@ -175,6 +204,8 @@ export interface IntakeAnswersDto {
   goalKind?: 'race' | 'improve' | 'start' | 'comeback' | 'health' | 'other' | null;
   goalOther?: string | null;
   raceName?: string | null;
+  raceDistance?: '5k' | '10k' | '15k' | 'half' | 'marathon' | 'other' | null;
+  raceDistanceOther?: string | null;
   /** yyyy-MM-dd */
   raceDate?: string | null;
   raceTargetSeconds?: number | null;

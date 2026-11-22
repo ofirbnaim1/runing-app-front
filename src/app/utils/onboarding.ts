@@ -40,6 +40,7 @@ export function buildOnboardingRequest(answers: OnboardingAnswers, today: string
     if (!distance || !timeSeconds || timeSeconds <= 0 || !date || date > today) return null;
     return { result: { distance, timeSeconds, date } };
   }
+  if (answers.choice === 'unknown') return { noResultChoice: 'unknown' };
   if (!answers.choice || !answers.paceSeconds) return null;
   return answers.choice === 'threshold'
     ? { noResultChoice: 'threshold', thresholdPaceSeconds: answers.paceSeconds }

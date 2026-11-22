@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Gauge, Loader2, Plus, X } from 'lucide-react';
+import { Gauge, Loader2, Plus, TriangleAlert, X } from 'lucide-react';
 import { ClubMark } from '../brand/ClubMark';
 import { fetchMyIntake, saveMyIntake, submitMyIntake } from '../../api/runcompare';
 import { toApiError } from '../../api/client';
-import type { AthleteIntakeResponseDto, CompleteOnboardingRequestDto, IntakeAnswersDto, OnboardingNoResultChoice } from '../../api/contracts';
+import type { AthleteIntakeResponseDto, CompleteOnboardingRequestDto, IntakeAnswersDto } from '../../api/contracts';
 import { ChoiceChips, GlassCard, GroupedInputRow, MultiChoiceChips } from '../glass';
 import { BodyMap } from '../body/BodyMap';
 import { DurationField } from '../DurationField';
@@ -11,17 +11,23 @@ import { DateInputField } from '../DateRangeFields';
 import { cn } from '../ui/utils';
 import { t } from '../../i18n/i18n.ts';
 import { parseDurationText } from '../../utils/durationParts';
-import { parseMetricInput } from '../../utils/athleteMetrics';
 import { parseOptionalProfileTime } from '../../utils/profileTimeValidation';
 import { PAIN_POINTS_MAX, regionLabel } from '../../utils/bodyMap.ts';
 import { todayKey } from '../../utils/monthCalendar';
-import { EASY_PACE_RANGE, ONBOARDING_DISTANCES } from '../../utils/onboarding';
+import { ONBOARDING_DISTANCES } from '../../utils/onboarding';
 import {
+  CONSECUTIVE_WEEKS_OPTIONS,
   GOAL_OPTIONS,
+  INJURY_SINCE_OPTIONS,
   INTAKE_SCREEN_COUNT,
   INTAKE_SCREENS,
+  LAST_RAN_OPTIONS,
+  PAIN_NOW_OPTIONS,
+  RACE_DISTANCE_OPTIONS,
   REST_DAY_LABELS,
+  ROUTE_OPTIONS,
   RUNS_PER_WEEK_OPTIONS,
+  SEX_OPTIONS,
   SHOES_OPTIONS,
   SLEEP_OPTIONS,
   SPORT_HOURS_OPTIONS,
@@ -32,24 +38,25 @@ import {
   intakeAnswersToSave,
   intakeOnboardingRequest,
   intakeScreenErrors,
+  isResultOld,
   latestResultSeconds,
   mainSportOf,
+  needsCareNotice,
   parseIntakeNumber,
   resultDrafts,
-  setNoRestPreference,
+  setLongRunDay,
   setNoSport,
-  toggleRestDay,
+  toggleRunDay,
   toggleSport,
   typePaceText,
   type IntakeScreenContext,
-  type PaceAnswer,
   type ResultDraft,
 } from '../../utils/intake.ts';
 
 const MAX_RESULTS = 4;
 
 export type IntakeFlowProps = {
-  /** onboarding: the no-result pace question is asked and "Back" on the intro returns to Garmin. */
+  /** onboarding: the starting paces are requested after the submit and "Back" on the intro returns to Garmin. */
   mode: 'onboarding' | 'standalone';
   onExit?: () => void;
   /** After a successful submit, with the onboarding pace request (onboarding only). */
@@ -60,17 +67,14 @@ export type IntakeFlowProps = {
   initialScreen?: number;
 };
 
-/** mm:ss per km inside the easy range, or the reason it is not. */
-function parseEasyPace(text: string): { value?: number; error?: string } {
-  let seconds: number | null = null;
+/** A typed m:ss pace per km in seconds, or null; the screen check holds the ranges. */
+function parsePace(text: string): number | null {
+  if (!text.trim()) return null;
   try {
-    seconds = parseOptionalProfileTime(text.trim(), 'mm:ss');
+    return parseOptionalProfileTime(text.trim(), 'mm:ss');
   } catch {
-    seconds = null;
+    return null;
   }
-  if (seconds == null) return { error: t('Use mm:ss per km, for example 05:30.') };
-  if (seconds < EASY_PACE_RANGE.min || seconds > EASY_PACE_RANGE.max) return { error: t('An easy pace is between 4:00 and 12:00 per km.') };
-  return { value: seconds };
 }
 
 function durationSeconds(text: string): number | null {
@@ -142,11 +146,11 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
   const [answers, setAnswers] = useState<IntakeAnswersDto>({});
   const [hasResult, setHasResult] = useState<'yes' | 'no' | ''>('');
   const [results, setResults] = useState<ResultDraft[]>([]);
-  const [pace, setPace] = useState<{ choice: OnboardingNoResultChoice | ''; text: string }>({ choice: '', text: '' });
+  const [paceText, setPaceText] = useState({ easy: '', threshold: '' });
   const [showErrors, setShowErrors] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const [numbers, setNumbers] = useState({ height: '', weight: '', weeklyKm: '', longest: '' });
+  const [numbers, setNumbers] = useState({ height: '', weight: '', birthYear: '', weeklyKm: '', peakKm: '', longest: '', maxHr: '' });
   // The improve times as typed (a half-typed 0:75 is kept until fixed); the answers hold the seconds.
   const [improveText, setImproveText] = useState({ now: '', target: '' });
 
@@ -168,9 +172,18 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
         setNumbers({
           height: saved.heightCm ? String(saved.heightCm) : '',
           weight: saved.weightKg ? String(saved.weightKg) : '',
+          birthYear: saved.birthYear ? String(saved.birthYear) : '',
           weeklyKm: saved.weeklyKm != null ? String(saved.weeklyKm) : '',
+          peakKm: saved.peakWeeklyKm != null ? String(saved.peakWeeklyKm) : '',
           longest: saved.longestRunKm != null ? String(saved.longestRunKm) : '',
+          maxHr: saved.maxHr ? String(saved.maxHr) : '',
         });
+        setPaceText({
+          easy: saved.easyPaceSeconds ? shortClock(saved.easyPaceSeconds) : '',
+          threshold: saved.thresholdPaceSeconds ? shortClock(saved.thresholdPaceSeconds) : '',
+        });
+        // A saved draft without a result answered "no" on screen 4 once its pace answers are in.
+        if (!drafts.length && (saved.easyPaceSeconds || saved.easyPaceUnknown || saved.thresholdKnown != null)) setHasResult('no');
         // A return opens where the athlete stopped (an update request opens at the start, answers kept).
         if (initialScreen == null && response.status === 'draft' && response.step > 0) setScreen(Math.min(response.step, INTAKE_SCREEN_COUNT));
       })
@@ -179,13 +192,10 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const paceValue = !pace.text.trim()
-    ? null
-    : pace.choice === 'threshold' ? parseMetricInput('thresholdPaceSeconds', pace.text) : pace.choice === 'easy' ? parseEasyPace(pace.text) : null;
-  const paceAnswer: PaceAnswer | null = mode === 'onboarding' ? { choice: pace.choice, paceSeconds: paceValue?.value ?? null } : null;
-  const context: IntakeScreenContext = { today, hasResult, results, pace: paceAnswer };
+  const context: IntakeScreenContext = { today, hasResult, results };
   const errors = screen > 0 ? intakeScreenErrors(screen, answers, context) : {};
-  const err = (key: string) => (showErrors ? errors[key] : undefined);
+  // The checks keep the English keys (tk); the screen shows them in the user's language.
+  const err = (key: string) => (showErrors && errors[key] ? t(errors[key]) : undefined);
 
   const set = (patch: Partial<IntakeAnswersDto>) => setAnswers((current) => ({ ...current, ...patch }));
   const setNumber = (key: keyof typeof numbers, text: string, apply: (value: number | null) => Partial<IntakeAnswersDto>) => {
@@ -202,6 +212,12 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
   const next = async () => {
     if (Object.keys(errors).length > 0) {
       setShowErrors(true);
+      // The first missing answer comes into view with its red ring.
+      window.requestAnimationFrame?.(() => {
+        const first = document.querySelector<HTMLElement>('[data-testid^="intake-screen-"] [data-invalid="true"]');
+        const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        first?.scrollIntoView?.({ block: 'center', behavior: smooth ? 'smooth' : 'auto' });
+      });
       return;
     }
     const toSave = intakeAnswersToSave(answers, context);
@@ -215,7 +231,7 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
     setSubmitError('');
     try {
       const response = await submitMyIntake({ step: INTAKE_SCREEN_COUNT, answers: toSave });
-      await onSubmitted(response, mode === 'onboarding' ? intakeOnboardingRequest(context) : null);
+      await onSubmitted(response, mode === 'onboarding' ? intakeOnboardingRequest(toSave, context) : null);
     } catch (error) {
       setSubmitError(toApiError(error).message);
     } finally {
@@ -248,9 +264,9 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
   const footer = (
     <div className="g-intake-footer" data-dock={mode === 'standalone' ? 'true' : undefined} data-testid="intake-footer">
       {screen > 0 || onExit ? (
-        <button type="button" className="g-btn min-h-12" disabled={working} onClick={back}>{t('Back')}</button>
+        <button type="button" className="g-btn min-h-[52px]" disabled={working} onClick={back}>{t('Back')}</button>
       ) : null}
-      <button type="button" className="g-btn g-btn-accent ms-auto min-h-12" disabled={working} onClick={() => void next()} data-testid="intake-next">
+      <button type="button" className="g-btn g-btn-accent ms-auto min-h-[52px]" disabled={working} onClick={() => void next()} data-testid="intake-next">
         {working ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
         {screen === 0 ? t('Let’s start') : screen === INTAKE_SCREEN_COUNT ? (working ? t('Sending...') : t('Send to the coach')) : t('Continue')}
       </button>
@@ -275,6 +291,7 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
   }
 
   const info = INTAKE_SCREENS[screen - 1];
+  const runDayCount = answers.runDays?.length ?? 0;
   const main = mainSportOf(answers);
   const sportLabel = (value: string) => {
     const label = t(SPORT_OPTIONS.find((option) => option.value === value)?.label ?? value);
@@ -282,7 +299,16 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
   };
 
   return (
-    <div className="flex w-full max-w-[720px] min-w-0 flex-col gap-4" data-testid={`intake-screen-${screen}`}>
+    <div
+      className="flex w-full max-w-[720px] min-w-0 flex-col gap-4"
+      data-testid={`intake-screen-${screen}`}
+      onKeyDown={(event) => {
+        // Enter in a field goes on, like "Continue" (the phone keyboard shows "next").
+        if (event.key !== 'Enter' || event.nativeEvent.isComposing || !(event.target instanceof HTMLInputElement) || working) return;
+        event.preventDefault();
+        void next();
+      }}
+    >
       <div className="flex min-w-0 flex-col gap-2">
         <div className="flex min-w-0 items-center justify-between gap-3">
           <h2 className="g-h2 m-0">{t(info.title)}</h2>
@@ -299,26 +325,53 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
           <>
             <section className="g-glist-sec min-w-0 lg:col-span-2">
               <div className="g-milky g-glist">
-                <GroupedInputRow label={t('City')} value={answers.city ?? ''} onChange={(value) => set({ city: value })} className="g-glist-input-wide" dir={textDir(answers.city)} autoComplete="address-level2" />
-                <GroupedInputRow label={t('Occupation')} value={answers.occupation ?? ''} onChange={(value) => set({ occupation: value })} className="g-glist-input-wide" dir={textDir(answers.occupation)} />
+                <GroupedInputRow label={t('City')} value={answers.city ?? ''} onChange={(value) => set({ city: value })} className="g-glist-input-wide" dir={textDir(answers.city)} autoComplete="address-level2" enterKeyHint="next" />
+                <GroupedInputRow label={t('Occupation')} value={answers.occupation ?? ''} onChange={(value) => set({ occupation: value })} className="g-glist-input-wide" dir={textDir(answers.occupation)} enterKeyHint="next" />
+              </div>
+            </section>
+            <section className="g-glist-sec min-w-0 lg:col-span-2" data-testid="intake-body-size">
+              <div className="g-milky g-glist g-intake-two">
                 <GroupedInputRow
-                  label={<>{t('Height (cm)')}<span className="g-muted font-normal"> · {t('Optional answer')}</span></>}
+                  label={<>{t('Height')}<span className="g-muted font-normal"> · {t('Optional answer')}</span></>}
                   value={numbers.height}
                   onChange={(value) => setNumber('height', value, (number) => ({ heightCm: number }))}
                   inputMode="numeric"
+                  enterKeyHint="next"
                   dir="ltr"
+                  unit={t('cm')}
                   placeholder="170"
                 />
                 <GroupedInputRow
-                  label={<>{t('Weight (kg)')}<span className="g-muted font-normal"> · {t('Optional answer')}</span></>}
+                  label={<>{t('Weight')}<span className="g-muted font-normal"> · {t('Optional answer')}</span></>}
                   value={numbers.weight}
                   onChange={(value) => setNumber('weight', value, (number) => ({ weightKg: number }))}
                   inputMode="decimal"
+                  enterKeyHint="next"
                   dir="ltr"
+                  unit={t('kg')}
                   placeholder="65"
                 />
               </div>
             </section>
+            <Question title={t('Birth year and sex')} error={err('birthSex')} wide testId="intake-birth-sex">
+              <div className="flex min-w-0 flex-col gap-2.5">
+                <div className="g-glist">
+                  <GroupedInputRow
+                    label={t('Birth year')}
+                    value={numbers.birthYear}
+                    onChange={(value) => setNumber('birthYear', value, (number) => ({ birthYear: number }))}
+                    inputMode="numeric"
+                    enterKeyHint="next"
+                    maxLength={4}
+                    dir="ltr"
+                    placeholder="1990"
+                    data-testid="intake-birth-year"
+                  />
+                </div>
+                <ChoiceChips ariaLabel={t('Sex')} value={answers.sex ?? ''} onChange={(value) => set({ sex: value })} options={SEX_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))} />
+                <p className="t-small g-muted m-0">{t('Max heart rate and recovery depend on them. What you already filled in the profile shows here')}</p>
+              </div>
+            </Question>
             <Question title={t('How many hours do you sleep a night, on average?')} error={err('sleepHours')} wide testId="intake-sleep">
               <ChoiceChips ariaLabel={t('How many hours do you sleep a night, on average?')} value={answers.sleepHours ?? ''} onChange={(value) => set({ sleepHours: value })} options={SLEEP_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))} />
             </Question>
@@ -330,23 +383,32 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
             <Question title={t('How many hours a week can you give to sport?')} error={err('weeklySportHours')} wide>
               <ChoiceChips ariaLabel={t('How many hours a week can you give to sport?')} value={answers.weeklySportHours ?? ''} onChange={(value) => set({ weeklySportHours: value })} options={SPORT_HOURS_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))} />
             </Question>
-            <Question title={t('Preferred rest day · you can pick several')} error={err('restDays')} wide testId="intake-rest-days">
+            <Question title={t('Which days can you run? · you can pick several')} error={err('runDays')} wide testId="intake-run-days">
               <div className="flex min-w-0 flex-col gap-2.5">
                 <MultiChoiceChips<string>
-                  ariaLabel={t('Preferred rest day · you can pick several')}
+                  ariaLabel={t('Which days can you run? · you can pick several')}
                   className="g-intake-days"
-                  value={(answers.restDays ?? []).map(String)}
-                  onToggle={(value) => setAnswers((current) => toggleRestDay(current, Number(value)))}
+                  value={(answers.runDays ?? []).map(String)}
+                  onToggle={(value) => setAnswers((current) => toggleRunDay(current, Number(value)))}
                   options={REST_DAY_LABELS.map((label, day) => ({ value: String(day), label }))}
                 />
-                <MultiChoiceChips<'none'>
-                  ariaLabel={t('No preference')}
-                  value={answers.noRestPreference ? ['none'] : []}
-                  onToggle={() => setAnswers((current) => setNoRestPreference(current))}
-                  options={[{ value: 'none', label: t('No preference') }]}
-                />
+                {runDayCount ? (
+                  <p className="t-small g-muted m-0" data-testid="intake-run-days-count">
+                    {runDayCount === 1 ? t('One day a week') : t('{count} days a week', { count: runDayCount })}
+                  </p>
+                ) : null}
               </div>
             </Question>
+            {runDayCount ? (
+              <Question title={t('Which day suits the long run?')} error={err('longRunDay')} wide testId="intake-long-run-day">
+                <ChoiceChips<string>
+                  ariaLabel={t('Which day suits the long run?')}
+                  value={answers.noLongRunPreference ? 'any' : answers.longRunDay != null ? String(answers.longRunDay) : ''}
+                  onChange={(value) => setAnswers((current) => setLongRunDay(current, value === 'any' ? 'any' : Number(value)))}
+                  options={[...(answers.runDays ?? []).map((day) => ({ value: String(day), label: REST_DAY_LABELS[day] })), { value: 'any', label: t('No preference') }]}
+                />
+              </Question>
+            ) : null}
             <Question title={t('Do you have access to a gym?')} error={err('gymAccess')}>
               <YesNo label={t('Do you have access to a gym?')} value={answers.gymAccess} onChange={(value) => set({ gymAccess: value })} />
             </Question>
@@ -399,34 +461,55 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
             <Question title={t('Did you run in the last three months?')} error={err('ranLast3Months')} wide>
               <YesNo label={t('Did you run in the last three months?')} value={answers.ranLast3Months} onChange={(value) => set({ ranLast3Months: value })} />
             </Question>
+            {answers.ranLast3Months === false ? (
+              <Question title={t('When did you last run?')} error={err('lastRan')} wide testId="intake-last-ran">
+                <ChoiceChips ariaLabel={t('When did you last run?')} value={answers.lastRan ?? ''} onChange={(value) => set({ lastRan: value })} options={LAST_RAN_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))} />
+              </Question>
+            ) : null}
             {answers.ranLast3Months ? (
               <>
                 <Question title={t('How many runs a week?')} error={err('runsPerWeek')} wide>
                   <ChoiceChips ariaLabel={t('How many runs a week?')} value={answers.runsPerWeek ?? ''} onChange={(value) => set({ runsPerWeek: value })} options={RUNS_PER_WEEK_OPTIONS} />
                 </Question>
-                <section className="g-glist-sec min-w-0 lg:col-span-2" data-testid="intake-volume">
-                  <div className="g-milky g-glist">
+                <section className="g-glist-sec min-w-0 lg:col-span-2" data-testid="intake-volume" data-invalid={err('weeklyKm') ? 'true' : undefined}>
+                  <div className={cn('g-milky g-glist', err('weeklyKm') && 'g-intake-q-invalid')}>
                     <GroupedInputRow
-                      label={t('Km per week, on average')}
+                      label={t('Km per week in the last month')}
                       value={numbers.weeklyKm}
                       onChange={(value) => setNumber('weeklyKm', value, (number) => ({ weeklyKm: number }))}
                       inputMode="numeric"
+                      enterKeyHint="next"
                       dir="ltr"
                       unit={t('km')}
                       placeholder="20"
                       error={err('weeklyKm')}
                     />
                     <GroupedInputRow
-                      label={t('The longest run')}
+                      label={<>{t('Peak km in a week')}<span className="g-muted font-normal"> · {t('Optional answer')}</span></>}
+                      value={numbers.peakKm}
+                      onChange={(value) => setNumber('peakKm', value, (number) => ({ peakWeeklyKm: number }))}
+                      inputMode="numeric"
+                      enterKeyHint="next"
+                      dir="ltr"
+                      unit={t('km')}
+                      placeholder="30"
+                      data-testid="intake-peak-km"
+                    />
+                    <GroupedInputRow
+                      label={<>{t('The longest run')}<span className="g-muted font-normal"> · {t('Optional answer')}</span></>}
                       value={numbers.longest}
                       onChange={(value) => setNumber('longest', value, (number) => ({ longestRunKm: number }))}
                       inputMode="decimal"
+                      enterKeyHint="next"
                       dir="ltr"
                       unit={t('km')}
                       placeholder="10"
                     />
                   </div>
                 </section>
+                <Question title={t('How many weeks in a row did you run?')} error={err('consecutiveWeeks')} wide testId="intake-weeks">
+                  <ChoiceChips ariaLabel={t('How many weeks in a row did you run?')} value={answers.consecutiveWeeks ?? ''} onChange={(value) => set({ consecutiveWeeks: value })} options={CONSECUTIVE_WEEKS_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))} />
+                </Question>
               </>
             ) : null}
             <Question title={t('Do you have a result from a race or a timed run?')} error={err('hasResult')} wide testId="intake-has-result">
@@ -467,6 +550,18 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
                         />
                         <DateInputField label="Date" value={result.date} max={today} onChange={(value) => setResults((list) => list.map((item, i) => (i === index ? { ...item, date: value } : item)))} />
                       </div>
+                      <div className="flex min-w-0 flex-col gap-1.5">
+                        <span className="g-label">{t('The route')}<span className="g-muted font-normal"> · {t('Optional answer')}</span></span>
+                        <ChoiceChips
+                          ariaLabel={t('The route')}
+                          value={result.route ?? ''}
+                          onChange={(value) => setResults((list) => list.map((item, i) => (i === index ? { ...item, route: value } : item)))}
+                          options={ROUTE_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))}
+                        />
+                      </div>
+                      {isResultOld(result.date, today) ? (
+                        <p className="g-intake-oldnote" data-testid="intake-old-result">{t('The result is over a year old. I will keep it as a record, and set paces from it only after I check it')}</p>
+                      ) : null}
                     </div>
                   ))}
                   {results.length < MAX_RESULTS ? (
@@ -478,54 +573,93 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
                 </div>
               </Question>
             ) : null}
-            {hasResult === 'no' && mode === 'onboarding' ? (
-              <Question title={t('Do you know your threshold pace?')} error={err('pace')} wide testId="intake-pace">
-                <div className="flex min-w-0 flex-col gap-2.5">
-                  <ChoiceChips<OnboardingNoResultChoice>
-                    ariaLabel={t('Do you know your threshold pace?')}
-                    value={pace.choice}
-                    onChange={(value) => setPace({ choice: value, text: '' })}
-                    options={[{ value: 'threshold', label: t('Yes') }, { value: 'easy', label: t('No, I will enter my easy pace') }]}
-                  />
-                  {pace.choice ? (
-                    <label className="flex min-w-0 flex-col gap-1.5">
-                      <span className="g-label flex items-center gap-2">
-                        <Gauge className="h-4 w-4 text-g-accent" aria-hidden="true" />
-                        {pace.choice === 'easy' ? t('Easy pace (per km)') : t('Threshold pace (per km)')}
-                      </span>
-                      <input
-                        className="g-input min-h-12 !text-[16px]"
-                        dir="ltr"
-                        inputMode="numeric"
-                        placeholder={pace.choice === 'easy' ? '6:15' : '4:45'}
-                        value={pace.text}
-                        onChange={(event) => setPace((current) => ({ ...current, text: typePaceText(event.target.value) }))}
-                        aria-invalid={Boolean(paceValue?.error) || undefined}
+            {hasResult === 'no' ? (
+              <>
+                <Question title={t('What is your easy pace?')} error={err('easyPace')} wide testId="intake-easy-pace">
+                  <div className="flex min-w-0 flex-col gap-2.5">
+                    {answers.easyPaceUnknown ? null : (
+                      <PaceInput
+                        label={t('Easy pace (per km)')}
+                        placeholder="6:15"
+                        value={paceText.easy}
+                        invalid={Boolean(err('easyPace'))}
+                        hint={`${t('A pace you can hold a conversation at while running.')} ${t('Type digits, and the colon is added by itself.')}`}
+                        onChange={(text) => { setPaceText((current) => ({ ...current, easy: text })); set({ easyPaceSeconds: parsePace(text) }); }}
+                        testId="intake-easy-pace-input"
                       />
-                      {paceValue?.error ? (
-                        <span className="t-small text-[var(--g-negative)]">{paceValue.error}</span>
-                      ) : (
-                        <span className="t-small g-muted">
-                          {pace.choice === 'easy' ? t('A pace you can hold a conversation at while running.') : t('The pace you can hold for about an hour of hard running.')}
-                          {' '}{t('Type the digits, the colon comes by itself.')}
-                        </span>
-                      )}
-                    </label>
-                  ) : null}
-                </div>
-              </Question>
+                    )}
+                    <MultiChoiceChips<'unknown'>
+                      ariaLabel={t('I don’t know')}
+                      value={answers.easyPaceUnknown ? ['unknown'] : []}
+                      onToggle={() => set({ easyPaceUnknown: !answers.easyPaceUnknown })}
+                      options={[{ value: 'unknown', label: t('I don’t know') }]}
+                    />
+                  </div>
+                </Question>
+                <Question title={t('Do you know your threshold pace?')} error={err('threshold')} wide testId="intake-threshold">
+                  <div className="flex min-w-0 flex-col gap-2.5">
+                    <ChoiceChips<'yes' | 'no'>
+                      ariaLabel={t('Do you know your threshold pace?')}
+                      value={answers.thresholdKnown == null ? '' : answers.thresholdKnown ? 'yes' : 'no'}
+                      onChange={(value) => set({ thresholdKnown: value === 'yes' })}
+                      options={[{ value: 'yes', label: t('Yes') }, { value: 'no', label: t('I don’t know') }]}
+                    />
+                    {answers.thresholdKnown ? (
+                      <PaceInput
+                        label={t('Threshold pace (per km)')}
+                        badge={<span className="g-intake-selfest" data-testid="intake-self-estimate">{t('Self-estimate · I will check it')}</span>}
+                        placeholder="4:45"
+                        value={paceText.threshold}
+                        invalid={Boolean(err('threshold'))}
+                        hint={`${t('The pace you can hold in a hard run for about an hour.')} ${t('Type digits, and the colon is added by itself.')}`}
+                        onChange={(text) => { setPaceText((current) => ({ ...current, threshold: text })); set({ thresholdPaceSeconds: parsePace(text) }); }}
+                        testId="intake-threshold-input"
+                      />
+                    ) : null}
+                  </div>
+                </Question>
+              </>
             ) : null}
+            <Question title={t('Do you know a max heart rate you actually measured?')} optional error={err('maxHr')} wide testId="intake-max-hr">
+              <div className="flex min-w-0 flex-col gap-2.5">
+                <YesNo label={t('Do you know a max heart rate you actually measured?')} value={answers.maxHrKnown} onChange={(value) => set({ maxHrKnown: value })} />
+                {answers.maxHrKnown ? (
+                  <div className="g-glist">
+                    <GroupedInputRow
+                      label={t('The max heart rate')}
+                      value={numbers.maxHr}
+                      onChange={(value) => setNumber('maxHr', value, (number) => ({ maxHr: number }))}
+                      inputMode="numeric"
+                      enterKeyHint="next"
+                      maxLength={3}
+                      dir="ltr"
+                      unit={t('per minute')}
+                      placeholder="185"
+                      data-testid="intake-max-hr-input"
+                    />
+                  </div>
+                ) : null}
+              </div>
+            </Question>
           </>
         ) : null}
 
         {screen === 5 ? (
           <>
-            <Question title={t('Were you ever injured doing sport?')} error={err('injured')} wide testId="intake-injured">
+            <Question title={t('Is there pain or a limitation right now?')} error={err('painNow')} wide testId="intake-pain-now">
+              <div className="flex min-w-0 flex-col gap-2.5">
+                <ChoiceChips ariaLabel={t('Is there pain or a limitation right now?')} value={answers.painNow ?? ''} onChange={(value) => set({ painNow: value })} options={PAIN_NOW_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))} />
+                {answers.painNow === 'mild' || answers.painNow === 'limits' ? (
+                  <TextArea label={t('Pain right now')} placeholder={t('Where, and when it shows up')} value={answers.painText} onChange={(value) => set({ painText: value })} />
+                ) : null}
+              </div>
+            </Question>
+            <Question title={t('Were you ever injured doing sport?')} error={err('injured') ?? err('injurySince')} wide testId="intake-injured">
               <div className="flex min-w-0 flex-col gap-3">
                 <YesNo label={t('Were you ever injured doing sport?')} value={answers.injured} onChange={(value) => set({ injured: value })} />
                 {answers.injured ? (
                   <>
-                    <span className="t-small g-muted">{t('Tap where it was · up to {max} areas', { max: PAIN_POINTS_MAX })}</span>
+                    <span className="t-small g-muted">{t('Mark where the injury was, up to {max} areas', { max: PAIN_POINTS_MAX })}</span>
                     <BodyMap
                       points={(answers.injuryPoints ?? []).map((region) => ({ region }))}
                       onToggle={(region) => setAnswers((current) => {
@@ -537,11 +671,24 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
                     {(answers.injuryPoints ?? []).length ? (
                       <p className="t-small m-0 text-g-text-2" data-testid="intake-injury-areas">{(answers.injuryPoints ?? []).map(regionLabel).join(' · ')}</p>
                     ) : null}
-                    <TextArea label={t('What happened and when')} placeholder={t('What happened and when')} value={answers.injuryText} onChange={(value) => set({ injuryText: value })} />
+                    <div className="flex min-w-0 flex-col gap-1.5" data-testid="intake-injury-since">
+                      <span className="g-label">{t('Since when?')}</span>
+                      <ChoiceChips ariaLabel={t('Since when?')} value={answers.injurySince ?? ''} onChange={(value) => set({ injurySince: value })} options={INJURY_SINCE_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))} />
+                    </div>
+                    <TextArea label={t('What happened')} placeholder={t('What happened')} value={answers.injuryText} onChange={(value) => set({ injuryText: value })} />
                   </>
                 ) : null}
               </div>
             </Question>
+            {needsCareNotice(answers) ? (
+              <div className="g-intake-notice lg:col-span-2" role="status" data-testid="intake-care-notice">
+                <TriangleAlert aria-hidden="true" />
+                <div className="min-w-0">
+                  <b>{t('I will start carefully')}</b>
+                  <p className="m-0">{t('I will check it with you before the first week, and build it with a lower load')}</p>
+                </div>
+              </div>
+            ) : null}
             <Question title={t('Do you do strength training?')} error={err('strength') ?? err('strengthFrequency')} wide>
               <div className="flex min-w-0 flex-col gap-2.5">
                 <YesNo label={t('Do you do strength training?')} value={answers.strength} onChange={(value) => set({ strength: value })} />
@@ -570,8 +717,15 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
               </div>
             </Question>
             {answers.goalKind === 'race' ? (
-              <Question title={t('The race')} error={err('raceDate')} wide testId="intake-race">
+              <Question title={t('The race')} error={err('raceDistance') ?? err('raceDate')} wide testId="intake-race">
                 <div className="flex min-w-0 flex-col gap-3">
+                  <div className="flex min-w-0 flex-col gap-1.5" data-testid="intake-race-distance">
+                    <span className="g-label">{t('Which distance?')}</span>
+                    <ChoiceChips ariaLabel={t('Which distance?')} value={answers.raceDistance ?? ''} onChange={(value) => set({ raceDistance: value })} options={RACE_DISTANCE_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))} />
+                    {answers.raceDistance === 'other' ? (
+                      <input className="g-glist-input g-glist-input-wide !w-full" dir={textDir(answers.raceDistanceOther)} enterKeyHint="next" aria-label={t('Which distance?')} placeholder={t('Which distance?')} value={answers.raceDistanceOther ?? ''} onChange={(event) => set({ raceDistanceOther: event.target.value })} />
+                    ) : null}
+                  </div>
                   <input className="g-glist-input g-glist-input-wide !w-full" dir={textDir(answers.raceName)} aria-label={t('Race name')} placeholder={t('Race name')} value={answers.raceName ?? ''} onChange={(event) => set({ raceName: event.target.value })} />
                   <div className="grid min-w-0 gap-3 sm:grid-cols-2">
                     <DateInputField label="Date" value={answers.raceDate ?? ''} min={today} onChange={(value) => set({ raceDate: value || null })} />
@@ -674,11 +828,49 @@ function clock(total: number): string {
   return `${hours}:${pad(minutes)}:${pad(seconds)}`;
 }
 
-function parseNumberFor(key: 'height' | 'weight' | 'weeklyKm' | 'longest', text: string): number | null {
+function parseNumberFor(key: 'height' | 'weight' | 'birthYear' | 'weeklyKm' | 'peakKm' | 'longest' | 'maxHr', text: string): number | null {
   switch (key) {
     case 'height': return parseIntakeNumber(text, { min: 100, max: 230, integer: true });
     case 'weight': return parseIntakeNumber(text, { min: 30, max: 250 });
+    // Any 4-digit year is kept; the screen check says when it is out of range.
+    case 'birthYear': return /^\d{4}$/.test(text.trim()) ? Number(text.trim()) : null;
     case 'weeklyKm': return parseIntakeNumber(text, { min: 0, max: 300, integer: true });
+    case 'peakKm': return parseIntakeNumber(text, { min: 0, max: 400, integer: true });
     case 'longest': return parseIntakeNumber(text, { min: 0, max: 250 });
+    case 'maxHr': return parseIntakeNumber(text, { min: 1, max: 999, integer: true });
   }
+}
+
+/** A pace per km typed as digits ("615" → "6:15"), with its label, an optional badge and the hint under it. */
+function PaceInput({ label, badge, placeholder, value, invalid, hint, onChange, testId }: {
+  label: string;
+  badge?: ReactNode;
+  placeholder: string;
+  value: string;
+  invalid: boolean;
+  hint: string;
+  onChange: (text: string) => void;
+  testId: string;
+}) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1.5">
+      <span className="g-label flex flex-wrap items-center gap-2">
+        <Gauge className="h-4 w-4 text-g-accent" aria-hidden="true" />
+        {label}
+        {badge}
+      </span>
+      <input
+        className="g-input min-h-12 !text-[16px]"
+        dir="ltr"
+        inputMode="numeric"
+        enterKeyHint="next"
+        placeholder={placeholder}
+        value={value}
+        onChange={(event) => onChange(typePaceText(event.target.value))}
+        aria-invalid={invalid || undefined}
+        data-testid={testId}
+      />
+      <span className="t-small g-muted">{hint}</span>
+    </label>
+  );
 }

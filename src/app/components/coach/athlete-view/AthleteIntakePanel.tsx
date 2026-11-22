@@ -9,10 +9,17 @@ import { formatDuration } from '../../../utils/formatters';
 import { regionLabel } from '../../../utils/bodyMap.ts';
 import { ONBOARDING_DISTANCES } from '../../../utils/onboarding';
 import {
+  CONSECUTIVE_WEEKS_OPTIONS,
   GOAL_OPTIONS,
+  INJURY_SINCE_OPTIONS,
   INTAKE_SCREENS,
+  LAST_RAN_OPTIONS,
+  PAIN_NOW_OPTIONS,
+  RACE_DISTANCE_OPTIONS,
   REST_DAY_LABELS,
+  ROUTE_OPTIONS,
   RUNS_PER_WEEK_OPTIONS,
+  SEX_OPTIONS,
   SHOES_OPTIONS,
   SLEEP_OPTIONS,
   SPORT_HOURS_OPTIONS,
@@ -40,16 +47,31 @@ export function intakeSections(answers: IntakeAnswersDto, flags: CoachIntakeDto[
         .map((sport) => (sport === 'other' ? text(answers.sportsOther) ?? t('Other') : labelOf(SPORT_OPTIONS, sport)))
         .map((label, index) => ((answers.sports ?? [])[index] === answers.mainSport ? `★ ${label}` : label))
         .join(' · ') || null;
-  const restDays = answers.noRestPreference
-    ? t('No preference')
-    : (answers.restDays ?? []).slice().sort().map((day) => REST_DAY_LABELS[day]).join(' ') || null;
-  const results = (answers.results ?? []).map(
-    (result) => `${labelOf(ONBOARDING_DISTANCES, result.distance)} ${formatDuration(result.timeSeconds)} · ${formatMonthDay(result.date)}`,
+  const days = (list: number[] | undefined) => (list ?? []).slice().sort((a, b) => a - b).map((day) => REST_DAY_LABELS[day]).join(' ') || null;
+  // Older answers carry rest days instead of run days.
+  const runDays = (answers.runDays ?? []).length ? days(answers.runDays) : null;
+  const restDays = runDays ? null : answers.noRestPreference ? t('No preference') : days(answers.restDays);
+  const longRunDay = answers.noLongRunPreference ? t('No preference') : answers.longRunDay != null ? REST_DAY_LABELS[answers.longRunDay] : null;
+  const results = (answers.results ?? []).map((result) =>
+    [`${labelOf(ONBOARDING_DISTANCES, result.distance)} ${formatDuration(result.timeSeconds)}`, formatMonthDay(result.date), labelOf(ROUTE_OPTIONS, result.route)]
+      .filter(Boolean)
+      .join(' · '),
   );
   const goal = answers.goalKind === 'other' ? text(answers.goalOther) ?? t('Other') : labelOf(GOAL_OPTIONS, answers.goalKind);
-  const race = [text(answers.raceName), answers.raceDate ? formatMonthDay(answers.raceDate) : null, answers.raceTargetSeconds ? formatDuration(answers.raceTargetSeconds) : null]
+  const raceDistance = answers.raceDistance === 'other' ? text(answers.raceDistanceOther) : labelOf(RACE_DISTANCE_OPTIONS, answers.raceDistance);
+  const race = [text(answers.raceName), raceDistance, answers.raceDate ? formatMonthDay(answers.raceDate) : null, answers.raceTargetSeconds ? formatDuration(answers.raceTargetSeconds) : null]
     .filter(Boolean)
     .join(' · ');
+  const improve = answers.goalKind === 'improve' && answers.improveDistance
+    ? [labelOf(ONBOARDING_DISTANCES, answers.improveDistance), answers.improveCurrentSeconds ? formatDuration(answers.improveCurrentSeconds) : null, answers.improveTargetSeconds ? `→ ${formatDuration(answers.improveTargetSeconds)}` : null]
+        .filter(Boolean)
+        .join(' · ')
+    : null;
+  const birthSex = [answers.birthYear ?? null, labelOf(SEX_OPTIONS, answers.sex)].filter(Boolean).join(' · ') || null;
+  const easyPace = answers.easyPaceUnknown ? t('I don’t know') : answers.easyPaceSeconds ? formatDuration(answers.easyPaceSeconds) : null;
+  const threshold = answers.thresholdKnown == null ? null : answers.thresholdKnown && answers.thresholdPaceSeconds ? formatDuration(answers.thresholdPaceSeconds) : t('I don’t know');
+  const maxHr = answers.maxHrKnown && answers.maxHr ? `${answers.maxHr} ${t('per minute')}` : answers.maxHrKnown === false ? t('No') : null;
+  const painNow = answers.painNow ? [labelOf(PAIN_NOW_OPTIONS, answers.painNow), answers.painNow !== 'none' ? text(answers.painText) : null].filter(Boolean).join(' · ') : null;
 
   const sections: { title: string; rows: (Row | null)[] }[] = [
     {
@@ -59,6 +81,7 @@ export function intakeSections(answers: IntakeAnswersDto, flags: CoachIntakeDto[
         { label: t('Occupation'), value: text(answers.occupation) },
         { label: t('Height (cm)'), value: answers.heightCm ?? null },
         { label: t('Weight (kg)'), value: answers.weightKg ?? null },
+        { label: t('Birth year and sex'), value: birthSex },
         { label: t('How many hours do you sleep a night, on average?'), value: labelOf(SLEEP_OPTIONS, answers.sleepHours), flag: flagOf('sleep') },
       ],
     },
@@ -66,6 +89,8 @@ export function intakeSections(answers: IntakeAnswersDto, flags: CoachIntakeDto[
       title: INTAKE_SCREENS[1].title,
       rows: [
         { label: t('How many hours a week can you give to sport?'), value: labelOf(SPORT_HOURS_OPTIONS, answers.weeklySportHours) },
+        { label: t('Which days can you run? · you can pick several'), value: runDays },
+        { label: t('Which day suits the long run?'), value: runDays ? longRunDay : null },
         { label: t('Preferred rest day · you can pick several'), value: restDays },
         { label: t('Do you have access to a gym?'), value: yesNo(answers.gymAccess) },
         { label: t('Other things that take time and energy'), value: text(answers.commitments) },
@@ -84,21 +109,30 @@ export function intakeSections(answers: IntakeAnswersDto, flags: CoachIntakeDto[
       title: INTAKE_SCREENS[3].title,
       rows: [
         { label: t('Did you run in the last three months?'), value: yesNo(answers.ranLast3Months) },
+        { label: t('When did you last run?'), value: labelOf(LAST_RAN_OPTIONS, answers.lastRan) },
         { label: t('How many runs a week?'), value: labelOf(RUNS_PER_WEEK_OPTIONS, answers.runsPerWeek) },
-        { label: t('Km per week, on average'), value: answers.weeklyKm ?? null },
+        { label: t('Km per week in the last month'), value: answers.weeklyKm ?? null },
+        { label: t('Peak km in a week'), value: answers.peakWeeklyKm ?? null },
         { label: t('The longest run'), value: answers.longestRunKm != null ? `${answers.longestRunKm} ${t('km')}` : null },
-        { label: t('Your results'), value: results.length ? results.map((line) => <span key={line} className="block">{line}</span>) : null },
+        { label: t('How many weeks in a row did you run?'), value: labelOf(CONSECUTIVE_WEEKS_OPTIONS, answers.consecutiveWeeks) },
+        { label: t('Your results'), value: results.length ? results.map((line) => <span key={line} className="block">{line}</span>) : null, flag: flagOf('old_result') },
+        { label: t('Easy pace (per km)'), value: easyPace },
+        { label: t('Threshold pace (per km)'), value: threshold, flag: flagOf('threshold_self') },
+        { label: t('The max heart rate'), value: maxHr },
       ],
     },
     {
       title: INTAKE_SCREENS[4].title,
       rows: [
+        { label: t('Is there pain or a limitation right now?'), value: painNow, flag: flagOf('pain') },
         {
           label: t('Were you ever injured doing sport?'),
-          value: answers.injured == null ? null : [yesNo(answers.injured), (answers.injuryPoints ?? []).map(regionLabel).join(' · ')].filter(Boolean).join(' · '),
-          flag: answers.injured ? flagOf('injury') ?? 'red' : undefined,
+          value: answers.injured == null
+            ? null
+            : [yesNo(answers.injured), labelOf(INJURY_SINCE_OPTIONS, answers.injurySince), (answers.injuryPoints ?? []).map(regionLabel).join(' · ')].filter(Boolean).join(' · '),
+          flag: answers.injured ? flagOf('injury_recent') ?? flagOf('injury') ?? 'red' : undefined,
         },
-        { label: t('What happened and when'), value: text(answers.injuryText) },
+        { label: t('What happened'), value: text(answers.injuryText) },
         { label: t('Do you do strength training?'), value: [yesNo(answers.strength), labelOf(STRENGTH_OPTIONS, answers.strengthFrequency)].filter(Boolean).join(' · ') || null },
         { label: t('What exactly'), value: text(answers.strengthText) },
         { label: t('When did you last replace your running shoes?'), value: labelOf(SHOES_OPTIONS, answers.shoesAge), flag: flagOf('shoes') },
@@ -109,6 +143,7 @@ export function intakeSections(answers: IntakeAnswersDto, flags: CoachIntakeDto[
       rows: [
         { label: t('What is your goal?'), value: goal },
         { label: t('Race name'), value: race || null },
+        { label: t('Which result do you want to improve?'), value: improve },
         { label: t('Did you have difficulties in training or races? Mental ones too'), value: text(answers.difficulties) },
         { label: t('Anything else your coach should know?'), value: text(answers.notes) },
       ],
@@ -229,9 +264,11 @@ export function AthleteIntakePanel({ athleteId, athleteName }: { athleteId: stri
 const APPLIED_LABEL: Record<string, string> = {
   city: 'City',
   occupation: 'Occupation',
-  weekly_km: 'Km per week, on average',
+  weekly_km: 'Km per week in the last month',
   notes: 'Notes',
   records: 'Results',
   rest_days: 'Rest days',
+  long_run_day: 'Long run day',
+  gender: 'Gender',
   goal: 'Goal',
 };

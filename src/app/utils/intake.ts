@@ -2,18 +2,18 @@
 // runs under `node --test`. Choice answers are stable keys; the Hebrew lives in i18n/he/intake.ts.
 import { tk } from '../i18n/i18n.ts';
 import type { AuthMeDto, CompleteOnboardingRequestDto, IntakeAnswersDto, IntakeResultDto, OnboardingNoResultChoice } from '../api/contracts';
-import { buildOnboardingRequest } from './onboarding.ts';
+import { buildOnboardingRequest, EASY_PACE_RANGE } from './onboarding.ts';
 
 export const INTAKE_PATH = '/intake';
 export const INTAKE_SCREEN_COUNT = 6;
 
 export const INTAKE_SCREENS: readonly { title: string; subtitle: string }[] = [
-  { title: tk('About you'), subtitle: tk('A few basic details.') },
-  { title: tk('Time for training'), subtitle: tk('The plan fits itself to your week.') },
-  { title: tk('Sports background'), subtitle: tk('Every sport you did, even years ago.') },
-  { title: tk('Running today'), subtitle: tk('What the last three months looked like.') },
-  { title: tk('Body and health'), subtitle: tk('What helps keep you free of injuries.') },
-  { title: tk('The goal'), subtitle: tk('Where you want to get to.') },
+  { title: tk('About you'), subtitle: tk('A few basic details') },
+  { title: tk('Time for training'), subtitle: tk('So I fit the weekly plan to you') },
+  { title: tk('Sports background'), subtitle: tk('Every sport you did, even if years ago') },
+  { title: tk('Running today'), subtitle: tk('How the last three months looked') },
+  { title: tk('Body and health'), subtitle: tk('To keep you safe from injuries') },
+  { title: tk('The goal'), subtitle: tk('Where you would like to get to') },
 ];
 
 type Option<T extends string> = { value: T; label: string };
@@ -77,6 +77,75 @@ export const SHOES_OPTIONS: Option<NonNullable<IntakeAnswersDto['shoesAge']>>[] 
   { value: 'none', label: tk('I have no running shoes') },
 ];
 
+export const SEX_OPTIONS: Option<NonNullable<IntakeAnswersDto['sex']>>[] = [
+  { value: 'male', label: tk('Male') },
+  { value: 'female', label: tk('Female') },
+  { value: 'other', label: tk('Other') },
+];
+
+export const LAST_RAN_OPTIONS: Option<NonNullable<IntakeAnswersDto['lastRan']>>[] = [
+  { value: '3-6m', label: tk('3–6 months ago') },
+  { value: '6-12m', label: tk('Half a year to a year ago') },
+  { value: '1-3y', label: tk('1–3 years ago') },
+  { value: 'gt3y', label: tk('More than 3 years ago') },
+  { value: 'never', label: tk('Never') },
+];
+
+export const CONSECUTIVE_WEEKS_OPTIONS: Option<NonNullable<IntakeAnswersDto['consecutiveWeeks']>>[] = [
+  { value: 'lt4', label: tk('Less than 4') },
+  { value: '4-8', label: ltr('4–8') },
+  { value: '8-12', label: ltr('8–12') },
+  { value: 'gt12', label: tk('More than 12') },
+];
+
+export const ROUTE_OPTIONS: Option<NonNullable<IntakeResultDto['route']>>[] = [
+  { value: 'flat', label: tk('Flat') },
+  { value: 'hills', label: tk('With climbs') },
+  { value: 'track', label: tk('Athletics track') },
+  { value: 'other', label: tk('Other') },
+];
+
+export const PAIN_NOW_OPTIONS: Option<NonNullable<IntakeAnswersDto['painNow']>>[] = [
+  { value: 'none', label: tk('No') },
+  { value: 'mild', label: tk('Mild') },
+  { value: 'limits', label: tk('It gets in the way of running') },
+];
+
+export const INJURY_SINCE_OPTIONS: Option<NonNullable<IntakeAnswersDto['injurySince']>>[] = [
+  { value: 'lt3m', label: tk('Up to 3 months') },
+  { value: '3-12m', label: tk('3–12 months') },
+  { value: 'gt1y', label: tk('More than a year') },
+];
+
+export const RACE_DISTANCE_OPTIONS: Option<NonNullable<IntakeAnswersDto['raceDistance']>>[] = [
+  { value: '5k', label: tk('5 km') },
+  { value: '10k', label: tk('10 km') },
+  { value: '15k', label: tk('15 km') },
+  { value: 'half', label: tk('Half marathon') },
+  { value: 'marathon', label: tk('Marathon') },
+  { value: 'other', label: tk('Other') },
+];
+
+export const MAX_HR_RANGE = { min: 120, max: 230 } as const;
+
+/** The birth years the screen accepts: from 1930 up to ten years ago. */
+export function isBirthYearValid(year: number | null | undefined, today: string): boolean {
+  const thisYear = Number(today.slice(0, 4));
+  return year != null && Number.isInteger(year) && year >= 1930 && year <= thisYear - 10;
+}
+
+/** A result over a year old: kept as a record, the coach checks it before any pace comes from it. */
+export function isResultOld(date: string, today: string): boolean {
+  if (!date) return false;
+  const yearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
+  return date < yearAgo;
+}
+
+/** Pain right now, or an injury from the last three months: the first week starts carefully. */
+export function needsCareNotice(answers: Pick<IntakeAnswersDto, 'painNow' | 'injured' | 'injurySince'>): boolean {
+  return (answers.painNow === 'mild' || answers.painNow === 'limits') || (answers.injured === true && answers.injurySince === 'lt3m');
+}
+
 export const GOAL_OPTIONS: Option<NonNullable<IntakeAnswersDto['goalKind']>>[] = [
   { value: 'race', label: tk('A specific race') },
   { value: 'improve', label: tk('Improve a result') },
@@ -116,33 +185,38 @@ export function mainSportOf(answers: IntakeAnswersDto): string | null {
   return sports.length === 1 ? sports[0] : null;
 }
 
-export function toggleRestDay(answers: IntakeAnswersDto, day: number): IntakeAnswersDto {
-  const days = answers.restDays ?? [];
+/** The days the athlete can run (0 = Sunday). The long-run day goes when its day is no longer a run day. */
+export function toggleRunDay(answers: IntakeAnswersDto, day: number): IntakeAnswersDto {
+  const days = answers.runDays ?? [];
   const next = days.includes(day) ? days.filter((item) => item !== day) : [...days, day].sort((a, b) => a - b);
-  return { ...answers, restDays: next, noRestPreference: false };
+  const longRunDay = answers.longRunDay != null && next.includes(answers.longRunDay) ? answers.longRunDay : null;
+  return { ...answers, runDays: next, longRunDay };
 }
 
-export function setNoRestPreference(answers: IntakeAnswersDto): IntakeAnswersDto {
-  return answers.noRestPreference ? { ...answers, noRestPreference: false } : { ...answers, noRestPreference: true, restDays: [] };
+/** A run day for the long run, or "any" (no preference). */
+export function setLongRunDay(answers: IntakeAnswersDto, day: number | 'any'): IntakeAnswersDto {
+  return day === 'any'
+    ? { ...answers, longRunDay: null, noLongRunPreference: true }
+    : { ...answers, longRunDay: day, noLongRunPreference: false };
 }
 
-export type ResultDraft = { distance: IntakeResultDto['distance'] | ''; time: string; timeSeconds: number | null; date: string };
+export type ResultDraft = { distance: IntakeResultDto['distance'] | ''; time: string; timeSeconds: number | null; date: string; route?: IntakeResultDto['route'] };
 
 export function isResultComplete(result: ResultDraft, today: string): boolean {
   return Boolean(result.distance && result.timeSeconds && result.timeSeconds > 0 && result.date && result.date <= today);
 }
-
-/** The no-result pace question of the onboarding (never in the Home card flow). */
-export type PaceAnswer = { choice: OnboardingNoResultChoice | ''; paceSeconds: number | null };
 
 export type IntakeScreenContext = {
   today: string;
   /** "האם יש לך תוצאה…": '' until answered (the answer itself is not stored, only the results). */
   hasResult: 'yes' | 'no' | '';
   results: readonly ResultDraft[];
-  /** In the onboarding only: without a result the threshold / easy pace is asked. */
-  pace?: PaceAnswer | null;
 };
+
+/** The self-estimated paces the athlete may type (seconds per km). */
+export const SELF_EASY_PACE_RANGE = { min: 180, max: 900 } as const;
+export const SELF_THRESHOLD_PACE_RANGE = { min: 150, max: 600 } as const;
+const inRange = (value: number | null | undefined, range: { min: number; max: number }) => value != null && value >= range.min && value <= range.max;
 
 export const CHOOSE_ONE = tk('Choose one of the options.');
 
@@ -152,11 +226,15 @@ export function intakeScreenErrors(screen: number, answers: IntakeAnswersDto, co
   const need = (key: string, ok: boolean, message: string = CHOOSE_ONE) => { if (!ok) errors[key] = message; };
   switch (screen) {
     case 1:
+      if (answers.birthYear == null) errors.birthSex = tk('Fill in the birth year.');
+      else if (!isBirthYearValid(answers.birthYear, context.today)) errors.birthSex = tk('The birth year is not valid.');
+      else need('birthSex', Boolean(answers.sex));
       need('sleepHours', Boolean(answers.sleepHours));
       break;
     case 2:
       need('weeklySportHours', Boolean(answers.weeklySportHours));
-      need('restDays', (answers.restDays?.length ?? 0) > 0 || Boolean(answers.noRestPreference));
+      need('runDays', (answers.runDays?.length ?? 0) > 0, tk('Choose at least one day.'));
+      if ((answers.runDays?.length ?? 0) > 0) need('longRunDay', answers.longRunDay != null || Boolean(answers.noLongRunPreference));
       need('gymAccess', answers.gymAccess != null);
       break;
     case 3: {
@@ -168,29 +246,41 @@ export function intakeScreenErrors(screen: number, answers: IntakeAnswersDto, co
     }
     case 4:
       need('ranLast3Months', answers.ranLast3Months != null);
+      if (answers.ranLast3Months === false) need('lastRan', Boolean(answers.lastRan));
       if (answers.ranLast3Months) {
         need('runsPerWeek', Boolean(answers.runsPerWeek));
         need('weeklyKm', (answers.weeklyKm ?? 0) > 0, tk('Fill in the km per week.'));
+        need('consecutiveWeeks', Boolean(answers.consecutiveWeeks));
       }
       need('hasResult', context.hasResult !== '');
       if (context.hasResult === 'yes') {
         need('results', context.results.length > 0 && context.results.every((result) => isResultComplete(result, context.today)),
           tk('Choose a distance and fill in the time and the date.'));
       }
-      if (context.hasResult === 'no' && context.pace) {
-        if (!context.pace.choice) errors.pace = CHOOSE_ONE;
-        else if (!context.pace.paceSeconds) errors.pace = context.pace.choice === 'easy' ? tk('Fill in your easy pace.') : tk('Fill in your threshold pace.');
+      if (context.hasResult === 'no') {
+        need('easyPace', inRange(answers.easyPaceSeconds, SELF_EASY_PACE_RANGE) || Boolean(answers.easyPaceUnknown),
+          tk('Fill in a pace, for example 6:15, or choose "I don’t know".'));
+        if (answers.thresholdKnown == null) errors.threshold = CHOOSE_ONE;
+        else if (answers.thresholdKnown && !inRange(answers.thresholdPaceSeconds, SELF_THRESHOLD_PACE_RANGE)) errors.threshold = tk('Fill in your threshold pace.');
       }
+      if (answers.maxHrKnown && !inRange(answers.maxHr, MAX_HR_RANGE)) errors.maxHr = tk('Fill in a heart rate between 120 and 230.');
       break;
     case 5:
+      need('painNow', Boolean(answers.painNow));
       need('injured', answers.injured != null);
+      if (answers.injured) need('injurySince', Boolean(answers.injurySince), tk('Choose since when.'));
       need('strength', answers.strength != null);
-      if (answers.strength) need('strengthFrequency', Boolean(answers.strengthFrequency));
+      if (answers.strength) need('strengthFrequency', Boolean(answers.strengthFrequency), tk('Choose how often.'));
       need('shoesAge', Boolean(answers.shoesAge));
       break;
     case 6:
       need('goalKind', Boolean(answers.goalKind));
-      if (answers.goalKind === 'race') need('raceDate', Boolean(answers.raceDate) && answers.raceDate! >= context.today, tk('Fill in the race date.'));
+      if (answers.goalKind === 'race') {
+        need('raceDistance', Boolean(answers.raceDistance) && (answers.raceDistance !== 'other' || Boolean(answers.raceDistanceOther?.trim())),
+          answers.raceDistance === 'other' ? tk('Write the distance.') : CHOOSE_ONE);
+        need('raceDate', Boolean(answers.raceDate) && answers.raceDate! >= context.today,
+          answers.raceDate ? tk('The race date has passed.') : tk('Fill in the race date.'));
+      }
       if (answers.goalKind === 'improve') {
         if (!answers.improveDistance) errors.improve = tk('Choose the distance you want to improve.');
         else if (!answers.improveCurrentSeconds || !answers.improveTargetSeconds) errors.improve = tk('Fill in today’s result and the goal time.');
@@ -207,14 +297,25 @@ export function intakeScreenErrors(screen: number, answers: IntakeAnswersDto, co
 export function intakeAnswersToSave(answers: IntakeAnswersDto, context: Pick<IntakeScreenContext, 'hasResult' | 'results' | 'today'>): IntakeAnswersDto {
   const results: IntakeResultDto[] = context.hasResult === 'yes'
     ? context.results.filter((result) => isResultComplete(result, context.today))
-      .map((result) => ({ distance: result.distance as IntakeResultDto['distance'], timeSeconds: result.timeSeconds!, date: result.date }))
+      .map((result) => ({ distance: result.distance as IntakeResultDto['distance'], timeSeconds: result.timeSeconds!, date: result.date, route: result.route ?? null }))
     : [];
   const next: IntakeAnswersDto = { ...answers, results };
-  if (!next.ranLast3Months) { next.runsPerWeek = null; next.weeklyKm = null; next.longestRunKm = null; }
+  if (next.ranLast3Months) next.lastRan = null;
+  else { next.runsPerWeek = null; next.weeklyKm = null; next.peakWeeklyKm = null; next.longestRunKm = null; next.consecutiveWeeks = null; }
+  if (context.hasResult === 'yes') {
+    next.easyPaceSeconds = null; next.easyPaceUnknown = false; next.thresholdKnown = null; next.thresholdPaceSeconds = null;
+  } else {
+    if (next.easyPaceUnknown) next.easyPaceSeconds = null;
+    if (!next.thresholdKnown) next.thresholdPaceSeconds = null;
+  }
+  if (!next.maxHrKnown) next.maxHr = null;
+  if (next.painNow !== 'mild' && next.painNow !== 'limits') next.painText = null;
+  if ((next.runDays?.length ?? 0) > 0) { next.restDays = []; next.noRestPreference = false; }
   if (!next.ranBefore) next.runningBackground = null;
-  if (!next.injured) { next.injuryPoints = []; next.injuryText = null; }
+  if (!next.injured) { next.injuryPoints = []; next.injuryText = null; next.injurySince = null; }
   if (!next.strength) { next.strengthFrequency = null; next.strengthText = null; }
-  if (next.goalKind !== 'race') { next.raceName = null; next.raceDate = null; next.raceTargetSeconds = null; }
+  if (next.goalKind !== 'race') { next.raceName = null; next.raceDate = null; next.raceTargetSeconds = null; next.raceDistance = null; }
+  if (next.raceDistance !== 'other') next.raceDistanceOther = null;
   if (next.goalKind !== 'other') next.goalOther = null;
   if (next.goalKind !== 'improve') { next.improveDistance = null; next.improveCurrentSeconds = null; next.improveTargetSeconds = null; }
   return next;
@@ -244,8 +345,11 @@ export function latestResultSeconds(results: readonly ResultDraft[], distance: s
   return [...same].sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0].timeSeconds;
 }
 
-/** The onboarding pace request: from the most recent result, else from the threshold / easy answer. */
-export function intakeOnboardingRequest(context: IntakeScreenContext): CompleteOnboardingRequestDto | null {
+/**
+ * The onboarding pace request: from the most recent result; else a known threshold pace, else an easy pace (both
+ * self-estimated, so they reach the coach as a suggestion); else "unknown", and the coach sets the paces.
+ */
+export function intakeOnboardingRequest(answers: IntakeAnswersDto, context: IntakeScreenContext): CompleteOnboardingRequestDto | null {
   if (context.hasResult === 'yes') {
     const latest = context.results
       .filter((result) => isResultComplete(result, context.today))
@@ -253,15 +357,18 @@ export function intakeOnboardingRequest(context: IntakeScreenContext): CompleteO
     if (!latest) return null;
     return buildOnboardingRequest({ kind: 'result', distance: latest.distance, timeSeconds: latest.timeSeconds, date: latest.date }, context.today);
   }
-  if (context.hasResult === 'no' && context.pace) {
-    return buildOnboardingRequest({ kind: 'none', choice: context.pace.choice, paceSeconds: context.pace.paceSeconds }, context.today);
-  }
-  return null;
+  if (context.hasResult !== 'no') return null;
+  const choice: OnboardingNoResultChoice =
+    answers.thresholdKnown && inRange(answers.thresholdPaceSeconds, SELF_THRESHOLD_PACE_RANGE) ? 'threshold'
+      : !answers.easyPaceUnknown && inRange(answers.easyPaceSeconds, EASY_PACE_RANGE) ? 'easy'
+        : 'unknown';
+  const paceSeconds = choice === 'threshold' ? answers.thresholdPaceSeconds ?? null : choice === 'easy' ? answers.easyPaceSeconds ?? null : null;
+  return buildOnboardingRequest({ kind: 'none', choice, paceSeconds }, context.today);
 }
 
 /** The saved results as editable rows. */
 export function resultDrafts(results: readonly IntakeResultDto[] | null | undefined): ResultDraft[] {
-  return (results ?? []).map((result) => ({ distance: result.distance, time: secondsToClock(result.timeSeconds), timeSeconds: result.timeSeconds, date: result.date }));
+  return (results ?? []).map((result) => ({ distance: result.distance, time: secondsToClock(result.timeSeconds), timeSeconds: result.timeSeconds, date: result.date, route: result.route ?? null }));
 }
 
 function secondsToClock(total: number): string {
