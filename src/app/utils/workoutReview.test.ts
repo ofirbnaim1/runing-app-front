@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import type { StepBlock } from './plannedVsActualSummary.ts';
 import type { PlanStepSpan } from './planOverlay.ts';
 import {
@@ -7,7 +8,6 @@ import {
   buildRecommendation,
   buildReviewPillars,
   buildReviewSentence,
-  consistencyScoreFromSeconds,
   defaultSelectedStep,
   findFastestKm,
   hardZoneTime,
@@ -44,24 +44,18 @@ test('grade words and ring tones follow the approved bands', () => {
   assert.equal(reviewGrade(null), null);
 });
 
-test('consistency: ±2s is 100, ±10s is 0, ±6s is 50', () => {
-  assert.equal(consistencyScoreFromSeconds(2), 100);
-  assert.equal(consistencyScoreFromSeconds(6), 50);
-  assert.equal(consistencyScoreFromSeconds(12), 0);
-  assert.equal(consistencyScoreFromSeconds(null), null);
-});
-
-test('pillars prefer the server v4 fields and fall back to the older ones', () => {
+test('pillars prefer the server fields and fall back to the older ones; no consistency part (2026-11-22)', () => {
   const blocks = reps([-3, 0, 0, 0, 4], [232, 236, 238, 237, 244]);
+  // An old stored result may still carry consistency: it is ignored.
   const v4 = buildReviewPillars({ paceScore: 95, completionScore: 100, consistencyScore: 50, consistencySeconds: 6 } as never, blocks);
-  assert.deepEqual(v4, { pace: 95, completion: 100, consistency: 50, consistencySeconds: 6, progression: null });
+  assert.deepEqual(v4, { pace: 95, completion: 100, progression: null });
   const old = buildReviewPillars({ paceAccuracy: 0.91, stepsCompleted: 4, stepsCount: 5 }, blocks);
-  assert.deepEqual(old, { pace: 91, completion: 80, consistency: 50, consistencySeconds: 6, progression: null });
+  assert.deepEqual(old, { pace: 91, completion: 80, progression: null });
 });
 
 test('the sentence counts reps in range and close ones', () => {
   const blocks = reps([-3, 0, 0, 0, 4], [232, 236, 238, 237, 244]);
-  const pillars = { pace: 95, completion: 100, consistency: 50, consistencySeconds: 6 };
+  const pillars = { pace: 95, completion: 100 };
   assert.equal(buildReviewSentence(blocks, pillars), '3 of 5 reps in the target range, and 2 close to it. The volume was completed in full.');
   const missed = [...blocks.slice(0, 3), block({ stepIndex: 9, repNumber: 4, status: 'not_run', deviation: null })];
   assert.equal(buildReviewSentence(missed, pillars), '3 of 4 reps were run.');
@@ -69,7 +63,7 @@ test('the sentence counts reps in range and close ones', () => {
 
 test('a single main segment reports its pace against the range', () => {
   const blocks = [block({ stepIndex: 1, repNumber: 1, deviation: 4, status: 'slight', actualPaceSeconds: 244 })];
-  assert.equal(buildReviewSentence(blocks, { pace: 80, completion: 90, consistency: null, consistencySeconds: null }), 'The main segment at 4:04, 4s slower than the target range.');
+  assert.equal(buildReviewSentence(blocks, { pace: 80, completion: 90 }), 'The main segment at 4:04, 4s slower than the target range.');
 });
 
 test('main-segment badge: the average of the reps, or the path of a progression', () => {
@@ -93,27 +87,31 @@ function progressionRun(): StepBlock[] {
   ];
 }
 
-test('progression: targets faster step by step replace consistency with the progression count', () => {
+test('progression: targets faster step by step give the progression count', () => {
   const blocks = progressionRun();
   assert.equal(isProgressionRun(blocks), true);
   assert.equal(isProgressionRun(reps([0, 0, 0], [236, 238, 237])), false);
   assert.equal(isProgressionRun(reps([0, 0, 0], [236, 238, 237]), true), true);
   const pillars = buildReviewPillars({ paceScore: 100, completionScore: 100 } as never, blocks, true);
-  assert.equal(pillars.consistency, null);
-  assert.equal(pillars.consistencySeconds, null);
   assert.deepEqual(pillars.progression, { done: 4, total: 4 });
   assert.equal(buildReviewSentence(blocks, pillars, { plannedKm: 25.5, actualKm: 21.8 }), '4 of 4 segments in range, each faster than the one before.');
 });
 
-test('no client-side spread for segments with different targets', () => {
-  const pillars = buildReviewPillars({ paceScore: 100, completionScore: 100 } as never, progressionRun(), false);
-  assert.equal(pillars.consistencySeconds, null);
-  assert.equal(pillars.consistency, null);
+test('the score card shows pace accuracy and completion only, and says so (2026-11-22)', () => {
+  const card = readFileSync(new URL('../components/workouts/review/ReviewSummaryCard.tsx', import.meta.url), 'utf8');
+  const code = card.split(/\r?\n/).filter((line) => !line.trimStart().startsWith('//')).join('\n');
+  assert.doesNotMatch(code, /Consistency|consistency/);
+  assert.match(card, /label=\{t\('Pace accuracy'\)\}/);
+  assert.match(card, /label=\{t\('Completion'\)\}/);
+  assert.match(card, /pace accuracy 62\.5% and completion 37\.5%/);
+  // A steady build is not judged: no "high consistency" finding.
+  const insights = buildInsights({ blocks: reps([0, 0, 0], [237, 237, 237]), pillars: { pace: 100, completion: 100 } });
+  assert.ok(!insights.good.some((insight) => (insight.id as string) === 'high_consistency'));
 });
 
 test('"volume in full" also needs the distance', () => {
   const blocks = reps([0, 0, 0], [236, 238, 237]);
-  const pillars = { pace: 100, completion: 100, consistency: 100, consistencySeconds: 1 };
+  const pillars = { pace: 100, completion: 100 };
   assert.equal(buildReviewSentence(blocks, pillars, { plannedKm: 12, actualKm: 9 }), '3 of 3 reps in the target range.');
   assert.equal(buildReviewSentence(blocks, pillars, { plannedKm: 12, actualKm: 12.1 }), '3 of 3 reps in the target range. The volume was completed in full.');
 });
@@ -128,7 +126,7 @@ test('planned duration: timed steps plus distance at the target pace, approximat
 
 test('insights: fast start, fade, reps in range; at most two per side', () => {
   const blocks = reps([-3, 0, 0, 0, 4], [232, 236, 238, 237, 244]);
-  const insights = buildInsights({ blocks, pillars: { pace: 95, completion: 100, consistency: 50, consistencySeconds: 6 }, plannedKm: 12.6, actualKm: 12.7 });
+  const insights = buildInsights({ blocks, pillars: { pace: 95, completion: 100 }, plannedKm: 12.6, actualKm: 12.7 });
   assert.deepEqual(insights.improve.map((i) => i.id), ['fast_start', 'fade']);
   assert.deepEqual(insights.good.map((i) => i.id), ['reps_in_range', 'full_completion']);
   assert.equal(insights.good[0].title, '3/5 reps');
@@ -138,7 +136,7 @@ test('insights: fast start, fade, reps in range; at most two per side', () => {
 
 test('insights never invent a finding on a clean run', () => {
   const blocks = reps([0, 0, 0], [238, 237, 236]);
-  const insights = buildInsights({ blocks, pillars: { pace: 100, completion: 100, consistency: 100, consistencySeconds: 1 } });
+  const insights = buildInsights({ blocks, pillars: { pace: 100, completion: 100 } });
   assert.equal(insights.improve.length, 0);
   assert.deepEqual(insights.good.map((i) => i.id), ['negative_split', 'reps_in_range']);
   assert.equal(buildRecommendation(insights, blocks), 'A clean session. Keep the same progression next week.');
@@ -187,7 +185,7 @@ function recoveryRun(recoveryEndHr: number[], lastRepRun = true) {
 }
 
 test('recovery: the last recovery before a rep vs the first, 15 beats or more is short', () => {
-  const pillars = { pace: 100, completion: 100, consistency: 100, consistencySeconds: 1 };
+  const pillars = { pace: 100, completion: 100 };
   const poor = buildInsights({ ...recoveryRun([124, 128, 145]), pillars });
   assert.deepEqual(poor.improve.map((i) => i.id), ['poor_recovery']);
   assert.equal(poor.improve[0].text, 'the heart rate ended the last recovery at 148, 18 beats above the first.');
@@ -199,7 +197,7 @@ test('recovery: the last recovery before a rep vs the first, 15 beats or more is
 });
 
 test('recovery: a last recovery not followed by a rep is left out', () => {
-  const pillars = { pace: 100, completion: 100, consistency: 100, consistencySeconds: 1 };
+  const pillars = { pace: 100, completion: 100 };
   // The last rep was not run, so the third recovery (157, cut short) does not count.
   const insights = buildInsights({ ...recoveryRun([124, 130, 157], false), pillars });
   assert.ok(!insights.improve.some((i) => i.id === 'poor_recovery'));
