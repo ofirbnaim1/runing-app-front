@@ -1,38 +1,38 @@
 import { useState } from 'react';
 import type { SeasonPlan, SeasonWeek } from '../../../api/planning-contracts';
 import { t } from '../../../i18n/i18n.ts';
-import { blockOf, kmText, RACE_SLOTS, raceSlot, raceSlotFlags, raceSlotLabel, type RaceSlot, LONG_RUN_KINDS, longRunLabel, parseKm, SESSION_KINDS, sessionLabel, weekSessions } from '../../../utils/seasonPlan.ts';
+import { blockOf, kmText, RACE_SLOTS, raceSlot, raceSlotFlags, raceSlotLabel, type RaceSlot, parseKm, SESSION_KINDS, sessionLabel, weekSessions } from '../../../utils/seasonPlan.ts';
+import { readShape, shapePace, vdotLongPaces } from '../../../utils/longRunShapes.ts';
 import { ChoiceChips, GroupedInputRow, GroupedRow, GroupedSection } from '../../glass';
+import { LongShapePicker } from './LongShapePicker';
 
 export type SeasonWeekEditorProps = {
   plan: SeasonPlan;
   week: SeasonWeek;
   onChange: (week: SeasonWeek) => void;
+  /** The athlete's VDOT: the long's preview shows their paces. */
+  vdot?: number | null;
 };
 
 const INHERIT = 'inherit';
 
 /** One week of the season, as a grouped list. Choices left on "From the block" follow the block. */
-export function SeasonWeekEditor({ plan, week, onChange }: SeasonWeekEditorProps) {
+export function SeasonWeekEditor({ plan, week, onChange, vdot }: SeasonWeekEditorProps) {
   const [openRow, setOpenRow] = useState('');
   const [km, setKm] = useState(kmText(week.plannedKm));
   const [longKm, setLongKm] = useState(kmText(week.longKm));
-  const [marathonKm, setMarathonKm] = useState(kmText(week.marathonKmInLong));
-  const [halfKm, setHalfKm] = useState(kmText(week.halfMarathonKmInLong));
   const block = blockOf(plan, week);
   const previous = plan.weeks.find((item) => item.number === week.number - 1);
   const toggle = (row: string) => setOpenRow((current) => (current === row ? '' : row));
-  const longKind = week.longRun || week.longRunTurn || block?.longRun;
   const sessions = weekSessions(plan, { ...week, keySessionCode: null });
   const race = week.races[0];
+  // The week's own long shape, and what it follows when it has none: its turn, else the block's.
+  const own = week.longRun ? readShape(week.longRun, week.longRunPace) : { shape: null, pace: null };
+  const inherited = readShape(week.longRunTurn || block?.longRun, block?.longRunPace);
 
   const secondOptions = [
     { value: INHERIT, label: t('From the block') },
     ...SESSION_KINDS.map((value) => ({ value, label: sessionLabel(value) })),
-  ];
-  const longOptions = [
-    { value: INHERIT, label: t('From the block') },
-    ...LONG_RUN_KINDS.map((value) => ({ value, label: longRunLabel(value, null, plan.raceDistanceKm) })),
   ];
 
   return (
@@ -90,31 +90,21 @@ export function SeasonWeekEditor({ plan, week, onChange }: SeasonWeekEditorProps
           open={openRow === 'long'}
           onToggle={() => toggle('long')}
         >
-          <ChoiceChips
-            ariaLabel={t('Long run type')}
-            options={longOptions}
-            value={week.longRun || INHERIT}
-            onChange={(value) => onChange({ ...week, longRun: value === INHERIT ? null : value })}
+          <LongShapePicker
+            mode="week"
+            value={{ shape: own.shape, pace: week.longRunPace ?? null, fastKm: week.longFastKm ?? null }}
+            inheritedPace={{ shape: inherited.shape, pace: shapePace(inherited.shape, inherited.pace, plan.raceDistanceKm) }}
+            onChange={(patch) => onChange({
+              ...week,
+              ...('shape' in patch ? { longRun: patch.shape ?? null } : {}),
+              ...('pace' in patch ? { longRunPace: patch.pace ?? null } : {}),
+              ...('fastKm' in patch ? { longFastKm: patch.fastKm ?? null } : {}),
+            })}
+            raceKm={plan.raceDistanceKm}
+            sampleKm={week.longKm}
+            paces={vdotLongPaces(vdot)}
           />
         </GroupedRow>
-        {longKind === 'marathon_part' ? (
-          <GroupedInputRow
-            label={t('Marathon pace km in the long run')}
-            value={marathonKm}
-            inputMode="decimal"
-            unit={t('km')}
-            onChange={(value) => { setMarathonKm(value); onChange({ ...week, marathonKmInLong: parseKm(value) }); }}
-          />
-        ) : null}
-        {week.halfMarathonKmInLong != null || halfKm ? (
-          <GroupedInputRow
-            label={t('Half marathon pace km in the long run')}
-            value={halfKm}
-            inputMode="decimal"
-            unit={t('km')}
-            onChange={(value) => { setHalfKm(value); onChange({ ...week, halfMarathonKmInLong: parseKm(value) }); }}
-          />
-        ) : null}
       </GroupedSection>
 
       <GroupedSection note={race?.name}>

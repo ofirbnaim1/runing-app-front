@@ -4,6 +4,7 @@ import { catalogForm, formsOfType } from '../planning/workout-catalog-forms.ts';
 import { SHARPENER_FORM_ID } from '../planning/workout-catalog-quality.ts';
 import { normalizeWorkoutType, type OfferedWorkoutType } from '../planning/workout-code.ts';
 import { toProposalTemplates, type ProposalTemplate } from './week-proposal.ts';
+import { builtLongShapes } from './season-long-shapes.ts';
 
 // ה7: the week proposal climbs the whole catalog, not only what the coach saved. A catalog workout fills a ladder
 // step the Library has no workout for; it is saved to the Library (in its type folder) only when the coach approves.
@@ -180,7 +181,7 @@ export function longEasyCandidates(): LongEasyCandidate[] {
 
 /** Every catalog form the proposal can pick: what a catalog templateId resolves to. */
 export function allCatalogCandidates(): CatalogCandidate[] {
-  return [...catalogCandidates(), ...sharpenerCandidates(), ...runwalkCandidates(), ...longFinishCandidates(), ...longEasyCandidates()];
+  return [...catalogCandidates(), ...sharpenerCandidates(), ...runwalkCandidates(), ...longFinishCandidates(), ...longEasyCandidates(), ...builtLongShapes()];
 }
 
 /** The plain long runs as the proposal reads them (a Library workout with the same code stands in). */

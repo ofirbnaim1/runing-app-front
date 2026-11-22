@@ -762,7 +762,9 @@ const seasonWeek = (extra: Partial<WeekProposalSeason> = {}): WeekProposalSeason
   raceDistanceKm: 42.2,
   plannedKm: 66,
   longKm: 22,
-  longRun: 'marathon_part',
+  longRun: 'fast_finish',
+  longRunPace: 'M',
+  longFastKm: 6,
   marathonKmInLong: 6,
   halfMarathonKmInLong: null,
   keySession: 'tempo_t',
@@ -807,7 +809,7 @@ test('a season week is built from the plan: its volume, its long run with the ma
   assert.equal(info.phase, 'בנייה');
   const long = result.suggestions.find((item) => item.kind === 'long')!;
   assert.equal(long.km, 22);
-  assert.equal(long.templateId, 'lng-m-22-6');
+  assert.equal(long.templateId, 'catalog:lng-finish-m?distance=d22000&finish=d6000');
   const quality = result.suggestions.filter((item) => item.kind === 'quality');
   assert.deepEqual(quality.map((item) => [dayIndex(item.date), item.templateId]), [[1, 'tmp-t8'], [4, 'int-10k-5']]);
   assert.ok(quality.every((item) => item.why?.includes('תכנית העונה')));
@@ -858,8 +860,22 @@ test('a season session the Library cannot serve leaves a note, a half part picks
   assert.equal(easy?.template.templateId, 'lng-e-22');
   const deload = seasonLongChoice(SEASON_LIBRARY, seasonWeek({ longRun: 'easy', deload: true }), 18, 'M');
   assert.equal(deload?.template.templateId, 'lng-e-18');
-  const part = seasonLongChoice(SEASON_LIBRARY, seasonWeek({ marathonKmInLong: 11 }), 22, 'M');
-  assert.equal(part?.template.templateId, 'lng-m-22-10');
+  const part = seasonLongChoice(SEASON_LIBRARY, seasonWeek({ longFastKm: 10 }), 22, 'M');
+  assert.equal(part?.template.templateId, 'catalog:lng-finish-m?distance=d22000&finish=d10000');
+});
+
+test('a 15K plan\'s long run is built from its shape, never as an easy long (2026-11-21)', () => {
+  const week15 = seasonWeek({ raceDistanceKm: 15, longKm: 16, longRun: 'fast_finish', longRunPace: null, longFastKm: 4, marathonKmInLong: null });
+  const long = seasonLongChoice(SEASON_LIBRARY, week15, 16, 'HM');
+  assert.equal(long?.template.templateId, 'catalog:lng-finish-hm?distance=d16000&finish=d4000');
+  // An old plan's kind reads as the shape it meant.
+  const legacy = seasonLongChoice(SEASON_LIBRARY, seasonWeek({ raceDistanceKm: 15, longKm: 16, longRun: 'part_15k', longRunPace: null, longFastKm: 4, marathonKmInLong: null }), 16, 'HM');
+  assert.equal(legacy?.template.templateId, long?.template.templateId);
+  // Every shape with a fast part finds its Library family.
+  for (const [longRun, longRunPace] of [['middle_block', 'M'], ['repeats_inside', 'T'], ['surges', 'every_km'], ['progressive', null]] as const) {
+    const shaped = seasonLongChoice(SEASON_LIBRARY, seasonWeek({ longRun, longRunPace, longFastKm: 6 }), 22, 'M');
+    assert.match(shaped?.template.templateId ?? '', /^catalog:lng-/, longRun);
+  }
 });
 
 test('seasonPick keeps to the pace anchor and the nearest main part; the coach\'s week code wins', () => {

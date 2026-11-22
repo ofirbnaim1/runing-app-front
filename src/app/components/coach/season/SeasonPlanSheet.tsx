@@ -33,7 +33,7 @@ export const raceChipLabel = (race: Pick<SeasonRaceOption, 'name' | 'date'>) => 
 import {
   applyWeekEdit,
   kmText,
-  LONG_RUN_KINDS,
+  blockLongWeeks,
   longRunLabel,
   parseKm,
   phaseLabel,
@@ -65,6 +65,8 @@ import { BottomSheet, ChoiceChips, GroupedInputRow, GroupedRow, GroupedSection, 
 import { useIsDesktopDialog } from '../../ui/bottom-sheet';
 import { cn } from '../../ui/utils';
 import { SeasonArc } from './SeasonArc';
+import { LongShapePicker } from './LongShapePicker';
+import { longPreviewText, longShapeLabel, readShape, vdotLongPaces } from '../../../utils/longRunShapes.ts';
 import { SeasonWeekDetail } from './SeasonWeekDetail';
 import { SeasonWeekEditor } from './SeasonWeekEditor';
 import { LadderWeekDetail, LadderWeekEditor } from './LadderWeekEditor';
@@ -270,20 +272,39 @@ function WeeksTable({ plan, progress, onOpen }: { plan: SeasonPlan; progress: Ma
 
 function BlockRows({
   block,
+  plan,
   raceKm,
+  vdot,
+  isDesktop,
   openRow,
   onToggle,
   onChange,
 }: {
   block: SeasonBlock;
+  plan: SeasonPlan;
   raceKm?: number | null;
+  vdot?: number | null;
+  isDesktop: boolean;
   openRow: string;
   onToggle: (row: string) => void;
   onChange: (block: SeasonBlock) => void;
 }) {
   const sessionOptions: { value: string; label: string }[] = SESSION_KINDS.map((value) => ({ value, label: sessionLabel(value) }));
-  const longOptions: { value: string; label: string }[] = LONG_RUN_KINDS.map((value) => ({ value, label: longRunLabel(value, null, raceKm) }));
-  const lightLongOptions = [{ value: SAME_AS_BLOCK, label: t('Same as the block') }, ...longOptions.filter((option) => option.value !== 'other')];
+  // The long run by its shape: the weeks of the block as they come out of it, and the longest one as the preview.
+  const longShape = readShape(block.longRun, block.longRunPace);
+  const longValue = longRunLabel(block.longRun, block.longRunOther, raceKm, { pace: block.longRunPace, paceOther: block.longRunPaceOther, strides: block.longRunStrides });
+  const paces = vdotLongPaces(vdot);
+  const longWeeks = blockLongWeeks(plan, { ...block, longRun: longShape.shape ?? block.longRun, longRunPace: longShape.pace });
+  const sample = longWeeks.filter((item) => !item.light && !item.race && item.km).sort((a, b) => (b.km ?? 0) - (a.km ?? 0))[0];
+  const weekLines = longWeeks.map((item) => ({
+    key: item.week.weekStart,
+    label: item.light ? `${t('Week {number}', { number: item.week.number })} · ${t('Lighter')}` : t('Week {number}', { number: item.week.number }),
+    text: item.race
+      ?? (item.km && item.shape && item.shape !== 'other'
+        ? longPreviewText(item.shape, item.pace, item.km, item.fastKm, null, item.shape === 'easy' && !item.light && Boolean(block.longRunStrides))
+        : longShapeLabel(item.shape, block.longRunOther)),
+    light: item.light,
+  }));
   // The main kind cannot alternate with itself, and "none" is not a session to take a turn.
   const alternateOptions = (main: string) => sessionOptions.filter((option) => option.value !== main && option.value !== 'none');
   const row = (name: string) => `${block.phase}-${name}`;
@@ -322,25 +343,51 @@ function BlockRows({
       </GroupedRow>
       <GroupedRow
         label={t('Long run')}
-        value={longRunLabel(block.longRun, block.longRunOther, raceKm)}
+        value={longValue}
         placeholder={t('Not chosen')}
         open={openRow === row('long')}
         onToggle={() => onToggle(row('long'))}
       >
-        <ChoiceChips ariaLabel={t('Long run')} options={longOptions} value={block.longRun} onChange={(longRun) => onChange({ ...block, longRun })} />
-        {block.longRun === 'other' ? otherField(block.longRunOther, t('Long run'), (longRunOther) => onChange({ ...block, longRunOther })) : null}
+        <LongShapePicker
+          mode="block"
+          value={{ shape: longShape.shape, pace: longShape.pace, paceOther: block.longRunPaceOther, other: block.longRunOther, strides: block.longRunStrides, fastKm: block.longRunFastKm, fastKmTo: block.longRunFastKmTo }}
+          onChange={(patch) => onChange({
+            ...block,
+            // An old kind is saved as the shape and pace it meant.
+            longRun: longShape.shape ?? block.longRun,
+            longRunPace: longShape.pace,
+            ...('shape' in patch ? { longRun: patch.shape ?? '' } : {}),
+            ...('pace' in patch ? { longRunPace: patch.pace ?? null } : {}),
+            ...('paceOther' in patch ? { longRunPaceOther: patch.paceOther ?? null } : {}),
+            ...('other' in patch ? { longRunOther: patch.other ?? null } : {}),
+            ...('strides' in patch ? { longRunStrides: Boolean(patch.strides) } : {}),
+            ...('fastKm' in patch ? { longRunFastKm: patch.fastKm ?? null } : {}),
+            ...('fastKmTo' in patch ? { longRunFastKmTo: patch.fastKmTo ?? null } : {}),
+          })}
+          raceKm={raceKm}
+          sampleKm={sample?.km}
+          paces={paces}
+          weeks={weekLines}
+          isDesktop={isDesktop}
+        />
       </GroupedRow>
       <GroupedRow
         label={t('Long run in a lighter week')}
-        value={block.longRunInLightWeek ? longRunLabel(block.longRunInLightWeek, null, raceKm) : t('Same as the block')}
+        value={block.longRunInLightWeek ? longRunLabel(block.longRunInLightWeek, null, raceKm, { pace: block.longRunPace }) : t('Same as the block')}
         open={openRow === row('light')}
         onToggle={() => onToggle(row('light'))}
       >
         <ChoiceChips
           ariaLabel={t('Long run in a lighter week')}
-          options={lightLongOptions}
-          value={block.longRunInLightWeek || SAME_AS_BLOCK}
-          onChange={(kind) => onChange({ ...block, longRunInLightWeek: kind === SAME_AS_BLOCK ? null : kind })}
+          options={[{ value: SAME_AS_BLOCK, label: t('Same as the block') }]}
+          value={block.longRunInLightWeek ? '' : SAME_AS_BLOCK}
+          onChange={() => onChange({ ...block, longRunInLightWeek: null })}
+        />
+        <LongShapePicker
+          mode="light"
+          value={{ shape: block.longRunInLightWeek ? readShape(block.longRunInLightWeek).shape : null, pace: null }}
+          onChange={(patch) => { if ('shape' in patch) onChange({ ...block, longRunInLightWeek: patch.shape ?? null }); }}
+          raceKm={raceKm}
         />
       </GroupedRow>
     </GroupedSection>
@@ -713,7 +760,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
       ) : editing ? (
         ladder ? <LadderWeekEditor plan={plan} week={editing} onChange={setEditing} /> : (
           <div className="g-season-split">
-            <SeasonWeekEditor plan={plan} week={editing} onChange={setEditing} />
+            <SeasonWeekEditor plan={plan} week={editing} onChange={setEditing} vdot={context.startingPoint?.vdot} />
             <div className="g-season-preview min-w-0"><SeasonWeekPreview plan={plan} week={editing} onOpenProposal={onOpenProposal} /></div>
           </div>
         )
@@ -905,7 +952,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
                     const change = (next: SeasonBlock) => update({ blocks: [...(form.blocks.length ? form.blocks : plan.blocks).filter((item) => item.phase !== next.phase), next] });
                     return <LadderBlockRows key={block.phase} block={{ ...block, weeks: shown.weeks }} openRow={openRow} onToggle={toggleRow} onChange={change} />;
                   }
-                  return <BlockRows key={block.phase} block={{ ...block, weeks: shown.weeks }} raceKm={plan.raceDistanceKm} openRow={openRow} onToggle={toggleRow} onChange={setBlock} />;
+                  return <BlockRows key={block.phase} block={{ ...block, weeks: shown.weeks }} plan={plan} raceKm={plan.raceDistanceKm} vdot={context.startingPoint?.vdot} isDesktop={isDesktop} openRow={openRow} onToggle={toggleRow} onChange={setBlock} />;
                 })}
               </div>
               {ladder
