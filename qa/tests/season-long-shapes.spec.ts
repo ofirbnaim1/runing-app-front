@@ -1,0 +1,88 @@
+import { expect, test } from '@playwright/test';
+import { athlete, authFile } from './qa-env';
+
+// 2026-11-21: the long run by its shape. The coach picks a shape tile (each with its pace strip), the pace of its fast
+// part and the fast km for the block; the preview reads the long as the athlete runs it, names its Library family,
+// and lists the long of every week of the block (the lighter week easy). A 15K plan's long used to become an easy long.
+// Every server answer is given here, so nothing is written.
+test.use({ storageState: authFile('coach') });
+
+const iso = (date: Date) => date.toISOString().slice(0, 10);
+const START = new Date(Date.UTC(2026, 10, 15));
+const weekStart = (n: number) => iso(new Date(START.getTime() + (n - 1) * 7 * 86_400_000));
+const COUNT = 6;
+const weeks = Array.from({ length: COUNT }, (_, index) => ({
+  number: index + 1, weekStart: weekStart(index + 1), phase: 'build', deload: index + 1 === 4, deloadByCoach: false, postRace: false,
+  plannedKm: 40 + index * 2, longKm: index + 1 === 4 ? 13 : 14 + index, sources: {}, keySessionDay: 1, secondSessionDay: 3, keySessionKm: 5, secondSessionKm: 4,
+  keySessionTurn: 'tempo_t', secondSessionTurn: 'intervals', longRunTurn: index + 1 === 4 ? 'easy' : 'part_15k', races: [],
+}));
+// An old plan: its long is still "part at 15K pace", and it reads as a fast finish at HM.
+const blocks = [
+  { phase: 'build', weeks: COUNT, keySession: 'tempo_t', secondSession: 'intervals', longRun: 'part_15k', longRunInLightWeek: 'easy' },
+  { phase: 'specific', weeks: 0, keySession: 'tempo_t', secondSession: 'intervals', longRun: 'easy' },
+  { phase: 'taper', weeks: 0, keySession: 'tempo_t', secondSession: 'intervals', longRun: 'easy' },
+];
+const plan = {
+  clubId: 'c', athleteId: 'a', status: 'draft', raceGoalId: 'g', raceName: 'מירוץ 15 ק"מ', raceDate: weekStart(COUNT + 1), raceDistanceKm: 15,
+  startWeek: weekStart(1), deloadEvery: 4, peakWeeklyKm: 55, blocks, weeks, updatedAt: '', updatedByEmail: '',
+};
+
+test('the coach picks the long run by its shape, and sees it in every week of the block', async ({ page }, info) => {
+  const who = athlete('noa');
+  const sent: Array<{ blocks?: Array<Record<string, unknown>> }> = [];
+  await page.route(`**/api/coach/athletes/${who.athleteId}/season-plan`, (route) => {
+    if (route.request().method() !== 'GET') sent.push(route.request().postDataJSON());
+    return route.fulfill({
+      json: route.request().method() === 'GET'
+        ? { races: [{ goalId: 'g', name: 'מירוץ 15 ק"מ', date: weekStart(COUNT + 1), distanceKm: 15, priority: 'A', daysUntil: 45 }], startingPoint: { vdot: 45 }, warnings: [], today: iso(new Date()), plan }
+        : { plan, warnings: [] },
+    });
+  });
+  await page.route('**/season-plan/preview', (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ json: { plan, warnings: [] } });
+  });
+
+  await page.goto(`/planning/athlete-view?athleteId=${encodeURIComponent(who.athleteId)}&tab=board`);
+  await page.locator('.g-season-open').click();
+  const sheet = page.getByTestId('season-plan-sheet');
+  await expect(sheet).toBeVisible();
+  const block = page.getByTestId('season-block-build');
+  for (let i = 0; i < 3 && !(await block.isVisible()); i++) {
+    const next = page.getByTestId('season-next');
+    if (await next.isVisible()) await next.click();
+    else await sheet.getByRole('button', { name: /איכות|בלוקים/ }).first().click();
+  }
+  await expect(block).toBeVisible();
+
+  // The old kind reads as its shape.
+  const longRow = block.getByRole('button', { name: /ריצה ארוכה/ }).first();
+  await expect(longRow).toContainText('סיום מהיר · HM');
+  await longRow.click();
+  const tiles = block.getByTestId('long-shape-tiles');
+  await expect(tiles.getByRole('radio')).toHaveCount(7);
+  await expect(tiles.getByRole('radio', { name: 'סיום מהיר' })).toHaveAttribute('aria-checked', 'true');
+
+  // Fast km that grows over the block: 4 to 6, the lighter week easy.
+  await block.getByTestId('long-fast-km').getByRole('radio', { name: 'גדל' }).click();
+  const preview = block.getByTestId('long-preview');
+  await expect(preview).toContainText('ק"מ בקצב HM');
+  await expect(preview).toContainText('מהספרייה:');
+  // "@HM" stays one Latin run: it read "HM@" in the right-to-left line.
+  await expect(preview).toContainText('⁦@HM⁩');
+  const list = block.getByTestId('long-weeks');
+  if (info.project.name === 'phone') await block.locator('.g-lshape-fold > summary').click();
+  await expect(list.locator('li')).toHaveCount(COUNT);
+  await expect(list.locator('li').nth(0)).toContainText('4 ק"מ בקצב HM');
+  await expect(list.locator('li').nth(COUNT - 1)).toContainText('6 ק"מ בקצב HM');
+  await expect(list.locator('li').nth(3)).toContainText('הפחתה');
+  await expect(list.locator('li').nth(3)).not.toContainText('בקצב');
+  await page.screenshot({ path: `test-results/season-long-shapes-${info.project.name}.png`, fullPage: true });
+
+  // Another shape: a block in the middle, at M.
+  await tiles.getByRole('radio', { name: 'גוש באמצע' }).click();
+  await expect(block.getByTestId('long-pace')).toContainText('קצב הגוש');
+  await expect(preview).toContainText('ק"מ בקצב M');
+  await block.getByTestId('long-preview').screenshot({ path: `test-results/season-long-preview-${info.project.name}.png` });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+});

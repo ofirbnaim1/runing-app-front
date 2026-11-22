@@ -19,6 +19,7 @@ import { t, tn } from '../i18n/i18n.ts';
 import { formatMonthDay } from './coachGlass.ts';
 import { formatDurationUnits } from './formatters.ts';
 import { weekdayName } from './progressText.ts';
+import { fallbackFastKm, hasFastPart, LONG_SHAPES, longPaceLabel, longRunText, longShapeLabel, readShape, shapePace } from './longRunShapes.ts';
 
 // Pure rules of the coach's season plan screens. The server owns the calendar; this reads it for display.
 
@@ -26,9 +27,7 @@ export const SESSION_KINDS = [
   'repetitions', 'intervals', 'intervals_5k', 'intervals_10k', 'tempo_t', 'tempo_15k', 'tempo_hm', 'tempo_m', 'progression',
   'fartlek', 'hills', 'test', 'runwalk', 'easy', 'recovery', 'strides', 'long', 'none', 'other',
 ] as const;
-export const LONG_RUN_KINDS = ['easy', 'progressive_finish', 'marathon_part', 'half_part', 'part_15k', 'other'] as const;
-
-const MARATHON_FROM_KM = 30;
+export const LONG_RUN_KINDS = LONG_SHAPES;
 
 export function phaseLabel(phase: SeasonPhase): string {
   if (phase === 'specific') return t('Specific');
@@ -217,19 +216,72 @@ export function toggleAlternate(alternates: string[] | undefined, kind: string):
   return list.includes(kind) ? list.filter((item) => item !== kind) : [...list, kind];
 }
 
-/** The progressive long run always ends around the goal: M for a marathon, HM for anything shorter. */
-export function longRunLabel(kind: string | null | undefined, other?: string | null, raceKm?: number | null): string {
-  switch (kind) {
-    case 'easy': return t('Easy');
-    case 'progressive_finish':
-      if (raceKm == null) return t('Progressive finish');
-      return raceKm >= MARATHON_FROM_KM ? t('Progressive finish to M pace') : t('Progressive finish to HM pace');
-    case 'marathon_part': return t('Part at marathon pace');
-    case 'half_part': return t('Part at half marathon pace');
-    case 'part_15k': return t('Part at 15K pace');
-    case 'other': return other?.trim() || t('Other');
-    default: return '';
+/** The long run by its shape and the pace of its fast part: "Fast finish · HM". Old kinds read as the shape they meant. */
+export function longRunLabel(
+  kind: string | null | undefined,
+  other?: string | null,
+  raceKm?: number | null,
+  pace?: { pace?: string | null; paceOther?: string | null; strides?: boolean | null },
+): string {
+  return longRunText({ kind, other, pace: pace?.pace, paceOther: pace?.paceOther, strides: Boolean(pace?.strides), raceKm });
+}
+
+/** "Fast finish · 5 km at HM": the week's long with its fast km; a shape with no km at a pace keeps its name. */
+export function weekLongRunText(plan: SeasonPlan, week: SeasonWeek): string {
+  const block = blockOf(plan, week);
+  const kind = week.longRun || week.longRunTurn || block?.longRun;
+  const { shape, pace } = readShape(kind, week.longRunPace || block?.longRunPace);
+  const shown = shapePace(shape, pace, plan.raceDistanceKm);
+  const paceOther = block?.longRunPaceOther;
+  const strides = shape === 'easy' && !week.deload && Boolean(block?.longRunStrides);
+  const name = longRunLabel(kind, block?.longRunOther, plan.raceDistanceKm, { pace: shown, paceOther, strides });
+  if (!shown || week.longFastKm == null || week.longFastKm <= 0 || shown === 'every_km' || shown === 'hills') return name;
+  return `${longShapeLabel(shape)} · ${t('{km} km at {pace}', { km: shownKm(week.longFastKm), pace: longPaceLabel(shown, paceOther) })}`;
+}
+
+export type BlockLongWeek = {
+  week: SeasonWeek;
+  light: boolean;
+  /** The race that takes the long's place this week. */
+  race: string | null;
+  shape: string | null;
+  pace: string | null;
+  km: number | null;
+  fastKm: number | null;
+};
+
+/**
+ * The long run of every week of a block as the block's choices make it, before the server builds them again: the
+ * block's fast km spread over its normal weeks as the server's BlockFastKm, a week the coach fixed keeps its own,
+ * and a lighter week runs the lighter week's shape.
+ */
+export function blockLongWeeks(plan: SeasonPlan, block: SeasonBlock): BlockLongWeek[] {
+  const rows: BlockLongWeek[] = plan.weeks.filter((week) => week.phase === block.phase).map((week) => {
+    const kind = week.longRun || (week.deload ? block.longRunInLightWeek || block.longRun : block.longRun);
+    const read = readShape(kind, week.longRunPace || block.longRunPace);
+    return {
+      week,
+      light: week.deload,
+      race: week.races.find((race) => race.replacesLong)?.name ?? null,
+      shape: read.shape,
+      pace: shapePace(read.shape, read.pace, plan.raceDistanceKm),
+      km: week.longKm ?? null,
+      fastKm: null,
+    };
+  });
+  const normal = rows.filter((row) => !row.light && !row.race && hasFastPart(row.shape));
+  const from = block.longRunFastKm && block.longRunFastKm > 0 ? block.longRunFastKm : null;
+  const to = block.longRunFastKmTo && block.longRunFastKmTo > 0 ? block.longRunFastKmTo : from;
+  normal.forEach((row, index) => {
+    row.fastKm = from != null && to != null
+      ? Math.round(from + (to - from) * (normal.length > 1 ? index / (normal.length - 1) : 1))
+      : row.week.longFastKm ?? fallbackFastKm(row.pace, row.km);
+  });
+  for (const row of rows) {
+    if (row.week.sources?.longFastKm === 'coach' && row.week.longFastKm != null) row.fastKm = row.week.longFastKm;
+    else if (row.fastKm == null && !row.race && hasFastPart(row.shape)) row.fastKm = fallbackFastKm(row.pace, row.km);
   }
+  return rows;
 }
 
 export function blockOf(plan: SeasonPlan, week: SeasonWeek): SeasonBlock | undefined {
@@ -251,10 +303,8 @@ export function weekSessions(plan: SeasonPlan, week: SeasonWeek): { key: string;
   const block = blockOf(plan, week);
   const race = week.races.find((item) => item.replacesKeySession);
   const raceLong = week.races.find((item) => item.replacesLong);
-  const plainLong = raceLong
-    ? raceLong.name
-    : longRunLabel(week.longRun || week.longRunTurn || block?.longRun, block?.longRunOther, plan.raceDistanceKm);
-  const longRun = week.halfMarathonKmInLong != null
+  const plainLong = raceLong ? raceLong.name : weekLongRunText(plan, week);
+  const longRun = week.halfMarathonKmInLong != null && week.longFastKm == null
     ? t('{long}, {km} km at half marathon pace', { long: plainLong, km: shownKm(week.halfMarathonKmInLong) })
     : plainLong;
   if (race) return { key: race.name, second: '', longRun, keyText: race.name, secondText: '' };
@@ -269,9 +319,7 @@ export function weekSessions(plan: SeasonPlan, week: SeasonWeek): { key: string;
   return {
     key,
     second,
-    longRun: week.halfMarathonKmInLong != null
-      ? t('{long}, {km} km at half marathon pace', { long: longRun, km: shownKm(week.halfMarathonKmInLong) })
-      : longRun,
+    longRun,
     keyText: sessionText(key, week.keySessionKm, week.keySessionDay),
     secondText: sessionText(second, strides ? null : week.secondSessionKm, strides ? week.stridesDay : week.secondSessionDay),
   };
@@ -547,7 +595,7 @@ export function blocksForDistance<T extends { keySession?: string | null }>(bloc
 }
 
 const COACH_NUMBERS = [
-  'plannedKm', 'longKm', 'marathonKmInLong', 'halfMarathonKmInLong',
+  'plannedKm', 'longKm', 'marathonKmInLong', 'halfMarathonKmInLong', 'longFastKm',
   'ladderStep', 'sessions', 'weekMinutes', 'longMinutes', 'continuousMinutes',
 ] as const;
 

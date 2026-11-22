@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SeasonPlan, SeasonWeek, SeasonWeekProgress } from '../api/planning-contracts';
 import { firstNonStopWeek, goalKindLabel, isLadder, LADDER_STEPS, ladderStepText, ladderWeekText, minutesText, newLadderRequest } from './seasonPlan.ts';
-import { applyWeekEdit, arcBars, blocksForDistance, deviationText, longRunLabel, missingForNumbers, parseKm, RACE_SLOTS, raceSlot, raceSlotFlags, seasonPosition, sessionDone, sessionLabel, SESSION_KINDS, sessionWithAlternates, shiftWeek, shownKm, toggleAlternate, toSaveRequest, warningText, weekSessions, weekTags } from './seasonPlan.ts';
+import { applyWeekEdit, arcBars, blockLongWeeks, blocksForDistance, deviationText, longRunLabel, missingForNumbers, parseKm, RACE_SLOTS, raceSlot, raceSlotFlags, seasonPosition, sessionDone, sessionLabel, SESSION_KINDS, sessionWithAlternates, shiftWeek, shownKm, toggleAlternate, toSaveRequest, warningText, weekSessions, weekTags } from './seasonPlan.ts';
 
 const week = (number: number, weekStart: string, extra: Partial<SeasonWeek> = {}): SeasonWeek => ({
   number,
@@ -138,7 +138,7 @@ test('a week of its own overrides its block', () => {
   const own = plan([week(1, '2026-11-08', { keySessionCode: 'INT · 5×1K', longRun: 'easy' })]);
   const sessions = weekSessions(own, own.weeks[0]);
   assert.equal(sessions.key, 'INT · 5×1K');
-  assert.equal(sessions.longRun, 'Easy');
+  assert.equal(sessions.longRun, 'Easy all the way');
 });
 
 test('after an approved season the next step is the week to approve: this week while young and empty, else next week', async () => {
@@ -290,9 +290,47 @@ test('a week with no second session shows nothing, and a taper session reads as 
   assert.ok(key.includes(sessionLabel('tempo_t')));
 });
 
-test('the progressive long run names the pace it ends at by the race', () => {
-  assert.notEqual(longRunLabel('progressive_finish', null, 42.2), longRunLabel('progressive_finish', null, 21.1));
-  assert.equal(longRunLabel('progressive_finish', null, 10), longRunLabel('progressive_finish', null, 21.1));
+test('a fast finish with no pace set ends at the race\'s pace: M for a marathon, HM for anything shorter', () => {
+  assert.equal(longRunLabel('fast_finish', null, 42.2), 'Fast finish · M');
+  assert.equal(longRunLabel('fast_finish', null, 21.1), 'Fast finish · HM');
+  assert.equal(longRunLabel('fast_finish', null, 15), 'Fast finish · HM');
+  assert.equal(longRunLabel('fast_finish', null, 42.2, { pace: 'M_HM' }), 'Fast finish · M then HM');
+});
+
+test('old long kinds read as the shape they meant', () => {
+  assert.equal(longRunLabel('progressive_finish', null, 42.2), 'Fast finish · HM');
+  assert.equal(longRunLabel('part_15k', null, 15), 'Fast finish · HM');
+  assert.equal(longRunLabel('marathon_part', null, 42.2), 'Fast finish · M');
+  assert.equal(longRunLabel('easy', null, 42.2, { strides: true }), 'Easy all the way + Strides');
+});
+
+test('the week\'s long says its km at the pace', () => {
+  const shaped = plan([week(1, '2026-11-08', { longKm: 18, longFastKm: 5 })]);
+  shaped.blocks[0] = { ...shaped.blocks[0], longRun: 'fast_finish', longRunPace: 'HM' };
+  assert.equal(weekSessions(shaped, shaped.weeks[0]).longRun, 'Fast finish · 5 km at HM');
+});
+
+test('the block\'s fast km grows over its normal weeks; the lighter week and a race on the long day are left out', () => {
+  const race = { goalId: 'r', name: 'Tel Aviv 10K', date: '2026-11-27', priority: 'C', replacesKeySession: false, replacesLong: true };
+  const weeks = [
+    week(1, '2026-11-01', { longKm: 16 }),
+    week(2, '2026-11-08', { longKm: 18 }),
+    week(3, '2026-11-15', { longKm: 14, deload: true }),
+    week(4, '2026-11-22', { longKm: 18, races: [race] }),
+    week(5, '2026-11-29', { longKm: 20 }),
+  ];
+  const shaped = plan(weeks);
+  const block = { ...shaped.blocks[0], longRun: 'fast_finish', longRunPace: 'HM', longRunFastKm: 4, longRunFastKmTo: 6, longRunInLightWeek: 'easy' };
+  const rows = blockLongWeeks(shaped, block);
+  assert.deepEqual(rows.map((row) => row.fastKm), [4, 5, null, null, 6]);
+  assert.equal(rows[2].shape, 'easy');
+  assert.equal(rows[3].race, 'Tel Aviv 10K');
+});
+
+test('a week the coach fixed keeps its own fast km in the block\'s list', () => {
+  const shaped = plan([week(1, '2026-11-01', { longKm: 16 }), week(2, '2026-11-08', { longKm: 18, longFastKm: 8, sources: { longFastKm: 'coach' } })]);
+  const rows = blockLongWeeks(shaped, { ...shaped.blocks[0], longRun: 'fast_finish', longRunPace: 'M', longRunFastKm: 5 });
+  assert.deepEqual(rows.map((row) => row.fastKm), [5, 8]);
 });
 
 test('alternates keep the order they were picked and a second tap removes one', () => {

@@ -2,7 +2,9 @@ import type { SeasonPlan, SeasonWeek, WeekProposalSeason } from '../../api/plann
 import { t } from '../../i18n/i18n.ts';
 import { sessionLabel } from '../../utils/seasonPlan.ts';
 import { normalizeWorkoutType } from '../planning/workout-code.ts';
+import { fallbackFastKm, hasFastPart, longRunText, readShape, shapePace } from '../../utils/longRunShapes.ts';
 import type { ProposalTemplate } from './week-proposal.ts';
+import { LONG_SHAPE_PICK_PREFIX, longShapeCell } from './season-long-shapes.ts';
 
 // The weekly proposal built from the approved season plan: the week's volume, long run and sessions are the plan's,
 // the Library gives each session its workout. Pure helpers, tested in week-proposal.test.ts.
@@ -167,8 +169,9 @@ function seasonStep(templates: readonly ProposalTemplate[], session: SeasonSessi
 export type SeasonLongChoice = { template: ProposalTemplate; why: string } | null;
 
 /**
- * The long run of the week by the plan's kind: a marathon or half marathon part picks the faster-finish form of that
- * km whose finish is nearest the plan's part; a progressive finish takes the race's pace; the rest run at easy pace.
+ * The long run of the week by the plan's shape (2026-11-21): the shape, its pace and the week's fast km pick the cell
+ * of its Library family, and a Library workout with the same code stands in. A plain easy long, "other" or a cell
+ * beyond the caps is the plain long run at easy pace.
  */
 export function seasonLongChoice(
   templates: readonly ProposalTemplate[],
@@ -176,34 +179,34 @@ export function seasonLongChoice(
   km: number,
   progressionPace: 'M' | 'HM',
 ): SeasonLongChoice {
-  const finish = (pace: string, partKm: number | null | undefined) => {
-    const forms = templates.filter((template) => template.longFinish === pace && template.km === km);
-    if (forms.length === 0) return null;
-    const wanted = (partKm ?? 0) * 1000;
-    return forms.reduce((best, item) => (Math.abs(item.mainVolume - wanted) < Math.abs(best.mainVolume - wanted) ? item : best), forms[0]);
-  };
   const plain = () => {
     const easies = templates.filter((template) => template.longEasy);
     if (easies.length === 0) return null;
-    return easies.reduce((best, item) => (Math.abs(item.km - km) < Math.abs(best.km - km) ? item : best), easies[0]);
+    const easy = easies.reduce((best, item) => (Math.abs(item.km - km) < Math.abs(best.km - km) ? item : best), easies[0]);
+    return { template: easy, why: t('Long run {km} km from the season plan', { km: easy.km }) };
   };
-  const withPart = (pace: string, partKm: number | null | undefined) => {
-    const template = partKm && partKm > 0 ? finish(pace, partKm) : null;
-    if (template) {
-      return { template, why: t('Long run {km} km from the season plan, {part} km at {pace}', { km: template.km, part: Math.round(template.mainVolume / 1000), pace }) };
-    }
-    const easy = plain();
-    return easy ? { template: easy, why: t('Long run {km} km from the season plan', { km: easy.km }) } : null;
+  const { shape, pace: saved } = readShape(season.longRun, season.longRunPace);
+  if (!shape || shape === 'other' || (shape === 'easy' && !season.longRunStrides)) return plain();
+  const pace = hasFastPart(shape) ? (shapePace(shape, saved, season.raceDistanceKm) ?? progressionPace) : null;
+  const fastKm = pace ? season.longFastKm ?? fallbackFastKm(pace, km) : null;
+  const cell = longShapeCell({ shape, pace, km, fastKm, strides: season.longRunStrides });
+  if (!cell) return plain();
+  const own = templates.find((template) => template.code === cell.code && normalizeWorkoutType(template.workoutType) === 'long'
+    && !template.templateId.startsWith(LONG_SHAPE_PICK_PREFIX));
+  const template: ProposalTemplate = {
+    templateId: own?.templateId ?? `${LONG_SHAPE_PICK_PREFIX}${cell.key}`,
+    name: own?.name ?? cell.code,
+    code: cell.code,
+    workoutType: 'long',
+    km,
+    mainVolume: (fastKm ?? km) * 1000,
+    ...(pace ? { longFinish: pace } : { longEasy: true }),
   };
-  switch (season.longRun) {
-    case 'marathon_part': return withPart('M', season.marathonKmInLong);
-    case 'half_part': return withPart('HM', season.halfMarathonKmInLong);
-    case 'progressive_finish': return withPart(progressionPace, Math.round(km * 0.25));
-    default: {
-      const easy = plain();
-      return easy ? { template: easy, why: t('Long run {km} km from the season plan', { km: easy.km }) } : null;
-    }
-  }
+  const why = fastKm && (pace === 'M' || pace === 'HM' || pace === 'T')
+    ? t('Long run {km} km from the season plan, {part} km at {pace}', { km, part: fastKm, pace })
+    : t('Long run {km} km from the season plan', { km });
+  const shown = longRunText({ kind: shape, pace, paceOther: season.longRunPaceOther, strides: season.longRunStrides, raceKm: season.raceDistanceKm });
+  return { template, why: `${why} · ${shown}` };
 }
 
 /** The season phase as the proposal names its phases. */
@@ -237,9 +240,9 @@ export function seasonWhyLines(input: {
   else if (season.deload) lines.push(t('Lighter week in the season plan'));
   if (input.mode === 'light') lines.push(t('You chose a light week'));
   if (input.longKm != null) {
-    const part = season.longRun === 'marathon_part' && season.marathonKmInLong
-      ? { part: season.marathonKmInLong, pace: 'M' }
-      : season.longRun === 'half_part' && season.halfMarathonKmInLong ? { part: season.halfMarathonKmInLong, pace: 'HM' } : null;
+    const { shape, pace: saved } = readShape(season.longRun, season.longRunPace);
+    const pace = shapePace(shape, saved, season.raceDistanceKm);
+    const part = pace && season.longFastKm && (pace === 'M' || pace === 'HM' || pace === 'T') ? { part: season.longFastKm, pace } : null;
     lines.push(part
       ? t('Long run {km} km from the season plan, {part} km at {pace}', { km: input.longKm, part: part.part, pace: part.pace })
       : t('Long run {km} km from the season plan', { km: input.longKm }));
