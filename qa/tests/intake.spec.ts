@@ -30,6 +30,16 @@ const next = (page: Page) => page.getByTestId('intake-next').click();
 
 test.describe.configure({ mode: 'serial' });
 
+// On a phone the time field is read-only and opens a keypad: tap the digits like a person would.
+async function typeDuration(page: Page, label: string, digits: string, text: string) {
+  const field = page.getByRole('textbox', { name: label, exact: true });
+  if (await field.getAttribute('readonly') === null) { await field.fill(text); return; }
+  await field.click();
+  const pad = page.getByRole('dialog', { name: label });
+  for (const d of digits) await pad.getByRole('button', { name: d, exact: true }).click();
+  await pad.getByRole('button', { name: 'אישור' }).click();
+}
+
 test.describe('athlete', () => {
   test.use({ storageState: authFile('maya') });
 
@@ -44,6 +54,10 @@ test.describe('athlete', () => {
     await page.goto('/intake');
     await expect(page.getByTestId('intake-intro')).toBeVisible();
     await expect(page.getByTestId('intake-intro')).toContainText('נעים להכיר');
+    // One coach in the club: the copy speaks as "me", and no quote box (2026-11-22 QA round 3).
+    await expect(page.getByTestId('intake-intro')).toContainText('אני רוצה להכיר אותך');
+    await expect(page.getByTestId('intake-intro')).not.toContainText('המאמן');
+    await expect(page.getByTestId('intake-welcome')).toHaveCount(0);
     await shot(page, '0-intro', project);
     await next(page);
 
@@ -102,12 +116,24 @@ test.describe('athlete', () => {
     // 6. The goal
     await expect(page.getByTestId('intake-screen-6')).toBeVisible();
     await radio(page, 'מה היעד שלך?', 'שיפור תוצאה');
+    // "Improve a result" asks for the distance, today's result and the goal, then shows the gap (QA round 3).
+    await next(page);
+    await expect(page.getByTestId('intake-improve').locator('[role="alert"]')).toBeVisible();
+    await radio(page, 'מרחק', '10 ק"מ');
+    await typeDuration(page, 'התוצאה היום', '5000', '0:50:00');
+    await typeDuration(page, 'זמן היעד', '4700', '0:47:00');
+    await expect(page.getByTestId('intake-improve-gap')).toContainText('3:00');
+    await expect(page.getByTestId('intake-improve-gap')).toContainText('6%');
+    // An empty text box writes from the right, so its Hebrew placeholder is not on the left.
+    await expect(page.getByLabel('האם יש עוד משהו שחשוב שאדע?')).toHaveAttribute('dir', 'rtl');
     await shot(page, '6-goal', project);
     await next(page);
 
     await expect(page.getByTestId('intake-finish')).toContainText('תודה, סיימנו!');
     // No date for the first week and no claim about past Garmin runs (2026-11-22 QA).
     await expect(page.getByTestId('intake-finish')).not.toContainText('מסתנכרנות');
+    await expect(page.getByTestId('intake-finish')).toContainText('התשובות אצלי');
+    await expect(page.getByTestId('club-brand-hero').locator('svg, img')).toHaveCount(1);
     await shot(page, '7-finish', project);
   });
 });
@@ -129,11 +155,9 @@ test.describe('coach', () => {
     await expect(page.getByTestId('athlete-intake-notice')).toContainText('נשלחה בקשה');
   });
 
-  test('sets the welcome line in "אני"', async ({ page }, info) => {
+  test('"אני" has no welcome-line card (the intro has no quote box)', async ({ page }) => {
     await page.goto('/me');
-    const card = page.getByTestId('me-intake-settings');
-    await card.getByRole('button', { name: 'שאלון היכרות' }).click();
-    await expect(card.getByLabel('שורת פתיחה לספורטאי חדש')).toBeVisible();
-    await shot(page, '9-coach-settings', info.project.name);
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId('me-intake-settings')).toHaveCount(0);
   });
 });

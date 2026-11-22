@@ -178,6 +178,10 @@ export interface IntakeAnswersDto {
   /** yyyy-MM-dd */
   raceDate?: string | null;
   raceTargetSeconds?: number | null;
+  /** "improve": the distance, today's result and the time to reach. */
+  improveDistance?: '5k' | '10k' | '15k' | 'half' | 'marathon' | null;
+  improveCurrentSeconds?: number | null;
+  improveTargetSeconds?: number | null;
   difficulties?: string | null;
   notes?: string | null;
 }

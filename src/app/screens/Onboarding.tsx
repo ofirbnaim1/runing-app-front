@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertCircle, Bell, CalendarDays, Check, Loader2, MessageCircle, Settings, Watch } from 'lucide-react';
+import { AlertCircle, Bell, CalendarDays, Check, Loader2, MessageCircle, Watch } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { completeOnboarding, requestGarminAuthorizationUrl } from '../api/runcompare';
 import { fetchPushConfig } from '../api/notifications';
@@ -202,23 +202,26 @@ export function Onboarding() {
             <div className="flex min-w-0 items-center gap-3">
               <GarminStateIcon tone="accent" size={48}><Bell /></GarminStateIcon>
               <div className="flex min-w-0 flex-col gap-1">
-                <h2 id="onboarding-push-title" className="g-h2 m-0">{t('Notifications from your coach')}</h2>
-                <p className="t-body m-0 text-g-text-2">{t('So you never miss what your coach sends.')}</p>
+                <h2 id="onboarding-push-title" className="g-h2 m-0">{t('Notifications')}</h2>
+                <p className="t-body m-0 text-g-text-2">{t('So you never miss a workout or a message from me')}</p>
               </div>
             </div>
             {/* The iPhone install steps are in the invite already: here only what a notification brings. */}
             <ul className="g-push-rows g-milky g-intake-q">
               {([
-                [CalendarDays, 'A new week or a new workout'],
-                [MessageCircle, 'A message from your coach'],
-                [Settings, 'You can change it any time, in You'],
-              ] as const).map(([Icon, text]) => (
-                <li key={text} data-testid={Icon === Settings ? 'onboarding-push-settings' : undefined}>
-                  <span className="g-intake-step" aria-hidden="true"><Icon /></span>
-                  <span className="t-body min-w-0 text-g-text">{t(text)}</span>
+                [CalendarDays, 'Your new week is ready', 'The workouts wait on the Home page and on your watch'],
+                [MessageCircle, 'A message from me', 'A reply on a run or a word before a workout'],
+              ] as const).map(([Icon, title, text]) => (
+                <li key={title}>
+                  <span className="g-push-icon" aria-hidden="true"><Icon /></span>
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="t-body font-semibold text-g-text">{t(title)}</span>
+                    <span className="t-small g-muted">{t(text)}</span>
+                  </span>
                 </li>
               ))}
             </ul>
+            <p className="t-small g-muted m-0" data-testid="onboarding-push-settings">{t('You can turn them off any time, in You')}</p>
             {pushPossible || pushEnv.isIos ? null : (
               <p className="t-small g-muted m-0 flex items-start gap-2.5">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />

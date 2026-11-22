@@ -8,25 +8,25 @@ export const intakeHe: Dictionary = {
   // Intro
   'Let’s get to know you': 'נעים להכיר',
   'So the plan fits you exactly, your coach would like to know you a little: your routine, your sport background and what you want to reach.':
-    'כדי שהתכנית תתאים בדיוק לך, המאמן רוצה להכיר אותך קצת: את השגרה, את הרקע בספורט ואת מה שחשוב לך להשיג.',
+    'כדי שהתכנית תתאים בדיוק לך, אני רוצה להכיר אותך קצת: את השגרה, את הרקע בספורט ואת מה שחשוב לך להשיג.',
   'There are no right or wrong answers. Answer as it really is.': 'אין כאן תשובות נכונות או לא נכונות, רק מה שמתאים לך.',
   'Let’s start': 'מתחילים',
   'About 4 minutes · you can stop and go on later': 'כ-4 דקות · אפשר לעצור ולהמשיך מאוחר יותר',
   'Optional answer': 'רשות',
-  'Send to the coach': 'שליחה למאמן',
+  'Send to the coach': 'שליחה',
 
   // Screens
   'About you': 'קצת עליך',
-  'A few basic details.': 'כמה פרטים בסיסיים.',
+  'A few basic details.': 'כמה פרטים בסיסיים',
   'Time for training': 'זמן לאימונים',
-  'The plan fits itself to your week.': 'התכנית מתאימה את עצמה לשבוע שלך.',
+  'The plan fits itself to your week.': 'כדי שאתאים את התכנית השבועית אליך',
   'Sports background': 'רקע בספורט',
-  'Every sport you did, even years ago.': 'כל ענף שעסקת בו, גם לפני שנים.',
+  'Every sport you did, even years ago.': 'כל ענף שעסקת בו, גם לפני שנים',
   'Running today': 'הריצה היום',
-  'What the last three months looked like.': 'מה היה בשלושת החודשים האחרונים.',
+  'What the last three months looked like.': 'מה היה בשלושת החודשים האחרונים',
   'Body and health': 'גוף ובריאות',
-  'What helps keep you free of injuries.': 'כדי לשמור עליך בלי פציעות.',
-  'Where you want to get to.': 'לאן רוצים להגיע.',
+  'What helps keep you free of injuries.': 'כדי לשמור עליך בלי פציעות',
+  'Where you want to get to.': 'לאן רוצים להגיע',
 
   // 1. About you
   City: 'עיר מגורים',
@@ -104,17 +104,25 @@ export const intakeHe: Dictionary = {
   'Race name': 'שם המרוץ',
   'Race goal time': 'זמן יעד',
   'Fill in the race date.': 'יש למלא את תאריך המרוץ.',
+  'Which result do you want to improve?': 'איזו תוצאה רוצים לשפר?',
+  'Your result today': 'התוצאה היום',
+  'The time you want to reach': 'זמן היעד',
+  'The gap': 'הפער',
+  '{percent}% faster': 'מהיר יותר ב-{percent}%',
+  'Pace per km': 'קצב לק"מ',
+  'Choose the distance you want to improve.': 'יש לבחור את המרחק שרוצים לשפר.',
+  'Fill in today’s result and the goal time.': 'יש למלא את התוצאה היום ואת זמן היעד.',
+  'The goal time should be faster than today’s result.': 'זמן היעד צריך להיות מהיר מהתוצאה היום.',
   'Did you have difficulties in training or races? Mental ones too': 'האם היו לך קשיים באימונים או במרוצים, גם מנטליים?',
   'For example: I find it hard to hold the pace at the start': 'למשל: קשה לי לשמור על קצב בהתחלה',
-  'Anything else your coach should know?': 'האם יש עוד משהו שחשוב שהמאמן ידע?',
+  'Anything else your coach should know?': 'האם יש עוד משהו שחשוב שאדע?',
 
   // Finish
   'Thank you, that is all': 'תודה, סיימנו!',
-  'From here your coach takes it on. This is what comes next:': 'מכאן המאמן ממשיך. ככה זה יתקדם:',
+  'From here your coach takes it on. This is what comes next:': 'מכאן אני ממשיך. ככה זה יתקדם:',
   'The questionnaire was sent': 'השאלון נשלח',
-  'The answers are with {coach}': 'התשובות אצל {coach}',
-  'The answers are with your coach': 'התשובות אצל המאמן',
-  'Your coach builds your first week': 'המאמן בונה את השבוע הראשון',
+  'The answers are with your coach': 'התשובות אצלי',
+  'Your coach builds your first week': 'אני בונה לך את השבוע הראשון',
   'From your answers and your goal': 'לפי התשובות שלך והיעד שבחרת',
   'Your first week is ready': 'השבוע הראשון מוכן',
   'It is waiting for you on the Home page': 'הוא מחכה לך בדף הבית',
@@ -128,7 +136,7 @@ export const intakeHe: Dictionary = {
 
   // Home card
   'Intake questionnaire': 'שאלון היכרות',
-  'Your coach would like to know you a little better. 6 short screens, about 4 minutes.': 'המאמן רוצה להכיר אותך קצת יותר: 6 מסכים קצרים, כ-4 דקות.',
+  'Your coach would like to know you a little better. 6 short screens, about 4 minutes.': 'אני רוצה להכיר אותך קצת יותר: 6 מסכים קצרים, כ-4 דקות.',
   'Fill in the questionnaire': 'למילוי השאלון',
 
   // Coach side
@@ -141,8 +149,4 @@ export const intakeHe: Dictionary = {
   'Ask to fill it in': 'בקשה למלא את השאלון',
   'A request was sent to {name}': 'נשלחה בקשה ל{name}',
   'Filled on the profile: {fields}': 'נכנס לפרופיל: {fields}',
-  'Welcome line for a new athlete': 'שורת פתיחה לספורטאי חדש',
-  'For example: Glad you joined. Answer freely, there are no wrong answers.': 'למשל: שמח שהצטרפת. עונים בחופשיות, אין תשובות לא נכונות.',
-  'Shown on the first screen of the questionnaire, with your name.': 'מוצגת במסך הראשון של השאלון, עם השם שלך.',
-  'Your name as athletes see it': 'השם שלך כפי שהספורטאים רואים',
 };

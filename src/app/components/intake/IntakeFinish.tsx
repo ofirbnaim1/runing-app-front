@@ -5,7 +5,8 @@ import { ClubBrand } from '../brand/ClubBrand';
 import { t } from '../../i18n/i18n.ts';
 
 export type IntakeFinishProps = {
-  coachName: string;
+  /** Kept for the callers; the club has one coach, so the copy speaks as "me" and needs no name. */
+  coachName?: string;
   weekSent: boolean;
   /** First run: the watch and runs lines belong to the whole path, not only to the questionnaire. */
   firstRun: boolean;
@@ -20,14 +21,13 @@ type Step = { done: boolean; icon: ReactNode; title: string; text: string; testI
  * No date for the first week (the coach decides when) and no claim about past runs (the new Garmin app brings
  * no history): only what is true for everyone.
  */
-export function IntakeFinish({ coachName, weekSent, firstRun, onHome, busy = false }: IntakeFinishProps) {
-  const coach = coachName.trim();
+export function IntakeFinish({ weekSent, firstRun, onHome, busy = false }: IntakeFinishProps) {
   const steps: Step[] = [
     {
       done: true,
       icon: <Check />,
       title: t('The questionnaire was sent'),
-      text: coach ? t('The answers are with {coach}', { coach }) : t('The answers are with your coach'),
+      text: t('The answers are with your coach'),
       testId: 'intake-finish-sent',
     },
     weekSent

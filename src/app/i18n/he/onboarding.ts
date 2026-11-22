@@ -15,11 +15,11 @@ export const onboardingHe: Dictionary = {
   // Garmin
   'Garmin is connected': 'Garmin מחובר',
   'Your coach sends workouts to your watch, and your runs come back here by themselves.':
-    'המאמן שולח אימונים לשעון, והריצות שלך חוזרות לכאן לבד.',
+    'אני שולח לך אימונים לשעון, והריצות שלך חוזרות לכאן לבד.',
 
   // Latest result
   'Do you have a result from a race or a timed run?': 'האם יש לך תוצאה ממרוץ או מריצה מדודה?',
-  'Your coach uses it to set your training paces.': 'לפי התוצאה המאמן קובע את קצבי האימון שלך.',
+  'Your coach uses it to set your training paces.': 'לפי התוצאה אקבע את קצבי האימון שלך.',
   'Your latest result': 'התוצאה האחרונה שלך',
   'Choose a distance and fill in the time and the date.': 'יש לבחור מרחק ולמלא זמן ותאריך.',
 
@@ -37,10 +37,12 @@ export const onboardingHe: Dictionary = {
 
   // Notifications
   'Turning on...': 'מפעילים...',
-  'So you never miss what your coach sends.': 'כדי שלא יתפספס שום דבר שהמאמן שולח.',
-  'A new week or a new workout': 'שבוע חדש או אימון חדש',
-  'A message from your coach': 'הודעה מהמאמן',
-  'You can change it any time, in You': 'אפשר לשנות בכל עת, במסך אני',
+  'So you never miss a workout or a message from me': 'כדי שלא יתפספס אימון או הודעה ממני',
+  'Your new week is ready': 'השבוע החדש מוכן',
+  'The workouts wait on the Home page and on your watch': 'האימונים מחכים בדף הבית ובשעון',
+  'A message from me': 'הודעה ממני',
+  'A reply on a run or a word before a workout': 'תגובה על ריצה או מילה לפני אימון',
+  'You can turn them off any time, in You': 'אפשר לכבות בכל עת, במסך אני',
   'Type the digits, the colon comes by itself.': 'מקלידים ספרות, הנקודתיים נוספות לבד.',
   'This browser does not support notifications. You can turn them on later from your phone, in You.':
     'הדפדפן הזה לא תומך בהתראות. אפשר להפעיל אותן בהמשך מהטלפון, במסך אני.',

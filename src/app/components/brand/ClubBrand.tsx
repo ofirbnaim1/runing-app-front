@@ -3,6 +3,7 @@ import { fetchClubBranding } from '../../api/runcompare';
 import { useAppName } from '../../useAppName';
 import { cn } from '../ui/utils';
 import { useFitOneLine } from './FitOneLine';
+import { ClubMark } from './ClubMark';
 
 /** The club's uploaded logo, or '' while loading / when the club has none (then only the name shows). */
 function useClubLogoUrl() {
@@ -36,7 +37,8 @@ export function ClubBrand({ hero = false, className }: { hero?: boolean; classNa
   if (hero) {
     return (
       <div className={cn('flex w-full min-w-0 flex-col items-center gap-3', className)} data-testid="club-brand-hero">
-        <ClubLogo url={logoUrl} name={name} className="w-24 text-[96px]" />
+        {/* No uploaded logo: the app's stopwatch mark, so the finish card never shows a bare name. */}
+        {logoUrl ? <ClubLogo url={logoUrl} name={name} className="w-24 text-[96px]" /> : <span className="w-20 shrink-0" aria-hidden="true"><ClubMark /></span>}
         <span ref={nameRef} className="block min-w-0 max-w-full whitespace-nowrap text-[26px] font-semibold tracking-tight text-g-text"><bdi>{name}</bdi></span>
       </div>
     );

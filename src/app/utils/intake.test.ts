@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AuthMeDto, IntakeAnswersDto } from '../api/contracts';
 import {
+  improveGap,
   intakeAnswersToSave,
+  latestResultSeconds,
   intakeOnboardingRequest,
   intakeScreenErrors,
   isIntakeCardShown,
@@ -124,4 +126,28 @@ test('a pace typed on the phone keypad gets its colon by itself (2026-11-22 QA: 
   assert.equal(typePaceText('4:15'), '4:15', 'a typed colon (computer) stays one colon');
   assert.equal(typePaceText('4:1'), '41', 'deleting the last digit drops the colon');
   assert.equal(typePaceText('12345'), '12:34', 'four digits at most');
+});
+
+test('improve goal: distance, today and a faster goal are needed, and the gap shows', () => {
+  const ctx = { today: '2026-11-22', hasResult: 'no' as const, results: [] };
+  assert.ok(intakeScreenErrors(6, { goalKind: 'improve' }, ctx).improve, 'no distance');
+  assert.ok(intakeScreenErrors(6, { goalKind: 'improve', improveDistance: '10k', improveCurrentSeconds: 3000 }, ctx).improve, 'no goal time');
+  assert.ok(intakeScreenErrors(6, { goalKind: 'improve', improveDistance: '10k', improveCurrentSeconds: 3000, improveTargetSeconds: 3000 }, ctx).improve, 'not faster');
+  const answers: IntakeAnswersDto = { goalKind: 'improve', improveDistance: '10k', improveCurrentSeconds: 3000, improveTargetSeconds: 2820 };
+  assert.deepEqual(intakeScreenErrors(6, answers, ctx), {});
+  assert.deepEqual(improveGap(answers), { savedSeconds: 180, percent: 6, paceNowSeconds: 300, paceTargetSeconds: 282 });
+  assert.equal(improveGap({ ...answers, improveTargetSeconds: 3100 }), null);
+  const other = intakeAnswersToSave({ ...answers, goalKind: 'health' }, ctx);
+  assert.equal(other.improveDistance, null, 'another goal drops the improve answers');
+  assert.equal(intakeAnswersToSave(answers, ctx).improveTargetSeconds, 2820);
+});
+
+test('improve goal starts from the latest result of that distance', () => {
+  const results = [
+    { distance: '10k' as const, time: '', timeSeconds: 3100, date: '2026-01-10' },
+    { distance: '10k' as const, time: '', timeSeconds: 3000, date: '2026-09-01' },
+    { distance: '5k' as const, time: '', timeSeconds: 1400, date: '2026-10-01' },
+  ];
+  assert.equal(latestResultSeconds(results, '10k'), 3000);
+  assert.equal(latestResultSeconds(results, 'half'), null);
 });

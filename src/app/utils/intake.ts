@@ -191,6 +191,11 @@ export function intakeScreenErrors(screen: number, answers: IntakeAnswersDto, co
     case 6:
       need('goalKind', Boolean(answers.goalKind));
       if (answers.goalKind === 'race') need('raceDate', Boolean(answers.raceDate) && answers.raceDate! >= context.today, tk('Fill in the race date.'));
+      if (answers.goalKind === 'improve') {
+        if (!answers.improveDistance) errors.improve = tk('Choose the distance you want to improve.');
+        else if (!answers.improveCurrentSeconds || !answers.improveTargetSeconds) errors.improve = tk('Fill in today’s result and the goal time.');
+        else if (answers.improveTargetSeconds >= answers.improveCurrentSeconds) errors.improve = tk('The goal time should be faster than today’s result.');
+      }
       break;
     default:
       break;
@@ -211,7 +216,32 @@ export function intakeAnswersToSave(answers: IntakeAnswersDto, context: Pick<Int
   if (!next.strength) { next.strengthFrequency = null; next.strengthText = null; }
   if (next.goalKind !== 'race') { next.raceName = null; next.raceDate = null; next.raceTargetSeconds = null; }
   if (next.goalKind !== 'other') next.goalOther = null;
+  if (next.goalKind !== 'improve') { next.improveDistance = null; next.improveCurrentSeconds = null; next.improveTargetSeconds = null; }
   return next;
+}
+
+const DISTANCE_KM: Record<NonNullable<IntakeAnswersDto['improveDistance']>, number> = { '5k': 5, '10k': 10, '15k': 15, half: 21.0975, marathon: 42.195 };
+
+export type ImproveGap = { savedSeconds: number; percent: number; paceNowSeconds: number; paceTargetSeconds: number };
+
+/** The gap from today's result to the goal: time saved, percent faster and the pace per km of each; null until both are in and the goal is faster. */
+export function improveGap(answers: Pick<IntakeAnswersDto, 'improveDistance' | 'improveCurrentSeconds' | 'improveTargetSeconds'>): ImproveGap | null {
+  const { improveDistance: distance, improveCurrentSeconds: now, improveTargetSeconds: target } = answers;
+  if (!distance || !now || !target || target >= now) return null;
+  const km = DISTANCE_KM[distance];
+  return {
+    savedSeconds: now - target,
+    percent: Math.round(((now - target) / now) * 1000) / 10,
+    paceNowSeconds: Math.round(now / km),
+    paceTargetSeconds: Math.round(target / km),
+  };
+}
+
+/** The latest result entered on screen 4 for that distance, to start "today's result" from. */
+export function latestResultSeconds(results: readonly ResultDraft[], distance: string): number | null {
+  const same = results.filter((result) => result.distance === distance && result.timeSeconds);
+  if (!same.length) return null;
+  return [...same].sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0].timeSeconds;
 }
 
 /** The onboarding pace request: from the most recent result, else from the threshold / easy answer. */

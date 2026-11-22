@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ClipboardList, Gauge, Loader2, Plus, Quote, X } from 'lucide-react';
+import { Gauge, Loader2, Plus, X } from 'lucide-react';
+import { ClubMark } from '../brand/ClubMark';
 import { fetchMyIntake, saveMyIntake, submitMyIntake } from '../../api/runcompare';
 import { toApiError } from '../../api/client';
 import type { AthleteIntakeResponseDto, CompleteOnboardingRequestDto, IntakeAnswersDto, OnboardingNoResultChoice } from '../../api/contracts';
@@ -27,9 +28,11 @@ import {
   SPORT_OPTIONS,
   SPORT_YEARS_OPTIONS,
   STRENGTH_OPTIONS,
+  improveGap,
   intakeAnswersToSave,
   intakeOnboardingRequest,
   intakeScreenErrors,
+  latestResultSeconds,
   mainSportOf,
   parseIntakeNumber,
   resultDrafts,
@@ -107,11 +110,16 @@ function YesNo({ value, onChange, label }: { value: boolean | null | undefined; 
   );
 }
 
+/** Empty fields stay right to left, so a Hebrew placeholder never sits on the left; typed text follows its own language. */
+function textDir(value: string | null | undefined): 'auto' | 'rtl' {
+  return value ? 'auto' : 'rtl';
+}
+
 function TextArea({ value, onChange, placeholder, label }: { value: string | null | undefined; onChange: (value: string) => void; placeholder?: string; label: string }) {
   return (
     <textarea
       className="g-glist-textarea"
-      dir="auto"
+      dir={textDir(value)}
       rows={2}
       maxLength={600}
       aria-label={label}
@@ -139,6 +147,8 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [numbers, setNumbers] = useState({ height: '', weight: '', weeklyKm: '', longest: '' });
+  // The improve times as typed (a half-typed 0:75 is kept until fixed); the answers hold the seconds.
+  const [improveText, setImproveText] = useState({ now: '', target: '' });
 
   useEffect(() => {
     let alive = true;
@@ -151,6 +161,10 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
         const drafts = resultDrafts(saved.results);
         setResults(drafts);
         if (drafts.length) setHasResult('yes');
+        setImproveText({
+          now: saved.improveCurrentSeconds ? clock(saved.improveCurrentSeconds) : '',
+          target: saved.improveTargetSeconds ? clock(saved.improveTargetSeconds) : '',
+        });
         setNumbers({
           height: saved.heightCm ? String(saved.heightCm) : '',
           weight: saved.weightKg ? String(saved.weightKg) : '',
@@ -248,20 +262,11 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
       <div className="flex w-full max-w-[720px] min-w-0 flex-col gap-4" data-testid="intake-intro">
         <GlassCard as="section" padding="lg" className="flex min-w-0 flex-col gap-4" aria-labelledby="intake-intro-title">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="g-intake-icon" aria-hidden="true"><ClipboardList /></span>
+            <span className="g-intake-icon" aria-hidden="true"><span className="block w-7"><ClubMark /></span></span>
             <h2 id="intake-intro-title" className="g-h2 m-0">{t('Let’s get to know you')}</h2>
           </div>
           <p className="t-body m-0 text-g-text-2">{t('So the plan fits you exactly, your coach would like to know you a little: your routine, your sport background and what you want to reach.')}</p>
           <p className="t-body m-0 text-g-text-2">{t('There are no right or wrong answers. Answer as it really is.')}</p>
-          {loaded.welcomeText.trim() ? (
-            <figure className="g-intake-welcome m-0" data-testid="intake-welcome">
-              <Quote className="h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
-              <div className="flex min-w-0 flex-col gap-1">
-                <blockquote className="t-body m-0 whitespace-pre-line text-g-text" dir="auto">{loaded.welcomeText.trim()}</blockquote>
-                {loaded.coachName ? <figcaption className="t-small g-muted">{loaded.coachName}</figcaption> : null}
-              </div>
-            </figure>
-          ) : null}
           <p className="t-small g-muted m-0">{t('About 4 minutes · you can stop and go on later')}</p>
         </GlassCard>
         {footer}
@@ -294,8 +299,8 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
           <>
             <section className="g-glist-sec min-w-0 lg:col-span-2">
               <div className="g-milky g-glist">
-                <GroupedInputRow label={t('City')} value={answers.city ?? ''} onChange={(value) => set({ city: value })} className="g-glist-input-wide" dir="auto" autoComplete="address-level2" />
-                <GroupedInputRow label={t('Occupation')} value={answers.occupation ?? ''} onChange={(value) => set({ occupation: value })} className="g-glist-input-wide" dir="auto" />
+                <GroupedInputRow label={t('City')} value={answers.city ?? ''} onChange={(value) => set({ city: value })} className="g-glist-input-wide" dir={textDir(answers.city)} autoComplete="address-level2" />
+                <GroupedInputRow label={t('Occupation')} value={answers.occupation ?? ''} onChange={(value) => set({ occupation: value })} className="g-glist-input-wide" dir={textDir(answers.occupation)} />
                 <GroupedInputRow
                   label={<>{t('Height (cm)')}<span className="g-muted font-normal"> · {t('Optional answer')}</span></>}
                   value={numbers.height}
@@ -369,7 +374,7 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
                   options={[{ value: 'none', label: t('I did not do any sport') }]}
                 />
                 {(answers.sports ?? []).includes('other') ? (
-                  <input className="g-glist-input g-glist-input-wide !w-full" dir="auto" aria-label={t('Which sport?')} placeholder={t('Which sport?')} value={answers.sportsOther ?? ''} onChange={(event) => set({ sportsOther: event.target.value })} />
+                  <input className="g-glist-input g-glist-input-wide !w-full" dir={textDir(answers.sportsOther)} aria-label={t('Which sport?')} placeholder={t('Which sport?')} value={answers.sportsOther ?? ''} onChange={(event) => set({ sportsOther: event.target.value })} />
                 ) : null}
               </div>
             </Question>
@@ -382,7 +387,7 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
               <div className="flex min-w-0 flex-col gap-2.5">
                 <YesNo label={t('Did you run regularly in the past?')} value={answers.ranBefore} onChange={(value) => set({ ranBefore: value })} />
                 {answers.ranBefore ? (
-                  <TextArea label={t('Tell us briefly')} placeholder={`${t('Tell us briefly')} · ${t('Optional answer')}`} value={answers.runningBackground} onChange={(value) => set({ runningBackground: value })} />
+                  <TextArea label={t('Tell us briefly')} placeholder={t('Tell us briefly')} value={answers.runningBackground} onChange={(value) => set({ runningBackground: value })} />
                 ) : null}
               </div>
             </Question>
@@ -543,7 +548,7 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
                 {answers.strength ? (
                   <>
                     <ChoiceChips ariaLabel={t('How often?')} value={answers.strengthFrequency ?? ''} onChange={(value) => set({ strengthFrequency: value })} options={STRENGTH_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))} />
-                    <input className="g-glist-input g-glist-input-wide !w-full" dir="auto" aria-label={t('What exactly')} placeholder={`${t('What exactly')} · ${t('Optional answer')}`} value={answers.strengthText ?? ''} onChange={(event) => set({ strengthText: event.target.value })} />
+                    <input className="g-glist-input g-glist-input-wide !w-full" dir={textDir(answers.strengthText)} aria-label={t('What exactly')} placeholder={t('What exactly')} value={answers.strengthText ?? ''} onChange={(event) => set({ strengthText: event.target.value })} />
                   </>
                 ) : null}
               </div>
@@ -560,14 +565,14 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
               <div className="flex min-w-0 flex-col gap-2.5">
                 <ChoiceChips ariaLabel={t('What is your goal?')} value={answers.goalKind ?? ''} onChange={(value) => set({ goalKind: value })} options={GOAL_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))} />
                 {answers.goalKind === 'other' ? (
-                  <input className="g-glist-input g-glist-input-wide !w-full" dir="auto" aria-label={t('What is the goal?')} placeholder={t('What is the goal?')} value={answers.goalOther ?? ''} onChange={(event) => set({ goalOther: event.target.value })} />
+                  <input className="g-glist-input g-glist-input-wide !w-full" dir={textDir(answers.goalOther)} aria-label={t('What is the goal?')} placeholder={t('What is the goal?')} value={answers.goalOther ?? ''} onChange={(event) => set({ goalOther: event.target.value })} />
                 ) : null}
               </div>
             </Question>
             {answers.goalKind === 'race' ? (
               <Question title={t('The race')} error={err('raceDate')} wide testId="intake-race">
                 <div className="flex min-w-0 flex-col gap-3">
-                  <input className="g-glist-input g-glist-input-wide !w-full" dir="auto" aria-label={t('Race name')} placeholder={t('Race name')} value={answers.raceName ?? ''} onChange={(event) => set({ raceName: event.target.value })} />
+                  <input className="g-glist-input g-glist-input-wide !w-full" dir={textDir(answers.raceName)} aria-label={t('Race name')} placeholder={t('Race name')} value={answers.raceName ?? ''} onChange={(event) => set({ raceName: event.target.value })} />
                   <div className="grid min-w-0 gap-3 sm:grid-cols-2">
                     <DateInputField label="Date" value={answers.raceDate ?? ''} min={today} onChange={(value) => set({ raceDate: value || null })} />
                     <DurationField
@@ -576,6 +581,41 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
                       onChange={(value) => set({ raceTargetSeconds: durationSeconds(value) })}
                     />
                   </div>
+                </div>
+              </Question>
+            ) : null}
+            {answers.goalKind === 'improve' ? (
+              <Question title={t('Which result do you want to improve?')} error={err('improve')} wide testId="intake-improve">
+                <div className="flex min-w-0 flex-col gap-3">
+                  <ChoiceChips
+                    ariaLabel={t('Distance')}
+                    value={answers.improveDistance ?? ''}
+                    onChange={(value) => {
+                      const distance = value as NonNullable<IntakeAnswersDto['improveDistance']>;
+                      // Today's result starts from the latest one on screen 4 for that distance, when there is one.
+                      const known = latestResultSeconds(results, distance);
+                      if (known) setImproveText((current) => ({ ...current, now: clock(known) }));
+                      set({ improveDistance: distance, ...(known ? { improveCurrentSeconds: known } : {}) });
+                    }}
+                    options={ONBOARDING_DISTANCES.map((option) => ({ value: option.value, label: t(option.label) }))}
+                  />
+                  {answers.improveDistance ? (
+                    <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                      <DurationField
+                        label={t('Your result today')}
+                        value={improveText.now}
+                        onChange={(value) => { setImproveText((current) => ({ ...current, now: value })); set({ improveCurrentSeconds: durationSeconds(value) }); }}
+                        invalid={Boolean(err('improve')) && !answers.improveCurrentSeconds}
+                      />
+                      <DurationField
+                        label={t('The time you want to reach')}
+                        value={improveText.target}
+                        onChange={(value) => { setImproveText((current) => ({ ...current, target: value })); set({ improveTargetSeconds: durationSeconds(value) }); }}
+                        invalid={Boolean(err('improve')) && !answers.improveTargetSeconds}
+                      />
+                    </div>
+                  ) : null}
+                  <ImproveGapLine answers={answers} />
                 </div>
               </Question>
             ) : null}
@@ -591,6 +631,37 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
 
       {submitError ? <p className="t-small m-0 text-[var(--g-negative)]" role="alert">{submitError}</p> : null}
       {footer}
+    </div>
+  );
+}
+
+/** m:ss, or h:mm:ss from an hour. */
+function shortClock(total: number): string {
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return hours ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${minutes}:${pad(seconds)}`;
+}
+
+/** The gap the goal asks for: time to cut and percent, then today's pace → the goal pace per km. */
+function ImproveGapLine({ answers }: { answers: IntakeAnswersDto }) {
+  const gap = improveGap(answers);
+  if (!gap) return null;
+  return (
+    <div className="g-intake-gap" data-testid="intake-improve-gap">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+        <span className="t-small g-muted">{t('The gap')}</span>
+        <span className="t-body font-semibold text-g-text"><bdi className="g-num" dir="ltr">−{shortClock(gap.savedSeconds)}</bdi></span>
+        <span className="t-small g-muted">·</span>
+        <span className="t-body text-g-text">{t('{percent}% faster', { percent: gap.percent })}</span>
+      </div>
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 t-small text-g-text-2">
+        <span>{t('Pace per km')}</span>
+        <bdi className="g-num" dir="ltr">{shortClock(gap.paceNowSeconds)}</bdi>
+        <span aria-hidden="true">←</span>
+        <bdi className="g-num font-semibold text-g-text" dir="ltr">{shortClock(gap.paceTargetSeconds)}</bdi>
+      </div>
     </div>
   );
 }
