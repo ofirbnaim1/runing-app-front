@@ -9,7 +9,7 @@ import { formatAppDate } from '../../utils/formatters';
 // The running and heart-rate editors of the "You" screen, in the grouped-list language. The values, checks
 // and saving stay in ProfileEditor; these only lay the fields out.
 
-type PbKey = 'pb5k' | 'pb10k' | 'pbHalf' | 'pbMarathon';
+type PbKey = 'pb5k' | 'pb10k' | 'pb15k' | 'pbHalf' | 'pbMarathon';
 
 export type RunningRowValues = Record<'basePace' | PbKey | `${PbKey}Date`, string>;
 export type HeartRowValues = Record<'maxHr' | 'restingHr' | 'lthr', string>;
@@ -17,6 +17,7 @@ export type HeartRowValues = Record<'maxHr' | 'restingHr' | 'lthr', string>;
 const PB_ROWS: ReadonlyArray<{ key: PbKey; label: string; placeholder: string; format: string }> = [
   { key: 'pb5k', label: '5K PB', placeholder: '26:32', format: 'Use mm:ss, for example 26:32. Leave empty if unknown.' },
   { key: 'pb10k', label: '10K PB', placeholder: '54:28', format: 'Use mm:ss, for example 54:28. Leave empty if unknown.' },
+  { key: 'pb15k', label: '15K PB', placeholder: '1:22:10', format: 'Use h:mm:ss, for example 1:22:10. Leave empty if unknown.' },
   { key: 'pbHalf', label: 'Half Marathon PB', placeholder: '2:05:56', format: 'Use h:mm:ss, for example 2:05:56. Leave empty if unknown.' },
   { key: 'pbMarathon', label: 'Marathon PB', placeholder: '4:30:00', format: 'Use h:mm:ss, for example 4:30:00. Leave empty if unknown.' },
 ];
@@ -24,6 +25,7 @@ const PB_ROWS: ReadonlyArray<{ key: PbKey; label: string; placeholder: string; f
 const PB_DATE_LABELS: Record<PbKey, string> = {
   pb5k: '5K result date',
   pb10k: '10K result date',
+  pb15k: '15K result date',
   pbHalf: 'Half Marathon result date',
   pbMarathon: 'Marathon result date',
 };

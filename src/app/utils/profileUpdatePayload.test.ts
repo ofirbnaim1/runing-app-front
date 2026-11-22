@@ -27,6 +27,7 @@ const parsed: ProfileParsedValues = {
   maxHr: 188,
   pb5k: 1500,
   pb10k: null,
+  pb15k: null,
   pbHalf: null,
   pbMarathon: null,
   goalTargetTime: '3:05:00',
@@ -35,6 +36,7 @@ const parsed: ProfileParsedValues = {
 const records = {
   fiveKm: { timeSeconds: 1500, date: '2026-03-01', eventLocation: 'Park run', notes: '' },
   tenKm: { timeSeconds: null, date: '', eventLocation: '', notes: '' },
+  fifteenKm: { timeSeconds: null, date: '', eventLocation: '', notes: '' },
   halfMarathon: { timeSeconds: null, date: '', eventLocation: '', notes: '' },
   marathon: { timeSeconds: null, date: '', eventLocation: '', notes: '' },
 };

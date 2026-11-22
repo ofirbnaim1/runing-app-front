@@ -26,11 +26,12 @@ export function joinLabels(labels: readonly string[]): string {
   return t('{others} and {last}', { others: clean.slice(0, -1).join(', '), last: clean[clean.length - 1] });
 }
 
-export type PersonalBestKey = 'fiveKm' | 'tenKm' | 'halfMarathon' | 'marathon';
+export type PersonalBestKey = 'fiveKm' | 'tenKm' | 'fifteenKm' | 'halfMarathon' | 'marathon';
 
 export const PERSONAL_BEST_KEYS: ReadonlyArray<{ key: PersonalBestKey; label: string }> = [
   { key: 'fiveKm', label: tk('5K') },
   { key: 'tenKm', label: tk('10K') },
+  { key: 'fifteenKm', label: tk('15K') },
   { key: 'halfMarathon', label: tk('Half marathon') },
   { key: 'marathon', label: tk('Marathon') },
 ];

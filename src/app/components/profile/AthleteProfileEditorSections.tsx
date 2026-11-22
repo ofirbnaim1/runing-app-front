@@ -43,7 +43,7 @@ export type AthleteProfileEditorValues = {
 
 export type EditorSection = 'personal' | 'running' | 'bests' | 'goal';
 
-type PersonalBestErrors = Partial<Record<'pb5k' | 'pb10k' | 'pbHalf' | 'pbMarathon', string>>;
+type PersonalBestErrors = Partial<Record<'pb5k' | 'pb10k' | 'pb15k' | 'pbHalf' | 'pbMarathon', string>>;
 export type RequiredEditorField = 'firstName' | 'lastName' | 'email' | 'basePace';
 type FieldErrors = Partial<Record<'firstName' | 'lastName' | 'email' | 'phone' | 'address' | 'workplaceName' | 'maxHr' | 'restingHr' | 'lthr' | 'goalTargetTime', string>>;
 /** Status lines under the training anchors, e.g. a value that waits for the coach. */
@@ -84,7 +84,7 @@ type AthleteProfileEditorSectionsProps = {
   trainingFieldNotes?: TrainingFieldNotes;
   showPersonalRecordDates?: boolean;
   /** Coach approval state of each saved personal record ('pending' / 'rejected'); missing = confirmed. */
-  personalRecordStatuses?: Partial<Record<'pb5k' | 'pb10k' | 'pbHalf' | 'pbMarathon', string | null>>;
+  personalRecordStatuses?: Partial<Record<'pb5k' | 'pb10k' | 'pb15k' | 'pbHalf' | 'pbMarathon', string | null>>;
   /** D5: Resting HR and LTHR inputs next to Max HR (athlete Profile screen). Default off. */
   showHeartRateTrainingFields?: boolean;
   /** Hide the image card when the screen renders its own photo controls. Default shown. */
@@ -429,6 +429,18 @@ export function AthleteProfileEditorSections({
                 ) : null}
                 <p className="text-xs text-g-muted">{t('Use mm:ss, for example 54:28. Leave empty if unknown.')}</p>
                 {errorText('pb10k', personalBestErrors?.pb10k)}
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Label htmlFor={fieldId('pb15k')}>{t('15K PB')}</Label>
+                  <ApprovalChip status={personalRecordStatuses?.pb15k} />
+                </div>
+                <Input {...field('pb15k', personalBestErrors?.pb15k)} value={values.pb15k} onChange={(e) => onFieldChange('pb15k', e.target.value)} placeholder="1:22:10" className={inputClass} />
+                {showPersonalRecordDates ? (
+                  <DateInputField label={t('15K result date')} value={values.pb15kDate ?? ''} onChange={(value) => onFieldChange('pb15kDate', value)} />
+                ) : null}
+                <p className="text-xs text-g-muted">{t('Use h:mm:ss, for example 1:22:10. Leave empty if unknown.')}</p>
+                {errorText('pb15k', personalBestErrors?.pb15k)}
               </div>
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">

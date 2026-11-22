@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AuthMeDto } from '../api/contracts';
 import { isOnForcedScreen, resolveGateRedirect } from './healthDeclaration.ts';
-import { ONBOARDING_PATH, buildOnboardingRequest, onboardingStepOf } from './onboarding.ts';
+import { ONBOARDING_DISTANCES, ONBOARDING_PATH, buildOnboardingRequest, onboardingStepOf } from './onboarding.ts';
 
 const athlete = (extra: Partial<AuthMeDto> = {}) => ({ isAuthenticated: true, mustChangePassword: false, role: 'athlete', ...extra } as AuthMeDto);
 const pending = athlete({ onboarding: { required: true } });
@@ -43,4 +43,9 @@ test('the request is built only when everything required is there', () => {
     buildOnboardingRequest({ kind: 'none', choice: 'easy', paceSeconds: 360 }, today),
     { noResultChoice: 'easy', easyPaceSeconds: 360 });
   assert.equal(buildOnboardingRequest({ kind: 'none', choice: '', paceSeconds: 360 }, today), null);
+});
+
+test('onboarding distances: 5, 10, 15, half, marathon in that order', () => {
+  assert.deepEqual(ONBOARDING_DISTANCES.map((d) => d.value), ['5k', '10k', '15k', 'half', 'marathon']);
+  assert.deepEqual(buildOnboardingRequest({ kind: 'result', distance: '15k', timeSeconds: 4800, date: '2026-09-01' }, '2026-11-22'), { result: { distance: '15k', timeSeconds: 4800, date: '2026-09-01' } });
 });

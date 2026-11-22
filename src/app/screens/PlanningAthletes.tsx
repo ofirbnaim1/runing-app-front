@@ -119,10 +119,12 @@ type AthleteFormState = {
   maxHr: string;
   fiveKm: string;
   tenKm: string;
+  fifteenKm: string;
   halfMarathon: string;
   marathon: string;
   fiveKmDate: string;
   tenKmDate: string;
+  fifteenKmDate: string;
   halfMarathonDate: string;
   marathonDate: string;
   profileImageDataUrl: string;
@@ -135,7 +137,7 @@ type ActionErrorDialogState = {
   message: string;
 };
 
-type PbFieldKey = 'fiveKm' | 'tenKm' | 'halfMarathon' | 'marathon';
+type PbFieldKey = 'fiveKm' | 'tenKm' | 'fifteenKm' | 'halfMarathon' | 'marathon';
 
 type PbFieldErrors = Partial<Record<PbFieldKey, string>>;
 type LoadAthletesOptions = {
@@ -195,10 +197,12 @@ function emptyForm(): AthleteFormState {
     maxHr: '',
     fiveKm: '',
     tenKm: '',
+    fifteenKm: '',
     halfMarathon: '',
     marathon: '',
     fiveKmDate: '',
     tenKmDate: '',
+    fifteenKmDate: '',
     halfMarathonDate: '',
     marathonDate: '',
     profileImageDataUrl: '',
@@ -270,10 +274,12 @@ function toFormState(athlete: Athlete): AthleteFormState {
     maxHr: toText(athlete.maxHr),
     fiveKm: formatSecondsToHHMMSS(athlete.personalBests.fiveKm),
     tenKm: formatSecondsToHHMMSS(athlete.personalBests.tenKm),
+    fifteenKm: formatSecondsToHHMMSS(athlete.personalBests.fifteenKm),
     halfMarathon: formatSecondsToHHMMSS(athlete.personalBests.halfMarathon),
     marathon: formatSecondsToHHMMSS(athlete.personalBests.marathon),
     fiveKmDate: athlete.personalRecords?.fiveKm?.date ?? '',
     tenKmDate: athlete.personalRecords?.tenKm?.date ?? '',
+    fifteenKmDate: athlete.personalRecords?.fifteenKm?.date ?? '',
     halfMarathonDate: athlete.personalRecords?.halfMarathon?.date ?? '',
     marathonDate: athlete.personalRecords?.marathon?.date ?? '',
     profileImageDataUrl: resolveProfileImageUrl(athlete.profileImageUrl ?? ''),
@@ -931,6 +937,7 @@ export function PlanningAthletes() {
   const buildPersonalBests = (): AthletePersonalBests => ({
     fiveKm: parseTimeToSeconds(form.fiveKm, tk('5K PB')),
     tenKm: parseTimeToSeconds(form.tenKm, tk('10K PB')),
+    fifteenKm: parseTimeToSeconds(form.fifteenKm, tk('15K PB')),
     halfMarathon: parseTimeToSeconds(form.halfMarathon, tk('Half Marathon PB')),
     marathon: parseTimeToSeconds(form.marathon, tk('Marathon PB')),
   });
@@ -1004,6 +1011,7 @@ export function PlanningAthletes() {
         personalRecords: {
           fiveKm: { timeSeconds: parseTimeToSeconds(form.fiveKm, '5K PB'), date: form.fiveKmDate, eventLocation: editing?.personalRecords?.fiveKm?.eventLocation ?? '', notes: editing?.personalRecords?.fiveKm?.notes ?? '' },
           tenKm: { timeSeconds: parseTimeToSeconds(form.tenKm, '10K PB'), date: form.tenKmDate, eventLocation: editing?.personalRecords?.tenKm?.eventLocation ?? '', notes: editing?.personalRecords?.tenKm?.notes ?? '' },
+          fifteenKm: { timeSeconds: parseTimeToSeconds(form.fifteenKm, '15K PB'), date: form.fifteenKmDate, eventLocation: editing?.personalRecords?.fifteenKm?.eventLocation ?? '', notes: editing?.personalRecords?.fifteenKm?.notes ?? '' },
           halfMarathon: { timeSeconds: parseTimeToSeconds(form.halfMarathon, 'Half Marathon PB'), date: form.halfMarathonDate, eventLocation: editing?.personalRecords?.halfMarathon?.eventLocation ?? '', notes: editing?.personalRecords?.halfMarathon?.notes ?? '' },
           marathon: { timeSeconds: parseTimeToSeconds(form.marathon, 'Marathon PB'), date: form.marathonDate, eventLocation: editing?.personalRecords?.marathon?.eventLocation ?? '', notes: editing?.personalRecords?.marathon?.notes ?? '' },
         },
@@ -1103,6 +1111,7 @@ export function PlanningAthletes() {
         const nextPbErrors: PbFieldErrors = {};
         if (message.includes(pbFormatMessage(tk('5K PB')))) nextPbErrors.fiveKm = t('Use HH:MM:SS format.');
         if (message.includes(pbFormatMessage(tk('10K PB')))) nextPbErrors.tenKm = t('Use HH:MM:SS format.');
+        if (message.includes(pbFormatMessage(tk('15K PB')))) nextPbErrors.fifteenKm = t('Use HH:MM:SS format.');
         if (message.includes(pbFormatMessage(tk('Half Marathon PB')))) nextPbErrors.halfMarathon = t('Use HH:MM:SS format.');
         if (message.includes(pbFormatMessage(tk('Marathon PB')))) nextPbErrors.marathon = t('Use HH:MM:SS format.');
 
@@ -1158,10 +1167,12 @@ export function PlanningAthletes() {
     maxHr: form.maxHr,
     pb5k: form.fiveKm,
     pb10k: form.tenKm,
+    pb15k: form.fifteenKm,
     pbHalf: form.halfMarathon,
     pbMarathon: form.marathon,
     pb5kDate: form.fiveKmDate,
     pb10kDate: form.tenKmDate,
+    pb15kDate: form.fifteenKmDate,
     pbHalfDate: form.halfMarathonDate,
     pbMarathonDate: form.marathonDate,
   };
@@ -1179,10 +1190,12 @@ export function PlanningAthletes() {
       maxHr: 'maxHr',
       pb5k: 'fiveKm',
       pb10k: 'tenKm',
+      pb15k: 'fifteenKm',
       pbHalf: 'halfMarathon',
       pbMarathon: 'marathon',
       pb5kDate: 'fiveKmDate',
       pb10kDate: 'tenKmDate',
+      pb15kDate: 'fifteenKmDate',
       pbHalfDate: 'halfMarathonDate',
       pbMarathonDate: 'marathonDate',
     };
@@ -1195,6 +1208,7 @@ export function PlanningAthletes() {
     if (key === 'basePace') setBasePaceError('');
     if (key === 'pb5k') setPbFieldErrors((current) => ({ ...current, fiveKm: undefined }));
     if (key === 'pb10k') setPbFieldErrors((current) => ({ ...current, tenKm: undefined }));
+    if (key === 'pb15k') setPbFieldErrors((current) => ({ ...current, fifteenKm: undefined }));
     if (key === 'pbHalf') setPbFieldErrors((current) => ({ ...current, halfMarathon: undefined }));
     if (key === 'pbMarathon') setPbFieldErrors((current) => ({ ...current, marathon: undefined }));
   };
@@ -1359,6 +1373,7 @@ export function PlanningAthletes() {
       personalBestErrors={{
         pb5k: pbFieldErrors.fiveKm,
         pb10k: pbFieldErrors.tenKm,
+        pb15k: pbFieldErrors.fifteenKm,
         pbHalf: pbFieldErrors.halfMarathon,
         pbMarathon: pbFieldErrors.marathon,
       }}

@@ -49,14 +49,15 @@ test('personal best tiles: one per distance, a record wins over the legacy best,
   const records: PersonalRecordSetDto = {
     fiveKm: entry(1300, '2026-03-14'),
     tenKm: entry(null),
+    fifteenKm: entry(5000, '2026-04-01'),
     halfMarathon: entry(6150, '2026-02-01', 'pending'),
     marathon: entry(null),
   };
-  const tiles = buildPersonalBestTiles(records, { fiveKm: 9999, tenKm: 2710, halfMarathon: null, marathon: null });
-  assert.deepEqual(tiles.map((tile) => tile.key), ['fiveKm', 'tenKm', 'halfMarathon', 'marathon']);
-  assert.deepEqual(tiles.map((tile) => tile.time), ['21:40', '45:10', '1:42:30', '']);
-  assert.deepEqual(tiles.map((tile) => tile.date), ['3.2026', '', '2.2026', '']);
-  assert.deepEqual(tiles.map((tile) => tile.status), ['', '', 'pending', '']);
+  const tiles = buildPersonalBestTiles(records, { fiveKm: 9999, tenKm: 2710, fifteenKm: null, halfMarathon: null, marathon: null });
+  assert.deepEqual(tiles.map((tile) => tile.key), ['fiveKm', 'tenKm', 'fifteenKm', 'halfMarathon', 'marathon']);
+  assert.deepEqual(tiles.map((tile) => tile.time), ['21:40', '45:10', '1:23:20', '1:42:30', '']);
+  assert.deepEqual(tiles.map((tile) => tile.date), ['3.2026', '', '4.2026', '2.2026', '']);
+  assert.deepEqual(tiles.map((tile) => tile.status), ['', '', '', 'pending', '']);
   assert.equal(buildPersonalBestTiles(null, null).every((tile) => tile.time === ''), true);
 });
 
