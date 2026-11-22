@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertCircle, Bell, CalendarDays, Check, Loader2, MessageCircle, Watch } from 'lucide-react';
+import { AlertCircle, Bell, Check, Loader2, Watch } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { completeOnboarding, requestGarminAuthorizationUrl } from '../api/runcompare';
 import { fetchPushConfig } from '../api/notifications';
@@ -203,25 +203,9 @@ export function Onboarding() {
               <GarminStateIcon tone="accent" size={48}><Bell /></GarminStateIcon>
               <div className="flex min-w-0 flex-col gap-1">
                 <h2 id="onboarding-push-title" className="g-h2 m-0">{t('Notifications')}</h2>
-                <p className="t-body m-0 text-g-text-2">{t('So you never miss a workout or a message from me')}</p>
+                <p className="t-body m-0 text-g-text-2">{t('I will let you know when your weekly training plan is ready and when you have a message from me')}</p>
               </div>
             </div>
-            {/* The iPhone install steps are in the invite already: here only what a notification brings. */}
-            <ul className="g-push-rows g-milky g-intake-q">
-              {([
-                [CalendarDays, 'Your new week is ready', 'The workouts wait on the Home page and on your watch'],
-                [MessageCircle, 'A message from me', 'A reply on a run or a word before a workout'],
-              ] as const).map(([Icon, title, text]) => (
-                <li key={title}>
-                  <span className="g-push-icon" aria-hidden="true"><Icon /></span>
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="t-body font-semibold text-g-text">{t(title)}</span>
-                    <span className="t-small g-muted">{t(text)}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="t-small g-muted m-0" data-testid="onboarding-push-settings">{t('You can turn them off any time, in You')}</p>
             {pushPossible || pushEnv.isIos ? null : (
               <p className="t-small g-muted m-0 flex items-start gap-2.5">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />

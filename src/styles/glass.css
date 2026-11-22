@@ -4076,12 +4076,6 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
   .g-intake-timeline .g-intake-step[data-done='true'] { border-color: rgba(95, 212, 154, 0.45); background: rgba(95, 212, 154, 0.14); color: var(--g-good); }
   .g-intake-timeline .g-intake-step svg { width: 17px; height: 17px; }
 
-  /* Onboarding notifications: the same row as the finish timeline, one size of icon and of text. */
-  .g-push-rows { display: flex; min-width: 0; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
-  .g-push-rows > li { display: flex; min-width: 0; align-items: center; gap: 14px; }
-  .g-push-icon { display: grid; width: 36px; height: 36px; flex-shrink: 0; place-items: center; border-radius: 12px; background: rgba(227, 160, 255, 0.12); color: var(--g-accent); }
-  .g-push-icon svg { width: 18px; height: 18px; }
-
   /* Opaque, no blur: a sticky bar with backdrop-filter shakes on iOS while the page scrolls. */
   .g-intake-footer {
     position: sticky;

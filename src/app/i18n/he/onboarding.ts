@@ -37,12 +37,7 @@ export const onboardingHe: Dictionary = {
 
   // Notifications
   'Turning on...': 'מפעילים...',
-  'So you never miss a workout or a message from me': 'כדי שלא יתפספס אימון או הודעה ממני',
-  'Your new week is ready': 'השבוע החדש מוכן',
-  'The workouts wait on the Home page and on your watch': 'האימונים מחכים בדף הבית ובשעון',
-  'A message from me': 'הודעה ממני',
-  'A reply on a run or a word before a workout': 'תגובה על ריצה או מילה לפני אימון',
-  'You can turn them off any time, in You': 'אפשר לכבות בכל עת, במסך אני',
+  'I will let you know when your weekly training plan is ready and when you have a message from me': 'אעדכן אותך כשתכנית האימונים השבועית מוכנה וכשיש לך הודעה ממני',
   'Type the digits, the colon comes by itself.': 'מקלידים ספרות, הנקודתיים נוספות לבד.',
   'This browser does not support notifications. You can turn them on later from your phone, in You.':
     'הדפדפן הזה לא תומך בהתראות. אפשר להפעיל אותן בהמשך מהטלפון, במסך אני.',
