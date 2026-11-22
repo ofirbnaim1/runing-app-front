@@ -4054,3 +4054,81 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
   .g-lshape-fold > summary { padding: 11px 12px; color: var(--g-text-2); font-size: 14px; cursor: pointer; }
   .g-lshape-fold > .g-lshape-weeks { padding: 0 12px 6px; }
 }
+
+/* Intake questionnaire (onboarding step "היכרות" and the Home card): one milky card per question, chips inside, a
+   sticky Back / Continue footer. */
+@layer components {
+  .g-intake-q { display: flex; min-width: 0; flex-direction: column; gap: 10px; padding: 14px 16px; }
+  .g-intake-q .g-glist-input-wide { height: 44px; }
+  .g-intake-days .g-choice { min-width: 44px; padding: 0 12px; }
+  .g-intake-dots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+  .g-intake-dots > span { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); }
+  .g-intake-dots > span[data-on='true'] { background: var(--g-accent); }
+  .g-intake-icon { display: grid; width: 48px; height: 48px; flex-shrink: 0; place-items: center; border-radius: 16px; background: rgba(227, 160, 255, 0.12); color: var(--g-accent); }
+  .g-intake-icon svg { width: 22px; height: 22px; }
+  .g-intake-gap { display: flex; min-width: 0; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid rgba(95, 212, 154, 0.28); border-radius: 14px; background: rgba(95, 212, 154, 0.07); }
+  .g-intake-result { display: flex; min-width: 0; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--g-hair); border-radius: 14px; background: rgba(0, 0, 0, 0.14); }
+  .g-intake-step { display: grid; width: 28px; height: 28px; flex-shrink: 0; place-items: center; border: 1px solid var(--g-hair); border-radius: 50%; color: var(--g-text-2); font-size: 13px; font-weight: 600; }
+  .g-intake-step[data-done='true'] { border-color: rgba(95, 212, 154, 0.45); background: rgba(95, 212, 154, 0.14); color: var(--g-good); }
+  .g-intake-step svg { width: 15px; height: 15px; }
+
+  /* Finish card: a calm success badge, then a timeline whose rows hang on one thin line. */
+  .g-intake-finish { background-image: radial-gradient(120% 60% at 50% 0%, rgba(227, 160, 255, 0.1), transparent 70%); }
+  .g-intake-finish-badge {
+    display: grid; width: 64px; height: 64px; place-items: center; border-radius: 50%;
+    border: 1px solid rgba(95, 212, 154, 0.45); background: rgba(95, 212, 154, 0.12); color: var(--g-good);
+    box-shadow: 0 0 0 8px rgba(95, 212, 154, 0.06), 0 10px 30px rgba(95, 212, 154, 0.16);
+  }
+  .g-intake-finish-badge svg { width: 30px; height: 30px; }
+  .g-intake-timeline { display: flex; min-width: 0; flex-direction: column; gap: 6px; padding: 14px 16px; border: 1px solid var(--g-hair); border-radius: 18px; background: rgba(255, 255, 255, 0.04); }
+  .g-intake-timeline-row { position: relative; display: flex; min-width: 0; align-items: flex-start; gap: 14px; padding: 6px 0; }
+  .g-intake-timeline-row + .g-intake-timeline-row::before {
+    content: ''; position: absolute; inset-inline-start: 17px; top: -10px; height: 16px; width: 2px; border-radius: 2px; background: var(--g-hair);
+  }
+  .g-intake-timeline .g-intake-step { width: 36px; height: 36px; color: var(--g-accent); border-color: rgba(227, 160, 255, 0.28); background: rgba(227, 160, 255, 0.08); }
+  .g-intake-timeline .g-intake-step[data-done='true'] { border-color: rgba(95, 212, 154, 0.45); background: rgba(95, 212, 154, 0.14); color: var(--g-good); }
+  .g-intake-timeline .g-intake-step svg { width: 17px; height: 17px; }
+
+  /* The first question still missing an answer after "Continue": a clear red ring, the page scrolls to it. */
+  .g-intake-q-invalid { box-shadow: inset 0 0 0 1px rgba(255, 128, 128, 0.75), 0 0 0 3px rgba(255, 128, 128, 0.16); }
+  /* Short fields side by side on a computer (height / weight). */
+  @media (min-width: 1024px) {
+    .g-glist.g-intake-two { display: grid; grid-template-columns: 1fr 1fr; }
+    .g-glist.g-intake-two > * + * { border-top: 0; border-inline-start: 1px solid var(--g-hair); }
+  }
+  .g-intake-selfest {
+    display: inline-block; margin-inline-start: 6px; padding: 1px 8px; border: 1px solid rgba(255, 190, 90, 0.4); border-radius: 999px;
+    background: rgba(255, 190, 90, 0.08); color: #ffcf7a; font-size: 12px; font-weight: 600; white-space: nowrap;
+  }
+  .g-intake-oldnote { margin: 0; padding: 8px 12px; border: 1px solid rgba(255, 190, 90, 0.3); border-radius: 12px; background: rgba(255, 190, 90, 0.07); color: #ffd99a; font-size: 13px; line-height: 1.5; }
+  .g-intake-notice { display: flex; min-width: 0; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid rgba(245, 199, 107, 0.35); border-radius: 16px; background: rgba(245, 199, 107, 0.1); font-size: 14px; line-height: 1.5; }
+  .g-intake-notice svg { width: 18px; height: 18px; flex-shrink: 0; margin-top: 2px; color: var(--g-warning); }
+  .g-hd-count { color: var(--g-text-2); font-size: 13px; white-space: nowrap; }
+  @media (prefers-reduced-motion: no-preference) {
+    .g-intake-finish-badge[data-pop='true'] { animation: g-intake-pop 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+    @keyframes g-intake-pop { from { transform: scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
+  }
+
+  /* No blur: a sticky bar with backdrop-filter shakes on iOS while the page scrolls. The gradient fades the page
+     under the buttons; the bar stays at the bottom on every screen, phone and computer. */
+  .g-intake-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-inline: -16px;
+    padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(17, 16, 22, 0), rgb(17, 16, 22) 32%);
+  }
+  .g-intake-footer .g-btn { min-height: 52px; }
+  /* From the Home card the phone dock is on screen: the footer sits above it. */
+  @media (max-width: 1023px) {
+    .g-intake-footer[data-dock='true'] { bottom: calc(var(--g-dock-bottom) + var(--g-dock-item) + 2 * var(--g-dock-pad)); padding-bottom: 10px; }
+  }
+  @media (min-width: 1024px) {
+    .g-intake-footer { margin-inline: 0; padding: 18px 0 16px; }
+  }
+}

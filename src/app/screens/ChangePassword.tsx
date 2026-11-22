@@ -8,7 +8,7 @@ import { toApiError } from '../api/client';
 import { useSession } from '../session-provider';
 import { useNavigate } from 'react-router';
 import { PageBackNavigation } from '../components/PageBackNavigation';
-import { validatePasswordChange } from '../utils/passwordPolicy';
+import { PASSWORD_MIN_LENGTH, validatePasswordChange } from '../utils/passwordPolicy';
 import { t } from '../i18n/i18n.ts';
 
 export function ChangePassword() {
@@ -116,8 +116,9 @@ export function ChangePassword() {
                 autoComplete="new-password"
                 autoCapitalize="none"
                 autoCorrect="off"
-                aria-describedby={error ? 'change-password-error' : undefined}
+                aria-describedby={error ? 'new-password-hint change-password-error' : 'new-password-hint'}
               />
+              <small id="new-password-hint" className="t-small g-muted" data-testid="new-password-hint">{t('Must be at least {min} characters', { min: PASSWORD_MIN_LENGTH })}</small>
             </div>
             {error ? <p id="change-password-error" role="alert" className="m-0 text-sm text-[var(--g-negative)]">{error}</p> : null}
             <div className="flex flex-col gap-2.5">

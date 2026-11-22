@@ -106,7 +106,8 @@ export interface OnboardingGateDto {
 }
 
 export type OnboardingDistance = '5k' | '10k' | '15k' | 'half' | 'marathon';
-export type OnboardingNoResultChoice = 'threshold' | 'easy';
+/** "unknown": no result and no pace the athlete knows; nothing is proposed, the coach sets the paces. */
+export type OnboardingNoResultChoice = 'threshold' | 'easy' | 'unknown';
 export type OnboardingPaceSource = 'recent_result' | 'old_result' | OnboardingNoResultChoice;
 
 export interface CompleteOnboardingRequestDto {
@@ -122,11 +123,130 @@ export interface CompleteOnboardingResponseDto {
   paceSource: OnboardingPaceSource | '';
 }
 
+/** The intake questionnaire ("היכרות") in auth/me: needed = never submitted, requested = the coach asked for an update. */
+export interface IntakeAuthStatusDto {
+  needed: boolean;
+  requested: boolean;
+}
+
+export type IntakeDistance = OnboardingDistance;
+
+export interface IntakeResultDto {
+  distance: IntakeDistance;
+  timeSeconds: number;
+  /** yyyy-MM-dd */
+  date: string;
+  /** Optional: where it was run. */
+  route?: 'flat' | 'hills' | 'track' | 'other' | null;
+}
+
+/**
+ * Every answer of the six intake screens. Choice answers are stable keys (never display text); every field is
+ * optional on the server, the screens decide what is required. Days are 0 = Sunday ... 6 = Saturday.
+ */
+export interface IntakeAnswersDto {
+  city?: string | null;
+  occupation?: string | null;
+  heightCm?: number | null;
+  weightKg?: number | null;
+  /** Kept in the answers only (the profile's date of birth is never invented from it). */
+  birthYear?: number | null;
+  /** male / female fill an empty profile gender; "other" stays in the answers. */
+  sex?: 'male' | 'female' | 'other' | null;
+  sleepHours?: 'lt6' | '6-7' | '7-8' | 'gt8' | null;
+  weeklySportHours?: 'lt3' | '3-5' | '5-7' | '7-10' | 'gt10' | null;
+  /** The days the athlete can run; the days left out become the profile's rest days when it has none. */
+  runDays?: number[];
+  /** One of runDays; Friday / Saturday fills an empty profile long-run day. */
+  longRunDay?: number | null;
+  noLongRunPreference?: boolean;
+  /** Older drafts only (before runDays). */
+  restDays?: number[];
+  noRestPreference?: boolean;
+  gymAccess?: boolean | null;
+  commitments?: string | null;
+  sports?: string[];
+  sportsOther?: string | null;
+  mainSport?: string | null;
+  mainSportYears?: 'lt1' | '1-3' | '3-5' | '5-10' | 'gt10' | null;
+  noSport?: boolean;
+  ranBefore?: boolean | null;
+  runningBackground?: string | null;
+  ranLast3Months?: boolean | null;
+  /** With ranLast3Months false. */
+  lastRan?: '3-6m' | '6-12m' | '1-3y' | 'gt3y' | 'never' | null;
+  runsPerWeek?: '1' | '2' | '3' | '4' | '5' | '6+' | null;
+  /** Km per week in the last month. */
+  weeklyKm?: number | null;
+  peakWeeklyKm?: number | null;
+  longestRunKm?: number | null;
+  consecutiveWeeks?: 'lt4' | '4-8' | '8-12' | 'gt12' | null;
+  results?: IntakeResultDto[];
+  /** Without a result: seconds per km, or "I don't know". Kept for the coach, never applied by itself. */
+  easyPaceSeconds?: number | null;
+  easyPaceUnknown?: boolean;
+  thresholdKnown?: boolean | null;
+  /** A self-estimate the coach checks. */
+  thresholdPaceSeconds?: number | null;
+  maxHrKnown?: boolean | null;
+  maxHr?: number | null;
+  painNow?: 'none' | 'mild' | 'limits' | null;
+  painText?: string | null;
+  injured?: boolean | null;
+  /** Body-map region codes (the same codes as the pain report). */
+  injuryPoints?: string[];
+  injurySince?: 'lt3m' | '3-12m' | 'gt1y' | null;
+  injuryText?: string | null;
+  strength?: boolean | null;
+  strengthFrequency?: '1' | '2' | '3+' | null;
+  strengthText?: string | null;
+  shoesAge?: 'lt3m' | '3-6m' | '6-12m' | 'gt1y' | 'none' | null;
+  goalKind?: 'race' | 'improve' | 'start' | 'comeback' | 'health' | 'other' | null;
+  goalOther?: string | null;
+  raceName?: string | null;
+  raceDistance?: '5k' | '10k' | '15k' | 'half' | 'marathon' | 'other' | null;
+  raceDistanceOther?: string | null;
+  /** yyyy-MM-dd */
+  raceDate?: string | null;
+  raceTargetSeconds?: number | null;
+  /** "improve": the distance, today's result and the time to reach. */
+  improveDistance?: '5k' | '10k' | '15k' | 'half' | 'marathon' | null;
+  improveCurrentSeconds?: number | null;
+  improveTargetSeconds?: number | null;
+  difficulties?: string | null;
+  notes?: string | null;
+}
+
+/** GET/PUT /api/me/intake, POST /api/me/intake/submit. */
+export interface AthleteIntakeResponseDto {
+  status: 'draft' | 'submitted';
+  /** The last saved screen (1-6), 0 before the first save. */
+  step: number;
+  submittedAt?: string | null;
+  requestedAt?: string | null;
+  answers: IntakeAnswersDto;
+  /** The coach's welcome line on the intro screen; empty when none. */
+  welcomeText: string;
+  coachName: string;
+  /** yyyy-MM-dd: when the first week arrives (finish screen). */
+  firstWeekBy: string;
+  /** A workout of the coming week was already sent. */
+  weekSent: boolean;
+  onboardingPending: boolean;
+}
+
+export interface SaveIntakeRequestDto {
+  step: number;
+  answers: IntakeAnswersDto;
+}
+
 export interface AuthMeDto {
   isAuthenticated: boolean;
   mustChangePassword: boolean;
   /** Absent or null: no onboarding (coaches, athletes who joined before it existed, or already done). */
   onboarding?: OnboardingGateDto | null;
+  /** Athletes only; absent on an older backend. */
+  intake?: IntakeAuthStatusDto | null;
   /** S10-02. Absent or null: no gate (coaches, or enforcement is off). */
   healthDeclaration?: HealthDeclarationGateDto | null;
   isGlobalOwner?: boolean;

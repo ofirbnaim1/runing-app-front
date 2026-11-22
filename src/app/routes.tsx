@@ -4,6 +4,7 @@ import { NotificationsPrompt } from "./components/me/NotificationsPrompt";
 import { lazyScreen } from "./navigation/lazyScreen";
 import { prefetchScreens, preloadScreen, screenChunks, screenForPath, screensForRole } from "./navigation/routeChunks.ts";
 import { ONBOARDING_PATH } from "./utils/onboarding.ts";
+import { INTAKE_PATH } from "./utils/intake.ts";
 import { LoadingState } from "./components/LoadingState";
 import { GlassEmptyState } from "./components/glass";
 import { describeCoachAccessProblem } from "./navigation/coachAccessCopy.ts";
@@ -35,6 +36,7 @@ const Me = lazyScreen(screenChunks.me, "Me");
 const ChangePassword = lazyScreen(screenChunks.changePassword, "ChangePassword");
 const HealthDeclaration = lazyScreen(screenChunks.healthDeclaration, "HealthDeclaration");
 const Onboarding = lazyScreen(screenChunks.onboarding, "Onboarding");
+const Intake = lazyScreen(screenChunks.intake, "Intake");
 const PlanningDashboard = lazyScreen(screenChunks.planningDashboard, "PlanningDashboard");
 const PlanningConversations = lazyScreen(screenChunks.planningConversations, "PlanningConversations");
 const PlanningAthletes = lazyScreen(screenChunks.planningAthletes, "PlanningAthletes");
@@ -368,6 +370,10 @@ export const router = createBrowserRouter([
       {
         path: ONBOARDING_PATH,
         element: <ProtectedRoute><Onboarding /></ProtectedRoute>,
+      },
+      {
+        path: INTAKE_PATH,
+        element: <ProtectedRoute><Intake /></ProtectedRoute>,
       },
       {
         path: "/owner",

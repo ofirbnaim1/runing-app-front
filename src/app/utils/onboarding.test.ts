@@ -24,7 +24,7 @@ test('the onboarding is a forced screen only while required', () => {
 });
 
 test('steps continue after the password and the declaration', () => {
-  assert.deepEqual(['garmin', 'result', 'notifications', 'done'].map((stage) => onboardingStepOf(stage as never)), [3, 4, 5, 6]);
+  assert.deepEqual(['garmin', 'intake', 'notifications', 'done'].map((stage) => onboardingStepOf(stage as never)), [3, 4, 5, 6]);
 });
 
 test('the request is built only when everything required is there', () => {

@@ -371,7 +371,12 @@ export function HealthDeclaration() {
 
           {text.questions.length > 0 ? (
             <GlassCard as="section" id={SECTION_ID.questions} aria-labelledby="hd-questions-heading" className="scroll-mt-4 flex min-w-0 flex-col gap-3.5">
-              <h2 id="hd-questions-heading" className="g-h2 m-0">{text.questionsTitleHe || t('Part A – Medical questionnaire')}</h2>
+              <div className="flex min-w-0 items-center justify-between gap-3">
+                <h2 id="hd-questions-heading" className="g-h2 m-0 min-w-0">{text.questionsTitleHe || t('Part A – Medical questionnaire')}</h2>
+                <span className="g-hd-count g-num shrink-0" data-testid="hd-answered-count" aria-live="polite">
+                  {t('{current} of {total}', { current: text.questions.filter((question) => form.answers[question.id] != null).length, total: text.questions.length })}
+                </span>
+              </div>
               {introParagraphs.length > 0 ? (
                 <ol className="m-0 flex list-decimal flex-col gap-2 rounded-[14px] border border-[rgba(143,200,255,0.28)] bg-[rgba(143,200,255,0.09)] py-3 pe-3 ps-8 text-[16px] leading-relaxed text-g-text" data-testid="questions-intro">
                   {introParagraphs.map((paragraph) => <li key={paragraph}>{paragraph}</li>)}

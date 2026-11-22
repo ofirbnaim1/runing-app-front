@@ -5,9 +5,9 @@ import type { AuthMeDto, CompleteOnboardingRequestDto, OnboardingDistance, Onboa
 export const ONBOARDING_PATH = '/onboarding';
 
 /** The whole first-run path, including the two forced screens before it (password, health declaration). */
-export const ONBOARDING_STEPS = [tk('Password'), tk('Health declaration'), 'Garmin', tk('Latest result'), tk('Notifications')] as const;
-export type OnboardingStage = 'garmin' | 'result' | 'notifications' | 'done';
-const STAGE_STEP: Record<OnboardingStage, number> = { garmin: 3, result: 4, notifications: 5, done: 6 };
+export const ONBOARDING_STEPS = [tk('Password'), tk('Health declaration'), 'Garmin', tk('Intake'), tk('Notifications')] as const;
+export type OnboardingStage = 'garmin' | 'intake' | 'notifications' | 'done';
+const STAGE_STEP: Record<OnboardingStage, number> = { garmin: 3, intake: 4, notifications: 5, done: 6 };
 
 export function onboardingStepOf(stage: OnboardingStage): number {
   return STAGE_STEP[stage];
@@ -40,6 +40,7 @@ export function buildOnboardingRequest(answers: OnboardingAnswers, today: string
     if (!distance || !timeSeconds || timeSeconds <= 0 || !date || date > today) return null;
     return { result: { distance, timeSeconds, date } };
   }
+  if (answers.choice === 'unknown') return { noResultChoice: 'unknown' };
   if (!answers.choice || !answers.paceSeconds) return null;
   return answers.choice === 'threshold'
     ? { noResultChoice: 'threshold', thresholdPaceSeconds: answers.paceSeconds }
