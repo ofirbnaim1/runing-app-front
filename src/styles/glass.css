@@ -2710,7 +2710,21 @@ input[type='date'] {
   .g-ladder-rest .g-ladder-label { width: auto; min-width: 62px; max-width: 60%; }
   .g-ladder-end { min-height: 44px; border-radius: 0; border-bottom: 1px solid var(--g-hair-soft); }
   .g-ladder-end:last-child { border-bottom: 0; }
-  .g-ladder-end-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--g-slow); }
+  /* Warm-up, strides, cool-down: their own header, not sticky, and wider time/distance columns for "done/planned". */
+  /* Ends (warm-up, strides, cool-down): a small table — name first, then time, distance, pace, HR — on one grid so every column lines up. */
+  .g-ladder-ends .g-ladder-row { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, .8fr) minmax(0, .6fr); gap: 6px; padding: 0 8px; }
+  .g-ladder-ends .g-ladder-row > * { width: auto; margin: 0; }
+  .g-ladder-ends .g-ladder-end-name { text-align: start; }
+  .g-ladder-ends-head { position: static; margin-bottom: 2px; }
+  .g-ladder-ends-head .g-ladder-end-name { font-size: 12px; font-weight: 400; color: var(--g-muted); }
+  .g-ladder-end .g-ladder-time, .g-ladder-end .g-ladder-dist { font-size: 14px; font-weight: 600; color: var(--g-text); }
+  .g-ladder-end .g-ladder-pace { font-size: 14px; font-weight: 600; }
+  .g-ladder-end .g-ladder-hr { font-size: 13px; }
+  .g-ladder-of { font-weight: 400; color: var(--g-muted); }
+  @media (min-width: 1024px) {
+    .g-ladder-ends-head { border-radius: 12px; }
+    .g-ladder-ends .g-ladder-row { gap: 12px; padding: 0 16px; }
+  }
   .g-ladder-end-dist { margin: 0 8px; }
   .g-ladder-rest .g-ladder-pace { font-size: 13px; }
   .g-ladder-track { flex: 1; min-width: 0; height: 26px; position: relative; margin: 0 8px; }

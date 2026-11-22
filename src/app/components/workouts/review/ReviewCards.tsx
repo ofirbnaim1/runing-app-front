@@ -227,6 +227,12 @@ function setLead(blocks: StepBlock[]): 'time' | 'distance' | null {
   return null;
 }
 
+/** True when a planned amount exists and the done amount fell short of it (by more than the rounding slack). */
+export function shortOf(done: number | null | undefined, planned: number | null | undefined, slack: number): boolean {
+  if (planned == null || !Number.isFinite(planned) || planned <= 0) return false;
+  return done == null || !Number.isFinite(done) || done < planned - slack;
+}
+
 function TimeDistance(props: {
   block?: StepBlock;
   seconds?: number | null;
@@ -235,11 +241,17 @@ function TimeDistance(props: {
   note?: string | null;
   timeTestId?: string;
   distanceTestId?: string;
+  /** Warm-up, strides and cool-down show "done/planned" (owner 2026-11-22: "10:00/25:00"), so a cut-short end reads at a glance. */
+  plannedSeconds?: number | null;
+  plannedKm?: number | null;
 }) {
   const { block, note, timeTestId, distanceTestId } = props;
   const ran = block ? block.status !== 'not_run' : true;
   const seconds = block ? (ran ? block.actualTimeSeconds : null) : props.seconds;
   const km = block ? (ran ? block.actualDistanceKm : null) : props.km;
+  // A completed part shows only what was done (owner 2026-11-22: "4", not "4/4"); the plan shows only when it fell short.
+  const plannedClock = shortOf(seconds, props.plannedSeconds, 1) ? formatDuration(Math.round(props.plannedSeconds!)) : null;
+  const plannedKm = shortOf(km, props.plannedKm, 0.005) ? props.plannedKm!.toFixed(2) : null;
   const lead = props.lead !== undefined ? props.lead
     : block && block.plannedDistanceKm != null && block.plannedDistanceKm > 0 ? 'distance'
     : block && block.plannedTimeSeconds != null && block.plannedTimeSeconds > 0 ? 'time'
@@ -248,11 +260,11 @@ function TimeDistance(props: {
   return (
     <>
       <span className={cn('g-ladder-time', lead === 'time' && 'is-lead')} data-testid={timeTestId}>
-        <bdi dir="ltr">{segmentClock(seconds)}</bdi>
+        <bdi dir="ltr">{segmentClock(seconds)}{plannedClock ? <span className="g-ladder-of">/{plannedClock}</span> : null}</bdi>
         {lead !== 'distance' ? noteUnder : null}
       </span>
       <span className={cn('g-ladder-dist', lead === 'distance' && 'is-lead')} data-testid={distanceTestId}>
-        <bdi dir="ltr">{km != null && Number.isFinite(km) && km > 0 ? km.toFixed(2) : '—'}</bdi>
+        <bdi dir="ltr">{km != null && Number.isFinite(km) && km > 0 ? km.toFixed(2) : '—'}{plannedKm ? <span className="g-ladder-of">/{plannedKm}</span> : null}</bdi>
         {lead === 'distance' ? noteUnder : null}
       </span>
     </>
@@ -567,36 +579,38 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
           </div>}
           </>) : null}
           {showEnds && (shownEnds.length > 0 || shownExtra) ? (
-            <ul className="m-0 flex list-none flex-col p-0" data-testid="review-segments-ends">
+            <ul className="g-ladder-ends m-0 flex list-none flex-col p-0" data-testid="review-segments-ends">
+              {/* A small table of its own (owner 2026-11-22): the part's name first, then time and distance as done/planned, pace, heart rate. */}
+              <li className="g-ladder-row g-ladder-head g-ladder-ends-head" aria-hidden="true" data-testid="review-segments-ends-head">
+                <span className="g-ladder-end-name">{t('Segment')}</span>
+                <span className="g-ladder-time">{t('Time')}<span className="g-ladder-cell-note">{t('done/planned')}</span></span>
+                <span className="g-ladder-dist">{t('Distance')}<span className="g-ladder-cell-note">{t('km')}</span></span>
+                <span className="g-ladder-pace">{t('Pace')}</span>
+                <span className="g-ladder-hr">{t('HR')}</span>
+              </li>
               {shownEnds.map((entry) => entry.kind === 'strides' ? (() => {
                 const { row } = entry;
                 // The word "strides" with their total distance and time (owner 2026-11-02) and heart rate (2026-11-17); no count or pace.
                 return (
                   <li key={row.key} className="g-ladder-row g-ladder-end" data-testid={`review-strides-${row.stepIndex}`}>
-                    <span className="g-ladder-chev" aria-hidden="true" />
-                    <span className="g-ladder-num" aria-hidden="true"><i className="g-ladder-end-dot" /></span>
-                    <TimeDistance seconds={row.timeSeconds} km={row.distanceKm} lead={null} timeTestId={`review-strides-time-${row.stepIndex}`} distanceTestId={`review-strides-distance-${row.stepIndex}`} />
-                    <span className="g-ladder-end-name"><bdi>{t('strides')}</bdi></span>
+                    <span className="g-ladder-end-name"><bdi>{t('Strides')}</bdi></span>
+                    <TimeDistance seconds={row.timeSeconds} km={row.distanceKm} lead={null} plannedKm={finiteSum(row.blocks.map((block) => block.plannedDistanceKm))} timeTestId={`review-strides-time-${row.stepIndex}`} distanceTestId={`review-strides-distance-${row.stepIndex}`} />
                     <span className="g-ladder-pace" aria-hidden="true" />
                     <span className="g-ladder-hr" data-testid={`review-strides-hr-${row.stepIndex}`}>{row.avgHr ?? '—'}</span>
                   </li>
                 );
               })() : (() => { const { block } = entry; return (
                 <li key={block.key} className="g-ladder-row g-ladder-end" data-testid={`review-segment-${block.stepIndex}`}>
-                  <span className="g-ladder-chev" aria-hidden="true" />
-                  <span className="g-ladder-num" aria-hidden="true"><i className="g-ladder-end-dot" /></span>
-                  <TimeDistance seconds={block.status === 'not_run' ? null : block.actualTimeSeconds} km={block.status === 'not_run' ? null : block.actualDistanceKm} lead={null} />
                   <span className="g-ladder-end-name">{blockName(block)}</span>
+                  <TimeDistance seconds={block.status === 'not_run' ? null : block.actualTimeSeconds} km={block.status === 'not_run' ? null : block.actualDistanceKm} lead={null} plannedSeconds={block.plannedTimeSeconds} plannedKm={block.plannedDistanceKm} timeTestId={`review-segment-time-${block.stepIndex}`} distanceTestId={`review-segment-distance-${block.stepIndex}`} />
                   <bdi dir="ltr" className="g-ladder-pace font-bold text-g-text">{block.status === 'not_run' ? '—' : paceClock(block.actualPaceSeconds)}</bdi>
                   <span className="g-ladder-hr">{block.avgHr != null ? Math.round(block.avgHr) : '—'}</span>
                 </li>
               ); })())}
               {shownExtra ? (
                 <li className="g-ladder-row g-ladder-end" data-testid="review-segment-extra">
-                  <span className="g-ladder-chev" aria-hidden="true" />
-                  <span className="g-ladder-num" aria-hidden="true"><i className="g-ladder-end-dot" /></span>
-                  <TimeDistance seconds={shownExtra.paceSeconds != null ? shownExtra.paceSeconds * shownExtra.distanceKm : null} km={shownExtra.distanceKm} lead={null} />
                   <span className="g-ladder-end-name">{t('After the workout')}</span>
+                  <TimeDistance seconds={shownExtra.paceSeconds != null ? shownExtra.paceSeconds * shownExtra.distanceKm : null} km={shownExtra.distanceKm} lead={null} />
                   <bdi dir="ltr" className="g-ladder-pace font-bold text-g-text">{paceClock(shownExtra.paceSeconds)}</bdi>
                   <span className="g-ladder-hr">{shownExtra.avgHr ?? '—'}</span>
                 </li>

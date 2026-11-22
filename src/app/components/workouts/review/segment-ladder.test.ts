@@ -201,6 +201,37 @@ test('the card shows the one neutral summary line, without the target', async ()
   }
 });
 
+test('the ends read as a small table: name first, then done/planned only where the part fell short (owner 2026-11-22)', async () => {
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { SegmentsTable, shortOf } = await server.ssrLoadModule('/src/app/components/workouts/review/ReviewCards.tsx');
+    // Rounding slack: 9:59.6 of 10:00 is done; a missing value against a plan is short.
+    assert.equal(shortOf(599.6, 600, 1), false);
+    assert.equal(shortOf(62.6, 600, 1), true);
+    assert.equal(shortOf(0.398, 0.4, 0.005), false);
+    assert.equal(shortOf(null, 0.4, 0.005), true);
+    assert.equal(shortOf(120, null, 1), false);
+    const timed = { plannedDistanceKm: null, splitLabel: '10m' };
+    const blocks = [
+      // Idan 2026-11-21: stopped the warm-up after a minute of ten, and the cool-down after 20 s of five.
+      block({ ...timed, key: 'w', stepIndex: 0, kind: 'warmup', repNumber: null, plannedTimeSeconds: 600, actualTimeSeconds: 62.6, actualDistanceKm: 0.07 }),
+      block({ key: 'r1', stepIndex: 1 }),
+      block({ ...timed, key: 'c', stepIndex: 2, kind: 'cooldown', repNumber: null, plannedTimeSeconds: 300, actualTimeSeconds: 300, actualDistanceKm: 0.9 }),
+    ];
+    const html = renderToStaticMarkup(createElement(SegmentsTable, { blocks }));
+    const ends = html.slice(html.indexOf('data-testid="review-segments-ends"'));
+    // The header names every column, the part's name first.
+    assert.match(ends, /data-testid="review-segments-ends-head"><span class="g-ladder-end-name">(מקטע|Segment)<\/span><span class="g-ladder-time">(זמן|Time)<span class="g-ladder-cell-note">(בוצע\/תוכנן|done\/planned)<\/span>/);
+    // Cut short: "1:02.6/10:00". Completed: only "5:00", never "5:00/5:00".
+    assert.match(ends, /data-testid="review-segment-0"><span class="g-ladder-end-name">[^<]+<\/span><span class="g-ladder-time"[^>]*><bdi dir="ltr">1:02\.6<span class="g-ladder-of">\/10:00<\/span><\/bdi>/);
+    assert.match(ends, /data-testid="review-segment-2"><span class="g-ladder-end-name">[^<]+<\/span><span class="g-ladder-time"[^>]*><bdi dir="ltr">5:00<\/bdi>/);
+    assert.equal((ends.match(/class="g-ladder-of"/g) ?? []).length, 1);
+    assert.doesNotMatch(ends, /g-ladder-end-dot/);
+  } finally {
+    await server.close();
+  }
+});
+
 test('a pass of a multi-step repeat is one set row; a plain repeat keeps a row per rep; strides never appear', () => {
   const timed = (stepIndex: number, minutes: number, iteration: number) => block({
     stepIndex, key: `t${stepIndex}`, plannedDistanceKm: null, plannedTimeSeconds: minutes * 60, splitLabel: `${minutes} min`,
@@ -294,7 +325,8 @@ test('strides never appear in the segments ladder (owner rule 2026-10-31)', () =
   const stridesLi = source.slice(source.indexOf('data-testid={`review-strides-'), source.indexOf('</li>', source.indexOf('data-testid={`review-strides-')));
   assert.doesNotMatch(stridesLi, /paceClock|×/);
   assert.match(stridesLi, /row\.avgHr/);
-  assert.match(stridesLi, /<bdi>\{t\('strides'\)\}<\/bdi><\/span>/);
+  // Written "Strides", as everywhere in the app (term-strides).
+  assert.match(stridesLi, /<bdi>\{t\('Strides'\)\}<\/bdi><\/span>/);
   assert.match(stridesLi, /row\.distanceKm/);
   assert.match(stridesLi, /seconds=\{row\.timeSeconds\}/);
 });
