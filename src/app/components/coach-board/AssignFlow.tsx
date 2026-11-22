@@ -71,6 +71,8 @@ export type AssignFlowProps = {
   notify: (message: string, tone: 'success' | 'error') => void;
   /** Out of the flow, to where it was opened from. */
   onClose: () => void;
+  /** The workouts that were placed, by athlete and day (the board's suggestion on that day gives way to them). */
+  onAssigned?: (placed: ReadonlyArray<{ athleteId: string; date: string }>) => void;
   /** `page`: inside the app frame. */
   layout?: 'overlay' | 'page';
   /** What the way in already knows: the workout, the athlete and the day, where it came from. */
@@ -104,7 +106,7 @@ function editStart(workout: FlowWorkout | null) {
 
 export function AssignFlow({
   owner, weekStart, today, onWeekChange, athletes, groups, assignments, events = NO_EVENTS, ghosts = NO_GHOSTS, onAssignmentsChange, templates,
-  folders, onLibrarySaved, pace, onUsed, weekPlan, notify, onClose, layout = 'overlay', preset = null,
+  folders, onLibrarySaved, pace, onUsed, weekPlan, notify, onClose, onAssigned, layout = 'overlay', preset = null,
 }: AssignFlowProps) {
   const presetAthlete = preset?.athleteId && athletes.some((athlete) => athlete.athleteId === preset.athleteId) ? preset.athleteId : '';
   // The board's marked athletes ("שיבוץ ל־N"), those still in the roster; otherwise everyone.
@@ -430,6 +432,7 @@ export function AssignFlow({
         const known = new Set(current.map((item) => item.assignedWorkoutId));
         return [...current, ...items.filter((item) => !known.has(item.assignedWorkoutId))];
       });
+      if (items.length > 0) onAssigned?.(items.map((item) => ({ athleteId: item.athleteId, date: item.scheduledDate.slice(0, 10) })));
       setPending(items.map((item) => ({
         assignedWorkoutId: item.assignedWorkoutId,
         athleteId: item.athleteId,
@@ -571,6 +574,7 @@ export function AssignFlow({
       current,
     ));
     const created = createdSets.flat();
+    if (created.length > 0) onAssigned?.(created.map((item) => ({ athleteId: item.athleteId, date: item.scheduledDate.slice(0, 10) })));
     setPending(created.map((item) => ({
       assignedWorkoutId: item.assignedWorkoutId,
       athleteId: item.athleteId,

@@ -120,10 +120,23 @@ function describeRaceDate(value: unknown): string {
   return match ? `${match[3]}.${match[2]}` : '';
 }
 
-/** One line on why the proposal exists, built from its evidence. */
+/** "Marathon in 3:21:10, run on 27/02/2026": the result the athlete typed, with whatever parts it has. */
+function describeEnteredResult(evidence: Record<string, unknown>, date: string): string {
+  const seconds = evidenceNumber(evidence.timeSeconds);
+  const km = evidenceNumber(evidence.distanceKm);
+  const distance = km != null ? recordDistanceLabel(km) : '';
+  const time = seconds != null && seconds > 0 ? formatProfileTime(seconds, seconds >= 3600 ? 'h:mm:ss' : 'mm:ss') : '';
+  const result = distance && time ? t('{distance} in {time}', { distance, time }) : distance || time;
+  if (!result) return '';
+  return date ? t('{result}, run on {date}', { result, date }) : result;
+}
+
+/** One line on why the proposal exists, built from its evidence: who entered it, when and from where. */
 export function describeProposalReason(proposal: MetricProposalDto): string {
   const evidence = (proposal.evidence ?? {}) as Record<string, unknown>;
   const date = typeof evidence.date === 'string' && evidence.date ? formatAppDate(evidence.date) : '';
+  const who = proposal.athleteName?.trim() || t('The athlete');
+  const entered = proposal.createdAt ? formatAppDate(proposal.createdAt) : '';
   switch (proposal.reason) {
     case 'garmin_resting_hr': {
       const days = evidenceNumber(evidence.days);
@@ -160,14 +173,11 @@ export function describeProposalReason(proposal: MetricProposalDto): string {
     }
     case 'race_result': {
       if (evidence.origin === 'personal_record' && evidence.athleteEntered === true) {
-        const seconds = evidenceNumber(evidence.timeSeconds);
-        const km = evidenceNumber(evidence.distanceKm);
-        return [
-          t('Personal record entered by the athlete'),
-          km != null ? t('{km} km', { km: formatEvidenceNumber(km) }) : '',
-          seconds != null && seconds > 0 ? formatProfileTime(seconds, seconds >= 3600 ? 'h:mm:ss' : 'mm:ss') : '',
-          describeRaceDate(evidence.date),
-        ].filter(Boolean).join(' · ');
+        const result = describeEnteredResult(evidence, date);
+        const head = entered
+          ? t('{who} entered a personal record in the profile on {entered}', { who, entered })
+          : t('{who} entered a personal record in the profile', { who });
+        return result ? `${head}: ${result}.` : `${head}.`;
       }
       const distanceKm = evidenceNumber(evidence.distanceKm);
       const day = describeRaceDate(evidence.date);
@@ -178,22 +188,30 @@ export function describeProposalReason(proposal: MetricProposalDto): string {
       return [...parts, source].filter(Boolean).join(' · ');
     }
     case 'onboarding_result': {
-      const seconds = evidenceNumber(evidence.timeSeconds);
-      const km = evidenceNumber(evidence.distanceKm);
-      return [
-        t('Sign-up result, older than six months · provisional paces'),
-        km != null ? t('{km} km', { km: formatEvidenceNumber(km) }) : '',
-        seconds != null && seconds > 0 ? formatProfileTime(seconds, seconds >= 3600 ? 'h:mm:ss' : 'mm:ss') : '',
-        describeRaceDate(evidence.date),
-      ].filter(Boolean).join(' · ');
+      const result = describeEnteredResult(evidence, date);
+      const vdot = evidenceNumber(evidence.vdot);
+      const head = entered
+        ? t('{who} entered a result when signing up to the app on {entered}', { who, entered })
+        : t('{who} entered a result when signing up to the app', { who });
+      const why = vdot != null
+        ? t('The pace is worked out from this result (VDOT {vdot}). The result is more than six months old, so the pace is provisional.', { vdot: formatEvidenceNumber(vdot) })
+        : t('The pace is worked out from this result. The result is more than six months old, so the pace is provisional.');
+      return `${result ? `${head}: ${result}.` : `${head}.`} ${why}`;
     }
     case 'athlete_edit': {
-      if (evidence.origin !== 'onboarding') return t('The athlete updated the profile');
+      if (evidence.origin !== 'onboarding') {
+        return entered
+          ? t('{who} updated the profile on {entered}', { who, entered })
+          : t('{who} updated the profile', { who });
+      }
       const easy = evidenceNumber(evidence.easyPaceSeconds);
       const vdot = evidenceNumber(evidence.vdot);
+      const head = entered
+        ? t('{who} entered this when signing up to the app on {entered}', { who, entered })
+        : t('{who} entered this when signing up to the app', { who });
       return easy != null && vdot != null
-        ? t('Easy pace from sign-up {pace} · VDOT {vdot}', { pace: formatPaceSeconds(easy), vdot })
-        : t('Entered by the athlete at sign-up');
+        ? `${head}: ${t('easy pace {pace} (VDOT {vdot})', { pace: formatPaceSeconds(easy), vdot })}.`
+        : `${head}.`;
     }
     default:
       return '';

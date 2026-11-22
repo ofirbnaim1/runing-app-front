@@ -49,7 +49,13 @@ export const onboardingHe: Dictionary = {
   'All done, everything is ready': 'סיימנו, הכול מוכן',
 
   // Coach side
-  'Sign-up result, older than six months · provisional paces': 'תוצאה מההרשמה, מלפני יותר מחצי שנה · קצבים זמניים',
-  'Entered by the athlete at sign-up': 'הוזן בהרשמה',
-  'Easy pace from sign-up {pace} · VDOT {vdot}': 'קצב קל מההרשמה {pace} · VDOT {vdot}',
+  '{who} entered a result when signing up to the app on {entered}': '{who} הזין/ה תוצאה בהרשמה לאפליקציה ב-{entered}',
+  '{who} entered a result when signing up to the app': '{who} הזין/ה תוצאה בהרשמה לאפליקציה',
+  'The pace is worked out from this result (VDOT {vdot}). The result is more than six months old, so the pace is provisional.':
+    'הקצב חושב מהתוצאה הזו (VDOT {vdot}). התוצאה ישנה מחצי שנה, ולכן הקצב זמני.',
+  'The pace is worked out from this result. The result is more than six months old, so the pace is provisional.':
+    'הקצב חושב מהתוצאה הזו. התוצאה ישנה מחצי שנה, ולכן הקצב זמני.',
+  '{who} entered this when signing up to the app on {entered}': '{who} הזין/ה בהרשמה לאפליקציה ב-{entered}',
+  '{who} entered this when signing up to the app': '{who} הזין/ה בהרשמה לאפליקציה',
+  'easy pace {pace} (VDOT {vdot})': 'קצב קל {pace} (VDOT {vdot})',
 };
