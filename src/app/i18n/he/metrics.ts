@@ -74,7 +74,7 @@ export const metricsHe: Dictionary = {
   "{who} entered a personal record in the profile on {entered}": "{who} הזין/ה שיא אישי בפרופיל ב-{entered}",
   "{who} entered a personal record in the profile": "{who} הזין/ה שיא אישי בפרופיל",
   "{distance} in {time}": "{distance} ב-{time}",
-  "{result}, run on {date}": "{result}, שנרץ ב-{date}",
+  "{result}, run on {date}": "{result}, בתאריך {date}",
   "The athlete": "הספורטאי/ת",
   "Waiting for coach approval": "ממתין לאישור המאמן",
   "Not approved by the coach": "לא אושר על ידי המאמן",
