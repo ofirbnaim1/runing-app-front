@@ -42,7 +42,7 @@ test('the club name is never cut with an ellipsis anywhere it is shown', () => {
   assert.doesNotMatch(nameRule, /ellipsis/);
 });
 
-test('every first-run step shows the club logo and name, large on the last card', () => {
+test('every first-run step shows the club logo and name, also on the last card', () => {
   const brand = read('src/app/components/brand/ClubBrand.tsx');
   assert.match(brand, /useFitOneLine\(rowRef, name\)/);
   assert.match(brand, /useFitOneLine\(nameRef, name\)/);
@@ -51,7 +51,10 @@ test('every first-run step shows the club logo and name, large on the last card'
   assert.match(read('src/app/screens/HealthDeclaration.tsx'), /required \? <ClubBrand className="max-w-\[720px\]" \/>/);
   const onboarding = read('src/app/screens/Onboarding.tsx');
   assert.match(onboarding, /stage !== 'done' \? <ClubBrand className="max-w-\[720px\]" \/>/);
-  assert.match(onboarding, /<ClubBrand hero \/>/);
+  // The last card is the intake finish, always with the brand (2026-11-22 QA: the logo was missing from the Home card path).
+  // Council v6: a small brand row on top, the ✓ is the hero of that card.
+  assert.match(onboarding, /<IntakeFinish\s+firstRun/);
+  assert.match(read('src/app/components/intake/IntakeFinish.tsx'), /^\s*<ClubBrand \/>$/m);
 });
 
 test('an athlete name is never cut with an ellipsis either: one line that shrinks, or two in a narrow cell (QA R2)', () => {

@@ -30,6 +30,8 @@ import {
 import { hasCoachWorkspace, isGlobalOwner, useSession } from '../session-provider';
 import { formatAppDate } from '../utils/formatters';
 import { GarminAppMoveCard } from '../components/home/GarminAppMoveCard';
+import { IntakeHomeCard } from '../components/home/IntakeHomeCard';
+import { INTAKE_PATH, isIntakeCardShown } from '../utils/intake.ts';
 import { GARMIN_HEALTH_PERMISSION_WARNING, isGarminAppMoveNeeded, isGarminHealthExportBlocked, isGarminWorkoutImportBlocked, navigateToGarminConnection, navigateToGarminReconnect, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 import { OldDomainNotice } from '../components/OldDomainNotice';
 import { BoardToast, type BoardToastState } from '../components/coach-board/BoardToast';
@@ -387,6 +389,8 @@ export function Home() {
       {isGarminAppMoveNeeded(garmin) ? (
         <GarminAppMoveCard onReconnect={() => navigateToGarminReconnect(navigate)} />
       ) : null}
+
+      {isIntakeCardShown(authContext) ? <IntakeHomeCard onOpen={() => navigate(INTAKE_PATH)} /> : null}
 
       {isGarminWorkoutImportBlocked(garmin) ? (
         <GarminWorkoutPermissionWarning onReconnect={() => navigateToGarminReconnect(navigate)} />

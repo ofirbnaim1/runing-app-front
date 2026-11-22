@@ -3,6 +3,8 @@ import { apiClient, buildApiUrl, cachedGet } from './client';
 import type {
   CompleteOnboardingRequestDto,
   CompleteOnboardingResponseDto,
+  AthleteIntakeResponseDto,
+  SaveIntakeRequestDto,
   DashboardRange,
   AuthMeDto,
   AuthLoginDto,
@@ -251,6 +253,23 @@ export async function disconnectGarmin(athleteEmail: string) {
 /** The last onboarding step: the latest result, or how the coach should set the paces without one. */
 export async function completeOnboarding(request: CompleteOnboardingRequestDto) {
   const response = await apiClient.post<CompleteOnboardingResponseDto>('/api/me/onboarding/complete', request);
+  return response.data;
+}
+
+/** The athlete's intake questionnaire: the draft (prefilled from the profile on the first open) and the coach's lines. */
+export async function fetchMyIntake() {
+  const response = await apiClient.get<AthleteIntakeResponseDto>('/api/me/intake');
+  return response.data;
+}
+
+/** Saves the answers so far; `step` is the screen the athlete stopped on. */
+export async function saveMyIntake(request: SaveIntakeRequestDto) {
+  const response = await apiClient.put<AthleteIntakeResponseDto>('/api/me/intake', request);
+  return response.data;
+}
+
+export async function submitMyIntake(request: SaveIntakeRequestDto) {
+  const response = await apiClient.post<AthleteIntakeResponseDto>('/api/me/intake/submit', request);
   return response.data;
 }
 

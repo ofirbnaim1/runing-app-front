@@ -26,6 +26,7 @@ export type ProfileFormValues = {
   /** Date of each personal record; omitted keeps the stored date. */
   pb5kDate?: string;
   pb10kDate?: string;
+  pb15kDate?: string;
   pbHalfDate?: string;
   pbMarathonDate?: string;
 };
@@ -35,6 +36,7 @@ export type ProfileParsedValues = {
   maxHr: number | null;
   pb5k: number | null;
   pb10k: number | null;
+  pb15k: number | null;
   pbHalf: number | null;
   pbMarathon: number | null;
   goalTargetTime: string;
@@ -86,12 +88,14 @@ export function buildEditableProfilePayload(input: {
     personalRecords: {
       fiveKm: { ...editableRecord(personalRecords?.fiveKm), timeSeconds: parsed.pb5k, ...(values.pb5kDate !== undefined ? { date: values.pb5kDate } : {}) },
       tenKm: { ...editableRecord(personalRecords?.tenKm), timeSeconds: parsed.pb10k, ...(values.pb10kDate !== undefined ? { date: values.pb10kDate } : {}) },
+      fifteenKm: { ...editableRecord(personalRecords?.fifteenKm), timeSeconds: parsed.pb15k, ...(values.pb15kDate !== undefined ? { date: values.pb15kDate } : {}) },
       halfMarathon: { ...editableRecord(personalRecords?.halfMarathon), timeSeconds: parsed.pbHalf, ...(values.pbHalfDate !== undefined ? { date: values.pbHalfDate } : {}) },
       marathon: { ...editableRecord(personalRecords?.marathon), timeSeconds: parsed.pbMarathon, ...(values.pbMarathonDate !== undefined ? { date: values.pbMarathonDate } : {}) },
     },
     personalBests: {
       fiveKm: parsed.pb5k,
       tenKm: parsed.pb10k,
+      fifteenKm: parsed.pb15k,
       halfMarathon: parsed.pbHalf,
       marathon: parsed.pbMarathon,
     },

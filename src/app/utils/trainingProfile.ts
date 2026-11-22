@@ -185,6 +185,7 @@ export function formatVdotValue(vdot: VdotSummaryDto | null | undefined) {
 const SOURCE_DISTANCE_LABEL: Record<string, string> = {
   '5k': tk('5K'),
   '10k': tk('10K'),
+  '15k': tk('15K'),
   half: tk('Half marathon'),
   marathon: tk('Marathon'),
 };

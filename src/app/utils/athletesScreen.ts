@@ -197,7 +197,7 @@ export function buildInviteMessage(input: { link: string; email: string; tempora
     [
       `*${password ? t('3. First steps') : t('2. First steps')}*`,
       `• ${t('Garmin: sign in to your Garmin account and approve *all* permissions, including sending workouts to the watch')}`,
-      `• ${t('Latest result: enter your latest race (distance, time and date)')}`,
+      `• ${t('Intake: a few short questions about you, your running and your goal (about 4 minutes)')}`,
       `• ${t('Notifications: allow them, to know when next week is ready and to get my messages')}`,
     ],
     [

@@ -94,10 +94,12 @@ type ProfileFormValues = {
   lthr: string;
   pb5k: string;
   pb10k: string;
+  pb15k: string;
   pbHalf: string;
   pbMarathon: string;
   pb5kDate: string;
   pb10kDate: string;
+  pb15kDate: string;
   pbHalfDate: string;
   pbMarathonDate: string;
   goalName: string;
@@ -117,6 +119,7 @@ function parseLoadedTimes(form: ProfileFormValues, heartRateTraining: boolean): 
     } : {}),
     pb5k: parseOrDefault(() => parseOptionalProfileTime(form.pb5k, 'mm:ss'), null),
     pb10k: parseOrDefault(() => parseOptionalProfileTime(form.pb10k, 'mm:ss'), null),
+    pb15k: parseOrDefault(() => parseOptionalProfileTime(form.pb15k, 'h:mm:ss'), null),
     pbHalf: parseOrDefault(() => parseOptionalProfileTime(form.pbHalf, 'h:mm:ss'), null),
     pbMarathon: parseOrDefault(() => parseOptionalProfileTime(form.pbMarathon, 'h:mm:ss'), null),
     // The single-goal form is gone from this screen (goals are a timeline now): the stored value passes through untouched.
@@ -135,7 +138,7 @@ const SCOPE_SECTIONS: Record<ProfileEditorScope, ReadonlyArray<EditorSection>> =
 // The fields each sheet edits, for the change counter in the footer.
 const SCOPE_FIELDS: Record<ProfileEditorScope, ReadonlyArray<keyof ProfileFormValues>> = {
   identity: ['firstName', 'lastName', 'email', 'phone', 'address', 'workplaceName', 'dateOfBirth', 'gender', 'profileImageUrl'],
-  running: ['basePace', 'pb5k', 'pb10k', 'pbHalf', 'pbMarathon', 'pb5kDate', 'pb10kDate', 'pbHalfDate', 'pbMarathonDate'],
+  running: ['basePace', 'pb5k', 'pb10k', 'pb15k', 'pbHalf', 'pbMarathon', 'pb5kDate', 'pb10kDate', 'pb15kDate', 'pbHalfDate', 'pbMarathonDate'],
   heart: ['maxHr', 'restingHr', 'lthr'],
 };
 
@@ -168,10 +171,12 @@ function formFromProfile(current: MyProfileDto): ProfileFormValues {
     lthr: current.lthr == null ? '' : String(current.lthr),
     pb5k: formatProfileTime(current.personalBests.fiveKm, 'mm:ss'),
     pb10k: formatProfileTime(current.personalBests.tenKm, 'mm:ss'),
+    pb15k: formatProfileTime(current.personalBests.fifteenKm, 'h:mm:ss'),
     pbHalf: formatProfileTime(current.personalBests.halfMarathon, 'h:mm:ss'),
     pbMarathon: formatProfileTime(current.personalBests.marathon, 'h:mm:ss'),
     pb5kDate: current.personalRecords?.fiveKm?.date || '',
     pb10kDate: current.personalRecords?.tenKm?.date || '',
+    pb15kDate: current.personalRecords?.fifteenKm?.date || '',
     pbHalfDate: current.personalRecords?.halfMarathon?.date || '',
     pbMarathonDate: current.personalRecords?.marathon?.date || '',
     goalName: current.goalName || '',
@@ -283,10 +288,12 @@ export function ProfileEditor({ profile: initialProfile, scope, onSaved, onProfi
     lthr: form.lthr,
     pb5k: form.pb5k,
     pb10k: form.pb10k,
+    pb15k: form.pb15k,
     pbHalf: form.pbHalf,
     pbMarathon: form.pbMarathon,
     pb5kDate: form.pb5kDate,
     pb10kDate: form.pb10kDate,
+    pb15kDate: form.pb15kDate,
     pbHalfDate: form.pbHalfDate,
     pbMarathonDate: form.pbMarathonDate,
     goalName: form.goalName,
@@ -343,6 +350,7 @@ export function ProfileEditor({ profile: initialProfile, scope, onSaved, onProfi
       let base10kPaceSeconds: number | null = null;
       let pb5k: number | null = null;
       let pb10k: number | null = null;
+      let pb15k: number | null = null;
       let pbHalf: number | null = null;
       let pbMarathon: number | null = null;
       const goalTargetTime = form.goalTargetTime.trim();
@@ -350,6 +358,7 @@ export function ProfileEditor({ profile: initialProfile, scope, onSaved, onProfi
       try { base10kPaceSeconds = parseOptionalProfileTime(form.basePace, 'mm:ss'); } catch { setBasePaceError(t('Use mm:ss per km, for example 05:30.')); }
       try { pb5k = parseOptionalProfileTime(form.pb5k, 'mm:ss'); } catch (err) { nextPbErrors.pb5k = err instanceof Error && err.message === 'zero_time' ? t('0 is not a valid race time.') : t('Use mm:ss, for example 26:32.'); }
       try { pb10k = parseOptionalProfileTime(form.pb10k, 'mm:ss'); } catch (err) { nextPbErrors.pb10k = err instanceof Error && err.message === 'zero_time' ? t('0 is not a valid race time.') : t('Use mm:ss, for example 54:28.'); }
+      try { pb15k = parseOptionalProfileTime(form.pb15k, 'h:mm:ss'); } catch (err) { nextPbErrors.pb15k = err instanceof Error && err.message === 'zero_time' ? t('0 is not a valid race time.') : t('Use h:mm:ss, for example 1:22:10.'); }
       try { pbHalf = parseOptionalProfileTime(form.pbHalf, 'h:mm:ss'); } catch (err) { nextPbErrors.pbHalf = err instanceof Error && err.message === 'zero_time' ? t('0 is not a valid race time.') : t('Use h:mm:ss, for example 2:05:56.'); }
       try { pbMarathon = parseOptionalProfileTime(form.pbMarathon, 'h:mm:ss'); } catch (err) { nextPbErrors.pbMarathon = err instanceof Error && err.message === 'zero_time' ? t('0 is not a valid race time.') : t('Use h:mm:ss, for example 4:30:00.'); }
 
@@ -412,6 +421,7 @@ export function ProfileEditor({ profile: initialProfile, scope, onSaved, onProfi
           ...(heartRate ? { restingHr: heartRate.values.restingHr, lthr: heartRate.values.lthr } : {}),
           pb5k,
           pb10k,
+          pb15k,
           pbHalf,
           pbMarathon,
           goalTargetTime,

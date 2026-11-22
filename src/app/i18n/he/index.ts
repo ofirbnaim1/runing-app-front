@@ -37,6 +37,7 @@ import { libraryGuideHe } from './library-guide.ts';
 import { progressHe } from './progress.ts';
 import { garminHistoryHe } from './garminHistory.ts';
 import { onboardingHe } from './onboarding.ts';
+import { intakeHe } from './intake.ts';
 import { boardStudioHe } from './board-studio.ts';
 import { assignFlowHe } from './assign-flow.ts';
 import { libraryFamiliesHe } from './library-families.ts';
@@ -85,6 +86,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   progress: progressHe,
   garminHistory: garminHistoryHe,
   onboarding: onboardingHe,
+  intake: intakeHe,
   boardStudio: boardStudioHe,
   assignFlow: assignFlowHe,
   libraryFamilies: libraryFamiliesHe,

@@ -17,6 +17,8 @@ export const ATTENTION_REASON_ORDER = [
   'new_comment',
   'workout_to_review',
   'race_to_approve',
+  // A new athlete sent the intake questionnaire (or an update the coach asked for).
+  'intake_submitted',
   'missed_key_session',
   // Away days ("לא אהיה זמין") with scheduled workouts, then a race within 7 days.
   'away_conflict',
@@ -58,6 +60,7 @@ const REASON_INFO: Record<string, Omit<AttentionReasonInfo, 'reason'>> = {
   // A planned workout the athlete ran (from 2026-10-19) that no coach marked reviewed yet.
   workout_to_review: { label: tk('Workout to review'), action: tk('Review the workout'), tone: 'planned' },
   race_to_approve: { label: tk('Race to approve'), action: tk('Approve the race'), tone: 'planned' },
+  intake_submitted: { label: tk('Filled in the intake questionnaire'), action: tk('Intake'), tone: 'planned' },
   missed_key_session: { label: tk('Missed a key session'), action: tk('Check in'), tone: 'missed' },
   away_conflict: { label: tk('Away on scheduled days'), action: tk('Move the workouts'), tone: 'partial' },
   race_soon: { label: tk('Race soon'), action: tk('Open the race plan'), tone: 'planned' },
@@ -176,6 +179,7 @@ export function getAttentionShortAction(reason: string | null | undefined): stri
     case 'feedback_note': return t('Session details');
     case 'new_comment': return t('Reply');
     case 'workout_to_review': return t('Session details');
+    case 'intake_submitted': return t('Intake');
     case 'missed_key_session':
     case 'missed_workouts': return t('Message');
     case 'no_upcoming_plan': return t('Schedule');
@@ -257,6 +261,9 @@ export function getAttentionLink(reason: string | null | undefined, athleteId: s
     case 'race_to_approve':
       // The athlete page opens the suggested race itself, with "Confirm race"; confirming returns to where the coach came from.
       return { to: `/planning/athlete-view?athleteId=${id}&focus=race`, label: t('Approve the race') };
+    case 'intake_submitted':
+      // The athlete page opens on the intake tab, with the answers and the flags.
+      return { to: `/planning/athlete-view?athleteId=${id}&tab=intake`, label: t('Intake') };
     case 'race_soon':
       // The race workout and its race-day plan live on the board: with the race's day (newer backend) the board
       // opens on it with the race-day plan already open; without it, on that athlete.

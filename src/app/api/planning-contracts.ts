@@ -25,6 +25,7 @@ export type AssignmentDeliveryErrorCode =
 export interface AthletePersonalBests {
   fiveKm: number | null;
   tenKm: number | null;
+  fifteenKm: number | null;
   halfMarathon: number | null;
   marathon: number | null;
 }
@@ -41,6 +42,7 @@ export interface PersonalRecordEntry {
 export interface PersonalRecordSet {
   fiveKm: PersonalRecordEntry;
   tenKm: PersonalRecordEntry;
+  fifteenKm: PersonalRecordEntry;
   halfMarathon: PersonalRecordEntry;
   marathon: PersonalRecordEntry;
 }
@@ -814,6 +816,7 @@ export type CoachAttentionReason =
   | 'new_comment'
   | 'workout_to_review'
   | 'race_to_approve'
+  | 'intake_submitted'
   | 'missed_key_session'
   | 'missed_workouts'
   | 'no_upcoming_plan'
