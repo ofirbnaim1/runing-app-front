@@ -31,8 +31,9 @@ export function Intake() {
 
   return (
     <div className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-24 pt-safe lg:px-0 lg:pb-0 lg:pt-0" data-testid="intake-screen">
-      <ClubBrand className="max-w-[720px]" />
-      <PageHeader title={t('Intake questionnaire')} />
+      {/* The finish card carries the club and the ✓ itself: no page title or club row above it (2026-11-23). */}
+      {sent ? null : <ClubBrand className="max-w-[720px]" />}
+      {sent ? null : <PageHeader title={t('Intake questionnaire')} />}
       {sent ? (
         <IntakeFinish firstRun={false} coachName={sent.coachName} weekSent={sent.weekSent} onHome={() => void home()} busy={leaving} />
       ) : (
