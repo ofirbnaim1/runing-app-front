@@ -3,8 +3,7 @@ import { GlassCard } from '../glass';
 import { t } from '../../i18n/i18n.ts';
 
 /**
- * Home card for an athlete who has not filled the intake questionnaire yet (an athlete from before the
- * questionnaire) or whose coach asked for an update. Gone once the questionnaire is sent.
+ * Home card for an athlete whose coach asked for an update of the intake questionnaire. Gone once it is sent.
  */
 export function IntakeHomeCard({ onOpen }: { onOpen: () => void }) {
   return (

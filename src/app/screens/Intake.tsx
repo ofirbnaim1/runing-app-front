@@ -8,12 +8,19 @@ import { IntakeFinish } from '../components/intake/IntakeFinish';
 import { useSession } from '../session-provider';
 import { t } from '../i18n/i18n.ts';
 
-/** The intake questionnaire from the Home card: athletes from before it, and a coach's update request. */
+/** The intake questionnaire from the Home card, when the coach asked for an update. */
 export function Intake() {
   const navigate = useNavigate();
-  const { refresh } = useSession();
+  const { refresh, markIntakeSent } = useSession();
   const [sent, setSent] = useState<AthleteIntakeResponseDto | null>(null);
   const [leaving, setLeaving] = useState(false);
+
+  const submitted = (response: AthleteIntakeResponseDto) => {
+    setSent(response);
+    // The Home card is gone however the athlete leaves this page (the menu, back), not only by the
+    // finish button (2026-11-23: it stayed on Home after sending).
+    markIntakeSent();
+  };
 
   const home = async () => {
     setLeaving(true);
@@ -29,7 +36,7 @@ export function Intake() {
       {sent ? (
         <IntakeFinish firstRun={false} coachName={sent.coachName} weekSent={sent.weekSent} onHome={() => void home()} busy={leaving} />
       ) : (
-        <IntakeFlow mode="standalone" onExit={() => navigate(-1)} onSubmitted={(response) => setSent(response)} />
+        <IntakeFlow mode="standalone" onExit={() => navigate(-1)} onSubmitted={submitted} />
       )}
     </div>
   );

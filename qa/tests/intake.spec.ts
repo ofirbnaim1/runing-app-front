@@ -45,13 +45,22 @@ test.describe('athlete', () => {
 
   test('fills the six screens and sends them to the coach', async ({ page }, info) => {
     const project = info.project.name;
+    // The coach asked for an update, so the Home card is on when the app loads (2026-11-23).
+    await page.route('**/api/auth/me**', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      const body = await response.json();
+      return route.fulfill({ response, json: { ...body, intake: { ...(body.intake ?? {}), needed: true, requested: true } } });
+    });
     // Every run starts on the intro with nothing filled: an earlier run's draft would resume mid-way.
     await page.route('**/api/me/intake', async (route) => {
       if (route.request().method() !== 'GET') return route.continue();
       const response = await route.fetch();
       return route.fulfill({ response, json: { ...(await response.json()), status: 'draft', step: 0, answers: {} } });
     });
-    await page.goto('/intake');
+    // From the Home card, like the athlete does.
+    await page.goto('/');
+    await page.getByTestId('intake-home-card').getByRole('button').click();
     await expect(page.getByTestId('intake-intro')).toBeVisible();
     await expect(page.getByTestId('intake-intro')).toContainText('נעים להכיר');
     // One coach in the club: the copy speaks as "me", and no quote box (2026-11-22 QA round 3).
@@ -206,6 +215,31 @@ test.describe('athlete', () => {
     await expect(finish.getByTestId('club-brand')).toBeVisible();
     await expect(finish.locator('.g-intake-finish-badge')).toBeVisible();
     await shot(page, '7-finish', project);
+
+    // Leaving by the menu, not the finish button: Home has no questionnaire card (2026-11-23, it stayed).
+    await page.evaluate(() => { window.history.pushState({}, '', '/'); window.dispatchEvent(new PopStateEvent('popstate')); });
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByTestId('intake-screen')).toHaveCount(0);
+    await expect(page.getByTestId('home-layout')).toBeVisible();
+    await expect(page.getByTestId('intake-home-card')).toHaveCount(0);
+  });
+
+  test('Home: no card for an athlete from before the questionnaire, a card when the coach asks', async ({ page }) => {
+    let requested = false;
+    await page.route('**/api/auth/me**', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      const body = await response.json();
+      return route.fulfill({ response, json: { ...body, intake: { needed: true, requested } } });
+    });
+    await page.goto('/');
+    await expect(page.getByTestId('home-layout')).toBeVisible();
+    await page.waitForTimeout(800);
+    await expect(page.getByTestId('intake-home-card')).toHaveCount(0);
+
+    requested = true;
+    await page.reload();
+    await expect(page.getByTestId('intake-home-card')).toBeVisible();
   });
 
   test('an old result, pain now, a recent injury and another race distance', async ({ page }, info) => {
