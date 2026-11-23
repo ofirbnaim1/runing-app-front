@@ -75,7 +75,7 @@ test('compliance formatting and tone never invent a value', () => {
 test('attention reasons and Garmin status labels', () => {
   assert.equal(describeAttentionReason('missed_workouts'), 'Missed workouts');
   assert.equal(describeAttentionReason('no_recent_run'), 'No run in 7 days');
-  assert.equal(describeAttentionReason('something_new'), 'something new');
+  assert.equal(describeAttentionReason('something_new'), 'Needs attention');
   assert.deepEqual(describeGarminStatus('needs_reconnect'), { label: 'Reconnect', tone: 'partial' });
   assert.equal(describeGarminStatus(null), null);
 });
