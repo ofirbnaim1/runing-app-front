@@ -409,8 +409,8 @@ body::after {
   }
 
   .g-icon-btn {
-    width: 44px;
-    height: 44px;
+    width: var(--g-control, 44px);
+    height: var(--g-control, 44px);
     border-radius: 50%;
     display: grid;
     place-items: center;
@@ -432,8 +432,8 @@ body::after {
   /* ---------------------------------------------------------------- */
 
   .g-btn {
-    height: 44px;
-    padding: 0 20px;
+    height: var(--g-control, 44px);
+    padding: 0 var(--g-control-pad, 20px);
     border-radius: 999px;
     border: 1px solid var(--g-hair);
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.025));
@@ -477,8 +477,8 @@ body::after {
   .g-btn-danger:hover { background: linear-gradient(180deg, rgba(255, 122, 92, 0.24), rgba(255, 122, 92, 0.1)); }
 
   .g-btn-sm {
-    height: 34px;
-    padding: 0 14px;
+    height: var(--g-control-sm, 34px);
+    padding: 0 var(--g-control-sm-pad, 14px);
     font-size: var(--t-btn-sm);
   }
 
@@ -499,8 +499,8 @@ body::after {
   /* ---------------------------------------------------------------- */
 
   .g-chip {
-    height: 40px;
-    padding: 0 18px;
+    height: var(--g-control-chip, 40px);
+    padding: 0 var(--g-control-chip-pad, 18px);
     border-radius: 999px;
     display: inline-flex;
     align-items: center;
@@ -528,7 +528,7 @@ body::after {
     box-shadow: var(--g-accent-hi), var(--g-glow);
   }
 
-  .g-chip-sm { height: 36px; padding: 0 14px; }
+  .g-chip-sm { height: var(--g-control-chip-sm, 36px); padding: 0 var(--g-control-sm-pad, 14px); }
 
   /* Filter chip: a visible pill even when off (sheet options, removable active filters). */
   .g-filter-chip {
@@ -595,7 +595,7 @@ body::after {
   }
 
   /* Opt-in 44px options for touch-first controls, e.g. the schedule dialog. */
-  .g-seg-touch .g-seg-option { height: 44px; padding: 0 16px; }
+  .g-seg-touch .g-seg-option { height: var(--g-control, 44px); padding: 0 16px; }
 
   .g-dock {
     border-radius: 999px;
@@ -627,7 +627,7 @@ body::after {
   /* ---------------------------------------------------------------- */
 
   .g-search {
-    height: 46px;
+    height: var(--g-control-search, 46px);
     border-radius: 999px;
     padding: 0 18px;
     display: flex;
@@ -2019,7 +2019,7 @@ input[type='date'] {
 
   /* A segmented control that spans its container, options sharing the width (gender choice, short pickers). */
   .g-seg-fill { display: flex; width: 100%; }
-  .g-seg-fill .g-seg-option { flex: 1 1 0; justify-content: center; height: 44px; }
+  .g-seg-fill .g-seg-option { flex: 1 1 0; justify-content: center; height: var(--g-control, 44px); }
 
   /* Page header. The large title stays in the page; once it scrolls out, a thin bar takes over (phones). */
   .g-page-title { scroll-margin-top: calc(env(safe-area-inset-top) + 56px); }
@@ -4252,23 +4252,17 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
 @media (min-width: 1024px) {
   :root {
     --g-card-radius: 16px;
-    --g-d-control: 38px;
-    --g-d-control-sm: 32px;
+    /* Controls: mouse size, not thumb size. The base rules read these, so local sizes still win. */
+    --g-control: 38px;
+    --g-control-pad: 16px;
+    --g-control-sm: 32px;
+    --g-control-sm-pad: 12px;
+    --g-control-chip: 38px;
+    --g-control-chip-pad: 14px;
+    --g-control-chip-sm: 32px;
+    --g-control-search: 38px;
     --g-d-row: 50px;
   }
-
-  /* Controls: mouse size, not thumb size. */
-  .g-btn { height: var(--g-d-control); padding: 0 16px; }
-  .g-btn.g-btn-sm { height: var(--g-d-control-sm); padding: 0 12px; }
-  .g-chip { height: var(--g-d-control); padding: 0 14px; }
-  .g-chip.g-chip-sm { height: var(--g-d-control-sm); padding: 0 12px; }
-  .g-seg-touch .g-seg-option,
-  .g-seg-fill .g-seg-option { height: var(--g-d-control); }
-  .g-search { min-height: var(--g-d-control); height: var(--g-d-control); }
-
-  .g-card { padding: 20px; }
-  .g-card.g-pad-none { padding: 0; }
-  .g-card.g-pad-sm { padding: 14px; }
 
   /* Page tabs: a line of names under the title, the current one underlined in the accent colour. */
   .g-page-tabs {
@@ -4337,8 +4331,6 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
     padding-block: 6px;
     white-space: nowrap;
   }
-
-  .g-icon-btn { width: var(--g-d-control); height: var(--g-d-control); }
 
   /* One page title size for both roles: the coach's title row and the athlete's in-page title. */
   .g-page-title { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
