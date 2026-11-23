@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatLapTenths, lapSeconds } from './lapTime.ts';
+import { lapSeconds } from './lapTime.ts';
+import { formatDuration } from './formatters.ts';
 import { lapsByStep } from './lapSteps.ts';
 import type { WorkoutLapDto } from '../api/contracts.ts';
 
@@ -13,13 +14,14 @@ test('a lap uses its exact time, and whole seconds when it has none', () => {
   assert.equal(lapSeconds({ timeSeconds: 40, exactTimeSeconds: 0 }), 40);
 });
 
-test('a short lap shows tenths like Garmin Connect, a long one stays m:ss', () => {
-  assert.equal(formatLapTenths({ timeSeconds: 40, exactTimeSeconds: 39.685 }), '0:39.7');
-  assert.equal(formatLapTenths({ timeSeconds: 20, exactTimeSeconds: 20.233 }), '0:20.2');
-  assert.equal(formatLapTenths({ timeSeconds: 60, exactTimeSeconds: 59.97 }), '1:00.0');
-  assert.equal(formatLapTenths({ timeSeconds: 68, exactTimeSeconds: 67.848 }), '1:07.8');
-  assert.equal(formatLapTenths({ timeSeconds: 338, exactTimeSeconds: 338.064 }), null);
-  assert.equal(formatLapTenths({ timeSeconds: 40 }), null);
+// 2026-11-23, owner: segment times read "0:45.0" on the run page; the athlete does not need tenths.
+test('a lap time shows whole seconds, never tenths', () => {
+  const shown = (timeSeconds: number, exactTimeSeconds?: number) => formatDuration(lapSeconds({ timeSeconds, exactTimeSeconds }));
+  assert.equal(shown(45, 45.02), '0:45');
+  assert.equal(shown(40, 39.685), '0:40');
+  assert.equal(shown(68, 67.848), '1:08');
+  assert.equal(shown(338, 338.064), '5:38');
+  assert.equal(shown(40), '0:40');
 });
 
 const lap = (lapIndex: number, step: number, exact: number): WorkoutLapDto => ({

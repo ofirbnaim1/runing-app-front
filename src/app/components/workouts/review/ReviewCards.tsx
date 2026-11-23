@@ -18,7 +18,6 @@ import {
   type ReviewInsights,
 } from '../../../utils/workoutReview';
 import { formatAppDate, formatDuration } from '../../../utils/formatters';
-import { formatLapTenths } from '../../../utils/lapTime';
 import { GlassCard, ToneBadge } from '../../glass';
 import { cn } from '../../ui/utils';
 import { blockName, describePartial } from './ExecutionProfile';
@@ -201,10 +200,10 @@ type SegmentsProps = {
 const DOT_FILL = { good: 'var(--g-good)', fast: 'var(--g-fast)', slow: 'var(--g-slow)' } as const;
 const PACE_TONE = { good: 'text-g-text', fast: 'g-tone-fast', slow: 'g-tone-slow' } as const;
 
-/** A segment's time as Garmin Connect lists a lap: tenths under two minutes ("0:23.4"), m:ss above ("5:05"). */
+/** A segment's time in whole seconds ("0:45", "5:05"); no tenths (owner 2026-11-23). */
 function segmentClock(seconds: number | null | undefined): string {
   if (seconds == null || !Number.isFinite(seconds) || seconds <= 0) return '—';
-  return formatLapTenths({ timeSeconds: Math.round(seconds), exactTimeSeconds: seconds }) ?? formatDuration(seconds);
+  return formatDuration(seconds);
 }
 
 function finiteSum(values: ReadonlyArray<number | null | undefined>): number | null {
