@@ -827,6 +827,7 @@ export type CoachAttentionReason =
   | 'no_recent_run'
   | 'app_moved'
   | 'garmin_move_pending'
+  | 'app_not_moved'
   | 'garmin_moved'
   | 'away_conflict'
   | 'race_soon'

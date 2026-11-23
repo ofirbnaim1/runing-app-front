@@ -31,6 +31,8 @@ export const ATTENTION_REASON_ORDER = [
   'garmin_reconnect',
   // Still connected through the previous Garmin app: has to approve the club's own one (the Home card).
   'garmin_move_pending',
+  // Has an account but never opened the installed app from coachofir.com: stays until they do.
+  'app_not_moved',
   'no_recent_run',
   // Info only: the athlete approved the club's own Garmin app in the last 7 days.
   'garmin_moved',
@@ -73,6 +75,7 @@ const REASON_INFO: Record<string, Omit<AttentionReasonInfo, 'reason'>> = {
   garmin_move_pending: { label: tk('Not on the new Garmin connection yet'), action: tk('Ask them to approve the new Garmin connection'), tone: 'partial' },
   no_recent_run: { label: tk('No run in 7 days'), action: tk('Check in'), tone: 'neutral' },
   garmin_moved: { label: tk('Moved to the new Garmin connection'), action: tk('Nothing to do'), tone: 'neutral' },
+  app_not_moved: { label: tk('Not on the new address yet'), action: tk('Ask them to install the app from coachofir.com'), tone: 'partial' },
   app_moved: { label: tk('Moved to the new address'), action: tk('Nothing to do'), tone: 'neutral' },
 };
 
@@ -190,7 +193,8 @@ export function getAttentionShortAction(reason: string | null | undefined): stri
     case 'garmin_reconnect': return t('Remind');
     case 'away_conflict': return t('Move');
     case 'race_soon': return t('Race-day plan');
-    case 'no_recent_run': return t('Message');
+    case 'no_recent_run':
+    case 'app_not_moved': return t('Message');
     case 'app_moved': return t('Open');
     // Its own key: "Check" is the payment method (צ'ק) in Hebrew.
     case 'load_spike':
