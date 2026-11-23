@@ -1522,7 +1522,7 @@ export function PlanningAthletes() {
                   {t('Columns')}
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" sideOffset={6} className="z-[60] min-w-52">
+              <DropdownMenuContent align="end" sideOffset={6} collisionPadding={16} className="z-[60] min-w-52">
                 <DropdownMenuLabel>{t('Columns')}</DropdownMenuLabel>
                 {(Object.keys(columnLabels) as RosterColumnId[]).map((id) => (
                   <DropdownMenuCheckboxItem

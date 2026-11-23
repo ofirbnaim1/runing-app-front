@@ -103,6 +103,7 @@ export function NewAthleteSheet(props: NewAthleteSheetProps) {
       title={step === 2 ? t('Athlete added') : t('New athlete')}
       description={step === 0 ? t("Add the athlete's details. They sign in with this email.") : undefined}
       size="lg"
+      className="lg:max-w-[640px]"
       footer={footer}
       data-testid="new-athlete-sheet"
     >
