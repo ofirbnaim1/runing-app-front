@@ -8,11 +8,12 @@ import {
   writeTrail,
   type TrailLocation,
 } from './historyTrail.ts';
+import { onPageScroll, pageMaxScroll, pageScrollTop, pageScroller, scrollPageTo } from './pageScroll.ts';
 
 const SCROLL_MEMORY_LIMIT = 100;
 const STOP_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 
-// Last known window.scrollY per history entry (location.key), for this page load.
+// Last known page scroll position per history entry (location.key), for this page load.
 const scrollPositions = new Map<string, number>();
 
 function rememberScroll(key: string, y: number) {
@@ -41,11 +42,10 @@ export function NavigationMemory() {
   useEffect(() => {
     const onScroll = () => {
       if (!settlingRef.current) {
-        rememberScroll(keyRef.current, window.scrollY);
+        rememberScroll(keyRef.current, pageScrollTop());
       }
     };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return onPageScroll(onScroll);
   }, []);
 
   // Layout effect: runs after <ScrollRestoration>'s own one (an earlier sibling) and before paint.
@@ -62,13 +62,18 @@ export function NavigationMemory() {
 
     if (previous && keepsScrollPosition(navigationType, previous, location)) {
       const y = scrollPositions.get(previous.key) ?? 0;
-      window.scrollTo(0, y);
+      scrollPageTo(y);
       rememberScroll(location.key, y);
       return undefined;
     }
 
     const targetY = navigationType === 'POP' ? scrollPositions.get(location.key) ?? 0 : 0;
     if (targetY <= 0) {
+      // <ScrollRestoration> only moves the window; in the installed app the page scrolls inside the shell, so a new
+      // screen starts at the top here (a #hash target is scrolled into view by the screen itself).
+      if (previous && !location.hash && pageScroller() !== document.scrollingElement) {
+        scrollPageTo(0);
+      }
       return undefined;
     }
 
@@ -89,14 +94,14 @@ export function NavigationMemory() {
       cancelAnimationFrame(frame);
       STOP_EVENTS.forEach((name) => window.removeEventListener(name, onInput, true));
       if (record) {
-        rememberScroll(location.key, window.scrollY);
+        rememberScroll(location.key, pageScrollTop());
       }
     };
     const tick = () => {
       const step = nextScrollSettleStep({
         targetY,
-        currentY: window.scrollY,
-        maxY: document.documentElement.scrollHeight - window.innerHeight,
+        currentY: pageScrollTop(),
+        maxY: pageMaxScroll(),
         elapsedMs: performance.now() - started,
         userInteracted: interacted,
       });
@@ -105,7 +110,7 @@ export function NavigationMemory() {
         return;
       }
       if (step === 'scroll') {
-        window.scrollTo(0, targetY);
+        scrollPageTo(targetY);
       }
       frame = requestAnimationFrame(tick);
     };

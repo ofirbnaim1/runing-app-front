@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { cn } from '../ui/utils';
 import { t } from '../../i18n/i18n.ts';
 import { ACTIVITY_ANCHOR_EVENT, anchorLandingOffset, pickCurrentSection } from './activity-anchors';
+import { onPageScroll, pageMaxScroll, pageScrollTop, scrollPageTo } from '../../navigation/pageScroll.ts';
 
 export type ActivityAnchor = {
   key: string;
@@ -41,7 +42,7 @@ export function ActivityAnchorBar({ anchors, className }: { anchors: ReadonlyArr
       frame = 0;
       if (chosenRef.current) return;
       const tops = ids.map((id) => document.getElementById(id)?.getBoundingClientRect().top ?? null);
-      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      const atBottom = pageScrollTop() >= pageMaxScroll() - 4;
       const index = pickCurrentSection(tops, landingOffset(), atBottom);
       if (index >= 0) setActiveId(ids[index]);
     };
@@ -52,12 +53,12 @@ export function ActivityAnchorBar({ anchors, className }: { anchors: ReadonlyArr
       chosenRef.current = null;
     };
     update();
-    window.addEventListener('scroll', onScroll, { passive: true });
+    const stopScroll = onPageScroll(onScroll);
     window.addEventListener('resize', onScroll);
     USER_SCROLL_EVENTS.forEach((name) => window.addEventListener(name, release, { passive: true }));
     return () => {
       if (frame) window.cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', onScroll);
+      stopScroll();
       window.removeEventListener('resize', onScroll);
       USER_SCROLL_EVENTS.forEach((name) => window.removeEventListener(name, release));
     };
@@ -71,7 +72,7 @@ export function ActivityAnchorBar({ anchors, className }: { anchors: ReadonlyArr
     // Let a folded section open before measuring where it ends up.
     window.requestAnimationFrame(() => {
       chosenRef.current = id;
-      window.scrollTo({ top: Math.max(0, window.scrollY + node.getBoundingClientRect().top - landingOffset()), behavior: reduce ? 'auto' : 'smooth' });
+      scrollPageTo(Math.max(0, pageScrollTop() + node.getBoundingClientRect().top - landingOffset()), reduce ? 'auto' : 'smooth');
     });
     setActiveId(id);
   };

@@ -75,6 +75,7 @@ import { type FitnessLoad } from '../components/fitness/FitnessCard';
 import { useCalendarEvents } from '../components/calendar-events/useCalendarEvents';
 import { describeNextRace, eventsForAthlete, nextRace } from '../components/calendar-events/calendar-events';
 import { AppSelect } from '../components/glass';
+import { scrollPageTo } from '../navigation/pageScroll.ts';
 
 type AthleteViewFilters = {
   dateFrom: string;
@@ -415,7 +416,7 @@ function AthleteViewScreen() {
     // then the card) instead of scrolling the header away; it scrolls only when the card starts low, and glows once.
     if (!focusPain || !painReports.length) return;
     const card = document.getElementById('athlete-pain');
-    window.scrollTo({ top: 0 });
+    scrollPageTo(0);
     if (card) {
       if (card.getBoundingClientRect().top > window.innerHeight * 0.6) card.scrollIntoView({ block: 'start' });
       card.dataset.focused = 'true';

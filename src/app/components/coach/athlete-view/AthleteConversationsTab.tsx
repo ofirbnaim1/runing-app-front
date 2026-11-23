@@ -20,6 +20,7 @@ import { ConversationHeader } from '../../workouts/ConversationHeader';
 import { useWideScreen } from '../../workouts/useWideScreen';
 import { WorkoutThreadSection } from '../../workouts/WorkoutThreadSection';
 import { useAthleteConversations } from './useAthleteConversations';
+import { lockPageScroll } from '../../../navigation/pageScroll.ts';
 
 export type ConversationRow = {
   key: string;
@@ -149,9 +150,7 @@ function Chat({
 function PhoneChat({ children, label, onClose }: { children: ReactNode; label: string; onClose: () => void }) {
   const sectionRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = previous; };
+    return lockPageScroll();
   }, []);
   useEffect(() => {
     const viewport = window.visualViewport;

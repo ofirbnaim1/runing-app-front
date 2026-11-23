@@ -37,6 +37,7 @@ import { useCalendarEvents } from '../components/calendar-events/useCalendarEven
 import { awayEventsOn, groupEventsByDay } from '../components/calendar-events/calendar-events';
 import { AwayDaysSheet } from '../components/calendar-events/AwayDaysSheet';
 import type { WeekEntry } from '../utils/athleteWeek';
+import { onPageScroll, pageScrollTop, scrollPageBy, scrollPageTo } from '../navigation/pageScroll.ts';
 
 function getLocalTodayKey() {
   return toDayKey(new Date());
@@ -223,7 +224,7 @@ export function TrainingCalendar() {
       const line = agendaLine(pinRef.current) + 8;
       const scroll = () => {
         lockUntilRef.current = Date.now() + (pending.smooth ? 900 : 150);
-        window.scrollTo({ top: Math.max(0, row.getBoundingClientRect().top + window.scrollY - line), behavior: pending.smooth ? 'smooth' : 'auto' });
+        scrollPageTo(Math.max(0, row.getBoundingClientRect().top + pageScrollTop() - line), pending.smooth ? 'smooth' : 'auto');
       };
       scroll();
       anchorRef.current = { key: pending.key, top: line };
@@ -242,8 +243,8 @@ export function TrainingCalendar() {
     const delta = row.getBoundingClientRect().top - anchor.top;
     if (Math.abs(delta) <= 1) return;
     // Mid-glide a nudge would stop the glide short; aim it at the day again instead.
-    if (Date.now() < lockUntilRef.current) window.scrollTo({ top: window.scrollY + delta, behavior: 'smooth' });
-    else window.scrollBy(0, delta);
+    if (Date.now() < lockUntilRef.current) scrollPageTo(pageScrollTop() + delta, 'smooth');
+    else scrollPageBy(delta);
   }, [rows, isList, jumpTick]);
 
   // The screen scrolls to its own day; a reload must not restore an old scroll on top of it.
@@ -269,9 +270,9 @@ export function TrainingCalendar() {
       if (key !== selectedRef.current) setSelected(key);
     };
     const onScroll = () => { if (!frame) frame = window.requestAnimationFrame(sync); };
-    window.addEventListener('scroll', onScroll, { passive: true });
+    const stopScroll = onPageScroll(onScroll);
     return () => {
-      window.removeEventListener('scroll', onScroll);
+      stopScroll();
       if (frame) window.cancelAnimationFrame(frame);
     };
   }, [isList]);

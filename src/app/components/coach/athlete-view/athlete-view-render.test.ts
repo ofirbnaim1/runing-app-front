@@ -175,7 +175,7 @@ test('"race to approve" opens on the profile tab, where the events card opens th
 
 test('the pain report from the coach home opens the page at the top with the pain card glowing, not mid-page', () => {
   const view = read('src/app/screens/PlanningAthleteView.tsx');
-  assert.match(view, /window\.scrollTo\(\{ top: 0 \}\);/);
+  assert.match(view, /scrollPageTo\(0\);\n?\s*if \(card\)/);
   assert.match(view, /card\.getBoundingClientRect\(\)\.top > window\.innerHeight \* 0\.6\) card\.scrollIntoView/);
   assert.match(view, /card\.dataset\.focused = 'true'/);
   assert.match(read('src/styles/glass.css'), /\[data-testid="athlete-pain-card"\]\[data-focused="true"\] \{ animation: g-pain-focus/);

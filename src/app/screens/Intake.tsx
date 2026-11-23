@@ -30,7 +30,8 @@ export function Intake() {
   };
 
   return (
-    <div className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-24 pt-safe lg:px-0 lg:pb-0 lg:pt-0" data-testid="intake-screen">
+    // The page ends exactly at the docked footer's stuck line, so the footer never rises at the end of the scroll.
+    <div className={`g-page-stack flex w-full min-w-0 flex-col px-4 pt-safe lg:px-0 lg:pb-0 lg:pt-0 ${sent ? 'pb-24' : 'g-intake-page'}`} data-testid="intake-screen">
       <ClubBrand className="max-w-[720px]" />
       <PageHeader title={t('Intake questionnaire')} />
       {sent ? (

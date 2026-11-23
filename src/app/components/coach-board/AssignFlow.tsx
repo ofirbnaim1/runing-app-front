@@ -33,6 +33,7 @@ import { weekKmText } from './mobile-board';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { chipTag, mainSets, weekQuality, type PendingEntry } from './assign-flow';
 import { boardRunsByAthlete, catalogEntry, cellTemplate } from './assign-families';
+import { scrollPageTo } from '../../navigation/pageScroll.ts';
 
 // The assign flow (approved sketch, 2026-10-31), one flow for every way in, the same on desktop and phone:
 // בחירה · עריכה · ספורטאים · תאריך. Each entry opens at the first step it does not already know (a Library row at
@@ -380,7 +381,7 @@ export function AssignFlow({
   useEffect(() => {
     if (shownStep.current === step) return;
     shownStep.current = step;
-    window.scrollTo({ top: 0 });
+    scrollPageTo(0);
     bodyRef.current?.scrollTo({ top: 0 });
   }, [step]);
   const leave = () => (dirty ? setConfirmExit(true) : onClose());

@@ -5,6 +5,7 @@ import { NavItemIcon } from './shell/NavItemIcon';
 import { dockShift, isKeyboardField, isKeyboardOpen } from './shell/keyboard-field';
 import { t } from '../i18n/i18n.ts';
 import { navBadge, type NavBadges } from '../navigation/primaryNavigation.ts';
+import { pageScroller } from '../navigation/pageScroll.ts';
 
 /**
  * While a field is focused the keyboard covers the bottom of the screen and iOS/Android re-flow fixed
@@ -32,7 +33,10 @@ function useKeyboardOpen(): boolean {
       // the wrong element. Re-setting the scroll position puts the layout back under the finger. Only right after
       // the keyboard closes: the viewport also resizes while the page scrolls (browser toolbar), and a scrollTo
       // then stops the momentum and jerks the page.
-      if (viewport && !next && (wasOpen || (afterFocusOut && viewport.offsetTop > 0))) window.scrollTo(window.scrollX, window.scrollY);
+      // In the installed app the document never scrolls (the shell does), so its right place is the very top.
+      if (viewport && !next && (wasOpen || (afterFocusOut && viewport.offsetTop > 0))) {
+        window.scrollTo(window.scrollX, pageScroller() === document.scrollingElement ? window.scrollY : 0);
+      }
       wasOpen = next;
       setOpen(next);
     };

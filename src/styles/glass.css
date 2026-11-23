@@ -1577,6 +1577,28 @@ body::after {
   }
 }
 
+/* Installed phone app: the page scrolls inside the shell, never the document (navigation/pageScroll.ts).
+   iOS 26 drags fixed and sticky bars along while the document scrolls (the tab bar and the questionnaire
+   footer jumped and rode with the content); with a still document they stay where they are. */
+@media (max-width: 1023.98px) {
+  html[data-page-scroll='shell'],
+  html[data-page-scroll='shell'] body {
+    height: 100%;
+    overflow: hidden;
+  }
+  html[data-page-scroll='shell'] #root {
+    height: 100%;
+  }
+  html[data-page-scroll='shell'] .g-shell {
+    height: 100%;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
 /* Full-page screen roots that still paint an opaque page colour let the glass scene show through. */
 :is(.app-screen, .min-h-screen):is(.bg-zinc-950, .bg-black, .bg-\[\#080a0d\]) {
   background-color: transparent;
@@ -4126,6 +4148,7 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
   .g-intake-footer .g-btn { min-height: 52px; }
   /* From the Home card the phone dock is on screen: the footer sits above it. */
   @media (max-width: 1023px) {
+    .g-intake-page { padding-bottom: calc(var(--g-dock-bottom) + var(--g-dock-item) + 2 * var(--g-dock-pad)); }
     .g-intake-footer[data-dock='true'] { bottom: calc(var(--g-dock-bottom) + var(--g-dock-item) + 2 * var(--g-dock-pad)); padding-bottom: 10px; }
   }
   @media (min-width: 1024px) {

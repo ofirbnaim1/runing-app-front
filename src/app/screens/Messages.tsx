@@ -34,6 +34,7 @@ import {
   sameConversation,
   type ConversationRef,
 } from '../utils/conversations.ts';
+import { lockPageScroll } from '../navigation/pageScroll.ts';
 
 const LIST_LIMIT = 60;
 const REFRESH_MS = 60_000;
@@ -74,9 +75,7 @@ function ConversationScreen({
   // The page under the conversation must not scroll with it.
   useEffect(() => {
     if (docked) return undefined;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = previous; };
+    return lockPageScroll();
   }, [docked]);
   // iOS keeps 100dvh when the keyboard opens: while it is open, follow the visual viewport so the composer
   // stays right above it. Closed, the screen is the full 100dvh and the composer sits on the safe area.
