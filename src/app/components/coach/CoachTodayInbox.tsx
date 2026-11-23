@@ -33,6 +33,7 @@ import { QuickReply } from './morning/QuickReply';
 import { RaceRows } from './morning/RaceRows';
 import { CalendarEventDialog } from '../calendar-events/CalendarEventDialog';
 import { FitOneLine } from '../brand/FitOneLine';
+import { useIsDesktopShell } from '../shell/ShellSlots';
 
 type BackTarget = { to: string; label: string };
 
@@ -219,6 +220,7 @@ export function CoachTodayInbox({
 }: CoachTodayInboxProps) {
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+  const isDesktop = useIsDesktopShell();
   const [notice, setNotice] = useState('');
   const [approvedNotice, setApprovedNotice] = useState('');
   const [toast, setToast] = useState<Toast | null>(null);
@@ -389,6 +391,8 @@ export function CoachTodayInbox({
 
   // Compact rows: the actions stay on the row's own line (trailing edge), never on a line of their own.
   const rowShell = 'flex min-w-0 items-start gap-2.5';
+  // Computer (2026-11-23 redesign): the first reason is a row like the ones after it; on the phone its action stays by the name.
+  const itemRows = isDesktop;
   const actionsShell = 'flex shrink-0 items-center gap-1 self-center';
 
   const renderHandledRow = (row: InboxRow) => {
@@ -488,6 +492,40 @@ export function CoachTodayInbox({
     const raceRow = row?.reason === 'race_to_approve' ? row : null;
     const firstRace = raceRow?.races.length === 1 ? raceRow.races[0] : null;
     const raceList = raceRow && raceRow.races.length > 1 ? raceRow : null;
+    const firstActions = row && (!raceList || closable.length) ? (
+      <div className="flex shrink-0 items-center gap-1">
+            {raceList ? null : firstRace ? (
+              <button
+                type="button"
+                className="g-btn g-btn-sm g-cm-mini"
+                data-today-action
+                disabled={busyRace === firstRace.eventId}
+                onClick={() => void openRace(row, firstRace)}
+                title={row.info.action}
+                aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
+              >
+                {getAttentionShortAction(row.reason)}
+              </button>
+            ) : (
+              <Link
+                className="g-btn g-btn-sm g-cm-mini"
+                data-today-action
+                to={row.link.to}
+                state={withBackNavigation(row.link.state ?? {}, back)}
+                title={row.info.action}
+                aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
+              >
+                {getAttentionShortAction(row.reason)}
+              </Link>
+            )}
+            {closable.length ? (
+              <button type="button" className="g-icon-btn g-cm-mini" data-today-handle onClick={() => markHandled(closable)} title={t('Mark handled')} aria-label={t('Mark handled: {name}, {label}', { name: row.name, label: row.label })}>
+                <Check aria-hidden="true" />
+              </button>
+            ) : null}
+      </div>
+    ) : null;
+    const firstAsRow = itemRows && !raceList;
     return (
       <SwipeCard
         key={card.key}
@@ -512,41 +550,17 @@ export function CoachTodayInbox({
                 <Link className="t-body min-w-0 text-g-text no-underline hover:underline" to={athleteViewLink(card.athleteId)} state={withBackNavigation({}, back)}><FitOneLine>{card.name}</FitOneLine></Link>
                 {time && row?.occurredAt ? <time className="g-small g-muted whitespace-nowrap" dateTime={row.occurredAt}>{time}</time> : null}
               </div>
-              {row && (!raceList || closable.length) ? (
-                <div className="flex shrink-0 items-center gap-1">
-                  {raceList ? null : firstRace ? (
-                    <button
-                      type="button"
-                      className="g-btn g-btn-sm g-cm-mini"
-                      data-today-action
-                      disabled={busyRace === firstRace.eventId}
-                      onClick={() => void openRace(row, firstRace)}
-                      title={row.info.action}
-                      aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
-                    >
-                      {getAttentionShortAction(row.reason)}
-                    </button>
-                  ) : (
-                    <Link
-                      className="g-btn g-btn-sm g-cm-mini"
-                      data-today-action
-                      to={row.link.to}
-                      state={withBackNavigation(row.link.state ?? {}, back)}
-                      title={row.info.action}
-                      aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
-                    >
-                      {getAttentionShortAction(row.reason)}
-                    </Link>
-                  )}
-                  {closable.length ? (
-                    <button type="button" className="g-icon-btn g-cm-mini" data-today-handle onClick={() => markHandled(closable)} title={t('Mark handled')} aria-label={t('Mark handled: {name}, {label}', { name: row.name, label: row.label })}>
-                      <Check aria-hidden="true" />
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
+              {firstAsRow ? null : firstActions}
             </div>
-            {row ? (
+            {row ? firstAsRow ? (
+              <div className="g-cm-item" data-today-first={row.reason}>
+                <div className="g-cm-item-main">
+                  <AttentionReasonBadge reason={row.reason} label={row.label} className="g-cm-reason self-start" />
+                  {row.detail ? <p className="g-small g-sub g-cm-detail m-0 break-words">{row.detail}</p> : null}
+                </div>
+                {firstActions}
+              </div>
+            ) : (
               <>
                 <AttentionReasonBadge reason={row.reason} label={row.label} className="g-cm-reason self-start" />
                 {raceList ? <RaceRows races={raceList.races} busyEventId={busyRace} onOpen={(race) => void openRace(raceList, race)} />
@@ -561,8 +575,8 @@ export function CoachTodayInbox({
                 <RaceRows races={item.row.races} busyEventId={busyRace} onOpen={(race) => void openRace(item.row, race)} />
               </div>
             ) : (
-              <div key={item.key} className="flex min-w-0 items-start gap-2" data-today-more={item.row.reason}>
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <div key={item.key} className="g-cm-item flex min-w-0 items-start gap-2" data-today-more={item.row.reason}>
+                <div className="g-cm-item-main flex min-w-0 flex-1 flex-col gap-0.5">
                   <AttentionReasonBadge reason={item.row.reason} label={item.row.label} className="g-cm-reason self-start" />
                   {item.row.detail ? <p className="g-small g-sub g-cm-detail m-0 break-words">{item.row.detail}</p> : null}
                 </div>

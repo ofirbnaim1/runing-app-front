@@ -34,7 +34,9 @@ export type WorkoutRowProps = {
  */
 export function WorkoutRow({ status, name, distanceText, durationText, paceText, meta, chip, to, onClick, trailing, metaFirst, className }: WorkoutRowProps) {
   const spec = getStatusChipSpec(status);
-  const numbers = [distanceText, durationText, paceText].filter((value): value is string => Boolean(value && value.trim()));
+  // Each number keeps its name, so a screen can lay them out in columns (the computer's recent runs).
+  const numbers = ([['distance', distanceText], ['duration', durationText], ['pace', paceText]] as const)
+    .filter((entry): entry is readonly ['distance' | 'duration' | 'pace', string] => Boolean(entry[1] && entry[1].trim()));
   const showChip = chip === undefined ? shouldShowRowChip(name, status) : chip !== null;
 
   const content = (
@@ -44,13 +46,13 @@ export function WorkoutRow({ status, name, distanceText, durationText, paceText,
         <p className="g-workout-row-name">{getWorkoutRowName(name, status)}</p>
         {numbers.length > 0 || meta ? (
           <p className="g-workout-row-meta">
-            {metaFirst && meta ? <span>{meta}</span> : null}
-            {numbers.map((value) => <span key={value} className="g-num">{value}</span>)}
-            {!metaFirst && meta ? <span>{meta}</span> : null}
+            {metaFirst && meta ? <span data-part="meta">{meta}</span> : null}
+            {numbers.map(([part, value]) => <span key={part} className="g-num" data-part={part}>{value}</span>)}
+            {!metaFirst && meta ? <span data-part="meta">{meta}</span> : null}
           </p>
         ) : null}
       </span>
-      {showChip ? (chip ?? <StatusChip status={status} />) : null}
+      {showChip ? <span className="g-workout-row-chip">{chip ?? <StatusChip status={status} />}</span> : null}
     </>
   );
 

@@ -28,6 +28,28 @@ export function subscribePageTitle(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+// The plain-text subtitle of the screen on show. On the computer the coach's title row shows it beside the title.
+let currentSubtitle = '';
+
+export function getPageSubtitle(): string {
+  return currentSubtitle;
+}
+
+export function setPageSubtitle(subtitle: string): void {
+  const next = subtitle.trim();
+  if (next === currentSubtitle) return;
+  currentSubtitle = next;
+  listeners.forEach((listener) => listener());
+}
+
+export function clearPageSubtitle(subtitle: string): void {
+  if (currentSubtitle === subtitle.trim()) setPageSubtitle('');
+}
+
+export function usePageSubtitle(): string {
+  return useSyncExternalStore(subscribePageTitle, getPageSubtitle, () => '');
+}
+
 export function usePageTitle(): string {
   return useSyncExternalStore(subscribePageTitle, getPageTitle, () => '');
 }
