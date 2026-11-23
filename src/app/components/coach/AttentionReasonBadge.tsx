@@ -6,6 +6,7 @@ import {
   CalendarX,
   CircleAlert,
   ClipboardCheck,
+  ClipboardList,
   Clock,
   CloudOff,
   FileHeart,
@@ -32,6 +33,8 @@ const REASON_ICONS: Record<string, LucideIcon> = {
   feedback_note: MessageSquareText,
   new_comment: MessageCircle,
   workout_to_review: ClipboardCheck,
+  // The same mark as the intake tab and the athlete's Home card.
+  intake_submitted: ClipboardList,
   missed_key_session: StarOff,
   missed_workouts: CalendarX,
   no_upcoming_plan: CalendarPlus,
