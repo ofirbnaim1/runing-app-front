@@ -1,5 +1,5 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { Bell, CalendarCheck, Check, ClipboardList, Loader2, Watch } from 'lucide-react';
+import { Activity, Bell, CalendarCheck, Check, ClipboardList, Loader2, Watch } from 'lucide-react';
 import { GlassCard } from '../glass';
 import { ClubBrand } from '../brand/ClubBrand';
 import { BoardToast, type BoardToastState } from '../coach-board/BoardToast';
@@ -19,7 +19,7 @@ type Step = { done: boolean; icon: ReactNode; title: string; text: string; testI
 
 /**
  * "What happens now": the last screen after the questionnaire, the same in the first run and from the Home card.
- * Three steps, no date for the first week (the coach decides when) and no claim about past runs (the new Garmin
+ * Up to four steps (week, notification, watch, the run comes back), no date for the first week (the coach decides when) and no claim about past runs (the new Garmin
  * app brings no history): only what is true for everyone.
  */
 export function IntakeFinish({ weekSent, onHome, busy = false }: IntakeFinishProps) {
@@ -31,7 +31,10 @@ export function IntakeFinish({ weekSent, onHome, busy = false }: IntakeFinishPro
       ? { done: true, icon: <CalendarCheck />, title: t('Your first week is ready'), text: t('It is waiting for you on the Home page'), testId: 'intake-finish-week' }
       : { done: false, icon: <ClipboardList />, title: t('Your coach builds your first week'), text: t('From your answers and your goal'), testId: 'intake-finish-week' },
     ...(weekSent ? [] : [{ done: false, icon: <Bell />, title: t('A notification when it is ready'), text: t('The workouts show on the Home page'), testId: 'intake-finish-notify' }]),
-    { done: false, icon: <Watch />, title: t('The workouts go to your watch'), text: t('Every workout reaches your Garmin by itself'), testId: 'intake-finish-watch' },
+    // No watch brand in the copy: more watches than Garmin are coming (owner, 2026-11-23).
+    { done: false, icon: <Watch />, title: t('The workouts go to your watch'), text: t('Every workout shows on your watch automatically, you only start it'), testId: 'intake-finish-watch' },
+    // The loop closes: the run comes back and is compared with the plan (owner, 2026-11-23).
+    { done: false, icon: <Activity />, title: t('You run, and I see every run'), text: t('The run comes back from the watch and I analyse it'), testId: 'intake-finish-run' },
   ];
 
   return (

@@ -204,9 +204,16 @@ test.describe('athlete', () => {
     await expect(finish).toContainText('מכאן אני ממשיך. כך זה יתקדם:');
     // A short toast says the questionnaire was sent (council v6).
     await expect(page.getByTestId('board-toast')).toContainText('השאלון נשלח');
-    // Three steps, one under the other: the week, the notification, the watch.
+    // Four steps, one under the other: the week, the notification, the watch, the run coming back.
     await expect(page.getByTestId('intake-finish-week')).toBeVisible();
     await expect(page.getByTestId('intake-finish-watch')).toContainText('האימונים נשלחים לשעון');
+    await expect(page.getByTestId('intake-finish-watch')).toContainText('נשאר רק להפעיל אותו');
+    // No watch brand (more watches are coming), and the run coming back closes the steps (2026-11-23).
+    await expect(finish).not.toContainText('Garmin');
+    await expect(page.getByTestId('intake-finish-run')).toContainText('רצים, ואני רואה כל ריצה');
+    // Only the card: no page title or club row above it.
+    await expect(page.getByRole('heading', { name: 'שאלון היכרות' })).toHaveCount(0);
+    await expect(page.getByTestId('club-brand')).toHaveCount(1);
     // No date for the first week and no claim about past Garmin runs (2026-11-22 QA).
     await expect(finish).not.toContainText('מסתנכרנות');
     await expect(finish).not.toContainText('התשובות אצלי');
