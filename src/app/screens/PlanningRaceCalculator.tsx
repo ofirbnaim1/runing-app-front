@@ -140,7 +140,7 @@ export function PlanningRaceCalculator() {
         subtitle={t('Free race calculator: a goal time and a split plan in blocks of 5 km, for anyone.')}
       />
 
-      <div role="tablist" aria-label={t('Race calculator sections')} className="g-seg g-seg-fill g-seg-touch">
+      <div role="tablist" aria-label={t('Race calculator sections')} className="g-seg g-seg-fill g-seg-touch g-seg-tabs">
         {TABS.map((id, index) => (
           <button
             key={id}
