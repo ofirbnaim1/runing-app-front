@@ -1193,7 +1193,7 @@ body::after {
 
   .g-rail::-webkit-scrollbar { display: none; }
 
-  .g-rail-brand {
+  .g-rail-club {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -1216,12 +1216,6 @@ body::after {
     padding: 3px;
   }
 
-  .g-rail-brand-name {
-    flex: 1 1 0;
-    font: 700 15px/1.2 var(--g-font);
-    letter-spacing: -0.01em;
-    color: var(--g-text);
-  }
 
   .g-rail-group {
     margin: 0;
@@ -1669,13 +1663,19 @@ body::after {
    iOS 26 drags fixed and sticky bars along while the document scrolls (the tab bar and the questionnaire
    footer jumped and rode with the content); with a still document they stay where they are. */
 @media (max-width: 1023.98px) {
-  html[data-page-scroll='shell'],
-  html[data-page-scroll='shell'] body {
+  html[data-page-scroll='shell'] {
     height: 100%;
     overflow: hidden;
   }
+  /* iOS 26.0 shortens an installed app by the top safe area when the document fits the screen (a black strip
+     under the tab bar, the bar lifted with it; fixed in 26.1). The body stays taller than the screen by that
+     inset, the root locks the document, and the app itself is exactly one screen tall. */
+  html[data-page-scroll='shell'] body {
+    height: calc(100% + env(safe-area-inset-top, 0px) + 1px);
+    overflow: visible;
+  }
   html[data-page-scroll='shell'] #root {
-    height: 100%;
+    height: calc(100% - env(safe-area-inset-top, 0px) - 1px);
   }
   html[data-page-scroll='shell'] .g-shell {
     height: 100%;
@@ -3635,7 +3635,8 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-cm-sev[data-severity="urgent"] { --sev: var(--g-bad); }
 .g-cm-sev[data-severity="important"] { --sev: var(--g-partial); }
 .g-cm-sev[data-severity="info"] { --sev: var(--g-planned); }
-.g-cm-reason.g-badge { padding: 0; border: 0; background: none; }
+/* The reason reads as icon + words on the row, never a pill: no ring either (the neutral tone draws it with a shadow). */
+.g-cm-reason.g-badge { padding: 0; border: 0; background: none; box-shadow: none; }
 /* The week proposal and race goals open the list as rows of the same card. */
 .g-cm-lead:empty { display: none; }
 .g-cm-lead-row, .g-cm-lead-block { padding: 10px 2px; border-bottom: 1px solid var(--g-hair); text-decoration: none; }
@@ -4181,6 +4182,17 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
   .g-intake-dots > span[data-on='true'] { background: var(--g-accent); }
   .g-intake-icon { display: grid; width: 48px; height: 48px; flex-shrink: 0; place-items: center; border-radius: 16px; background: rgba(227, 160, 255, 0.12); color: var(--g-accent); }
   .g-intake-icon svg { width: 22px; height: 22px; }
+  /* Coach's intake tab: a smaller mark beside the title, a flag per row with its tone on the side,
+     the profile fields as quiet chips, and the answers as rows split by a hairline. */
+  .g-intake-icon-sm { width: 40px; height: 40px; border-radius: 13px; }
+  .g-intake-icon-sm svg { width: 20px; height: 20px; }
+  .g-intake-flag { display: flex; min-width: 0; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; border-inline-start: 3px solid var(--g-partial); background: rgba(245, 199, 107, 0.07); color: var(--g-partial); }
+  .g-intake-flag[data-flag='red'] { border-inline-start-color: var(--g-bad); background: rgba(255, 122, 92, 0.08); color: var(--g-bad-soft); }
+  .g-intake-chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border-radius: 999px; background: rgba(95, 212, 154, 0.08); box-shadow: inset 0 0 0 1px rgba(95, 212, 154, 0.22); color: var(--g-text-2); font-size: var(--t-caption); white-space: nowrap; }
+  .g-intake-chip svg { color: var(--g-good); }
+  .g-intake-step-sm { width: 22px; height: 22px; font-size: 12px; }
+  .g-intake-rows > div { padding-block: 9px; border-top: 1px solid var(--g-hair); }
+  .g-intake-rows > div:first-child { border-top: 0; padding-top: 2px; }
   .g-intake-gap { display: flex; min-width: 0; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid rgba(95, 212, 154, 0.28); border-radius: 14px; background: rgba(95, 212, 154, 0.07); }
   .g-intake-result { display: flex; min-width: 0; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--g-hair); border-radius: 14px; background: rgba(0, 0, 0, 0.14); }
   .g-intake-step { display: grid; width: 28px; height: 28px; flex-shrink: 0; place-items: center; border: 1px solid var(--g-hair); border-radius: 50%; color: var(--g-text-2); font-size: 13px; font-weight: 600; }
@@ -4258,7 +4270,6 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
 /* ------------------------------------------------------------------ */
 @media (min-width: 1024px) {
   :root {
-    --g-card-radius: 16px;
     /* Controls: mouse size, not thumb size. The base rules read these, so local sizes still win. */
     --g-control: 38px;
     --g-control-pad: 16px;
@@ -4269,58 +4280,6 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
     --g-control-chip-sm: 32px;
     --g-control-search: 38px;
     --g-d-row: 50px;
-  }
-
-  /* Page tabs: a line of names under the title, the current one underlined in the accent colour. */
-  .g-page-tabs {
-    display: flex;
-    align-self: stretch;
-    width: 100%;
-    max-width: none;
-    gap: 4px;
-    padding: 0;
-    border: 0;
-    border-bottom: 1px solid var(--g-hair);
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    overflow: visible;
-  }
-
-  .g-page-tabs .g-seg-option {
-    position: relative;
-    flex: none;
-    height: 40px;
-    padding: 0 14px;
-    border-radius: 8px 8px 0 0;
-    background: none;
-    box-shadow: none;
-    color: var(--g-muted);
-    font-weight: 600;
-  }
-
-  .g-page-tabs .g-seg-option:hover { color: var(--g-text); background: rgba(255, 255, 255, 0.04); }
-
-  .g-page-tabs .g-seg-option.is-on,
-  .g-page-tabs .g-seg-option[aria-checked='true'],
-  .g-page-tabs .g-seg-option[aria-selected='true'] {
-    background: none;
-    box-shadow: none;
-    color: var(--g-text);
-  }
-
-  .g-page-tabs .g-seg-option.is-on::after,
-  .g-page-tabs .g-seg-option[aria-checked='true']::after,
-  .g-page-tabs .g-seg-option[aria-selected='true']::after {
-    content: '';
-    position: absolute;
-    inset-inline: 10px;
-    bottom: -1px;
-    height: 2px;
-    border-radius: 2px;
-    background: var(--g-accent);
   }
 
   /* Tables: one line per row, a header that stays, a row that answers the pointer. */
@@ -4570,4 +4529,219 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
   .g-seg.g-seg-chips .g-seg-option { flex: none; height: 32px; padding: 0 14px; border: 1px solid var(--g-hair); border-radius: 999px; background: rgba(255, 255, 255, 0.03); box-shadow: none; color: var(--g-text-2); }
   .g-seg.g-seg-chips .g-seg-option.is-on,
   .g-seg.g-seg-chips .g-seg-option[aria-checked='true'] { border-color: rgba(227, 160, 255, 0.5); background: rgba(227, 160, 255, 0.16); color: var(--g-text); }
+}
+
+/* ------------------------------------------------------------------ */
+/* Computer look (1024px+): a calm work tool, not the phone stretched   */
+/* (owner, 2026-11-23). One frame level, gentle corners, one flat       */
+/* accent, a plain ground and a real side menu. The phone is untouched. */
+/* ------------------------------------------------------------------ */
+
+/* The club name on top of the computer side menu; the phone has no side menu. */
+.g-rail-brand { display: none; }
+
+@media (min-width: 1024px) {
+  :root {
+    --g-r-xl: 14px;
+    --g-r-lg: 12px;
+    --g-r-md: 10px;
+    --g-r-sm: 8px;
+    --g-card-radius: 12px;
+    --g-tile-radius: 8px;
+    --g-card-bg: #1b1922;
+    --g-card-fallback: #1b1922;
+    --g-card-border: 1px solid rgba(255, 255, 255, 0.08);
+    --g-card-shadow: none;
+    --g-card-blur: none;
+    --g-muted: #b3adc2;
+    --g-glow: none;
+    --g-rail-left: 0px;
+    /* A narrow computer keeps a slim icon column, so the board and the tables keep their width. */
+    --g-rail-width: 80px;
+    --g-content-left: calc(var(--g-rail-width) + 28px);
+    --g-shell-gutter: 28px;
+    --g-shell-top: 20px;
+    --g-topbar-height: 52px;
+  }
+
+  /* One faint tint: no amber glow, no grid. */
+  body::before {
+    background:
+      radial-gradient(50% 40% at 50% -10%, rgba(140, 120, 190, 0.12), transparent 70%),
+      #121117;
+  }
+  body::after { display: none; }
+
+  /* The coach assign tab took the page panel padding back; there is no panel now. */
+  .g-af-shell.is-page { margin: 0; }
+
+}
+
+/* From 1360px the menu is wide: the club name on top and each screen by its name on one row. */
+@media (min-width: 1360px) {
+  :root { --g-rail-width: 204px; }
+
+  .g-rail-brand {
+    display: block;
+    min-width: 0;
+    padding: 10px 12px 22px;
+    font: 700 17px/1.2 var(--g-font);
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    color: var(--g-text);
+  }
+}
+
+@layer components {
+  @media (min-width: 1024px) {
+    /* One frame level: the page panel is gone, the cards sit on the ground. */
+    .g-shell-main { padding: 0; }
+    .g-shell-main::before { display: none; }
+
+    /* A real side menu, the full height, with the names of the screens. */
+    .g-rail,
+    .g-shell-no-topbar .g-rail {
+      top: 0;
+      bottom: 0;
+      height: 100dvh;
+      max-height: none;
+      border: 0;
+      border-inline-end: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 0;
+      background: #16151c;
+      box-shadow: none;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      padding: 16px 8px;
+      align-items: stretch;
+      gap: 2px;
+    }
+
+    .g-rail .g-nav-link { width: auto; border-radius: 8px; }
+
+    @media (min-width: 1360px) {
+      .g-rail,
+      .g-shell-no-topbar .g-rail { padding: 16px 12px; }
+
+      .g-rail .g-nav-link {
+        height: 42px;
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 12px;
+        padding: 0 12px;
+      }
+
+      .g-rail .g-nav-label { overflow: visible; font: 500 15px/1 var(--g-font); }
+    }
+
+    .g-rail .g-nav-link:hover { background: rgba(255, 255, 255, 0.04); }
+
+    .g-rail .g-nav-link.is-on,
+    .g-rail .g-nav-link[aria-current='page'] {
+      background: rgba(227, 160, 255, 0.1);
+      color: var(--g-accent);
+      box-shadow: none;
+    }
+
+    /* The top bar is the heading row of the page, not a pill. */
+    .g-topbar {
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .g-topbar-title { font-size: 24px; font-weight: 700; }
+
+    /* Gentle corners, one flat accent, no glow. */
+    .g-btn {
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      box-shadow: none;
+    }
+
+    .g-btn:hover { background: rgba(255, 255, 255, 0.09); }
+
+    .g-btn-sm { height: 34px; padding: 0 12px; }
+
+    .g-btn-accent,
+    .g-btn-accent:hover {
+      background: #d6a2f7;
+      border-color: transparent;
+      box-shadow: none;
+    }
+
+    .g-btn-danger { background: rgba(255, 122, 92, 0.08); }
+
+    .g-icon-btn { border-radius: 8px; box-shadow: none; }
+
+    /* Filter chips stay rounded, smaller and flat. */
+    .g-chip { height: 34px; padding: 0 14px; }
+    .g-chip-sm { height: 32px; padding: 0 12px; }
+
+    .g-chip.is-on,
+    .g-chip[aria-checked='true'],
+    .g-chip[aria-pressed='true'],
+    .g-chip[aria-current='page'] {
+      background: #d6a2f7;
+      border-color: transparent;
+      box-shadow: none;
+    }
+
+    /* A value picker keeps its box, with the same gentle corners. */
+    .g-seg { border-radius: 10px; }
+    .g-seg-option { border-radius: 8px; }
+
+    /* Page sections (athlete page, athletes, Library, race calculator): a line under the chosen one, packed to the start. */
+    .g-seg.g-seg-tabs {
+      display: flex;
+      width: 100%;
+      justify-content: flex-start;
+      gap: 4px;
+      padding: 0;
+      border: 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .g-seg.g-seg-tabs .g-seg-option {
+      flex: none;
+      height: 42px;
+      padding: 0 16px;
+      margin-bottom: -1px;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      font-size: 15px;
+    }
+
+    .g-seg.g-seg-tabs .g-seg-option.is-on,
+    .g-seg.g-seg-tabs .g-seg-option[aria-checked='true'],
+    .g-seg.g-seg-tabs .g-seg-option[aria-selected='true'] {
+      background: transparent;
+      box-shadow: none;
+      border-bottom-color: var(--g-accent);
+      color: var(--g-text);
+    }
+  }
+}
+
+/* The redesign's side menu inside the calm look: the club row (logo + name), and under 1360px the slim icon
+   column — the logo alone, each screen as an icon over its name, the account as its picture. */
+@media (min-width: 1024px) {
+  .g-rail-club .g-rail-brand { display: block; flex: 1 1 0; min-width: 0; padding: 0; font: 700 15px/1.2 var(--g-font); }
+}
+@media (min-width: 1024px) and (max-width: 1359px) {
+  .g-rail-club { justify-content: center; padding: 2px 0 12px; }
+  .g-rail-club .g-rail-brand { display: none; }
+  .g-rail .g-nav-link { flex-direction: column; justify-content: center; gap: 4px; height: auto; min-height: 52px; padding: 7px 2px; }
+  .g-rail .g-nav-label { flex: none; max-width: 100%; overflow: visible; font: 600 12px/1.15 var(--g-font); text-align: center; white-space: normal; overflow-wrap: anywhere; }
+  .g-rail .g-nav-badge { position: absolute; top: 3px; inset-inline-end: 10px; }
+  .g-rail-group { height: 0; margin: 8px 10px 6px; padding: 0; overflow: hidden; border-top: 1px solid var(--g-hair); font-size: 0; }
+  .g-rail .g-rail-account { justify-content: center; min-height: 0; padding: 8px 0; }
+  .g-rail .g-rail-account .g-nav-label { display: none; }
 }

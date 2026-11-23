@@ -1413,7 +1413,7 @@ export function PlanningAthletes() {
         ].filter(Boolean).join(' · ') : undefined}
       />
 
-      <SegmentedControl<AthletesTab> ariaLabel={t('Athletes sections')} value={tab} onChange={selectTab} options={tabOptions} className="g-seg-fill g-page-tabs self-start max-lg:self-stretch" />
+      <SegmentedControl<AthletesTab> ariaLabel={t('Athletes sections')} value={tab} onChange={selectTab} options={tabOptions} className="g-seg-fill g-seg-tabs self-start max-lg:self-stretch" />
 
       {tab === 'groups' ? <PlanningGroupsPanel /> : null}
       {tab === 'payments' ? <PlanningPaymentsPanel /> : null}

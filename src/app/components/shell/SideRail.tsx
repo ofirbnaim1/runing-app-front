@@ -29,7 +29,8 @@ const iconFor = (key: SideNavItem['key']): LucideIcon =>
   (EXTRA_ICONS as Record<string, LucideIcon>)[key] ?? (PRIMARY_NAV_ICONS as Record<string, LucideIcon>)[key];
 
 /**
- * Desktop (1024px+) sidebar: the club on top, every destination by name, the account at the bottom.
+ * Desktop (1024px+) side menu: the club on top, every destination by name, the account at the bottom; under
+ * 1360px it is a slim icon column (the calm computer look, so the board and the tables keep their width).
  * Below 1024px the BottomNav dock is used instead. Approved 2026-11-23 (desktop redesign, option א).
  */
 export function SideRail({ badges = {} }: { badges?: NavBadges }) {
@@ -66,11 +67,11 @@ export function SideRail({ badges = {} }: { badges?: NavBadges }) {
 
   return (
     <nav aria-label={t('Primary')} className="g-rail hidden lg:flex" data-glass="side-rail">
-      <div className="g-rail-brand">
+      <div className="g-rail-club">
         {logoUrl
           ? <img src={logoUrl} alt="" className="g-rail-logo" />
           : <span className="g-rail-logo" aria-hidden="true"><ClubMark /></span>}
-        <FitOneLine className="g-rail-brand-name" minPx={11}><bdi>{clubName}</bdi></FitOneLine>
+        <FitOneLine className="g-rail-brand" minPx={11} data-testid="rail-brand"><bdi>{clubName}</bdi></FitOneLine>
       </div>
 
       {nav.main.map(link)}

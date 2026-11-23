@@ -12,8 +12,9 @@ test('the desktop main panel is not a containing block for fixed descendants', (
   const panel = css.match(/\n\s+\.g-shell-main \{[^}]*\}/g)?.find((rule) => rule.includes('isolation')) ?? '';
   assert.match(panel, /isolation: isolate/);
   assert.doesNotMatch(panel, /backdrop-filter/);
-  // 2026-11-23 desktop redesign: the page sits on the scene, with no glass panel around it (not even on ::before).
-  assert.doesNotMatch(css, /\.g-shell-main::before/);
+  // 2026-11-23: the page sits on the scene, with no glass panel around it: the only ::before rule left turns it off
+  // (the calm computer look's robot reads that it paints nothing).
+  assert.deepEqual(css.match(/\.g-shell-main::before \{[^}]*\}/g), ['.g-shell-main::before { display: none; }']);
 });
 
 test('page overflow is clipped rather than hidden so sticky and fixed chrome keep their place', () => {
@@ -124,7 +125,11 @@ test('in the installed phone app the page scrolls inside the shell, not the docu
   assert.equal(wantsShellScroll(true, 1024), false); // computer: the rail, no tab bar
   assert.equal(wantsShellScroll(false, 390), false); // Safari folds its toolbar only on a document scroll
   const css = read('src/styles/glass.css');
-  assert.match(css, /html\[data-page-scroll='shell'\] body \{\s*height: 100%;\s*overflow: hidden;/);
+  assert.match(css, /html\[data-page-scroll='shell'\] \{\s*height: 100%;\s*overflow: hidden;/);
+  // iOS 26.0 cut an installed app short by the top inset when the document fit the screen (a black strip under the
+  // tab bar, 2026-11-23): the body overflows by that inset, the root stays one screen tall.
+  assert.match(css, /html\[data-page-scroll='shell'\] body \{[^}]*height: calc\(100% \+ env\(safe-area-inset-top, 0px\) \+ 1px\);/);
+  assert.match(css, /html\[data-page-scroll='shell'\] #root \{\s*height: calc\(100% - env\(safe-area-inset-top, 0px\) - 1px\);/);
   assert.match(css, /html\[data-page-scroll='shell'\] \.g-shell \{[^}]*overflow-y: auto;/);
   assert.match(read('src/app/routes.tsx'), /function AppShell[\s\S]{0,400}useShellScroll\(\);/);
 });

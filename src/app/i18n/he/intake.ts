@@ -209,4 +209,7 @@ export const intakeHe: Dictionary = {
   'Ask to fill it in': 'בקשה למלא את השאלון',
   'A request was sent to {name}': 'נשלחה בקשה ל{name}',
   'Filled on the profile: {fields}': 'נכנס לפרופיל: {fields}',
+  'Updated on the profile': 'עודכן בפרופיל',
+  'For your attention': 'לתשומת לב',
+  to: 'אל',
 };

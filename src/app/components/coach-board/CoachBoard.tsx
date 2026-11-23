@@ -1266,7 +1266,7 @@ export function CoachBoard({
                           /* Targets first: a day header picks the whole day (Ctrl/⌘ adds it) and shows it in the lens. */
                           <button
                             type="button"
-                            className={`g-label inline-flex min-h-9 min-w-0 flex-1 items-center whitespace-nowrap rounded-g-sm px-1 text-start hover:bg-g-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${date === today ? 'text-g-accent' : ''}`}
+                            className={`g-label inline-flex min-h-9 flex-[1_0_auto] items-center whitespace-nowrap rounded-g-sm px-1 text-start hover:bg-g-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${date === today ? 'text-g-accent' : ''}`}
                             aria-label={t('{day}, select the whole day', { day: `${info?.weekday ?? ''} ${info?.day ?? ''}`.trim() })}
                             data-testid="board-day-select"
                             onClick={(event) => toggleColumn(date, event.ctrlKey || event.metaKey)}
@@ -1276,7 +1276,7 @@ export function CoachBoard({
                         ) : onToggleRangeDay ? (
                           <button
                             type="button"
-                            className={`g-label inline-flex min-h-9 min-w-0 flex-1 items-center whitespace-nowrap rounded-g-sm px-1 text-start hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${date === today ? 'text-g-accent' : ''}`}
+                            className={`g-label inline-flex min-h-9 flex-[1_0_auto] items-center whitespace-nowrap rounded-g-sm px-1 text-start hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${date === today ? 'text-g-accent' : ''}`}
                             aria-pressed={picked}
                             aria-label={t('{day}, select for range', { day: `${info?.weekday ?? ''} ${info?.day ?? ''}`.trim() })}
                             onClick={() => onToggleRangeDay(date)}

@@ -200,7 +200,7 @@ function ProposalList({ api, selectedId, onOpen, table = false }: { api: WeekPro
   ];
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <div className={table ? 'g-seg g-page-tabs' : 'flex min-w-0 flex-wrap gap-1.5'} role="group" aria-label={t('Filter')}>
+      <div className={table ? 'g-seg g-seg-tabs' : 'flex min-w-0 flex-wrap gap-1.5'} role="group" aria-label={t('Filter')}>
         {filters.map(([value, label]) => (
           <button key={value} type="button" className={table ? `g-seg-option${filter === value ? ' is-on' : ''}` : 'g-chip g-chip-sm'} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>
         ))}

@@ -160,7 +160,7 @@ export function BoardLibraryPanel({
       />
       <div className="flex min-w-0 items-center gap-1">
         {tabs.length > 1 ? (
-          <div className="g-seg g-page-tabs min-w-0 flex-1" role="tablist" aria-label={t('Side panel')} data-testid="side-panel-tabs">
+          <div className="g-seg g-seg-tabs min-w-0 flex-1" role="tablist" aria-label={t('Side panel')} data-testid="side-panel-tabs">
             {tabs.map((key) => (
               <button
                 key={key}

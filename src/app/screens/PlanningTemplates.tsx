@@ -689,7 +689,7 @@ export function PlanningTemplates() {
           value={tab}
           onChange={setTab}
           options={libraryTabOptions()}
-          className="g-seg-touch g-page-tabs self-start"
+          className="g-seg-touch g-seg-tabs self-start"
         />
       )}
 

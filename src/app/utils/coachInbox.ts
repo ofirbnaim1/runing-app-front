@@ -371,8 +371,8 @@ export function formatRelativeTime(occurredAt: string | null | undefined, now: D
   const elapsed = now.getTime() - time;
   if (elapsed < -5 * MINUTE) return formatMonthDay(eventIso);
   if (elapsed < MINUTE) return t('Just now');
-  if (elapsed < HOUR) return t('{count} min ago', { count: Math.floor(elapsed / MINUTE) });
-  if (elapsed < 24 * HOUR) return t('{count} h ago', { count: Math.floor(elapsed / HOUR) });
+  if (elapsed < HOUR) return tn(Math.floor(elapsed / MINUTE), '{count} min ago', '{count} min ago');
+  if (elapsed < 24 * HOUR) return tn(Math.floor(elapsed / HOUR), '{count} h ago', '{count} h ago');
   const days = daysBetween(eventIso, todayIso);
   return days === null ? null : daysAgoLabel(Math.max(1, days), eventIso);
 }
