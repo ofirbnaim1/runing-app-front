@@ -32,8 +32,9 @@ export function Intake() {
   return (
     // The page ends exactly at the docked footer's stuck line, so the footer never rises at the end of the scroll.
     <div className={`g-page-stack flex w-full min-w-0 flex-col px-4 pt-safe lg:px-0 lg:pb-0 lg:pt-0 ${sent ? 'pb-24' : 'g-intake-page'}`} data-testid="intake-screen">
-      <ClubBrand className="max-w-[720px]" />
-      <PageHeader title={t('Intake questionnaire')} />
+      {/* The finish card carries the club and the ✓ itself: no page title or club row above it (2026-11-23). */}
+      {sent ? null : <ClubBrand className="max-w-[720px]" />}
+      {sent ? null : <PageHeader title={t('Intake questionnaire')} />}
       {sent ? (
         <IntakeFinish firstRun={false} coachName={sent.coachName} weekSent={sent.weekSent} onHome={() => void home()} busy={leaving} />
       ) : (
