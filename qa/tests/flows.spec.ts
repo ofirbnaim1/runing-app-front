@@ -453,6 +453,8 @@ test.describe('coach library flows', () => {
     await audit.settle();
     await page.getByTestId('lr-type-intervals').click();
     await page.getByTestId('lr-row').first().click();
+    // Computer (2026-11-23): the row opens a quick look; "שיבוץ אימון" there opens the flow.
+    if ((page.viewportSize()?.width ?? 0) >= 1024) await page.getByTestId('library-quick-look-assign').click();
     await expect(page.getByTestId('assign-flow-step-2')).toHaveAttribute('aria-current', 'step', { timeout: 20_000 });
     const code = page.getByTestId('assign-flow-code');
     await code.waitFor();

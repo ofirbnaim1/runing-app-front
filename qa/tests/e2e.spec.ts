@@ -96,6 +96,8 @@ test.describe.serial('assign workout end to end', () => {
       // Step 1 is the Library: the easy type, then the 40m row, which opens the assign flow on its edit step.
       await page.getByTestId('lr-type-easy').click();
       await page.getByTestId('lr-row').filter({ hasText: '40m' }).first().click();
+      // Computer (2026-11-23): the row opens a quick look; "שיבוץ אימון" there opens the flow.
+      if ((page.viewportSize()?.width ?? 0) >= 1024) await page.getByTestId('library-quick-look-assign').click();
       await page.waitForURL(/\/planning\/assign\?/);
       await page.getByRole('button', { name: 'המשך לספורטאים' }).click();
 
