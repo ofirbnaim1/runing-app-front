@@ -56,7 +56,8 @@ export function CoachTopBar({ name, email = '', profileImageUrl = '', fallbackTi
 
       <div ref={actionsRef} className="g-topbar-actions hidden lg:flex" />
 
-      <Link to="/me" className="flex-none rounded-full" aria-label={t('Open profile')}>
+      {/* Desktop: the account sits at the bottom of the sidebar, so the bar keeps only the title and the actions. */}
+      <Link to="/me" className="g-topbar-avatar flex-none rounded-full" aria-label={t('Open profile')}>
         <GlassAvatar name={name} email={email} imageUrl={profileImageUrl} />
       </Link>
     </header>

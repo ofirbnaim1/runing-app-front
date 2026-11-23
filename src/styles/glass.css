@@ -102,13 +102,16 @@
   /* Type */
   --g-font: 'Geist', 'Heebo', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  /* Shell geometry (desktop values match the 1440 boards: rail at 40px, content at 136px) */
-  --g-rail-left: clamp(16px, 2.8vw, 40px);
-  --g-rail-width: 80px;
-  --g-shell-gutter: clamp(16px, 3.3vw, 48px);
-  --g-content-left: calc(var(--g-rail-left) + var(--g-rail-width) + 32px);
-  --g-shell-top: 28px;
-  --g-topbar-height: 72px;
+  /* Shell geometry (desktop, 2026-11-23 redesign): a full sidebar flush with the edge, the page beside it.
+     --g-shell-under-bar is the gap under the page title row, --g-shell-bottom the space under the page. */
+  --g-rail-left: 0px;
+  --g-rail-width: clamp(204px, 16.4vw, 236px);
+  --g-shell-gutter: 28px;
+  --g-content-left: calc(var(--g-rail-left) + var(--g-rail-width) + var(--g-shell-gutter));
+  --g-shell-top: 22px;
+  --g-topbar-height: 40px;
+  --g-shell-under-bar: 18px;
+  --g-shell-bottom: 28px;
   /* Bottom tab bar items: icon + visible label. --g-dock-item is the item height and --g-dock-pad the bar's
      padding above and below it; --g-dock-bottom is what sits under the floating bar (the home-indicator inset,
      at least a small gap), so anything floating above the bar adds the three. Items share the full width. */
@@ -1086,6 +1089,14 @@ body::after {
   }
   .g-roster-table .g-roster-countdown { color: var(--g-muted); }
   .g-roster-table .g-roster-countdown.is-soon { color: var(--g-warning); }
+  /* The ⋯ of a row stays in reach when the table is wider than its card (a long name, a narrow window). */
+  .g-roster-table .g-roster-actions {
+    position: sticky;
+    inset-inline-end: 0;
+    z-index: 1;
+    background: linear-gradient(to left, transparent, rgba(24, 22, 31, 0.94) 38%);
+  }
+  [dir='rtl'] .g-roster-table .g-roster-actions { background: linear-gradient(to right, rgba(24, 22, 31, 0.94) 62%, transparent); }
   @media (hover: hover) {
     .g-roster-table .g-roster-actions > * { opacity: 0.35; transition: opacity 0.15s; }
     .g-roster-table tbody tr:hover .g-roster-actions > *,
@@ -1162,24 +1173,62 @@ body::after {
     min-width: 0;
   }
 
-  /* Side rail (desktop) */
+  /* Sidebar (desktop): full height, flush with the edge, one hairline towards the page. */
   .g-rail {
     position: fixed;
     z-index: 40;
     inset-inline-start: var(--g-rail-left);
-    top: calc(var(--g-shell-top) + var(--g-topbar-height) + 24px);
+    top: 0;
+    bottom: 0;
     width: var(--g-rail-width);
-    max-height: calc(100dvh - var(--g-shell-top) - var(--g-topbar-height) - 48px);
     overflow-y: auto;
     scrollbar-width: none;
-    border-radius: 999px;
-    padding: 8px;
+    padding: 16px 12px;
     flex-direction: column;
-    gap: 6px;
-    align-items: center;
+    gap: 4px;
+    align-items: stretch;
+    border-inline-end: 1px solid var(--g-hair);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.02));
   }
 
   .g-rail::-webkit-scrollbar { display: none; }
+
+  .g-rail-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 4px 8px 14px;
+  }
+
+  .g-rail-logo {
+    display: block;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    object-fit: contain;
+  }
+
+  img.g-rail-logo {
+    border: 1px solid var(--g-hair-strong);
+    background: rgba(255, 255, 255, 0.06);
+    padding: 3px;
+  }
+
+  .g-rail-brand-name {
+    flex: 1 1 0;
+    font: 700 15px/1.2 var(--g-font);
+    letter-spacing: -0.01em;
+    color: var(--g-text);
+  }
+
+  .g-rail-group {
+    margin: 0;
+    padding: 14px 10px 4px;
+    font: 500 12px/1.2 var(--g-font);
+    color: var(--g-muted);
+  }
 
   .g-nav-link {
     position: relative;
@@ -1219,9 +1268,64 @@ body::after {
     box-shadow: var(--g-accent-hi), var(--g-glow);
   }
 
+  /* A sidebar row: icon, name, and the unread count at the far end. The current row is a quiet lilac wash
+     (the gradient pill belongs to buttons), with the icon in the accent colour. */
   .g-rail .g-nav-link {
-    width: 64px;
-    height: 56px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    min-height: 40px;
+    height: 40px;
+    padding: 0 10px;
+    border-radius: 10px;
+    color: var(--g-text-2);
+  }
+
+  .g-rail .g-nav-link svg { width: 18px; height: 18px; }
+
+  .g-rail .g-nav-label {
+    flex: 1 1 0;
+    min-width: 0;
+    font: 500 14.5px/1.2 var(--g-font);
+    text-align: start;
+  }
+
+  .g-rail .g-nav-link:hover { background: rgba(255, 255, 255, 0.06); color: var(--g-text); }
+
+  .g-rail .g-nav-link.is-on,
+  .g-rail .g-nav-link[aria-current='page'] {
+    background: rgba(227, 160, 255, 0.14);
+    color: var(--g-text);
+    box-shadow: none;
+  }
+
+  .g-rail .g-nav-link[aria-current='page'] .g-nav-label { font-weight: 600; }
+  .g-rail .g-nav-link[aria-current='page'] svg { color: var(--g-accent); }
+
+  .g-rail .g-nav-icon { display: contents; }
+
+  .g-rail .g-nav-badge {
+    position: static;
+    order: 3;
+    flex: none;
+  }
+
+  .g-rail .g-rail-account {
+    height: auto;
+    margin-top: auto;
+    padding: 8px;
+    border-radius: 12px;
+  }
+
+  /* The hairline above the account row, drawn on the row before it would need a wrapper; a border on the row
+     itself would round with it. */
+  .g-rail .g-rail-account::before {
+    content: '';
+    position: absolute;
+    inset-inline: -4px;
+    top: -9px;
+    border-top: 1px solid var(--g-hair);
   }
 
   /* Bottom tab bar (mobile / tablet): a floating, fully rounded capsule of translucent glass (as in WhatsApp),
@@ -1294,7 +1398,7 @@ body::after {
 
   @media (min-width: 1024px) {
     .g-shell {
-      padding: var(--g-shell-top) var(--g-shell-gutter) 32px var(--g-content-left);
+      padding: var(--g-shell-top) var(--g-shell-gutter) var(--g-shell-bottom) var(--g-content-left);
       padding-inline: var(--g-content-left) var(--g-shell-gutter);
     }
 
@@ -1302,54 +1406,38 @@ body::after {
       padding-inline-start: var(--g-shell-gutter);
     }
 
+    /* The page title row: the title of the screen and its actions, on the page itself (no floating pill). */
     .g-topbar {
       position: relative;
       top: auto;
-      height: var(--g-topbar-height);
-      margin-bottom: 24px;
-      padding: 0 12px;
+      min-height: var(--g-topbar-height);
+      margin-bottom: var(--g-shell-under-bar);
+      padding: 0;
       gap: 16px;
-      border-radius: 999px;
-      border: 1px solid var(--g-hair);
-      background: var(--g-surface);
-      box-shadow: var(--g-hi), var(--g-lift);
+      border: 0;
+      background: none;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
     }
 
-    .g-topbar-title { font-size: 18px; }
+    .g-topbar-title { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
 
-    /* The panel's glass lives on ::before. A backdrop-filter on the panel itself would make it the containing
-       block of every position: fixed descendant, so docks and toasts inside a page would scroll with it. */
+    /* With the sidebar on show the account is its last row. */
+    .g-shell:not(.g-shell-no-rail) .g-topbar-avatar { display: none; }
+
+    /* The page sits straight on the scene, as on the phone: no outer panel around the cards. Never a
+       backdrop-filter here: it would make this the containing block of every position: fixed descendant,
+       so docks and toasts inside a page would scroll with it. */
     .g-shell-main {
       position: relative;
       isolation: isolate;
       display: flex;
       flex-direction: column;
-      min-height: calc(100dvh - var(--g-shell-top) - var(--g-topbar-height) - 24px - 32px);
-      padding: 22px;
-      border-radius: var(--g-r-xl);
-    }
-
-    .g-shell-main::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      pointer-events: none;
-      border-radius: inherit;
-      border: 1px solid var(--g-hair);
-      background: var(--g-surface-main);
-      box-shadow: var(--g-hi), var(--g-lift);
-      -webkit-backdrop-filter: var(--g-blur);
-      backdrop-filter: var(--g-blur);
+      min-height: calc(100dvh - var(--g-shell-top) - var(--g-topbar-height) - var(--g-shell-under-bar) - var(--g-shell-bottom));
     }
 
     .g-shell-no-topbar .g-shell-main {
-      min-height: calc(100dvh - var(--g-shell-top) - 32px);
-    }
-
-    .g-shell-no-topbar .g-rail {
-      top: calc(var(--g-shell-top) + 24px);
-      max-height: calc(100dvh - var(--g-shell-top) - 48px);
+      min-height: calc(100dvh - var(--g-shell-top) - var(--g-shell-bottom));
     }
   }
 
@@ -3082,13 +3170,11 @@ input[type='date'] {
     background: radial-gradient(1200px 600px at 85% -10%, rgba(193, 119, 255, 0.10), transparent 60%), var(--g-bg);
     color: var(--g-text);
   }
-  /* The coach's שיבוץ tab: the same flow inside the app frame, filling the main panel edge to edge
-     (the panel's 22px padding is taken back) at the height left under the top bar. */
+  /* The coach's שיבוץ tab: the same flow inside the app frame, at the height left under the page title row. */
   .g-af-shell.is-page {
     position: relative; inset: auto; z-index: auto;
-    height: calc(100dvh - var(--g-shell-top) - var(--g-topbar-height) - 24px - 32px);
+    height: calc(100dvh - var(--g-shell-top) - var(--g-topbar-height) - var(--g-shell-under-bar) - var(--g-shell-bottom));
     min-height: 560px;
-    margin: -22px;
     border-radius: var(--g-r-xl);
     overflow: hidden;
     background: transparent;

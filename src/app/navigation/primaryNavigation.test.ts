@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildPrimaryNavItems, isPrimaryNavItemActive, normalizeNavRole, PRIMARY_NAV_LABEL_MAX } from './primaryNavigation.ts';
+import { activeSideNavPath, buildPrimaryNavItems, buildSideNav, isPrimaryNavItemActive, navBadge, normalizeNavRole, PRIMARY_NAV_LABEL_MAX } from './primaryNavigation.ts';
 
 const paths = (items: { path: string }[]) => items.map((item) => item.path);
 const labels = (items: { label: string }[]) => items.map((item) => item.label);
@@ -91,4 +91,37 @@ test('coach sections each own their planning pages', () => {
   assert.equal(isPrimaryNavItemActive('/planning/templates', '/planning/assign', false), true);
   assert.equal(isPrimaryNavItemActive('/planning/templates', '/planning/planned-workouts', false), false);
   assert.equal(isPrimaryNavItemActive('/planning/templates', '/settings', false), false);
+});
+
+// Desktop redesign 2026-11-23 (option א): the sidebar names every destination; the phone dock is unchanged.
+test('the desktop sidebar gives the coach conversations and tools a place of their own', () => {
+  const coach = buildSideNav({ isAthlete: false, showCoach: true, showOwner: false });
+  assert.deepEqual(coach.main.map((item) => item.key), ['today', 'athletes', 'schedule', 'library', 'conversations']);
+  assert.deepEqual(coach.tools.map((item) => item.path), ['/planning/race-calculator', '/planning/race-forecasts']);
+  assert.equal(coach.you.path, '/me');
+  // The phone dock keeps its five items.
+  assert.equal(buildPrimaryNavItems({ isAthlete: false, showCoach: true, showOwner: false }).length, 5);
+
+  assert.equal(activeSideNavPath(coach, '/planning/conversations', false), '/planning/conversations');
+  assert.equal(activeSideNavPath(coach, '/planning/race-calculator', false), '/planning/race-calculator');
+  assert.equal(activeSideNavPath(coach, '/planning/race-forecasts', false), '/planning/race-forecasts');
+  assert.equal(activeSideNavPath(coach, '/planning/proposal', false), '/planning');
+  assert.equal(activeSideNavPath(coach, '/planning/athlete-view', false), '/planning/athletes');
+  assert.equal(activeSideNavPath(coach, '/me', false), '/me');
+
+  // The unread count moves from Today to the Conversations row; on the phone it stays on Today.
+  assert.equal(navBadge('conversations', { conversations: 3, conversationsOnOwnItem: true }), 3);
+  assert.equal(navBadge('today', { conversations: 3, conversationsOnOwnItem: true }), 0);
+  assert.equal(navBadge('today', { conversations: 3 }), 3);
+});
+
+test('the desktop sidebar of an athlete is the dock without "You", which is the account row', () => {
+  const athlete = buildSideNav({ isAthlete: true, showCoach: false, showOwner: false });
+  assert.deepEqual(athlete.main.map((item) => item.key), ['home', 'workouts', 'progress', 'messages']);
+  assert.deepEqual(athlete.tools, []);
+  assert.equal(activeSideNavPath(athlete, '/workout/12', true), '/workouts');
+  // An athlete who also coaches keeps the single Coach entry.
+  const both = buildSideNav({ isAthlete: true, showCoach: true, showOwner: false });
+  assert.deepEqual(both.main.map((item) => item.key), ['home', 'workouts', 'progress', 'coach', 'messages']);
+  assert.deepEqual(both.tools, []);
 });

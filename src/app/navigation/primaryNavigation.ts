@@ -131,10 +131,63 @@ export function isPrimaryNavItemActive(path: string, pathname: string, showWorko
 }
 
 /** Unread counts on the nav: the athlete's Messages tab, the coach's conversations (on "Today", where the inbox is). */
-export type NavBadges = { messages?: number; conversations?: number };
+export type NavBadges = {
+  messages?: number;
+  conversations?: number;
+  /** The desktop sidebar has a Conversations item of its own, so "Today" does not repeat the count. */
+  conversationsOnOwnItem?: boolean;
+};
 
-export function navBadge(key: PrimaryNavKey, badges: NavBadges): number {
+export function navBadge(key: PrimaryNavKey | SideNavExtraKey, badges: NavBadges): number {
   if (key === 'messages') return badges.messages ?? 0;
-  if (key === 'today' || key === 'coach') return badges.conversations ?? 0;
+  if (key === 'conversations') return badges.conversations ?? 0;
+  if (key === 'today') return badges.conversationsOnOwnItem ? 0 : badges.conversations ?? 0;
+  if (key === 'coach') return badges.conversations ?? 0;
   return 0;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Desktop sidebar (1024px+). The phone dock has room for five items, so the coach's conversations and tools
+// live inside Today and You there. The sidebar has the room: each of them gets a place of its own, under the
+// same name it has on its screen. "You" is not a list item on desktop: it is the account row at the bottom.
+// ---------------------------------------------------------------------------------------------------------
+
+export type SideNavExtraKey = 'conversations' | 'raceCalculator' | 'raceForecasts';
+
+export type SideNavItem = Omit<PrimaryNavItem, 'key'> & { key: PrimaryNavKey | SideNavExtraKey };
+
+export type SideNav = {
+  main: SideNavItem[];
+  /** Under the "Tools" heading; empty when the user has no coach workspace. */
+  tools: SideNavItem[];
+  you: PrimaryNavItem;
+};
+
+export function buildSideNav(access: PrimaryNavAccess): SideNav {
+  const primary = buildPrimaryNavItems(access);
+  const you = primary[primary.length - 1];
+  const main: SideNavItem[] = primary.slice(0, -1);
+  // An athlete who also coaches keeps the single "Coach" entry; the coach's own list is for the coach role.
+  if (access.isAthlete || !access.showCoach) return { main, tools: [], you };
+  main.push({ key: 'conversations', label: t('Conversations'), title: t('Conversations'), path: '/planning/conversations' });
+  return {
+    main,
+    tools: [
+      { key: 'raceCalculator', label: t('Race calculator'), title: t('Race calculator'), path: '/planning/race-calculator' },
+      { key: 'raceForecasts', label: t('Forecast accuracy'), title: t('Forecast accuracy'), path: '/planning/race-forecasts' },
+    ],
+    you,
+  };
+}
+
+/** The path of the one sidebar item that is current: an item of its own wins over the phone's grouping. */
+export function activeSideNavPath(nav: SideNav, pathname: string, isAthlete: boolean): string | null {
+  const own = [...nav.main, ...nav.tools].find((item) => !isPrimaryKey(item.key) && item.path === pathname);
+  if (own) return own.path;
+  const primary = [...nav.main, nav.you].find((item) => isPrimaryNavItemActive(item.path, pathname, isAthlete));
+  return primary?.path ?? null;
+}
+
+function isPrimaryKey(key: SideNavItem['key']): key is PrimaryNavKey {
+  return key !== 'conversations' && key !== 'raceCalculator' && key !== 'raceForecasts';
 }

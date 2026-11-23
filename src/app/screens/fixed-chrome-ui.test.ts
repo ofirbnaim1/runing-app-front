@@ -12,7 +12,8 @@ test('the desktop main panel is not a containing block for fixed descendants', (
   const panel = css.match(/\n\s+\.g-shell-main \{[^}]*\}/g)?.find((rule) => rule.includes('isolation')) ?? '';
   assert.match(panel, /isolation: isolate/);
   assert.doesNotMatch(panel, /backdrop-filter/);
-  assert.match(css, /\.g-shell-main::before \{[^}]*backdrop-filter/);
+  // 2026-11-23 desktop redesign: the page sits on the scene, with no glass panel around it (not even on ::before).
+  assert.doesNotMatch(css, /\.g-shell-main::before/);
 });
 
 test('page overflow is clipped rather than hidden so sticky and fixed chrome keep their place', () => {
