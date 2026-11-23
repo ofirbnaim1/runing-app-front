@@ -34,7 +34,7 @@ export function IntakeFinish({ weekSent, onHome, busy = false }: IntakeFinishPro
     // No watch brand in the copy: more watches than Garmin are coming (owner, 2026-11-23).
     { done: false, icon: <Watch />, title: t('The workouts go to your watch'), text: t('Every workout shows on your watch automatically, you only start it'), testId: 'intake-finish-watch' },
     // The loop closes: the run comes back and is compared with the plan (owner, 2026-11-23).
-    { done: false, icon: <Activity />, title: t('You run, and I see every run'), text: t('The run comes back from the watch and I compare it with the plan'), testId: 'intake-finish-run' },
+    { done: false, icon: <Activity />, title: t('You run, and I see every run'), text: t('The run comes back from the watch and I analyse it'), testId: 'intake-finish-run' },
   ];
 
   return (

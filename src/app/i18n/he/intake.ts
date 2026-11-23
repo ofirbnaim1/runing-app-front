@@ -191,7 +191,7 @@ export const intakeHe: Dictionary = {
   'The workouts go to your watch': 'האימונים נשלחים לשעון',
   'Every workout shows on your watch automatically, you only start it': 'כל אימון מופיע בשעון שלך אוטומטית, נשאר רק להפעיל אותו',
   'You run, and I see every run': 'רצים, ואני רואה כל ריצה',
-  'The run comes back from the watch and I compare it with the plan': 'הריצה חוזרת מהשעון ואני משווה אותה לתכנון',
+  'The run comes back from the watch and I analyse it': 'הריצה חוזרת מהשעון ואני מנתח אותה',
   'To the Home page': 'לדף הבית',
 
   // Home card
