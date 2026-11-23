@@ -4173,3 +4173,202 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
     .g-intake-footer { margin-inline: 0; padding: 18px 0 16px; }
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Computer look (1024px+): a calm work tool, not the phone stretched   */
+/* (owner, 2026-11-23). One frame level, gentle corners, one flat       */
+/* accent, a plain ground and a real side menu. The phone is untouched. */
+/* ------------------------------------------------------------------ */
+
+/* The club name on top of the computer side menu; the phone has no side menu. */
+.g-rail-brand { display: none; }
+
+@media (min-width: 1024px) {
+  :root {
+    --g-r-xl: 14px;
+    --g-r-lg: 12px;
+    --g-r-md: 10px;
+    --g-r-sm: 8px;
+    --g-card-radius: 12px;
+    --g-tile-radius: 8px;
+    --g-card-bg: #1b1922;
+    --g-card-fallback: #1b1922;
+    --g-card-border: 1px solid rgba(255, 255, 255, 0.08);
+    --g-card-shadow: none;
+    --g-card-blur: none;
+    --g-muted: #b3adc2;
+    --g-glow: none;
+    --g-rail-left: 0px;
+    /* A narrow computer keeps a slim icon column, so the board and the tables keep their width. */
+    --g-rail-width: 80px;
+    --g-content-left: calc(var(--g-rail-width) + 28px);
+    --g-shell-gutter: 28px;
+    --g-shell-top: 20px;
+    --g-topbar-height: 52px;
+  }
+
+  /* One faint tint: no amber glow, no grid. */
+  body::before {
+    background:
+      radial-gradient(50% 40% at 50% -10%, rgba(140, 120, 190, 0.12), transparent 70%),
+      #121117;
+  }
+  body::after { display: none; }
+
+  /* The coach assign tab took the page panel padding back; there is no panel now. */
+  .g-af-shell.is-page { margin: 0; }
+
+}
+
+/* From 1360px the menu is wide: the club name on top and each screen by its name on one row. */
+@media (min-width: 1360px) {
+  :root { --g-rail-width: 204px; }
+
+  .g-rail-brand {
+    display: block;
+    min-width: 0;
+    padding: 10px 12px 22px;
+    font: 700 17px/1.2 var(--g-font);
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    color: var(--g-text);
+  }
+}
+
+@layer components {
+  @media (min-width: 1024px) {
+    /* One frame level: the page panel is gone, the cards sit on the ground. */
+    .g-shell-main { padding: 0; }
+    .g-shell-main::before { display: none; }
+
+    /* A real side menu, the full height, with the names of the screens. */
+    .g-rail,
+    .g-shell-no-topbar .g-rail {
+      top: 0;
+      bottom: 0;
+      height: 100dvh;
+      max-height: none;
+      border: 0;
+      border-inline-end: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 0;
+      background: #16151c;
+      box-shadow: none;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      padding: 16px 8px;
+      align-items: stretch;
+      gap: 2px;
+    }
+
+    .g-rail .g-nav-link { width: auto; border-radius: 8px; }
+
+    @media (min-width: 1360px) {
+      .g-rail,
+      .g-shell-no-topbar .g-rail { padding: 16px 12px; }
+
+      .g-rail .g-nav-link {
+        height: 42px;
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 12px;
+        padding: 0 12px;
+      }
+
+      .g-rail .g-nav-label { overflow: visible; font: 500 15px/1 var(--g-font); }
+    }
+
+    .g-rail .g-nav-link:hover { background: rgba(255, 255, 255, 0.04); }
+
+    .g-rail .g-nav-link.is-on,
+    .g-rail .g-nav-link[aria-current='page'] {
+      background: rgba(227, 160, 255, 0.1);
+      color: var(--g-accent);
+      box-shadow: none;
+    }
+
+    /* The top bar is the heading row of the page, not a pill. */
+    .g-topbar {
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .g-topbar-title { font-size: 24px; font-weight: 700; }
+
+    /* Gentle corners, one flat accent, no glow. */
+    .g-btn {
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      box-shadow: none;
+    }
+
+    .g-btn:hover { background: rgba(255, 255, 255, 0.09); }
+
+    .g-btn-sm { height: 34px; padding: 0 12px; }
+
+    .g-btn-accent,
+    .g-btn-accent:hover {
+      background: #d6a2f7;
+      border-color: transparent;
+      box-shadow: none;
+    }
+
+    .g-btn-danger { background: rgba(255, 122, 92, 0.08); }
+
+    .g-icon-btn { border-radius: 8px; box-shadow: none; }
+
+    /* Filter chips stay rounded, smaller and flat. */
+    .g-chip { height: 34px; padding: 0 14px; }
+    .g-chip-sm { height: 32px; padding: 0 12px; }
+
+    .g-chip.is-on,
+    .g-chip[aria-checked='true'],
+    .g-chip[aria-pressed='true'],
+    .g-chip[aria-current='page'] {
+      background: #d6a2f7;
+      border-color: transparent;
+      box-shadow: none;
+    }
+
+    /* A value picker keeps its box, with the same gentle corners. */
+    .g-seg { border-radius: 10px; }
+    .g-seg-option { border-radius: 8px; }
+
+    /* Page sections (athlete page, athletes, Library, race calculator): a line under the chosen one, packed to the start. */
+    .g-seg.g-seg-tabs {
+      display: flex;
+      width: 100%;
+      justify-content: flex-start;
+      gap: 4px;
+      padding: 0;
+      border: 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .g-seg.g-seg-tabs .g-seg-option {
+      flex: none;
+      height: 42px;
+      padding: 0 16px;
+      margin-bottom: -1px;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      font-size: 15px;
+    }
+
+    .g-seg.g-seg-tabs .g-seg-option.is-on,
+    .g-seg.g-seg-tabs .g-seg-option[aria-checked='true'],
+    .g-seg.g-seg-tabs .g-seg-option[aria-selected='true'] {
+      background: transparent;
+      box-shadow: none;
+      border-bottom-color: var(--g-accent);
+      color: var(--g-text);
+    }
+  }
+}
