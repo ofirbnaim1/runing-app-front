@@ -798,7 +798,8 @@ function AthleteViewScreen() {
   );
 
   const boardPanel = selectedAthlete ? (
-    <div className="g-page-stack flex min-w-0 flex-col">
+    <div className="g-page-stack g-av-board flex min-w-0 flex-col">
+      <div className="g-av-side">
       <AthletePainCard reports={painReports} onOpen={openRow} />
 
       <SeasonPlanCard
@@ -812,7 +813,9 @@ function AthleteViewScreen() {
         onEventDeleted={athleteEvents.applyDeleted}
         onOpenProfile={() => setTab('profile')}
       />
+      </div>
 
+      <div className="g-av-main">
       <WeekWorkoutsCard
         weekly={weeklySummary}
         todayIso={todayIso}
@@ -918,6 +921,7 @@ function AthleteViewScreen() {
           </>
         )}
       </section>
+      </div>
     </div>
   ) : null;
 

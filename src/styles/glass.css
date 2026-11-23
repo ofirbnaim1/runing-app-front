@@ -3689,6 +3689,8 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-cm-att-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; line-height: 1.2; color: var(--g-muted); }
 /* The computer's row parts (full name, status tag); the phone keeps the avatar grid. */
 .g-cm-att-full, .g-cm-att-tag { display: none; }
+/* Coach athlete page, board tab: the computer lays these two wrappers out as columns; on the phone they vanish. */
+.g-av-side, .g-av-main { display: contents; }
 .g-cm-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.75rem; color: var(--g-muted); }
 .g-cm-legend li { display: inline-flex; align-items: center; gap: 5px; }
 .g-cm-att-dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--c, var(--g-hair-strong)); }
@@ -4354,6 +4356,15 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
   .g-page-head-text { flex-flow: row wrap; align-items: baseline; column-gap: 12px; }
   .g-page-head-text > .g-page-eyebrow { order: 2; }
   .g-page-head-text > .g-page-subtitle { order: 3; }
+
+  /* Coach athlete page: the title row (way back, athlete, actions), then the board tab in two columns —
+     the week and the past weeks, beside them the pain report and the season plan. */
+  .g-av-head { align-items: center; gap: 16px; min-height: var(--g-topbar-height); }
+  .g-av-name { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+  .g-av-board.g-page-stack { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); align-items: start; }
+  .g-av-main, .g-av-side { display: flex; min-width: 0; flex-direction: column; gap: var(--g-space-section, 18px); }
+  .g-av-main { grid-column: 1; grid-row: 1; }
+  .g-av-side { grid-column: 2; grid-row: 1; }
 
   /* Athlete Home, recent runs: columns — the name over its day, distance, pace, the status. */
   [data-testid='recent-runs'] .g-workout-row {
