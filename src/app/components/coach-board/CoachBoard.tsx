@@ -1137,7 +1137,7 @@ export function CoachBoard({
           {loading ? <span className="g-small g-muted">{t('Loading…')}</span> : null}
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             {groupSelect}
-            {searchField('h-11 max-w-64 flex-1')}
+            {searchField('h-11 lg:h-[38px] max-w-64 flex-1')}
             {athleteChip}
           </div>
           <button type="button" className="g-btn g-btn-sm shrink-0" onClick={() => setTargetsOpen(true)} data-testid="weekly-targets-button">{t('Weekly targets')}</button>
