@@ -37,11 +37,14 @@ test('every backend reason has a human label and a short action', () => {
     'low_compliance',
     'garmin_reconnect',
     'garmin_move_pending',
+    'app_not_moved',
     'no_recent_run',
     'garmin_moved',
     'app_moved',
   ]);
   // The move to the club's own Garmin app: waiting is a to-do, moved is information.
+  // Not on coachofir.com yet: a standing to-do until the installed app reports from there.
+  assert.deepEqual(getAttentionReasonInfo('app_not_moved'), { reason: 'app_not_moved', label: 'Not on the new address yet', action: 'Ask them to install the app from coachofir.com', tone: 'partial' });
   assert.deepEqual(getAttentionReasonInfo('garmin_move_pending'), { reason: 'garmin_move_pending', label: 'Not on the new Garmin connection yet', action: 'Ask them to approve the new Garmin connection', tone: 'partial' });
   assert.deepEqual(getAttentionReasonInfo('garmin_moved'), { reason: 'garmin_moved', label: 'Moved to the new Garmin connection', action: 'Nothing to do', tone: 'neutral' });
   assert.deepEqual(getAttentionReasonInfo('delivery_failed'), { reason: 'delivery_failed', label: "Workout didn't reach Garmin", action: 'Resend the workout', tone: 'missed' });

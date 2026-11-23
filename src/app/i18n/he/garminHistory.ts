@@ -14,6 +14,8 @@ export const garminHistoryHe: Dictionary = {
   "Open coachofir.com": "פתיחת coachofir.com",
   "Don't show again": "אל תציג שוב",
   "Moved to the new address": "עבר/ה לכתובת החדשה",
+  "Not on the new address yet": "לא עבר/ה לכתובת החדשה",
+  "Ask them to install the app from coachofir.com": "לבקש להתקין את האפליקציה מ-coachofir.com",
   "Nothing to do": "אין מה לעשות",
   // The move to the club's own Garmin app, on the coach's "to handle" list.
   "Not on the new Garmin connection yet": "לא עבר/ה לחיבור החדש של Garmin",

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { AlertTriangle, ClipboardList, Loader2, Send } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, ClipboardList, Loader2, Send } from 'lucide-react';
 import { fetchAthleteIntake, requestAthleteIntakeUpdate, type CoachIntakeDto } from '../../../api/coach';
 import { toApiError } from '../../../api/client';
 import type { IntakeAnswersDto } from '../../../api/contracts';
@@ -62,11 +62,19 @@ export function intakeSections(answers: IntakeAnswersDto, flags: CoachIntakeDto[
   const race = [text(answers.raceName), raceDistance, answers.raceDate ? formatMonthDay(answers.raceDate) : null, answers.raceTargetSeconds ? formatDuration(answers.raceTargetSeconds) : null]
     .filter(Boolean)
     .join(' · ');
-  const improve = answers.goalKind === 'improve' && answers.improveDistance
-    ? [labelOf(ONBOARDING_DISTANCES, answers.improveDistance), answers.improveCurrentSeconds ? formatDuration(answers.improveCurrentSeconds) : null, answers.improveTargetSeconds ? `→ ${formatDuration(answers.improveTargetSeconds)}` : null]
-        .filter(Boolean)
-        .join(' · ')
-    : null;
+  // "מרתון · 2:37:07 ← 2:27:00": the arrow points to the target in reading order, each time isolated.
+  const improve = answers.goalKind === 'improve' && answers.improveDistance ? (
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5" data-testid="athlete-intake-improve">
+      <span>{labelOf(ONBOARDING_DISTANCES, answers.improveDistance)}</span>
+      {answers.improveCurrentSeconds ? <><span className="g-muted" aria-hidden="true">·</span><bdi className="g-num">{formatDuration(answers.improveCurrentSeconds)}</bdi></> : null}
+      {answers.improveTargetSeconds ? (
+        <>
+          <ArrowRight aria-label={t('to')} className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" />
+          <bdi className="g-num font-semibold text-g-accent">{formatDuration(answers.improveTargetSeconds)}</bdi>
+        </>
+      ) : null}
+    </span>
+  ) : null;
   const birthSex = [answers.birthYear ?? null, labelOf(SEX_OPTIONS, answers.sex)].filter(Boolean).join(' · ') || null;
   const easyPace = answers.easyPaceUnknown ? t('I don’t know') : answers.easyPaceSeconds ? formatDuration(answers.easyPaceSeconds) : null;
   const threshold = answers.thresholdKnown == null ? null : answers.thresholdKnown && answers.thresholdPaceSeconds ? formatDuration(answers.thresholdPaceSeconds) : t('I don’t know');
@@ -203,19 +211,21 @@ export function AthleteIntakePanel({ athleteId, athleteName }: { athleteId: stri
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="athlete-intake-panel">
-      <GlassCard as="section" className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
-        <span className="g-intake-icon shrink-0" aria-hidden="true"><ClipboardList className="h-5 w-5" /></span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 className="g-h3 m-0">{t('Intake questionnaire')}</h2>
-          <p className="g-small g-muted m-0" data-testid="athlete-intake-status">
-            {submitted
-              ? t('Filled in on {date}', { date: formatMonthDay(data.submittedAt!.slice(0, 10)) }) + (data.origin === 'sheet' ? ` · ${t('From the old form')}` : '')
-              : t('{name} has not filled in the questionnaire yet.', { name: athleteName })}
-            {data.requestedAt ? ` · ${t('Update requested on {date}', { date: formatMonthDay(data.requestedAt.slice(0, 10)) })}` : ''}
-          </p>
+      <GlassCard as="section" className="g-intake-head flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <span className="g-intake-icon g-intake-icon-sm shrink-0" aria-hidden="true"><ClipboardList /></span>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <h2 className="g-h3 m-0">{t('Intake questionnaire')}</h2>
+            <p className="g-small g-muted m-0" data-testid="athlete-intake-status">
+              {submitted
+                ? t('Filled in on {date}', { date: formatMonthDay(data.submittedAt!.slice(0, 10)) }) + (data.origin === 'sheet' ? ` · ${t('From the old form')}` : '')
+                : t('{name} has not filled in the questionnaire yet.', { name: athleteName })}
+              {data.requestedAt ? ` · ${t('Update requested on {date}', { date: formatMonthDay(data.requestedAt.slice(0, 10)) })}` : ''}
+            </p>
+          </div>
         </div>
-        <button type="button" className="g-btn g-btn-sm shrink-0" onClick={() => void requestUpdate()} disabled={sending} data-testid="athlete-intake-request">
-          {sending ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : <Send aria-hidden="true" className="h-4 w-4" />}
+        <button type="button" className="g-btn g-btn-sm shrink-0 self-start sm:self-center" onClick={() => void requestUpdate()} disabled={sending} data-testid="athlete-intake-request">
+          {sending ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : <Send aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" />}
           {submitted ? t('Ask for an update') : t('Ask to fill it in')}
         </button>
       </GlassCard>
@@ -224,32 +234,44 @@ export function AthleteIntakePanel({ athleteId, athleteName }: { athleteId: stri
       ) : null}
 
       {warnings.length ? (
-        <GlassCard as="section" className="flex min-w-0 flex-col gap-1.5" data-testid="athlete-intake-flags">
-          {warnings.map((row) => (
-            <p key={row.label} className={cn('g-small m-0 inline-flex items-start gap-1.5', row.flag === 'red' ? 'text-missed' : 'text-partial')}>
-              <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-              <span className="min-w-0 break-words"><span className="font-semibold">{row.label}</span> {row.value}</span>
-            </p>
-          ))}
+        <GlassCard as="section" className="flex min-w-0 flex-col gap-2" aria-labelledby="athlete-intake-flags-title" data-testid="athlete-intake-flags">
+          <h3 className="g-label m-0 inline-flex items-center gap-1.5" id="athlete-intake-flags-title">
+            <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 text-partial" />
+            {t('For your attention')}
+          </h3>
+          <ul className="m-0 flex min-w-0 list-none flex-col gap-2 p-0">
+            {warnings.map((row) => (
+              <li key={row.label} className="g-intake-flag" data-flag={row.flag}>
+                <span className="g-small g-muted min-w-0 break-words">{row.label}</span>
+                <span className="g-body min-w-0 break-words font-semibold">{row.value}</span>
+              </li>
+            ))}
+          </ul>
         </GlassCard>
       ) : null}
 
       {data.applied.length && submitted ? (
-        <p className="g-small g-muted m-0" data-testid="athlete-intake-applied">
-          {t('Filled on the profile: {fields}', { fields: data.applied.map((key) => t(APPLIED_LABEL[key] ?? key)).join(' · ') })}
-        </p>
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5" data-testid="athlete-intake-applied">
+          <span className="g-small g-muted">{t('Updated on the profile')}</span>
+          {data.applied.map((key) => (
+            <span key={key} className="g-intake-chip"><Check aria-hidden="true" className="h-3 w-3" />{t(APPLIED_LABEL[key] ?? key)}</span>
+          ))}
+        </div>
       ) : null}
 
       {sections.length ? (
         <div className="grid min-w-0 gap-3 lg:grid-cols-3">
-          {sections.map((section) => (
-            <GlassCard as="section" key={section.title} className="flex min-w-0 flex-col gap-2">
-              <h3 className="g-label m-0">{t(section.title)}</h3>
-              <dl className="m-0 flex min-w-0 flex-col gap-2">
+          {sections.map((section, index) => (
+            <GlassCard as="section" key={section.title} className="flex min-w-0 flex-col gap-1">
+              <h3 className="m-0 flex min-w-0 items-center gap-2 pb-1">
+                <span className="g-intake-step g-intake-step-sm" aria-hidden="true">{index + 1}</span>
+                <span className="g-label min-w-0">{t(section.title)}</span>
+              </h3>
+              <dl className="g-intake-rows m-0 flex min-w-0 flex-col">
                 {section.rows.map((row) => (
-                  <div key={row.label} className="flex min-w-0 flex-col">
+                  <div key={row.label} className="flex min-w-0 flex-col gap-0.5" data-flag={row.flag}>
                     <dt className="g-small g-muted">{row.label}</dt>
-                    <dd className={cn('g-body m-0 whitespace-pre-wrap break-words', row.flag === 'red' && 'text-missed', row.flag === 'gold' && 'text-partial')}>{row.value}</dd>
+                    <dd className={cn('g-body m-0 whitespace-pre-wrap break-words text-g-text', row.flag === 'red' && 'text-missed', row.flag === 'gold' && 'text-partial')}>{row.value}</dd>
                   </div>
                 ))}
               </dl>
