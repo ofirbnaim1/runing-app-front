@@ -602,8 +602,15 @@ export function PlanningTemplates() {
       </DropdownMenuContent>
     </DropdownMenu>
   );
-  const headerActions = <>{guideButton}{tidyButtons}{refreshButton}{libraryMenu}</>;
   const railTools = tab === 'workouts';
+  // Computer (2026-11-23 redesign): "New workout" closes the title row's actions.
+  const topNewButton = !phone && railTools ? (
+    <button type="button" className="g-btn g-btn-accent" onClick={() => railNewRef.current?.()} data-testid="library-new-workout">
+      <Plus aria-hidden="true" />
+      {t('New workout')}
+    </button>
+  ) : null;
+  const headerActions = <>{guideButton}{tidyButtons}{refreshButton}{libraryMenu}{topNewButton}</>;
   const phoneToolbar = (
     <>
       <div className="g-lib-tools" data-testid="library-phone-toolbar">
@@ -682,7 +689,7 @@ export function PlanningTemplates() {
           value={tab}
           onChange={setTab}
           options={libraryTabOptions()}
-          className="g-seg-touch self-start"
+          className="g-seg-touch g-page-tabs self-start"
         />
       )}
 
@@ -708,6 +715,7 @@ export function PlanningTemplates() {
               kmPaces={familyPaces}
               query={phone ? railQuery : undefined}
               newRef={railNewRef}
+              hideNew={!phone}
               onPick={(source) => {
                 // A blank "new workout" has nothing to look at; it opens the flow as before.
                 if (!phone && !source.blank && source.steps.length > 0) { setQuickLook(source); return; }

@@ -222,6 +222,7 @@ export function PlanningConversations() {
           { value: 'all', label: t('All') },
           { value: 'unread', label: unreadTotal > 0 ? t('Unread ({count})', { count: unreadTotal }) : t('Unread') },
         ]}
+        className="g-seg-chips"
       />
       {visible.length === 0 ? (
         <p className="t-small m-0 px-2 py-6 text-center text-g-muted">{t('No unread conversations')}</p>

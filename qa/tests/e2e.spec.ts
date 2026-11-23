@@ -135,7 +135,8 @@ test.describe.serial('assign workout end to end', () => {
       const day = iso(nextWeekDay(dayOffsetFor(info.project.name)));
       await page.goto('/workouts');
       await audit.settle();
-      const entry = page.locator(`[data-testid="agenda-day"][data-agenda-day="${day}"]`).first();
+      // Phone: the day's card in the scrolling days. Computer (2026-11-23 redesign): the day's cell in the month.
+      const entry = page.locator(`[data-testid="agenda-day"][data-agenda-day="${day}"], [data-testid="workouts-desk"] [data-testid="month-cell"][data-day="${day}"]`).first();
       await expect(entry).toBeVisible({ timeout: 15_000 }).catch(() => audit.add('fail', 'assign', `no calendar day ${day} on /workouts`));
       const text = await entry.innerText().catch(() => '');
       if (!text.includes(name)) audit.add('fail', 'assign', `"${name}" missing on ${day} in Maya's calendar: ${text.replace(/\s+/g, ' ').slice(0, 120)}`);

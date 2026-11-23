@@ -371,10 +371,12 @@ export function TrainingCalendar() {
       title={t('Workouts')}
       actions={isDesktop ? (
         <div className="flex min-w-0 items-center gap-2.5" data-testid="calendar-controls">
-          <button type="button" className="g-wd-search" onClick={toggleList} aria-pressed={isList} data-testid="history-search-button">
-            <Search aria-hidden="true" />
-            <span>{t('Search history')}</span>
-          </button>
+          {isList ? null : (
+            <button type="button" className="g-wd-search" onClick={toggleList} data-testid="history-search-button">
+              <Search aria-hidden="true" />
+              <span>{t('Search history')}</span>
+            </button>
+          )}
           <button
             type="button"
             className="g-btn"

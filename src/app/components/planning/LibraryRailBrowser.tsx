@@ -21,6 +21,8 @@ type Props = {
   templates: ReadonlyArray<WorkoutTemplate>;
   folders: ReadonlyArray<WorkoutTemplateFolder>;
   phone: boolean;
+  /** The screen has its own "New workout" button (the Library's title row on the computer). */
+  hideNew?: boolean;
   /** The board's side panel (computer): the types as chips over one plain list, no rail. */
   layout?: 'panel';
   /** The club's reference paces: sizes each workout's main part for its level tag. */
@@ -107,7 +109,7 @@ export function blankRailSource(templates: ReadonlyArray<WorkoutTemplate>, folde
   return blankSource(rail.find((one) => one.type === type) ?? rail.find((one) => one.type === 'intervals'));
 }
 
-export function LibraryRailBrowser({ templates, folders, phone, layout, pace, kmPaces, onPick, pickedKey = '', onEdit, rowActions, actions, query: outerQuery, newRef }: Props) {
+export function LibraryRailBrowser({ templates, folders, phone, layout, hideNew = false, pace, kmPaces, onPick, pickedKey = '', onEdit, rowActions, actions, query: outerQuery, newRef }: Props) {
   const rail = useMemo(() => buildRail(templates as WorkoutTemplate[], folders), [templates, folders]);
   const [type, setType] = useState<OfferedWorkoutType>('intervals');
   const railType = rail.find((one) => one.type === type) ?? rail[0];
@@ -356,7 +358,7 @@ export function LibraryRailBrowser({ templates, folders, phone, layout, pace, km
       {t('New workout')}
     </button>
   );
-  const searchBox = <div className="g-rl-search-row">{searchInput}{newButton}</div>;
+  const searchBox = <div className="g-rl-search-row">{searchInput}{hideNew ? null : newButton}</div>;
 
   const favoritesChip = (
     <div className="g-rl-chips" role="group" aria-label={t('Favorites · Recent')}>

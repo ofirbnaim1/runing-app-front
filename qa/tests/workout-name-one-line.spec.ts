@@ -96,6 +96,9 @@ test.describe('athlete', () => {
     await shot(page.getByTestId('today-plan').first(), 'home-today', page);
 
     await page.goto('/workouts');
+    // Computer (2026-11-23 redesign): a day's rows show beside the month once the day is picked.
+    const deskCell = page.locator('[data-testid="workouts-desk"] [data-testid="month-cell"]').filter({ hasText: 'PROG·16K' }).first();
+    if ((page.viewportSize()?.width ?? 0) >= 1024) await deskCell.click();
     const names = page.locator('.g-ag-name b span').filter({ hasText: 'PROG·16K' });
     await expectOneLine(names);
     await names.first().scrollIntoViewIfNeeded();
