@@ -30,7 +30,15 @@ test('tempo follows its anchor and reads the pace adjustment in words', () => {
 
 test('a ladder, sets and a progression read as one sentence', () => {
   const ladder: WorkoutBlock = { kind: 'ladder', rungs: [400, 800, 1200].map((m) => ({ length: meters(m), target: anchorTarget('5K'), rest: { kind: 'jog' as const, length: minutes(2) } })), sets: 1, setRest: NO_REST };
-  assert.match(describeWorkout('intervals', [ladder]), /בחלק המרכזי: סולם של 400 מ', 800 מ' ו-1\.2 ק"מ בקצב 5K, עם שתי דקות ג'וג בין השלבים\./);
+  assert.match(describeWorkout('intervals', [ladder]), /בחלק המרכזי: רצף של 400 מ', 800 מ' ו-1\.2 ק"מ בקצב 5K, עם שתי דקות ג'וג בין השלבים\./);
+  // Rungs at different paces: only the lengths are listed, no pace per rung.
+  const mixed: WorkoutBlock = {
+    kind: 'ladder',
+    rungs: [[3000, 'M'], [2000, 'T'], [1000, 'I']].map(([m, anchor]) => ({ length: meters(m as number), target: anchorTarget(anchor as 'M'), rest: { kind: 'jog' as const, length: minutes(2) } })),
+    sets: 1,
+    setRest: NO_REST,
+  };
+  assert.match(describeWorkout('progression', [mixed]), /בחלק המרכזי: רצף של 3 ק"מ, 2 ק"מ וקילומטר, עם שתי דקות ג'וג בין השלבים\./);
   const sets: WorkoutBlock = { kind: 'work', reps: 4, length: meters(200), target: anchorTarget('3K'), rest: { kind: 'jog', length: minutes(1) }, sets: 2, setRest: { kind: 'walk', length: minutes(4) } };
   assert.match(describeWorkout('repetitions', [sets]), /2 סטים של 4 חזרות של 200 מ' בקצב חזרות \(R\), עם דקה ג'וג בין החזרות, ועם 4 דקות הליכה בין הסטים\./);
   const progression: WorkoutBlock[] = [
