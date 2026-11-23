@@ -31,6 +31,7 @@ import { getRaceForecastDetail, type RaceForecastItem } from '../api/race-foreca
 import { getPlanningSession } from '../planning-session';
 import { RACE_FORECASTS_PATH } from '../utils/raceForecast.ts';
 import { FitOneLine } from '../components/brand/FitOneLine';
+import { scrollPageTo } from '../navigation/pageScroll.ts';
 
 // "שבוע מוצע" (coach only, from the Home card, the athletes tab and the board): every athlete's proposed week
 // next week, then one athlete's week in full with edits and a preview of what the athlete will get. On a phone
@@ -540,7 +541,7 @@ export function WeekProposal() {
     else next.delete('athlete');
     // On a phone the athlete is its own page: back returns to the list.
     setParams(next, { replace: desktop || !id, state: location.state });
-    if (!desktop) window.scrollTo(0, 0);
+    if (!desktop) scrollPageTo(0);
   };
 
   const readyIds = api.proposals.filter((item) => item.status === 'ready').map((item) => item.athleteId);

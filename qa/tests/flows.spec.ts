@@ -262,6 +262,83 @@ test.describe('athlete flows', () => {
       expect(Math.abs(now.bottom - start.bottom), `dock bottom drifted at scroll step ${step}`).toBeLessThanOrEqual(1);
     }
   });
+
+  // 2026-11-23, iPhone iOS 26.0 installed app: the tab bar jumped and rode with the content while scrolling, and so
+  // did the questionnaire footer. In the installed app the shell scrolls and the document stays at the top.
+  test('installed app: the page scrolls inside the shell and the tab bar never moves', async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', 'the dock exists on phones only');
+    await page.addInitScript(() => {
+      Object.defineProperty(window.navigator, 'standalone', { configurable: true, get: () => true });
+    });
+    const scrollAndCheck = async (where: string) => {
+      await expect(page.locator('nav[data-glass="nav-dock"]')).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('data-page-scroll', 'shell');
+      const read = () => page.evaluate(() => {
+        const shell = document.querySelector<HTMLElement>('.g-shell')!;
+        const dock = document.querySelector<HTMLElement>('nav[data-glass="nav-dock"]')!;
+        const footer = document.querySelector<HTMLElement>('[data-testid="intake-footer"]');
+        return {
+          doc: window.scrollY,
+          shell: shell.scrollTop,
+          room: shell.scrollHeight - shell.clientHeight,
+          dock: Math.round(dock.getBoundingClientRect().bottom),
+          footer: footer ? Math.round(footer.getBoundingClientRect().bottom) : null,
+        };
+      });
+      // The screen's data loads after the frame shows.
+      await expect.poll(async () => (await read()).room, { message: `${where} has content to scroll` }).toBeGreaterThan(150);
+      const start = await read();
+      await page.mouse.move(195, 300);
+      for (let step = 0; step < 6; step += 1) {
+        await page.mouse.wheel(0, step < 3 ? 500 : -400);
+        await page.waitForTimeout(250);
+        const now = await read();
+        expect(now.doc, `${where}: the document scrolled at step ${step}`).toBe(0);
+        expect(Math.abs(now.dock - start.dock), `${where}: tab bar moved at step ${step}`).toBeLessThanOrEqual(1);
+        if (start.footer !== null) expect(Math.abs((now.footer ?? 0) - start.footer), `${where}: footer moved at step ${step}`).toBeLessThanOrEqual(1);
+        if (step === 2) expect(now.shell, `${where}: the shell scrolled`).toBeGreaterThan(Math.min(300, start.room - 10));
+      }
+    };
+
+    await page.goto('/workouts');
+    await scrollAndCheck('workouts');
+
+    // The questionnaire from the Home card (its footer sits above the tab bar), on its first screen.
+    await page.route('**/api/auth/me**', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      const body = await response.json();
+      return route.fulfill({ response, json: { ...body, intake: { ...(body.intake ?? {}), needed: true, requested: true } } });
+    });
+    await page.route('**/api/me/intake', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      // This athlete may have no questionnaire yet (empty body).
+      const text = await response.text();
+      return route.fulfill({ status: 200, json: { ...(text ? JSON.parse(text) : {}), status: 'draft', step: 0, answers: {} } });
+    });
+    await page.goto('/');
+    await page.getByTestId('intake-home-card').getByRole('button').click();
+    await page.getByTestId('intake-next').click();
+    await expect(page.getByTestId('intake-screen-1')).toBeVisible();
+    await scrollAndCheck('intake');
+
+    // A new screen opens at the top.
+    await page.goto('/workouts');
+    await page.locator('.g-shell').waitFor();
+    await expect.poll(() => page.evaluate(() => {
+      const shell = document.querySelector<HTMLElement>('.g-shell')!;
+      return shell.scrollHeight - shell.clientHeight;
+    })).toBeGreaterThan(400);
+    await page.mouse.move(195, 400);
+    await page.mouse.wheel(0, 900);
+    await page.waitForTimeout(300);
+    const before = await page.evaluate(() => document.querySelector<HTMLElement>('.g-shell')!.scrollTop);
+    expect(before).toBeGreaterThan(300);
+    await page.locator('nav[data-glass="nav-dock"] a').first().click();
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => document.querySelector<HTMLElement>('.g-shell')!.scrollTop)).toBeLessThan(5);
+  });
 });
 
 // 2026-10-30 owner bug: the coach found the athlete's message late and saw a red "only the coach or athlete" error.

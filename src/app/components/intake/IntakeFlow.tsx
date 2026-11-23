@@ -52,6 +52,7 @@ import {
   type IntakeScreenContext,
   type ResultDraft,
 } from '../../utils/intake.ts';
+import { scrollPageTo } from '../../navigation/pageScroll.ts';
 
 const MAX_RESULTS = 4;
 
@@ -206,7 +207,7 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
   const go = (next: number) => {
     setShowErrors(false);
     setScreen(next);
-    window.scrollTo?.({ top: 0 });
+    scrollPageTo(0);
   };
 
   const next = async () => {

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { dockShift, isKeyboardField, isKeyboardOpen } from '../components/shell/keyboard-field.ts';
+import { wantsShellScroll } from '../navigation/pageScroll.ts';
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 
@@ -112,4 +113,35 @@ test('screen card captures leave the bottom tab bar out', () => {
   const nav = read('src/app/components/BottomNav.tsx');
   assert.match(nav, /data-glass="nav-dock"[\s\S]*data-capture-skip="true"/);
   assert.match(read('src/app/components/share/screenCardsCapture.ts'), /dataset\.captureSkip === 'true'/);
+});
+
+// 2026-11-23, iPhone iOS 26.0 installed app: the tab bar and the questionnaire footer jumped while scrolling and
+// rode with the content. The document no longer scrolls there; the shell does.
+test('in the installed phone app the page scrolls inside the shell, not the document', () => {
+  assert.equal(wantsShellScroll(true, 390), true);
+  assert.equal(wantsShellScroll(true, 1023), true);
+  assert.equal(wantsShellScroll(true, 1024), false); // computer: the rail, no tab bar
+  assert.equal(wantsShellScroll(false, 390), false); // Safari folds its toolbar only on a document scroll
+  const css = read('src/styles/glass.css');
+  assert.match(css, /html\[data-page-scroll='shell'\] body \{\s*height: 100%;\s*overflow: hidden;/);
+  assert.match(css, /html\[data-page-scroll='shell'\] \.g-shell \{[^}]*overflow-y: auto;/);
+  assert.match(read('src/app/routes.tsx'), /function AppShell[\s\S]{0,400}useShellScroll\(\);/);
+});
+
+test('screens move the page through pageScroll, never the window directly', () => {
+  for (const file of [
+    'src/app/navigation/NavigationMemory.tsx',
+    'src/app/screens/TrainingCalendar.tsx',
+    'src/app/components/workouts/ActivityAnchorBar.tsx',
+    'src/app/components/intake/IntakeFlow.tsx',
+    'src/app/components/coach-board/AssignFlow.tsx',
+    'src/app/screens/PlanningAthleteView.tsx',
+    'src/app/screens/WeekProposal.tsx',
+  ]) {
+    const source = read(file);
+    assert.doesNotMatch(source, /window\.scroll(To|By)\(|window\.scrollY|window\.addEventListener\('scroll'/, file);
+  }
+  for (const file of ['src/app/screens/Messages.tsx', 'src/app/components/coach/athlete-view/AthleteConversationsTab.tsx']) {
+    assert.match(read(file), /return lockPageScroll\(\);/, file);
+  }
 });

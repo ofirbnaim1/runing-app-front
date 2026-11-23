@@ -18,6 +18,7 @@ import { normalizeNavRole } from "./navigation/primaryNavigation.ts";
 import { loginRedirectState } from "./navigation/postLoginRedirect.ts";
 import { NavigationMemory } from "./navigation/NavigationMemory";
 import { LegacyRedirect } from "./navigation/LegacyRedirect";
+import { useShellScroll } from "./navigation/pageScroll.ts";
 import { ME_PATH, wiredLegacyRoutes } from "./navigation/legacyRoutes.ts";
 import { isGlobalOwner, resolveAuthenticatedRoute, resolveCoachOwnerRoleLabel, shouldUseOwnerDashboardAsDefault, useSession } from "./session-provider";
 import { usePlanningAuth } from "./planning-auth-provider";
@@ -76,6 +77,7 @@ function AppShell({ children, showBottomNav = true }: { children: React.ReactNod
   const location = useLocation();
   const { authContext, athleteEmail } = useSession();
   const [topbarActions, setTopbarActions] = useState<HTMLDivElement | null>(null);
+  useShellScroll();
   const roleLabel = resolveCoachOwnerRoleLabel(authContext, location.pathname);
   // Coach / owner keep their header on every width. Athletes get no top bar at any width: every
   // athlete screen carries its own PageHeader (Home greets by name), so a shell greeting would repeat it.
