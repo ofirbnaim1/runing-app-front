@@ -224,28 +224,61 @@ const training = {
   },
 };
 
-test('the performance tab has the target once, the merged load and fitness card, the chart legend and no heart-rate zones', async () => {
+const PERFORMANCE_PROPS = {
+  athleteId: 'a2',
+  weekReloadKey: 0,
+  todayIso: '2026-11-02',
+  currentWeek: { status: 'ready', data: { weekStart: '2026-11-01', days: [], distanceKm: 24.7, targetKm: 55, doneCount: 3, dueCount: 4, avgComplianceScore: 0.92 } },
+  weeklyTarget: { weekStart: '2026-11-01', weekEnd: '2026-11-07', hasTarget: true, targetKm: 55, completedKm: 24.7, remainingKm: 30.3 },
+  onSaveTarget: async () => '',
+  trainingLoad: { status: 'loading' },
+  fitness: { status: 'loading' },
+  onFitnessRetry: () => undefined,
+  runs: [
+    { activityId: 'r1', activityDate: '2026-10-20T07:00:00', date: '2026-10-20', totalDistanceKm: 12, totalTimeSeconds: 3600, workoutName: 'Easy run' },
+    { activityId: 'r2', activityDate: '2026-11-01T07:00:00', date: '2026-11-01', totalDistanceKm: 10, totalTimeSeconds: 3000, workoutName: 'Easy run' },
+  ],
+  plans: [
+    { id: 'p1', type: 'planned', title: 'Intervals', assignedWorkoutId: 'p1', scheduledDate: '2026-10-27', distanceMeters: 10000, isKeySession: true, executionStatus: 'missed', code: 'INT · 5×1K' },
+  ],
+};
+
+async function renderPerformance(server: Awaited<Parameters<Parameters<typeof withServer>[0]>[0]>, extra: Record<string, unknown> = {}) {
+  const ui = await server.ssrLoadModule('/src/app/components/coach/athlete-view/AthletePerformancePanel.tsx');
+  return renderToStaticMarkup(createElement(MemoryRouterOf(await server.ssrLoadModule('react-router')), null, createElement(ui.AthletePerformancePanel as never, { ...PERFORMANCE_PROPS, ...extra } as never)));
+}
+
+test('the performance tab: one period selector, months show hero + volume + cumulative + signals + load, no 13-week card', async () => {
   await withServer(async (server) => {
-    const ui = await server.ssrLoadModule('/src/app/components/coach/athlete-view/AthletePerformancePanel.tsx');
-    const html = renderToStaticMarkup(createElement(MemoryRouterOf(await server.ssrLoadModule('react-router')), null, createElement(ui.AthletePerformancePanel as never, {
-      athleteId: 'a2',
-      weekReloadKey: 0,
-      todayIso: '2026-11-02',
-      currentWeek: { status: 'ready', data: { weekStart: '2026-11-01', days: [], distanceKm: 24.7, targetKm: 55, doneCount: 3, dueCount: 4, avgComplianceScore: 0.92 } },
-      weeklyTarget: { weekStart: '2026-11-01', weekEnd: '2026-11-07', hasTarget: true, targetKm: 55, completedKm: 24.7, remainingKm: 30.3 },
-      onSaveTarget: async () => '',
-      trainingLoad: { status: 'loading' },
-      fitness: { status: 'loading' },
-      onFitnessRetry: () => undefined,
-    } as never)));
+    const html = await renderPerformance(server);
+    assert.match(html, /data-period="4"/);
+    assert.match(html, /role="radiogroup"[^>]*aria-label="Period"/);
+    for (const id of ['trends-hero', 'trends-volume', 'trends-cumulative', 'trends-signals', 'trends-quality-tile', 'athlete-load-fitness', 'trends-load-folded']) {
+      assert.ok(html.includes(`data-testid="${id}"`), id);
+    }
+    assert.match(html, /data-testid="trends-hero-km"[^]*?>22</, 'the 4 months km');
+    assert.match(html, /0\/1/, 'quality done of due');
+    assert.match(html, /1 not done/);
+    assert.equal(html.includes('data-testid="planned-vs-done"'), false, 'the old 13-week card is gone');
+    assert.equal(html.includes('data-testid="athlete-week-card"'), false, 'the week card only on the week tab');
+    assert.doesNotMatch(html, /Heart-rate zones/);
+  });
+});
+
+test('the performance tab, week: the week card with its target once, cumulative by day, no volume card', async () => {
+  await withServer(async (server) => {
+    const html = await renderPerformance(server, { initialPeriod: 'week' });
+    assert.match(html, /data-period="week"/);
     assert.equal(html.match(/data-testid="week-target-tile"/g)?.length, 1, 'one target tile');
     assert.equal(html.match(/data-testid="week-target-edit"/g)?.length, 1, 'edit pencil on the current week');
     assert.match(html, /whitespace-nowrap g-num">55 km</);
     assert.match(html, /24\.7/);
     assert.doesNotMatch(html, /Weekly Running Target|Week target|Heart-rate zones/);
+    assert.ok(html.includes('data-testid="trends-cumulative"'));
+    assert.equal(html.includes('data-testid="trends-volume"'), false);
+    assert.equal(html.includes('data-testid="trends-hero"'), false);
     assert.equal(html.match(/data-testid="athlete-load-fitness"/g)?.length, 1);
     assert.match(html, /role="radiogroup"[^>]*aria-label="Load and fitness"/);
-    assert.equal(html.match(/data-testid="planned-vs-done"/g)?.length, 1);
   });
 });
 

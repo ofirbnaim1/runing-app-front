@@ -1,6 +1,8 @@
 // Pure helpers for the coach's capture attached to a message: the encode budget and the file name.
 // Kept free of DOM so they run under node --test; the canvas work lives in preview/phoneFrame.ts.
 
+import { appName } from '../brand.ts';
+
 /** Server limit (WorkoutCommentLimits.ImageMaxBytes) — stay under it with a small margin. */
 export const SCREENSHOT_MAX_BYTES = 3 * 1024 * 1024;
 export const SCREENSHOT_TARGET_BYTES = SCREENSHOT_MAX_BYTES - 64 * 1024;
@@ -29,14 +31,13 @@ export function screenshotExtension(contentType: string): string {
   return 'jpg';
 }
 
-/** Download name, e.g. "runcompare-noa-2026-10-25-0712.webp". */
-export function screenshotFileName(athleteName: string, now: Date, contentType: string): string {
-  const slug = athleteName
-    .trim()
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '-')
-    .replace(/^-+|-+$/g, '') || 'athlete';
+const slugOf = (text: string) => text.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
+
+/** Download name: the app's name, the athlete and the time, e.g. "ofir-s-running-club-noa-2026-10-25-0712.webp". */
+export function screenshotFileName(athleteName: string, now: Date, contentType: string, app: string = appName()): string {
+  const slug = slugOf(athleteName) || 'athlete';
+  const prefix = slugOf(app) || 'app';
   const pad = (value: number) => String(value).padStart(2, '0');
   const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
-  return `runcompare-${slug}-${stamp}.${screenshotExtension(contentType)}`;
+  return `${prefix}-${slug}-${stamp}.${screenshotExtension(contentType)}`;
 }
