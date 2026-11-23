@@ -123,7 +123,11 @@ test('in the installed phone app the page scrolls inside the shell, not the docu
   assert.equal(wantsShellScroll(true, 1024), false); // computer: the rail, no tab bar
   assert.equal(wantsShellScroll(false, 390), false); // Safari folds its toolbar only on a document scroll
   const css = read('src/styles/glass.css');
-  assert.match(css, /html\[data-page-scroll='shell'\] body \{\s*height: 100%;\s*overflow: hidden;/);
+  assert.match(css, /html\[data-page-scroll='shell'\] \{\s*height: 100%;\s*overflow: hidden;/);
+  // iOS 26.0 cut an installed app short by the top inset when the document fit the screen (a black strip under the
+  // tab bar, 2026-11-23): the body overflows by that inset, the root stays one screen tall.
+  assert.match(css, /html\[data-page-scroll='shell'\] body \{[^}]*height: calc\(100% \+ env\(safe-area-inset-top, 0px\) \+ 1px\);/);
+  assert.match(css, /html\[data-page-scroll='shell'\] #root \{\s*height: calc\(100% - env\(safe-area-inset-top, 0px\) - 1px\);/);
   assert.match(css, /html\[data-page-scroll='shell'\] \.g-shell \{[^}]*overflow-y: auto;/);
   assert.match(read('src/app/routes.tsx'), /function AppShell[\s\S]{0,400}useShellScroll\(\);/);
 });
