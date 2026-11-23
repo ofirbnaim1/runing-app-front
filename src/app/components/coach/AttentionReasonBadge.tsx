@@ -45,6 +45,7 @@ const REASON_ICONS: Record<string, LucideIcon> = {
   no_recent_run: Clock,
   app_moved: ArrowRightLeft,
   garmin_move_pending: Watch,
+  app_not_moved: ArrowRightLeft,
   garmin_moved: ArrowRightLeft,
 };
 
