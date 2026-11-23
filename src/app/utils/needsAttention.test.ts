@@ -14,6 +14,7 @@ import {
   sortReasonsByUrgency,
   summarizeAttention,
 } from './needsAttention.ts';
+import { setLang } from '../i18n/i18n.ts';
 
 test('every backend reason has a human label and a short action', () => {
   assert.deepEqual([...ATTENTION_REASON_ORDER], [
@@ -74,8 +75,21 @@ test('pain and a missed key session outrank missed workouts; nothing planned and
   assert.ok(compareAttention(['load_spike'], ['low_adherence']) < 0);
 });
 
-test('an unknown reason keeps its words and sorts after the known ones', () => {
-  assert.equal(getAttentionReasonInfo('something_new').label, 'something new');
+test('an unknown reason reads "Needs attention" (never its raw code) and sorts after the known ones', () => {
+  assert.equal(getAttentionReasonInfo('something_new').label, 'Needs attention');
+  setLang('he');
+  try {
+    assert.equal(getAttentionReasonInfo('something_new').label, 'דרושה תשומת לב');
+    // The intake tag on the coach's Home is Hebrew.
+    assert.equal(getAttentionReasonInfo('intake_submitted').label, 'מילא/ה שאלון היכרות');
+    assert.equal(getAttentionShortAction('intake_submitted'), 'היכרות');
+    for (const reason of ATTENTION_REASON_ORDER) {
+      // Brand names stay in English ("Garmin"); nothing else does.
+      assert.doesNotMatch(getAttentionReasonInfo(reason).label.replace(/Garmin/g, ''), /[a-z]{3}/, reason);
+    }
+  } finally {
+    setLang('en');
+  }
   assert.equal(getAttentionReasonInfo('something_new').tone, 'neutral');
   assert.equal(getReasonUrgency('something_new'), ATTENTION_REASON_ORDER.length);
   assert.equal(getReasonUrgency('delivery_failed'), 0);

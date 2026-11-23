@@ -1,10 +1,10 @@
 import type { WorkoutLapDto } from '../api/contracts';
 import { formatDuration, formatDurationText, formatPace, formatPaceText } from './formatters';
-import { formatLapTenths, lapSeconds } from './lapTime';
+import { lapSeconds } from './lapTime';
 
-/** A recorded lap's duration; Garmin's "00:00" placeholder reads as "—". */
+/** A recorded lap's duration in whole seconds (no tenths); Garmin's "00:00" placeholder reads as "—". */
 export function formatWorkoutLapDuration(lap: WorkoutLapDto) {
-  if (lap.timeSeconds > 0) return formatLapTenths(lap) ?? formatDuration(lapSeconds(lap));
+  if (lap.timeSeconds > 0) return formatDuration(lapSeconds(lap));
   const source = lap.time?.trim() || '';
   return source && source !== '00:00' && source !== '00:00:00' ? formatDurationText(source) : '—';
 }

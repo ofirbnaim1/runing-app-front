@@ -222,8 +222,8 @@ test('the ends read as a small table: name first, then done/planned only where t
     const ends = html.slice(html.indexOf('data-testid="review-segments-ends"'));
     // The header names every column, the part's name first.
     assert.match(ends, /data-testid="review-segments-ends-head"><span class="g-ladder-end-name">(מקטע|Segment)<\/span><span class="g-ladder-time">(זמן|Time)<span class="g-ladder-cell-note">(בוצע\/תוכנן|done\/planned)<\/span>/);
-    // Cut short: "1:02.6/10:00". Completed: only "5:00", never "5:00/5:00".
-    assert.match(ends, /data-testid="review-segment-0"><span class="g-ladder-end-name">[^<]+<\/span><span class="g-ladder-time"[^>]*><bdi dir="ltr">1:02\.6<span class="g-ladder-of">\/10:00<\/span><\/bdi>/);
+    // Cut short: "1:03/10:00" (whole seconds, owner 2026-11-23). Completed: only "5:00", never "5:00/5:00".
+    assert.match(ends, /data-testid="review-segment-0"><span class="g-ladder-end-name">[^<]+<\/span><span class="g-ladder-time"[^>]*><bdi dir="ltr">1:03<span class="g-ladder-of">\/10:00<\/span><\/bdi>/);
     assert.match(ends, /data-testid="review-segment-2"><span class="g-ladder-end-name">[^<]+<\/span><span class="g-ladder-time"[^>]*><bdi dir="ltr">5:00<\/bdi>/);
     assert.equal((ends.match(/class="g-ladder-of"/g) ?? []).length, 1);
     assert.doesNotMatch(ends, /g-ladder-end-dot/);

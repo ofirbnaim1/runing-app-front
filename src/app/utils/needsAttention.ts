@@ -80,12 +80,16 @@ function normalize(reason: string | null | undefined): string {
   return (reason ?? '').trim().toLowerCase();
 }
 
-/** Label, action and tone of a reason; an unknown reason keeps its words ("something new"). */
+/**
+ * Label, action and tone of a reason. A reason this build does not know yet (the backend went out
+ * first, or an installed app still runs the old bundle) reads "Needs attention", never its raw
+ * English code ("intake submitted" on the coach's Home, 2026-11-23).
+ */
 export function getAttentionReasonInfo(reason: string): AttentionReasonInfo {
   const key = normalize(reason);
   const info = REASON_INFO[key];
   if (info) return { reason: key, label: t(info.label), action: t(info.action), tone: info.tone };
-  return { reason: key, label: key.replace(/_/g, ' ') || t('Needs attention'), action: t('Open the athlete'), tone: 'neutral' };
+  return { reason: key, label: t('Needs attention'), action: t('Open the athlete'), tone: 'neutral' };
 }
 
 /** Position in the urgency order; unknown reasons come after every known one. */
