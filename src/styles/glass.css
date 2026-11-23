@@ -1581,13 +1581,19 @@ body::after {
    iOS 26 drags fixed and sticky bars along while the document scrolls (the tab bar and the questionnaire
    footer jumped and rode with the content); with a still document they stay where they are. */
 @media (max-width: 1023.98px) {
-  html[data-page-scroll='shell'],
-  html[data-page-scroll='shell'] body {
+  html[data-page-scroll='shell'] {
     height: 100%;
     overflow: hidden;
   }
+  /* iOS 26.0 shortens an installed app by the top safe area when the document fits the screen (a black strip
+     under the tab bar, the bar lifted with it; fixed in 26.1). The body stays taller than the screen by that
+     inset, the root locks the document, and the app itself is exactly one screen tall. */
+  html[data-page-scroll='shell'] body {
+    height: calc(100% + env(safe-area-inset-top, 0px) + 1px);
+    overflow: visible;
+  }
   html[data-page-scroll='shell'] #root {
-    height: 100%;
+    height: calc(100% - env(safe-area-inset-top, 0px) - 1px);
   }
   html[data-page-scroll='shell'] .g-shell {
     height: 100%;
