@@ -20,9 +20,25 @@ test('encoding steps down the quality, then the size, until it fits 3 MB', () =>
 
 test('the download name carries the athlete and the time', () => {
   const now = new Date(2026, 9, 25, 7, 5);
-  assert.equal(screenshotFileName('Noa Levi', now, 'image/webp'), 'runcompare-noa-levi-2026-10-25-0705.webp');
-  assert.equal(screenshotFileName('נועה', now, 'image/jpeg'), 'runcompare-נועה-2026-10-25-0705.jpg');
-  assert.equal(screenshotFileName('  ', now, 'image/png'), 'runcompare-athlete-2026-10-25-0705.png');
+  assert.equal(screenshotFileName('Noa Levi', now, 'image/webp'), 'ofir-s-running-club-noa-levi-2026-10-25-0705.webp');
+  assert.equal(screenshotFileName('נועה', now, 'image/jpeg'), 'ofir-s-running-club-נועה-2026-10-25-0705.jpg');
+  assert.equal(screenshotFileName('  ', now, 'image/png'), 'ofir-s-running-club-athlete-2026-10-25-0705.png');
+  // A club that renamed the app gets its own name on the file.
+  assert.equal(screenshotFileName('Noa', now, 'image/png', 'Tel Aviv Runners'), 'tel-aviv-runners-noa-2026-10-25-0705.png');
+});
+
+// 2026-11-23, owner: the app has one name. "RunCompare" is an old code name and never reaches a person.
+test('nothing a person reads carries the old code name', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const visible = /['"`>][^'"`<>\n]*Run ?Compare[^'"`<>\n]*['"`<]/;
+  const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]);
+  const offenders = [...walk('src/app/i18n'), 'index.html', 'vite.config.ts', 'public/docs/workout-review-spec.html']
+    .filter((file) => /\.(ts|tsx|html)$/.test(file) && !file.endsWith('.test.ts'))
+    .filter((file) => visible.test(readFileSync(file, 'utf8')));
+  assert.deepEqual(offenders, []);
+  assert.doesNotMatch(readFileSync('src/app/utils/screenshotImage.ts', 'utf8'), /runcompare-/);
 });
 
 test('a message with a screenshot may have no text', () => {
