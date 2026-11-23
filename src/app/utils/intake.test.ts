@@ -27,11 +27,12 @@ const ctx = (extra: Partial<IntakeScreenContext> = {}): IntakeScreenContext => (
 const auth = (intake: AuthMeDto['intake'], required = false) => ({ intake, onboarding: { required } } as Pick<AuthMeDto, 'intake' | 'onboarding'>);
 const keys = (screen: number, answers: IntakeAnswersDto, context = ctx()) => Object.keys(intakeScreenErrors(screen, answers, context));
 
-test('the Home card shows while the intake is needed or requested, never during the onboarding', () => {
-  assert.equal(isIntakeCardShown(auth({ needed: true, requested: false } as AuthMeDto['intake'])), true);
+test('the Home card shows only when the coach asked for an update, never during the onboarding', () => {
+  // An athlete from before the questionnaire (never sent, not asked) gets no card (2026-11-23).
+  assert.equal(isIntakeCardShown(auth({ needed: true, requested: false } as AuthMeDto['intake'])), false);
   assert.equal(isIntakeCardShown(auth({ needed: false, requested: true } as AuthMeDto['intake'])), true);
   assert.equal(isIntakeCardShown(auth({ needed: false, requested: false } as AuthMeDto['intake'])), false);
-  assert.equal(isIntakeCardShown(auth({ needed: true, requested: false } as AuthMeDto['intake'], true)), false);
+  assert.equal(isIntakeCardShown(auth({ needed: true, requested: true } as AuthMeDto['intake'], true)), false);
   assert.equal(isIntakeCardShown(null), false);
 });
 

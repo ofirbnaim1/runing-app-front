@@ -37,6 +37,8 @@ type SessionContextValue = {
   /** Keeps the current account saved and opens the sign-in screen, for another account or one whose sign-in ended. */
   addAccount: (email?: string) => void;
   updateGarminStatus: (status: GarminConnectionStatusDto | null) => void;
+  /** The intake questionnaire was just sent: auth/me's intake status is cleared here, without a reload. */
+  markIntakeSent: () => void;
 };
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -422,6 +424,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // A full refresh would put the route guards on their loader and lose the finish screen (2026-11-23).
+  const markIntakeSent = useCallback(() => {
+    setAuthContext((current) => (current?.intake ? { ...current, intake: { ...current.intake, needed: false, requested: false } } : current));
+  }, []);
+
   const value = useMemo<SessionContextValue>(() => ({
     loading,
     error,
@@ -435,7 +442,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     switchAccount,
     addAccount,
     updateGarminStatus,
-  }), [addAccount, authContext, authenticated, athleteEmail, error, garmin, loading, login, logout, refresh, switchAccount, updateGarminStatus]);
+    markIntakeSent,
+  }), [addAccount, authContext, authenticated, athleteEmail, error, garmin, loading, login, logout, markIntakeSent, refresh, switchAccount, updateGarminStatus]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

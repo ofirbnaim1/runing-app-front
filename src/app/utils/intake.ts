@@ -155,10 +155,13 @@ export const GOAL_OPTIONS: Option<NonNullable<IntakeAnswersDto['goalKind']>>[] =
   { value: 'other', label: tk('Other') },
 ];
 
-/** Existing athletes: the Home card, until submitted or while the coach asked for an update. */
+/**
+ * The Home card shows only while the coach asked for an update. New athletes fill the questionnaire in the
+ * onboarding; athletes from before it are not asked to (owner, 2026-11-23), so `needed` alone never shows it.
+ */
 export function isIntakeCardShown(auth: Pick<AuthMeDto, 'intake' | 'onboarding'> | null | undefined): boolean {
   if (!auth?.intake || auth.onboarding?.required) return false;
-  return auth.intake.needed || auth.intake.requested;
+  return auth.intake.requested;
 }
 
 /** Off → picked → ★ main sport → off. One main sport; "no sport" clears every sport. */
