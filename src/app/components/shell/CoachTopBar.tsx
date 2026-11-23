@@ -48,7 +48,7 @@ export function CoachTopBar({ name, email = '', profileImageUrl = '', fallbackTi
   }, []);
 
   return (
-    <header ref={barRef} className="g-topbar flex" data-glass="topbar" data-variant="coach">
+    <header ref={barRef} className="g-topbar flex" data-glass="topbar" data-variant="coach" data-untitled={title ? undefined : 'true'}>
       <div className="min-w-0 flex-1">
         {/* 2026-11-18: a long workout code on the run page shrank to ~6px; it stops at 12px and wraps at its joints (the bar grows). */}
         <FitOneLine className="g-topbar-title" minPx={12} dir="auto" data-testid="coach-topbar-title">{breakAtJoints(title || fallbackTitle)}</FitOneLine>

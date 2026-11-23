@@ -39,7 +39,7 @@ export function AthleteViewTabs({ value, onChange, unreadCount = 0 }: Props) {
   };
 
   return (
-    <div role="tablist" aria-label={t('Athlete sections')} className="g-seg g-seg-fill g-seg-touch" data-glass="athlete-tabs">
+    <div role="tablist" aria-label={t('Athlete sections')} className="g-seg g-seg-fill g-seg-touch g-page-tabs" data-glass="athlete-tabs">
       {ATHLETE_VIEW_TABS.map((tab, index) => {
         const selected = tab === value;
         return (

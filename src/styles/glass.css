@@ -4241,3 +4241,110 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
     .g-intake-footer { margin-inline: 0; padding: 18px 0 16px; }
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Desktop design layer (1024px+), redesign option A, approved         */
+/* 2026-11-23. The phone keeps every size above; here the same parts   */
+/* are sized for a mouse: 38px controls, tabs as a line under the      */
+/* title, tables in single 50px rows. Unlayered on purpose, so it      */
+/* wins over the component rules without raising their specificity.    */
+/* ------------------------------------------------------------------ */
+@media (min-width: 1024px) {
+  :root {
+    --g-card-radius: 16px;
+    --g-d-control: 38px;
+    --g-d-control-sm: 32px;
+    --g-d-row: 50px;
+  }
+
+  /* Controls: mouse size, not thumb size. */
+  .g-btn { height: var(--g-d-control); padding: 0 16px; }
+  .g-btn.g-btn-sm { height: var(--g-d-control-sm); padding: 0 12px; }
+  .g-chip { height: var(--g-d-control); padding: 0 14px; }
+  .g-chip.g-chip-sm { height: var(--g-d-control-sm); padding: 0 12px; }
+  .g-seg-touch .g-seg-option,
+  .g-seg-fill .g-seg-option { height: var(--g-d-control); }
+  .g-search { min-height: var(--g-d-control); height: var(--g-d-control); }
+
+  .g-card { padding: 20px; }
+  .g-card.g-pad-none { padding: 0; }
+  .g-card.g-pad-sm { padding: 14px; }
+
+  /* Page tabs: a line of names under the title, the current one underlined in the accent colour. */
+  .g-page-tabs {
+    display: flex;
+    align-self: stretch;
+    width: 100%;
+    max-width: none;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--g-hair);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    overflow: visible;
+  }
+
+  .g-page-tabs .g-seg-option {
+    position: relative;
+    flex: none;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 8px 8px 0 0;
+    background: none;
+    box-shadow: none;
+    color: var(--g-muted);
+    font-weight: 600;
+  }
+
+  .g-page-tabs .g-seg-option:hover { color: var(--g-text); background: rgba(255, 255, 255, 0.04); }
+
+  .g-page-tabs .g-seg-option.is-on,
+  .g-page-tabs .g-seg-option[aria-checked='true'],
+  .g-page-tabs .g-seg-option[aria-selected='true'] {
+    background: none;
+    box-shadow: none;
+    color: var(--g-text);
+  }
+
+  .g-page-tabs .g-seg-option.is-on::after,
+  .g-page-tabs .g-seg-option[aria-checked='true']::after,
+  .g-page-tabs .g-seg-option[aria-selected='true']::after {
+    content: '';
+    position: absolute;
+    inset-inline: 10px;
+    bottom: -1px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--g-accent);
+  }
+
+  /* Tables: one line per row, a header that stays, a row that answers the pointer. */
+  .g-table th {
+    height: 38px;
+    padding-block: 0;
+    white-space: nowrap;
+  }
+
+  .g-table tbody tr { transition: background-color 0.12s ease; }
+  .g-table tbody tr:hover td { background-color: rgba(255, 255, 255, 0.04); }
+
+  .g-roster-table td {
+    height: var(--g-d-row);
+    padding-block: 6px;
+    white-space: nowrap;
+  }
+
+  .g-icon-btn { width: var(--g-d-control); height: var(--g-d-control); }
+
+  /* One page title size for both roles: the coach's title row and the athlete's in-page title. */
+  .g-page-title { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+
+  /* A screen with no title of its own (the athlete page carries the name in its header card) and no actions
+     shows no title row at all, rather than a stand-in word. */
+  .g-topbar[data-untitled='true'] .g-topbar-title { display: none; }
+  .g-topbar[data-untitled='true']:has(.g-topbar-actions:empty) { display: none; }
+}

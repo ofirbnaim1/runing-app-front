@@ -143,7 +143,7 @@ export function Progress() {
         value={period}
         onChange={choosePeriod}
         ariaLabel={t('Period')}
-        className="g-seg-fill w-full lg:max-w-[560px] [&_.g-seg-option]:px-1.5"
+        className="g-seg-fill g-page-tabs w-full [&_.g-seg-option]:px-1.5"
       />
       {content}
     </div>
