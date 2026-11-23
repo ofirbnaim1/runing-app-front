@@ -32,6 +32,7 @@ import { getPlanningSession } from '../planning-session';
 import { RACE_FORECASTS_PATH } from '../utils/raceForecast.ts';
 import { FitOneLine } from '../components/brand/FitOneLine';
 import { scrollPageTo } from '../navigation/pageScroll.ts';
+import { ShellTopbarActions, useIsDesktopShell } from '../components/shell/ShellSlots';
 
 // "שבוע מוצע" (coach only, from the Home card, the athletes tab and the board): every athlete's proposed week
 // next week, then one athlete's week in full with edits and a preview of what the athlete will get. On a phone
@@ -121,7 +122,73 @@ function ProposalCard({ api, row, selected, onOpen }: { api: WeekProposalsApi; r
   );
 }
 
-function ProposalList({ api, selectedId, onOpen }: { api: WeekProposalsApi; selectedId: string | null; onOpen: (athleteId: string) => void }) {
+/** Computer (2026-11-23 redesign): every athlete's proposed week as one table row; the row opens the week beside it. */
+function ProposalTable({ api, list, selectedId, onOpen }: { api: WeekProposalsApi; list: ReadonlyArray<ProposalRow>; selectedId: string | null; onOpen: (athleteId: string) => void }) {
+  const days = weekDates(api.weekStart);
+  return (
+    <div className="g-glass g-wp-table-wrap" data-testid="proposal-table">
+      <table className="g-wp-table">
+        <thead>
+          <tr>
+            <th scope="col">{t('Athlete')}</th>
+            {days.map((date) => <th key={date} scope="col" className="g-wp-th-day">{weekday(date)}</th>)}
+            <th scope="col">{t('Summary')}</th>
+            <th scope="col"><span className="sr-only">{t('Approve')}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((row) => {
+            const mode = api.autofill.results.get(row.athleteId)?.proposal?.mode;
+            const review = row.status === 'review' ? reviewLines(api, row.athleteId) : [];
+            const busy = api.autofill.busyIds.includes(row.athleteId);
+            return (
+              <tr key={row.athleteId} data-selected={row.athleteId === selectedId || undefined} onClick={() => onOpen(row.athleteId)} data-testid="proposal-row">
+                <th scope="row">
+                  <button type="button" className="g-wp-name" onClick={(event) => { event.stopPropagation(); onOpen(row.athleteId); }} aria-current={row.athleteId === selectedId || undefined}>
+                    {row.name}
+                  </button>
+                  <StatusBadges api={api} row={row} />
+                </th>
+                {row.cells.map((cell, index) => (
+                  <td key={days[index]} className="g-wp-td-day">
+                    {cell ? (
+                      <span className="g-wp-sd" data-fixed={cell.fixed || undefined} style={{ color: typeColor(cell.type), borderColor: typeColor(cell.type) }}>
+                        <b dir="auto">{cell.label}</b><small className="g-num">{cell.km}</small>
+                      </span>
+                    ) : <span className="g-muted" aria-label={t('Rest')}>—</span>}
+                  </td>
+                ))}
+                <td className="g-wp-td-sum">
+                  <span className="g-small text-g-text-2"><b className="g-num text-g-text">{t('{km} km', { km: row.km })}</b> · <DeltaLine row={row} /></span>
+                  {review.map((line) => <span key={line} className="g-small g-wp-warn">⚠ {line}</span>)}
+                  {mode && mode !== 'normal' && live(row.status) ? <span className="g-small text-g-accent">◐ {t(PROPOSAL_MODE_LABELS[mode])}</span> : null}
+                </td>
+                <td className="g-wp-td-act">
+                  <span className="flex items-center justify-end gap-2">
+                    {live(row.status) ? (
+                      <button
+                        type="button"
+                        className={row.status === 'ready' ? 'g-btn g-btn-sm g-btn-accent' : 'g-btn g-btn-sm'}
+                        disabled={busy}
+                        onClick={(event) => { event.stopPropagation(); void api.approve([row.athleteId]); }}
+                        data-testid="proposal-row-approve"
+                      >
+                        {t('Approve')}
+                      </button>
+                    ) : null}
+                    <CardChevron />
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ProposalList({ api, selectedId, onOpen, table = false }: { api: WeekProposalsApi; selectedId: string | null; onOpen: (athleteId: string) => void; table?: boolean }) {
   const [filter, setFilter] = useState<Filter>('all');
   const { counts, proposals } = api;
   const list = proposals.filter((row) => filter === 'all' || row.status === filter);
@@ -133,13 +200,15 @@ function ProposalList({ api, selectedId, onOpen }: { api: WeekProposalsApi; sele
   ];
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <div className="flex min-w-0 flex-wrap gap-1.5" role="group" aria-label={t('Filter')}>
+      <div className={table ? 'g-seg g-page-tabs' : 'flex min-w-0 flex-wrap gap-1.5'} role="group" aria-label={t('Filter')}>
         {filters.map(([value, label]) => (
-          <button key={value} type="button" className="g-chip g-chip-sm" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>
+          <button key={value} type="button" className={table ? `g-seg-option${filter === value ? ' is-on' : ''}` : 'g-chip g-chip-sm'} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>
         ))}
       </div>
       {list.length === 0 ? (
         <GlassEmptyState title={proposals.length === 0 ? t('No athletes yet') : t('No athletes here right now')} />
+      ) : table ? (
+        <ProposalTable api={api} list={list} selectedId={selectedId} onOpen={onOpen} />
       ) : list.map((row) => (
         <ProposalCard key={row.athleteId} api={api} row={row} selected={row.athleteId === selectedId} onOpen={() => onOpen(row.athleteId)} />
       ))}
@@ -527,6 +596,8 @@ export function WeekProposal() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const desktop = useIsDesktopDialog();
+  // The computer shell (1024px+): the list is a table and the athlete's week opens in a side sheet over it.
+  const wide = useIsDesktopShell();
   const today = todayIsoDate();
   const weekStart = params.get('week') || proposalWeekStart(today);
   const api = useWeekProposals(weekStart);
@@ -546,7 +617,7 @@ export function WeekProposal() {
 
   const readyIds = api.proposals.filter((item) => item.status === 'ready').map((item) => item.athleteId);
   const approveReady = (
-    <button type="button" className="g-btn g-btn-accent w-full" disabled={readyIds.length === 0 || api.autofill.busyIds.length > 0}
+    <button type="button" className={wide ? 'g-btn g-btn-accent' : 'g-btn g-btn-accent w-full'} data-testid="proposal-approve-ready" disabled={readyIds.length === 0 || api.autofill.busyIds.length > 0}
       onClick={() => void api.approve(readyIds)}>
       <Check aria-hidden="true" />
       {readyIds.length > 0 ? t('Approve {count} ready', { count: readyIds.length }) : t('No ready weeks')}
@@ -575,6 +646,24 @@ export function WeekProposal() {
         <div className="g-wp-cta"><Decision api={api} row={row} /></div>
       </>
     ) : <GlassEmptyState title={t('This athlete is not in the proposal')} />;
+  } else if (wide) {
+    body = (
+      <>
+        <ShellTopbarActions>{approveReady}</ShellTopbarActions>
+        <ProposalList api={api} selectedId={athleteId} onOpen={openAthlete} table />
+        <BottomSheet
+          side
+          open={Boolean(row)}
+          onOpenChange={(next) => { if (!next) openAthlete(null); }}
+          title={row?.name ?? ''}
+          description={row ? goalLine(api, row.athleteId) : undefined}
+          footer={row ? <div className="flex min-w-0 gap-2"><Decision api={api} row={row} /></div> : undefined}
+          data-testid="proposal-side"
+        >
+          {row ? <AthleteDetail api={api} row={row} onEdit={setEditing} onPreview={() => setPreview(row.athleteId)} /> : null}
+        </BottomSheet>
+      </>
+    );
   } else if (desktop) {
     body = (
       <div className="g-wp-layout" data-aside={row ? '' : undefined}>

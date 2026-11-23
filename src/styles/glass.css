@@ -4447,3 +4447,107 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
   .g-cm-item-main > .g-cm-reason { align-self: center; }
   .g-cm-item-main > .g-cm-detail { flex: 1 1 12rem; }
 }
+
+/* Athlete workouts on the computer (2026-11-23 redesign): the month is the page, a day holds its workouts by
+   name; beside it the chosen day and its week. These parts are rendered on the computer only. */
+.g-wd { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr) clamp(300px, 26vw, 340px); gap: 20px; align-items: start; }
+.g-wd-main { min-width: 0; }
+.g-wd-side { position: sticky; top: 24px; display: flex; min-width: 0; flex-direction: column; gap: 16px; }
+.g-wd-head { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 0 2px 12px; }
+.g-wd-head .g-period { min-height: 0; }
+.g-wd-head .g-period-btn { min-height: 36px; padding: 0 6px; }
+.g-wd-head .g-period-btn b { font-size: 18px; }
+.g-wd-search {
+  display: inline-flex; min-width: 0; width: 240px; height: var(--g-control-search, 38px); align-items: center; gap: 8px;
+  padding: 0 12px; border: 1px solid var(--g-hair); border-radius: 12px; background: rgba(255, 255, 255, 0.03);
+  color: var(--g-muted); font: inherit; font-size: 14px; text-align: start; cursor: pointer;
+}
+.g-wd-search svg { width: 16px; height: 16px; flex: none; }
+.g-wd-search:hover { border-color: rgba(247, 203, 255, 0.25); color: var(--g-text-2); }
+.g-wd-search[aria-pressed='true'] { border-color: rgba(227, 160, 255, 0.5); color: var(--g-text); }
+.g-wd-search:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
+.g-wd-sum { display: flex; flex-direction: column; margin: 0; }
+.g-wd-sum > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; }
+.g-wd-sum > div + div { border-top: 1px solid var(--g-hair); }
+.g-wd-sum dt { color: var(--g-text-2); font-size: 14px; }
+.g-wd-sum dd { margin: 0; color: var(--g-text); font-size: 15px; font-weight: 600; }
+
+.g-mcal[data-rich='true'] { padding: 16px; border-radius: var(--g-card-radius, 16px); }
+.g-mcal[data-rich='true'] .g-mcal-grid { gap: 6px; }
+.g-mcal[data-rich='true'] .g-mcal-row { gap: 6px; }
+.g-mcal[data-rich='true'] .g-mcal-letters { padding: 0 8px 2px; text-align: end; }
+.g-mcal[data-rich='true'] .g-mc {
+  min-height: 100px; align-items: stretch; justify-content: flex-start; gap: 6px; padding: 8px;
+  border-color: rgba(255, 255, 255, 0.06); border-radius: 10px; background: rgba(255, 255, 255, 0.022); text-align: start;
+}
+.g-mcal[data-rich='true'] .g-mc:hover { border-color: rgba(247, 203, 255, 0.22); }
+.g-mcal[data-rich='true'] .g-mc b { align-self: flex-end; font-size: 14px; font-weight: 500; }
+.g-mcal[data-rich='true'] .g-mc[data-today='true'] b { font-weight: 700; }
+.g-mcal[data-rich='true'] .g-mc[aria-pressed='true'] { border-color: rgba(227, 160, 255, 0.7); background: rgba(227, 160, 255, 0.07); box-shadow: none; }
+.g-mcal[data-rich='true'] .g-mc[aria-pressed='true'] b { color: var(--g-text); font-weight: 700; }
+.g-mcal[data-rich='true'] .g-mc-dots { display: none; }
+.g-mc-chips { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.g-mc-chip {
+  display: flex; min-width: 0; flex-direction: column; gap: 2px; padding: 5px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.08); border-inline-start: 3px solid var(--c); border-radius: 7px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.g-mc-chip-name { color: var(--g-text); font-size: 12px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.g-mc-chip-state { display: inline-flex; align-items: center; gap: 5px; color: var(--g-muted); font-size: 12px; line-height: 1.2; }
+.g-mc-chip-state i { display: block; width: 6px; height: 6px; flex: none; border-radius: 99px; background: var(--g-planned, #8ea2ff); }
+.g-mc-chip[data-node='done'] .g-mc-chip-state i { background: var(--g-good); }
+.g-mc-chip[data-node='missed'] .g-mc-chip-state i { background: var(--g-bad); }
+.g-mc-chip[data-node='cancelled'] { opacity: 0.6; }
+.g-mc-chip[data-node='cancelled'] .g-mc-chip-name { text-decoration: line-through; }
+.g-mc-chip[data-node='unplanned'] .g-mc-chip-state i { background: var(--g-muted); }
+
+/* Coach board on the computer (2026-11-23 redesign): its tools live in the page's title row, the week right
+   after the title; the Library panel is a plain list under type chips. */
+@media (min-width: 1024px) {
+  .g-topbar:has(.g-board-bar) .g-topbar-head { flex: 0 0 auto; }
+  .g-topbar-actions:has(.g-board-bar) { flex: 1 1 auto; margin-inline-start: 12px; }
+  .g-board-bar { justify-content: flex-end; row-gap: 8px; }
+  #coach-board-library { top: 12px; max-height: calc(100dvh - 24px); overflow-y: auto; scrollbar-width: thin; }
+  /* "+" of an empty day: there on hover or keyboard focus, so the grid reads as the week itself. */
+  [data-board-cell] [data-cell-add] { opacity: 0; transition: opacity 0.12s; }
+  [data-board-cell]:hover [data-cell-add], [data-board-cell] [data-cell-add]:focus-visible { opacity: 1; }
+}
+.g-rl-panel { display: flex; min-width: 0; flex-direction: column; gap: 10px; }
+.g-rl-panel .g-rl-chips { flex-wrap: wrap; overflow: visible; }
+.g-rl-panel .g-rl-search-row { flex-wrap: wrap; }
+.g-rl-panel .g-rl-search-row .g-search { flex: 1 1 100%; }
+.g-rl-panel .g-rl-group { overflow: visible; border: 0; border-radius: 0; background: none; }
+.g-rl-panel .g-rl-group-head { padding: 6px 4px 2px; border: 0; color: var(--g-muted); font-size: 13px; font-weight: 500; }
+.g-rl-panel .g-rl-rows { padding: 0; }
+.g-rl-panel .g-rl-level-head { padding-inline: 4px; }
+.g-rl-panel .g-lf-chip { min-height: 28px; padding: 3px 10px; font-size: 12.5px; }
+.g-rl-panel-filters { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 6px; }
+.g-rl-panel-filters > .g-rl-chips { display: contents; }
+.g-rl-panel-filters > .g-rl-new { margin-inline-start: auto; }
+.g-search.g-board-search { height: 34px; gap: 6px; padding: 0 10px; }
+.g-search.g-board-search input { min-width: 0; font-size: 13px; }
+
+/* "שבוע מוצע" on the computer (2026-11-23 redesign): one table, a row per athlete. */
+.g-wp-table-wrap { min-width: 0; overflow-x: auto; border: 1px solid var(--g-hair-soft); border-radius: var(--g-card-radius, 16px); }
+.g-wp-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: start; }
+.g-wp-table thead th { height: 38px; padding: 0 12px; border-bottom: 1px solid var(--g-hair); color: var(--g-muted); font-size: 13px; font-weight: 500; text-align: start; white-space: nowrap; }
+.g-wp-table thead th.g-wp-th-day { padding-inline: 4px; text-align: center; }
+.g-wp-table tbody tr { cursor: pointer; }
+.g-wp-table tbody tr > * { padding: 10px 12px; border-top: 1px solid var(--g-hair-soft); vertical-align: middle; }
+.g-wp-table tbody tr:first-child > * { border-top: 0; }
+.g-wp-table tbody tr:hover > * { background: rgba(255, 255, 255, 0.03); }
+.g-wp-table tbody tr[data-selected] > * { background: rgba(227, 160, 255, 0.07); }
+.g-wp-table tbody th { width: 190px; font-weight: 400; text-align: start; }
+.g-wp-name { display: block; margin: 0 0 4px; padding: 0; border: 0; background: none; color: var(--g-text); font: inherit; font-size: 15px; font-weight: 600; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+.g-wp-name:focus-visible { border-radius: 6px; outline: 2px solid var(--g-accent); outline-offset: 2px; }
+.g-wp-table td.g-wp-td-day { width: 86px; padding-inline: 3px; text-align: center; }
+.g-wp-table td.g-wp-td-day .g-wp-sd { width: 100%; min-height: 42px; justify-content: center; font-size: 13px; }
+.g-wp-table td.g-wp-td-sum { min-width: 200px; }
+.g-wp-table td.g-wp-td-sum > span { display: block; }
+.g-wp-table td.g-wp-td-act { width: 1%; white-space: nowrap; }
+/* A narrow computer window: the chosen day and the week go under the month, so a day stays wide enough for a name. */
+@media (max-width: 1279px) {
+  .g-wd { grid-template-columns: minmax(0, 1fr); }
+  .g-wd-side { position: static; flex-direction: row; align-items: flex-start; }
+  .g-wd-side > * { flex: 1 1 0; }
+}

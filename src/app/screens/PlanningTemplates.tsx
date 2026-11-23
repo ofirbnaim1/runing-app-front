@@ -738,7 +738,7 @@ export function PlanningTemplates() {
         onOpenChange={(open) => { if (!open) setQuickLook(null); }}
         title={quickLook?.title ?? ''}
         description={quickLook?.template?.description?.trim() || undefined}
-        testId="library-quick-look"
+        data-testid="library-quick-look"
         footer={quickLook ? (
           <div className="flex min-w-0 flex-wrap gap-2">
             <button

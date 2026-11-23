@@ -82,10 +82,11 @@ test('a capped run continues only while new workouts come back', () => {
   assert.equal(merged.remaining, 2);
 });
 
-test('the board header is sticky and carries the Garmin button', () => {
+test("the board header sits in the page's title row and carries the Garmin button", () => {
   const board = readFileSync(new URL('./CoachBoard.tsx', import.meta.url), 'utf8');
   assert.match(board, /data-testid="coach-board-header"/);
-  assert.match(board, /sticky top-2/);
+  // 2026-11-23 redesign: the tools are the title row's actions, no longer a sticky bar over the table.
+  assert.match(board, /<ShellTopbarActions>\s*<div className="g-board-bar /);
   assert.match(board, /<GarminBulkSend/);
   const sheet = readFileSync(new URL('./GarminBulkSend.tsx', import.meta.url), 'utf8');
   assert.match(sheet, /previewGarminSendPending/);
