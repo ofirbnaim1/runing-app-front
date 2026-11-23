@@ -1,5 +1,6 @@
 import type { Dictionary } from '../i18n.ts';
 import { commonHe } from './common.ts';
+import { athleteTrendsHe } from './athleteTrends.ts';
 import { shellHe } from './shell.ts';
 import { workoutsHe } from './workouts.ts';
 import { coachHe } from './coach.ts';
@@ -97,6 +98,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   weekProposal: weekProposalHe,
   season: seasonHe,
   compare: compareHe,
+  athleteTrends: athleteTrendsHe,
 };
 
 export const heDictionary: Dictionary = Object.assign({}, ...Object.values(dictionaryParts));

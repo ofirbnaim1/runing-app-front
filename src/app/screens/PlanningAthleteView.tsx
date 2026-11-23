@@ -60,6 +60,7 @@ import {
 } from '../navigation/athleteViewUrl.ts';
 import { AthleteActionsMenu } from '../components/coach/athlete-view/AthleteActionsMenu';
 import { AthletePerformancePanel } from '../components/coach/athlete-view/AthletePerformancePanel';
+import { COACH_TRENDS_MAX_WEEKS, toProgressPlan } from '../utils/coachTrends';
 import { AthleteProfilePanel } from '../components/coach/athlete-view/AthleteProfilePanel';
 import { AthleteIntakePanel } from '../components/coach/athlete-view/AthleteIntakePanel';
 import { AthleteConversationsTab, conversationKey, type ConversationRow } from '../components/coach/athlete-view/AthleteConversationsTab';
@@ -598,7 +599,7 @@ function AthleteViewScreen() {
         if (cancelled) return;
         setTrainingProfile(isEndpointUnavailable(err) ? { status: 'unavailable' } : { status: 'error', message: toApiError(err).message });
       });
-    getCoachAthleteTrainingLoad(athleteInsightsId, 8)
+    getCoachAthleteTrainingLoad(athleteInsightsId, COACH_TRENDS_MAX_WEEKS + 1)
       .then((data) => {
         if (!cancelled) setTrainingLoad({ status: 'ready', data });
       })
@@ -619,7 +620,7 @@ function AthleteViewScreen() {
     }
     let cancelled = false;
     setFitness({ status: 'loading' });
-    getCoachAthleteFitness(athleteInsightsId, 90)
+    getCoachAthleteFitness(athleteInsightsId, 120)
       .then((data) => {
         if (!cancelled) setFitness({ status: 'ready', data });
       })
@@ -921,6 +922,11 @@ function AthleteViewScreen() {
     </div>
   ) : null;
 
+  const trendPlans = useMemo(() => assignments.map(toProgressPlan), [assignments]);
+  const trendsMaxHr = (trainingLoad.status === 'ready' ? trainingLoad.data.maxHr : null)
+    ?? (trainingProfile.status === 'ready' ? trainingProfile.data.maxHr ?? trainingProfile.data.estimatedMaxHr : null)
+    ?? null;
+
   const performancePanel = selectedAthlete ? (
     <AthletePerformancePanel
       athleteId={selectedAthlete.athleteId}
@@ -932,6 +938,11 @@ function AthleteViewScreen() {
       trainingLoad={trainingLoad}
       fitness={fitness}
       onFitnessRetry={() => setFitnessReloadKey((value) => value + 1)}
+      runs={completedWorkouts}
+      plans={trendPlans}
+      workoutsLoading={loadingWorkouts}
+      maxHr={trendsMaxHr}
+      onOpenWorkouts={() => setTab('board')}
     />
   ) : null;
 

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pencil } from 'lucide-react';
 import type { TrainingLoadResponseDto, WeeklyRunningTargetDto } from '../../../api/contracts';
 import type { AthleteWeeklySummaryResponse } from '../../../api/planning-contracts';
@@ -10,7 +10,10 @@ import { FitnessCard, type FitnessLoad } from '../../fitness/FitnessCard';
 import { GlassCard, Ring, SegmentedControl } from '../../glass';
 import { TrainingLoadCard, type Loadable } from '../CoachAthleteInsights';
 import { WeekNavigator } from '../WeekNavigator';
-import { PlannedVsDoneCard } from './PlannedVsDoneCard';
+import { buildCoachTrends, DEFAULT_COACH_PERIOD, inWindow, type CoachPeriod, type CoachRun, type CoachWindow } from '../../../utils/coachTrends';
+import type { ProgressPlan } from '../../../utils/progressPeriods';
+import { addDaysToKey } from '../../../utils/weeklySummary';
+import { FoldedCard, MissedQualitySheet, PeriodSelector, TrendsCumulative, TrendsHero, TrendsSignals, TrendsVolume } from './AthleteTrendsCards';
 
 /** Whole kilometres, or one decimal at most ("45", "45.3"). */
 export function formatWholeOrTenth(km: number): string {
@@ -37,14 +40,23 @@ type Props = {
   trainingLoad: Loadable<TrainingLoadResponseDto>;
   fitness: FitnessLoad;
   onFitnessRetry: () => void;
+  /** The athlete's runs and planned workouts, loaded by the screen; every card is built from them. */
+  runs: ReadonlyArray<CoachRun>;
+  plans: ReadonlyArray<ProgressPlan>;
+  workoutsLoading?: boolean;
+  /** Max heart rate for the "easy runs too fast" signal (no signal without it). */
+  maxHr?: number | null;
+  /** The period shown first (4 months by default). */
+  initialPeriod?: CoachPeriod;
+  /** "To all the workouts" in the list of quality workouts not done. */
+  onOpenWorkouts?: () => void;
 };
 
 type ShownWeek = { status: 'loading' } | { status: 'ready'; data: AthleteWeeklySummaryResponse } | { status: 'unavailable' };
 
 /** "This week": range + navigation, the ring, and three tiles (target with an inline edit, workouts done, on target). */
-function WeekCard({ athleteId, todayIso, currentWeek, weeklyTarget, onSaveTarget, reloadKey }: Pick<Props, 'athleteId' | 'todayIso' | 'currentWeek' | 'weeklyTarget' | 'onSaveTarget'> & { reloadKey: number }) {
+function WeekCard({ athleteId, todayIso, currentWeek, weeklyTarget, onSaveTarget, reloadKey, weekStart, onWeekChange: setWeekStart }: Pick<Props, 'athleteId' | 'todayIso' | 'currentWeek' | 'weeklyTarget' | 'onSaveTarget'> & { reloadKey: number; weekStart: string; onWeekChange: (weekStart: string) => void }) {
   const currentWeekStart = getWeekStart(todayIso);
-  const [weekStart, setWeekStart] = useState(currentWeekStart);
   const [other, setOther] = useState<ShownWeek>({ status: 'loading' });
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -206,29 +218,75 @@ function LoadFitnessCard({ trainingLoad, fitness, onFitnessRetry }: Pick<Props, 
   );
 }
 
-/** Coach athlete view, "Performance" tab: this week, the 13-week chart, and load / fitness. Heart-rate zones live in the profile. */
+/** Keeps only the weeks / days of the shown period, so the two charts follow the selector too. */
+/** Load bars by week: for a single week, the 4 weeks before it give the one bar its context. */
+function sliceLoad(load: Loadable<TrainingLoadResponseDto>, window: CoachWindow): Loadable<TrainingLoadResponseDto> {
+  const range = window.weeks === 1 ? { ...window, start: addDaysToKey(window.start, -28) } : window;
+  return load.status === 'ready' ? { status: 'ready', data: { ...load.data, weeks: inWindow(load.data.weeks, (week) => week.weekStart, range) } } : load;
+}
+
+function sliceFitness(fitness: FitnessLoad, window: CoachWindow): FitnessLoad {
+  return fitness.status === 'ready' ? { status: 'ready', data: { ...fitness.data, days: inWindow(fitness.data.days, (day) => day.date, window) } } : fitness;
+}
+
+/**
+ * Coach athlete view, "Performance" tab: one selector (week, 1–4 months) drives every card.
+ * Week: the week card, cumulative by day against last week, signals, load. Months: hero (the quality
+ * tile opens the workouts not done), weekly volume, cumulative against the period before, signals, load.
+ * Phone: one column, load folded at the bottom. Computer: hero + signals beside volume + cumulative + load.
+ */
 export function AthletePerformancePanel(props: Props) {
-  // Phone: week, 13-week chart, load. Computer: week + load on one side, the chart beside them.
+  const [period, setPeriod] = useState<CoachPeriod>(props.initialPeriod ?? DEFAULT_COACH_PERIOD);
+  const [weekStart, setWeekStart] = useState(() => getWeekStart(props.todayIso));
+  const [missedOpen, setMissedOpen] = useState(false);
+  const [loadOpen, setLoadOpen] = useState(false);
+  const { runs, plans, todayIso, maxHr } = props;
+  const week = period === 'week';
+  const trends = useMemo(
+    () => buildCoachTrends({ period, runs, plans, today: todayIso, weekStart: week ? weekStart : undefined, maxHr: maxHr ?? undefined }),
+    [period, runs, plans, todayIso, week, weekStart, maxHr],
+  );
+  const trainingLoad = useMemo(() => sliceLoad(props.trainingLoad, trends.window), [props.trainingLoad, trends.window]);
+  const fitness = useMemo(() => sliceFitness(props.fitness, trends.window), [props.fitness, trends.window]);
+  const loading = Boolean(props.workoutsLoading) && runs.length === 0;
+
   return (
-    <div className="g-page-stack flex min-w-0 flex-col" data-testid="athlete-performance">
+    <div className="g-page-stack flex min-w-0 flex-col" data-testid="athlete-performance" data-period={period}>
+      <PeriodSelector value={period} onChange={setPeriod} />
+      {loading ? <p className="g-small g-muted m-0" role="status">{t('Loading...')}</p> : null}
       <div className="grid min-w-0 grid-cols-1 items-start gap-3 lg:grid-cols-2 lg:gap-4">
-        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
-          <WeekCard
-            athleteId={props.athleteId}
-            todayIso={props.todayIso}
-            currentWeek={props.currentWeek}
-            weeklyTarget={props.weeklyTarget}
-            onSaveTarget={props.onSaveTarget}
-            reloadKey={props.weekReloadKey}
-          />
+        <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
+          {week ? (
+            <WeekCard
+              athleteId={props.athleteId}
+              todayIso={todayIso}
+              currentWeek={props.currentWeek}
+              weeklyTarget={props.weeklyTarget}
+              onSaveTarget={props.onSaveTarget}
+              reloadKey={props.weekReloadKey}
+              weekStart={weekStart}
+              onWeekChange={setWeekStart}
+            />
+          ) : (
+            <TrendsHero period={period} trends={trends} onOpenQuality={() => setMissedOpen(true)} />
+          )}
+          <div className="hidden min-w-0 lg:block"><TrendsSignals period={period} trends={trends} /></div>
         </div>
-        <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <PlannedVsDoneCard athleteId={props.athleteId} reloadKey={props.weekReloadKey} showTarget />
-        </div>
-        <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-          <LoadFitnessCard trainingLoad={props.trainingLoad} fitness={props.fitness} onFitnessRetry={props.onFitnessRetry} />
+        <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
+          {week ? null : <TrendsVolume trends={trends} />}
+          <TrendsCumulative period={period} trends={trends} />
+          <div className="min-w-0 lg:hidden"><TrendsSignals period={period} trends={trends} /></div>
+          <div className={loadOpen ? 'min-w-0' : 'hidden min-w-0 lg:block'}>
+            <LoadFitnessCard trainingLoad={trainingLoad} fitness={fitness} onFitnessRetry={props.onFitnessRetry} />
+          </div>
+          {loadOpen ? null : (
+            <div className="min-w-0 lg:hidden">
+              <FoldedCard title={t('Training load and fitness')} sub={t('TRIMP, fitness and form')} onOpen={() => setLoadOpen(true)} />
+            </div>
+          )}
         </div>
       </div>
+      <MissedQualitySheet period={period} trends={trends} open={missedOpen} onOpenChange={setMissedOpen} onOpenWorkouts={props.onOpenWorkouts} />
     </div>
   );
 }
