@@ -10,10 +10,10 @@ import { FitnessCard, type FitnessLoad } from '../../fitness/FitnessCard';
 import { GlassCard, Ring, SegmentedControl } from '../../glass';
 import { TrainingLoadCard, type Loadable } from '../CoachAthleteInsights';
 import { WeekNavigator } from '../WeekNavigator';
-import { buildCoachTrends, DEFAULT_COACH_PERIOD, inWindow, type CoachPeriod, type CoachRun, type CoachWindow } from '../../../utils/coachTrends';
+import { buildCoachTrends, DEFAULT_COACH_PERIOD, firstRunDay, inWindow, longestCoveredPeriod, periodCovered, type CoachPeriod, type CoachRun, type CoachWindow } from '../../../utils/coachTrends';
 import type { ProgressPlan } from '../../../utils/progressPeriods';
 import { addDaysToKey } from '../../../utils/weeklySummary';
-import { FoldedCard, MissedQualitySheet, PeriodSelector, TrendsCumulative, TrendsHero, TrendsSignals, TrendsVolume } from './AthleteTrendsCards';
+import { FoldedCard, MissedQualitySheet, NotEnoughData, PeriodSelector, TrendsCumulative, TrendsHero, TrendsSignals, TrendsVolume } from './AthleteTrendsCards';
 
 /** Whole kilometres, or one decimal at most ("45", "45.3"). */
 export function formatWholeOrTenth(km: number): string {
@@ -249,11 +249,15 @@ export function AthletePerformancePanel(props: Props) {
   const trainingLoad = useMemo(() => sliceLoad(props.trainingLoad, trends.window), [props.trainingLoad, trends.window]);
   const fitness = useMemo(() => sliceFitness(props.fitness, trends.window), [props.fitness, trends.window]);
   const loading = Boolean(props.workoutsLoading) && runs.length === 0;
+  const firstDay = useMemo(() => firstRunDay(runs), [runs]);
+  const covered = loading || periodCovered(period, firstDay, todayIso);
 
   return (
     <div className="g-page-stack flex min-w-0 flex-col" data-testid="athlete-performance" data-period={period}>
       <PeriodSelector value={period} onChange={setPeriod} />
       {loading ? <p className="g-small g-muted m-0" role="status">{t('Loading...')}</p> : null}
+      {covered ? null : <NotEnoughData period={period} firstDay={firstDay} longest={longestCoveredPeriod(firstDay, todayIso)} onPick={setPeriod} />}
+      {covered ? (
       <div className="grid min-w-0 grid-cols-1 items-start gap-3 lg:grid-cols-2 lg:gap-4">
         <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
           {week ? (
@@ -286,6 +290,7 @@ export function AthletePerformancePanel(props: Props) {
           )}
         </div>
       </div>
+      ) : null}
       <MissedQualitySheet period={period} trends={trends} open={missedOpen} onOpenChange={setMissedOpen} onOpenWorkouts={props.onOpenWorkouts} />
     </div>
   );

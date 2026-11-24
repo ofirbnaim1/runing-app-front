@@ -250,8 +250,10 @@ async function renderPerformance(server: Awaited<Parameters<Parameters<typeof wi
 
 test('the performance tab: one period selector, months show hero + volume + cumulative + signals + load, no 13-week card', async () => {
   await withServer(async (server) => {
-    const html = await renderPerformance(server, { initialPeriod: '4' });
+    const oldRun = { activityId: 'r0', activityDate: '2026-05-01T07:00:00', date: '2026-05-01', totalDistanceKm: 5, totalTimeSeconds: 1800, workoutName: 'Easy run' };
+    const html = await renderPerformance(server, { initialPeriod: '4', runs: [oldRun, ...PERFORMANCE_PROPS.runs] });
     assert.match(html, /data-period="4"/);
+    assert.equal(html.includes('data-testid="trends-not-enough"'), false, 'history covers the 4 months');
     assert.match(html, /role="radiogroup"[^>]*aria-label="Period"/);
     for (const id of ['trends-hero', 'trends-volume', 'trends-cumulative', 'trends-signals', 'trends-quality-tile', 'athlete-load-fitness', 'trends-load-folded']) {
       assert.ok(html.includes(`data-testid="${id}"`), id);
@@ -262,6 +264,19 @@ test('the performance tab: one period selector, months show hero + volume + cumu
     assert.equal(html.includes('data-testid="planned-vs-done"'), false, 'the old 13-week card is gone');
     assert.equal(html.includes('data-testid="athlete-week-card"'), false, 'the week card only on the week tab');
     assert.doesNotMatch(html, /Heart-rate zones/);
+  });
+});
+
+test('the performance tab, a range longer than the saved runs: not enough data instead of numbers that repeat a shorter range', async () => {
+  await withServer(async (server) => {
+    const html = await renderPerformance(server, { initialPeriod: '4' });
+    assert.ok(html.includes('data-testid="trends-not-enough"'));
+    assert.match(html, /Not enough data for Last 4 months/);
+    assert.match(html, /from 20\.10/);
+    assert.match(html, /data-testid="trends-not-enough-pick"[^>]*>Show This week</, 'runs from 20.10 fill only the week');
+    for (const id of ['trends-hero', 'trends-volume', 'trends-cumulative', 'trends-signals']) {
+      assert.equal(html.includes(`data-testid="${id}"`), false, id);
+    }
   });
 });
 
