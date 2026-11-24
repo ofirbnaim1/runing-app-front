@@ -1603,6 +1603,23 @@ body::after {
     overscroll-behavior-y: contain;
     -webkit-overflow-scrolling: touch;
   }
+  /* A sticky bar measures its `bottom` from inside the scroller's padding. With the shell as the scroller, the room
+     kept for the tab bar was counted twice and every bar that sticks above the tab bar floated mid-screen (שיבוץ
+     אימון's "חזרה", 2026-11-23). The room moves to a spacer at the end of the content instead. */
+  html[data-page-scroll='shell'] .g-shell.app-shell-with-bottom-nav {
+    padding-bottom: 0;
+  }
+  html[data-page-scroll='shell'] .g-shell.app-shell-with-bottom-nav::after {
+    content: '';
+    display: block;
+    height: calc(var(--g-dock-bottom) + var(--g-dock-item) + 2 * var(--g-dock-pad) + 16px);
+  }
+  /* The questionnaire ends exactly where its footer rests (the top of the tab bar), so the footer never shifts
+     at the end of the scroll: its own room for the tab bar is the spacer above, less the spacer's 16px. */
+  html[data-page-scroll='shell'] .g-intake-page {
+    padding-bottom: 0;
+    margin-bottom: -16px;
+  }
 }
 
 /* Full-page screen roots that still paint an opaque page colour let the glass scene show through. */
