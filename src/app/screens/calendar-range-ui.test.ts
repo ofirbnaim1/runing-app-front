@@ -31,7 +31,8 @@ test('one screen: quiet header icons, the month pinned whole, the days scrolling
   // The title row holds only ghost icons: today's date, history search and away.
   assert.match(calendar, /<PageHeader\s+title=\{t\('Workouts'\)\}\s+actions=/);
   assert.match(calendar, /className="g-today-ico g-num"/);
-  assert.equal(calendar.split('className="g-ghost-btn"').length - 1, 3);
+  // Three on the phone; the computer's title row (2026-11-23 redesign) keeps "away" as the fourth.
+  assert.equal(calendar.split('className="g-ghost-btn"').length - 1, 4);
   assert.doesNotMatch(calendar, /g-icon-btn|g-away-btn|<SegmentedControl|<DateNavigator|onModeChange/);
   // History is a search action, not a view tab.
   assert.match(calendar, /updateUrl\(\{ view: isList \? 'week' : 'list', date: todayKey \}\)/);
@@ -116,7 +117,7 @@ test('a day with several workouts has a Hebrew right-aligned heading and one tag
 test('tapping a calendar day scrolls the days to it, even inside the loaded months', () => {
   const screen = read('src/app/screens/TrainingCalendar.tsx');
   assert.match(screen, /setJumpTick\(\(value\) => value \+ 1\)/);
-  assert.match(screen, /\}, \[rows, isList, jumpTick\]\);/);
+  assert.match(screen, /\}, \[rows, isList, isDesktop, jumpTick\]\);/);
   // A re-render mid-glide aims the glide again rather than nudging it short.
   assert.match(screen, /Date\.now\(\) < lockUntilRef\.current\) scrollPageTo\(pageScrollTop\(\) \+ delta, 'smooth'\)/);
 });

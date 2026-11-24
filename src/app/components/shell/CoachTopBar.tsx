@@ -1,7 +1,7 @@
 import { useEffect, useRef, type Ref } from 'react';
 import { Link } from 'react-router';
 import { GlassAvatar } from '../glass/GlassAvatar';
-import { usePageTitle } from './pageTitle';
+import { usePageSubtitle, usePageTitle } from './pageTitle';
 import { t } from '../../i18n/i18n.ts';
 import { breakAtJoints, FitOneLine } from '../brand/FitOneLine';
 
@@ -22,6 +22,7 @@ export type CoachTopBarProps = {
  */
 export function CoachTopBar({ name, email = '', profileImageUrl = '', fallbackTitle, actionsRef }: CoachTopBarProps) {
   const title = usePageTitle();
+  const subtitle = usePageSubtitle();
 
   const barRef = useRef<HTMLElement | null>(null);
 
@@ -48,15 +49,18 @@ export function CoachTopBar({ name, email = '', profileImageUrl = '', fallbackTi
   }, []);
 
   return (
-    <header ref={barRef} className="g-topbar flex" data-glass="topbar" data-variant="coach">
-      <div className="min-w-0 flex-1">
+    <header ref={barRef} className="g-topbar flex" data-glass="topbar" data-variant="coach" data-untitled={title ? undefined : 'true'}>
+      <div className="g-topbar-head min-w-0 flex-1">
         {/* 2026-11-18: a long workout code on the run page shrank to ~6px; it stops at 12px and wraps at its joints (the bar grows). */}
         <FitOneLine className="g-topbar-title" minPx={12} dir="auto" data-testid="coach-topbar-title">{breakAtJoints(title || fallbackTitle)}</FitOneLine>
+        {/* Computer only: the screen's subtitle sits beside its title. */}
+        {subtitle ? <span className="g-topbar-sub" data-testid="coach-topbar-sub">{subtitle}</span> : null}
       </div>
 
       <div ref={actionsRef} className="g-topbar-actions hidden lg:flex" />
 
-      <Link to="/me" className="flex-none rounded-full" aria-label={t('Open profile')}>
+      {/* Desktop: the account sits at the bottom of the sidebar, so the bar keeps only the title and the actions. */}
+      <Link to="/me" className="g-topbar-avatar flex-none rounded-full" aria-label={t('Open profile')}>
         <GlassAvatar name={name} email={email} imageUrl={profileImageUrl} />
       </Link>
     </header>

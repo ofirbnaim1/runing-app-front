@@ -96,6 +96,8 @@ test.describe.serial('assign workout end to end', () => {
       // Step 1 is the Library: the easy type, then the 40m row, which opens the assign flow on its edit step.
       await page.getByTestId('lr-type-easy').click();
       await page.getByTestId('lr-row').filter({ hasText: '40m' }).first().click();
+      // Computer (2026-11-23): the row opens a quick look; "שיבוץ אימון" there opens the flow.
+      if ((page.viewportSize()?.width ?? 0) >= 1024) await page.getByTestId('library-quick-look-assign').click();
       await page.waitForURL(/\/planning\/assign\?/);
       await page.getByRole('button', { name: 'המשך לספורטאים' }).click();
 
@@ -133,7 +135,8 @@ test.describe.serial('assign workout end to end', () => {
       const day = iso(nextWeekDay(dayOffsetFor(info.project.name)));
       await page.goto('/workouts');
       await audit.settle();
-      const entry = page.locator(`[data-testid="agenda-day"][data-agenda-day="${day}"]`).first();
+      // Phone: the day's card in the scrolling days. Computer (2026-11-23 redesign): the day's cell in the month.
+      const entry = page.locator(`[data-testid="agenda-day"][data-agenda-day="${day}"], [data-testid="workouts-desk"] [data-testid="month-cell"][data-day="${day}"]`).first();
       await expect(entry).toBeVisible({ timeout: 15_000 }).catch(() => audit.add('fail', 'assign', `no calendar day ${day} on /workouts`));
       const text = await entry.innerText().catch(() => '');
       if (!text.includes(name)) audit.add('fail', 'assign', `"${name}" missing on ${day} in Maya's calendar: ${text.replace(/\s+/g, ' ').slice(0, 120)}`);

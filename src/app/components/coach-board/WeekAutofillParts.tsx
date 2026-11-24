@@ -1,5 +1,6 @@
 import { useMemo, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import * as Popover from '@radix-ui/react-popover';
+import * as HoverCard from '@radix-ui/react-hover-card';
 import { AlertTriangle, Check, Flag, Minus, Plus, Scale, X } from 'lucide-react';
 import type { WeekAutofillAthleteContext } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
@@ -123,10 +124,12 @@ export type AthleteWeekSummaryProps = {
   active: boolean;
   busy: boolean;
   onApprove: () => void;
+  /** Computer board: one short line (km of the week, the race), the full rows on hover or focus. */
+  compact?: boolean;
 };
 
 /** Under the athlete's name, one field per row: km run of the week's plan, scheduled, suggested, quality runs done, race; then a small approve. */
-export function AthleteWeekSummary({ context, result, active, busy, onApprove }: AthleteWeekSummaryProps) {
+export function AthleteWeekSummary({ context, result, active, busy, onApprove, compact = false }: AthleteWeekSummaryProps) {
   if (!context || !result) return null;
   const hasSuggestions = active && hasApprovable(result);
   const raceKm = Math.round((result.raceKm ?? 0) * 10) / 10;
@@ -145,8 +148,38 @@ export function AthleteWeekSummary({ context, result, active, busy, onApprove }:
       <dd className={`m-0 text-end${tone === 'over' ? ' text-partial' : ''}`} title={title}><bdi dir="ltr" style={ltrIsolate}>{value}</bdi></dd>
     </div>
   );
+  const kmValue = result.targetIsProposal ? String(doneKm) : `${doneKm}/${Math.round(plannedKm)}`;
   return (
-    <div className="mt-0.5 flex min-w-0 flex-col items-start gap-1.5" data-testid="athlete-week-summary">
+    <div className={compact ? 'mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1' : 'mt-0.5 flex min-w-0 flex-col items-start gap-1.5'} data-testid="athlete-week-summary">
+        {compact ? (
+          <HoverCard.Root openDelay={200} closeDelay={80}>
+            <HoverCard.Trigger asChild>
+              <button
+                type="button"
+                className={`g-num inline-flex min-w-0 flex-wrap items-center gap-x-1.5 rounded-g-sm t-caption focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${over > 0 ? 'text-partial' : 'text-g-text-2'}`}
+                data-testid="athlete-week-compact"
+              >
+                <span className="whitespace-nowrap"><bdi dir="ltr" style={ltrIsolate}>{kmValue}</bdi> {t('km')}</span>
+                {raceKm > 0 ? (
+                  <span className="whitespace-nowrap text-partial">· <Flag className="inline h-3 w-3 align-[-2px]" aria-hidden="true" /> {t('Race')}</span>
+                ) : null}
+              </button>
+            </HoverCard.Trigger>
+            <HoverCard.Portal>
+              <HoverCard.Content side="bottom" align="start" sideOffset={6} collisionPadding={12} dir="rtl" className="g-solid z-[65] rounded-g-md border border-g-hair p-3 shadow-lg">
+                <dl className="g-num t-small m-0 grid grid-cols-[auto_auto] gap-x-5 gap-y-1 text-g-text-2" data-testid="athlete-week-line">
+                  {row('athlete-week-km', t('Km'), kmValue)}
+                  {result.targetKm != null ? row('athlete-week-scheduled', t('Scheduled'), scheduled) : null}
+                  {suggested > 0 && !result.targetIsProposal ? row('athlete-week-suggested', t('Suggested'), suggested) : null}
+                  {over > 0 ? row('athlete-week-over', t('Over the target'), over, 'over') : null}
+                  {result.targetIsProposal && result.targetKm != null ? row('athlete-week-proposed', t('Suggested'), Math.round(result.targetKm)) : null}
+                  {row('athlete-week-quality', t('Quality'), `${result.qualityDoneCount}/${result.qualityCount}`)}
+                  {raceKm > 0 ? row('athlete-week-race', <><Flag className="inline h-3 w-3 align-[-2px]" aria-hidden="true" /> {t('Race')}</>, raceKm, 'over') : null}
+                </dl>
+              </HoverCard.Content>
+            </HoverCard.Portal>
+          </HoverCard.Root>
+        ) : (
         <dl className="g-num t-caption m-0 grid grid-cols-[auto_auto] gap-x-3 gap-y-px text-g-text-2" data-testid="athlete-week-line">
           {row('athlete-week-km', t('Km'), result.targetIsProposal ? doneKm : `${doneKm}/${Math.round(plannedKm)}`)}
           {result.targetKm != null
@@ -164,6 +197,7 @@ export function AthleteWeekSummary({ context, result, active, busy, onApprove }:
             ? row('athlete-week-race', <><Flag className="inline h-3 w-3 align-[-2px]" aria-hidden="true" /> {t('Race')}</>, raceKm, 'over')
             : null}
         </dl>
+        )}
         {hasSuggestions || extension ? (
           <button
             type="button"

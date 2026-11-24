@@ -89,11 +89,10 @@ import { formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { cn } from '../ui/utils';
 import { BoardProposalCard, BoardWorkoutCard } from './BoardWorkoutCard';
 import { BoardChipPreview } from './BoardChipPreview';
-import { dayFill } from './mobile-board';
 import { GarminChipMark, LastWeekShadows, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
 import { MobileWeekBoard } from './MobileWeekBoard';
 import { useLibraryPrefs } from './useLibraryPrefs';
-import { useIsDesktopShell } from '../shell/ShellSlots';
+import { ShellTopbarActions, useIsDesktopShell } from '../shell/ShellSlots';
 import {
   assignmentContentPayload,
   describeRemoved,
@@ -948,6 +947,21 @@ export function CoachBoard({
       ) : null}
     </div>
   );
+  // Computer: the week between its two arrows, in the page's title row.
+  const deskWeekNav = (
+    <div className="flex min-w-0 items-center gap-1.5">
+      <button type="button" className="g-icon-btn shrink-0" aria-label={t('Previous week')} onClick={() => onWeekChange(shiftWeeks(weekStart, -1))}>
+        <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
+      </button>
+      <span className="g-h3 g-num min-w-0 whitespace-nowrap px-1" aria-live="polite">{rangeLabel}</span>
+      <button type="button" className="g-icon-btn shrink-0" aria-label={t('Next week')} onClick={() => onWeekChange(shiftWeeks(weekStart, 1))}>
+        <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
+      </button>
+      {weekStart !== thisWeek ? (
+        <button type="button" className="g-btn g-btn-sm shrink-0" onClick={() => onWeekChange(thisWeek)}>{t('This week')}</button>
+      ) : null}
+    </div>
+  );
   const toggleSuggestions = () => {
     if (autofill.hidden) autofill.setShow(true);
     else autofill.setShow(!autofill.show);
@@ -1131,13 +1145,14 @@ export function CoachBoard({
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label={t('Board')} data-testid="coach-board">
       {isDesktop ? (
-        /* One row: week, group, search, the ⋯ menu, the Library and the Garmin send (C5). */
-        <div className="sticky top-2 z-30 flex min-w-0 flex-wrap items-center gap-2 rounded-g-md bg-g-bg/90 py-1 backdrop-blur" data-testid="coach-board-header">
-          {weekNav}
+        /* The page's title row (2026-11-23 redesign): the week beside the title, then the group, the actions, the
+           Library and the Garmin send. The athletes search sits in the table's corner. */
+        <ShellTopbarActions>
+        <div className="g-board-bar flex min-w-0 flex-1 flex-wrap items-center gap-2" data-testid="coach-board-header">
+          {deskWeekNav}
           {loading ? <span className="g-small g-muted">{t('Loading…')}</span> : null}
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             {groupSelect}
-            {searchField('h-11 max-w-64 flex-1')}
             {athleteChip}
           </div>
           <button type="button" className="g-btn g-btn-sm shrink-0" onClick={() => setTargetsOpen(true)} data-testid="weekly-targets-button">{t('Weekly targets')}</button>
@@ -1161,6 +1176,7 @@ export function CoachBoard({
           </button>
           <GarminBulkSend assignments={assignments} today={today} onAssignmentsChange={onAssignmentsChange} onReload={onReload} />
         </div>
+        </ShellTopbarActions>
       ) : (
         <MobileWeekBoard
           weekStart={weekStart}
@@ -1234,7 +1250,8 @@ export function CoachBoard({
               <thead>
                 <tr>
                   <th scope="col" className="sticky start-0 z-20 bg-g-bg px-3 py-2 text-start" style={nameColumnStyle}>
-                    <span className="g-label">{t('Athlete')}</span>
+                    <span className="sr-only">{t('Athlete')}</span>
+                    {searchField('g-board-search w-full')}
                     <NameColumnResizer width={nameColumn.width} onChange={nameColumn.setWidth} />
                   </th>
                   {board.days.map((date) => {
@@ -1243,12 +1260,13 @@ export function CoachBoard({
                     // How full the day is, as on the phone's day strip: athletes shown with a workout that day.
                     const scheduled = visibleRows.filter((row) => (row.cells.find((cell) => cell.date === date)?.chips.length ?? 0) > 0).length;
                     return (
-                      <th key={date} scope="col" className={`px-1.5 py-2 text-start align-top ${picked ? 'bg-g-accent/15' : ''}`}>
+                      <th key={date} scope="col" className={`px-1.5 py-2 text-start align-middle ${picked ? 'bg-g-accent/15' : ''}`}>
+                        <span className="flex min-w-0 flex-wrap items-center gap-x-1">
                         {!onToggleRangeDay || selecting ? (
                           /* Targets first: a day header picks the whole day (Ctrl/⌘ adds it) and shows it in the lens. */
                           <button
                             type="button"
-                            className={`g-label inline-flex min-h-11 w-full items-center rounded-g-sm px-1 text-start hover:bg-g-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${date === today ? 'text-g-accent' : ''}`}
+                            className={`g-label inline-flex min-h-9 flex-[1_0_auto] items-center whitespace-nowrap rounded-g-sm px-1 text-start hover:bg-g-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${date === today ? 'text-g-accent' : ''}`}
                             aria-label={t('{day}, select the whole day', { day: `${info?.weekday ?? ''} ${info?.day ?? ''}`.trim() })}
                             data-testid="board-day-select"
                             onClick={(event) => toggleColumn(date, event.ctrlKey || event.metaKey)}
@@ -1258,7 +1276,7 @@ export function CoachBoard({
                         ) : onToggleRangeDay ? (
                           <button
                             type="button"
-                            className={`g-label inline-flex min-h-11 w-full items-center rounded-g-sm px-1 text-start hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${date === today ? 'text-g-accent' : ''}`}
+                            className={`g-label inline-flex min-h-9 flex-[1_0_auto] items-center whitespace-nowrap rounded-g-sm px-1 text-start hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${date === today ? 'text-g-accent' : ''}`}
                             aria-pressed={picked}
                             aria-label={t('{day}, select for range', { day: `${info?.weekday ?? ''} ${info?.day ?? ''}`.trim() })}
                             onClick={() => onToggleRangeDay(date)}
@@ -1267,12 +1285,12 @@ export function CoachBoard({
                           </button>
                         ) : null}
                         <span
-                          className="flex min-w-0 items-center gap-1.5 px-1 t-caption g-muted"
+                          className="shrink-0 px-1 t-caption g-muted"
                           title={t('{count} of {total} scheduled', { count: scheduled, total: visibleRows.length })}
                           data-testid="board-day-count"
                         >
-                          <bdi dir="ltr" className="g-num shrink-0"><b className="text-g-text-2">{scheduled}</b>/{visibleRows.length}</bdi>
-                          <span className="g-mboard-fill !mt-0" aria-hidden="true"><span style={{ inlineSize: `${Math.round(dayFill(scheduled, visibleRows.length) * 100)}%` }} /></span>
+                          <bdi dir="ltr" className="g-num"><b className={scheduled > 0 ? 'text-g-accent' : 'text-g-text-2'}>{scheduled}</b>/{visibleRows.length}</bdi>
+                        </span>
                         </span>
                       </th>
                     );
@@ -1297,6 +1315,7 @@ export function CoachBoard({
                         />
                       </span>
                       <AthleteWeekSummary
+                        compact
                         context={autofill.contextByAthlete.get(row.athleteId)}
                         result={autofill.results.get(row.athleteId)}
                         active={autofill.active}

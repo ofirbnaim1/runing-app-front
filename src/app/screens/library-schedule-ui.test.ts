@@ -40,7 +40,13 @@ test('a new Library workout saves in one step, with the summary as its preview',
 test('every Library card opens the one assign flow at עריכה with that workout', () => {
   const library = read('src/app/screens/PlanningTemplates.tsx');
 
-  assert.match(library, /onPick=\{\(source\) => navigate\(assignPathFromLibrary\(location\.search/);
+  // One way into the flow for every kind of row (saved, built-in, blank).
+  assert.match(library, /const assignFromLibrary = \(source: RailSource\) => navigate\(assignPathFromLibrary\(location\.search/);
+  // Computer (owner 2026-11-23): a click opens a quick look first; "Schedule workout" there opens the flow.
+  // The phone and a blank "new workout" go straight to the flow.
+  assert.match(library, /if \(!phone && !source\.blank && source\.steps\.length > 0\) \{ setQuickLook\(source\); return; \}\s*assignFromLibrary\(source\);/);
+  assert.match(library, /<BottomSheet\s+side\s+open=\{Boolean\(quickLook\)\}/);
+  assert.match(library, /data-testid="library-quick-look-assign"\s+onClick=\{\(\) => assignFromLibrary\(quickLook\)\}/);
   assert.equal(/>\s*Assign\s*</.test(library), false);
   assert.equal(library.includes('ScheduleWorkoutDialog'), false);
   // The link keeps the athlete and day the Library was opened for.

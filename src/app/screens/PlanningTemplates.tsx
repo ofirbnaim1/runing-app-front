@@ -52,7 +52,7 @@ import { countLibraryCleanup, LibraryCleanupSheet } from '../components/planning
 import { LibraryOrganizeSheet } from '../components/planning/LibraryOrganizeSheet';
 import { planLibraryOrganize, type OrganizeRow } from '../components/planning/library-organize';
 import { assignPathFromLibrary, findPreselectedAthlete, readAssignAthleteId, readAssignDate, readLibraryAction, wantsNewLibraryWorkout } from '../components/planning/assign-athlete-link';
-import { LibraryRailBrowser } from '../components/planning/LibraryRailBrowser';
+import { LibraryRailBrowser, type RailSource } from '../components/planning/LibraryRailBrowser';
 import { useIsDesktopShell } from '../components/shell/ShellSlots';
 import { formatDayLabel } from '../components/planning/schedule-weeks';
 import { readLibraryDraft, writeLibraryDraft } from '../components/planning/library-draft';
@@ -81,6 +81,7 @@ import { t, tn } from '../i18n/i18n.ts';
 import { AppSelect } from '../components/glass';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import { BottomSheet } from '../components/ui/bottom-sheet';
+import { ProposalWorkoutPeek } from '../components/coach-board/ProposalWorkoutPeek';
 
 // The Library is where coaches build workouts and schedule them: Library → Schedule → done,
 // without changing screens. Saving stays here and offers "Schedule now"; nothing makes a
@@ -121,6 +122,11 @@ export function PlanningTemplates() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [formOpen, setFormOpen] = useState(false);
+  // Computer: the workout under a quick look (structure and parts) before it is assigned or edited.
+  const [quickLook, setQuickLook] = useState<RailSource | null>(null);
+  const assignFromLibrary = (source: RailSource) => navigate(assignPathFromLibrary(location.search, source.template
+    ? { templateId: source.template.templateId }
+    : source.base ? { cellKey: source.base.cell.key } : { newType: source.type }));
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [editing, setEditing] = useState<WorkoutTemplate | null>(null);
@@ -596,8 +602,15 @@ export function PlanningTemplates() {
       </DropdownMenuContent>
     </DropdownMenu>
   );
-  const headerActions = <>{guideButton}{tidyButtons}{refreshButton}{libraryMenu}</>;
   const railTools = tab === 'workouts';
+  // Computer (2026-11-23 redesign): "New workout" closes the title row's actions.
+  const topNewButton = !phone && railTools ? (
+    <button type="button" className="g-btn g-btn-accent" onClick={() => railNewRef.current?.()} data-testid="library-new-workout">
+      <Plus aria-hidden="true" />
+      {t('New workout')}
+    </button>
+  ) : null;
+  const headerActions = <>{guideButton}{tidyButtons}{refreshButton}{libraryMenu}{topNewButton}</>;
   const phoneToolbar = (
     <>
       <div className="g-lib-tools" data-testid="library-phone-toolbar">
@@ -702,9 +715,12 @@ export function PlanningTemplates() {
               kmPaces={familyPaces}
               query={phone ? railQuery : undefined}
               newRef={railNewRef}
-              onPick={(source) => navigate(assignPathFromLibrary(location.search, source.template
-                ? { templateId: source.template.templateId }
-                : source.base ? { cellKey: source.base.cell.key } : { newType: source.type }))}
+              hideNew={!phone}
+              onPick={(source) => {
+                // A blank "new workout" has nothing to look at; it opens the flow as before.
+                if (!phone && !source.blank && source.steps.length > 0) { setQuickLook(source); return; }
+                assignFromLibrary(source);
+              }}
               onEdit={openEdit}
               rowActions={{
                 onDuplicate: (template) => void handleDuplicate(template.templateId),
@@ -723,6 +739,39 @@ export function PlanningTemplates() {
           />
         </>
       )}
+
+      <BottomSheet
+        side
+        open={Boolean(quickLook)}
+        onOpenChange={(open) => { if (!open) setQuickLook(null); }}
+        title={quickLook?.title ?? ''}
+        description={quickLook?.template?.description?.trim() || undefined}
+        data-testid="library-quick-look"
+        footer={quickLook ? (
+          <div className="flex min-w-0 flex-wrap gap-2">
+            <button
+              type="button"
+              className="g-btn g-btn-accent"
+              data-testid="library-quick-look-assign"
+              onClick={() => assignFromLibrary(quickLook)}
+            >
+              {t('Schedule workout')}
+            </button>
+            {quickLook.template ? (
+              <button
+                type="button"
+                className="g-btn"
+                data-testid="library-quick-look-edit"
+                onClick={() => { const template = quickLook.template; setQuickLook(null); if (template) openEdit(template); }}
+              >
+                {t('Edit')}
+              </button>
+            ) : null}
+          </div>
+        ) : undefined}
+      >
+        {quickLook ? <ProposalWorkoutPeek steps={quickLook.steps} pace={familyReference} athleteId="library" name={quickLook.title} /> : null}
+      </BottomSheet>
 
       <LibraryGuide open={guideOpen} onOpenChange={setGuideOpen} />
       <LibraryCleanupSheet

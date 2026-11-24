@@ -14,6 +14,7 @@ import { VolumeCard } from '../components/progress/VolumeCard';
 import { useAthleteGender } from '../components/progress/useAthleteGender';
 import { t } from '../i18n/i18n.ts';
 import { useSession } from '../session-provider';
+import { useIsDesktopShell } from '../components/shell/ShellSlots';
 import {
   DEFAULT_PROGRESS_PERIOD,
   buildCumulative,
@@ -53,6 +54,7 @@ export function Progress() {
   const [params, setParams] = useSearchParams();
   const period = parseProgressPeriod(params.get('period'));
   const { athleteEmail, authContext } = useSession();
+  const isDesktop = useIsDesktopShell();
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
   const gender = useAthleteGender(isAthlete);
   const [today] = useState(() => new Date());
@@ -119,13 +121,13 @@ export function Progress() {
     content = <GlassEmptyState title={t('The chart fills in after your first run')} />;
   } else {
     content = (
-      <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-5">
-        <div className="flex min-w-0 flex-col gap-4 lg:gap-5">
+      <div className="g-prog-grid grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-5">
+        <div className="g-prog-col flex min-w-0 flex-col gap-4 lg:gap-5">
           <PeriodHeroCard window={window} hero={hero} />
           <CumulativeCard window={window} series={cumulative} />
           <VolumeCard model={volume} gender={gender} />
         </div>
-        <div className="flex min-w-0 flex-col gap-4 lg:gap-5">
+        <div className="g-prog-col flex min-w-0 flex-col gap-4 lg:gap-5">
           <PaceTrendCard runs={runningRuns} period={period} gender={gender} today={today} />
           <IntensityCard runs={runningRuns} window={window} gender={gender} />
           {isAthlete ? <FormCard /> : null}
@@ -137,14 +139,28 @@ export function Progress() {
 
   return (
     <div className="g-page-stack flex min-w-0 flex-col px-4 pt-safe pb-8 lg:p-0" data-screen="progress">
-      <PageHeader title={t('Progress')} />
-      <SegmentedControl
-        options={PERIOD_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))}
-        value={period}
-        onChange={choosePeriod}
-        ariaLabel={t('Period')}
-        className="g-seg-fill w-full lg:max-w-[560px] [&_.g-seg-option]:px-1.5"
+      {/* Computer (2026-11-23 redesign): the period is a row of chips in the title row. */}
+      <PageHeader
+        title={t('Progress')}
+        actions={isDesktop ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label={t('Period')} data-testid="progress-period-chips">
+            {PERIOD_OPTIONS.map((option) => (
+              <button key={option.value} type="button" className="g-chip g-chip-sm" aria-pressed={period === option.value} onClick={() => choosePeriod(option.value)}>
+                {t(option.label)}
+              </button>
+            ))}
+          </div>
+        ) : undefined}
       />
+      {isDesktop ? null : (
+        <SegmentedControl
+          options={PERIOD_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))}
+          value={period}
+          onChange={choosePeriod}
+          ariaLabel={t('Period')}
+          className="g-seg-fill w-full [&_.g-seg-option]:px-1.5"
+        />
+      )}
       {content}
     </div>
   );

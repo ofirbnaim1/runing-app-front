@@ -368,7 +368,8 @@ function RosterWeekStrip({ row, todayIso }: { row: RosterRow; todayIso: string }
 function RosterWeekCell({ row, ring, todayIso }: { row: RosterRow; ring: RingState | undefined; todayIso: string }) {
   if (!row.hasStats || !ring) return <RosterWeek row={row} />;
   return (
-    <div className="flex min-w-0 flex-col gap-1.5" data-testid="roster-week-cell">
+    // 2026-11-23 desktop redesign: the km and the days side by side, so a row is one line high.
+    <div className="flex min-w-0 items-center gap-4" data-testid="roster-week-cell">
       <span className="g-num whitespace-nowrap text-g-text" dir="auto">
         <b className="font-semibold">{ring.valueText}</b> <span className="g-sub">{ring.target !== null ? ring.targetText : `${ring.unit === 'minutes' ? t('min') : t('km')} · ${t('no goal')}`}</span>
       </span>
@@ -1521,7 +1522,7 @@ export function PlanningAthletes() {
                   {t('Columns')}
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" sideOffset={6} className="z-[60] min-w-52">
+              <DropdownMenuContent align="end" sideOffset={6} collisionPadding={16} className="z-[60] min-w-52">
                 <DropdownMenuLabel>{t('Columns')}</DropdownMenuLabel>
                 {(Object.keys(columnLabels) as RosterColumnId[]).map((id) => (
                   <DropdownMenuCheckboxItem

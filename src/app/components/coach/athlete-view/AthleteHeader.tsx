@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Plus } from 'lucide-react';
 import { t } from '../../../i18n/i18n.ts';
-import { GlassAvatar, GlassCard, ToneBadge } from '../../glass';
+import { GlassAvatar, ToneBadge } from '../../glass';
 import { FitOneLine } from '../../brand/FitOneLine';
 
 type Props = {
@@ -56,15 +56,15 @@ export function AthleteHeader({ name, email, imageUrl, groupName, garminConnecte
         </div>
       </div>
 
-      <GlassCard padding="sm" className="hidden min-w-0 items-center gap-4 lg:flex">
-        <GlassAvatar name={name} email={email} imageUrl={imageUrl} size="lg" className="shrink-0" />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex items-center">{back}</div>
-          <h1 className="t-h1 m-0 min-w-0 break-words text-g-text">{name}</h1>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            {subtitle ? <span className="g-small g-sub">{subtitle}</span> : null}
-            {race}
-          </div>
+      {/* Computer (2026-11-23 redesign): the page's title row — the way back, the athlete, the actions; no card around it. */}
+      <div className="g-av-head hidden min-w-0 lg:flex" data-testid="athlete-header-desk">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="flex shrink-0 items-center">{back}</span>
+          <span className="g-muted shrink-0" aria-hidden="true">/</span>
+          <GlassAvatar name={name} email={email} imageUrl={imageUrl} size="sm" className="shrink-0" />
+          <h1 className="g-av-name m-0 min-w-0 break-words text-g-text">{name}</h1>
+          {subtitle ? <span className="g-small g-sub">{subtitle}</span> : null}
+          {race}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <button type="button" className="g-btn" onClick={onMessage}>{t('Message')}</button>
@@ -74,7 +74,7 @@ export function AthleteHeader({ name, email, imageUrl, groupName, garminConnecte
           </Link>
           {menu}
         </div>
-      </GlassCard>
+      </div>
     </header>
   );
 }

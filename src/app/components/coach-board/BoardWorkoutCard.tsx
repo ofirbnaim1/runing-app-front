@@ -119,6 +119,7 @@ export function BoardWorkoutCard({
         title={<FitOneLine minPx={11} dir="ltr">{breakAtJoints(code)}</FitOneLine>}
         description={`${athleteName} · ${day}`}
         size="lg"
+        side
         className="g-workout-card"
         data-testid="board-workout-card"
       >
