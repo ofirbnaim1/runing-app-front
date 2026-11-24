@@ -247,14 +247,23 @@ function SetsFields({ sets, setRest, onChange }: { sets: number; setRest: BlockR
   );
 }
 
-function RungFields({ index, rung, onChange, onRemove }: { index: number; rung: LadderRung; onChange: (rung: LadderRung) => void; onRemove?: () => void }) {
+/** A rung's own copy and remove, like a block's: the copy lands right after it; a sequence keeps at least two rungs. */
+function RungFields({ index, rung, canRemove, onChange, onDuplicate, onRemove }: {
+  index: number;
+  rung: LadderRung;
+  canRemove: boolean;
+  onChange: (rung: LadderRung) => void;
+  onDuplicate: () => void;
+  onRemove: () => void;
+}) {
   return (
-    <div className="g-bb-rung">
+    <div className="g-bb-rung" data-testid="bb-rung">
       <div className="g-bb-rung-head">
         <span>{t('Rung')} {index + 1}</span>
-        {onRemove ? (
-          <button type="button" className="g-lf-icon-btn" aria-label={t('Remove rung')} onClick={onRemove}><Trash2 size={14} /></button>
-        ) : null}
+        <span className="g-bb-editor-actions">
+          <button type="button" className="g-lf-icon-btn" aria-label={t('Duplicate')} title={t('Duplicate')} onClick={onDuplicate} data-testid="bb-duplicate-rung"><Copy size={14} /></button>
+          <button type="button" className="g-lf-icon-btn" aria-label={t('Remove rung')} title={t('Remove rung')} disabled={!canRemove} onClick={onRemove} data-testid="bb-remove-rung"><Trash2 size={14} /></button>
+        </span>
       </div>
       <LengthField kind="ladder" length={rung.length} allowOpen onChange={(length) => onChange({ ...rung, length })} />
       <TargetField target={rung.target} onChange={(target) => onChange({ ...rung, target })} />
@@ -305,8 +314,10 @@ export function BlockFields({ block, onChange, stridesRow = false }: { block: Wo
               key={index}
               index={index}
               rung={rung}
+              canRemove={block.rungs.length > 2}
               onChange={(next) => onChange({ ...block, rungs: block.rungs.map((one, at) => (at === index ? next : one)) })}
-              onRemove={block.rungs.length > 2 ? () => onChange({ ...block, rungs: block.rungs.filter((_, at) => at !== index) }) : undefined}
+              onDuplicate={() => onChange({ ...block, rungs: [...block.rungs.slice(0, index + 1), { ...rung }, ...block.rungs.slice(index + 1)] })}
+              onRemove={() => block.rungs.length > 2 && onChange({ ...block, rungs: block.rungs.filter((_, at) => at !== index) })}
             />
           ))}
           <button type="button" className="g-lf-chip g-lf-other self-start" onClick={() => onChange({ ...block, rungs: [...block.rungs, block.rungs[block.rungs.length - 1]] })}>

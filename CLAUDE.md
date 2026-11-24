@@ -1,13 +1,15 @@
-# RunCompare Frontend — Claude Code Instructions
+# Ofir's Running Club Frontend — Claude Code Instructions
+
+**The app has one name: Ofir's Running Club** (`DEFAULT_APP_NAME` in `src/app/brand.ts`). "RunCompare" is only an old internal code name that survives in identifiers (file names, storage keys). Never write it in anything a person reads: UI text, file names a user downloads, reports, sketches, page titles, messages to the owner.
 
 The rules in this file are mandatory. Consult `docs/agents.md` when a task needs the detailed project roles, sequencing, product invariants, release discipline, or prompt templates. Read `docs/HANDOFF.md` when starting maintenance, feature, release, or cross-repository work; it is a dated snapshot, so verify it against Git before relying on it.
 
 ## Repository scope
 
-- This repository is the React/Vite/PWA frontend for RunCompare.
+- This repository is the React/Vite/PWA frontend of the app Ofir's Running Club.
 - The cooperating backend is the sibling repository documented as `C:\Dev\running-app-lambda-aws`.
 - Keep frontend and backend changes separate. When an API contract must change, inspect both repositories and state which side is unverified.
-- Never call Garmin directly from the browser. The frontend talks only to the RunCompare backend.
+- Never call Garmin directly from the browser. The frontend talks only to the app's backend.
 
 ## Start every task safely
 

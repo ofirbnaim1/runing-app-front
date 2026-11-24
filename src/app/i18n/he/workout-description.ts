@@ -70,7 +70,8 @@ export const workoutDescriptionHe: Dictionary = {
   '{count} sets of {set}': '{count} סטים של {set}',
   'with {rest} between sets': 'ועם {rest} בין הסטים',
   '{items} and {last}': '{items} ו-{last}',
-  'a ladder of {list}': 'סולם של {list}',
+  // The builder calls this block "רצף": the description uses the same word.
+  'a ladder of {list}': 'רצף של {list}',
   'with {rest} between steps': 'עם {rest} בין השלבים',
   'then {rest} to recover': 'אחריהן {rest} להתאוששות',
   'and then {part}': 'ואז {part}',

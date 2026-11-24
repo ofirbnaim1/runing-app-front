@@ -101,9 +101,11 @@ function workWords(block: WorkBlock): string {
 
 function ladderWords(block: LadderBlock): string {
   const lengths = block.rungs.map((rung) => lengthWords(rung.length));
-  const list = lengths.length > 1 ? t('{items} and {last}', { items: lengths.slice(0, -1).join(', '), last: lengths[lengths.length - 1] }) : lengths[0] ?? '';
-  const targets = new Set(block.rungs.map((rung) => targetWords(rung.target)));
+  const list = (lengths.length > 1 ? t('{items} and {last}', { items: lengths.slice(0, -1).join(', '), last: lengths[lengths.length - 1] }) : lengths[0] ?? '')
+    // Hebrew "ו-" takes a hyphen before a number only: "ו-1.2 ק"מ" but "וקילומטר".
+    .replace(/ ו-(?=[א-ת])/g, ' ו');
   const rests = new Set(block.rungs.slice(0, -1).map((rung) => restWords(rung.rest)));
+  const targets = new Set(block.rungs.map((rung) => targetWords(rung.target)));
   let text = joinWords(t('a ladder of {list}', { list }), targets.size === 1 ? [...targets][0] : '');
   const rest = rests.size === 1 ? [...rests][0] : '';
   if (rest) text += `, ${t('with {rest} between steps', { rest })}`;

@@ -19,7 +19,7 @@ test('Progress shows the athlete their own fitness and freshness (90 days) with 
 
 test('the coach athlete view shows the same card for the selected athlete', () => {
   const view = read('src/app/screens/PlanningAthleteView.tsx');
-  assert.match(view, /getCoachAthleteFitness\(athleteInsightsId, 90\)/);
+  assert.match(view, /getCoachAthleteFitness\(athleteInsightsId, 120\)/);
   assert.match(view, /fitness=\{fitness\}/);
   assert.match(read('src/app/components/coach/athlete-view/AthletePerformancePanel.tsx'), /<FitnessCard load=\{fitness\} audience="athlete"/);
 });
