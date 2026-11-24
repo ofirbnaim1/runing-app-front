@@ -19,7 +19,7 @@ import { addDaysToKey, getRunDay, getWeekStartKey, toDayKeyFromApi } from './wee
 
 export const COACH_PERIODS = ['week', '1', '2', '3', '4'] as const;
 export type CoachPeriod = (typeof COACH_PERIODS)[number];
-export const DEFAULT_COACH_PERIOD: CoachPeriod = '4';
+export const DEFAULT_COACH_PERIOD: CoachPeriod = 'week';
 
 /** Weeks shown for each period: a month is the last 5 weeks, up to 4 months = 17 weeks (with this week). */
 export const COACH_PERIOD_WEEKS: Record<CoachPeriod, number> = { week: 1, '1': 5, '2': 9, '3': 13, '4': 17 };

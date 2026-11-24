@@ -250,7 +250,7 @@ async function renderPerformance(server: Awaited<Parameters<Parameters<typeof wi
 
 test('the performance tab: one period selector, months show hero + volume + cumulative + signals + load, no 13-week card', async () => {
   await withServer(async (server) => {
-    const html = await renderPerformance(server);
+    const html = await renderPerformance(server, { initialPeriod: '4' });
     assert.match(html, /data-period="4"/);
     assert.match(html, /role="radiogroup"[^>]*aria-label="Period"/);
     for (const id of ['trends-hero', 'trends-volume', 'trends-cumulative', 'trends-signals', 'trends-quality-tile', 'athlete-load-fitness', 'trends-load-folded']) {
@@ -262,6 +262,14 @@ test('the performance tab: one period selector, months show hero + volume + cumu
     assert.equal(html.includes('data-testid="planned-vs-done"'), false, 'the old 13-week card is gone');
     assert.equal(html.includes('data-testid="athlete-week-card"'), false, 'the week card only on the week tab');
     assert.doesNotMatch(html, /Heart-rate zones/);
+  });
+});
+
+test('the performance tab opens on the week by default', async () => {
+  await withServer(async (server) => {
+    const html = await renderPerformance(server);
+    assert.match(html, /data-period="week"/);
+    assert.ok(html.includes('data-testid="athlete-week-card"'), 'the week card shows first');
   });
 });
 
