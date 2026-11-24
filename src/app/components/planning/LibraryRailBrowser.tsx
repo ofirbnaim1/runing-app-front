@@ -21,6 +21,10 @@ type Props = {
   templates: ReadonlyArray<WorkoutTemplate>;
   folders: ReadonlyArray<WorkoutTemplateFolder>;
   phone: boolean;
+  /** The screen has its own "New workout" button (the Library's title row on the computer). */
+  hideNew?: boolean;
+  /** The board's side panel (computer): the types as chips over one plain list, no rail. */
+  layout?: 'panel';
   /** The club's reference paces: sizes each workout's main part for its level tag. */
   pace: AthletePaceContext;
   /** A row or "New workout" was tapped. */
@@ -105,7 +109,7 @@ export function blankRailSource(templates: ReadonlyArray<WorkoutTemplate>, folde
   return blankSource(rail.find((one) => one.type === type) ?? rail.find((one) => one.type === 'intervals'));
 }
 
-export function LibraryRailBrowser({ templates, folders, phone, pace, kmPaces, onPick, pickedKey = '', onEdit, rowActions, actions, query: outerQuery, newRef }: Props) {
+export function LibraryRailBrowser({ templates, folders, phone, layout, hideNew = false, pace, kmPaces, onPick, pickedKey = '', onEdit, rowActions, actions, query: outerQuery, newRef }: Props) {
   const rail = useMemo(() => buildRail(templates as WorkoutTemplate[], folders), [templates, folders]);
   const [type, setType] = useState<OfferedWorkoutType>('intervals');
   const railType = rail.find((one) => one.type === type) ?? rail[0];
@@ -341,19 +345,20 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, kmPaces, o
     </div>
   );
 
-  const searchBox = (
-    <div className="g-rl-search-row">
-      <label className="g-search min-w-0 flex-1">
-        <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="sr-only">{t('Search library workouts')}</span>
-        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('Search name, code or description')} className="text-base" />
-      </label>
-      <button type="button" className="g-btn g-btn-sm g-btn-accent g-rl-new" onClick={startNew} data-testid="library-new-workout">
-        <Plus aria-hidden="true" />
-        {t('New workout')}
-      </button>
-    </div>
+  const searchInput = (
+    <label className="g-search min-w-0 flex-1">
+      <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span className="sr-only">{t('Search library workouts')}</span>
+      <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('Search name, code or description')} className="text-base" />
+    </label>
   );
+  const newButton = (
+    <button type="button" className="g-btn g-btn-sm g-btn-accent g-rl-new" onClick={startNew} data-testid="library-new-workout">
+      <Plus aria-hidden="true" />
+      {t('New workout')}
+    </button>
+  );
+  const searchBox = <div className="g-rl-search-row">{searchInput}{hideNew ? null : newButton}</div>;
 
   const favoritesChip = (
     <div className="g-rl-chips" role="group" aria-label={t('Favorites · Recent')}>
@@ -399,6 +404,36 @@ export function LibraryRailBrowser({ templates, folders, phone, pace, kmPaces, o
       {chips.map((chip) => <button key={chip.id} type="button" className="g-lf-chip" aria-pressed={chip.on} onClick={chip.set}>{chip.label}</button>)}
     </div>
   ) : null;
+
+  if (layout === 'panel') {
+    return (
+      <div className="g-rl g-rl-panel" data-testid="lr-panel">
+        {actions}
+        <div className="g-rl-search-row">{searchInput}</div>
+        <div className="g-rl-chips" role="group" aria-label={t('Workout type')}>
+          {rail.map((one) => (
+            <button
+              key={one.type}
+              type="button"
+              className="g-lf-chip"
+              aria-pressed={!showFavorites && one.type === railType?.type}
+              onClick={() => pickType(one.type)}
+              data-testid={`lr-type-${one.type}`}
+            >
+              {one.label}
+            </button>
+          ))}
+        </div>
+        <div className="g-rl-panel-filters">
+          {favoritesChip}
+          {showFavorites ? null : measureChips}
+          {showFavorites ? null : levelChips}
+          {newButton}
+        </div>
+        {groupList(groups)}
+      </div>
+    );
+  }
 
   if (phone) {
     return (

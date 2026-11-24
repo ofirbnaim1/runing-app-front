@@ -160,7 +160,7 @@ export function BoardLibraryPanel({
       />
       <div className="flex min-w-0 items-center gap-1">
         {tabs.length > 1 ? (
-          <div className="g-seg min-w-0 flex-1" role="tablist" aria-label={t('Side panel')} data-testid="side-panel-tabs">
+          <div className="g-seg g-seg-tabs min-w-0 flex-1" role="tablist" aria-label={t('Side panel')} data-testid="side-panel-tabs">
             {tabs.map((key) => (
               <button
                 key={key}
@@ -192,12 +192,11 @@ export function BoardLibraryPanel({
 
       {activeTab === 'suggestions' && suggestions ? suggestions.content : activeTab === 'families' && families ? families : (
       <>
-      <p className="g-small g-muted m-0">{t('Pick a workout to open the assign flow with the picked athletes.')}</p>
-
       <LibraryRailBrowser
         templates={templates}
         folders={folders}
         phone
+        layout="panel"
         pace={pace}
         onPick={onPick}
         onEdit={onEdit}

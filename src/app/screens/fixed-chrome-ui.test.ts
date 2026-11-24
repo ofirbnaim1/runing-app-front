@@ -12,7 +12,9 @@ test('the desktop main panel is not a containing block for fixed descendants', (
   const panel = css.match(/\n\s+\.g-shell-main \{[^}]*\}/g)?.find((rule) => rule.includes('isolation')) ?? '';
   assert.match(panel, /isolation: isolate/);
   assert.doesNotMatch(panel, /backdrop-filter/);
-  assert.match(css, /\.g-shell-main::before \{[^}]*backdrop-filter/);
+  // 2026-11-23: the page sits on the scene, with no glass panel around it: the only ::before rule left turns it off
+  // (the calm computer look's robot reads that it paints nothing).
+  assert.deepEqual(css.match(/\.g-shell-main::before \{[^}]*\}/g), ['.g-shell-main::before { display: none; }']);
 });
 
 test('page overflow is clipped rather than hidden so sticky and fixed chrome keep their place', () => {

@@ -164,6 +164,9 @@ export function TodayGridBody({ data, back, allLink }: { data: CoachDayReportRes
                     <GlassAvatar name={athlete.displayName} email={athlete.email} size="sm" />
                   </span>
                   <FitOneLine lines={2} className="g-cm-att-name" dir="auto">{firstName(athlete.displayName)}</FitOneLine>
+                  {/* Computer (2026-11-23 redesign): a row per athlete — full name, the line, the status as a tag. */}
+                  <FitOneLine className="g-cm-att-full" minPx={11} dir="auto">{athlete.displayName}</FitOneLine>
+                  <span className="g-cm-att-tag" data-state={attendance} aria-hidden="true">{t(STATE_LABEL[attendance])}</span>
                   <span className="g-cm-att-sub g-num" dir="ltr">{line || ' '}</span>
                 </Link>
               </li>

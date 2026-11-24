@@ -70,7 +70,8 @@ const DRILLS: Record<string, { phone?: Step[]; desktop?: Step[] }[]> = {
     { phone: [tap('[data-testid="board-more-menu"]')], desktop: [tap('[data-testid="board-more-menu"]')] },
   ],
   'coach-library': [
-    { phone: [tap('[data-testid="lr-row"]')], desktop: [tap('[data-testid="lr-row"]')] },
+    // Computer (2026-11-23): a row opens a quick look, and "שיבוץ אימון" there opens the same assign flow.
+    { phone: [tap('[data-testid="lr-row"]')], desktop: [tap('[data-testid="lr-row"]'), tap('[data-testid="library-quick-look-assign"]')] },
   ],
 };
 

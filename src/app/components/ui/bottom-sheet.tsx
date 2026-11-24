@@ -144,7 +144,7 @@ export function BottomSheet({
             onFocusOutside={(event) => event.preventDefault()}
             onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}
             className={cn(
-              "g-sheet data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-y-0 end-0 z-[80] flex w-[440px] max-w-full min-w-0 flex-col overflow-hidden rounded-none border-y-0 border-e-0 p-6 outline-none",
+              "g-sheet data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-y-2.5 end-2.5 z-[80] flex w-[480px] max-w-[calc(100%-1.25rem)] min-w-0 flex-col overflow-hidden rounded-[18px] p-6 shadow-[0_30px_80px_-10px_rgba(0,0,0,0.8)] outline-none",
               className,
             )}
           >

@@ -6,7 +6,7 @@ import { useFitOneLine } from './FitOneLine';
 import { ClubMark } from './ClubMark';
 
 /** The club's uploaded logo, or '' while loading / when the club has none (then only the name shows). */
-function useClubLogoUrl() {
+export function useClubLogoUrl() {
   const [url, setUrl] = useState('');
   useEffect(() => {
     let alive = true;

@@ -5,7 +5,9 @@ import { toApiError } from '../api/client';
 import type { CalendarEvent } from '../api/range-events-contracts';
 import { fetchAthleteWorkouts, fetchWorkouts } from '../api/runcompare';
 import { GlassEmptyState, GlassErrorState, PageHeader } from '../components/glass';
-import { endOfMonth, getMonthLabel, toDayKey } from '../components/training-calendar/calendar-utils';
+import { addDays, endOfMonth, getMonthLabel, toDayKey } from '../components/training-calendar/calendar-utils';
+import { DeskViewChips, WorkoutsDesk, type DeskView } from '../components/training-calendar/WorkoutsDesk';
+import { useIsDesktopShell } from '../components/shell/ShellSlots';
 import {
   dayKeyToDate,
   getCalendarFetchWindow,
@@ -83,6 +85,9 @@ export function TrainingCalendar() {
   // The day in the URL (/workouts?date=2026-10-20) is where the diary opens, so Back lands on the same day.
   const urlState = readCalendarUrlState(searchParams, todayKey);
   const isList = urlState.view === 'list';
+  // Computer (2026-11-23 redesign): the month is the page and a day is picked, not scrolled to.
+  const isDesktop = useIsDesktopShell();
+  const [deskView, setDeskView] = useState<DeskView>('month');
   const [selected, setSelected] = useState(urlState.date);
   const selectedMonth = monthOf(selected);
   const [range, setRange] = useState<AgendaRange>(() => ensureAgendaRange(null, selectedMonth));
@@ -196,6 +201,7 @@ export function TrainingCalendar() {
   );
 
   const jumpTo = (dayKey: string) => {
+    if (isDesktop) { setSelected(dayKey); return; }
     const month = monthOf(dayKey);
     // Within the loaded months the list glides there; further away it starts over at that day.
     pendingJumpRef.current = { key: dayKey, smooth: month >= range.from && month <= range.to };
@@ -206,7 +212,7 @@ export function TrainingCalendar() {
   // Scroll to a pending day once its row exists; otherwise keep the top day still while rows above it change
   // (a month added on top, a month's workouts arriving).
   useLayoutEffect(() => {
-    if (isList) return;
+    if (isList || isDesktop) return;
     const pending = pendingJumpRef.current;
     if (pending) {
       const row = document.getElementById(agendaRowId(pending.key));
@@ -245,7 +251,7 @@ export function TrainingCalendar() {
     // Mid-glide a nudge would stop the glide short; aim it at the day again instead.
     if (Date.now() < lockUntilRef.current) scrollPageTo(pageScrollTop() + delta, 'smooth');
     else scrollPageBy(delta);
-  }, [rows, isList, jumpTick]);
+  }, [rows, isList, isDesktop, jumpTick]);
 
   // The screen scrolls to its own day; a reload must not restore an old scroll on top of it.
   useEffect(() => {
@@ -256,7 +262,7 @@ export function TrainingCalendar() {
 
   // The day at the top of the list is the selected day.
   useEffect(() => {
-    if (isList) return undefined;
+    if (isList || isDesktop) return undefined;
     let frame = 0;
     const sync = () => {
       frame = 0;
@@ -275,11 +281,20 @@ export function TrainingCalendar() {
       stopScroll();
       if (frame) window.cancelAnimationFrame(frame);
     };
-  }, [isList]);
+  }, [isList, isDesktop]);
 
   const handleSwipe = (step: -1 | 1) => {
     const month = addMonths(selectedMonth, step);
     jumpTo(month === monthOf(todayKey) ? todayKey : `${month}-01`);
+  };
+  const handleDeskStep = (step: -1 | 1) => {
+    if (deskView === 'week') setSelected(toDayKey(addDays(dayKeyToDate(selected), 7 * step)));
+    else handleSwipe(step);
+  };
+  const handleDeskView = (view: DeskView | 'list') => {
+    if (view === 'list') { if (!isList) updateUrl({ view: 'list', date: todayKey }); return; }
+    setDeskView(view);
+    if (isList) updateUrl({ view: 'week', date: todayKey });
   };
   const handleRetry = () => {
     setError('');
@@ -354,7 +369,34 @@ export function TrainingCalendar() {
   const header = (
     <PageHeader
       title={t('Workouts')}
-      actions={(
+      actions={isDesktop ? (
+        <div className="flex min-w-0 items-center gap-2.5" data-testid="calendar-controls">
+          {isList ? null : (
+            <button type="button" className="g-wd-search" onClick={toggleList} data-testid="history-search-button">
+              <Search aria-hidden="true" />
+              <span>{t('Search history')}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="g-btn"
+            onClick={isList ? backToCalendar : () => jumpTo(todayKey)}
+            data-testid="today-button"
+          >
+            {isList ? t('Back to the calendar') : t('Back to today')}
+          </button>
+          <button
+            type="button"
+            className="g-ghost-btn"
+            onClick={() => setAwaySheet('new')}
+            aria-label={t("I won't be available")}
+            title={t("I won't be available")}
+            data-testid="away-days-button"
+          >
+            <CalendarOff aria-hidden="true" />
+          </button>
+        </div>
+      ) : (
         <div className="flex min-w-0 items-center" data-testid="calendar-controls">
           {/* The date icon stays in the history list too: there it is the way back to the calendar, on today. */}
           <button
@@ -411,8 +453,29 @@ export function TrainingCalendar() {
       {isList ? (
         <>
           {header}
+          {isDesktop ? <div className="flex justify-end"><DeskViewChips view="list" onView={handleDeskView} /></div> : null}
           <Workouts embedded />
         </>
+      ) : isDesktop ? (
+        <div className="g-page-stack flex min-w-0 flex-col" data-testid="calendar-desk-view">
+          {header}
+          {error ? <GlassErrorState variant="inline" description={error} onRetry={handleRetry} /> : null}
+          <WorkoutsDesk
+            weeks={weeks}
+            monthWeeks={monthWeeks}
+            month={selectedMonth}
+            selected={selected}
+            todayKey={todayKey}
+            view={deskView}
+            eventsByDay={eventsByDay}
+            onView={handleDeskView}
+            onSelectDay={jumpTo}
+            onStep={handleDeskStep}
+            onOpenPlan={openPlan}
+            onOpenRun={openRun}
+            onOpenAway={setAwaySheet}
+          />
+        </div>
       ) : (
         <div className="g-ag-layout" data-testid="calendar-agenda-view">
           {/* Phone: the title and the whole month stay pinned on top. Computer: the month is pinned beside the days. */}
