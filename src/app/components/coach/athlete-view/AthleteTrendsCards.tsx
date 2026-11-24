@@ -60,6 +60,22 @@ function signed(value: number) {
   return ltr(`${value > 0 ? '+' : ''}${value}%`);
 }
 
+/** In place of the cards when the saved runs start after the range does: the numbers would repeat a shorter range. */
+export function NotEnoughData({ period, firstDay, longest, onPick }: { period: CoachPeriod; firstDay: string; longest: CoachPeriod; onPick: (period: CoachPeriod) => void }) {
+  const titleId = useId();
+  return (
+    <GlassCard as="section" aria-labelledby={titleId} className="flex min-w-0 flex-col items-start gap-2 lg:max-w-[600px]" data-testid="trends-not-enough">
+      <h2 id={titleId} className="m-0 text-[17px] font-semibold text-g-text lg:text-[18px]">{t('Not enough data for {period}', { period: periodName(period) })}</h2>
+      <p className="m-0 text-[15px] leading-relaxed text-g-text-2">
+        {t('The first saved run is from {date}, so this range would show the same as a shorter one', { date: dayMonth(firstDay) })}
+      </p>
+      <button type="button" className="g-btn g-btn-sm mt-2" onClick={() => onPick(longest)} data-testid="trends-not-enough-pick">
+        {t('Show {period}', { period: periodName(longest) })}
+      </button>
+    </GlassCard>
+  );
+}
+
 /** The period's km, against the period before at the same point, the plan, and three tiles (quality opens the list). */
 export function TrendsHero({ period, trends, onOpenQuality }: { period: CoachPeriod; trends: CoachTrends; onOpenQuality: () => void }) {
   const titleId = useId();

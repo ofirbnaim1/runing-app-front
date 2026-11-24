@@ -19,7 +19,7 @@ import { addDaysToKey, getRunDay, getWeekStartKey, toDayKeyFromApi } from './wee
 
 export const COACH_PERIODS = ['week', '1', '2', '3', '4'] as const;
 export type CoachPeriod = (typeof COACH_PERIODS)[number];
-export const DEFAULT_COACH_PERIOD: CoachPeriod = '4';
+export const DEFAULT_COACH_PERIOD: CoachPeriod = 'week';
 
 /** Weeks shown for each period: a month is the last 5 weeks, up to 4 months = 17 weeks (with this week). */
 export const COACH_PERIOD_WEEKS: Record<CoachPeriod, number> = { week: 1, '1': 5, '2': 9, '3': 13, '4': 17 };
@@ -64,6 +64,26 @@ export function coachWindow(period: CoachPeriod, today: string, weekStart?: stri
   const prevStart = addDaysToKey(start, -7 * weeks);
   const prevEnd = addDaysToKey(start, -1);
   return { period, weeks, start, end, last, prevStart, prevEnd, prevLast: addDaysToKey(last, -7 * weeks) };
+}
+
+/** The athlete's first saved run day ('' when there is none). */
+export function firstRunDay(runs: ReadonlyArray<ProgressRun>): string {
+  return datedRuns(runs)[0]?.day ?? '';
+}
+
+/**
+ * Does the saved history reach back to the start of the period? A month range that starts before the
+ * first saved run would show the same numbers as a shorter one, so the screen says there is not enough
+ * data instead. The first week of the range counts as covered; the week, and an athlete with no runs, always are.
+ */
+export function periodCovered(period: CoachPeriod, firstDay: string, today: string): boolean {
+  if (period === 'week' || !firstDay) return true;
+  return firstDay <= addDaysToKey(coachWindow(period, today).start, 6);
+}
+
+/** The longest period the history fully covers (the week when no month range is). */
+export function longestCoveredPeriod(firstDay: string, today: string): CoachPeriod {
+  return [...COACH_PERIODS].reverse().find((period) => periodCovered(period, firstDay, today)) ?? 'week';
 }
 
 /** A coach assignment in the shape the Progress helpers read. */

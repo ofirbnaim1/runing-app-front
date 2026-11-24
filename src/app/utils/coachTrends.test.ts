@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AssignedWorkout } from '../api/planning-contracts';
-import { buildCoachTrends, coachWindow, inWindow, toProgressPlan, type CoachRun } from './coachTrends.ts';
+import { buildCoachTrends, coachWindow, firstRunDay, inWindow, longestCoveredPeriod, periodCovered, toProgressPlan, type CoachRun } from './coachTrends.ts';
 import type { ProgressPlan } from './progressPeriods.ts';
+import { addDaysToKey } from './weeklySummary.ts';
 
 // Monday; this week started Sunday 2026-11-22.
 const TODAY = '2026-11-23';
@@ -48,6 +49,25 @@ test('windows: a week is the shown week, months are 5 / 9 / 13 / 17 weeks ending
   assert.deepEqual([month.weeks, month.start, month.end, month.prevStart, month.prevEnd], [5, '2026-10-25', '2026-11-28', '2026-09-20', '2026-10-24']);
   assert.equal(coachWindow('4', TODAY).weeks, 17);
   assert.equal(coachWindow('4', TODAY).start, '2026-08-02');
+});
+
+test('coverage: a range starting before the first saved run is not covered (its first week allowed)', () => {
+  // Yuval Rozner, 2026-11-24: 3 and 4 months showed the same numbers, her runs start after the 4 months range does.
+  const threeStart = coachWindow('3', TODAY).start;
+  const fourStart = coachWindow('4', TODAY).start;
+  const first = firstRunDay([
+    { activityId: 'b', date: '2026-09-10', totalDistanceKm: 8 } as CoachRun,
+    { activityId: 'a', date: threeStart, totalDistanceKm: 5 } as CoachRun,
+  ]);
+  assert.equal(first, threeStart);
+  assert.equal(periodCovered('3', first, TODAY), true);
+  assert.equal(periodCovered('4', first, TODAY), false);
+  assert.equal(longestCoveredPeriod(first, TODAY), '3');
+  assert.equal(periodCovered('4', addDaysToKey(fourStart, 6), TODAY), true, 'a run in the first week covers it');
+  assert.equal(periodCovered('4', addDaysToKey(fourStart, 7), TODAY), false);
+  assert.equal(periodCovered('4', '', TODAY), true, 'no runs: the cards show their own empty state');
+  assert.equal(periodCovered('week', TODAY, TODAY), true);
+  assert.equal(longestCoveredPeriod(TODAY, TODAY), 'week');
 });
 
 test('hero: km, runs and the period before up to the same point', () => {

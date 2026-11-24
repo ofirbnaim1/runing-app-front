@@ -4,6 +4,9 @@ import type { Dictionary } from '../i18n.ts';
 // cumulative, signals, load and the sheet of quality workouts not done.
 export const athleteTrendsHe: Dictionary = {
   // periods
+  'Not enough data for {period}': 'אין מספיק נתונים לטווח של {period}',
+  'The first saved run is from {date}, so this range would show the same as a shorter one': 'הריצה הראשונה שנשמרה באפליקציה היא מ-{date}, ולכן כאן היו מוצגים אותם נתונים כמו בטווח קצר יותר',
+  'Show {period}': 'הצגת {period}',
   'Last month': 'החודש האחרון',
   'Last 2 months': 'החודשיים האחרונים',
   'Last 4 months': '4 החודשים האחרונים',
