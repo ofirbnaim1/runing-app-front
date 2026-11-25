@@ -219,3 +219,40 @@ test('a screen that fails stays inside the app: Hebrew, with a retry and a way h
   await page.getByTestId('screen-error').getByRole('link', { name: 'בית' }).click();
   await expect(page.getByTestId('screen-error')).toHaveCount(0, { timeout: 20_000 });
 });
+
+// The crash behind it (2026-11-25): a finger leaves a chart's readout open, and changing the period then read a slot the
+// shorter chart does not have, so the whole screen failed. One old run makes every range covered, so the charts stay.
+for (const [from, to] of [['שבוע', 'חודש'], ['4 חודשים', 'חודש']]) {
+  test(`ביצועים: a readout left open on a chart survives "${from}" -> "${to}"`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.route(/\/api\/workouts\?/, async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      const runs = Array.isArray(body) ? body : body.items ?? body.workouts;
+      const old = JSON.stringify({ ...runs[0], activityId: 'qa-old-run' }).replace(/20\d\d-\d\d-\d\d/g, '2026-06-03');
+      runs.push(JSON.parse(old));
+      await route.fulfill({ response, json: body });
+    });
+    await page.goto(`/planning/athlete-view?athleteId=${encodeURIComponent(noa.athleteId)}&tab=performance`);
+    const panel = page.getByTestId('athlete-performance');
+    const period = (name: string) =>
+      panel.getByRole('radio', { name, exact: true }).or(panel.getByRole('button', { name, exact: true })).or(panel.getByRole('tab', { name, exact: true })).first();
+    await period(from).click({ timeout: 20_000 });
+    const chart = panel.getByTestId('trends-cumulative').locator('svg').first();
+    await chart.scrollIntoViewIfNeeded({ timeout: 20_000 });
+    const box = (await chart.boundingBox())!;
+    const readout = panel.getByTestId('trends-cumulative').getByTestId('progress-chart-readout');
+    const touch = () => chart.dispatchEvent('pointermove', { clientX: box.x + box.width - 60, clientY: box.y + 60, pointerType: 'touch', bubbles: true });
+    await touch();
+    await expect(readout).toBeVisible();
+    // A press that takes no focus, as Safari's buttons do.
+    await period(to).evaluate((node) => (node as HTMLElement).click());
+    await expect(panel).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('screen-error')).toHaveCount(0);
+    await expect(readout).toHaveCount(0);
+    // The new period's chart still answers.
+    await touch();
+    await expect(readout).toBeVisible();
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+}

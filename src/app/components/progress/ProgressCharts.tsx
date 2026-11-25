@@ -63,7 +63,11 @@ type FrameProps = {
 
 /** The interactive box around a chart SVG: nearest-slot picking, keyboard, and the readout. */
 function ChartFrame({ length, xAt, width, height, ariaLabel, tooltip, onActive, children, measureRef, testId }: FrameProps) {
-  const [active, setActive] = useState<number | null>(null);
+  // The picked slot is kept with the length it was picked on: when the period changes under an open readout (a finger
+  // leaves it open), a slot of the old period must not be read from the new, shorter data.
+  const [picked, setPicked] = useState<{ index: number; length: number } | null>(null);
+  const active = picked !== null && picked.length === length ? picked.index : null;
+  const setActive = (index: number | null) => setPicked(index === null ? null : { index, length });
   const tipRef = useRef<HTMLDivElement | null>(null);
   const [tipWidth, setTipWidth] = useState(160);
   const tipId = useId();
