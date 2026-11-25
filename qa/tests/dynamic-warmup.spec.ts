@@ -48,14 +48,26 @@ test('the drills stand between the warm-up and Strides, the figure turns by hand
 
   const stage = sheet.getByTestId('drill-stage');
   await expect(stage).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
+  // Neither tag lies on the figure: both stand in the strip under its canvas, in every drill and after a turn.
+  const clearOfFigure = async () => {
+    const figure = (await stage.locator('canvas').boundingBox())!;
+    for (const tag of ['.dw-chip', '.dw-turn']) {
+      expect((await sheet.locator(tag).boundingBox())!.y).toBeGreaterThanOrEqual(figure.y + figure.height);
+    }
+  };
+  await clearOfFigure();
   const box = (await stage.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 90, box.y + box.height / 2 + 60, { steps: 10 });
   await page.mouse.up();
   await expect(sheet.getByRole('button', { name: 'לזווית ההתחלה' })).toBeVisible();
+  await clearOfFigure();
 
-  for (let drill = 2; drill <= 10; drill += 1) await sheet.getByRole('button', { name: 'התרגיל הבא' }).click();
+  for (let drill = 2; drill <= 10; drill += 1) {
+    await sheet.getByRole('button', { name: 'התרגיל הבא' }).click();
+    await clearOfFigure();
+  }
   await expect(sheet.getByRole('heading', { name: 'B-Skip' })).toBeVisible();
   await page.screenshot({ path: `test-results/dynamic-warmup-${test.info().project.name}.png` });
   await sheet.getByRole('button', { name: 'סיימתי, חזרה לאימון' }).click();
