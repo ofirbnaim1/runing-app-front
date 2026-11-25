@@ -115,7 +115,8 @@ test('the race calculator opened from an athlete goes back to that athlete, not 
   test.setTimeout(90_000);
   await page.goto(`/planning/athlete-view?athleteId=${encodeURIComponent(noa.athleteId)}&tab=profile`);
   await page.locator('[data-testid="profile-section-chips"] [data-section="paces"]').click();
-  await page.getByRole('link', { name: 'מחשבון תחרות' }).filter({ visible: true }).first().click();
+  // The card's own link: the computer's side menu has a link of the same name, with no athlete.
+  await page.locator('a[href*="/planning/race-calculator?athleteId="]').filter({ visible: true }).first().click();
   await expect.poll(pathOf(page), { timeout: 15_000 }).toBe('/planning/race-calculator');
   // The route loads on demand: until its heading shows, the Back on screen is still the athlete page's own.
   await expect(page.getByRole('heading', { name: 'מחשבון תחרות' }).filter({ visible: true }).first()).toBeVisible({ timeout: 20_000 });
@@ -173,3 +174,85 @@ test('the athlete page: "שיבוץ אימון" opens the flow, and "חזרה" r
   await page.getByTestId('assign-flow-back').filter({ visible: true }).click();
   await expect(page).toHaveURL(new RegExp(`/planning/athlete-view\\?athleteId=${noa.athleteId}`), { timeout: 15_000 });
 });
+
+// The athlete card threw the coach out (2026-11-25 owner bug): a tab or a profile section erased where the coach came
+// from, so "חזרה" opened the roster; עריכה and סטטוס moved to the roster and never came back; and a screen that failed
+// showed the router's bare English page with no way back. Only opens screens: nothing is saved.
+test('a tab or a profile section pressed on the athlete card keeps "חזרה" on the run it was opened from', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto(`/workout/${RUN_WITH_PLAN}?athleteEmail=${encodeURIComponent(noa.email)}`);
+  await page.getByTestId('coach-athlete-identity').click({ timeout: 20_000 });
+  await expect.poll(pathOf(page), { timeout: 15_000 }).toBe('/planning/athlete-view');
+  await page.getByRole('tab', { name: 'פרופיל', exact: true }).filter({ visible: true }).first().click({ timeout: 20_000 });
+  await expect(page).toHaveURL(/[?&]tab=profile/);
+  await page.locator('[data-testid="profile-section-chips"] [data-section="details"]').click();
+  await expect(page).toHaveURL(/[?&]section=details/);
+  await back(page);
+  await expect.poll(pathOf(page), { timeout: 15_000 }).toBe(`/workout/${RUN_WITH_PLAN}`);
+});
+
+for (const action of ['עריכה', 'סטטוס']) {
+  test(`"${action}" in the athlete card's menu closes back on the same athlete and tab`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto(`/planning/athlete-view?athleteId=${encodeURIComponent(noa.athleteId)}&tab=profile&section=details`);
+    const menu = () => page.getByTestId('athlete-actions-trigger').filter({ visible: true }).first();
+    for (const close of ['cancel', 'escape']) {
+      await menu().click({ timeout: 20_000 });
+      await page.getByTestId('athlete-actions-menu').getByRole('menuitem', { name: action, exact: true }).click();
+      await expect.poll(pathOf(page), { timeout: 15_000 }).toBe('/planning/athletes');
+      const dialog = page.getByRole('dialog').filter({ visible: true }).last();
+      await expect(dialog).toBeVisible({ timeout: 20_000 });
+      if (close === 'cancel') await dialog.getByRole('button', { name: 'ביטול', exact: true }).click();
+      else await page.keyboard.press('Escape');
+      await expect.poll(pathOf(page), { timeout: 15_000 }).toBe('/planning/athlete-view');
+      const params = new URL(page.url()).searchParams;
+      expect([params.get('athleteId'), params.get('tab'), params.get('section')]).toEqual([noa.athleteId, 'profile', 'details']);
+    }
+  });
+}
+
+test('a screen that fails stays inside the app: Hebrew, with a retry and a way home', async ({ page }) => {
+  // An address no screen answers is the simplest failure the router itself raises.
+  await page.goto('/no-such-screen');
+  await expect(page.getByTestId('screen-error')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('screen-error')).toContainText('המסך לא נפתח');
+  await page.getByTestId('screen-error').getByRole('link', { name: 'בית' }).click();
+  await expect(page.getByTestId('screen-error')).toHaveCount(0, { timeout: 20_000 });
+});
+
+// The crash behind it (2026-11-25): a finger leaves a chart's readout open, and changing the period then read a slot the
+// shorter chart does not have, so the whole screen failed. One old run makes every range covered, so the charts stay.
+for (const [from, to] of [['שבוע', 'חודש'], ['4 חודשים', 'חודש']]) {
+  test(`ביצועים: a readout left open on a chart survives "${from}" -> "${to}"`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.route(/\/api\/workouts\?/, async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      const runs = Array.isArray(body) ? body : body.items ?? body.workouts;
+      const old = JSON.stringify({ ...runs[0], activityId: 'qa-old-run' }).replace(/20\d\d-\d\d-\d\d/g, '2026-06-03');
+      runs.push(JSON.parse(old));
+      await route.fulfill({ response, json: body });
+    });
+    await page.goto(`/planning/athlete-view?athleteId=${encodeURIComponent(noa.athleteId)}&tab=performance`);
+    const panel = page.getByTestId('athlete-performance');
+    const period = (name: string) =>
+      panel.getByRole('radio', { name, exact: true }).or(panel.getByRole('button', { name, exact: true })).or(panel.getByRole('tab', { name, exact: true })).first();
+    await period(from).click({ timeout: 20_000 });
+    const chart = panel.getByTestId('trends-cumulative').locator('svg').first();
+    await chart.scrollIntoViewIfNeeded({ timeout: 20_000 });
+    const box = (await chart.boundingBox())!;
+    const readout = panel.getByTestId('trends-cumulative').getByTestId('progress-chart-readout');
+    const touch = () => chart.dispatchEvent('pointermove', { clientX: box.x + box.width - 60, clientY: box.y + 60, pointerType: 'touch', bubbles: true });
+    await touch();
+    await expect(readout).toBeVisible();
+    // A press that takes no focus, as Safari's buttons do.
+    await period(to).evaluate((node) => (node as HTMLElement).click());
+    await expect(panel).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('screen-error')).toHaveCount(0);
+    await expect(readout).toHaveCount(0);
+    // The new period's chart still answers.
+    await touch();
+    await expect(readout).toBeVisible();
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+}

@@ -1,11 +1,12 @@
 import { MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { deletePlanningAthlete } from '../../../api/coach';
 import { toApiError } from '../../../api/client';
 import type { Athlete } from '../../../api/planning-contracts';
 import { disconnectGarmin, fetchClubMembers, resetClubMemberPassword } from '../../../api/runcompare';
 import { t } from '../../../i18n/i18n.ts';
+import { withBackNavigation } from '../../../navigation/backNavigation';
 import { useSession } from '../../../session-provider';
 import { canResetMemberPassword } from '../../../utils/memberPasswordReset';
 import { useMemberPasswordReset } from '../../MemberPasswordReset';
@@ -42,6 +43,11 @@ type Props = {
  */
 export function AthleteActionsMenu({ athlete, clubId, coachEmail, hasGarmin, onDeleted, onGarminDisconnected }: Props) {
   const navigate = useNavigate();
+  const location = useLocation();
+  // The forms live on the athletes list; closing them returns to this page, on the same tab.
+  const openOnList = (path: string) => navigate(path, {
+    state: withBackNavigation({}, { to: `${location.pathname}${location.search}`, label: 'Athlete' }),
+  });
   const { authContext } = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -110,10 +116,10 @@ export function AthleteActionsMenu({ athlete, clubId, coachEmail, hasGarmin, onD
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" dir="rtl" sideOffset={6} className="z-[60] min-w-48" data-testid="athlete-actions-menu">
-          <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => navigate(buildEditAthletePath(athlete.athleteId))}>
+          <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => openOnList(buildEditAthletePath(athlete.athleteId))}>
             {t('Edit')}
           </DropdownMenuItem>
-          <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => navigate(buildAthleteStatusPath(athlete.athleteId))} data-testid="athlete-status-link">
+          <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => openOnList(buildAthleteStatusPath(athlete.athleteId))} data-testid="athlete-status-link">
             {t('Status')}
           </DropdownMenuItem>
           {canReset ? (

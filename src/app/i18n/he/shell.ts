@@ -39,6 +39,8 @@ export const shellHe: Dictionary = {
   "User": "משתמש",
   "Loading...": "טוען...",
   "Something went wrong": "משהו השתבש",
+  "This screen did not open": "המסך לא נפתח",
+  "Nothing you saved was lost.": "מה ששמרת לא נמחק",
   "Trying again...": "מנסה שוב...",
   "Time in heart-rate zones": "זמן באזורי דופק",
   "no data": "אין נתונים",

@@ -4,7 +4,7 @@ import axios from 'axios';
 import { t, tk, tn } from '../i18n/i18n.ts';
 import { FixedLayer } from '../components/shell/FixedLayer';
 import { ArrowDown, ArrowDownUp, ArrowUp, CalendarPlus, LayoutGrid, List, Plus, Search, SlidersHorizontal, SquareCheck, UserRound, Users, X } from 'lucide-react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
@@ -86,7 +86,8 @@ import {
   toggleSelected,
   visibleSelectionState,
 } from '../utils/rosterSelection';
-import { withBackNavigation } from '../navigation/backNavigation';
+import { COACH_ROSTER_ORIGIN, resolveBackNavigation, withBackNavigation, type BackNavigationTarget } from '../navigation/backNavigation';
+import { previousEntryFor, readTrail, resolveBackAction } from '../navigation/historyTrail';
 import type { LadderRungKey } from '../utils/raceForecast.ts';
 import {
   DEFAULT_ROSTER_SORT,
@@ -858,12 +859,33 @@ export function PlanningAthletes() {
     setFormOpen(true);
   };
 
+  // Edit and Status opened from an athlete's page go back to it when they close, whether saved or not.
+  const location = useLocation();
+  const athletePageBack = useRef<BackNavigationTarget | null>(null);
+  const rememberAthletePage = () => {
+    const target = resolveBackNavigation(location.state, COACH_ROSTER_ORIGIN, [{ to: '/planning/athlete-view', label: 'Athlete' }]);
+    athletePageBack.current = target.label === 'Athlete' ? target : null;
+  };
+  const returnToAthletePage = () => {
+    const target = athletePageBack.current;
+    if (!target) return;
+    athletePageBack.current = null;
+    const action = resolveBackAction(target, previousEntryFor(readTrail(), location.key));
+    if (action.kind === 'history') navigate(-1);
+    else navigate(action.to, { replace: true });
+  };
+  const closeEdit = () => {
+    setFormOpen(false);
+    returnToAthletePage();
+  };
+
   // The athlete view's "Edit" opens this screen with ?edit=<athleteId>: open that athlete's form once, then clear the param.
   const editParam = searchParams.get('edit');
   useEffect(() => {
     if (!editParam) return;
     const target = athletes.find((athlete) => athlete.athleteId === editParam);
     if (!target) return;
+    rememberAthletePage();
     openEdit(target);
     const params = new URLSearchParams(searchParams);
     params.delete('edit');
@@ -875,6 +897,7 @@ export function PlanningAthletes() {
   const statusParam = searchParams.get('status');
   useEffect(() => {
     if (!statusParam || roster.status === 'loading' || !rosterRows.some((row) => row.athleteId === statusParam)) return;
+    rememberAthletePage();
     setStatusAthleteId(statusParam);
     const params = new URLSearchParams(searchParams);
     params.delete('status');
@@ -1060,7 +1083,7 @@ export function PlanningAthletes() {
       }
 
       setSuccess(successMessage);
-      setFormOpen(false);
+      closeEdit();
       setEditing(null);
       setSelectedProfileImageFile(null);
       void loadAthletes({ surfaceError: false, showLoading: false, clearDataOnError: false });
@@ -1768,7 +1791,10 @@ export function PlanningAthletes() {
       <AthleteStatusSheet
         row={statusRow}
         todayIso={todayIso}
-        onClose={() => setStatusAthleteId(null)}
+        onClose={() => {
+          setStatusAthleteId(null);
+          returnToAthletePage();
+        }}
         onSaved={() => {
           setSuccess(t('Status saved.'));
           void loadRoster();
@@ -1833,7 +1859,7 @@ export function PlanningAthletes() {
         }}
       />
 
-      <Dialog open={formOpen} onOpenChange={setFormOpen}>
+      <Dialog open={formOpen} onOpenChange={(open) => { if (!open) closeEdit(); }}>
         <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{t('Edit athlete')}</DialogTitle>
@@ -1854,7 +1880,7 @@ export function PlanningAthletes() {
           ) : null}
 
           <DialogFooter>
-            <Button type="button" variant="outline" className="border-g-hair" onClick={() => setFormOpen(false)}>
+            <Button type="button" variant="outline" className="border-g-hair" onClick={closeEdit}>
               {t('Cancel')}
             </Button>
             <Button type="button" onClick={() => void saveAthlete()} disabled={saving}>
