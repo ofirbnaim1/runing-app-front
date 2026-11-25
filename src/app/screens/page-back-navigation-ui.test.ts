@@ -151,7 +151,7 @@ test('a root layout route restores scroll per history entry and records the Back
   assert.match(routes, /<ScrollRestoration getKey=\{scrollKeyByEntry\} \/>/);
   assert.match(routes, /\(location\) => location\.key/);
   assert.match(routes, /<NavigationMemory \/>/);
-  assert.match(routes, /element: <RootLayout \/>,\s*children: \[/);
+  assert.match(routes, /element: <RootLayout \/>,\s*errorElement: <ScreenError \/>,\s*children: \[/);
 });
 
 test('the coach athlete overview writes the athlete back to the URL', () => {
@@ -159,7 +159,7 @@ test('the coach athlete overview writes the athlete back to the URL', () => {
 
   assert.match(view, /readAthleteViewParams\(searchParams\.toString\(\)\)/);
   assert.match(view, /athleteViewSearch\(\s*\{ athleteId: selectedAthleteId \}/);
-  assert.match(view, /setSearchParams\(new URLSearchParams\(nextSearch\), \{ replace: true \}\)/);
+  assert.match(view, /setSearchParams\(new URLSearchParams\(nextSearch\), \{ replace: true, state: location\.state \}\)/);
 });
 
 test('the dock and the rail show a visible label under each icon', () => {

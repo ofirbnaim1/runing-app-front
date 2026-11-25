@@ -7,6 +7,7 @@ import { ONBOARDING_PATH } from "./utils/onboarding.ts";
 import { INTAKE_PATH } from "./utils/intake.ts";
 import { LoadingState } from "./components/LoadingState";
 import { GlassEmptyState } from "./components/glass";
+import { ScreenError } from "./components/ScreenError";
 import { describeCoachAccessProblem } from "./navigation/coachAccessCopy.ts";
 import { BottomNav } from "./components/BottomNav";
 import { UserRoleHeader } from "./components/UserRoleHeader";
@@ -287,6 +288,7 @@ function RootLayout() {
 export const router = createBrowserRouter([
   {
     element: <RootLayout />,
+    errorElement: <ScreenError />,
     children: [
       // Dev tools (local development only)
       {

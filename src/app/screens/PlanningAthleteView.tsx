@@ -369,7 +369,8 @@ function AthleteViewScreen() {
       ),
     );
     if (nextSearch !== currentSearch) {
-      setSearchParams(new URLSearchParams(nextSearch), { replace: true });
+      // Keeps the entry's state: it holds where the coach came from, and Back must still go there after a tab press.
+      setSearchParams(new URLSearchParams(nextSearch), { replace: true, state: location.state });
     }
     // Only a selection change writes.
     // eslint-disable-next-line react-hooks/exhaustive-deps

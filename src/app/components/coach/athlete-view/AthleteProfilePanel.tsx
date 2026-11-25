@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import type { AthleteTrainingProfileDto } from '../../../api/contracts';
 import type { Athlete, AthleteGroup } from '../../../api/planning-contracts';
 import type { CalendarEvent } from '../../../api/range-events-contracts';
@@ -47,10 +47,11 @@ export function profileSectionId(section: AthleteProfileSection) {
 /** Coach athlete view, "Profile" tab: four sections behind chips; only the chosen one renders. The URL (?section=) remembers it. */
 export function AthleteProfilePanel(props: Props) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const section = readAthleteProfileSection(searchParams.toString());
   const choose = useCallback((next: AthleteProfileSection) => {
-    setSearchParams((current) => new URLSearchParams(athleteProfileSectionSearch(next, current.toString())), { replace: true });
-  }, [setSearchParams]);
+    setSearchParams((current) => new URLSearchParams(athleteProfileSectionSearch(next, current.toString())), { replace: true, state: location.state });
+  }, [setSearchParams, location.state]);
   // On a phone the chosen chip may sit outside the scroller: bring it into view.
   useEffect(() => {
     document.querySelector<HTMLElement>(`[data-testid="profile-section-chips"] [data-section="${section}"]`)?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
