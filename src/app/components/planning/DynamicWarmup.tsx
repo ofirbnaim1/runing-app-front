@@ -164,7 +164,6 @@ export function DynamicWarmupChapter({ showNew, onOpen }: { showNew: boolean; on
         </span>
         <span className="dw-card-body">
           <b>{t('Stop here for the drills')}</b>
-          <span>{t('Head, arms, pelvis, ankles, leg swings and running drills')}</span>
           <span className="dw-card-go">{t('How to do them')}<ChevronLeft aria-hidden="true" /></span>
         </span>
         {showNew && !seen ? <span className="dw-new">{t('New drills tag')}</span> : null}

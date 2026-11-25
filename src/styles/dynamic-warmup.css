@@ -5,7 +5,7 @@
 .dw-card:hover { border-color: rgba(179,92,240,.65); }
 .dw-card-fig { flex: 0 0 96px; display: grid; place-items: center; background: radial-gradient(closest-side, rgba(179,92,240,.26), transparent); }
 .dw-card-fig img { height: 116px; width: auto; max-width: none; display: block; }
-.dw-card-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 0; padding-inline-end: 14px; }
+.dw-card-body { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; padding: 14px 0; padding-inline-end: 14px; }
 .dw-card-body b { font-size: 15px; font-weight: 650; padding-inline-end: 44px; }
 .dw-card-body > span { font-size: 13px; line-height: 1.45; color: var(--g-text-2); }
 .dw-card-body > .dw-card-go { display: inline-flex; align-items: center; gap: 3px; margin-top: 4px; color: var(--g-accent); font-weight: 600; font-size: 14px; }

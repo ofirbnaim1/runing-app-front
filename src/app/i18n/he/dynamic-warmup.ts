@@ -6,7 +6,6 @@ export const dynamicWarmupHe: Dictionary = {
   'Dynamic warm-up · {count} drills': 'חימום דינמי · {count} תרגילים',
   '~{count} min': 'כ־{count} דק׳',
   'Stop here for the drills': 'כאן עוצרים לתרגילים',
-  'Head, arms, pelvis, ankles, leg swings and running drills': 'ראש, ידיים, אגן, קרסוליים, הנפות ותרגילי ריצה',
   'How to do them': 'איך עושים אותם',
   'New drills tag': 'חדש',
   // the player
