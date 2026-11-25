@@ -169,6 +169,8 @@ const ALLOWED_LATIN = new Set([
   'Strides', 'strides',
   // The type of short fast repeats at 1500/3K pace, named in English like Strides.
   'Repetitions',
+  // The running drills A-Skip and B-Skip have no Hebrew name.
+  'Skip',
 ]);
 // Quoted names from Garmin's own English screens, and the hosting region in the privacy policy.
 // "Garmin Connect" is the name of Garmin's phone app.

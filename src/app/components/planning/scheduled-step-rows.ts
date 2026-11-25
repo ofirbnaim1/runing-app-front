@@ -223,7 +223,7 @@ function withDeltas(steps: ResolvedWorkoutStep[], items: StepChapterItem[]): Ste
 }
 
 /** Metres of one step: its distance, or its time at the resolved pace; null when neither is known. */
-function stepMeters(step: ResolvedWorkoutStep): number | null {
+export function stepMeters(step: ResolvedWorkoutStep): number | null {
   const value = Number(step.durationValue);
   if (step.advancementType === 'lap_button_press' || !positive(value)) return null;
   if (step.durationUnit === 'meters') return value;

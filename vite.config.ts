@@ -50,6 +50,8 @@ export default defineConfig({
         ],
         // The app chunk passed workbox's 2 MiB default; keep it precached so the app still opens offline.
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        // The drill player (3.4 MB) loads only when an athlete opens the dynamic warm-up.
+        globIgnores: ['**/node_modules/**/*', 'dyn/**'],
       },
       includeAssets: ['favicon.ico', 'robots.txt', 'icons/apple-touch-icon.png'],
       manifest: {

@@ -1,7 +1,13 @@
+import { Fragment } from 'react';
 import { cn } from '../ui/utils';
 import { t, tn } from '../../i18n/i18n.ts';
 import type { ResolvedWorkoutStep } from '../../api/planning-contracts';
 import { buildStepChapters, type StepChapterItem } from './scheduled-step-rows.ts';
+import { DynamicWarmupChapter } from './DynamicWarmup';
+import type { DynamicWarmupPlacement } from './dynamic-warmup.ts';
+
+/** The drills chapter: where it stands, whether it can carry the "new" mark, and the press that opens the player. */
+export type StepListWarmup = DynamicWarmupPlacement & { showNew: boolean; onOpen: () => void };
 
 type LinkProps = {
   /** The step lit in the structure chart (hovered or tapped there), lit here too. */
@@ -39,12 +45,14 @@ function StepLine({ item, active, onSelect }: { item: StepChapterItem; active: b
  * set with its own length and pace, the main part marked like the chart's ruler, with each pace change from the step
  * before it and an estimate of its distance and average pace. Lines and chart blocks light each other.
  */
-export function ScheduledStepList({ steps, className, activeKey = null, onSelect }: { steps: ReadonlyArray<ResolvedWorkoutStep>; className?: string } & LinkProps) {
+export function ScheduledStepList({ steps, className, activeKey = null, onSelect, warmup = null }: { steps: ReadonlyArray<ResolvedWorkoutStep>; className?: string; warmup?: StepListWarmup | null } & LinkProps) {
   const chapters = buildStepChapters(steps);
   return (
     <div className={cn('flex min-w-0 flex-col gap-3', className)} aria-label={t('Workout step instructions')} data-testid="scheduled-step-list">
-      {chapters.map((chapter) => (
-        <section key={chapter.key} className="g-step-chapter" data-main={chapter.main ? 'true' : undefined}>
+      {chapters.map((chapter, index) => (
+        <Fragment key={chapter.key}>
+        {warmup?.beforeChapter === index ? <DynamicWarmupChapter kind={warmup.kind} showNew={warmup.showNew} onOpen={warmup.onOpen} /> : null}
+        <section className="g-step-chapter" data-main={chapter.main ? 'true' : undefined}>
           <header className="g-step-chapter-head">
             <span className="min-w-0 break-words">
               {chapter.title}
@@ -60,6 +68,7 @@ export function ScheduledStepList({ steps, className, activeKey = null, onSelect
           </ol>
           {chapter.estimate ? <p className="g-step-estimate" data-testid="main-estimate">{t('Estimated distance and pace:')} <bdi>{chapter.estimate}</bdi></p> : null}
         </section>
+        </Fragment>
       ))}
       {chapters.length > 0 ? <p className="g-small g-muted m-0">{t('Pace per kilometre. Tap a block in the chart or a line to see its details.')}</p> : null}
     </div>

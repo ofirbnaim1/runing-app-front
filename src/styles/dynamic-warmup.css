@@ -1,0 +1,64 @@
+/* The dynamic warm-up: its chapter in the step timeline and the drill player. */
+.g-step-chapter[data-dyn='true'] { gap: 8px; }
+.g-step-chapter[data-dyn='true'] .g-step-chapter-head { color: #d3a2ff; }
+.dw-card { position: relative; display: flex; align-items: stretch; gap: 12px; width: 100%; margin: 0; padding: 0; overflow: hidden; border: 1px solid rgba(179,92,240,.38); border-radius: 16px; text-align: start; color: var(--g-text); background: linear-gradient(255deg, rgba(179,92,240,.2), rgba(255,255,255,.045) 62%); box-shadow: inset 0 1px 0 rgba(255,255,255,.1); cursor: pointer; font: inherit; }
+.dw-card:hover { border-color: rgba(179,92,240,.65); }
+.dw-card-fig { flex: 0 0 96px; display: grid; place-items: center; background: radial-gradient(closest-side, rgba(179,92,240,.26), transparent); }
+.dw-card-fig img { height: 116px; width: auto; max-width: none; display: block; }
+.dw-card-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 0; padding-inline-end: 14px; }
+.dw-card-body b { font-size: 15px; font-weight: 650; padding-inline-end: 44px; }
+.dw-card-body > span { font-size: 13px; line-height: 1.45; color: var(--g-text-2); }
+.dw-card-body > .dw-card-go { display: inline-flex; align-items: center; gap: 3px; margin-top: 4px; color: var(--g-accent); font-weight: 600; font-size: 14px; }
+.dw-card-go svg { width: 16px; height: 16px; }
+.dw-new { position: absolute; top: 12px; inset-inline-end: 12px; padding: 2px 8px; border-radius: 999px; background: #b35cf0; color: #fff; font-size: 12px; font-weight: 700; }
+.dw { display: flex; flex-direction: column; gap: 12px; }
+.dw-bar { display: flex; gap: 4px; }
+.dw-bar i { flex: 1; height: 4px; border-radius: 4px; background: rgba(255,255,255,.13); }
+.dw-bar i[data-on] { background: #b35cf0; }
+.dw-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.dw-stage { position: relative; display: grid; place-items: center; height: 300px; border-radius: 18px; border: 1px solid rgba(255,255,255,.08); background: radial-gradient(60% 55% at 50% 46%, rgba(179,92,240,.2), transparent 75%), rgba(0,0,0,.24); overflow: hidden; }
+.dw-fig { position: relative; z-index: 1; height: 290px; width: auto; max-width: none; }
+.dw-chip { position: absolute; z-index: 2; bottom: 12px; inset-inline-start: 12px; display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; background: rgba(20,17,28,.6); border: 1px solid rgba(255,255,255,.12); font-size: 12px; color: var(--g-text-2); }
+.dw-chip i { width: 9px; height: 9px; border-radius: 50%; background: #b35cf0; }
+.dw-text { text-align: center; }
+.dw-text h3 { margin: 0; font-size: 20px; font-weight: 650; color: var(--g-text); }
+.dw-dose { margin: 2px 0 0; font-size: 16px; font-weight: 600; color: #d3a2ff; }
+.dw-cue { margin: 6px 0 0; font-size: 14px; color: var(--g-text-2); line-height: 1.5; min-height: 3em; }
+.dw-list { display: grid; grid-template-columns: repeat(var(--dw-cols, 5), 1fr); gap: 6px; }
+.dw-item { min-width: 0; height: 48px; padding: 2px 0; border: 1px solid transparent; border-radius: 10px; background: rgba(255,255,255,.045); color: var(--g-text-2); font: inherit; cursor: pointer; overflow: hidden; }
+.dw-item img { width: 100%; height: 100%; object-fit: contain; opacity: .75; }
+.dw-item[data-on] { border-color: rgba(179,92,240,.8); background: rgba(179,92,240,.18); }
+.dw-item[data-on] img { opacity: 1; }
+.dw.is-desk .dw-main { display: grid; grid-template-columns: 1.05fr 1fr; gap: 20px; }
+.dw.is-desk .dw-stage { height: 100%; min-height: 470px; }
+.dw.is-desk .dw-fig { height: 430px; }
+.dw.is-desk .dw-list { display: flex; flex-direction: column; gap: 3px; }
+.dw.is-desk .dw-text { text-align: start; padding-bottom: 12px; margin-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,.09); min-height: 126px; }
+.dw.is-desk .dw-item { display: flex; align-items: center; gap: 10px; height: 38px; padding: 2px 10px; background: transparent; text-align: start; font-size: 14px; }
+.dw.is-desk .dw-item:hover { background: rgba(255,255,255,.05); }
+.dw.is-desk .dw-item[data-on] { background: rgba(179,92,240,.18); color: var(--g-text); font-weight: 600; }
+.dw.is-desk .dw-item img { width: 28px; height: 34px; object-fit: contain; }
+.dw.is-desk .dw-item span { flex: 1; }
+.dw.is-desk .dw-item em { font-style: normal; font-size: 13px; color: var(--g-muted); font-weight: 400; }
+.dw-3d { position: absolute; inset: 0; z-index: 1; opacity: 0; transition: opacity .25s; }
+.dw-3d[data-ready] { opacity: 1; }
+.dw-turn { position: absolute; z-index: 3; top: 10px; inset-inline-end: 10px; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 11px; border-radius: 999px; background: rgba(20,17,28,.6); border: 1px solid rgba(255,255,255,.14); color: var(--g-text-2); font: inherit; font-size: 12.5px; pointer-events: none; }
+.dw-turn svg { width: 16px; height: 16px; color: #d3a2ff; }
+button.dw-turn { pointer-events: auto; cursor: pointer; color: var(--g-text); }
+button.dw-turn::before { content: ''; position: absolute; inset: -8px; }
+.dw-chip { pointer-events: none; }
+span.dw-turn { padding: 6px 11px; border-radius: 16px; line-height: 1.25; }
+/* The scroll lock clips the full-height body, and the page behind jumps to its top. While the player is open (and as it
+   closes) the body keeps its own height, so the page stays where the chapter was pressed. */
+html:has(.dw) body { height: auto; }
+/* A short screen: the stage gives up height so the whole player fits without scrolling. */
+@media (max-height: 800px) {
+  .dw-stage { height: max(220px, calc(100dvh - 514px)); }
+  .dw.is-desk .dw-stage { min-height: 400px; }
+  .dw.is-desk .dw-item { height: 32px; }
+  .dw.is-desk .dw-text { min-height: 114px; padding-bottom: 6px; margin-bottom: 4px; }
+}
+/* Phone: the chip has its own line under the figure and never covers a foot. */
+.dw:not(.is-desk) .dw-3d { bottom: 36px; }
+.dw:not(.is-desk) .dw-chip { bottom: 6px; }
+.dw:not(.is-desk) .dw-fig { height: calc(100% - 46px); align-self: start; margin-top: 6px; }
