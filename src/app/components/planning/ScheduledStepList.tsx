@@ -4,10 +4,9 @@ import { t, tn } from '../../i18n/i18n.ts';
 import type { ResolvedWorkoutStep } from '../../api/planning-contracts';
 import { buildStepChapters, type StepChapterItem } from './scheduled-step-rows.ts';
 import { DynamicWarmupChapter } from './DynamicWarmup';
-import type { DynamicWarmupPlacement } from './dynamic-warmup.ts';
 
 /** The drills chapter: where it stands, whether it can carry the "new" mark, and the press that opens the player. */
-export type StepListWarmup = DynamicWarmupPlacement & { showNew: boolean; onOpen: () => void };
+export type StepListWarmup = { /** Right after this chapter. */ afterChapter: number; showNew: boolean; onOpen: () => void };
 
 type LinkProps = {
   /** The step lit in the structure chart (hovered or tapped there), lit here too. */
@@ -51,7 +50,6 @@ export function ScheduledStepList({ steps, className, activeKey = null, onSelect
     <div className={cn('flex min-w-0 flex-col gap-3', className)} aria-label={t('Workout step instructions')} data-testid="scheduled-step-list">
       {chapters.map((chapter, index) => (
         <Fragment key={chapter.key}>
-        {warmup?.beforeChapter === index ? <DynamicWarmupChapter kind={warmup.kind} showNew={warmup.showNew} onOpen={warmup.onOpen} /> : null}
         <section className="g-step-chapter" data-main={chapter.main ? 'true' : undefined}>
           <header className="g-step-chapter-head">
             <span className="min-w-0 break-words">
@@ -68,6 +66,7 @@ export function ScheduledStepList({ steps, className, activeKey = null, onSelect
           </ol>
           {chapter.estimate ? <p className="g-step-estimate" data-testid="main-estimate">{t('Estimated distance and pace:')} <bdi>{chapter.estimate}</bdi></p> : null}
         </section>
+        {warmup?.afterChapter === index ? <DynamicWarmupChapter showNew={warmup.showNew} onOpen={warmup.onOpen} /> : null}
         </Fragment>
       ))}
       {chapters.length > 0 ? <p className="g-small g-muted m-0">{t('Pace per kilometre. Tap a block in the chart or a line to see its details.')}</p> : null}

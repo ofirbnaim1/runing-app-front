@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Rotate3d, RotateCcw } from 'lucide-react';
 import { BottomSheet, useIsDesktopDialog } from '../ui/bottom-sheet';
 import { cn } from '../ui/utils';
 import { t } from '../../i18n/i18n.ts';
 import { readFlag, writeFlag } from '../../utils/appMove.ts';
-import { DYNAMIC_WARMUP_MINUTES, DYN_BASE, drillsOf, type DynamicWarmupKind } from './dynamic-warmup.ts';
+import { DRILLS, DYNAMIC_WARMUP_MINUTES, DYN_BASE } from './dynamic-warmup.ts';
 
 const SEEN_KEY = 'rc.dynamicWarmup.seen';
 const file = (name: string) => `${import.meta.env.BASE_URL}${DYN_BASE}${name}`;
@@ -91,14 +91,12 @@ function DrillStage({ id, name, desktop }: { id: string; name: string; desktop: 
 }
 
 /** The drill player: a sheet on the phone, a two-column dialog on the computer. */
-export function DynamicWarmupSheet({ open, onOpenChange, kind }: { open: boolean; onOpenChange: (open: boolean) => void; kind: DynamicWarmupKind }) {
-  const drills = drillsOf(kind);
+export function DynamicWarmupSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const desktop = useIsDesktopDialog();
   const [at, setAt] = useState(0);
   useEffect(() => { if (open) setAt(0); }, [open]);
-  const index = Math.min(at, drills.length - 1);
-  const drill = drills[index];
-  const last = index === drills.length - 1;
+  const drill = DRILLS[at];
+  const last = at === DRILLS.length - 1;
   const text = (
     <div className="dw-text" aria-live="polite">
       <h3>{t(drill.name)}</h3>
@@ -114,19 +112,19 @@ export function DynamicWarmupSheet({ open, onOpenChange, kind }: { open: boolean
       closeButton
       focusDialog
       title={t('Dynamic warm-up')}
-      description={t('Drill {current} of {total}', { current: index + 1, total: drills.length })}
+      description={t('Drill {current} of {total}', { current: at + 1, total: DRILLS.length })}
       data-testid="dynamic-warmup-sheet"
       footer={(
         <>
-          <button type="button" className="g-btn" disabled={index === 0} onClick={() => setAt(index - 1)}>{t('Previous drill')}</button>
-          <button type="button" className="g-btn g-btn-accent" onClick={() => (last ? onOpenChange(false) : setAt(index + 1))}>
+          <button type="button" className="g-btn" disabled={at === 0} onClick={() => setAt(at - 1)}>{t('Previous drill')}</button>
+          <button type="button" className="g-btn g-btn-accent" onClick={() => (last ? onOpenChange(false) : setAt(at + 1))}>
             {last ? t('Done, back to the workout') : t('Next drill')}
           </button>
         </>
       )}
     >
-      <div className={cn('dw', desktop && 'is-desk')} style={{ '--dw-cols': Math.min(5, drills.length) } as CSSProperties}>
-        <div className="dw-bar" aria-hidden="true">{drills.map((item, i) => <i key={item.id} data-on={i <= index ? 'true' : undefined} />)}</div>
+      <div className={cn('dw', desktop && 'is-desk')}>
+        <div className="dw-bar" aria-hidden="true">{DRILLS.map((item, i) => <i key={item.id} data-on={i <= at ? 'true' : undefined} />)}</div>
         <div className="dw-main">
           <div className="dw-stage">
             <DrillStage id={drill.id} name={t(drill.name)} desktop={desktop} />
@@ -135,8 +133,8 @@ export function DynamicWarmupSheet({ open, onOpenChange, kind }: { open: boolean
           {desktop ? null : text}
           <div className="dw-list">
             {desktop ? text : null}
-            {drills.map((item, i) => (
-              <button key={item.id} type="button" className="dw-item" data-on={i === index ? 'true' : undefined} aria-pressed={i === index} aria-label={t(item.name)} onClick={() => setAt(i)}>
+            {DRILLS.map((item, i) => (
+              <button key={item.id} type="button" className="dw-item" data-on={i === at ? 'true' : undefined} aria-pressed={i === at} aria-label={t(item.name)} onClick={() => setAt(i)}>
                 <img src={file(`${item.id}.png`)} alt="" />
                 {desktop ? <><span>{t(item.name)}</span><em>{t(item.dose)}</em></> : null}
               </button>
@@ -149,15 +147,13 @@ export function DynamicWarmupSheet({ open, onOpenChange, kind }: { open: boolean
 }
 
 /** The chapter inside the step timeline. `showNew`: the athlete sees "new" until the drills were opened once on this device. */
-export function DynamicWarmupChapter({ kind, showNew, onOpen }: { kind: DynamicWarmupKind; showNew: boolean; onOpen: () => void }) {
+export function DynamicWarmupChapter({ showNew, onOpen }: { showNew: boolean; onOpen: () => void }) {
   const [seen, setSeen] = useState(() => readFlag(SEEN_KEY));
-  const count = drillsOf(kind).length;
-  const full = kind === 'full';
   return (
     <section className="g-step-chapter" data-dyn="true" data-testid="dynamic-warmup-chapter">
       <header className="g-step-chapter-head">
-        <span className="min-w-0">{full ? t('Dynamic warm-up · {count} drills', { count }) : t('Before setting off · {count} drills', { count })}</span>
-        <span className="ms-auto shrink-0">{t('~{count} min', { count: DYNAMIC_WARMUP_MINUTES[kind] })}</span>
+        <span className="min-w-0">{t('Dynamic warm-up · {count} drills', { count: DRILLS.length })}</span>
+        <span className="ms-auto shrink-0">{t('~{count} min', { count: DYNAMIC_WARMUP_MINUTES })}</span>
       </header>
       <button type="button" className="dw-card" onClick={() => { if (showNew) { writeFlag(SEEN_KEY); setSeen(true); } onOpen(); }}>
         <span className="dw-card-fig">
@@ -167,8 +163,8 @@ export function DynamicWarmupChapter({ kind, showNew, onOpen }: { kind: DynamicW
           </picture>
         </span>
         <span className="dw-card-body">
-          <b>{full ? t('Stop here for the drills') : t('Start with the drills')}</b>
-          <span>{full ? t('Head, arms, pelvis, ankles, leg swings and running drills') : t('Pelvis, ankles, leg swings and knees to chest')}</span>
+          <b>{t('Stop here for the drills')}</b>
+          <span>{t('Head, arms, pelvis, ankles, leg swings and running drills')}</span>
           <span className="dw-card-go">{t('How to do them')}<ChevronLeft aria-hidden="true" /></span>
         </span>
         {showNew && !seen ? <span className="dw-new">{t('New drills tag')}</span> : null}

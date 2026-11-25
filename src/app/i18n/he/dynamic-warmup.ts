@@ -4,12 +4,9 @@ import type { Dictionary } from '../i18n.ts';
 export const dynamicWarmupHe: Dictionary = {
   // the chapter
   'Dynamic warm-up · {count} drills': 'חימום דינמי · {count} תרגילים',
-  'Before setting off · {count} drills': 'לפני שיוצאים · {count} תרגילים',
   '~{count} min': 'כ־{count} דק׳',
   'Stop here for the drills': 'כאן עוצרים לתרגילים',
-  'Start with the drills': 'מתחילים בתרגילים',
   'Head, arms, pelvis, ankles, leg swings and running drills': 'ראש, ידיים, אגן, קרסוליים, הנפות ותרגילי ריצה',
-  'Pelvis, ankles, leg swings and knees to chest': 'אגן, קרסוליים, הנפות וברכיים לחזה',
   'How to do them': 'איך עושים אותם',
   'New drills tag': 'חדש',
   // the player
@@ -55,7 +52,7 @@ export const dynamicWarmupHe: Dictionary = {
   'The foot draws a full circle in the air, then switch legs': 'כף הרגל מציירת מעגל מלא באוויר, ואז מחליפים רגל',
   'Tall steady body, the leg crosses in front and swings out, then switch': 'הגוף זקוף ויציב, הרגל חוצה לפני הגוף ואז החוצה, ואז מחליפים',
   'Running forward, the knee rises to waist height, tall back': 'בריצה קדימה, הברך עולה עד גובה המותן, הגב זקוף',
-  'Running forward, heel to the seat, knees point down': 'בריצה קדימה, העקב לישבן, הברכיים מצביעות למטה',
+  'Running forward, heel to the seat': 'בריצה קדימה, העקב לישבן',
   'Knee to pelvis height, toes pulled up, a small hop on the standing leg': 'הברך עד גובה האגן, האצבעות משוכות למעלה, דילוג קטן על רגל העמידה',
   'Like A-Skip, then the shin opens forward and the leg is pulled down and back': 'כמו A-Skip, ואז השוק נפתחת קדימה והרגל נמשכת למטה ולאחור',
 };

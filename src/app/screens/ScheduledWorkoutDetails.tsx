@@ -31,7 +31,7 @@ import { PlanningNotice } from '../components/planning/WorkoutStructureBar';
 import { StructureStrip } from '../components/coach-board/StructureStrip';
 import { ScheduledStepList } from '../components/planning/ScheduledStepList';
 import { DynamicWarmupSheet } from '../components/planning/DynamicWarmup';
-import { placeDynamicWarmup } from '../components/planning/dynamic-warmup.ts';
+import { dynamicWarmupAfter } from '../components/planning/dynamic-warmup.ts';
 import { WatchStateChip } from '../components/planning/WatchStateChip';
 import { buildStepChapters, findMainPartPace, resolveWatchState } from '../components/planning/scheduled-step-rows';
 import { summarizeIntensityShares, type StepIntensity } from '../components/planning/builder-structure';
@@ -197,7 +197,7 @@ export function ScheduledWorkoutDetails() {
   const [linkedStep, setLinkedStep] = useState<string | null>(null);
   // The dynamic warm-up drills: a chapter in the step timeline and the player it opens.
   const [drillsOpen, setDrillsOpen] = useState(false);
-  const warmup = useMemo(() => (workout ? placeDynamicWarmup(workout, buildStepChapters(steps)) : null), [workout]);
+  const drillsAfter = useMemo(() => dynamicWarmupAfter(steps, buildStepChapters(steps)), [workout]);
   const shares = useMemo(() => summarizeIntensityShares(steps, PROFILE_OPTIONS), [steps]);
   // Quality workouts only: the average pace of the whole main part, rests left out.
   const mainPace = useMemo(() => findMainPartPace(steps), [steps]);
@@ -428,7 +428,7 @@ export function ScheduledWorkoutDetails() {
                 steps={steps}
                 activeKey={linkedStep}
                 onSelect={setLinkedStep}
-                warmup={warmup ? { ...warmup, showNew: isAthlete, onOpen: () => setDrillsOpen(true) } : null}
+                warmup={drillsAfter != null ? { afterChapter: drillsAfter, showNew: isAthlete, onOpen: () => setDrillsOpen(true) } : null}
               />
             ) : (
               <p className="g-small g-muted m-0">{t('No planned steps were returned for this scheduled workout.')}</p>
@@ -546,7 +546,7 @@ export function ScheduledWorkoutDetails() {
           </GlassCard>
         </div>
       </div>
-      {warmup ? <DynamicWarmupSheet open={drillsOpen} onOpenChange={setDrillsOpen} kind={warmup.kind} /> : null}
+      {drillsAfter != null ? <DynamicWarmupSheet open={drillsOpen} onOpenChange={setDrillsOpen} /> : null}
       {canEdit ? (
         <AssignmentContentEditor
           assignment={editOpen ? workout : null}

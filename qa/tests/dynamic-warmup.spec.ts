@@ -3,7 +3,7 @@ import { authFile } from './qa-env';
 
 // 2026-11-25: the dynamic warm-up. A chapter in the step list of a planned workout (between the warm-up and Strides) that
 // opens the drill player: the figure turns all the way round by hand without closing the sheet, and ✕ returns to the same
-// place. An easy run gets four drills at the start, a completed workout none. The workout call is answered here.
+// place. Every workout with a warm-up block has all ten; one without a warm-up has none. The workout call is answered here.
 test.use({ storageState: authFile('noa') });
 
 const step = (stepKey: string, stepType: string, value: number, unit: string, extra: object = {}) => ({
@@ -63,10 +63,11 @@ test('the drills stand between the warm-up and Strides, the figure turns by hand
   await expect.poll(async () => Math.abs((await press.boundingBox())!.y - before)).toBeLessThan(3);
 });
 
-test('an easy run gets four drills at the start; a completed workout none', async ({ page }) => {
-  await openWorkout(page, 'qa-dyn-easy', { code: 'EASY·45m', workoutType: 'easy', resolvedSteps: [step('e', 'run', 45, 'minutes')] });
-  await expect(page.locator('[data-testid=scheduled-step-list] .g-step-chapter').first()).toContainText('לפני שיוצאים · 4 תרגילים');
+test('an easy run with a warm-up block has all ten drills; a workout without a warm-up none', async ({ page }) => {
+  const easy = { code: 'EASY·45m', workoutType: 'easy' };
+  await openWorkout(page, 'qa-dyn-easy', { ...easy, resolvedSteps: [step('w', 'warmup', 10, 'minutes'), step('e', 'run', 45, 'minutes')] });
+  await expect(page.getByTestId('dynamic-warmup-chapter')).toContainText('10 תרגילים');
 
-  await openWorkout(page, 'qa-dyn-done', { executionStatus: 'completed' });
+  await openWorkout(page, 'qa-dyn-none', { ...easy, resolvedSteps: [step('e', 'run', 45, 'minutes')] });
   await expect(page.getByTestId('dynamic-warmup-chapter')).toHaveCount(0);
 });
