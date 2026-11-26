@@ -4,6 +4,8 @@ import type { Dictionary } from '../i18n.ts';
 export const dayHe: Dictionary = {
   // Page
   'Training day': 'יום האימונים',
+  // A workout planned for another day and run on this one (25.11).
+  'Planned for {date}': 'תוכנן ל־{date}',
   'Day summary': 'סיכום היום',
   'Training day: who did what': 'יום האימונים: מי ביצע מה',
   'Previous day': 'היום הקודם',

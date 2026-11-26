@@ -7,6 +7,7 @@ import { t, tn } from '../../../i18n/i18n.ts';
 import { withBackNavigation } from '../../../navigation/backNavigation';
 import { isEndpointUnavailable } from '../../../utils/coachGlass';
 import { describeAttendance, getAttendanceState, sortAttendance, type AttendanceState } from '../../../utils/coachMorning';
+import { describePlannedFor } from '../../../utils/dayReport.ts';
 import { FitOneLine } from '../../brand/FitOneLine';
 import { GlassAvatar, GlassErrorState, GlassSkeleton } from '../../glass';
 
@@ -150,14 +151,16 @@ export function TodayGridBody({ data, back, allLink }: { data: CoachDayReportRes
         <ul className="g-cm-att m-0 list-none p-0" aria-label={t('Athletes')}>
           {athletes.map((athlete) => {
             const attendance = getAttendanceState(athlete);
+            const plannedFor = athlete.workouts.map(describePlannedFor).find(Boolean);
             const line = describeAttendance(athlete);
+            const spoken = [line, plannedFor].filter(Boolean).join(' · ');
             return (
               <li key={athlete.athleteId} className="min-w-0" data-attendance={attendance}>
                 <Link
                   className="g-cm-att-cell"
                   to={athleteTarget(athlete)}
                   state={withBackNavigation({ athleteEmail: athlete.email, source: 'coach-day-report' }, back)}
-                  aria-label={`${athlete.displayName} · ${t(STATE_LABEL[attendance])}${line ? ` · ${line}` : ''}`}
+                  aria-label={`${athlete.displayName} · ${t(STATE_LABEL[attendance])}${spoken ? ` · ${spoken}` : ''}`}
                   title={athlete.displayName}
                 >
                   <span className="g-cm-att-ring" data-state={attendance}>
@@ -167,7 +170,8 @@ export function TodayGridBody({ data, back, allLink }: { data: CoachDayReportRes
                   {/* Computer (2026-11-23 redesign): a row per athlete — full name, the line, the status as a tag. */}
                   <FitOneLine className="g-cm-att-full" minPx={11} dir="auto">{athlete.displayName}</FitOneLine>
                   <span className="g-cm-att-tag" data-state={attendance} aria-hidden="true">{t(STATE_LABEL[attendance])}</span>
-                  <span className="g-cm-att-sub g-num" dir="ltr">{line || ' '}</span>
+                  {/* Run today, planned for another day: the computer row says when (the phone's avatar cell has no room). */}
+                  <span className="g-cm-att-sub g-num" dir={plannedFor ? 'auto' : 'ltr'}>{line || ' '}{plannedFor ? <span className="g-cm-att-when">{line ? ' · ' : ''}{plannedFor}</span> : null}</span>
                 </Link>
               </li>
             );

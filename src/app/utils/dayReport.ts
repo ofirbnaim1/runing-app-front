@@ -250,6 +250,13 @@ export function summarizeTodayFromUpcoming(
   return teaser;
 }
 
+/** "Planned for 25.11" when the workout was planned for another day and run on this one; null otherwise. */
+export function describePlannedFor(workout: Pick<CoachDayWorkout, 'plannedForDate'>): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(workout.plannedForDate ?? '');
+  if (!match) return null;
+  return t('Planned for {date}', { date: `${Number(match[3])}.${Number(match[2])}` });
+}
+
 /** A finished planned workout (it has a run) that the coach has not opened. A missing flag means no dot. */
 export function isWorkoutUnseen(workout: Pick<CoachDayWorkout, 'activityId' | 'actualDistanceKm' | 'coachSeen'>): boolean {
   return workout.coachSeen === false && Boolean(workout.activityId) && workout.actualDistanceKm != null;
