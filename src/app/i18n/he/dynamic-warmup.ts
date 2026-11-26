@@ -13,6 +13,8 @@ export const dynamicWarmupHe: Dictionary = {
   'Drill {current} of {total}': 'תרגיל {current} מתוך {total}',
   'Previous drill': 'הקודם',
   'Next drill': 'התרגיל הבא',
+  'To the previous drill': 'לתרגיל הקודם',
+  'To the next drill': 'לתרגיל הבא',
   'Done, back to the workout': 'סיימתי, חזרה לאימון',
   'Working now · {part}': 'עובד עכשיו · {part}',
   'Drag with a finger': 'גוררים עם האצבע',

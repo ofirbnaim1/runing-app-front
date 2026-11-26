@@ -69,6 +69,17 @@ test('the drills stand between the warm-up and Strides, the figure turns by hand
     await clearOfFigure();
   }
   await expect(sheet.getByRole('heading', { name: 'B-Skip' })).toBeVisible();
+  // The arrows on the picture: the right one goes back, the left one goes on; none past either end.
+  const back = sheet.getByRole('button', { name: 'לתרגיל הקודם' });
+  const on = sheet.getByRole('button', { name: 'לתרגיל הבא' });
+  await expect(on).toHaveCount(0);
+  const stageBox = (await stage.boundingBox())!;
+  expect((await back.boundingBox())!.x).toBeGreaterThan(stageBox.x + stageBox.width / 2);
+  await back.click();
+  await expect(sheet.getByRole('heading', { name: 'A-Skip' })).toBeVisible();
+  expect((await on.boundingBox())!.x).toBeLessThan(stageBox.x + stageBox.width / 2);
+  await on.click();
+  await expect(sheet.getByRole('heading', { name: 'B-Skip' })).toBeVisible();
   await page.screenshot({ path: `test-results/dynamic-warmup-${test.info().project.name}.png` });
   await sheet.getByRole('button', { name: 'סיימתי, חזרה לאימון' }).click();
   await expect(sheet).toBeHidden();

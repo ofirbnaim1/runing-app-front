@@ -49,6 +49,18 @@ button.dw-turn { pointer-events: auto; cursor: pointer; color: var(--g-text); }
 button.dw-turn::before { content: ''; position: absolute; inset: -8px; }
 .dw-chip { pointer-events: none; }
 span.dw-turn { padding: 4px 11px; border-radius: 16px; line-height: 1.25; }
+/* Previous / next arrows at the two edges of the picture, centred on the figure, away from its middle. */
+.dw-nav { position: absolute; z-index: 3; top: calc((100% - var(--dw-strip)) / 2); transform: translateY(-50%); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: rgba(20,17,28,.55); border: 1px solid rgba(255,255,255,.16); color: var(--g-text); cursor: pointer; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: background .15s, border-color .15s, transform .15s; }
+.dw-nav[data-side="prev"] { inset-inline-start: 8px; }
+.dw-nav[data-side="next"] { inset-inline-end: 8px; }
+.dw-nav svg { width: 22px; height: 22px; }
+.dw-nav:hover { background: rgba(179,92,240,.32); border-color: rgba(211,162,255,.5); }
+.dw-nav:active { transform: translateY(-50%) scale(.93); }
+.dw-nav:focus-visible { outline: 2px solid #d3a2ff; outline-offset: 2px; }
+.dw.is-desk .dw-nav { width: 48px; height: 48px; }
+.dw.is-desk .dw-nav[data-side="prev"] { inset-inline-start: 14px; }
+.dw.is-desk .dw-nav[data-side="next"] { inset-inline-end: 14px; }
+@media (prefers-reduced-motion: reduce) { .dw-nav { transition: none; } }
 /* The scroll lock clips the full-height body, and the page behind jumps to its top. While the player is open (and as it
    closes) the body keeps its own height, so the page stays where the chapter was pressed. */
 html:has(.dw) body { height: auto; }

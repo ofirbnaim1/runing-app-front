@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, Rotate3d, RotateCcw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Rotate3d, RotateCcw } from 'lucide-react';
 import { BottomSheet, useIsDesktopDialog } from '../ui/bottom-sheet';
 import { cn } from '../ui/utils';
 import { t } from '../../i18n/i18n.ts';
@@ -129,6 +129,17 @@ export function DynamicWarmupSheet({ open, onOpenChange }: { open: boolean; onOp
           <div className="dw-stage">
             <DrillStage id={drill.id} name={t(drill.name)} desktop={desktop} />
             <span className="dw-chip"><i aria-hidden="true" />{t('Working now · {part}', { part: t(drill.part) })}</span>
+            {/* Arrows on the picture, in reading order: the right one goes back, the left one goes on. */}
+            {at > 0 ? (
+              <button type="button" className="dw-nav" data-side="prev" aria-label={t('To the previous drill')} onClick={() => setAt(at - 1)}>
+                <ChevronRight aria-hidden="true" />
+              </button>
+            ) : null}
+            {last ? null : (
+              <button type="button" className="dw-nav" data-side="next" aria-label={t('To the next drill')} onClick={() => setAt(at + 1)}>
+                <ChevronLeft aria-hidden="true" />
+              </button>
+            )}
           </div>
           {desktop ? null : text}
           <div className="dw-list">
