@@ -43,7 +43,7 @@ function loadEngine(): Promise<Engine> {
 let turnedOnce = false;
 
 /** The figure, turned all the way round by hand. Its recorded clip stands in until it is ready, and where there is no 3D. */
-function DrillStage({ id, name, desktop }: { id: string; name: string; desktop: boolean }) {
+export function DrillStage({ id, name, desktop }: { id: string; name: string; desktop: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const player = useRef<Engine | null>(null);
   const wanted = useRef(id);
