@@ -1,22 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AthleteWorkoutListItemDto } from '../api/contracts.ts';
-import { emailHash, isNewsAudience, upcomingPlannedIds } from './dynamicWarmupNews.ts';
+import { upcomingPlannedIds } from './dynamicWarmupNews.ts';
 import { hasDynamicWarmup } from '../components/planning/dynamic-warmup.ts';
 import type { ResolvedWorkoutStep } from '../api/planning-contracts.ts';
 
 const item = (id: string, date: string, extra: Partial<AthleteWorkoutListItemDto> = {}) =>
   ({ id, type: 'planned', status: 'scheduled', scheduledDate: date, assignedWorkoutId: id, ...extra } as AthleteWorkoutListItemDto);
-
-test('the Home window is only for the owner athlete account for now, in any letter case', () => {
-  assert.equal(isNewsAudience('ofirbnaim@gmail.com'), true);
-  assert.equal(isNewsAudience(' OfirBnaim@Gmail.com '), true);
-  assert.equal(isNewsAudience('ofir2880@gmail.com'), false);
-  assert.equal(isNewsAudience('someone@example.com'), false);
-  assert.equal(isNewsAudience(''), false);
-  assert.equal(isNewsAudience(null), false);
-  assert.match(emailHash('a@b.c'), /^[0-9a-f]{8}$/);
-});
 
 test('it leads to coming planned workouts that are not done, nearest first', () => {
   const items = [

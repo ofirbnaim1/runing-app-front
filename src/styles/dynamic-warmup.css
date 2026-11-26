@@ -100,8 +100,10 @@ html:has(.dw) body { height: auto; }
 .g-sheet.dw-news .g-sheet-handle, .g-sheet.dw-news .g-sheet-tray { display: none; }
 .g-sheet.dw-news > .flex { flex: 0 10 auto; min-height: 60px; overflow-y: auto; padding-inline-end: 0; }
 .g-sheet.dw-news > .g-sheet-body { order: -1; flex: 0 100 clamp(190px, 38dvh, 330px); min-height: 80px; margin: 0 0 18px; overflow: hidden; }
-.dw-news-stage { position: relative; height: 100%; overflow: hidden; border: 1px solid rgba(255,255,255,.08); border-radius: 20px; background: radial-gradient(60% 60% at 50% 48%, rgba(179,92,240,.3), transparent 76%), rgba(0,0,0,.22); }
-.dw-news-stage img { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); object-fit: contain; display: block; }
+.dw-news-stage { --dw-strip: 46px; container-type: size; position: relative; height: 100%; overflow: hidden; border: 1px solid rgba(255,255,255,.08); border-radius: 20px; background: radial-gradient(60% 60% at 50% 48%, rgba(179,92,240,.3), transparent 76%), rgba(0,0,0,.22); }
+/* The figure fills the stage height above the turn hint (the player sizes it by width, this stage is wider than tall). */
+.dw-news-stage .dw-3d { height: auto; }
+.dw-news-stage .dw-fig { top: 8px; }
 .dw-news .g-h3 { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .dw-news-tag { padding: 2px 11px; border-radius: 999px; background: #b35cf0; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.6; }
 .dw-news-name { font-size: 25px; font-weight: 700; line-height: 1.2; }

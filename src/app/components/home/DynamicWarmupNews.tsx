@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { BottomSheet } from '../ui/bottom-sheet';
+import { BottomSheet, useIsDesktopDialog } from '../ui/bottom-sheet';
 import { withBackNavigation } from '../../navigation/backNavigation';
 import { t } from '../../i18n/i18n.ts';
 import { getAthletePlannedWorkoutDetail } from '../../api/coach';
 import type { AthleteWorkoutListItemDto } from '../../api/contracts';
 import { readFlag, writeFlag } from '../../utils/appMove.ts';
 import { toTodayKey } from '../../utils/homeToday';
-import { isNewsAudience, NEWS_KEY, upcomingPlannedIds } from '../../utils/dynamicWarmupNews.ts';
-import { DYN_BASE, hasDynamicWarmup } from '../planning/dynamic-warmup.ts';
-import { landOnDrills } from '../planning/DynamicWarmup';
+import { NEWS_DRILL, NEWS_KEY, upcomingPlannedIds } from '../../utils/dynamicWarmupNews.ts';
+import { DRILLS, hasDynamicWarmup } from '../planning/dynamic-warmup.ts';
+import { DrillStage, landOnDrills } from '../planning/DynamicWarmup';
 
 type Props = { athleteEmail: string; clubId: string; workouts: ReadonlyArray<AthleteWorkoutListItemDto> };
 
@@ -19,9 +19,11 @@ type Props = { athleteEmail: string; clubId: string; workouts: ReadonlyArray<Ath
  */
 export function DynamicWarmupNews({ athleteEmail, clubId, workouts }: Props) {
   const navigate = useNavigate();
+  const desktop = useIsDesktopDialog();
   const [target, setTarget] = useState<string | null>(null);
   const [done, setDone] = useState(() => readFlag(NEWS_KEY));
-  const wanted = !done && Boolean(clubId) && isNewsAudience(athleteEmail);
+  // Every athlete, once per device (2026-11-26: opened to all after the owner checked it on his phone).
+  const wanted = !done && Boolean(clubId) && Boolean(athleteEmail);
   const candidates = wanted ? upcomingPlannedIds(workouts, toTodayKey(new Date())).join(',') : '';
 
   useEffect(() => {
@@ -58,7 +60,8 @@ export function DynamicWarmupNews({ athleteEmail, clubId, workouts }: Props) {
       description={t('Dynamic warm-up news text')}
       footer={<button type="button" className="g-btn g-btn-accent g-btn-block" onClick={go}>{t('See it in the coming workout')}</button>}
     >
-      <div className="dw-news-stage"><img src={`${import.meta.env.BASE_URL}${DYN_BASE}swing.webp`} alt="" /></div>
+      {/* The same figure as in the drill player: it moves, and a finger or the mouse turns it all the way round. */}
+      <div className="dw-news-stage"><DrillStage id={NEWS_DRILL} name={t(DRILLS.find((drill) => drill.id === NEWS_DRILL)!.name)} desktop={desktop} /></div>
     </BottomSheet>
   );
 }
