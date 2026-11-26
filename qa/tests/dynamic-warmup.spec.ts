@@ -103,3 +103,20 @@ test('an easy run with a warm-up block has all ten drills; a workout without a w
   await openWorkout(page, 'qa-dyn-none', { ...easy, resolvedSteps: [step('e', 'run', 45, 'minutes')] });
   await expect(page.getByTestId('dynamic-warmup-chapter')).toHaveCount(0);
 });
+
+// 2026-11-26: the one-time Home window that leads to the drills is for the owner's athlete account only for now. Another
+// athlete with a coming workout that warms up sees Home without it.
+test('the Home window about the drills does not show to other athletes yet', async ({ page }) => {
+  const date = new Date().toISOString().slice(0, 10);
+  await page.route(/\/api\/athlete\/workouts(\?|$)/, (route) => route.fulfill({
+    json: { items: [{ id: 'qa-dyn', type: 'planned', status: 'scheduled', title: 'QA', scheduledDate: date, completedAt: null, activityId: null,
+      assignedWorkoutId: 'qa-dyn', plannedWorkoutKey: 'qa', distanceMeters: null, durationSeconds: null, targetSummary: '', source: 'planned', comparisonAvailable: false }] },
+  }));
+  await page.route(/\/api\/athlete\/planned-workouts\/qa-dyn(\?|$)/, (route) => route.fulfill({
+    json: { assignedWorkoutId: 'qa-dyn', scheduledDate: date, name: 'QA', code: 'INTV', workoutType: 'intervals', status: 'assigned', resolvedSteps: quality },
+  }));
+  await page.goto('/');
+  await expect(page.getByTestId('home-layout')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(page.getByTestId('dynamic-warmup-news')).toHaveCount(0);
+});

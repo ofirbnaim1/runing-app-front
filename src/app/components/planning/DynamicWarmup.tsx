@@ -151,11 +151,24 @@ export function DynamicWarmupSheet({ open, onOpenChange }: { open: boolean; onOp
   );
 }
 
+let land = false;
+/** The next drills chapter to mount scrolls itself into view (the Home window leads here). */
+export const landOnDrills = () => { land = true; };
+
 /** The chapter inside the step timeline. `showNew`: the athlete sees "new" until the drills were opened once on this device. */
 export function DynamicWarmupChapter({ showNew, onOpen }: { showNew: boolean; onOpen: () => void }) {
   const [seen, setSeen] = useState(() => readFlag(SEEN_KEY));
+  const chapter = useRef<HTMLElement>(null);
+  // Arriving from the Home window: the chapter stands in the middle of the screen once.
+  const [landed] = useState(() => land);
+  useEffect(() => {
+    if (!landed) return undefined;
+    land = false;
+    const id = window.setTimeout(() => chapter.current?.scrollIntoView({ block: 'center' }), 60);
+    return () => window.clearTimeout(id);
+  }, [landed]);
   return (
-    <section className="g-step-chapter" data-dyn="true" data-testid="dynamic-warmup-chapter">
+    <section ref={chapter} className="g-step-chapter" data-dyn="true" data-testid="dynamic-warmup-chapter">
       <header className="g-step-chapter-head">
         <span className="min-w-0">{t('Dynamic warm-up · {count} drills', { count: DRILLS.length })}</span>
         <span className="ms-auto shrink-0">{t('~{count} min', { count: DYNAMIC_WARMUP_MINUTES })}</span>
