@@ -44,7 +44,7 @@ test('a workout without a warm-up block has none', () => {
 });
 
 test('ten drills, every one with Hebrew text and its picture and clip', () => {
-  assert.equal(DRILLS.length, 10);
+  assert.equal(DRILLS.length, 12);
   for (const drill of DRILLS) {
     for (const text of [drill.name, drill.part, drill.dose, drill.cue]) assert.ok(heDictionary[text], text);
     for (const ext of ['png', 'webp']) assert.ok(existsSync(new URL(`../../../../public/${DYN_BASE}${drill.id}.${ext}`, import.meta.url)), `${drill.id}.${ext}`);

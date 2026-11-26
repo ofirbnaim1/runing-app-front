@@ -25,7 +25,7 @@
 .dw-text h3 { margin: 0; font-size: 20px; font-weight: 650; color: var(--g-text); }
 .dw-dose { margin: 2px 0 0; font-size: 16px; font-weight: 600; color: #d3a2ff; }
 .dw-cue { margin: 6px 0 0; font-size: 14px; color: var(--g-text-2); line-height: 1.5; min-height: 3em; }
-.dw-list { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.dw-list { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
 .dw-item { min-width: 0; height: 48px; padding: 2px 0; border: 1px solid transparent; border-radius: 10px; background: rgba(255,255,255,.045); color: var(--g-text-2); font: inherit; cursor: pointer; overflow: hidden; }
 .dw-item img { width: 100%; height: 100%; object-fit: contain; opacity: .75; }
 .dw-item[data-on] { border-color: rgba(179,92,240,.8); background: rgba(179,92,240,.18); }

@@ -1,7 +1,7 @@
 /* The 3D drill stage: one model, one renderer, any drill. Drag turns it all the way round. */
 (function (global) {
-  var VIEW = { head: 0.785, armf: 1.5708, armb: 1.5708, hip: 0.785, ankle: 0.785, swing: 0, knees: 1.5708, butt: 1.5708, askip: 1.5708, bskip: 1.5708 };
-  var KEY = { swing: 'swingR', knees: 'kneesGo', butt: 'buttGo', askip: 'askipGo', bskip: 'bskipGo' };
+  var VIEW = { head: 0.785, armf: 1.5708, armb: 1.5708, hip: 0.785, ankle: 0.785, swing: 0, swingSide: 0.6, lunge: 1.15, knees: 1.5708, butt: 1.5708, askip: 1.5708, bskip: 1.5708 };
+  var KEY = { swing: 'swingR', lunge: 'lungeGo', knees: 'kneesGo', butt: 'buttGo', askip: 'askipGo', bskip: 'bskipGo' };
   var EL0 = 0.035, EL_MIN = -0.06, EL_MAX = 1.15;
   function key(id) { return KEY[id] || id; }
 
@@ -17,6 +17,9 @@
     var ring = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.612, 96), new THREE.MeshBasicMaterial({ color: 0xc9b3e6, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.001; floor.add(ring);
     var road = new THREE.Group(), marks = []; floor.add(road);
+    // the pole the side swings hold on to (it stands where the drill puts the hands)
+    var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 1.9, 24), new THREE.MeshStandardMaterial({ color: 0xc3cad6, roughness: 0.5 }));
+    pole.position.set(0, 0.95, 0.5); pole.visible = false; scene.add(pole);
     (function () {
       function flat(w, l, c, o) { var m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false })); m.rotation.x = -Math.PI / 2; return m; }
       var lc = document.createElement('canvas'); lc.width = 8; lc.height = 256; var lg = lc.getContext('2d'), gl = lg.createLinearGradient(0, 0, 0, 256);
@@ -45,7 +48,7 @@
       cam.position.set(Math.sin(az) * Math.cos(el) * d, y + Math.sin(el) * d, Math.cos(az) * Math.cos(el) * d); cam.lookAt(0, y, 0);
     }
     function size(w, h) { if (!w || !h) return; W = w; H = h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
-    function draw() { if (hot) hot.update(); road.visible = !!cur && key(cur) !== cur && cur !== 'swing'; ring.visible = !road.visible; if (road.visible) moveRoad(); place(); renderer.render(scene, cam); }
+    function draw() { if (hot) hot.update(); pole.visible = cur === 'swingSide'; var dd = cur && Drills.D[key(cur)]; if (dd && dd.road && action) dist = dd.road(action.time); road.visible = !!cur && key(cur) !== cur && cur !== 'swing'; ring.visible = !road.visible; if (road.visible) moveRoad(); place(); renderer.render(scene, cam); }
     function frame(now) {
       raf = global.requestAnimationFrame(frame);
       if (box && (box.clientWidth !== W || box.clientHeight !== H)) size(box.clientWidth, box.clientHeight);

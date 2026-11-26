@@ -34,7 +34,7 @@ test('the drills stand between the warm-up and Strides, the figure turns by hand
   await openWorkout(page, 'qa-dyn', {});
   const chapters = page.locator('[data-testid=scheduled-step-list] .g-step-chapter');
   const card = page.getByTestId('dynamic-warmup-chapter');
-  await expect(card).toContainText('10 תרגילים');
+  await expect(card).toContainText('12 תרגילים');
   await expect(chapters.nth(1)).toHaveAttribute('data-dyn', 'true');
   await expect(chapters.nth(2)).toContainText('Strides');
 
@@ -44,7 +44,7 @@ test('the drills stand between the warm-up and Strides, the figure turns by hand
   await press.click();
   const sheet = page.getByTestId('dynamic-warmup-sheet');
   await expect(sheet.getByRole('heading', { name: 'סיבובי ראש' })).toBeVisible();
-  await expect(sheet.locator('.dw-item')).toHaveCount(10);
+  await expect(sheet.locator('.dw-item')).toHaveCount(12);
 
   const stage = sheet.getByTestId('drill-stage');
   await expect(stage).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
@@ -64,7 +64,7 @@ test('the drills stand between the warm-up and Strides, the figure turns by hand
   await expect(sheet.getByRole('button', { name: 'לזווית ההתחלה' })).toBeVisible();
   await clearOfFigure();
 
-  for (let drill = 2; drill <= 10; drill += 1) {
+  for (let drill = 2; drill <= 12; drill += 1) {
     await sheet.getByRole('button', { name: 'התרגיל הבא' }).click();
     await clearOfFigure();
   }
@@ -78,7 +78,7 @@ test('the drills stand between the warm-up and Strides, the figure turns by hand
 test('an easy run with a warm-up block has all ten drills; a workout without a warm-up none', async ({ page }) => {
   const easy = { code: 'EASY·45m', workoutType: 'easy' };
   await openWorkout(page, 'qa-dyn-easy', { ...easy, resolvedSteps: [step('w', 'warmup', 10, 'minutes'), step('e', 'run', 45, 'minutes')] });
-  await expect(page.getByTestId('dynamic-warmup-chapter')).toContainText('10 תרגילים');
+  await expect(page.getByTestId('dynamic-warmup-chapter')).toContainText('12 תרגילים');
 
   await openWorkout(page, 'qa-dyn-none', { ...easy, resolvedSteps: [step('e', 'run', 45, 'minutes')] });
   await expect(page.getByTestId('dynamic-warmup-chapter')).toHaveCount(0);

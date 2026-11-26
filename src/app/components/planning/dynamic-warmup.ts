@@ -16,7 +16,9 @@ export const DRILLS: readonly Drill[] = [
   { id: 'armb', name: tk('Arm circles backward'), part: tk('Shoulders and arms'), dose: tk('10 circles'), cue: tk('The same circle the other way, chest open') },
   { id: 'hip', name: tk('Hip circles'), part: tk('Pelvis'), dose: tk('5 each way'), cue: tk('Hands on the waist, only the pelvis draws a circle') },
   { id: 'ankle', name: tk('Ankle circles'), part: tk('Ankle'), dose: tk('10 each leg'), cue: tk('The foot draws a full circle in the air, then switch legs') },
-  { id: 'swing', name: tk('Leg swings'), part: tk('Hip joint'), dose: tk('10 each leg'), cue: tk('Tall steady body, the leg crosses in front and swings out, then switch') },
+  { id: 'swing', name: tk('Leg swings forward and back'), part: tk('Hip joint'), dose: tk('10 each leg'), cue: tk('Tall steady body, the leg swings forward and back, then switch') },
+  { id: 'swingSide', name: tk('Leg swings side to side'), part: tk('Hip adductors and abductors'), dose: tk('10 each leg'), cue: tk('Hands on a pole, the leg moves side to side in front of the body, pelvis level') },
+  { id: 'lunge', name: tk('Walking lunge with a twist'), part: tk('Glutes, thighs and upper back'), dose: tk('5 each leg'), cue: tk('A long step forward, the back knee sinks toward the floor, torso and arms turn to the front leg') },
   { id: 'knees', name: tk('Knees to chest'), part: tk('Thigh and knee'), dose: tk('10 each leg'), cue: tk('Running forward, the knee rises to waist height, tall back') },
   { id: 'butt', name: tk('Butt kicks'), part: tk('Hamstring'), dose: tk('10 each leg'), cue: tk('Running forward, heel to the seat') },
   { id: 'askip', name: tk('A-Skip'), part: tk('Hip flexors and calf'), dose: tk('10 each leg'), cue: tk('Knee to pelvis height, toes pulled up, a small hop on the standing leg') },
@@ -24,7 +26,7 @@ export const DRILLS: readonly Drill[] = [
 ];
 
 /** Rounded up: the drills with both sides and the switch between them. */
-export const DYNAMIC_WARMUP_MINUTES = 6;
+export const DYNAMIC_WARMUP_MINUTES = 8;
 
 const warmsUp = (step: ResolvedWorkoutStep): boolean => (step.stepType || '').trim().toLowerCase() === 'warmup' || (step.children ?? []).some(warmsUp);
 

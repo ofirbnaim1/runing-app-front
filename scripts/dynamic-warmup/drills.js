@@ -126,6 +126,62 @@
     var AL = armDir(b.lSh, V(0.8, -0.6, 0.12), V(0.75, -0.45, 0.35)), AR = armDir(b.rSh, V(-0.8, -0.6, 0.12), V(-0.75, -0.45, 0.35));
     return pack(b, L, R, AL, AR);
   } };
+  /* 6b. leg swings side to side, facing a pole (right leg): both hands on the pole in front at chest height, the body leans in a
+     little, the swinging leg passes in front of the standing leg across the body and out to the side, hips stay square. */
+  var POLE = { z: 0.5, y: 1.2 };
+  D.swingSide = { T: 1.5, lift: function () { return 0; }, gen: function (t) {
+    var s = Math.sin(TAU * t / this.T), th = s > 0 ? 0.78 * s : 0.62 * s;   // + = out to the right, - = across to the left
+    var b = body({ P: V(0, BASEY, 0), U: V(0.07 * th, 1, 0.1), roll: -0.07 * th });
+    var L = stand(b, 1);
+    var dir = V(-Math.sin(th), -Math.cos(th), 0.3 * Math.max(0, -s) + 0.05).normalize();
+    var ank = b.rHip.clone().add(dir.multiplyScalar(LEG * 0.985));
+    ank.y = Math.max(ank.y, L.ankle.y + 0.08);
+    var knee = ik(b.rHip, ank, TH, SH, V(0, 0.1, 1)), ft = foot(ank, 0.25);
+    function hand(sd) {
+      var S = sd > 0 ? b.lSh : b.rSh, w = V(sd * 0.075, POLE.y, POLE.z - 0.035);
+      return { elbow: ik(S, w, UA, FA, V(sd, -0.9, -0.2)), wrist: w };
+    }
+    return pack(b, L, { knee: knee, ankle: ank, toe: ft.toe, heel: ft.heel }, hand(1), hand(-1));
+  } };
+  /* 6c. walking lunge with a torso turn: a long step forward, the back knee sinks toward the floor, the front shin stays near
+     upright; at the bottom the chest and the straight arms turn toward the front leg and back, then the back leg comes through
+     into the next lunge. One step = T/2, right leg in front first. The pelvis is the fixed point and the floor runs back under it
+     (road() = how far the body has gone), slow in the lunge and fast while standing up, so the planted feet never slide. */
+  D.lungeGo = (function () {
+    var T = 4.4, S = 0.9, A = 0.62, G0 = 0.024;   // S = stride (the foot gap in the lunge), A = where the new front ball lands
+    var gR = curve([[0, 0], [0.3, -0.16 * S], [0.52, -0.31 * S], [0.74, -0.15 * S]], 1);
+    var yC = curve([[0, 0.77], [0.3, 0.6], [0.5, 0.59], [0.74, 0.9], [0.88, 0.93]], 1);
+    var pB = curve([[0, 0.32], [0.24, 1.0], [0.52, 1.02], [0.62, 0.95], [0.66, 0.6]], 1);
+    var tw = curve([[0, 0], [0.2, 0.05], [0.36, 1], [0.48, 1], [0.66, 0.05], [0.9, 0]], 1);
+    function g(s) { return S * s + gR(s); }
+    function onBall(hip, sd, z, p) {   // the ball of the foot on the floor at z, heel lifted by p
+      var tv = rotX(V(0, -0.06, 0.14), p), ank = V(hip.x + sd * 0.012, G0 - tv.y, z - tv.z);
+      var f = foot(ank, p);
+      return { knee: ik(hip, ank, TH, SH, V(sd * 0.08, -0.25, 1)), ankle: ank, toe: f.toe, heel: f.heel };
+    }
+    function pose(t) {
+      var w = 2 * t / T, k = Math.floor(w) % 2, s = w - Math.floor(w), front = k === 0 ? -1 : 1, gs = g(s);
+      var P = V(0, yC(s), 0), yaw = 0.62 * front * tw(s);
+      var b = body({ P: P, U: V(0, 1, 0.03), yaw: yaw });
+      var fHip = front > 0 ? b.lHip : b.rHip, bHip = front > 0 ? b.rHip : b.lHip;
+      var F = onBall(fHip, front, A - gs, s < 0.76 ? 0 : 0.32 * ease((s - 0.76) / 0.24)), B;
+      if (s < 0.66) B = onBall(bHip, -front, A - S - gs, pB(s));
+      else {   // the back leg swings through: ball from behind to the next landing, knee drives forward, toes up, then flat
+        var x = (s - 0.66) / 0.34, e = ease(x), zg = A - S + 2 * S * e - gs;
+        var p = 0.6 * (1 - ease(x / 0.45)) - 0.28 * Math.sin(Math.PI * x);
+        var tv = rotX(V(0, -0.06, 0.14), p), toe = V(bHip.x - front * 0.012, G0 + 0.2 * Math.sin(Math.PI * Math.pow(x, 0.85)), zg);
+        var ank = toe.clone().sub(tv), f = foot(ank, p);
+        B = { knee: ik(bHip, ank, TH, SH, V(0, 0.1, 1)), ankle: ank, toe: f.toe, heel: f.heel };
+      }
+      // straight arms in front of the chest, hands together, turning with the chest
+      var Ls = b.lSh.clone().sub(b.rSh).normalize(), fw = new T3.Vector3().crossVectors(Ls, b.U).normalize();
+      var mid = b.lSh.clone().add(b.rSh).multiplyScalar(0.5).add(fw.multiplyScalar(0.47)).add(b.U.clone().multiplyScalar(-0.13));
+      function hand(sd) { var S2 = sd > 0 ? b.lSh : b.rSh, wr = mid.clone().add(Ls.clone().multiplyScalar(sd * 0.04)); return { elbow: ik(S2, wr, UA, FA, Ls.clone().multiplyScalar(sd).add(b.U.clone().multiplyScalar(-0.7))), wrist: wr }; }
+      return { b: b, L: front > 0 ? F : B, R: front > 0 ? B : F, AL: hand(1), AR: hand(-1) };
+    }
+    return { T: T, lift: function () { return 0; }, road: function (t) { var w = 2 * t / T; return Math.floor(w) * S + g(w - Math.floor(w)); },
+      gen: function (t) { var q = pose(t); return pack(q.b, q.L, q.R, q.AL, q.AR); } };
+  })();
   // 8. knee to chest: lift the knee, both hands hug the shin and pull it in, rise on the standing toes, lower, switch
   D.k2c = { T: 4.6, gen: function (t) {
     var half = this.T / 2, side = t < half ? -1 : 1, u = (t % half) / half;

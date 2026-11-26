@@ -11,7 +11,7 @@ p.on('pageerror', (e) => console.log('ERR', e.message));
 await p.setContent('<body></body>');
 await p.addScriptTag({ path: path.resolve(import.meta.dirname, '../../public/dyn/v1/kit.js') });
 await p.evaluate(async () => { window.E = await DrillEngine.create(); });
-const FPS = { head: 9, hip: 12, ankle: 16, armf: 20, armb: 20, swing: 16, knees: 24, butt: 24, askip: 24, bskip: 24 };
+const FPS = { head: 9, hip: 12, ankle: 16, armf: 20, armb: 20, swing: 16, swingSide: 16, lunge: 16, knees: 24, butt: 24, askip: 24, bskip: 24 };
 for (const id of Object.keys(FPS)) {
   const T = await p.evaluate((i) => E.still(i, 360, 440, 0), id);
   const n = Math.max(10, Math.round(T * FPS[id]));

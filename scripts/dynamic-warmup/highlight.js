@@ -11,6 +11,8 @@
     ankle: { a: side('Right', ['Foot', 'ToeBase', 'Toe_End']) },
     swingR: { a: side('Right', LEG) },
     swingL: { a: side('Left', LEG) },
+    swingSide: { a: side('Right', LEG) },
+    lungeGo: { a: side('Left', LEG).concat(side('Right', LEG), ['Spine1', 'Spine2']) },
     knees: { a: side('Left', LEG), b: side('Right', LEG), live: 'knee' },
     butt: { a: side('Left', LEG), b: side('Right', LEG), live: 'heel' },
     askip: { a: side('Left', LEG), b: side('Right', LEG), live: 'both' },
