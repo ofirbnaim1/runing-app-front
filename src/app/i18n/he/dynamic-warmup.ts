@@ -8,6 +8,9 @@ export const dynamicWarmupHe: Dictionary = {
   'Stop here for the drills': 'כאן עוצרים לתרגילים',
   'How to do them': 'איך עושים אותם',
   'New drills tag': 'חדש',
+  // the one-time Home window
+  'Dynamic warm-up news text': 'הוספתי לאימונים 12 תרגילים קצרים, כ־8 דקות, לפני החלק המרכזי. כל תרגיל מודגם בתנועה, ואפשר לסובב את הדמות ולראות אותו מכל כיוון',
+  'See it in the coming workout': 'לראות באימון הקרוב',
   // the player
   'Dynamic warm-up': 'חימום דינמי',
   'Drill {current} of {total}': 'תרגיל {current} מתוך {total}',

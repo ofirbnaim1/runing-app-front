@@ -80,6 +80,15 @@ test('the drills stand between the warm-up and Strides, the figure turns by hand
   expect((await on.boundingBox())!.x).toBeLessThan(stageBox.x + stageBox.width / 2);
   await on.click();
   await expect(sheet.getByRole('heading', { name: 'B-Skip' })).toBeVisible();
+  // Never a scroll inside the player, also with the "done" button of the last drill; nothing cut at its bottom.
+  const fit = await sheet.evaluate((dialog) => {
+    const body = dialog.querySelector('.g-sheet-body')!;
+    const scrolls = [...dialog.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)).length;
+    const cut = Math.max(...[...dialog.querySelectorAll('.dw-item, .dw-text, .dw-stage')].map((e) => e.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom));
+    return { scrolls, cut };
+  });
+  expect(fit.scrolls).toBe(0);
+  expect(fit.cut).toBeLessThanOrEqual(1);
   await page.screenshot({ path: `test-results/dynamic-warmup-${test.info().project.name}.png` });
   await sheet.getByRole('button', { name: 'סיימתי, חזרה לאימון' }).click();
   await expect(sheet).toBeHidden();
@@ -93,4 +102,21 @@ test('an easy run with a warm-up block has all ten drills; a workout without a w
 
   await openWorkout(page, 'qa-dyn-none', { ...easy, resolvedSteps: [step('e', 'run', 45, 'minutes')] });
   await expect(page.getByTestId('dynamic-warmup-chapter')).toHaveCount(0);
+});
+
+// 2026-11-26: the one-time Home window that leads to the drills is for the owner's athlete account only for now. Another
+// athlete with a coming workout that warms up sees Home without it.
+test('the Home window about the drills does not show to other athletes yet', async ({ page }) => {
+  const date = new Date().toISOString().slice(0, 10);
+  await page.route(/\/api\/athlete\/workouts(\?|$)/, (route) => route.fulfill({
+    json: { items: [{ id: 'qa-dyn', type: 'planned', status: 'scheduled', title: 'QA', scheduledDate: date, completedAt: null, activityId: null,
+      assignedWorkoutId: 'qa-dyn', plannedWorkoutKey: 'qa', distanceMeters: null, durationSeconds: null, targetSummary: '', source: 'planned', comparisonAvailable: false }] },
+  }));
+  await page.route(/\/api\/athlete\/planned-workouts\/qa-dyn(\?|$)/, (route) => route.fulfill({
+    json: { assignedWorkoutId: 'qa-dyn', scheduledDate: date, name: 'QA', code: 'INTV', workoutType: 'intervals', status: 'assigned', resolvedSteps: quality },
+  }));
+  await page.goto('/');
+  await expect(page.getByTestId('home-layout')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(page.getByTestId('dynamic-warmup-news')).toHaveCount(0);
 });
