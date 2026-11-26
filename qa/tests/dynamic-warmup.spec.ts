@@ -80,6 +80,15 @@ test('the drills stand between the warm-up and Strides, the figure turns by hand
   expect((await on.boundingBox())!.x).toBeLessThan(stageBox.x + stageBox.width / 2);
   await on.click();
   await expect(sheet.getByRole('heading', { name: 'B-Skip' })).toBeVisible();
+  // Never a scroll inside the player, also with the "done" button of the last drill; nothing cut at its bottom.
+  const fit = await sheet.evaluate((dialog) => {
+    const body = dialog.querySelector('.g-sheet-body')!;
+    const scrolls = [...dialog.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)).length;
+    const cut = Math.max(...[...dialog.querySelectorAll('.dw-item, .dw-text, .dw-stage')].map((e) => e.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom));
+    return { scrolls, cut };
+  });
+  expect(fit.scrolls).toBe(0);
+  expect(fit.cut).toBeLessThanOrEqual(1);
   await page.screenshot({ path: `test-results/dynamic-warmup-${test.info().project.name}.png` });
   await sheet.getByRole('button', { name: 'סיימתי, חזרה לאימון' }).click();
   await expect(sheet).toBeHidden();
