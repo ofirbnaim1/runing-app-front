@@ -32,9 +32,9 @@
 .dw-item[data-on] img { opacity: 1; }
 .dw.is-desk .dw-main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; }
 .dw.is-desk .dw-stage { height: 100%; min-height: 506px; }
-.dw.is-desk .dw-list { display: flex; flex-direction: column; gap: 3px; }
+.dw.is-desk .dw-list { display: flex; flex-direction: column; gap: 2px; }
 .dw.is-desk .dw-text { text-align: start; padding-bottom: 12px; margin-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,.09); min-height: 126px; }
-.dw.is-desk .dw-item { display: flex; align-items: center; gap: 10px; height: 38px; padding: 2px 10px; background: transparent; text-align: start; font-size: 14px; }
+.dw.is-desk .dw-item { display: flex; align-items: center; gap: 10px; height: 34px; padding: 2px 10px; background: transparent; text-align: start; font-size: 14px; }
 .dw.is-desk .dw-item:hover { background: rgba(255,255,255,.05); }
 .dw.is-desk .dw-item[data-on] { background: rgba(179,92,240,.18); color: var(--g-text); font-weight: 600; }
 .dw.is-desk .dw-item img { width: 28px; height: 34px; object-fit: contain; }
