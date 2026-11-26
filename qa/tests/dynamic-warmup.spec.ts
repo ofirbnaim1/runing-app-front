@@ -1,0 +1,96 @@
+import { expect, test, type Page } from '@playwright/test';
+import { authFile } from './qa-env';
+
+// 2026-11-25: the dynamic warm-up. A chapter in the step list of a planned workout (between the warm-up and Strides) that
+// opens the drill player: the figure turns all the way round by hand without closing the sheet, and ✕ returns to the same
+// place. Every workout with a warm-up block has all ten; one without a warm-up has none. The workout call is answered here.
+test.use({ storageState: authFile('noa') });
+
+const step = (stepKey: string, stepType: string, value: number, unit: string, extra: object = {}) => ({
+  stepKey, stepType, advancementType: 'automatic', durationKind: unit === 'meters' ? 'distance' : 'time', durationValue: value, durationUnit: unit,
+  plannedNotes: '', targetKind: 'free_text', effortLabel: '', repeatCount: null, children: [], ...extra,
+});
+const quality = [
+  step('w', 'warmup', 20, 'minutes'),
+  { ...step('s', 'repeat', 0, 'seconds'), repeatCount: 4, children: [step('s1', 'run', 100, 'meters', { plannedNotes: 'strides' }), step('s2', 'recover', 60, 'seconds')] },
+  { ...step('m', 'repeat', 0, 'seconds'), repeatCount: 8, children: [step('m1', 'run', 2, 'minutes'), step('m2', 'recover', 2, 'minutes')] },
+  step('c', 'cooldown', 10, 'minutes'),
+];
+
+async function openWorkout(page: Page, id: string, body: object) {
+  const date = new Date().toISOString().slice(0, 10);
+  await page.route(new RegExp(`/api/athlete/planned-workouts/${id}(\\?|$)`), (route) => route.fulfill({
+    json: {
+      assignedWorkoutId: id, assignmentBatchId: 'qa', athleteId: 'qa', athleteEmail: 'qa@example.com', groupId: null, plannedWorkoutId: 'qa',
+      sourceTemplateId: null, scheduledDate: date, name: 'QA', notes: '', code: 'INTV·8×(2m@I/2m)', workoutType: 'intervals', plannedWorkoutKey: 'qa',
+      status: 'assigned', executionStatus: 'planned', deliveryStatus: 'sent', resolvedSteps: quality, ...body,
+    },
+  }));
+  await page.goto(`/workouts/scheduled/${id}`);
+  await expect(page.getByTestId('scheduled-step-list')).toBeVisible();
+}
+
+test('the drills stand between the warm-up and Strides, the figure turns by hand, and ✕ returns to the same place', async ({ page }) => {
+  await openWorkout(page, 'qa-dyn', {});
+  const chapters = page.locator('[data-testid=scheduled-step-list] .g-step-chapter');
+  const card = page.getByTestId('dynamic-warmup-chapter');
+  await expect(card).toContainText('12 תרגילים');
+  await expect(chapters.nth(1)).toHaveAttribute('data-dyn', 'true');
+  await expect(chapters.nth(2)).toContainText('Strides');
+
+  const press = card.getByRole('button');
+  await press.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+  const before = (await press.boundingBox())!.y;
+  await press.click();
+  const sheet = page.getByTestId('dynamic-warmup-sheet');
+  await expect(sheet.getByRole('heading', { name: 'סיבובי ראש' })).toBeVisible();
+  await expect(sheet.locator('.dw-item')).toHaveCount(12);
+
+  const stage = sheet.getByTestId('drill-stage');
+  await expect(stage).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
+  // Neither tag lies on the figure: both stand in the strip under its canvas, in every drill and after a turn.
+  const clearOfFigure = async () => {
+    const figure = (await stage.locator('canvas').boundingBox())!;
+    for (const tag of ['.dw-chip', '.dw-turn']) {
+      expect((await sheet.locator(tag).boundingBox())!.y).toBeGreaterThanOrEqual(figure.y + figure.height);
+    }
+  };
+  await clearOfFigure();
+  const box = (await stage.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 90, box.y + box.height / 2 + 60, { steps: 10 });
+  await page.mouse.up();
+  await expect(sheet.getByRole('button', { name: 'לזווית ההתחלה' })).toBeVisible();
+  await clearOfFigure();
+
+  for (let drill = 2; drill <= 12; drill += 1) {
+    await sheet.getByRole('button', { name: 'לתרגיל הבא', exact: true }).click();
+    await clearOfFigure();
+  }
+  await expect(sheet.getByRole('heading', { name: 'B-Skip' })).toBeVisible();
+  // The arrows on the picture: the right one goes back, the left one goes on; none past either end.
+  const back = sheet.getByRole('button', { name: 'לתרגיל הקודם' });
+  const on = sheet.getByRole('button', { name: 'לתרגיל הבא' });
+  await expect(on).toHaveCount(0);
+  const stageBox = (await stage.boundingBox())!;
+  expect((await back.boundingBox())!.x).toBeGreaterThan(stageBox.x + stageBox.width / 2);
+  await back.click();
+  await expect(sheet.getByRole('heading', { name: 'A-Skip' })).toBeVisible();
+  expect((await on.boundingBox())!.x).toBeLessThan(stageBox.x + stageBox.width / 2);
+  await on.click();
+  await expect(sheet.getByRole('heading', { name: 'B-Skip' })).toBeVisible();
+  await page.screenshot({ path: `test-results/dynamic-warmup-${test.info().project.name}.png` });
+  await sheet.getByRole('button', { name: 'סיימתי, חזרה לאימון' }).click();
+  await expect(sheet).toBeHidden();
+  await expect.poll(async () => Math.abs((await press.boundingBox())!.y - before)).toBeLessThan(3);
+});
+
+test('an easy run with a warm-up block has all ten drills; a workout without a warm-up none', async ({ page }) => {
+  const easy = { code: 'EASY·45m', workoutType: 'easy' };
+  await openWorkout(page, 'qa-dyn-easy', { ...easy, resolvedSteps: [step('w', 'warmup', 10, 'minutes'), step('e', 'run', 45, 'minutes')] });
+  await expect(page.getByTestId('dynamic-warmup-chapter')).toContainText('12 תרגילים');
+
+  await openWorkout(page, 'qa-dyn-none', { ...easy, resolvedSteps: [step('e', 'run', 45, 'minutes')] });
+  await expect(page.getByTestId('dynamic-warmup-chapter')).toHaveCount(0);
+});
