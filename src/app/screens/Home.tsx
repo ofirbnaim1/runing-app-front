@@ -31,6 +31,7 @@ import { hasCoachWorkspace, isGlobalOwner, useSession } from '../session-provide
 import { formatAppDate } from '../utils/formatters';
 import { GarminAppMoveCard } from '../components/home/GarminAppMoveCard';
 import { IntakeHomeCard } from '../components/home/IntakeHomeCard';
+import { DynamicWarmupNews } from '../components/home/DynamicWarmupNews';
 import { INTAKE_PATH, isIntakeCardShown } from '../utils/intake.ts';
 import { GARMIN_HEALTH_PERMISSION_WARNING, isGarminAppMoveNeeded, isGarminHealthExportBlocked, isGarminWorkoutImportBlocked, navigateToGarminConnection, navigateToGarminReconnect, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 import { OldDomainNotice } from '../components/OldDomainNotice';
@@ -391,6 +392,7 @@ export function Home() {
       ) : null}
 
       {isIntakeCardShown(authContext) ? <IntakeHomeCard onOpen={() => navigate(INTAKE_PATH)} /> : null}
+      <DynamicWarmupNews athleteEmail={athleteEmail} clubId={clubId} workouts={athleteWorkouts} />
 
       {isGarminWorkoutImportBlocked(garmin) ? (
         <GarminWorkoutPermissionWarning onReconnect={() => navigateToGarminReconnect(navigate)} />

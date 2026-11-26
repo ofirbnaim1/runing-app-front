@@ -30,6 +30,9 @@ export const DYNAMIC_WARMUP_MINUTES = 8;
 
 const warmsUp = (step: ResolvedWorkoutStep): boolean => (step.stepType || '').trim().toLowerCase() === 'warmup' || (step.children ?? []).some(warmsUp);
 
+/** The workout has a warm-up block, so its step list shows the drills. */
+export const hasDynamicWarmup = (steps: ReadonlyArray<ResolvedWorkoutStep> | null | undefined): boolean => (steps ?? []).some(warmsUp);
+
 /**
  * The chapter the drills stand right after: the warm-up (its last block when it has several in a row). Every workout
  * with a warm-up block has the whole list, of any type; a workout without one has none (null).
