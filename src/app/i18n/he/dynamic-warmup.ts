@@ -11,8 +11,6 @@ export const dynamicWarmupHe: Dictionary = {
   // the player
   'Dynamic warm-up': 'חימום דינמי',
   'Drill {current} of {total}': 'תרגיל {current} מתוך {total}',
-  'Previous drill': 'הקודם',
-  'Next drill': 'התרגיל הבא',
   'To the previous drill': 'לתרגיל הקודם',
   'To the next drill': 'לתרגיל הבא',
   'Done, back to the workout': 'סיימתי, חזרה לאימון',

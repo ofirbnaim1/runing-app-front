@@ -65,7 +65,7 @@ test('the drills stand between the warm-up and Strides, the figure turns by hand
   await clearOfFigure();
 
   for (let drill = 2; drill <= 12; drill += 1) {
-    await sheet.getByRole('button', { name: 'התרגיל הבא' }).click();
+    await sheet.getByRole('button', { name: 'לתרגיל הבא', exact: true }).click();
     await clearOfFigure();
   }
   await expect(sheet.getByRole('heading', { name: 'B-Skip' })).toBeVisible();

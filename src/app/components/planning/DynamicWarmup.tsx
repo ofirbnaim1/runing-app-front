@@ -114,14 +114,8 @@ export function DynamicWarmupSheet({ open, onOpenChange }: { open: boolean; onOp
       title={t('Dynamic warm-up')}
       description={t('Drill {current} of {total}', { current: at + 1, total: DRILLS.length })}
       data-testid="dynamic-warmup-sheet"
-      footer={(
-        <>
-          <button type="button" className="g-btn" disabled={at === 0} onClick={() => setAt(at - 1)}>{t('Previous drill')}</button>
-          <button type="button" className="g-btn g-btn-accent" onClick={() => (last ? onOpenChange(false) : setAt(at + 1))}>
-            {last ? t('Done, back to the workout') : t('Next drill')}
-          </button>
-        </>
-      )}
+      // The arrows on the picture move between drills; only the last drill has a way back to the workout.
+      footer={last ? <button type="button" className="g-btn g-btn-accent" onClick={() => onOpenChange(false)}>{t('Done, back to the workout')}</button> : undefined}
     >
       <div className={cn('dw', desktop && 'is-desk')}>
         <div className="dw-bar" aria-hidden="true">{DRILLS.map((item, i) => <i key={item.id} data-on={i <= at ? 'true' : undefined} />)}</div>
