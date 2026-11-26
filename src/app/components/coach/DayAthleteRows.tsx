@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import type { CoachDayAthlete, CoachDayStatus, CoachDayUnplannedRun, CoachDayWorkout } from '../../api/day-report-contracts';
 import { t } from '../../i18n/i18n.ts';
 import { readCompliancePercent } from '../../utils/coachGlass.ts';
-import { describeFlag, getDayStatusLabel, isRunUnseen, isWorkoutUnseen, toExecutionStatus } from '../../utils/dayReport.ts';
+import { describeFlag, describePlannedFor, getDayStatusLabel, isRunUnseen, isWorkoutUnseen, toExecutionStatus } from '../../utils/dayReport.ts';
 import { EMPTY_METRIC, formatPace } from '../../utils/formatters.ts';
 import { GlassAvatar, StatusBadge, ToneBadge } from '../glass';
 import { FitOneLine } from '../brand/FitOneLine';
@@ -20,6 +20,8 @@ type Entry = {
   name: string;
   isKey: boolean;
   unseen: boolean;
+  /** "Planned for 25.11" when it was run on another day than planned. */
+  plannedFor: string | null;
   plannedKm: number | null;
   actualKm: number | null;
   pace: number | null;
@@ -44,6 +46,7 @@ function toEntries(athlete: CoachDayAthlete): Entry[] {
       name: workout.name || t('Workout'),
       isKey: workout.isKeySession,
       unseen: isWorkoutUnseen(workout),
+      plannedFor: describePlannedFor(workout),
       plannedKm: workout.plannedDistanceKm,
       actualKm: done ? workout.actualDistanceKm : null,
       pace: done ? workout.actualAvgPaceSecondsPerKm : workout.plannedAvgPaceSecondsPerKm,
@@ -59,6 +62,7 @@ function toEntries(athlete: CoachDayAthlete): Entry[] {
     name: t('Unplanned'),
     isKey: false,
     unseen: isRunUnseen(run),
+    plannedFor: null,
     plannedKm: null,
     actualKm: run.distanceKm,
     pace: run.avgPaceSecondsPerKm,
@@ -69,7 +73,7 @@ function toEntries(athlete: CoachDayAthlete): Entry[] {
   const entries = [...workouts, ...runs];
   if (entries.length) return entries;
   return [{
-    key: `rest:${athlete.athleteId}`, athlete, status: 'rest', name: t('No workout planned and no run recorded.'), isKey: false, unseen: false,
+    key: `rest:${athlete.athleteId}`, athlete, status: 'rest', name: t('No workout planned and no run recorded.'), isKey: false, unseen: false, plannedFor: null,
     plannedKm: null, actualKm: null, pace: null, score: null, pain: false, action: null,
   }];
 }
@@ -90,6 +94,7 @@ function RowBody({ entry }: { entry: Entry }) {
           <span className="g-small g-muted flex min-w-0 items-center gap-1.5">
             {entry.isKey ? <Star className="h-3 w-3 shrink-0" style={{ color: 'var(--g-partial)' }} aria-label={t('Key session')} /> : null}
             <span className="min-w-0 truncate" dir="auto">{entry.name}</span>
+            {entry.plannedFor ? <span className="shrink-0" data-planned-for>· {entry.plannedFor}</span> : null}
             {entry.unseen ? <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-g-accent" role="img" aria-label={t('Not seen')} /> : null}
           </span>
           {flags.length ? <span className="g-small g-warn min-w-0 truncate">{flags.join(' · ')}</span> : null}

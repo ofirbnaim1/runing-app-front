@@ -3706,7 +3706,7 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-cm-att-name { max-width: 100%; text-align: center; font-size: 0.75rem; line-height: 1.2; color: var(--g-text); }
 .g-cm-att-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; line-height: 1.2; color: var(--g-muted); }
 /* The computer's row parts (full name, status tag); the phone keeps the avatar grid. */
-.g-cm-att-full, .g-cm-att-tag { display: none; }
+.g-cm-att-full, .g-cm-att-tag, .g-cm-att-when { display: none; }
 /* Coach athlete page, board tab: the computer lays these two wrappers out as columns; on the phone they vanish. */
 .g-av-side, .g-av-main { display: contents; }
 .g-cm-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.75rem; color: var(--g-muted); }
@@ -4398,6 +4398,7 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
   .g-cm-att-name { display: none; }
   .g-cm-att-full { display: block; flex: 1 1 0; text-align: start; font-size: 15px; color: var(--g-text); }
   .g-cm-att-sub { flex: none; max-width: none; font-size: 14px; color: var(--g-text-2); }
+  .g-cm-att-when { display: inline; }
   .g-cm-att-tag {
     --c: var(--g-status-neutral);
     display: inline-flex;

@@ -5,6 +5,7 @@ import {
   buildDayPath,
   countDayFilters,
   describeDayHeadline,
+  describePlannedFor,
   filterDayRows,
   formatDeviation,
   getCompletionPercent,
@@ -188,4 +189,12 @@ test('markRowsSeen clears only the opened workout and recounts', () => {
   assert.equal(rows[0].workouts[0].coachSeen, false);
   const after = markRowsSeen(next, 'x', { kind: 'activity', id: 'r1' });
   assert.equal(after[0].unseenCompletedCount, 0);
+});
+
+// Regression 2026-11-26: a run done today against yesterday's plan was missing from the coach "Today".
+test('describePlannedFor names the planned day only for a workout run on another day', () => {
+  assert.match(describePlannedFor({ plannedForDate: '2026-11-25' }) ?? '', /25\.11/);
+  assert.match(describePlannedFor({ plannedForDate: '2026-01-05' }) ?? '', /5\.1(?!\d)/);
+  assert.equal(describePlannedFor({ plannedForDate: null }), null);
+  assert.equal(describePlannedFor({}), null);
 });

@@ -43,6 +43,8 @@ export interface CoachDayWorkout {
   plannedDistanceKm: number | null;
   plannedDurationSeconds: number | null;
   plannedAvgPaceSecondsPerKm: number | null;
+  /** yyyy-MM-dd, only when the workout was planned for another day and its run was done on the report day. */
+  plannedForDate?: string | null;
   activityId: string | null;
   actualDistanceKm: number | null;
   actualDurationSeconds: number | null;
