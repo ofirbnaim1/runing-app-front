@@ -3,7 +3,8 @@ import type { AthleteWorkoutListItemDto } from '../api/contracts.ts';
 import { readDayKey } from './homeToday.ts';
 
 /** Set once the athlete pressed through to the workout; the window never shows again on this device. */
-export const NEWS_KEY = 'rc.dynamicWarmup.news';
+// v2: the owner pressed the first window on his phone (2026-11-26); the new key shows the turnable figure once more.
+export const NEWS_KEY = 'rc.dynamicWarmup.news.v2';
 
 /** The drill the window shows. */
 export const NEWS_DRILL = 'askip';
