@@ -5,6 +5,9 @@ import { readDayKey } from './homeToday.ts';
 /** Set once the athlete pressed through to the workout; the window never shows again on this device. */
 export const NEWS_KEY = 'rc.dynamicWarmup.news';
 
+/** The drill the window shows. */
+export const NEWS_DRILL = 'askip';
+
 /** FNV-1a (32 bit) of the lowercased email: the accounts stay out of the bundle as plain text. */
 export function emailHash(email: string): string {
   let hash = 0x811c9dc5;
