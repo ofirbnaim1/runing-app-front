@@ -7,7 +7,7 @@ import { getAthletePlannedWorkoutDetail } from '../../api/coach';
 import type { AthleteWorkoutListItemDto } from '../../api/contracts';
 import { readFlag, writeFlag } from '../../utils/appMove.ts';
 import { toTodayKey } from '../../utils/homeToday';
-import { isNewsAudience, NEWS_DRILL, NEWS_KEY, upcomingPlannedIds } from '../../utils/dynamicWarmupNews.ts';
+import { NEWS_DRILL, NEWS_KEY, upcomingPlannedIds } from '../../utils/dynamicWarmupNews.ts';
 import { DRILLS, hasDynamicWarmup } from '../planning/dynamic-warmup.ts';
 import { DrillStage, landOnDrills } from '../planning/DynamicWarmup';
 
@@ -22,7 +22,8 @@ export function DynamicWarmupNews({ athleteEmail, clubId, workouts }: Props) {
   const desktop = useIsDesktopDialog();
   const [target, setTarget] = useState<string | null>(null);
   const [done, setDone] = useState(() => readFlag(NEWS_KEY));
-  const wanted = !done && Boolean(clubId) && isNewsAudience(athleteEmail);
+  // Every athlete, once per device (2026-11-26: opened to all after the owner checked it on his phone).
+  const wanted = !done && Boolean(clubId) && Boolean(athleteEmail);
   const candidates = wanted ? upcomingPlannedIds(workouts, toTodayKey(new Date())).join(',') : '';
 
   useEffect(() => {

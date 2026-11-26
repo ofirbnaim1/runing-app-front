@@ -104,10 +104,16 @@ test('an easy run with a warm-up block has all ten drills; a workout without a w
   await expect(page.getByTestId('dynamic-warmup-chapter')).toHaveCount(0);
 });
 
-// 2026-11-26: the one-time Home window that leads to the drills is for the owner's athlete account only for now. Another
-// athlete with a coming workout that warms up sees Home without it.
-test('the Home window about the drills does not show to other athletes yet', async ({ page }) => {
+// 2026-11-26: the one-time Home window that leads to the drills, open to every athlete. It shows the turnable figure,
+// its only button opens the coming workout that warms up, and it never comes back on that device.
+test('the Home window about the drills shows once and leads to the coming workout', async ({ page }) => {
   const date = new Date().toISOString().slice(0, 10);
+  // The saved login marks the window seen; here it is new, once (the second Home visit keeps the flag the press wrote).
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('qa-news')) return;
+    sessionStorage.setItem('qa-news', '1');
+    localStorage.removeItem('rc.dynamicWarmup.news.v2');
+  });
   await page.route(/\/api\/athlete\/workouts(\?|$)/, (route) => route.fulfill({
     json: { items: [{ id: 'qa-dyn', type: 'planned', status: 'scheduled', title: 'QA', scheduledDate: date, completedAt: null, activityId: null,
       assignedWorkoutId: 'qa-dyn', plannedWorkoutKey: 'qa', distanceMeters: null, durationSeconds: null, targetSummary: '', source: 'planned', comparisonAvailable: false }] },
@@ -115,6 +121,14 @@ test('the Home window about the drills does not show to other athletes yet', asy
   await page.route(/\/api\/athlete\/planned-workouts\/qa-dyn(\?|$)/, (route) => route.fulfill({
     json: { assignedWorkoutId: 'qa-dyn', scheduledDate: date, name: 'QA', code: 'INTV', workoutType: 'intervals', status: 'assigned', resolvedSteps: quality },
   }));
+  await page.goto('/');
+  const news = page.getByTestId('dynamic-warmup-news');
+  await expect(news).toBeVisible();
+  await expect(news.getByTestId('drill-stage')).toBeAttached();
+  await news.getByRole('button', { name: 'לראות באימון הקרוב' }).click();
+  await expect(page).toHaveURL(/\/workouts\/scheduled\/qa-dyn/);
+  await expect(page.getByTestId('dynamic-warmup-chapter')).toBeVisible();
+
   await page.goto('/');
   await expect(page.getByTestId('home-layout')).toBeVisible();
   await page.waitForTimeout(1500);

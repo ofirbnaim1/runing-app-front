@@ -22,6 +22,8 @@ for (const login of logins) {
     await page.waitForLoadState('networkidle');
     // Dismissed once, like a real user would: otherwise the install card covers every phone screenshot.
     await page.evaluate(() => localStorage.setItem('runcompare.installPrompt.dismissed.v1', '1'));
+    // The one-time drills window on Home has no close button; seen once, so it does not block other tests.
+    await page.evaluate(() => localStorage.setItem('rc.dynamicWarmup.news.v2', '1'));
     await page.context().storageState({ path: authFile(login.who) });
   });
 }
