@@ -45,8 +45,9 @@ export const intakeHe: Dictionary = {
   Female: 'נקבה',
   'Max heart rate and recovery depend on them. What you already filled in the profile shows here':
     'הדופק המקסימלי וההתאוששות תלויים בהם. מה שכבר מילאת בפרופיל יופיע כאן',
-  'Fill in the birth year.': 'יש למלא שנת לידה.',
-  'The birth year is not valid.': 'שנת הלידה לא תקינה.',
+  'Date of birth and sex': 'תאריך לידה ומין',
+  'Fill in the full date of birth, for example 10.07.1990.': 'יש למלא תאריך לידה מלא, לדוגמה 10.07.1990.',
+  'The date of birth is not valid.': 'תאריך הלידה לא תקין.',
   'How many hours do you sleep a night, on average?': 'כמה שעות שינה בלילה, בממוצע?',
   'Less than 6': 'פחות מ-6',
   'More than 8': 'יותר מ-8',

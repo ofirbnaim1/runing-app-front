@@ -16,6 +16,8 @@ import { PAIN_POINTS_MAX, regionLabel } from '../../utils/bodyMap.ts';
 import { todayKey } from '../../utils/monthCalendar';
 import { ONBOARDING_DISTANCES } from '../../utils/onboarding';
 import {
+  birthDateText,
+  parseBirthDate,
   CONSECUTIVE_WEEKS_OPTIONS,
   GOAL_OPTIONS,
   INJURY_SINCE_OPTIONS,
@@ -151,7 +153,9 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
   const [showErrors, setShowErrors] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const [numbers, setNumbers] = useState({ height: '', weight: '', birthYear: '', weeklyKm: '', peakKm: '', longest: '', maxHr: '' });
+  const [numbers, setNumbers] = useState({ height: '', weight: '', weeklyKm: '', peakKm: '', longest: '', maxHr: '' });
+  // The date of birth as typed ("10.7.1990"); the answers hold yyyy-MM-dd once it is a real date.
+  const [birthText, setBirthText] = useState('');
   // The improve times as typed (a half-typed 0:75 is kept until fixed); the answers hold the seconds.
   const [improveText, setImproveText] = useState({ now: '', target: '' });
 
@@ -173,12 +177,12 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
         setNumbers({
           height: saved.heightCm ? String(saved.heightCm) : '',
           weight: saved.weightKg ? String(saved.weightKg) : '',
-          birthYear: saved.birthYear ? String(saved.birthYear) : '',
           weeklyKm: saved.weeklyKm != null ? String(saved.weeklyKm) : '',
           peakKm: saved.peakWeeklyKm != null ? String(saved.peakWeeklyKm) : '',
           longest: saved.longestRunKm != null ? String(saved.longestRunKm) : '',
           maxHr: saved.maxHr ? String(saved.maxHr) : '',
         });
+        setBirthText(birthDateText(saved.birthDate));
         setPaceText({
           easy: saved.easyPaceSeconds ? shortClock(saved.easyPaceSeconds) : '',
           threshold: saved.thresholdPaceSeconds ? shortClock(saved.thresholdPaceSeconds) : '',
@@ -354,19 +358,23 @@ export function IntakeFlow({ mode, onExit, onSubmitted, busy = false, initialScr
                 />
               </div>
             </section>
-            <Question title={t('Birth year and sex')} error={err('birthSex')} wide testId="intake-birth-sex">
+            <Question title={t('Date of birth and sex')} error={err('birthSex')} wide testId="intake-birth-sex">
               <div className="flex min-w-0 flex-col gap-2.5">
                 <div className="g-glist">
                   <GroupedInputRow
-                    label={t('Birth year')}
-                    value={numbers.birthYear}
-                    onChange={(value) => setNumber('birthYear', value, (number) => ({ birthYear: number }))}
-                    inputMode="numeric"
+                    label={t('Date of birth')}
+                    value={birthText}
+                    onChange={(value) => {
+                      setBirthText(value);
+                      const iso = parseBirthDate(value);
+                      set({ birthDate: iso, birthYear: iso ? Number(iso.slice(0, 4)) : null });
+                    }}
+                    inputMode="decimal"
                     enterKeyHint="next"
-                    maxLength={4}
+                    maxLength={10}
                     dir="ltr"
-                    placeholder="1990"
-                    data-testid="intake-birth-year"
+                    placeholder="10.07.1990"
+                    data-testid="intake-birth-date"
                   />
                 </div>
                 <ChoiceChips ariaLabel={t('Sex')} value={answers.sex ?? ''} onChange={(value) => set({ sex: value })} options={SEX_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))} />
@@ -829,12 +837,10 @@ function clock(total: number): string {
   return `${hours}:${pad(minutes)}:${pad(seconds)}`;
 }
 
-function parseNumberFor(key: 'height' | 'weight' | 'birthYear' | 'weeklyKm' | 'peakKm' | 'longest' | 'maxHr', text: string): number | null {
+function parseNumberFor(key: 'height' | 'weight' | 'weeklyKm' | 'peakKm' | 'longest' | 'maxHr', text: string): number | null {
   switch (key) {
     case 'height': return parseIntakeNumber(text, { min: 100, max: 230, integer: true });
     case 'weight': return parseIntakeNumber(text, { min: 30, max: 250 });
-    // Any 4-digit year is kept; the screen check says when it is out of range.
-    case 'birthYear': return /^\d{4}$/.test(text.trim()) ? Number(text.trim()) : null;
     case 'weeklyKm': return parseIntakeNumber(text, { min: 0, max: 300, integer: true });
     case 'peakKm': return parseIntakeNumber(text, { min: 0, max: 400, integer: true });
     case 'longest': return parseIntakeNumber(text, { min: 0, max: 250 });

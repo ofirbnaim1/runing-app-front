@@ -134,6 +134,22 @@ export function isBirthYearValid(year: number | null | undefined, today: string)
   return year != null && Number.isInteger(year) && year >= 1930 && year <= thisYear - 10;
 }
 
+/** A typed date of birth "10.7.1990" (or with / or -) as yyyy-MM-dd; null when it is not a real date. */
+export function parseBirthDate(text: string): string | null {
+  const match = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(text.trim());
+  if (!match) return null;
+  const [day, month, year] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** yyyy-MM-dd shown the way the athlete types it: 10.07.1990. */
+export function birthDateText(iso: string | null | undefined): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? '');
+  return match ? `${match[3]}.${match[2]}.${match[1]}` : '';
+}
+
 /** A result over a year old: kept as a record, the coach checks it before any pace comes from it. */
 export function isResultOld(date: string, today: string): boolean {
   if (!date) return false;
@@ -229,8 +245,9 @@ export function intakeScreenErrors(screen: number, answers: IntakeAnswersDto, co
   const need = (key: string, ok: boolean, message: string = CHOOSE_ONE) => { if (!ok) errors[key] = message; };
   switch (screen) {
     case 1:
-      if (answers.birthYear == null) errors.birthSex = tk('Fill in the birth year.');
-      else if (!isBirthYearValid(answers.birthYear, context.today)) errors.birthSex = tk('The birth year is not valid.');
+      // The full date: the birthday push needs the day and the month (older answers hold the year only).
+      if (!answers.birthDate) errors.birthSex = tk('Fill in the full date of birth, for example 10.07.1990.');
+      else if (!isBirthYearValid(Number(answers.birthDate.slice(0, 4)), context.today)) errors.birthSex = tk('The date of birth is not valid.');
       else need('birthSex', Boolean(answers.sex));
       need('sleepHours', Boolean(answers.sleepHours));
       break;
