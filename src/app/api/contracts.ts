@@ -149,7 +149,9 @@ export interface IntakeAnswersDto {
   occupation?: string | null;
   heightCm?: number | null;
   weightKg?: number | null;
-  /** Kept in the answers only (the profile's date of birth is never invented from it). */
+  /** yyyy-MM-dd. Fills the profile date of birth when it is empty (never replaces it). Older answers lack it. */
+  birthDate?: string | null;
+  /** Follows birthDate; older answers hold the year only. */
   birthYear?: number | null;
   /** male / female fill an empty profile gender; "other" stays in the answers. */
   sex?: 'male' | 'female' | 'other' | null;

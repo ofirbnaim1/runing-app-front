@@ -74,16 +74,20 @@ test.describe('athlete', () => {
     await expect(page.getByTestId('intake-screen-1')).toBeVisible();
     await expect(page.getByTestId('intake-progress')).toHaveText(/1.*6/);
     await expect(page.getByTestId('intake-screen-1')).toContainText('כמה פרטים בסיסיים');
-    // The birth year may come from the profile: empty it to see "המשך" stop on the first missing answer (council v6).
-    const birthYear = page.getByTestId('intake-birth-year').locator('input');
+    // The date of birth may come from the profile: empty it to see "המשך" stop on the first missing answer (council v6).
+    const birthYear = page.getByTestId('intake-birth-date').locator('input');
     await birthYear.fill('');
     await next(page);
     const birthSex = page.getByTestId('intake-birth-sex');
     await expect(birthSex).toHaveAttribute('data-invalid', 'true');
-    await expect(birthSex.locator('[role="alert"]')).toHaveText('יש למלא שנת לידה.');
+    await expect(birthSex.locator('[role="alert"]')).toHaveText('יש למלא תאריך לידה מלא, לדוגמה 10.07.1990.');
     await expect(birthSex).toBeInViewport();
-    // Numbers open the number keypad, with "הבא" on it.
-    await expect(birthYear).toHaveAttribute('inputmode', 'numeric');
+    // The year alone is not enough: the birthday push needs the day and the month (2026-11-27).
+    await birthYear.fill('1991');
+    await next(page);
+    await expect(birthSex.locator('[role="alert"]')).toHaveText('יש למלא תאריך לידה מלא, לדוגמה 10.07.1990.');
+    // The date opens the keypad with digits and a dot, with "הבא" on it.
+    await expect(birthYear).toHaveAttribute('inputmode', 'decimal');
     await expect(birthYear).toHaveAttribute('enterkeyhint', 'next');
     await expect(page.getByTestId('intake-body-size').locator('input').first()).toHaveAttribute('inputmode', 'numeric');
     // Height and weight side by side on the computer, one under the other on the phone.
@@ -95,10 +99,10 @@ test.describe('athlete', () => {
     expect(Math.round((await page.getByTestId('intake-next').boundingBox())!.height)).toBeGreaterThanOrEqual(52);
     await page.getByLabel('עיר מגורים').fill('חיפה');
     await page.getByLabel('עיסוק').fill('מורה');
-    await birthYear.fill('2020');
+    await birthYear.fill('1.1.2020');
     await next(page);
-    await expect(birthSex.locator('[role="alert"]')).toHaveText('שנת הלידה לא תקינה.');
-    await birthYear.fill('1991');
+    await expect(birthSex.locator('[role="alert"]')).toHaveText('תאריך הלידה לא תקין.');
+    await birthYear.fill('10.7.1991');
     await radio(page, 'מין', 'נקבה');
     // Questions in the singular, without a verb (council v6).
     await radio(page, 'כמה שעות שינה בלילה, בממוצע?', '7–8');
@@ -263,7 +267,7 @@ test.describe('athlete', () => {
           status: 'draft',
           step: 4,
           answers: {
-            city: 'חיפה', birthYear: 1991, sex: 'female', sleepHours: '7-8', weeklySportHours: '5-7', runDays: [0, 2, 4, 5], longRunDay: 5, gymAccess: false,
+            city: 'חיפה', birthDate: '1991-07-10', birthYear: 1991, sex: 'female', sleepHours: '7-8', weeklySportHours: '5-7', runDays: [0, 2, 4, 5], longRunDay: 5, gymAccess: false,
             sports: ['running'], mainSport: 'running', mainSportYears: '3-5', ranBefore: true, ranLast3Months: false, lastRan: '6-12m',
             results: [{ distance: '10k', timeSeconds: 3000, date: old, route: 'flat' }],
           },

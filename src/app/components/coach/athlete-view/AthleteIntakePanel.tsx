@@ -26,6 +26,7 @@ import {
   SPORT_OPTIONS,
   SPORT_YEARS_OPTIONS,
   STRENGTH_OPTIONS,
+  birthDateText,
 } from '../../../utils/intake';
 import { GlassCard } from '../../glass';
 import { cn } from '../../ui/utils';
@@ -75,7 +76,7 @@ export function intakeSections(answers: IntakeAnswersDto, flags: CoachIntakeDto[
       ) : null}
     </span>
   ) : null;
-  const birthSex = [answers.birthYear ?? null, labelOf(SEX_OPTIONS, answers.sex)].filter(Boolean).join(' · ') || null;
+  const birthSex = [birthDateText(answers.birthDate) || answers.birthYear || null, labelOf(SEX_OPTIONS, answers.sex)].filter(Boolean).join(' · ') || null;
   const easyPace = answers.easyPaceUnknown ? t('I don’t know') : answers.easyPaceSeconds ? formatDuration(answers.easyPaceSeconds) : null;
   const threshold = answers.thresholdKnown == null ? null : answers.thresholdKnown && answers.thresholdPaceSeconds ? formatDuration(answers.thresholdPaceSeconds) : t('I don’t know');
   const maxHr = answers.maxHrKnown && answers.maxHr ? `${answers.maxHr} ${t('per minute')}` : answers.maxHrKnown === false ? t('No') : null;
@@ -89,7 +90,7 @@ export function intakeSections(answers: IntakeAnswersDto, flags: CoachIntakeDto[
         { label: t('Occupation'), value: text(answers.occupation) },
         { label: t('Height (cm)'), value: answers.heightCm ?? null },
         { label: t('Weight (kg)'), value: answers.weightKg ?? null },
-        { label: t('Birth year and sex'), value: birthSex },
+        { label: t(answers.birthDate ? 'Date of birth and sex' : 'Birth year and sex'), value: birthSex },
         { label: t('How many hours do you sleep a night, on average?'), value: labelOf(SLEEP_OPTIONS, answers.sleepHours), flag: flagOf('sleep') },
       ],
     },
@@ -292,5 +293,6 @@ const APPLIED_LABEL: Record<string, string> = {
   rest_days: 'Rest days',
   long_run_day: 'Long run day',
   gender: 'Gender',
+  birth_date: 'Date of birth',
   goal: 'Goal',
 };

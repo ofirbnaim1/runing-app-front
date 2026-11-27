@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AuthMeDto, IntakeAnswersDto } from '../api/contracts';
 import {
+  birthDateText,
   improveGap,
   intakeAnswersToSave,
   latestResultSeconds,
@@ -12,6 +13,7 @@ import {
   isResultOld,
   mainSportOf,
   needsCareNotice,
+  parseBirthDate,
   parseIntakeNumber,
   resultDrafts,
   setLongRunDay,
@@ -67,7 +69,8 @@ test('run days in order; the long-run day is one of them or "no preference" (cou
 
 test('every screen asks for its required answers only', () => {
   assert.deepEqual(keys(1, {}), ['birthSex', 'sleepHours'], 'city, occupation, height and weight are optional');
-  assert.deepEqual(keys(1, { birthYear: 1990, sex: 'female', sleepHours: '7-8' }), []);
+  assert.deepEqual(keys(1, { birthDate: '1990-07-10', birthYear: 1990, sex: 'female', sleepHours: '7-8' }), []);
+  assert.deepEqual(keys(1, { birthYear: 1990, sex: 'female', sleepHours: '7-8' }), ['birthSex'], 'the year alone is not enough (birthday push)');
   assert.deepEqual(keys(2, {}), ['weeklySportHours', 'runDays', 'gymAccess']);
   assert.deepEqual(keys(2, { weeklySportHours: '3-5', runDays: [1, 3], gymAccess: false }), ['longRunDay'], 'the long-run day once days are picked');
   assert.deepEqual(keys(2, { weeklySportHours: '3-5', runDays: [1, 3], noLongRunPreference: true, gymAccess: false }), []);
@@ -89,7 +92,19 @@ test('the birth year: from 1930 up to ten years ago', () => {
   assert.equal(isBirthYearValid(2016, today), true);
   assert.equal(isBirthYearValid(2017, today), false);
   assert.equal(isBirthYearValid(1929, today), false);
-  assert.equal(intakeScreenErrors(1, { birthYear: 2020, sex: 'male', sleepHours: '7-8' }, ctx()).birthSex, 'The birth year is not valid.');
+  assert.equal(intakeScreenErrors(1, { birthDate: '2020-01-01', sex: 'male', sleepHours: '7-8' }, ctx()).birthSex, 'The date of birth is not valid.');
+});
+
+test('the date of birth is typed day.month.year and kept as yyyy-MM-dd', () => {
+  assert.equal(parseBirthDate('10.7.1990'), '1990-07-10');
+  assert.equal(parseBirthDate(' 06/02/1992 '), '1992-02-06');
+  assert.equal(parseBirthDate('29-2-2000'), '2000-02-29');
+  assert.equal(parseBirthDate('29.2.2001'), null, 'not a real day');
+  assert.equal(parseBirthDate('31.4.1990'), null);
+  assert.equal(parseBirthDate('1990'), null, 'the year alone');
+  assert.equal(parseBirthDate('10.07.90'), null, 'a two-digit year');
+  assert.equal(birthDateText('1990-07-10'), '10.07.1990');
+  assert.equal(birthDateText(null), '');
 });
 
 test('a result needs a distance, a time and a date that is not in the future', () => {
