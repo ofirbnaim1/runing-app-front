@@ -66,3 +66,20 @@ test('one Suspense around the screens keeps the shell; a stale chunk heals once,
   assert.match(lazyScreen, /if \(screensAwaited > 0 && heal\?\.\(\)\) event\.preventDefault\(\);/);
   assert.match(read('index.html'), /window\.__rcHealChunk = function \(\) \{ return reset\("rc-chunk-heal"\); \};/);
 });
+
+test('a stale chunk heals after every deploy, not once a session; "Try again" always clears the saved app', async () => {
+  const html = read('index.html');
+  // Owner 2026-11-27: the day's second deploy left the installed app on "המסך לא נפתח".
+  assert.match(html, /if \(!force && Date\.now\(\) - last < 60000\) return false;/);
+  assert.doesNotMatch(html, /if \(sessionStorage\.getItem\(key\)\) return false;/);
+  assert.match(html, /window\.__rcHealNow = function \(\) \{ return reset\("rc-chunk-heal", true\); \};/);
+  const screenError = read('src/app/components/ScreenError.tsx');
+  assert.match(screenError, /if \(stale\) \(window as HealWindow\)\.__rcHealChunk\?\.\(\);/);
+  assert.match(screenError, /onRetry=\{\(\) => \{ if \(!\(window as HealWindow\)\.__rcHealNow\?\.\(\)\) window\.location\.reload\(\); \}\}/);
+  const { isStaleChunkError } = await import('./staleChunk.ts');
+  assert.ok(isStaleChunkError("'text/html' is not a valid JavaScript MIME type for module script 'https://coachofir.com/assets/range-events-BwJaB-o0.js'."));
+  assert.ok(isStaleChunkError('Failed to fetch dynamically imported module: https://coachofir.com/assets/x.js'));
+  assert.ok(isStaleChunkError('Importing a module script failed.'));
+  assert.ok(!isStaleChunkError('Failed to fetch'));
+  assert.ok(!isStaleChunkError("Cannot read properties of undefined (reading 'km')"));
+});

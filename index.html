@@ -24,9 +24,15 @@
       // The worker is never unregistered: on an iPhone that deletes the push subscription with it.
       (function () {
         var KEY = "rc-boot-heal";
-        // Once per session per key; true when the reload is on its way.
-        function reset(key) {
-          try { if (sessionStorage.getItem(key)) return false; sessionStorage.setItem(key, "1"); } catch (e) { return false; }
+        // Once per deploy, not once per session (owner 2026-11-27: the second deploy of a day left the installed
+        // app on "המסך לא נפתח"): a key heals again after a minute, so a reload that did not help never loops.
+        // "force" is the person's own "Try again" press. True when the reload is on its way.
+        function reset(key, force) {
+          try {
+            var last = Number(sessionStorage.getItem(key)) || 0;
+            if (!force && Date.now() - last < 60000) return false;
+            sessionStorage.setItem(key, String(Date.now()));
+          } catch (e) { if (!force) return false; }
           var jobs = [];
           if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
             jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.update(); })); }));
@@ -42,8 +48,9 @@
           reset(KEY);
         }
         // A screen's code that fails to load after the app started (a deploy replaced its chunk) heals the
-        // same way, once per session (navigation/lazyScreen.ts).
+        // same way (navigation/lazyScreen.ts); the error screen's buttons always do (components/ScreenError.tsx).
         window.__rcHealChunk = function () { return reset("rc-chunk-heal"); };
+        window.__rcHealNow = function () { return reset("rc-chunk-heal", true); };
         window.addEventListener("error", function (event) {
           var el = event.target;
           if (el && el.tagName === "SCRIPT" && (el.src || "").indexOf("/assets/") !== -1) heal();
