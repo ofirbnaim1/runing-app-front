@@ -483,8 +483,9 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
             <ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 transition-transform motion-reduce:transition-none', isOpen && 'rotate-180')} />
           </button>
           <span className="g-ladder-num"><span>{number}</span></span>
-          {/* A set shows its time and distance with its length under them; its steps (2+1+1+1) are behind the chevron. */}
-          <TimeDistance seconds={setTime(item.blocks)} km={setDistance(item.blocks)} lead={setLead(item.blocks)} note={label} />
+          {/* A set shows its time and distance only (owner 2026-11-27: "2.0 km" under "2.00" said it twice); its steps
+              (2+1+1+1) are behind the chevron. */}
+          <TimeDistance seconds={setTime(item.blocks)} km={setDistance(item.blocks)} lead={setLead(item.blocks)} />
           <span className="g-ladder-track">
             <span className="g-ladder-line" aria-hidden="true" />
             <span className="g-ladder-band" aria-hidden="true" />
