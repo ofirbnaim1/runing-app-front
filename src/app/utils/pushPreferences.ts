@@ -24,6 +24,7 @@ export const DEFAULT_PUSH_PREFERENCES: NotificationPreferencesDto = {
   workoutChanges: true,
   tomorrowReminder: true,
   workoutComments: true,
+  birthdays: true,
 };
 
 /** An older backend only knows `workoutCompleted`; anything it leaves out stays at its default (on). */
@@ -33,6 +34,7 @@ export function normalizePushPreferences(value: Partial<NotificationPreferencesD
     workoutChanges: value?.workoutChanges ?? DEFAULT_PUSH_PREFERENCES.workoutChanges,
     tomorrowReminder: value?.tomorrowReminder ?? DEFAULT_PUSH_PREFERENCES.tomorrowReminder,
     workoutComments: value?.workoutComments ?? DEFAULT_PUSH_PREFERENCES.workoutComments,
+    birthdays: value?.birthdays ?? DEFAULT_PUSH_PREFERENCES.birthdays,
   };
 }
 
@@ -58,6 +60,11 @@ export function pushToggleItems(audience: PushAudience): PushToggleItem[] {
         label: t('New comments from your coach'),
         hint: t('When your coach writes on one of your workouts.'),
       },
+      {
+        key: 'birthdays',
+        label: t('Birthday greeting'),
+        hint: t('At 08:00 on your birthday.'),
+      },
     ];
   }
 
@@ -72,6 +79,12 @@ export function pushToggleItems(audience: PushAudience): PushToggleItem[] {
       key: 'workoutComments',
       label: t('Messages from athletes'),
       hint: t('Chat, a note after a run and a pain report.'),
+      group: 'instant',
+    },
+    {
+      key: 'birthdays',
+      label: t("An athlete's birthday"),
+      hint: t('At 07:30, so you can write a greeting before 08:00.'),
       group: 'instant',
     },
   ];

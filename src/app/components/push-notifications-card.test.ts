@@ -36,7 +36,7 @@ test('the notifications card renders each support state with the right controls'
     assert.doesNotMatch(on, /name="workoutChanges"/);
     assert.doesNotMatch(on, /name="tomorrowReminder"/);
     assert.match(on, /role="switch"[^>]*checked=""/);
-    const allOff = { workoutCompleted: false, workoutChanges: false, tomorrowReminder: false, workoutComments: false };
+    const allOff = { workoutCompleted: false, workoutChanges: false, tomorrowReminder: false, workoutComments: false, birthdays: false };
     const off = render('enabled', { preferences: allOff });
     assert.doesNotMatch(off, /checked=""/);
     // Every type off: the test cannot be sent, and the card says why.

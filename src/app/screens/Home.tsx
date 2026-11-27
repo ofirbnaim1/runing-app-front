@@ -38,6 +38,7 @@ import { OldDomainNotice } from '../components/OldDomainNotice';
 import { BoardToast, type BoardToastState } from '../components/coach-board/BoardToast';
 import { PlanReadyHomeCard } from '../components/home/PlanReadyHomeCard';
 import { NewRecordCelebration } from '../components/home/NewRecordCelebration';
+import { BirthdayBanner } from '../components/birthday/BirthdayBanner';
 import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
 import { buildThisWeekRing } from '../utils/homeWeek';
 import { buildStepBarSegments, sumWeekPlannedKm } from '../utils/homeGlass';
@@ -404,6 +405,7 @@ export function Home() {
       <OldDomainNotice />
       <BoardToast toast={garminToast} onDismiss={dismissGarminToast} />
       {isAthlete ? <NewRecordCelebration /> : null}
+      {isAthlete ? <BirthdayBanner /> : null}
 
       <PlanReadyHomeCard
         weekStart={weeklyTotals.startDate}

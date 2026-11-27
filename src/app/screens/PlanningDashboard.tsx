@@ -27,6 +27,7 @@ import type { MetricProposalDecision } from '../utils/athleteMetrics';
 import { addDaysToKey } from '../utils/athleteWeek';
 import { formatGreeting } from '../utils/coachMorning';
 import { useSession } from '../session-provider';
+import { CoachBirthdaysCard } from '../components/birthday/CoachBirthdaysCard';
 
 type DashboardState =
   | { status: 'loading' }
@@ -170,6 +171,8 @@ export function PlanningDashboard() {
         title={formatGreeting(now, authContext?.user?.firstName)}
         actions={<CoachTodayActions unread={unread} className="lg:hidden" />}
       />
+
+      <CoachBirthdaysCard />
 
       {/* Phone: today, what needs you, the week. Desktop: what needs you on the wide start column, today and the week beside it. */}
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-[auto_1fr] lg:items-start">

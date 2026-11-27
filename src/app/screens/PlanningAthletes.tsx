@@ -22,6 +22,7 @@ import { AthleteForecastSheet } from '../components/coach/race-forecast/AthleteF
 import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
 import { formatDuration } from '../components/coach-board/race-plan.ts';
 import { WeekProposalRow } from '../components/coach-board/WeekProposalCard';
+import { birthdayAgeToday } from '../components/birthday/birthday.ts';
 import { AthletePeek, AthleteStatusNotes, AthleteStatusSheet, AthleteTilesSkeleton, AthleteTilesView, AvatarWithBadge, type AthletesMobileView, type TileItem } from '../components/coach/AthletesMobile';
 import { sendGarminReminder } from '../components/coach/garminReminder';
 import { buildRing, groupTiles, type RingState } from '../utils/athleteTiles.ts';
@@ -709,6 +710,7 @@ export function PlanningAthletes() {
       row,
       ring: rings.get(row.athleteId)!,
       imageUrl: athleteById.get(row.athleteId)?.profileImageUrl,
+      birthdayAge: birthdayAgeToday(athleteById.get(row.athleteId)?.dateOfBirth, todayIso),
       days: buildWeekStrip(row.weekDays, todayIso),
     });
     if (sortKey === 'attention') {
@@ -1681,7 +1683,7 @@ export function PlanningAthletes() {
                                 className="flex min-w-0 items-center gap-3 text-g-text no-underline"
                                 aria-label={t('Open {name}', { name: row.name })}
                               >
-                                <AvatarWithBadge row={row} imageUrl={athlete?.profileImageUrl} size="sm" unpaid={paymentStatus.get(row.athleteId) === 'unpaid'} />
+                                <AvatarWithBadge row={row} imageUrl={athlete?.profileImageUrl} size="sm" unpaid={paymentStatus.get(row.athleteId) === 'unpaid'} birthdayAge={birthdayAgeToday(athlete?.dateOfBirth, todayIso)} />
                                 <span className="flex min-w-0 flex-col">
                                   <span className="g-roster-name whitespace-nowrap">{row.name}</span>
                                   {!show('group') ? <span className="t-caption g-sub whitespace-nowrap">{row.groupName || t('No group')}</span> : null}

@@ -55,6 +55,8 @@ export type TileItem = {
   ring: RingState;
   imageUrl?: string | null;
   days: ReadonlyArray<WeekStripDay>;
+  /** The age turned today, on the athlete's birthday (a cake on the avatar). */
+  birthdayAge?: number | null;
 };
 
 const TONE_COLOR: Record<string, string> = {
@@ -190,10 +192,16 @@ function statusText(item: TileItem, todayIso: string): string {
 }
 
 /** The avatar with its dots: Garmin to reconnect (bottom), and on the computer's roster an unpaid month (top). */
-export function AvatarWithBadge({ row, imageUrl, size, unpaid = false }: { row: TileRow; imageUrl?: string | null; size: 'sm' | 'md' | 'lg'; unpaid?: boolean }) {
+export function AvatarWithBadge({ row, imageUrl, size, unpaid = false, birthdayAge = null }: { row: TileRow; imageUrl?: string | null; size: 'sm' | 'md' | 'lg'; unpaid?: boolean; birthdayAge?: number | null }) {
   return (
     <span className="relative shrink-0">
       <GlassAvatar name={row.name} email={row.email} imageUrl={imageUrl} size={size} />
+      {birthdayAge ? (
+        <span className="g-bday-badge" title={t('Birthday today · {age}', { age: birthdayAge })} data-testid="avatar-birthday">
+          <span aria-hidden="true">🎂</span>
+          <span className="sr-only">{t('Birthday today · {age}', { age: birthdayAge })}</span>
+        </span>
+      ) : null}
       {unpaid ? (
         <span className="g-unpaid-badge" title={t('Unpaid')} data-testid="avatar-unpaid">
           <span className="sr-only">{t('Unpaid')}</span>
@@ -285,7 +293,7 @@ function AthleteTile({ item, view, todayIso, selectionMode, selected, onOpen, on
         {view === 'tiles' ? (
           <>
             <span className="flex min-w-0 items-start gap-2">
-              <AvatarWithBadge row={row} imageUrl={item.imageUrl} size="sm" />
+              <AvatarWithBadge row={row} imageUrl={item.imageUrl} size="sm" birthdayAge={item.birthdayAge} />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">{name}{group}</span>
               {check}
             </span>
@@ -301,7 +309,7 @@ function AthleteTile({ item, view, todayIso, selectionMode, selected, onOpen, on
           </>
         ) : (
           <>
-            <AvatarWithBadge row={row} imageUrl={item.imageUrl} size="md" />
+            <AvatarWithBadge row={row} imageUrl={item.imageUrl} size="md" birthdayAge={item.birthdayAge} />
             <span className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="flex min-w-0 items-baseline gap-2">{name}{group ? <span className="g-tile-group shrink-0">· {row.groupName}</span> : null}</span>
               <span className="flex min-w-0 items-center gap-2"><TileStatusLine item={item} todayIso={todayIso} /></span>
@@ -454,7 +462,7 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, vdot, chips
   const subtitle = [row.groupName || t('No group'), total > 1 ? t('{n} of {total}', { n: (index ?? 0) + 1, total }) : ''].filter(Boolean).join(' · ');
   const title = (
     <span className="flex min-w-0 items-center gap-3">
-      <AvatarWithBadge row={row} imageUrl={item.imageUrl} size="md" />
+      <AvatarWithBadge row={row} imageUrl={item.imageUrl} size="md" birthdayAge={item.birthdayAge} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="break-words">{row.name}</span>
         <span className="g-small g-sub g-num font-normal" aria-live="polite">{subtitle}</span>
