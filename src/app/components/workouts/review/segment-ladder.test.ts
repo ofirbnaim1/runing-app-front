@@ -186,13 +186,14 @@ test('the card shows the one neutral summary line, without the target', async ()
     const withRest = [blocks[1], block({ key: 'rest', stepIndex: 2, kind: 'recovery', repNumber: null, actualTimeSeconds: 60 }), blocks[2]];
     const restBody = renderToStaticMarkup(createElement(SegmentsTable, { blocks: withRest }));
     assert.equal((restBody.match(/<button[^>]*class="g-ladder-chev"/g) ?? []).length, 1);
-    // A set row shows only its length; its steps stay behind the chevron.
+    // A set row shows only its time and distance, no length repeated under them (owner 2026-11-27); its steps stay behind the chevron.
     const step = (stepIndex: number, minutes: number) => block({
       stepIndex, key: `t${stepIndex}`, plannedDistanceKm: null, plannedTimeSeconds: minutes * 60, splitLabel: `${minutes} min`,
       actualDistanceKm: minutes * 0.22, actualTimeSeconds: minutes * 60, repeat: { parentStepIndex: 10, iteration: 1, count: 1 },
     });
     const setBody = renderToStaticMarkup(createElement(SegmentsTable, { blocks: [step(11, 2), step(12, 1), step(13, 1), step(14, 1)] }));
-    assert.match(setBody, /class="g-ladder-time is-lead"><bdi dir="ltr">5:00<\/bdi><span class="g-ladder-cell-note"><bdi>5m/);
+    assert.match(setBody, /class="g-ladder-time is-lead"><bdi dir="ltr">5:00<\/bdi><\/span>/);
+    assert.doesNotMatch(setBody, /g-ladder-cell-note"><bdi>5m/);
     assert.match(setBody, /class="g-ladder-dist"><bdi dir="ltr">1\.10<\/bdi>/);
     assert.doesNotMatch(setBody, /class="g-ladder-set-parts"/);
     assert.doesNotMatch(setBody, /<bdi>2\+1\+1\+1<\/bdi>/);
