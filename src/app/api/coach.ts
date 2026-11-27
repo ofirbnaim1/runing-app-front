@@ -724,3 +724,15 @@ export async function setFartlekShapeHidden(shapeId: string, hidden: boolean): P
   const response = await apiClient.put<FartlekShapesResponse>(`/api/club/fartlek-shapes/${encodeURIComponent(shapeId)}/hidden`, { hidden });
   return response.data;
 }
+
+/** The coach's birthday card: today's birthdays and the next 7 days. */
+export async function getCoachBirthdays() {
+  const response = await apiClient.get<import('./contracts').CoachBirthdaysDto>('/api/coach/birthdays');
+  return response.data;
+}
+
+/** Saves the coach's greeting; from 08:00 it reaches the athlete at once as a push. */
+export async function saveBirthdayGreeting(athleteEmail: string, text: string) {
+  const response = await apiClient.put<import('./contracts').CoachBirthdaysDto>('/api/coach/birthdays/greeting', { athleteEmail, text });
+  return response.data;
+}

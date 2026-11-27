@@ -1376,6 +1376,8 @@ export interface NotificationPreferencesDto {
   tomorrowReminder: boolean;
   /** New comment on a workout thread. On by default; omitted by older backends. */
   workoutComments?: boolean;
+  /** Birthday pushes (coach 07:30, athlete 08:00). On by default; omitted by older backends. */
+  birthdays?: boolean;
 }
 
 /** Coach <-> athlete conversation on a workout. */
@@ -1522,4 +1524,45 @@ export interface CoachConversationsResponseDto {
 /** GET /api/coach/conversations/unread-count */
 export interface CoachConversationsUnreadCountDto {
   unreadConversations: number;
+}
+
+/** GET /api/athlete/birthday: the Home banner. isBirthday false = no banner. greeting "" = the default line. */
+export interface AthleteBirthdayDto {
+  isBirthday: boolean;
+  date: string;
+  firstName: string;
+  greeting: string;
+  coachName: string;
+  /** Running km and confirmed personal records in the last 365 days. */
+  yearKm: number;
+  prCount: number;
+  thanked: boolean;
+}
+
+/** GET /api/coach/birthdays: today's birthdays and the next 7 days. */
+export interface CoachBirthdaysDto {
+  date: string;
+  today: CoachBirthdayTodayDto[];
+  upcoming: CoachBirthdayUpcomingDto[];
+}
+
+export interface CoachBirthdayTodayDto {
+  athleteId: string;
+  athleteEmail: string;
+  name: string;
+  firstName: string;
+  age: number;
+  phone: string;
+  greeting: string;
+  /** The greeting already reached the athlete as a push. */
+  greetingSent: boolean;
+  thanked: boolean;
+}
+
+export interface CoachBirthdayUpcomingDto {
+  athleteId: string;
+  name: string;
+  date: string;
+  daysAway: number;
+  age: number;
 }

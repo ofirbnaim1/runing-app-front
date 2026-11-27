@@ -4077,6 +4077,65 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
   to { transform: translate3d(var(--drift, 0px), 105vh, 0) rotate(var(--spin, 360deg)); }
 }
 @keyframes g-record-pop { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* Birthdays (2026-11-27): the athlete's Home banner (confetti once) and the coach's "today's birthdays" card. */
+.g-bday {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 22px 18px 18px; border-radius: var(--g-card-radius, 24px); text-align: center;
+  background: linear-gradient(160deg, rgba(255, 214, 140, 0.16), rgba(247, 203, 255, 0.12) 50%, rgba(193, 119, 255, 0.08));
+  border: 1px solid rgba(255, 220, 170, 0.26); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.g-bday .g-record-confetti > i { animation-name: g-bday-fall; }
+.g-bday-close { position: absolute; inset-block-start: 10px; inset-inline-end: 10px; z-index: 1; }
+.g-bday-cake { font-size: 40px; line-height: 1; }
+.g-bday-tag { font-size: 12.5px; font-weight: 600; color: #ffd68c; letter-spacing: 0.01em; }
+.g-bday-title { margin: 0; font-size: 21px; font-weight: 800; color: var(--g-text); }
+.g-bday-text { margin: 2px 0 0; max-width: 34ch; font-size: 15px; line-height: 1.5; color: var(--g-text-2); white-space: pre-line; overflow-wrap: anywhere; }
+.g-bday-sign { margin: 0; font-size: 13px; font-weight: 600; color: var(--g-muted); }
+.g-bday-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-block-start: 6px; }
+.g-bday-stat { padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--g-text); background: rgba(255, 255, 255, 0.07); border: 1px solid var(--g-hair); }
+.g-bday-thanks {
+  margin-block-start: 10px; min-height: 42px; padding: 0 22px; border: 0; border-radius: 999px; cursor: pointer;
+  font: 700 15px/1 var(--g-font); color: #1d1424; background: linear-gradient(135deg, #ffd68c, #f7cbff);
+}
+.g-bday-thanks:disabled { opacity: 0.6; cursor: default; }
+.g-bday-thanked { margin: 10px 0 0; font-size: 14px; font-weight: 600; color: #ffd68c; }
+
+.g-bday-coach {
+  display: flex; min-width: 0; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--g-card-radius, 24px);
+  background: linear-gradient(160deg, rgba(255, 214, 140, 0.13), rgba(255, 214, 140, 0.04));
+  border: 1px solid rgba(255, 214, 140, 0.24);
+}
+.g-bday-coach-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 700; color: #ffd68c; }
+.g-bday-coach-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.g-bday-coach-row { display: flex; min-width: 0; align-items: center; gap: 12px; }
+.g-bday-avatar {
+  display: inline-flex; width: 38px; height: 38px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 999px;
+  font-weight: 700; color: #1d1424; background: linear-gradient(135deg, #ffd68c, #f7cbff);
+}
+.g-bday-coach-name { font-size: 15px; font-weight: 600; color: var(--g-text); overflow-wrap: anywhere; }
+.g-bday-coach-meta { font-size: 13px; color: var(--g-muted); }
+.g-bday-coach-thanks { color: #ffd68c; }
+.g-bday-write, .g-bday-sent {
+  flex-shrink: 0; min-height: 36px; padding: 0 14px; border-radius: 999px; cursor: pointer; font: 600 13.5px/1 var(--g-font); white-space: nowrap;
+}
+.g-bday-write { border: 0; color: #1d1424; background: linear-gradient(135deg, #ffd68c, #f7cbff); }
+.g-bday-sent { border: 1px solid rgba(95, 212, 154, 0.35); color: var(--g-good); background: rgba(95, 212, 154, 0.1); }
+.g-bday-coach-upcoming { margin: 0; font-size: 13px; color: var(--g-muted); }
+.g-bday-textarea { width: 100%; min-height: 110px; padding: 12px; border: 1px solid var(--g-hair); border-radius: 14px; background: rgba(0, 0, 0, 0.22); color: var(--g-text); font: inherit; font-size: 16px; line-height: 1.5; resize: vertical; }
+.g-bday-chip { height: 34px; padding: 0 14px; border-color: var(--g-hair); }
+.g-bday-badge {
+  position: absolute; inset-block-start: -5px; inset-inline-start: -5px; display: inline-flex; width: 18px; height: 18px;
+  align-items: center; justify-content: center; border-radius: 999px; font-size: 12px; line-height: 1;
+  background: linear-gradient(135deg, #ffd68c, #f7cbff); box-shadow: 0 0 0 2px #17151d;
+}
+@keyframes g-bday-fall {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  to { transform: translate3d(var(--drift, 0px), 360px, 0) rotate(var(--spin, 360deg)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .g-bday .g-record-confetti { display: none; }
+}
 @keyframes g-record-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .g-record-overlay, .g-record-card { animation: none; }

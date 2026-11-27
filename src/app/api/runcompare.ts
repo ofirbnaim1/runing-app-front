@@ -319,3 +319,15 @@ export async function getAthletePlanReadyCard(weekStart: string) {
   const response = await apiClient.get<import('./planning-contracts').AthletePlanReadyResponse>('/api/athlete/plan-ready', { params: { weekStart } });
   return response.data.card;
 }
+
+/** The athlete's birthday banner on Home. */
+export async function getAthleteBirthday() {
+  const response = await apiClient.get<import('./contracts').AthleteBirthdayDto>('/api/athlete/birthday');
+  return response.data;
+}
+
+/** "Thank you!" on the banner: one push to the coach, once. */
+export async function thankBirthday() {
+  const response = await apiClient.post<import('./contracts').AthleteBirthdayDto>('/api/athlete/birthday/thanks');
+  return response.data;
+}
