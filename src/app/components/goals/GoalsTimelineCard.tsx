@@ -64,7 +64,7 @@ export function GoalsTimelineCard({ source, reloadKey = 0, action, titleClassNam
       {items.length > 0 ? (
         <ol className="m-0 flex min-w-0 list-none flex-col p-0" data-testid="goals-timeline">
           {items.map((item, index) => (
-            <GoalRow key={item.goalId} item={item} isGoalA={goalA?.goalId === item.goalId} action={index === items.length - 1 ? action : undefined} />
+            <GoalRow key={item.goalId} item={item} isGoalA={goalA?.goalId === item.goalId} showPriorityHint={false} action={index === items.length - 1 ? action : undefined} />
           ))}
         </ol>
       ) : null}
@@ -99,7 +99,9 @@ function InlineAction({ action, children }: { action?: ReactNode; children: Reac
   );
 }
 
-export function GoalRow({ item, isGoalA, action, onOpen }: { item: GoalItemDto; isGoalA: boolean; action?: ReactNode; onOpen?: (item: GoalItemDto) => void }) {
+// showPriorityHint: the "Main goal / Important race / Training race" line. The athlete's main goals card
+// leaves it out (owner, 2026-11-28); the goals list sheet and the coach view keep it.
+export function GoalRow({ item, isGoalA, action, onOpen, showPriorityHint = true }: { item: GoalItemDto; isGoalA: boolean; action?: ReactNode; onOpen?: (item: GoalItemDto) => void; showPriorityHint?: boolean }) {
   const priority = normalizeGoalPriority(item.priority);
   const facts = describeGoalFacts(item);
   return (
@@ -119,7 +121,7 @@ export function GoalRow({ item, isGoalA, action, onOpen }: { item: GoalItemDto; 
             <span className="min-w-0 break-words text-sm font-semibold text-g-text">{item.name}</span>
           )}
         </div>
-        <span className="g-small g-muted break-words">{[goalPriorityHint(priority), ...facts].join(' · ')}</span>
+        <span className="g-small g-muted break-words">{[...(showPriorityHint ? [goalPriorityHint(priority)] : []), ...facts].join(' · ')}</span>
         <InlineAction action={action}>
           <span className="g-small g-sub">{describeGoalCountdown(item.daysUntil)}</span>
           {item.status === 'suggested' ? <span className="g-small g-muted block">{t('waiting for the coach to confirm')}</span> : null}
