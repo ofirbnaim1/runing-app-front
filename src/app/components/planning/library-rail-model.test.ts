@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { workoutLevel } from '../coach-board/week-proposal.ts';
-import { buildRail, countLevels, filedPlace, narrowRail, orderGroupRows, repChoices, searchRail } from './library-rail-model.ts';
+import { buildRail, countLevels, filedPlace, narrowRail, noRepGroups, orderGroupRows, repChoices, searchRail } from './library-rail-model.ts';
 import { catalogCell } from './workout-catalog.ts';
 import { formsOfType } from './workout-catalog-forms.ts';
 
@@ -29,6 +29,20 @@ test('search, exact reps and narrowing', () => {
   const only = narrowRail(intervals.groups, { rep: 'd1000' });
   assert.ok(only.every((group) => [...group.saved, ...group.bases].every((row) => row.cls.rep === 'd1000')));
   assert.equal(searchRail(intervals, 'zzzz').length, 0);
+});
+
+test('every interval workout sits behind a chip: its rep length, "ladder and pyramid" or "combined" (owner 2026-11-28)', () => {
+  const intervals = buildRail([] as never).find((one) => one.type === 'intervals')!;
+  const groups = noRepGroups(intervals);
+  assert.deepEqual(groups.map((one) => one.id), ['ladder', 'mixed']);
+  const picks = [...repChoices(intervals).map((one) => ({ rep: one.rep })), ...groups.map((one) => ({ group: one.id }))];
+  const behind = new Set(picks.flatMap((pick) => narrowRail(intervals.groups, pick).flatMap((group) => [...group.saved, ...group.bases].map((row) => row.key))));
+  const all = intervals.groups.flatMap((group) => [...group.saved, ...group.bases].map((row) => row.key));
+  assert.deepEqual(all.filter((key) => !behind.has(key)), []);
+  const ladder = narrowRail(intervals.groups, { group: 'ladder' }).flatMap((group) => group.bases.map((row) => row.form.id));
+  assert.ok(ladder.includes('int-pyramid') && ladder.includes('int-time-pyramid'));
+  const browser = readFileSync(new URL('./LibraryRailBrowser.tsx', import.meta.url), 'utf8');
+  assert.match(browser, /noRepGroups\(railType\)/);
 });
 
 test('a group is ordered easiest first: level, then fewer reps, the shorter rep and the shorter workout', () => {
@@ -90,7 +104,7 @@ test('a level chip counts only the rows the group or rep chip shows, so tapping 
   let checked = 0;
   for (const railType of buildRail([] as never)) {
     const picks = railType.type === 'intervals'
-      ? repChoices(railType).map((one) => ({ rep: one.rep }))
+      ? [...repChoices(railType).map((one) => ({ rep: one.rep })), ...noRepGroups(railType).map((one) => ({ group: one.id }))]
       : railType.groups.map((group) => ({ group: group.id }));
     for (const pick of [{}, ...picks]) {
       const shown = narrowRail(railType.groups, pick);

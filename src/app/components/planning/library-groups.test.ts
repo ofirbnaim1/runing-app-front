@@ -51,6 +51,27 @@ test('a session that fits no sub-group lands in Combined', () => {
   assert.equal(classifyWorkout('intervals', odd).group, 'mixed');
 });
 
+test('interval ladders, pyramids and cut-downs have their own group; up-and-down combos stay Combined (owner 2026-11-28)', () => {
+  for (const id of ['int-ladder', 'int-pyramid', 'int-cutdown', 'int-time-pyramid', 'int-time-ladder']) {
+    const { cell } = cellOf(id);
+    assert.equal(classifyWorkout('intervals', cell.steps, cell.code).group, 'ladder', id);
+    const sets = cellOf(id, { sets: n(2) }).cell;
+    assert.equal(classifyWorkout('intervals', sets.steps, sets.code).group, 'ladder', `${id} in sets`);
+  }
+  for (const id of ['int-1k-400', 'int-michigan']) {
+    const { cell } = cellOf(id);
+    assert.equal(classifyWorkout('intervals', cell.steps, cell.code).group, 'mixed', id);
+  }
+  // A pyramid built by hand as blocks: 2×400, 2×800, 2×400.
+  const { cell } = cellOf('int-d400');
+  const block = (meters: number) => ({ stepType: 'repeat', durationUnit: 'repeat', repeatCount: 2, children: [
+    { stepType: 'run', durationValue: meters, durationUnit: 'meters', plannedNotes: 'vdot_interval' },
+    { stepType: 'recover', durationValue: 90, durationUnit: 'seconds', plannedNotes: '' },
+  ] });
+  const byHand = [cell.steps[0], block(400), block(800), block(400), cell.steps[cell.steps.length - 1]];
+  assert.equal(classifyWorkout('intervals', byHand as never).group, 'ladder');
+});
+
 test('races group by distance', () => {
   assert.equal(classifyWorkout('race', cellOf('rce-5000').cell.steps).group, 'mid');
   void d;

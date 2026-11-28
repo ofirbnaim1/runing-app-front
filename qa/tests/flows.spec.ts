@@ -444,6 +444,28 @@ test.describe('coach library flows', () => {
     expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
   });
 
+  // 2026-11-28 owner: the interval chips were rep lengths only, so a pyramid or a combined session had no chip.
+  // Read only: nothing is opened or saved.
+  test('intervals offer "סולם ופירמידה" and "משולבים" after the rep lengths, and each lists workouts', async ({ page }, info) => {
+    const audit = new PageAudit(page, info, 'flow-library-interval-groups');
+    await page.goto('/planning/templates');
+    await audit.settle();
+    await page.getByTestId('lr-type-intervals').filter({ visible: true }).click();
+    const chips = page.getByTestId('lr-chips').filter({ visible: true });
+    for (const label of ['סולם ופירמידה', 'משולבים']) {
+      const chip = chips.getByRole('button', { name: label, exact: true });
+      await expect(chip).toBeVisible();
+      await chip.click();
+      const shown = await page.getByTestId('lr-row').filter({ visible: true }).count();
+      if (shown === 0) audit.add('fail', 'library', `אינטרוולים › ${label}: the chip lists nothing`);
+      if (label === 'סולם ופירמידה') await page.screenshot({ path: `test-results/interval-groups-${info.project.name}.png` });
+      await chip.click();
+    }
+    await audit.run();
+    const failures = await audit.finish();
+    expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
+  });
+
   // 2026-10-31 owner bug: leaving the Library mid-edit (to the assign flow, another tab, back) lost the workout.
   // A Library workout opens the assign flow at עריכה (2026-10-31); leaving the flow mid-edit keeps its change too.
   // Nothing is saved here: the change stays a draft in this tab, and only "שיבוץ" would save it.

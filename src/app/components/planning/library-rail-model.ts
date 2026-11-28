@@ -190,6 +190,16 @@ export function repChoices(railType: RailType): Array<{ rep: string; label: stri
   return [...reps].sort((a, b) => repOrder(a) - repOrder(b)).map((rep) => ({ rep, label: tokenText(rep as never) }));
 }
 
+/**
+ * The interval groups with no single rep that hold something (ladder and pyramid, combined): chips after the rep
+ * lengths, so every interval workout sits behind one chip (owner 2026-11-28).
+ */
+export function noRepGroups(railType: RailType): Array<{ id: string; label: string }> {
+  return railType.groups
+    .filter((group) => [...group.saved, ...group.bases].some((row) => !row.cls.rep))
+    .map((group) => ({ id: group.id, label: group.label }));
+}
+
 /** The groups narrowed to one rep (interval filter) or one group (other types); '' keeps everything. */
 export function narrowRail<T extends RailTemplate>(groups: RailGroup<T>[], pick: { rep?: string; group?: string }): RailGroup<T>[] {
   if (pick.group) return groups.filter((group) => group.id === pick.group);
