@@ -40,6 +40,7 @@ export const weekProposalHe: Dictionary = {
   'Why this workout': 'למה האימון הזה',
   'Planned paces': 'קצבים מתוכננים',
   'Run/walk athlete: only the run/walk session, no easy runs around it': 'ספורטאי הליכה-ריצה: רק אימון הליכה-ריצה, בלי ריצות קלות סביבו',
+  "First time in 6 weeks: the size follows the athlete's latest sessions ({minutes}m of work)": 'פעם ראשונה ב-6 שבועות: הגודל לפי האימונים האחרונים של הספורטאי ({minutes} דקות עבודה)',
   'Run/walk ladder: the top step': 'סולם הליכה-ריצה: המדרגה העליונה',
   'Beginner level': 'מתחילים',
   'Intermediate level': 'בינוניים',

@@ -13,6 +13,8 @@ import {
   editQualityLock,
   isDeloadWeek,
   isProposalReady,
+  lastOfType,
+  usualQualityDays,
   pickOnLadder,
   proposalLongKm,
   proposalPhase,
@@ -1064,4 +1066,78 @@ test('the coach\'s segments set the long run: their own workout, the HM finish n
   // No segments: the old path, untouched.
   const plain = seasonLongChoice(SEASON_LIBRARY, seasonWeek({ longRun: 'fast_finish', longRunPace: 'HM', longFastKm: 6 }), 22, 'M');
   assert.match(plain?.template.templateId ?? '', /^catalog:lng-finish-hm/);
+});
+
+// 2026-11-28: sizes come from the athlete's own history, and hand-built sessions count as his place on the ladder.
+test('a session built by hand places the athlete on the ladder by its run seconds', () => {
+  const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 4500), template('i4', 'intervals', 6000), template('i5', 'intervals', 6900)];
+  // Work seconds: 600, 900, 1350, 1800, 2070.
+  const hand = (runSeconds: number | undefined, score: number, sourceTemplateId?: string) => [{ date: day(-5), code: 'X', workoutType: 'intervals', sourceTemplateId, executed: true, score, runSeconds }];
+  const pick = (recent: WeekProposalHistory['recentQuality']) => pickOnLadder({ templates: ladder, workoutType: 'intervals', recent, lighter: false })?.templateId;
+  // 1000s of work: the step at 900s (up to +10%), then the usual step.
+  assert.equal(pick(hand(1000, 95)), 'i3');
+  assert.equal(pick(hand(1000, 80)), 'i2');
+  assert.equal(pick(hand(1000, 50)), 'i1');
+  // An edited dose (more than 25% from its workout's): the athlete's own run decides.
+  assert.equal(pick(hand(1000, 80, 'i5')), 'i2');
+  // Close to its workout: the workout's step, as before. No runSeconds: as before.
+  assert.equal(pick(hand(1700, 80, 'i4')), 'i4');
+  assert.equal(pick(hand(undefined, 80, 'i5')), 'i5');
+  assert.equal(pick(hand(0, 95)), 'i2'); // today's first-time rule (the lower third)
+  // The season path reads the same step.
+  const last = lastOfType(hand(1000, 80), 'intervals', undefined, ladder);
+  assert.equal(last?.templateId, 'i2');
+  assert.equal(last?.step, 0);
+  assert.equal(lastOfType(hand(undefined, 80), 'intervals', undefined, ladder), null);
+  assert.equal(lastOfType(hand(1000, 80, 'i5'), 'intervals', undefined, ladder)?.templateId, 'i2');
+});
+
+test('a first session of a type is sized by the athlete\'s own recent sessions', () => {
+  const ladder = [template('i1', 'intervals', 2000, 8), template('i2', 'intervals', 3000, 10), template('i3', 'intervals', 4500, 14), template('i4', 'intervals', 6000, 17), template('i5', 'intervals', 6900, 18)];
+  const own = (extra: Partial<WeekProposalHistory['recentQuality'][number]>) => [{ date: day(-8), code: 'T', workoutType: 'tempo', executed: true, score: 90, ...extra }];
+  const pick = (recent: WeekProposalHistory['recentQuality'], ownLongKm?: number | null) =>
+    pickOnLadder({ templates: ladder, workoutType: 'intervals', recent, lighter: false, level: 'advanced', weeklyKm: 80, ownLongKm })?.templateId;
+  // No data: today's rule (the first advanced step), and the longest run he ran bounds the total km.
+  assert.equal(pick([]), 'i4');
+  assert.equal(pick([], 12), 'i2');
+  // His biggest executed quality session (any quality type) is the bound: 1000s -> the step at 900s.
+  assert.equal(pick(own({ runSeconds: 1000 })), 'i2');
+  assert.equal(pick(own({ runSeconds: 5000 })), 'i4');
+  // Not executed: it is no reference; the longest continuous run x0.5 is (2400s x 0.5 = 1200s -> 900s step).
+  assert.equal(pick(own({ executed: false, runSeconds: 1000, longestRunSeconds: 1800 })), 'i2');
+  assert.equal(pick(own({ executed: false, longestRunSeconds: 1200 })), 'i1');
+  // The total-km guard: 1800s fits i4 (17 km) but his longest run was 12 km.
+  assert.equal(pick(own({ runSeconds: 1900 })), 'i4');
+  assert.equal(pick(own({ runSeconds: 1900 }), 12), 'i2');
+  // Runs outside quality never count.
+  assert.equal(pick([{ ...own({ runSeconds: 600 })[0], workoutType: 'long' }]), 'i4');
+});
+
+test('a first session explains that its size follows the athlete\'s latest sessions', () => {
+  const result = propose({ athlete: { history: history({ recentQuality: [{ date: day(-8), code: 'T', workoutType: 'tempo', executed: true, score: 90, runSeconds: 900 }] }) } });
+  const quality = result.suggestions.filter((item) => item.kind === 'quality' && item.workoutType !== 'tempo');
+  assert.ok(quality.length > 0);
+  assert.ok(quality.some((item) => /האימונים האחרונים של הספורטאי/.test(item.why ?? '')));
+});
+
+test('quality goes on the athlete\'s usual days when they are free and clear', () => {
+  assert.deepEqual(usualQualityDays([
+    { date: day(-3), code: 'A', workoutType: 'tempo', executed: true },
+    { date: day(-10), code: 'B', workoutType: 'intervals', executed: true, fromProposal: true },
+    { date: day(-9), code: 'C', workoutType: 'intervals', executed: true },
+  ]), [4]);
+  const free = [0, 1, 2, 3, 4, 6].map(day);
+  const base = { free, longDate: day(6), hardDates: new Set<string>(), raceDates: [] as string[], count: 1 };
+  assert.deepEqual(qualityDates(base), [day(1)]);
+  assert.deepEqual(qualityDates({ ...base, preferredDays: [4] }), [day(4)]);
+  // Not free, next to the long run, or just before a race: the default order.
+  assert.deepEqual(qualityDates({ ...base, free: [0, 1, 2, 3, 6].map(day), preferredDays: [4] }), [day(1)]);
+  assert.deepEqual(qualityDates({ ...base, longDate: day(5), preferredDays: [4] }), [day(1)]);
+  assert.deepEqual(qualityDates({ ...base, raceDates: [day(5)], preferredDays: [4] }), [day(1)]);
+  // Two sessions: the preferred day first, the other from the default order.
+  assert.deepEqual(qualityDates({ ...base, count: 2, preferredDays: [4] }), [day(1), day(4)]);
+  const quality = (recent: WeekProposalHistory['recentQuality']) => propose({ athlete: { history: history({ recentQuality: recent }) } }).suggestions.filter((item) => item.kind === 'quality').map((item) => dayIndex(item.date));
+  const thursdays = [{ date: day(-3), code: 'A', workoutType: 'tempo', executed: true }, { date: day(-10), code: 'B', workoutType: 'intervals', executed: true }];
+  assert.ok(quality(thursdays).includes(4));
+  assert.ok(!quality([thursdays[0]]).includes(4));
 });
