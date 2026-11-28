@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { HomeWeekStrip } from '../components/home/HomeWeekStrip';
 import { NearestGoalCard } from '../components/home/NearestGoalCard';
@@ -32,6 +32,8 @@ import { formatAppDate } from '../utils/formatters';
 import { GarminAppMoveCard } from '../components/home/GarminAppMoveCard';
 import { IntakeHomeCard } from '../components/home/IntakeHomeCard';
 import { DynamicWarmupNews } from '../components/home/DynamicWarmupNews';
+import { StrengthHomeCard } from '../components/home/StrengthHomeCard';
+import { isStrengthAudience } from '../utils/strengthAccess.ts';
 import { INTAKE_PATH, isIntakeCardShown } from '../utils/intake.ts';
 import { GARMIN_HEALTH_PERMISSION_WARNING, isGarminAppMoveNeeded, isGarminHealthExportBlocked, isGarminWorkoutImportBlocked, navigateToGarminConnection, navigateToGarminReconnect, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 import { OldDomainNotice } from '../components/OldDomainNotice';
@@ -446,6 +448,7 @@ export function Home() {
         <div className="contents lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
           <NearestGoalCard className="order-2" />
           <HomeWeekStrip className="order-3" days={weekStrip} progress={weekProgress} />
+          {isStrengthAudience(athleteEmail) ? <StrengthHomeCard className="order-4" /> : null}
         </div>
 
         <RecentRunsCard
