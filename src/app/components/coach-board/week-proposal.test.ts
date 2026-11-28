@@ -35,6 +35,7 @@ import {
   workoutLevel,
   maintenanceQuality,
   withWeekRace,
+  seasonWeekKm,
   type ProposalTemplate,
 } from './week-proposal.ts';
 
@@ -854,6 +855,23 @@ test('a season week is built from the plan: its volume, its long run with the ma
   assert.equal(result.suggestions.reduce((sum, item) => sum + item.km, 0), 66);
   assert.ok(info.whyLines[0].includes('שבוע 7 מתוך 24'));
   assert.deepEqual(info.review, []);
+});
+
+// 2026-11-28: the board showed 60 km next to Michael's name and the week was filled to the plan's 66 (63.2 km on the board).
+test('a season week is never filled past the goal shown on the board', () => {
+  const total = (result: ReturnType<typeof proposeSeason>) => result.suggestions.reduce((sum, item) => sum + item.km, 0);
+  // A standing goal carried from an earlier week (the plan does not drive the goal): it caps the plan's week.
+  const capped = proposeSeason({}, { targetKm: 60, targetIsCarried: true });
+  assert.equal(capped.proposal!.volumeKm, 60);
+  assert.ok(total(capped) <= 60);
+  // A carried goal above the plan does not lift the week over the plan.
+  assert.equal(proposeSeason({}, { targetKm: 100, targetIsCarried: true }).proposal!.volumeKm, 66);
+  // A goal typed for this very week wins, lower or higher.
+  assert.equal(proposeSeason({}, { targetKm: 50, targetIsCarried: false }).proposal!.volumeKm, 50);
+  assert.equal(proposeSeason({}, { targetKm: 70, targetIsCarried: false }).proposal!.volumeKm, 70);
+  // The plan drives the goal: the board shows the plan's number and the week is the plan's.
+  assert.equal(proposeSeason({}, { targetKm: 66, targetFromSeason: true }).proposal!.volumeKm, 66);
+  assert.equal(seasonWeekKm(66, { targetKm: null, targetIsCarried: false }), 66);
 });
 
 test('a season week keeps the plan when the recent load would say otherwise, and a target far from the plan is flagged', () => {

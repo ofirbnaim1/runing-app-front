@@ -42,7 +42,19 @@ export function draftFromContext(ctx: WeekAutofillAthleteContext | undefined): T
   };
 }
 
-const sameDays = (a: readonly number[], b: readonly number[]) =>
+/** The season plan's km of a week whose goal the coach typed over it; null when the week has no such typed goal. */
+export function typedOverSeasonKm(ctx: WeekAutofillAthleteContext | undefined): number | null {
+  return ctx?.seasonTargetKm != null && !ctx.targetFromSeason ? ctx.seasonTargetKm : null;
+}
+
+/** The typed goal of a season week is dropped on save: the field was emptied or holds the plan's own number. */
+export function returnsToSeason(draft: TargetDraft | undefined, ctx: WeekAutofillAthleteContext | undefined): boolean {
+  const seasonKm = typedOverSeasonKm(ctx);
+  if (seasonKm == null || !draft) return false;
+  return draft.target.trim() === '' || parseKmInput(draft.target) === seasonKm;
+}
+
+const sameDays =(a: readonly number[], b: readonly number[]) =>
   a.length === b.length && [...a].sort().every((value, index) => value === [...b].sort()[index]);
 
 const parseBpm = (text: string) => {
@@ -61,7 +73,10 @@ export function buildSettingsItems(
   if (!draft || !ctx) return null;
   const item: WeekAutofillSettingsItem = { athleteId };
   let changed = false;
-  if (draft.target.trim() !== '') {
+  if (returnsToSeason(draft, ctx)) {
+    item.clearTargetThisWeek = true;
+    changed = true;
+  } else if (draft.target.trim() !== '') {
     const km = parseKmInput(draft.target);
     if (km == null) return 'invalid';
     if (km !== ctx.targetKm) {

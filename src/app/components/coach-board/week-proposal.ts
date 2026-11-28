@@ -972,7 +972,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   const seasonRaceWeek = racePhase === 'race' && (history?.nextRace?.priority ?? 'A').trim().toUpperCase() === 'A';
   const phase: ProposalPhase = season ? (seasonRaceWeek ? 'race' : seasonPhase(season)) : racePhase;
   const volume = season
-    ? seasonVolume(season, history, mode)
+    ? seasonVolume(season, history, mode, athlete)
     : proposalVolume({ history, targetKm: athlete.targetKm != null && athlete.targetKm > 0 ? athlete.targetKm : null, phase, mode });
   const review: string[] = [];
   const notes: string[] = [];
@@ -1284,10 +1284,22 @@ const SEASON_SILENT_WARNINGS: ReadonlySet<string> = new Set(['quality_over_30', 
 /** Over this share apart, the coach's weekly target and the season plan's week disagree: worth a look before approving. */
 const TARGET_VS_SEASON_SHARE = 0.1;
 
-/** A season week's volume: the plan's km, lighter only when the coach chose a light week. */
-function seasonVolume(season: NonNullable<WeekAutofillAthleteContext['season']>, history: WeekProposalHistory | undefined, mode: ProposalMode): { km: number | null; deload: boolean; averageKm: number | null } {
+/**
+ * The km a season week is built to. The number next to the athlete's name on the board is the ceiling: a goal the
+ * coach typed for this very week replaces the plan's km (higher or lower), and any other goal on the board (a
+ * standing one, when the plan does not drive the goal) only caps it. 2026-11-28: the board showed 60 and the week
+ * was filled to the plan's 66.
+ */
+export function seasonWeekKm(plannedKm: number, athlete: Pick<WeekAutofillAthleteContext, 'targetKm' | 'targetIsCarried' | 'targetFromSeason'>): number {
+  const target = athlete.targetKm != null && athlete.targetKm > 0 ? athlete.targetKm : null;
+  if (target == null || athlete.targetFromSeason) return plannedKm;
+  return athlete.targetIsCarried ? Math.min(plannedKm, target) : target;
+}
+
+/** A season week's volume: the plan's km under the board's goal, lighter only when the coach chose a light week. */
+function seasonVolume(season: NonNullable<WeekAutofillAthleteContext['season']>, history: WeekProposalHistory | undefined, mode: ProposalMode, athlete: WeekAutofillAthleteContext): { km: number | null; deload: boolean; averageKm: number | null } {
   const averageKm = strongest(history?.recentWeeksKm ?? []);
-  let km = season.plannedKm ?? 0;
+  let km = seasonWeekKm(season.plannedKm ?? 0, athlete);
   if (mode === 'light') km *= LIGHT_FACTOR;
   return { km: Math.round(km), deload: season.deload || season.recovering, averageKm: averageKm == null ? null : Math.round(averageKm) };
 }
