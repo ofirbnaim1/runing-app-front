@@ -5,6 +5,7 @@ import { t, tn } from '../../i18n/i18n.ts';
 import { paceClock } from './workout-catalog.ts';
 import { normalizeWorkoutType } from './workout-code.ts';
 import type { BlockLength, BlockRest, BlockTarget, LadderBlock, WorkBlock, WorkoutBlock } from './workout-blocks.ts';
+import { warmupStrideReps } from './workout-blocks.ts';
 
 const PURPOSE: Readonly<Record<string, string>> = {
   runwalk: 'Running and walking in turns. The walks are part of the workout, not a break: they let you keep going longer and come back fresh.',
@@ -134,12 +135,19 @@ function edgesWords(blocks: ReadonlyArray<WorkoutBlock>): string {
   const warmup = blocks.find((block) => block.kind === 'warmup');
   const cooldown = blocks.find((block) => block.kind === 'cooldown');
   const parts: string[] = [];
-  if (warmup?.kind === 'warmup') {
+  // An open warm-up or cool-down has no length to name: "חימום קל עד לחיצה על כפתור ההקפה".
+  if (warmup?.kind === 'warmup' && warmup.length.kind === 'open') {
     parts.push(warmup.strides
-      ? t('Start with {length} of easy warm-up that ends with Strides 4×100 m', { length: lengthWords(warmup.length) })
+      ? t('Start with an easy warm-up until the lap button is pressed, then Strides {count}×100 m', { count: warmupStrideReps(warmup) })
+      : t('Start with an easy warm-up until the lap button is pressed'));
+  } else if (warmup?.kind === 'warmup') {
+    parts.push(warmup.strides
+      ? t('Start with {length} of easy warm-up that ends with Strides {count}×100 m', { length: lengthWords(warmup.length), count: warmupStrideReps(warmup) })
       : t('Start with {length} of easy warm-up', { length: lengthWords(warmup.length) }));
   }
-  if (cooldown?.kind === 'cooldown') {
+  if (cooldown?.kind === 'cooldown' && cooldown.length.kind === 'open') {
+    parts.push(parts.length ? t('and finish with a cool-down until the lap button is pressed') : t('Finish with a cool-down until the lap button is pressed'));
+  } else if (cooldown?.kind === 'cooldown') {
     const length = lengthWords(cooldown.length);
     parts.push(parts.length ? t('and finish with {length} of cool-down', { length }) : t('Finish with {length} of cool-down', { length }));
   }

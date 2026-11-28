@@ -11,9 +11,9 @@ const form = (id: string): CatalogForm => {
   return found;
 };
 
-test('every type offers at least 20 shapes', () => {
+test('every type offers at least 20 shapes (hills 14: no climb over a minute)', () => {
   WORKOUT_TYPE_VALUES.forEach((type) => {
-    assert.ok(formsOfType(type as OfferedWorkoutType).length >= 20, `${type}: ${formsOfType(type as OfferedWorkoutType).length}`);
+    assert.ok(formsOfType(type as OfferedWorkoutType).length >= (type === 'hills' ? 14 : 20), `${type}: ${formsOfType(type as OfferedWorkoutType).length}`);
   });
 });
 
@@ -96,6 +96,23 @@ test('cell keys round-trip', () => {
   const parsed = parseCellKey(key);
   assert.equal(parsed?.formId, 'int-d400');
   assert.equal(catalogCell(item, parsed?.params).key, key);
+});
+
+test('hill shapes offer no climb over a minute (200 m by distance), owner 2026-11-28', () => {
+  const reps = formsOfType('hills').filter((item) => /^hil-[td]\d+$/.test(item.id));
+  assert.equal(reps.length, 9);
+  reps.forEach((item) => {
+    const rep = item.defaults.rep;
+    assert.ok(Number(rep.slice(1)) <= (rep.startsWith('d') ? 200 : 60), `${item.id} ${rep}`);
+  });
+  ['hil-t75', 'hil-t90', 'hil-t120', 'hil-t180', 'hil-t240', 'hil-t300', 'hil-d300', 'hil-d400', 'hil-d800'].forEach((id) => assert.equal(catalogForm(id), null, id));
+  // The named shapes too: every climb length they offer, and every step of a default cell.
+  ['hil-kenyan', 'hil-flat'].forEach((id) => form(id).cols?.values.forEach((value) => assert.ok(Number(value.slice(1)) <= 60, `${id} ${value}`)));
+  const climbs = (steps: ReadonlyArray<{ stepType?: string; durationValue?: number | null; durationUnit?: string | null; children?: unknown }>): number[] =>
+    steps.flatMap((step) => (step.stepType === 'repeat' ? climbs((step.children ?? []) as never) : step.stepType === 'run' && step.durationUnit !== 'meters' && step.durationUnit !== 'km' ? [Number(step.durationValue) * (step.durationUnit === 'minutes' ? 60 : 1)] : []));
+  formsOfType('hills').filter((item) => item.id !== 'hil-continuous').forEach((item) => {
+    assert.ok(Math.max(0, ...climbs(catalogCell(item).steps as never)) <= 60, item.id);
+  });
 });
 
 test('short versions for beginners: 4×400, fartlek by feel from 8m, hill sprints from 4', () => {

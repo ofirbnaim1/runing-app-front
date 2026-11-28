@@ -180,7 +180,7 @@ export const STRIDE_MAX_SECONDS = 30;
 
 /** Strides come back on a short easy return; a rest longer than this (hill sprints, 30″ with 3′ down) is a main set. */
 export const STRIDE_MAX_REST_SECONDS = 120;
-const STRIDE_MAX_REST_METERS = 400;
+export const STRIDE_MAX_REST_METERS = 400;
 
 function restTooLong(step: StrideStep): boolean {
   const meters = stepMeters(step);

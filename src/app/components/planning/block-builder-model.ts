@@ -28,6 +28,7 @@ import {
   type BlockTarget,
   type EffortWord,
   type WorkoutBlock,
+  warmupStrideReps,
 } from './workout-blocks.ts';
 
 export type BlockKind = WorkoutBlock['kind'];
@@ -232,7 +233,7 @@ export function blockSummary(block: WorkoutBlock): string {
   switch (block.kind) {
     case 'warmup':
       parts.push(`${isolate(lengthText(block.length))} ${isolate(targetText(block.target))}`.trim());
-      if (block.strides) parts.push(isolate(t('Strides 4×100 m')));
+      if (block.strides) parts.push(isolate(t('Strides {count}×100 m', { count: warmupStrideReps(block) })));
       break;
     case 'cooldown':
       parts.push(`${isolate(lengthText(block.length))} ${isolate(targetText(block.target))}`.trim());

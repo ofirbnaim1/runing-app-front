@@ -172,6 +172,8 @@ export const assignFlowHe: Dictionary = {
   'Without Strides': 'ללא Strides',
   'Suggested automatically ✓': 'מוצע אוטומטית ✓',
   '4×100 m · 60s': "4×100 מ' · 60s",
+  '{count}×100 m · 60s': "{count}×100 מ' · 60s",
+  '{count}×100 m': "{count}×100 מ'",
   'Save and continue · athletes': 'שמירה והמשך · ספורטאים',
   'Choose a workout for {name} · {day}': 'בחירת אימון ל־{name} · {day}',
   'For {name} · {day}': 'ל־{name} · {day}',
