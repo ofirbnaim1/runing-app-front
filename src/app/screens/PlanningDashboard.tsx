@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { t } from '../i18n/i18n.ts';
+import { PROPOSAL_REVIEW_PATH } from '../components/coach/proposal-review/proposal-review.ts';
 import { getCoachDashboard } from '../api/coach';
 import { fetchCoachMetricProposals, type MetricProposalDto } from '../api/athlete-metrics';
 import { NEW_LIBRARY_WORKOUT_STATE } from '../components/planning/assign-athlete-link';
@@ -142,7 +143,7 @@ export function PlanningDashboard() {
       ranToday={ranToday}
       canMarkHandled={data.isCurrentWeek !== false}
       back={hubBack()}
-      lead={<><WeekProposalCard /><RaceGoalSuggestions embedded /></>}
+      lead={<><WeekProposalCard /><Link to={PROPOSAL_REVIEW_PATH} className="g-link g-small self-start" data-testid="home-proposal-debrief-link">{t('Proposal review ›')}</Link><RaceGoalSuggestions embedded /></>}
     />
   ) : null;
 

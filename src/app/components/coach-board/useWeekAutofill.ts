@@ -42,8 +42,8 @@ import {
   approvedWeekKm,
 } from './week-autofill.ts';
 import { saveWeekProposalSnapshots, type SaveWeekProposalSnapshotsRequest } from '../../api/proposal-review';
-import { forgetSent, snapshotKey, snapshotPicks, takeUnsent, weekHasKeySession, withoutWeekKeySessions } from './week-proposal-snapshot.ts';
-import { computeWeekProposal, editLongLock, editQualityLock, firstWeekAutofill, frozenQuality, type ProposalTemplate } from './week-proposal.ts';
+import { forgetSent, snapshotContext, snapshotKey, snapshotPicks, takeUnsent, weekHasKeySession, withoutWeekKeySessions } from './week-proposal-snapshot.ts';
+import { computeWeekProposal, editLongLock, editQualityLock, firstWeekAutofill, frozenQuality, phaseLabel, type ProposalTemplate } from './week-proposal.ts';
 import { allCatalogCandidates, isCatalogPick } from './week-proposal-catalog.ts';
 import { typeFolderId } from './assign-families';
 import { toPlanSteps } from '../planning/workout-builder-state';
@@ -294,7 +294,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
         const key = snapshotKey(owner.clubId, weekStart, row.athleteId, frozen, picks);
         if (takeUnsent([key]).length === 0) return;
         keys.push(key);
-        athletes.push({ athleteId: row.athleteId, frozen, picks });
+        athletes.push({ athleteId: row.athleteId, frozen, picks, context: snapshotContext(result, athlete, result.proposal ? phaseLabel(result.proposal.phase as Parameters<typeof phaseLabel>[0]) : undefined) });
       });
       if (athletes.length === 0) return;
       saveWeekProposalSnapshots({ weekStart, athletes }).catch(() => forgetSent(keys));

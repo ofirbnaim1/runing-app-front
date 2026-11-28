@@ -19,6 +19,10 @@ export interface ProposalReviewSnapshot {
   verdict: string;
   /** null = stored when the run was approved from the proposal; "week" = paired when read with the week's saved proposal (scheduled from another screen). */
   source?: string | null;
+  /** What differs from the run as it is now: day / kind / workout / code / distance. */
+  changes?: string[] | null;
+  /** Why the engine proposed it (from the week's saved proposal). */
+  why?: string | null;
 }
 
 export interface ProposalReviewRow {
@@ -43,7 +47,7 @@ export interface ProposalReviewResponse {
   /** The week proposal's key sessions nothing was scheduled for. */
   unscheduled?: Array<{ athleteId: string; weekStart: string; pick: WeekProposalPick }>;
   /** Athlete-weeks that have a saved proposal. */
-  weeks?: Array<{ athleteId: string; weekStart: string; source: string; savedAt: string }>;
+  weeks?: Array<{ athleteId: string; weekStart: string; source: string; savedAt: string; frozen?: boolean; context?: WeekProposalContext | null }>;
 }
 
 export async function getProposalReview(from: string, to?: string) {
@@ -62,12 +66,29 @@ export interface WeekProposalPick {
   code?: string | null;
   name?: string | null;
   distanceKm?: number | null;
+  /** Why the engine picked it. */
+  why?: string | null;
+}
+
+/** What the week proposal was built from, in the engine's own words (backend WeekProposalContext). */
+export interface WeekProposalContext {
+  phase?: string | null;
+  reason?: string | null;
+  whyLines?: string[] | null;
+  notes?: string[] | null;
+  proposedKm?: number | null;
+  targetKm?: number | null;
+  seasonWeek?: number | null;
+  seasonWeeks?: number | null;
+  goalName?: string | null;
+  goalDate?: string | null;
+  goalKm?: number | null;
 }
 
 export interface SaveWeekProposalSnapshotsRequest {
   weekStart: string;
   /** frozen = the coach already scheduled a key session that week: the saved proposal is kept for good. */
-  athletes: Array<{ athleteId: string; frozen: boolean; picks: WeekProposalPick[] }>;
+  athletes: Array<{ athleteId: string; frozen: boolean; picks: WeekProposalPick[]; context?: WeekProposalContext | null }>;
 }
 
 /** POST /api/coach/week-proposal-snapshots: every key session of the week, from any screen, is measured against it. */
