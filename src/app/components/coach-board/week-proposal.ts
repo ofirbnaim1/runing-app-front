@@ -616,7 +616,15 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
     index -= 1;
     why = `${why} · ${input.lighterCause ? t('one step down: {cause}', { cause: input.lighterCause }) : t('lighter week')}`;
   }
-  return { template: ladder[Math.max(0, Math.min(ladder.length - 1, index))], why };
+  // Whatever the step: a session is never longer in total than the longest run the athlete ran in the last weeks
+  // (Chen, 2026-11-28: 40 minutes of run with walk breaks was read as 40 minutes of fartlek work, 14 km in a 15 km week).
+  let final = Math.max(0, Math.min(ladder.length - 1, index));
+  const longest = input.ownLongKm != null && input.ownLongKm > 0 ? input.ownLongKm : null;
+  if (longest != null && ladder[final].km > longest) {
+    while (final > 0 && ladder[final].km > longest) final--;
+    why = `${why} · ${t('shortened to the athlete\'s longest recent run ({km} km)', { km: Math.round(longest * 10) / 10 })}`;
+  }
+  return { template: ladder[final], why };
 }
 
 export function pickOnLadder(input: LadderInput): ProposalTemplate | null {
