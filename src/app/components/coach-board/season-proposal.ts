@@ -4,7 +4,8 @@ import { sessionLabel } from '../../utils/seasonPlan.ts';
 import { normalizeWorkoutType } from '../planning/workout-code.ts';
 import { fallbackFastKm, hasFastPart, longRunText, readShape, shapePace } from '../../utils/longRunShapes.ts';
 import type { ProposalTemplate } from './week-proposal.ts';
-import { LONG_SHAPE_PICK_PREFIX, longShapeCell } from './season-long-shapes.ts';
+import { LONG_SHAPE_PICK_PREFIX, longSegmentsCandidate, longShapeCell } from './season-long-shapes.ts';
+import { fixedKm, segmentText } from '../../utils/longSegments.ts';
 
 // The weekly proposal built from the approved season plan: the week's volume, long run and sessions are the plan's,
 // the Library gives each session its workout. Pure helpers, tested in week-proposal.test.ts.
@@ -190,6 +191,23 @@ export function seasonLongChoice(
     return { template: easy, why: t('Long run {km} km from the season plan', { km: easy.km }) };
   };
   const { shape, pace: saved } = readShape(season.longRun, season.longRunPace);
+  // The coach's segments (sized for the week by the server): their own workout, or the Library's with the same code.
+  if (season.longRunSegments?.length && shape !== 'other') {
+    const built = longSegmentsCandidate(season.longRunSegments, shape === 'easy' && Boolean(season.longRunStrides));
+    const own = templates.find((template) => template.code === built.code && normalizeWorkoutType(template.workoutType) === 'long'
+      && !template.templateId.startsWith(LONG_SHAPE_PICK_PREFIX));
+    const fast = season.longRunSegments.find((segment) => segment.pace === 'M' || segment.pace === 'HM' || segment.pace === 'T');
+    const template: ProposalTemplate = {
+      templateId: own?.templateId ?? built.templateId,
+      name: own?.name ?? built.name,
+      code: built.code,
+      workoutType: 'long',
+      km: built.km,
+      mainVolume: (fixedKm(season.longRunSegments) || built.km) * 1000,
+      ...(fast ? { longFinish: fast.pace as 'M' | 'HM' | 'T' } : { longEasy: true }),
+    };
+    return { template, why: `${t('Long run {km} km from the season plan', { km: built.km })} · ${segmentsWhy(season)}` };
+  }
   if (!shape || shape === 'other' || (shape === 'easy' && !season.longRunStrides)) return plain();
   const pace = hasFastPart(shape) ? (shapePace(shape, saved, season.raceDistanceKm) ?? progressionPace) : null;
   const fastKm = pace ? season.longFastKm ?? fallbackFastKm(pace, km) : null;
@@ -211,6 +229,12 @@ export function seasonLongChoice(
     : t('Long run {km} km from the season plan', { km });
   const shown = longRunText({ kind: shape, pace, paceOther: season.longRunPaceOther, strides: season.longRunStrides, raceKm: season.raceDistanceKm });
   return { template, why: `${why} · ${shown}` };
+}
+
+/** The coach's segments in a line, the filler left out: "5 ק"מ בקצב HM". */
+function segmentsWhy(season: WeekProposalSeason): string {
+  const shown = (season.longRunSegments ?? []).filter((segment) => !segment.fill || (season.longRunSegments ?? []).length === 1);
+  return shown.map((segment) => segmentText(segment, null)).join(' · ');
 }
 
 /** The season phase as the proposal names its phases. */
@@ -243,7 +267,9 @@ export function seasonWhyLines(input: {
   if (season.recovering) lines.push(t('Recovery week after the race, in the season plan'));
   else if (season.deload) lines.push(t('Lighter week in the season plan'));
   if (input.mode === 'light') lines.push(t('You chose a light week'));
-  if (input.longKm != null) {
+  if (input.longKm != null && season.longRunSegments?.length) {
+    lines.push(`${t('Long run {km} km from the season plan', { km: input.longKm })} · ${segmentsWhy(season)}`);
+  } else if (input.longKm != null) {
     const { shape, pace: saved } = readShape(season.longRun, season.longRunPace);
     const pace = shapePace(shape, saved, season.raceDistanceKm);
     const part = pace && season.longFastKm && (pace === 'M' || pace === 'HM' || pace === 'T') ? { part: season.longFastKm, pace } : null;

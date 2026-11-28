@@ -1395,6 +1395,8 @@ export interface WeekProposalSeason {
   longRunPaceOther?: string | null;
   /** Km at that pace in this week's long. */
   longFastKm?: number | null;
+  /** The coach's segments, sized for this week (the filler holds the rest). */
+  longRunSegments?: SeasonLongSegment[] | null;
   /** An easy long that ends with Strides. */
   longRunStrides?: boolean;
   keySession: string | null;
@@ -1567,6 +1569,8 @@ export interface SeasonBlock {
   /** Km at that pace each week; with longRunFastKmTo it grows across the block. */
   longRunFastKm?: number | null;
   longRunFastKmTo?: number | null;
+  /** The long run segment by segment (2026-11-28); none = the shape as before. */
+  longRunSegments?: SeasonLongSegment[] | null;
   /** An easy long ends with Strides. */
   longRunStrides?: boolean;
   /** A ladder plan only: sessions a week, 2–4 (none = 3). */
@@ -1626,6 +1630,8 @@ export interface SeasonWeek {
   longRunPace?: string | null;
   /** Km at that pace this week (from the block, or the coach's own). */
   longFastKm?: number | null;
+  /** This week's own segments; none = the block's. */
+  longRunSegments?: SeasonLongSegment[] | null;
   note?: string | null;
   /** A ladder plan only, in minutes. ladderStep 1–12 in the ladder block, none after it. */
   ladderStep?: number | null;
@@ -1892,3 +1898,25 @@ export interface SeasonApplyRow {
 export interface SeasonApplyResponse {
   rows: SeasonApplyRow[];
 }
+
+/** One segment of a long run the coach set by hand: plain km, repeats with rest between, or surges every few km. */
+export type SeasonLongSegment = {
+  kind?: 'run' | 'repeats' | 'surges';
+  name?: string | null;
+  /** Plain: its km. Repeats: km of each one. Surges: unused. */
+  km: number;
+  /** The block's last normal week: the segment grows to it. */
+  kmTo?: number | null;
+  /** E, S (upper easy), M, HM, T. */
+  pace: string;
+  /** The coach's own pace, seconds per km; wins over the anchor. */
+  paceSec?: number | null;
+  /** This segment takes what the others leave of the week's long km. */
+  fill?: boolean;
+  reps?: number | null;
+  /** Repeats: rest between them. Surges: one every this many km. */
+  restKm?: number | null;
+  restPace?: string | null;
+  restPaceSec?: number | null;
+  surgeSec?: number | null;
+};

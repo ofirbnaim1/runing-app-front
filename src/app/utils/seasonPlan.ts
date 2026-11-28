@@ -1,7 +1,9 @@
+import { sizeSegments, stepOf } from './longSegments.ts';
 import type {
   SaveSeasonPlanRequest,
   SeasonBlock,
   SeasonDefault,
+  SeasonLongSegment,
   SeasonDeviation,
   SeasonGoalKind,
   SeasonPhase,
@@ -248,6 +250,12 @@ export type BlockLongWeek = {
   pace: string | null;
   km: number | null;
   fastKm: number | null;
+  /** The block's segments for this week, sized; null when the week runs another shape or the block has none. */
+  blockSegments: SeasonLongSegment[] | null;
+  /** The week's segments: its own, else the block's. */
+  segments: SeasonLongSegment[] | null;
+  /** Where the week stands in the block's normal weeks, 0 to 1; null outside them. */
+  step: number | null;
 };
 
 /**
@@ -267,6 +275,9 @@ export function blockLongWeeks(plan: SeasonPlan, block: SeasonBlock): BlockLongW
       pace: shapePace(read.shape, read.pace, plan.raceDistanceKm),
       km: week.longKm ?? null,
       fastKm: null,
+      blockSegments: null,
+      segments: null,
+      step: null,
     };
   });
   const normal = rows.filter((row) => !row.light && !row.race && hasFastPart(row.shape));
@@ -280,6 +291,14 @@ export function blockLongWeeks(plan: SeasonPlan, block: SeasonBlock): BlockLongW
   for (const row of rows) {
     if (row.week.sources?.longFastKm === 'coach' && row.week.longFastKm != null) row.fastKm = row.week.longFastKm;
     else if (row.fastKm == null && !row.race && hasFastPart(row.shape)) row.fastKm = fallbackFastKm(row.pace, row.km);
+  }
+  // The segments, as the server's SeasonLongSegments.ForWeek: a grown one steps across the weeks on the block's shape.
+  const blockShape = readShape(block.longRun).shape;
+  const onShape = rows.filter((row) => !row.light && !row.race && row.shape === blockShape);
+  onShape.forEach((row, index) => { row.step = stepOf(index, onShape.length); });
+  for (const row of rows) {
+    if (block.longRunSegments?.length && row.shape === blockShape && !row.race) row.blockSegments = sizeSegments(block.longRunSegments, row.km, row.step);
+    row.segments = row.week.longRunSegments?.length ? sizeSegments(row.week.longRunSegments, row.km, null) : row.blockSegments;
   }
   return rows;
 }
