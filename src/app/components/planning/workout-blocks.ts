@@ -358,7 +358,11 @@ export function blockWarnings(blocks: ReadonlyArray<WorkoutBlock>): string[] {
     rungs.forEach((rung) => {
       const pace = catalogPace(rung.target);
       const token = lengthToken(rung.length);
-      if (pace && token) reasons.push(restCap(pace, tokenSeconds(token, pace), restToken(rung.rest)));
+      if (!pace || !token) return;
+      const reason = restCap(pace, tokenSeconds(token, pace), restToken(rung.rest));
+      // An open recovery lasts as long as the athlete needs: never "too little rest".
+      const open = rung.rest.kind !== 'none' && rung.rest.length.kind === 'open';
+      reasons.push(open && reason?.key === 'Beyond Daniels: too little rest for {anchor} reps' ? null : reason);
     });
   });
   const texts = reasons.filter((reason) => reason !== null).map((reason) => t(reason.key, reason.params));

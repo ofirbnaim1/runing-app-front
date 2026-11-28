@@ -212,6 +212,8 @@ export function withRestLength(rest: BlockRest, length: BlockLength): BlockRest 
 export function restText(rest: BlockRest): string {
   if (rest.kind === 'none') return t('no rest');
   const label = REST_KINDS.find((one) => one.kind === rest.kind)?.label ?? '';
+  // An open recovery has no length to show: "ג'וג עד לחיצה", "@M עד לחיצה".
+  if (rest.length.kind === 'open') return `${rest.kind === 'pace' ? isolate(targetText(rest.target)) : t(label)} ${t('until lap press')}`;
   // Each length is its own bidi island: otherwise "2m" and "5m" of one line join across a Hebrew word
   // into one left-to-right run and show swapped ("4 × 2m מהיר · 5m בינוני").
   return `${isolate(lengthText(rest.length))} ${rest.kind === 'pace' ? isolate(targetText(rest.target)) : t(label)}`;

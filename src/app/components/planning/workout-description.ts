@@ -81,6 +81,10 @@ function restWords(rest: BlockRest): string {
   if (rest.kind === 'none') return '';
   const length = lengthWords(rest.length);
   if (rest.kind === 'pace') return joinWords(length, targetWords(rest.target));
+  // "ג'וג עד לחיצה על כפתור ההקפה", not "קטע פתוח שמסיימים בלחיצה… ג'וג".
+  if (rest.length.kind === 'open') {
+    return t(rest.kind === 'jog' ? 'jogging until the lap button is pressed' : rest.kind === 'walk' ? 'walking until the lap button is pressed' : 'standing until the lap button is pressed');
+  }
   return t(rest.kind === 'jog' ? '{length} of jogging' : rest.kind === 'walk' ? '{length} of walking' : '{length} standing', { length });
 }
 
