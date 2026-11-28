@@ -81,7 +81,7 @@ test('handled items sit behind a toggle, muted, with Reopen; the empty state say
   // Each row: name, reason (tone + icon + words), detail, relative time, one short action, Mark handled.
   assert.match(inbox, /<AttentionReasonBadge reason=\{row\.reason\} label=\{row\.label\}/);
   assert.match(inbox, /row\.detail \? <p/);
-  assert.match(inbox, /<time className="g-small g-muted whitespace-nowrap" dateTime=\{row\.occurredAt\}>\{time\}<\/time>/);
+  assert.match(inbox, /<time className="g-small g-muted whitespace-nowrap" dateTime=\{\(row\.reason === 'workout_to_review' && row\.runDate\) \|\| row\.occurredAt\}>\{time\}<\/time>/);
   assert.match(inbox, /getAttentionShortAction\(row\.reason\)/);
   assert.match(inbox, /data-today-handle/);
 });

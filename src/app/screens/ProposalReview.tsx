@@ -16,6 +16,7 @@ import {
   REVIEW_VERDICTS,
   athletesOf,
   countVerdicts,
+  isKeyRow,
   rowVerdict,
   rowsOfWeek,
   weekRangeText,
@@ -105,7 +106,7 @@ export function ProposalReview() {
       .then(([review, athletes]) => {
         if (cancelled) return;
         const names = new Map((athletes.items ?? []).map((athlete) => [athlete.athleteId, athlete.displayName || `${athlete.firstName} ${athlete.lastName}`.trim()]));
-        setState({ status: 'ready', rows: review.rows ?? [], names });
+        setState({ status: 'ready', rows: (review.rows ?? []).filter(isKeyRow), names });
       })
       .catch((error) => !cancelled && setState({ status: 'error', message: toApiError(error).message || t('Could not load the proposal review.') }));
     return () => {
@@ -126,7 +127,7 @@ export function ProposalReview() {
       <PageHeader
         leading={<PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} allowedOrigins={[{ to: WEEK_PROPOSAL_PATH, label: t('Proposed week') }]} />}
         title={t('Proposal review')}
-        subtitle={t('How much of the proposed week you approved as it was')}
+        subtitle={t('Quality sessions and long runs: how many you approved as proposed')}
       />
 
       {state.status === 'loading' ? (
@@ -152,7 +153,7 @@ export function ProposalReview() {
 
           <Summary counts={counts} />
           <p className="g-small g-muted m-0">
-            {t('The percentages count runs the proposal suggested and you scheduled. A proposed run you rejected is not saved, so it is not counted.')}
+            {t('Only quality sessions and long runs are counted; easy runs are not. A proposed session you rejected is not saved, so it is not counted.')}
           </p>
 
           <GlassCard>

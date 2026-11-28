@@ -14,7 +14,7 @@ import type { AthletePaceContext } from './athlete-estimate';
 import { cellSummary } from './board-cell';
 import { boardCellKey, type BoardChip, type BoardRow } from './board-grid';
 import type { WeekShadow } from './board-batch';
-import { GarminChipMark, LastWeekShadows, ReviewPendingMark, TONE_DOT } from './BoardChipParts';
+import { GarminChipMark, LastWeekShadows, MovedTraces, PlannedForLine, ReviewPendingMark, TONE_DOT } from './BoardChipParts';
 import type { CalendarEvent } from '../../api/range-events-contracts';
 import type { RangeSelection } from '../planning/range-ops';
 import type { BoardMenuAction } from './board-actions';
@@ -293,6 +293,7 @@ export function MobileWeekBoard({
                       date={date}
                       today={today}
                       chips={cellOf(row, date)?.chips ?? []}
+                      moved={cellOf(row, date)?.moved ?? []}
                       events={eventsOnDate(eventsForAthlete(events, row.athleteId, groups), date)}
                       onEventClick={onEventClick}
                       autofill={autofill}
@@ -353,12 +354,13 @@ export function MobileWeekBoard({
 }
 
 function FocusCell({
-  row, date, today, chips, events, onEventClick, autofill, picked, onTogglePick, onOpen, onEditGhost, onEditRace, onRaceEvent, onCancelRest, pace, shadows,
+  row, date, today, chips, moved, events, onEventClick, autofill, picked, onTogglePick, onOpen, onEditGhost, onEditRace, onRaceEvent, onCancelRest, pace, shadows,
 }: {
   row: BoardRow<AssignedWorkout>;
   date: string;
   today: string;
   chips: Array<BoardChip<AssignedWorkout>>;
+  moved: Array<BoardChip<AssignedWorkout>>;
   events: BoardPhoneBase['events'];
   onEventClick?: BoardPhoneBase['onEventClick'];
   autofill: BoardPhoneBase['autofill'];
@@ -380,6 +382,7 @@ function FocusCell({
     <div role="gridcell" className="g-mboard-focus flex min-w-0 flex-col gap-1 p-1">
       {events.map((event) => <CalendarEventChip key={event.eventId} event={event} today={today} onClick={onEventClick} />)}
       {chips.map((chip) => <MobileCell key={chip.id} chip={chip} pace={pace} onOpen={() => onOpen(chip)} />)}
+      <MovedTraces chips={moved} onOpen={onOpen} />
       {racePlan ? (
         racePlan.status === 'ok'
           ? <RaceGhostChip plan={racePlan} athleteName={row.name} onClick={onEditRace} />
@@ -442,6 +445,7 @@ function MobileCell({ chip, pace, onOpen }: { chip: BoardChip<AssignedWorkout>; 
         <span className={cn('h-2 w-2 shrink-0 rounded-full', TONE_DOT[chip.tone])} role="img" aria-label={chip.statusLabel} title={chip.statusLabel} />
         <ReviewPendingMark assignment={assignment} />
       </span>
+      <PlannedForLine chip={chip} />
     </button>
   );
 }

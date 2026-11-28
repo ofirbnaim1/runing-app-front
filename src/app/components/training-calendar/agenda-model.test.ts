@@ -9,6 +9,7 @@ function day(dayKey: string, weekdayIndex: number, entries = 0, isToday = false)
     weekdayIndex,
     isToday,
     isPast: false,
+    movedOut: [],
     isRest: entries === 0,
     entries: Array.from({ length: entries }, (_, index) => ({
       id: `${dayKey}-${index}`, dayKey, title: 'Easy', assignedWorkoutId: 'a', state: 'upcoming',

@@ -5,7 +5,8 @@ import { DropdownMenuItem } from '../ui/dropdown-menu';
 import { canToggleKeySession, getKeySessionMenuLabel, isKeySession } from '../planning/key-session';
 import { availableBoardActions, type BoardMenuAction } from './board-actions';
 import { todayIsoDate } from '../planning/assignment-board';
-import { isAwaitingReview, isPendingId, type BoardChipTone } from './board-grid';
+import { isAwaitingReview, isPendingId, type BoardChip, type BoardChipTone } from './board-grid';
+import { formatShortDay } from '../../utils/coachGlass';
 import type { WeekShadow } from './board-batch';
 import { breakAtJoints, FitOneLine } from '../brand/FitOneLine';
 
@@ -103,6 +104,38 @@ export function ReviewPendingMark({ assignment }: { assignment: AssignedWorkout 
       title={t('Waiting for review')}
       data-review-pending="true"
     />
+  );
+}
+
+/** On a done workout run on another day: the muted "planned for" line under its status. */
+export function PlannedForLine({ chip }: { chip: Pick<BoardChip<AssignedWorkout>, 'date' | 'plannedDate'> }) {
+  if (chip.plannedDate === chip.date) return null;
+  return (
+    <span className="t-caption text-g-muted" data-testid="board-planned-for">
+      {t('Planned for {date}', { date: formatShortDay(chip.plannedDate) })}
+    </span>
+  );
+}
+
+/** Workouts planned for this day and run on another: a faint dashed trace each that opens the workout. */
+export function MovedTraces({ chips, onOpen }: { chips: ReadonlyArray<BoardChip<AssignedWorkout>>; onOpen: (chip: BoardChip<AssignedWorkout>) => void }) {
+  if (chips.length === 0) return null;
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5">
+      {chips.map((chip) => (
+        <button
+          key={chip.id}
+          type="button"
+          className="flex w-full min-w-0 flex-col items-start gap-0.5 rounded-g-sm border border-dashed border-g-hair-strong bg-transparent px-1.5 py-1 text-start t-caption text-g-muted hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent"
+          onClick={(event) => { event.stopPropagation(); onOpen(chip); }}
+          aria-label={t('Open {name}', { name: chip.name })}
+          data-testid="board-moved"
+        >
+          <FitOneLine dir="auto" minPx={10} className="w-full">{breakAtJoints(chip.name)}</FitOneLine>
+          <span className="whitespace-nowrap">{t('Moved to {date}', { date: formatShortDay(chip.date) })}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 

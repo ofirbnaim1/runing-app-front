@@ -105,6 +105,7 @@ function WorkoutLine({ row, todayIso, meta, showDay, props, stacked = false }: {
         <span className="g-small g-sub flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 lg:ps-0 ps-14">
           {code ? <WorkoutCodeChip code={code} className="h-5 px-2 t-caption" /> : null}
           <span className="g-num" dir="ltr">{kmLine(row)}</span>
+          {row.plannedDate !== row.date ? <span className="g-muted" data-testid="athlete-week-planned-for">{t('Planned for {date}', { date: formatShortDay(row.plannedDate) })}</span> : null}
         </span>
       </button>
       <span className={stacked ? 'flex shrink-0 items-center justify-between gap-1' : 'flex shrink-0 items-center justify-end gap-1'}>
@@ -128,12 +129,30 @@ function RestRow({ date, href }: { date: string; href: string }) {
   );
 }
 
+/** A workout run on another day leaves a faint trace on its planned day: "הוזז ל־ו׳ 27", opening the same workout. */
+function MovedTrace({ row, onOpen, stacked = false }: { row: WeekWorkoutRow; onOpen: Props['onOpen']; stacked?: boolean }) {
+  return (
+    <button
+      type="button"
+      className={`g-small g-muted flex w-full min-w-0 ${stacked ? 'flex-col items-start gap-1' : 'items-center gap-2'} rounded-g-md border border-dashed border-[var(--g-hair-strong,var(--g-hair))] bg-transparent px-3 py-1.5 text-start`}
+      onClick={() => onOpen(row)}
+      aria-label={t('Open {name}', { name: row.name })}
+      data-testid="athlete-week-moved"
+    >
+      <FitOneLine minPx={11} dir="auto" className={stacked ? 'w-full' : 'flex-1'}>{breakAtJoints(row.name)}</FitOneLine>
+      <span className="shrink-0 whitespace-nowrap">{t('Moved to {date}', { date: formatShortDay(row.date) })}</span>
+    </button>
+  );
+}
+
 /**
  * The selected week as a dense list on the phone and as seven day columns on the computer: the same rows, each
- * one opening its workout; empty days are a dashed row with a "+".
+ * one opening its workout; empty days are a dashed row with a "+". A done workout sits on the day it was run; its
+ * planned day keeps a faint "moved to" trace.
  */
 export function AthleteWeekDays(props: Props) {
   const days = groupWeekRowsByDay(props.weekStart, props.rows);
+  const movedFrom = (date: string) => props.rows.filter((row) => row.plannedDate === date && row.date !== date);
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="athlete-week-days">
       <WeekHeaderNumbers data={props.data} />
@@ -142,14 +161,24 @@ export function AthleteWeekDays(props: Props) {
         {days.map((day) => {
           const isToday = day.date === props.todayIso;
           const dayEvents = eventsOnDate(props.events, day.date);
+          const moved = movedFrom(day.date);
           return (
             <li key={day.date} className="flex min-w-0 flex-col gap-1.5" data-today={isToday ? 'true' : undefined}>
               {dayEvents.map((event) => <CalendarEventChip key={event.eventId} event={event} today={props.todayIso} className="w-fit" />)}
-              {day.rows.length === 0 ? <RestRow date={day.date} href={props.addHref(day.date)} /> : day.rows.map((row, index) => (
+              {day.rows.length === 0 && moved.length > 0 ? (
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="g-small g-sub g-num w-12 shrink-0 font-semibold">{formatShortDay(day.date)}</span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">{moved.map((row) => <MovedTrace key={row.assignedWorkoutId} row={row} onOpen={props.onOpen} />)}</div>
+                </div>
+              ) : null}
+              {day.rows.length === 0 && moved.length === 0 ? <RestRow date={day.date} href={props.addHref(day.date)} /> : day.rows.map((row, index) => (
                 <div key={row.assignedWorkoutId} className={`g-tile p-2.5 ${isToday ? 'ring-1 ring-[var(--g-hair-strong,var(--g-hair))]' : ''}`}>
                   <WorkoutLine row={row} todayIso={props.todayIso} meta={props.metaOf?.(row.assignedWorkoutId)} showDay={index === 0} props={props} />
                 </div>
               ))}
+              {day.rows.length > 0 && moved.length > 0 ? (
+                <div className="flex min-w-0 flex-col gap-1 ps-14">{moved.map((row) => <MovedTrace key={row.assignedWorkoutId} row={row} onOpen={props.onOpen} />)}</div>
+              ) : null}
             </li>
           );
         })}
@@ -159,6 +188,8 @@ export function AthleteWeekDays(props: Props) {
         {days.map((day) => {
           const isToday = day.date === props.todayIso;
           const dayEvents = eventsOnDate(props.events, day.date);
+          const moved = movedFrom(day.date);
+          const empty = day.rows.length === 0 && moved.length === 0;
           return (
             <li
               key={day.date}
@@ -170,14 +201,15 @@ export function AthleteWeekDays(props: Props) {
               {day.rows.map((row) => (
                 <WorkoutLine key={row.assignedWorkoutId} row={row} todayIso={props.todayIso} meta={props.metaOf?.(row.assignedWorkoutId)} showDay={false} props={props} stacked />
               ))}
+              {moved.map((row) => <MovedTrace key={row.assignedWorkoutId} row={row} onOpen={props.onOpen} stacked />)}
               <Link
                 to={props.addHref(day.date)}
-                className={`g-small g-muted mt-auto flex items-center justify-center gap-1 no-underline ${day.rows.length === 0 ? '' : 'opacity-0 transition-opacity group-hover:opacity-100 hover:opacity-100 focus-visible:opacity-100'}`}
+                className={`g-small g-muted mt-auto flex items-center justify-center gap-1 no-underline ${empty ? '' : 'opacity-0 transition-opacity group-hover:opacity-100 hover:opacity-100 focus-visible:opacity-100'}`}
                 aria-label={t('Schedule a workout on {day}', { day: formatShortDay(day.date) })}
                 title={t('Schedule a workout on {day}', { day: formatShortDay(day.date) })}
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                {day.rows.length === 0 ? <span>{t('Rest day')}</span> : null}
+                {empty ? <span>{t('Rest day')}</span> : null}
               </Link>
             </li>
           );

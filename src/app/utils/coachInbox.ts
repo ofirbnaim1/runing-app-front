@@ -138,6 +138,8 @@ export type AttentionEntry = {
   /** workout_to_review: the latest waiting workout and its linked run. */
   workoutId?: string | null;
   activityId?: string | null;
+  /** workout_to_review: the day the latest waiting workout was run (yyyy-MM-dd). */
+  runDate?: string | null;
   /** new_comment: the latest unread thread, so "reply" opens it. */
   threadKey?: string | null;
   /** race_to_approve: the races themselves, soonest first. */
@@ -179,6 +181,7 @@ export function readAttentionEntries(source: AttentionSource | null | undefined,
     const workoutId = textOrNull(item.workoutId);
     const activityId = textOrNull(item.activityId);
     const threadKey = textOrNull(item.threadKey);
+    const runDate = textOrNull(item.runDate);
     const reason = normalizeKey(item.reason);
     const races = Array.isArray(item.races) ? item.races.filter((race) => race?.eventId) : [];
     add({
@@ -191,6 +194,7 @@ export function readAttentionEntries(source: AttentionSource | null | undefined,
       // Only "workout to review" carries one: the latest workout waiting for the coach.
       ...(workoutId ? { workoutId } : {}),
       ...(activityId ? { activityId } : {}),
+      ...(runDate && DATE_ONLY.test(runDate) ? { runDate } : {}),
       ...(threadKey ? { threadKey } : {}),
       ...(races.length ? { races } : {}),
     });
@@ -233,6 +237,8 @@ export type InboxRow = {
   info: AttentionReasonInfo;
   detail: string | null;
   occurredAt: string | null;
+  /** workout_to_review: the day the run was run, shown instead of when it was linked. */
+  runDate: string | null;
   handled: boolean;
   /** Where the primary action goes (the action text is `info.action`). */
   link: AttentionLink;
@@ -296,6 +302,7 @@ export function buildInboxRows(athletes: ReadonlyArray<InboxAthlete> | null | un
         detail: entry.detail ?? defaultDetail(entry.reason),
         races: entry.races ?? [],
         occurredAt: entry.occurredAt,
+        runDate: entry.runDate ?? null,
         handled: typeof overrides[key] === 'boolean' ? overrides[key] : entry.handled,
         link: getAttentionLink(entry.reason, athlete.athleteId, { workoutId: entry.workoutId, activityId: entry.activityId, athleteEmail: athlete.email, threadKey: entry.threadKey, raceDate: entry.date }),
       });
@@ -354,6 +361,15 @@ function daysAgoLabel(days: number, iso: string): string {
  * "Just now", "12 min ago", "3 h ago", "Yesterday", "3 days ago", else "Oct 6". A date without
  * a time counts in local days ("Today"). Null when there is no usable time.
  */
+/** The row's time: a key session to review shows the day it was run ("Ran on 25.11"), not when it was linked. */
+export function formatInboxRowTime(row: Pick<InboxRow, 'reason' | 'occurredAt' | 'runDate'>, now: Date = new Date()): string | null {
+  if (row.reason === 'workout_to_review' && row.runDate && DATE_ONLY.test(row.runDate)) {
+    const [, month, day] = row.runDate.split('-').map(Number);
+    return t('Ran on {date}', { date: `${day}.${month}` });
+  }
+  return formatRelativeTime(row.occurredAt, now);
+}
+
 export function formatRelativeTime(occurredAt: string | null | undefined, now: Date = new Date()): string | null {
   const value = (occurredAt ?? '').trim();
   if (!value) return null;
