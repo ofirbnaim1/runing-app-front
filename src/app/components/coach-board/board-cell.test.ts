@@ -21,3 +21,14 @@ test('cell B: an easy run has an easy edge, no pace without the athlete paces, a
   assert.equal(summary.meters, 8000);
   assert.notEqual(summary.edge, 'hard');
 });
+
+test('cell B: a race in segments shows the average pace, not the first segment (HM 10K@4:43 + 8K@4:36 + 3.4K@4:25 = 4:38)', () => {
+  const steps = [
+    step({ stepKey: 'step-1', durationValue: 10, plannedNotes: '4:43' }),
+    step({ stepKey: 'step-2', durationValue: 8, plannedNotes: '4:36' }),
+    step({ stepKey: 'step-3', durationValue: 3.4, plannedNotes: '4:25' }),
+  ];
+  const summary = cellSummary({ steps, code: 'RACE · HM · 1:38:59', pace: null });
+  assert.equal(summary.mainPace, Math.round(((10 * 283 + 8 * 276 + 3.4 * 265) / 21.4)));
+  assert.equal(summary.meters, 21400);
+});

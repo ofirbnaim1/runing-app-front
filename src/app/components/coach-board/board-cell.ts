@@ -40,6 +40,32 @@ export function cellSummary(input: {
     : input.estimatedMeters && input.estimatedMeters > 0 ? input.estimatedMeters : null;
   const edge: CellEdge = rows.some((row) => row.main) ? 'hard' : rows.some((row) => row.part === 'run' || row.part === 'strides') ? 'easy' : 'recovery';
   // A main block run by feel shows no pace: its code already says "@fast".
-  const mainPace = main && !feelWordOf(main.step.plannedNotes) ? estimateLeaf(main.step, context).pace : null;
+  const mainPace = main && !feelWordOf(main.step.plannedNotes) ? blockPace(rows, main, context) : null;
   return { block: mainBlockOf(input.code), meters, mainPace, edge };
+}
+
+type Row = ReturnType<typeof recipeRows>[number];
+
+/**
+ * The pace of the block that starts at `first`: one step = its own pace; back-to-back single steps of the same part
+ * (a race in segments, a progression) = their time over their distance, never the first segment's pace.
+ */
+function blockPace(rows: readonly Row[], first: Row, context: AthletePaceContext): number | null {
+  const own = estimateLeaf(first.step, context).pace;
+  if (first.repeats !== 1) return own;
+  const block: Row[] = [];
+  for (const row of rows.slice(rows.indexOf(first))) {
+    if (row.part !== first.part || row.repeats !== 1 || feelWordOf(row.step.plannedNotes)) break;
+    block.push(row);
+  }
+  if (block.length < 2) return own;
+  let seconds = 0;
+  let meters = 0;
+  for (const row of block) {
+    const leaf = estimateLeaf(row.step, context);
+    if (leaf.seconds == null || leaf.meters == null || leaf.meters <= 0) return own;
+    seconds += leaf.seconds;
+    meters += leaf.meters;
+  }
+  return Math.round((seconds / meters) * 1000);
 }
