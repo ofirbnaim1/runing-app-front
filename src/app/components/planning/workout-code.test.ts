@@ -264,6 +264,9 @@ test('fartlek floats with /, hills jog down with the time and ↓; walks and res
   assert.equal(generateWorkoutCode('hills', [repeat(4, [paced(seconds(30), 'fast'), seconds(90, 'recover')])]).split('·')[1], '4×(30s@fast+90s↓)');
   const walk = step({ stepType: 'recover', durationKind: 'time', durationValue: 2, durationUnit: 'minutes', plannedNotes: 'walk' });
   assert.equal(generateWorkoutCode('hills', [repeat(8, [seconds(10), walk])]), 'HILL·8×(10s+2mW)');
+  // 2026-11-28: 6×30s with 3m down right after the warm-up was taken for warm-up Strides and the code read HILL·30m.
+  const sprints = [minutes(20, 'warmup'), repeat(6, [paced(seconds(30), 'fast'), minutes(3, 'recover')]), minutes(10, 'cooldown')];
+  assert.equal(generateWorkoutCode('hills', sprints), 'HILL·6×(30s@fast+3m↓)');
 });
 
 test('a run whose pace changes is chained with ›; a progression of 2-3 paces writes its count, then every pace (owner 2026-11-02)', () => {
