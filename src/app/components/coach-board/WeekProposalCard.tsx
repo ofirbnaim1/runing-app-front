@@ -1,16 +1,44 @@
 import { Link } from 'react-router';
-import { CalendarRange } from 'lucide-react';
+import { CalendarRange, ClipboardCheck } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
 import { CardChevron } from '../glass';
 import { todayIsoDate } from '../planning/assignment-board';
+import { PROPOSAL_REVIEW_PATH } from '../coach/proposal-review/proposal-review.ts';
 import { useWeekProposals } from './useWeekProposals';
 import { proposalWeekStart, weekRangeText } from './week-proposal-view.ts';
 
 export const WEEK_PROPOSAL_PATH = '/planning/proposal';
 
-// Coach Today, every day: next week's proposals as one row inside "Needs you"; the row opens "שבוע מוצע".
+/**
+ * Coach Today, every day: "שבוע מוצע" and "תחקיר הצעות" as real buttons, the same as the quick actions
+ * (new workout / schedule / conversations). The week proposal button carries the count of ready weeks as a badge,
+ * and a second, amber badge when weeks wait for review. It is always there, also before the proposals load.
+ */
 export function WeekProposalCard() {
-  return <WeekProposalLine weekStart={proposalWeekStart(todayIsoDate())} inline />;
+  const api = useWeekProposals(proposalWeekStart(todayIsoDate()));
+  const ready = api.load.status === 'ready' ? api.counts.ready : 0;
+  const review = api.load.status === 'ready' ? api.counts.review : 0;
+  const label = [t('Week proposal'), ready ? t('Ready {count}', { count: ready }) : '', review ? t('To review {count}', { count: review }) : '']
+    .filter(Boolean).join(' · ');
+  return (
+    <nav className="g-cm-actions g-cm-proposal-actions" aria-label={t('Week proposal')}>
+      <Link
+        className="g-btn g-btn-sm"
+        to={WEEK_PROPOSAL_PATH}
+        aria-label={label}
+        data-section={ready || review ? 'week-proposal' : 'week-proposal-empty'}
+      >
+        <CalendarRange aria-hidden="true" />
+        {t('Week proposal')}
+        {ready ? <span className="g-cm-badge g-num" aria-hidden="true">{ready}</span> : null}
+        {review ? <span className="g-cm-badge g-cm-badge-warn g-num" aria-hidden="true">{review}</span> : null}
+      </Link>
+      <Link className="g-btn g-btn-sm" to={PROPOSAL_REVIEW_PATH} data-testid="home-proposal-debrief-link">
+        <ClipboardCheck aria-hidden="true" />
+        {t('Proposal review')}
+      </Link>
+    </nav>
+  );
 }
 
 /** Nothing to approve yet: a quiet line that still leads to "שבוע מוצע", so the screen stays reachable. */
@@ -26,10 +54,7 @@ function NoProposalsLine() {
 
 // Athletes tab (roster), every day: one line that opens "שבוע מוצע".
 export function WeekProposalRow() {
-  return <WeekProposalLine weekStart={proposalWeekStart(todayIsoDate())} />;
-}
-
-function WeekProposalLine({ weekStart, inline = false }: { weekStart: string; inline?: boolean }) {
+  const weekStart = proposalWeekStart(todayIsoDate());
   const api = useWeekProposals(weekStart);
   if (api.load.status !== 'ready') return null;
   if (api.proposals.length === 0) return <NoProposalsLine />;
@@ -37,9 +62,9 @@ function WeekProposalLine({ weekStart, inline = false }: { weekStart: string; in
   return (
     <Link
       to={WEEK_PROPOSAL_PATH}
-      className={inline ? 'g-cm-lead-row flex min-w-0 items-center gap-2 text-g-text' : 'g-glass g-card flex min-w-0 items-center gap-2 text-g-text'}
-      data-section={inline ? 'week-proposal' : 'week-proposal-row'}
-      style={inline ? undefined : { paddingBlock: 10 }}
+      className="g-glass g-card flex min-w-0 items-center gap-2 text-g-text"
+      data-section="week-proposal-row"
+      style={{ paddingBlock: 10 }}
     >
       <CalendarRange className="h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
       <span className="g-small min-w-0 flex-1 truncate font-semibold">{t('Week proposal · {range}', { range: weekRangeText(weekStart) })}</span>
