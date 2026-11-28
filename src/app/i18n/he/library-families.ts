@@ -540,7 +540,7 @@ export const libraryFamiliesHe: Dictionary = {
   "Up hard and down with a float, no stopping": "למעלה חזק ולמטה בצף, בלי לעצור",
   "Hill, then 200 on the flat": "עלייה, ואז 200 במישור",
   "Climb, then carry the effort onto the flat": "עלייה, וממשיכים את המאמץ אל המישור",
-  "Hill pyramid 30-60-90-60-30s": "פירמידת עלייה 30-60-90-60-30s",
+  "Hill pyramid 30-45-60-45-30s": "פירמידת עלייה 30-45-60-45-30s",
   "Up the hill longer, then shorter": "בעלייה מתארכים, ואז מתקצרים",
   "Hill sprints + flat Strides": "ספרינטים בעלייה + Strides במישור",
   "Power uphill, then turnover on the flat": "כוח בעלייה, ואז תדירות צעדים במישור",
