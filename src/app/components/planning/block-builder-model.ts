@@ -227,6 +227,20 @@ function isolate(text: string): string {
   return text ? `⁨${text}⁩` : '';
 }
 
+/** The line of a folded rung of a sequence: "1 ק"מ @T · 1′ ריצה"; no rest part when the rung has none. */
+export function rungSummary(rung: { length: BlockLength; target: BlockTarget; rest: BlockRest }): string {
+  const parts = [`${isolate(lengthText(rung.length))} ${isolate(targetText(rung.target))}`.trim()];
+  if (rung.rest.kind !== 'none') parts.push(restText(rung.rest));
+  return parts.join(' · ');
+}
+
+/** The folded marks of a sequence's rungs after one of them moves by one place (rungs have no id). */
+export function moveFold(folded: readonly boolean[], index: number, to: number): boolean[] {
+  const next = Array.from({ length: Math.max(folded.length, index + 1, to + 1) }, (_, at) => Boolean(folded[at]));
+  [next[index], next[to]] = [next[to], next[index]];
+  return next;
+}
+
 /** The line under a block's name: "5 × 1 ק"מ @I · 3′ ריצה", "2 סטים · …". */
 export function blockSummary(block: WorkoutBlock): string {
   const parts: string[] = [];

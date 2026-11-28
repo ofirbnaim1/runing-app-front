@@ -596,7 +596,16 @@
   .g-bb-toggle { display: flex; min-height: 40px; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13.5px; color: var(--g-text); cursor: pointer; }
   .g-bb-toggle input { width: 18px; height: 18px; accent-color: var(--g-accent-strong); }
   .g-bb-rung { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; border: 1px solid var(--g-hair); background: rgba(255, 255, 255, 0.02); }
-  .g-bb-rung-head { display: flex; align-items: center; justify-content: space-between; color: var(--g-text-2); font-size: 12.5px; font-weight: 600; }
+  .g-bb-rung-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--g-text-2); font-size: 12.5px; font-weight: 600; }
+  /* A rung folds from its head: the name and the chevron are one button; folded, the rung reads in one line beside it. */
+  .g-bb-rung-toggle { display: flex; min-width: 0; min-height: 32px; flex: 1; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; border-radius: 8px; }
+  .g-bb-rung-toggle:focus-visible { outline: 2px solid var(--g-accent-strong); outline-offset: 2px; }
+  .g-bb-rung-chev { flex: none; color: var(--g-muted); transition: rotate 0.18s ease; }
+  .g-bb-rung-toggle[aria-expanded='true'] .g-bb-rung-chev { rotate: 180deg; }
+  .g-bb-rung-name { flex: none; }
+  .g-bb-rung-sum { min-width: 0; color: var(--g-text); font-size: 13px; font-weight: 500; }
+  .g-bb-rung.is-folded { padding-block: 6px; }
+  @media (prefers-reduced-motion: reduce) { .g-bb-rung-chev { transition: none; } }
   .g-bb-old { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
   @media (min-width: 1024px) {

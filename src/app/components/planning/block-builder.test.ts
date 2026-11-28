@@ -10,8 +10,12 @@ import {
   hrValue,
   duplicateBlock,
   insertBlock,
+  lengthText,
   moveBlock,
+  moveFold,
   newBlock,
+  restText,
+  rungSummary,
   targetText,
   tokenTarget,
   withOffset,
@@ -77,6 +81,24 @@ test('a sequence: X steps of their own repeated in Y sets, saved as one repeat t
     assert.deepEqual(stepsToBlocks(steps), [sequence], `${sets} sets`);
     assert.equal(garminStepCount(steps), 5, `${sets} sets`);
   }
+});
+
+test('a rung of a sequence folds to one line (length, pace, recovery) and its fold follows a move (2026-11-28)', async () => {
+  setLang('en');
+  const none = { kind: 'none' as const };
+  const strip = (text: string) => text.replace(/[⁦-⁩]/g, '');
+  assert.equal(strip(rungSummary({ length: meters(1000), target: anchorTarget('T', 5), rest: none })), `${lengthText(meters(1000))} ${targetText(anchorTarget('T', 5))}`);
+  const withRest = rungSummary({ length: minutes(2), target: anchorTarget('I'), rest: { kind: 'jog', length: minutes(1) } });
+  assert.match(strip(withRest), / · /);
+  assert.ok(strip(withRest).endsWith(strip(restText({ kind: 'jog', length: minutes(1) }))));
+  assert.deepEqual(moveFold([true, false, false], 0, 1), [false, true, false]);
+  assert.deepEqual(moveFold([], 1, 2), [false, false, false]);
+  // The head of every rung is the fold button; folded, the fields are not rendered and the line shows.
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync('src/app/components/planning/BlockBuilder.tsx', 'utf8');
+  assert.match(source, /data-testid="bb-rung-fold"/);
+  assert.match(source, /\{folded \? <span className="g-bb-rung-sum g-num" data-testid="bb-rung-sum">\{rungSummary\(rung\)\}<\/span> : null\}/);
+  assert.match(source, /\{folded \? null : \(\r?\n\s+<>\r?\n\s+<LengthField kind="ladder"/);
 });
 
 test('the summary line reads the block', () => {

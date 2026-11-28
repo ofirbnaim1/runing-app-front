@@ -36,8 +36,10 @@ import {
   lengthAxis,
   lengthToken,
   moveBlock,
+  moveFold,
   newBlock,
   offsetChipToken,
+  rungSummary,
   targetChipText,
   targetToken,
   tokenLength,
@@ -255,20 +257,27 @@ function SetsFields({ sets, setRest, onChange }: { sets: number; setRest: BlockR
 }
 
 /** A rung's own move, copy and remove, like a block's: the copy lands right after it; a sequence keeps at least two rungs. */
-function RungFields({ index, count, rung, canRemove, onChange, onMove, onDuplicate, onRemove }: {
+function RungFields({ index, count, rung, canRemove, folded, onFold, onChange, onMove, onDuplicate, onRemove }: {
   index: number;
   count: number;
   rung: LadderRung;
   canRemove: boolean;
+  /** Folded: only the head shows, with the rung in one line. */
+  folded: boolean;
+  onFold: () => void;
   onChange: (rung: LadderRung) => void;
   onMove: (delta: -1 | 1) => void;
   onDuplicate: () => void;
   onRemove: () => void;
 }) {
   return (
-    <div className="g-bb-rung" data-testid="bb-rung">
+    <div className={cn('g-bb-rung', folded && 'is-folded')} data-testid="bb-rung">
       <div className="g-bb-rung-head">
-        <span>{t('Rung')} {index + 1}</span>
+        <button type="button" className="g-bb-rung-toggle" aria-expanded={!folded} aria-label={folded ? t('Expand') : t('Collapse')} onClick={onFold} data-testid="bb-rung-fold">
+          <ChevronDown className="g-bb-rung-chev" size={14} aria-hidden="true" />
+          <span className="g-bb-rung-name">{t('Rung')} {index + 1}</span>
+          {folded ? <span className="g-bb-rung-sum g-num" data-testid="bb-rung-sum">{rungSummary(rung)}</span> : null}
+        </button>
         <span className="g-bb-editor-actions">
           <button type="button" className="g-lf-icon-btn" aria-label={t('Move up')} title={t('Move up')} disabled={index === 0} onClick={() => onMove(-1)} data-testid="bb-rung-up"><ArrowUp size={14} /></button>
           <button type="button" className="g-lf-icon-btn" aria-label={t('Move down')} title={t('Move down')} disabled={index === count - 1} onClick={() => onMove(1)} data-testid="bb-rung-down"><ArrowDown size={14} /></button>
@@ -276,9 +285,13 @@ function RungFields({ index, count, rung, canRemove, onChange, onMove, onDuplica
           <button type="button" className="g-lf-icon-btn" aria-label={t('Remove rung')} title={t('Remove rung')} disabled={!canRemove} onClick={onRemove} data-testid="bb-remove-rung"><Trash2 size={14} /></button>
         </span>
       </div>
-      <LengthField kind="ladder" length={rung.length} onChange={(length) => onChange({ ...rung, length })} />
-      <TargetField target={rung.target} onChange={(target) => onChange({ ...rung, target })} />
-      <RestField label={t('Recovery')} rest={rung.rest} onChange={(rest) => onChange({ ...rung, rest })} />
+      {folded ? null : (
+        <>
+          <LengthField kind="ladder" length={rung.length} onChange={(length) => onChange({ ...rung, length })} />
+          <TargetField target={rung.target} onChange={(target) => onChange({ ...rung, target })} />
+          <RestField label={t('Recovery')} rest={rung.rest} onChange={(rest) => onChange({ ...rung, rest })} />
+        </>
+      )}
     </div>
   );
 }
@@ -292,6 +305,8 @@ export function stridesOptions(): Array<{ value: string; label: string }> {
 export function BlockFields({ block, onChange, stridesRow = false }: { block: WorkoutBlock; onChange: (block: WorkoutBlock) => void; stridesRow?: boolean }) {
   // Rungs have no id; a move bumps this so every rung's fields (the heart-rate draft) start fresh from the moved values.
   const [moves, setMoves] = useState(0);
+  // Which rungs of a sequence are folded, by place; it follows a move, a copy and a removal.
+  const [foldedRungs, setFoldedRungs] = useState<boolean[]>([]);
   switch (block.kind) {
     case 'warmup':
       return (
@@ -337,6 +352,8 @@ export function BlockFields({ block, onChange, stridesRow = false }: { block: Wo
               count={block.rungs.length}
               rung={rung}
               canRemove={block.rungs.length > 2}
+              folded={Boolean(foldedRungs[index])}
+              onFold={() => setFoldedRungs((marks) => block.rungs.map((_, at) => (at === index ? !marks[at] : Boolean(marks[at]))))}
               onChange={(next) => onChange({ ...block, rungs: block.rungs.map((one, at) => (at === index ? next : one)) })}
               onMove={(delta) => {
                 const to = index + delta;
@@ -344,10 +361,19 @@ export function BlockFields({ block, onChange, stridesRow = false }: { block: Wo
                 const rungs = [...block.rungs];
                 [rungs[index], rungs[to]] = [rungs[to], rungs[index]];
                 setMoves((n) => n + 1);
+                setFoldedRungs((marks) => moveFold(marks, index, to));
                 onChange({ ...block, rungs });
               }}
-              onDuplicate={() => onChange({ ...block, rungs: [...block.rungs.slice(0, index + 1), { ...rung }, ...block.rungs.slice(index + 1)] })}
-              onRemove={() => block.rungs.length > 2 && onChange({ ...block, rungs: block.rungs.filter((_, at) => at !== index) })}
+              onDuplicate={() => {
+                // The copy opens, ready to edit; the rungs after it keep their state.
+                setFoldedRungs((marks) => [...block.rungs.slice(0, index + 1).map((_, at) => Boolean(marks[at])), false, ...block.rungs.slice(index + 1).map((_, at) => Boolean(marks[index + 1 + at]))]);
+                onChange({ ...block, rungs: [...block.rungs.slice(0, index + 1), { ...rung }, ...block.rungs.slice(index + 1)] });
+              }}
+              onRemove={() => {
+                if (block.rungs.length <= 2) return;
+                setFoldedRungs((marks) => block.rungs.map((_, at) => Boolean(marks[at])).filter((_, at) => at !== index));
+                onChange({ ...block, rungs: block.rungs.filter((_, at) => at !== index) });
+              }}
             />
           ))}
           <button type="button" className="g-lf-chip g-lf-other self-start" onClick={() => onChange({ ...block, rungs: [...block.rungs, block.rungs[block.rungs.length - 1]] })}>
