@@ -53,6 +53,8 @@ button.g-wp-gr[aria-pressed='true'] { background: color-mix(in srgb, var(--g-acc
 
 /* The edit sheet: the planned paces stay in view above the scrolling ladder. */
 .g-wp-pinned { position: sticky; top: 0; z-index: 2; display: flex; min-width: 0; flex-direction: column; gap: 8px; padding-bottom: 8px; background: var(--g-surface-popover); }
+/* Taller than half the sheet: pinned, it would hide its own last parts and the ladder. It scrolls with the rest. */
+.g-wp-pinned[data-tall] { position: static; }
 
 /* The other families: one row that scrolls sideways instead of wrapping. */
 .g-wp-families { display: flex; min-width: 0; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
