@@ -18,6 +18,7 @@ export const proposalReviewHe: Dictionary = {
   Replaced: 'הוחלף',
   'Added in the proposal': 'נוסף בהצעה',
   'Outside the proposal': 'מחוץ להצעה',
+  'Proposed, not scheduled': 'הוצע ולא שובץ',
   'Nothing was proposed here': 'לא הוצע כאן אימון',
   '{count} of {total}': '{count} מתוך {total}',
   'Nothing approved through the proposal yet': 'עוד לא אושר אימון דרך ההצעה',

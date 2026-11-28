@@ -17,6 +17,8 @@ export interface ProposalReviewSnapshot {
   mode?: string | null;
   /** unchanged / minor / replaced / added */
   verdict: string;
+  /** null = stored when the run was approved from the proposal; "week" = paired when read with the week's saved proposal (scheduled from another screen). */
+  source?: string | null;
 }
 
 export interface ProposalReviewRow {
@@ -38,11 +40,38 @@ export interface ProposalReviewResponse {
   from: string;
   to: string;
   rows: ProposalReviewRow[];
+  /** The week proposal's key sessions nothing was scheduled for. */
+  unscheduled?: Array<{ athleteId: string; weekStart: string; pick: WeekProposalPick }>;
+  /** Athlete-weeks that have a saved proposal. */
+  weeks?: Array<{ athleteId: string; weekStart: string; source: string; savedAt: string }>;
 }
 
 export async function getProposalReview(from: string, to?: string) {
   const response = await apiClient.get<ProposalReviewResponse>('/api/coach/proposal-review', {
     params: to ? { from, to } : { from },
   });
+  return response.data;
+}
+
+/** One of the week proposal's own quality sessions or long runs (backend WeekProposalPick). */
+export interface WeekProposalPick {
+  date: string;
+  /** quality / long */
+  kind: string;
+  templateId?: string | null;
+  code?: string | null;
+  name?: string | null;
+  distanceKm?: number | null;
+}
+
+export interface SaveWeekProposalSnapshotsRequest {
+  weekStart: string;
+  /** frozen = the coach already scheduled a key session that week: the saved proposal is kept for good. */
+  athletes: Array<{ athleteId: string; frozen: boolean; picks: WeekProposalPick[] }>;
+}
+
+/** POST /api/coach/week-proposal-snapshots: every key session of the week, from any screen, is measured against it. */
+export async function saveWeekProposalSnapshots(payload: SaveWeekProposalSnapshotsRequest) {
+  const response = await apiClient.post<{ saved: number }>('/api/coach/week-proposal-snapshots', payload);
   return response.data;
 }

@@ -41,6 +41,8 @@ import {
   type SuggestionEdit,
   approvedWeekKm,
 } from './week-autofill.ts';
+import { saveWeekProposalSnapshots, type SaveWeekProposalSnapshotsRequest } from '../../api/proposal-review';
+import { forgetSent, snapshotKey, snapshotPicks, takeUnsent, weekHasKeySession, withoutWeekKeySessions } from './week-proposal-snapshot.ts';
 import { computeWeekProposal, editLongLock, editQualityLock, firstWeekAutofill, frozenQuality, type ProposalTemplate } from './week-proposal.ts';
 import { allCatalogCandidates, isCatalogPick } from './week-proposal-catalog.ts';
 import { typeFolderId } from './assign-families';
@@ -269,6 +271,36 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     });
     return map;
   }, [computeFor, rows]);
+
+  // The proposal as the system makes it, for every athlete of the week (not past weeks): saved so every quality
+  // session and long run the coach schedules, from any screen, is measured against it (proposal review). Without the
+  // week's key sessions, no edits, no mode, no rejection. Each change is sent once; a failed save is tried again later.
+  useEffect(() => {
+    if (!proposalTemplates || !context || context.weekStart !== weekStart) return;
+    if (weekDates(weekStart)[6] < effectiveToday) return;
+    const timer = setTimeout(() => {
+      const athletes: SaveWeekProposalSnapshotsRequest['athletes'] = [];
+      const keys: string[] = [];
+      rows.forEach((row) => {
+        const athlete = contextByAthlete.get(row.athleteId);
+        if (!athlete) return;
+        const mine = assignments.filter((item) => item.athleteId === row.athleteId);
+        const input = { athlete, assignments: withoutWeekKeySessions(mine, weekStart), weekStart, today: effectiveToday };
+        const result = athlete.history
+          ? computeWeekProposal({ ...input, templates: proposalTemplates(row.athleteId) })
+          : firstWeekAutofill(input);
+        const picks = snapshotPicks(result.suggestions);
+        const frozen = weekHasKeySession(mine, weekStart);
+        const key = snapshotKey(owner.clubId, weekStart, row.athleteId, frozen, picks);
+        if (takeUnsent([key]).length === 0) return;
+        keys.push(key);
+        athletes.push({ athleteId: row.athleteId, frozen, picks });
+      });
+      if (athletes.length === 0) return;
+      saveWeekProposalSnapshots({ weekStart, athletes }).catch(() => forgetSent(keys));
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [assignments, context, contextByAthlete, effectiveToday, owner.clubId, proposalTemplates, rows, weekStart]);
 
   /**
    * What the week proposal suggested before the coach's edits, for the athletes being approved: sent with each
