@@ -1,5 +1,8 @@
-import { a, catalogCell, d, formTitle, n, type CatalogCell, type CatalogParams } from '../planning/workout-catalog.ts';
+import type { SeasonLongSegment, WorkoutStep } from '../../api/planning-contracts.ts';
+import { segmentKind } from '../../utils/longSegments.ts';
+import { ANCHOR_NOTES, a, catalogCell, d, easy, formTitle, n, recovery, repeat, run, s as sec, stepsSignature, strides as stridesStep, type CatalogCell, type CatalogParams, type Pace } from '../planning/workout-catalog.ts';
 import { catalogForm } from '../planning/workout-catalog-forms.ts';
+import { generateWorkoutCode, nominalWorkoutKm } from '../planning/workout-code.ts';
 import type { CatalogCandidate } from './week-proposal-catalog.ts';
 
 // The season plan's long run shape as a Library form (2026-11-21): each shape and pace has its family in the Library,
@@ -79,4 +82,60 @@ export function longShapeCell(input: LongShapeInput): CatalogCell | null {
 /** Every long run built from a shape so far: a catalog pick resolves to its steps on approval. */
 export function builtLongShapes(): CatalogCandidate[] {
   return [...built.values()];
+}
+
+// ── The long run the coach set segment by segment (2026-11-28) ──
+
+/** Meters a surge covers, about 4 m a second: taken off the easy running that follows it. */
+const SURGE_METERS_PER_SECOND = 4;
+
+function segmentStep(km: number, pace: string, paceSec: number | null | undefined): WorkoutStep {
+  if (paceSec) return run(meters(km), `p${Math.round(paceSec)}` as Pace);
+  if (pace === 'S') return { ...easy(meters(km)), plannedNotes: `${ANCHOR_NOTES.E}-15s` };
+  return run(meters(km), (pace === 'M' || pace === 'HM' || pace === 'T' ? pace : 'E') as Pace);
+}
+
+/** The week's segments (sized) as workout steps: no warm-up, as every long run; Strides at the end of an easy one. */
+export function longSegmentsSteps(sized: readonly SeasonLongSegment[], strides = false): WorkoutStep[] {
+  const steps = sized.filter((segment) => (segment.km > 0 || segmentKind(segment) === 'surges')).map((segment): WorkoutStep => {
+    const reps = Math.max(1, segment.reps ?? 1);
+    switch (segmentKind(segment)) {
+      case 'repeats': {
+        const rest = segment.restKm && segment.restKm > 0
+          ? segment.restPaceSec || (segment.restPace && segment.restPace !== 'E') ? segmentStep(segment.restKm, segment.restPace ?? 'E', segment.restPaceSec) : recovery(meters(segment.restKm))
+          : null;
+        return repeat(reps, [segmentStep(segment.km, segment.pace, segment.paceSec), rest]);
+      }
+      case 'surges': {
+        const surge = Math.max(5, segment.surgeSec ?? 30);
+        const after = Math.max(100, Math.round(((segment.restKm ?? 1) * 1000 - surge * SURGE_METERS_PER_SECOND) / 100) * 100);
+        const work = segment.paceSec ? run(sec(surge), `p${Math.round(segment.paceSec)}` as Pace) : run(sec(surge), (segment.pace === 'M' || segment.pace === 'HM' || segment.pace === 'T' ? segment.pace : 'T') as Pace);
+        return repeat(reps, [work, easy(d(after))]);
+      }
+      default:
+        return segmentStep(segment.km, segment.pace, segment.paceSec);
+    }
+  });
+  return strides ? [...steps, stridesStep(6)] : steps;
+}
+
+/** The code the segments' workout gets: what the Library is searched by, and the new workout's name. */
+export function longSegmentsCode(sized: readonly SeasonLongSegment[], strides = false): string {
+  return generateWorkoutCode('long', longSegmentsSteps(sized, strides));
+}
+
+function hash(text: string): string {
+  let value = 5381;
+  for (let i = 0; i < text.length; i++) value = ((value << 5) + value + text.charCodeAt(i)) | 0;
+  return (value >>> 0).toString(36);
+}
+
+/** The week's segments as a workout to propose; resolved back by its id on approval as every built long run. */
+export function longSegmentsCandidate(sized: readonly SeasonLongSegment[], strides = false): CatalogCandidate & { km: number } {
+  const steps = longSegmentsSteps(sized, strides);
+  const code = generateWorkoutCode('long', steps);
+  const templateId = `${LONG_SHAPE_PICK_PREFIX}segments-${hash(stepsSignature(steps))}`;
+  const candidate = { templateId, name: code, code, workoutType: 'long', steps };
+  if (!built.has(templateId)) built.set(templateId, candidate);
+  return { ...candidate, km: nominalWorkoutKm(steps) };
 }

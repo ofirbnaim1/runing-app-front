@@ -4,6 +4,8 @@ import { athlete, authFile } from './qa-env';
 // 2026-11-21: the long run by its shape. The coach picks a shape tile (each with its pace strip), the pace of its fast
 // part and the fast km for the block; the preview reads the long as the athlete runs it, names its Library family,
 // and lists the long of every week of the block (the lighter week easy). A 15K plan's long used to become an easy long.
+// 2026-11-28: the fast km chips gave way to the segments card: km and pace of every segment, the coach's own pace,
+// a segment that grows across the block, add and remove, and "חסר" when the segments run past the week's long.
 // Every server answer is given here, so nothing is written.
 test.use({ storageState: authFile('coach') });
 
@@ -63,13 +65,34 @@ test('the coach picks the long run by its shape, and sees it in every week of th
   await expect(tiles.getByRole('radio')).toHaveCount(7);
   await expect(tiles.getByRole('radio', { name: 'סיום מהיר' })).toHaveAttribute('aria-checked', 'true');
 
-  // Fast km that grows over the block: 4 to 6, the lighter week easy.
-  await block.getByTestId('long-fast-km').getByRole('radio', { name: 'גדל' }).click();
+  // Before any change: the shape's own segments, and its Library family.
   const preview = block.getByTestId('long-preview');
   await expect(preview).toContainText('ק"מ בקצב HM');
   await expect(preview).toContainText('מהספרייה:');
   // "@HM" stays one Latin run: it read "HM@" in the right-to-left line.
   await expect(preview).toContainText('⁦@HM⁩');
+  const card = block.getByTestId('long-segments');
+  const rows = card.getByTestId('long-segment');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('השאר');
+  await expect(rows.nth(0).getByRole('button', { name: /הסרת/ })).toHaveCount(0);
+
+  // The HM segment: 4 km, growing to 6 across the block, the lighter week easy.
+  const fast = rows.nth(1);
+  const distance = fast.getByRole('group', { name: 'מרחק' });
+  for (let i = 0; i < 20; i++) {
+    const now = parseFloat(await distance.locator('output').innerText());
+    if (now === 4) break;
+    await distance.getByRole('button', { name: now > 4 ? /פחות/ : /יותר/ }).click();
+  }
+  await expect(distance.locator('output')).toContainText('4');
+  await fast.getByRole('button', { name: 'גדל' }).click();
+  const upTo = fast.getByRole('group', { name: 'עד' });
+  await expect(upTo).toBeVisible();
+  await expect(upTo.locator('output')).toContainText('6');
+  await expect(card).toContainText('מקטעים');
+  await expect(preview).toContainText('קוד האימון:');
+  await expect(preview).not.toContainText('מהספרייה:');
   const list = block.getByTestId('long-weeks');
   if (info.project.name === 'phone') await block.locator('.g-lshape-fold > summary').click();
   await expect(list.locator('li')).toHaveCount(COUNT);
@@ -77,6 +100,35 @@ test('the coach picks the long run by its shape, and sees it in every week of th
   await expect(list.locator('li').nth(COUNT - 1)).toContainText('6 ק"מ בקצב HM');
   await expect(list.locator('li').nth(3)).toContainText('הפחתה');
   await expect(list.locator('li').nth(3)).not.toContainText('בקצב');
+
+  // The coach's own pace: 5 s faster than HM, tagged "משלי". On the phone the pace opens on tap.
+  if (info.project.name === 'phone') await fast.locator('.g-lseg-pace-open').click();
+  await fast.getByRole('radio', { name: 'הקצב שלי' }).first().click();
+  const clock = fast.getByRole('textbox', { name: /הקצב שלי/ });
+  const before = await clock.inputValue();
+  await fast.getByRole('button', { name: '5 שניות מהר יותר' }).click();
+  await expect(clock).not.toHaveValue(before);
+  await expect(fast).toContainText('משלי');
+  await clock.fill('4:20');
+  await expect(preview).toContainText('4:20');
+
+  // Add a segment, then remove it; a long the segments cannot fit says how much is short.
+  await card.getByRole('button', { name: '+ הוספת מקטע' }).click();
+  await expect(rows).toHaveCount(3);
+  await rows.nth(2).getByRole('button', { name: /הסרת/ }).click();
+  await expect(rows).toHaveCount(2);
+  const reps = fast.getByRole('radio', { name: 'חזרות' });
+  await reps.click();
+  const count = fast.getByRole('group', { name: 'חזרות' });
+  for (let i = 0; i < 12; i++) await count.getByRole('button', { name: /יותר/ }).click();
+  await expect(card.locator('.g-lseg-over')).toContainText('חסר');
+  // What the sheet sends: the segments on the block.
+  await expect.poll(() => JSON.stringify(sent.at(-1)?.blocks?.[0]?.longRunSegments ?? null)).toContain('"kind":"repeats"');
+  // Back to the shape's own segments: they fit again, and the sheet sends none.
+  await card.locator('.g-lseg-top .g-lseg-link').click();
+  await expect(card.locator('.g-lseg-over')).toHaveCount(0);
+  await expect(rows).toHaveCount(2);
+  await expect.poll(() => sent.at(-1)?.blocks?.[0]?.longRunSegments ?? null).toBeNull();
   await page.screenshot({ path: `test-results/season-long-shapes-${info.project.name}.png`, fullPage: true });
   // 2026-11-28: in a narrow computer window the week list sat on top of the shape tiles. Narrow or wide,
   // the tiles and the list never overlap: the list moves under the tiles when the row has no room.
