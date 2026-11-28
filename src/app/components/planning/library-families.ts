@@ -5,7 +5,7 @@
 
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
 import { parseLibraryQuery, libraryItemType, type SearchableTemplate } from '../coach-board/library-search.ts';
-import { classifyWorkout, MIXED_GROUP, TYPE_GROUPS, type RepsBucket, type VolumeBucket, type WorkoutClass } from './library-groups.ts';
+import { classifyWorkout, INTERVAL_LADDER_GROUP, MIXED_GROUP, TYPE_GROUPS, type RepsBucket, type VolumeBucket, type WorkoutClass } from './library-groups.ts';
 import {
   a,
   CATALOG_ANCHORS,
@@ -308,7 +308,8 @@ export function buildFamilies<T extends LibraryTemplate>({ templates, folders = 
   // Workouts made elsewhere: the form whose matrix holds most of them, else a family of their own (all "Combined").
   loose.forEach((members, key) => {
     const { type, group, rep, anchor } = members[0].cls;
-    const form = group === MIXED_GROUP ? null : bestForm(type, group, rep, anchor, members);
+    // A ladder or pyramid made elsewhere is its own sequence, never a cell of another sequence's matrix.
+    const form = group === MIXED_GROUP || (type === 'intervals' && group === INTERVAL_LADDER_GROUP) ? null : bestForm(type, group, rep, anchor, members);
     if (!form) {
       byKey.set(key, { form: null, params: {}, members });
       return;

@@ -6,7 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cn } from '../ui/utils';
 import { useLibraryPrefs } from '../coach-board/useLibraryPrefs';
 import { workoutMeasure, type WorkoutMeasure } from './library-groups';
-import { buildRail, countLevels, filterRail, narrowRail, orderGroupRows, repChoices, searchRail, type BaseRow, type RailGroup, type RailRow, type RailType } from './library-rail-model';
+import { buildRail, countLevels, filterRail, narrowRail, noRepGroups, orderGroupRows, repChoices, searchRail, type BaseRow, type RailGroup, type RailRow, type RailType } from './library-rail-model';
 import { blocksToSteps, defaultBlocks, isBlockWorkout, stepsToBlocks } from './workout-blocks';
 import type { OfferedWorkoutType } from './workout-code';
 import { athletesKmText, estimateWorkoutForAthlete, type AthletePaceContext } from '../coach-board/athlete-estimate';
@@ -368,9 +368,13 @@ export function LibraryRailBrowser({ templates, folders, phone, layout, hideNew 
     </div>
   );
 
-  // The phone's filter: exact rep lengths for intervals, the groups for the other types.
+  // The phone's filter: exact rep lengths for intervals, then the groups with no single rep (ladder and pyramid,
+  // combined); the groups for the other types.
   const chips = railType ? (railType.type === 'intervals'
-    ? repChoices(railType).filter((one) => !measure || measure === 'mixed' || one.rep.startsWith(measure === 'distance' ? 'd' : 't')).map((one) => ({ id: one.rep, label: one.label, on: pick.rep === one.rep, set: () => setPick(pick.rep === one.rep ? {} : { rep: one.rep }) }))
+    ? [
+      ...repChoices(railType).filter((one) => !measure || measure === 'mixed' || one.rep.startsWith(measure === 'distance' ? 'd' : 't')).map((one) => ({ id: one.rep, label: one.label, on: pick.rep === one.rep, set: () => setPick(pick.rep === one.rep ? {} : { rep: one.rep }) })),
+      ...noRepGroups(railType).map((group) => ({ id: `group-${group.id}`, label: group.label, on: pick.group === group.id, set: () => setPick(pick.group === group.id ? {} : { group: group.id }) })),
+    ]
     : railType.groups.map((group) => ({ id: group.id, label: group.label, on: pick.group === group.id, set: () => setPick(pick.group === group.id ? {} : { group: group.id }) }))) : [];
 
   // Level filter (quality types): tap a level to see only it, tap it again for every level.

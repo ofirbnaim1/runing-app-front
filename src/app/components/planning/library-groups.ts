@@ -28,6 +28,7 @@ export const TYPE_GROUPS: Readonly<Record<OfferedWorkoutType, ReadonlyArray<Type
     { id: 't180', label: tk('3m') },
     { id: 't300', label: tk('4m–5m') },
     { id: 't360', label: tk('6m and up') },
+    { id: 'ladder', label: tk('Ladder and pyramid') },
     mixed,
   ],
   tempo: [
@@ -356,6 +357,25 @@ function isShortFast(step: WorkoutStep): boolean {
   return short && FAST_ANCHORS.has(anchorOf(step));
 }
 
+/** The interval sub-group of sequences: ladders, pyramids and cut-downs. */
+export const INTERVAL_LADDER_GROUP = 'ladder';
+
+/**
+ * A ladder, a pyramid or a cut-down (owner 2026-11-28): three reps or more, all by distance or all by time, of two
+ * lengths or more, that climb, come down, or climb and come back down. Reps that go up and down more than once
+ * (1000 + 400 combos, Michigan) are not one: they stay "Combined".
+ */
+function isLadderSequence(runs: ReadonlyArray<WorkoutStep>): boolean {
+  const tokens = runs.filter((step) => anchorOf(step) !== 'E').map(lengthToken);
+  if (tokens.length < 3 || tokens.some((token) => !token || token.charAt(0) !== tokens[0].charAt(0))) return false;
+  const sizes = tokens.map(tokenValue);
+  if (new Set(sizes).size < 2) return false;
+  let at = 1;
+  while (at < sizes.length && sizes[at] >= sizes[at - 1]) at += 1;
+  while (at < sizes.length && sizes[at] <= sizes[at - 1]) at += 1;
+  return at === sizes.length;
+}
+
 function groupOf(type: OfferedWorkoutType, main: ReadonlyArray<WorkoutStep>, named: boolean, mainMeters: number): string {
   const block = mainRepeat(main);
   const uniform = uniformRep(block);
@@ -369,7 +389,7 @@ function groupOf(type: OfferedWorkoutType, main: ReadonlyArray<WorkoutStep>, nam
   const single = !block && runs.length === 1;
   switch (type) {
     case 'intervals':
-      if (!uniform || !alone || !rep) return MIXED_GROUP;
+      if (!uniform || !alone || !rep) return isLadderSequence(runs) ? INTERVAL_LADDER_GROUP : MIXED_GROUP;
       return rep.startsWith('d') ? intervalGroupOfMeters(tokenValue(rep)) : intervalGroupOfSeconds(tokenValue(rep));
     case 'repetitions':
       return block && alone && repMeters(block) > 0 ? repsGroupOfMeters(repMeters(block)) : MIXED_GROUP;

@@ -113,7 +113,7 @@ function intervalSequence(id: string, title: string, sequence: number[], blurb: 
   return {
     id,
     type: 'intervals',
-    group: 'mixed',
+    group: 'ladder',
     title,
     blurb,
     rows: repsAxis([1, 2, 3], 'sets', tk('Sets')),
