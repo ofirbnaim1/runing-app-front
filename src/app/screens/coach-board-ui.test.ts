@@ -92,7 +92,10 @@ test('Board: a proposed key session opens the one workout card with its planned 
   assert.match(board, /const proposalPick = editing && !editing\.km \? editorGroup\(editing\)\.find\(isProposalPick\) : undefined;/);
   assert.match(board, /if \(group\.length === 0 \|\| \(!editing\?\.km && group\.some\(isProposalPick\)\)\) return null;/);
   assert.match(board, /<Popover\.Root open=\{editing\?\.athleteId === cell\.athleteId && editing\.date === cell\.date && !proposalPick\}/);
-  assert.match(board, /onSaveEdit=\{\(custom\) => \{ if \(editing\) autofill\.editQuality\(editing\.athleteId, editing\.date, \{ custom \}\); \}\}/);
+  assert.match(board, /else autofill\.editQuality\(editing\.athleteId, editing\.date, \{ custom \}\);/);
+  // 2026-11-28: the long run edits in the same builder; only a long run without steps falls back to the km form.
+  assert.match(board, /if \(proposalPick\?\.kind === 'long'\) autofill\.editLong\(editing\.athleteId, editing\.date, custom\);/);
+  assert.match(board, /onEditRun=\{proposalPick\?\.kind === 'long' && pickSteps\(proposalPick\)\.length === 0 \?/);
   // 2026-10-31: the wide table spilled out of the popover / was cut in the sheet: one athlete = the cards layout.
   const proposal = card.slice(card.indexOf('export function BoardProposalCard'));
   assert.match(proposal, /<PlanTable table=\{planTable\} cards \/>/);
