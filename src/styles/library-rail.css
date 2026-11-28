@@ -23,7 +23,8 @@
     transition: grid-template-columns 0.22s ease;
   }
   .g-rl-desk[data-rail-folded] { --lr-rail: 60px; }
-  .g-rl-col { min-width: 0; min-height: 0; overflow-y: auto; }
+  /* A thin quiet thumb: the computer's default scrollbar (grey track, arrows) broke the dark card. */
+  .g-rl-col { min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent; }
   .g-rl-col-rail { padding: 12px 8px; border-inline-end: 1px solid var(--g-hair); }
   .g-rl-col-list { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
   /* The groups fill the width in columns; a long group never stretches the ones beside it. */
