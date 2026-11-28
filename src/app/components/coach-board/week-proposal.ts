@@ -633,6 +633,11 @@ export function pickOnLadder(input: LadderInput): ProposalTemplate | null {
   return ladderPick(input)?.template ?? null;
 }
 
+/** The reason line of that pick. */
+export function ladderWhy(input: LadderInput): string {
+  return ladderPick(input)?.why ?? '';
+}
+
 type PainReport = { date: string; level: number | null; regions: string[] };
 
 /** "21.10" */

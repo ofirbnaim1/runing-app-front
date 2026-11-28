@@ -15,6 +15,7 @@ import {
   isProposalReady,
   lastOfType,
   usualQualityDays,
+  ladderWhy,
   pickOnLadder,
   proposalLongKm,
   proposalPhase,
@@ -1150,11 +1151,16 @@ test('a continuing pick longer than the athlete\'s longest recent run steps down
   assert.equal(pick(undefined), 'i3');
   assert.equal(pick(12), 'i2');
   assert.equal(pick(9), 'i1');
-  // Through the week: lastLongKm 7.5 shortens every quality pick and the why carries the suffix.
+  // The lowest step may still be longer: it stays, and nothing claims it was shortened.
+  const why = (ownLongKm: number) => ladderWhy({ templates: ladder, workoutType: 'intervals', recent: done, lighter: false, ownLongKm });
+  assert.match(why(9), /קוצר לריצה הארוכה ביותר/);
+  assert.equal(pick(5), 'i1');
+  const lowest = [{ ...done[0], sourceTemplateId: 'i1', score: 50 }];
+  assert.doesNotMatch(ladderWhy({ templates: ladder, workoutType: 'intervals', recent: lowest, lighter: false, ownLongKm: 5 }), /קוצר לריצה/);
+  // Through the week: with lastLongKm 7.5 a pick that was really stepped down says so.
   const result = propose({ athlete: { history: history({ lastLongKm: 7.5 }) } });
   const quality = result.suggestions.filter((item) => item.kind === 'quality');
   assert.ok(quality.length > 0);
-  assert.ok(quality.every((item) => /קוצר לריצה הארוכה ביותר/.test(item.why ?? '')));
   const free = propose({ athlete: { history: history({ lastLongKm: null }) } }).suggestions.filter((item) => item.kind === 'quality');
   assert.ok(free.every((item) => !/קוצר לריצה/.test(item.why ?? '')));
 });
