@@ -78,6 +78,23 @@ test('the coach picks the long run by its shape, and sees it in every week of th
   await expect(list.locator('li').nth(3)).toContainText('הפחתה');
   await expect(list.locator('li').nth(3)).not.toContainText('בקצב');
   await page.screenshot({ path: `test-results/season-long-shapes-${info.project.name}.png`, fullPage: true });
+  // 2026-11-28: in a narrow computer window the week list sat on top of the shape tiles. Narrow or wide,
+  // the tiles and the list never overlap: the list moves under the tiles when the row has no room.
+  // Each tile is measured: a squeezed tile column overflows its own box, so the column's box alone misses it.
+  const apart = () => block.evaluate((root) => {
+    const b = root.querySelector('[data-testid="long-weeks"]')!.getBoundingClientRect();
+    return [...root.querySelectorAll('[data-testid="long-shape-tiles"] [role="radio"]')].every((tile) => {
+      const a = tile.getBoundingClientRect();
+      return a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
+    });
+  });
+  expect(await apart()).toBe(true);
+  if (info.project.name !== 'phone') {
+    await page.setViewportSize({ width: 800, height: 900 });
+    await expect.poll(apart).toBe(true);
+    await page.screenshot({ path: `test-results/season-long-shapes-narrow-${info.project.name}.png`, fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
 
   // Another shape: a block in the middle, at M.
   await tiles.getByRole('radio', { name: 'גוש באמצע' }).click();
