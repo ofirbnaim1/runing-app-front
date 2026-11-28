@@ -45,7 +45,7 @@ test('the hub is one page with three surfaces: today, what needs you, the week; 
   assert.match(hub, /<TeamWeekCard data=\{data\} back=\{hubBack\(\)\} \/>/);
   assert.doesNotMatch(hub, /<TodayAttendanceGrid [^>]*pulse=/);
   // The week proposal and race goals open the "needs you" list instead of stacking as their own cards.
-  assert.match(hub, /lead=\{<><WeekProposalCard \/><RaceGoalSuggestions embedded \/><\/>\}/);
+  assert.match(hub, /lead=\{<><WeekProposalCard \/><Link to=\{PROPOSAL_REVIEW_PATH\}[^>]*>[^<]*<\/Link><RaceGoalSuggestions embedded \/><\/>\}/);
   assert.match(hub, /if \(dayPage\) \{[\s\S]*?<DayReportPanel \/>/);
   assert.doesNotMatch(hub, /<PulseRow|<UpcomingStrip|eyebrow=|subtitle=/);
   assert.doesNotMatch(hub, /hub-tools|hub-actions|hub-devices|QUICK_ACTIONS|baseCards/);
