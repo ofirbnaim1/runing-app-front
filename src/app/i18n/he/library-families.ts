@@ -11,6 +11,7 @@ export const libraryFamiliesHe: Dictionary = {
   "Sequence": "רצף",
   "Rest between blocks": "מנוחה בין בלוקים",
   "Open · lap": "פתוח · הקפה",
+  "until lap press": "עד לחיצה",
   "By feel": "לפי תחושה",
   "Strides 4×100 m": "Strides 4×100 מ'",
   "{count} sets": "{count} סטים",

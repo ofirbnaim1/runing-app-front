@@ -62,6 +62,9 @@ export const workoutDescriptionHe: Dictionary = {
   '{length} of jogging': "{length} ג'וג",
   '{length} of walking': '{length} הליכה',
   '{length} standing': '{length} עמידה',
+  'jogging until the lap button is pressed': "ג'וג עד לחיצה על כפתור ההקפה",
+  'walking until the lap button is pressed': 'הליכה עד לחיצה על כפתור ההקפה',
+  'standing until the lap button is pressed': 'עמידה עד לחיצה על כפתור ההקפה',
 
   // The main part
   '{count} repeats of {length}': { one: 'חזרה אחת של {length}', two: '2 חזרות של {length}', other: '{count} חזרות של {length}' },
