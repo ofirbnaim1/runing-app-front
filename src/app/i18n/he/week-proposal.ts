@@ -19,6 +19,8 @@ export const weekProposalHe: Dictionary = {
   "{count} approved workouts are still drafts": { one: "אימון מאושר אחד הוא עדיין טיוטה", other: "{count} אימונים מאושרים הם עדיין טיוטות" },
   "The athlete sees a draft only after it is sent.": "הספורטאי/ת רואה טיוטה רק אחרי שליחה.",
   "By the season plan": "לפי תכנית העונה",
+  "Long run {km} km instead of the plan's {plan} km: the longest run of the last 3 weeks was {last} km": 'ארוכה {km} ק"מ במקום {plan} ק"מ שבתכנית: הריצה הארוכה ביותר ב-3 השבועות האחרונים הייתה {last} ק"מ',
+  "The season plan gives {km} km this week; the strongest of the last 3 weeks was {recent} km": 'תכנית העונה נותנת השבוע {km} ק"מ. השבוע החזק מבין 3 האחרונים היה {recent} ק"מ',
   "{km} km over the season plan ({plan} km)": "{km} ק\"מ מעל תכנית העונה ({plan} ק\"מ)",
   "{km} km under the season plan ({plan} km)": "{km} ק\"מ מתחת לתכנית העונה ({plan} ק\"מ)",
   "Could not check the week before approving. Try again.": "לא הצלחנו לבדוק את השבוע לפני האישור. נסו שוב.",

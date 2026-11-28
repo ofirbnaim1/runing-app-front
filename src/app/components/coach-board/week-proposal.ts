@@ -957,6 +957,10 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   if (season && athlete.targetKm != null && athlete.targetKm > 0 && Math.abs(athlete.targetKm - season.plannedKm!) > TARGET_VS_SEASON_SHARE * season.plannedKm!) {
     review.push(t('The weekly target ({target} km) differs from the season plan ({km} km)', { target: athlete.targetKm, km: season.plannedKm }));
   }
+  const strongestRecent = strongest(history?.recentWeeksKm ?? []);
+  if (season && strongestRecent != null && season.plannedKm! > strongestRecent * (1 + SEASON_VOLUME_JUMP_SHARE)) {
+    notes.push(t('The season plan gives {km} km this week; the strongest of the last 3 weeks was {recent} km', { km: Math.round(season.plannedKm!), recent: Math.round(strongestRecent) }));
+  }
   const pain = painEffect(history);
   if (pain?.counts) review.push(painText(pain.report));
   else if (pain) notes.push(t('Mild {pain}, pain-free runs since: no change', { pain: painText(pain.report) }));
@@ -1167,8 +1171,14 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     code: pick.code,
     estimatedDistanceMeters: pick.km * 1000,
   }));
-  const longKm = season && season.longKm != null && season.longKm > 0
-    ? Math.max(MIN_RUN_KM, Math.round(season.longKm))
+  const seasonLong = season && season.longKm != null && season.longKm > 0 ? Math.max(MIN_RUN_KM, Math.round(season.longKm)) : null;
+  // The plan's long run was written weeks ago: it never jumps far past the longest run of the last 3 weeks.
+  const longCap = seasonLong != null ? seasonLongCapKm(history?.lastLongKm) : null;
+  if (seasonLong != null && longCap != null && seasonLong > longCap && !hasLong && !noLong) {
+    notes.push(t('Long run {km} km instead of the plan\'s {plan} km: the longest run of the last 3 weeks was {last} km', { km: longCap, plan: seasonLong, last: Math.round(history!.lastLongKm!) }));
+  }
+  const longKm = seasonLong != null
+    ? (longCap != null ? Math.min(seasonLong, longCap) : seasonLong)
     : proposalLongKm({ lastLongKm: history?.lastLongKm, volumeKm: volume.km, easySlowPaceSeconds: athlete.easyTarget.easySlowPaceSeconds, lighter });
   const result = computeWeekAutofill({
     ...input,
@@ -1232,6 +1242,18 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     proposal: info(longRuns.find((item) => item.kind === 'long')?.km ?? (hasLong ? longKm : undefined), picks.length + coachQuality.length, dropped, placedSeason),
   };
 }
+
+/** A season long run is at most the last 3 weeks' longest run plus 30%, or plus 5 km when that is more. */
+const SEASON_LONG_RISE_SHARE = 0.3;
+const SEASON_LONG_RISE_KM = 5;
+
+export function seasonLongCapKm(lastLongKm: number | null | undefined): number | null {
+  if (lastLongKm == null || lastLongKm <= 0) return null;
+  return Math.round(Math.max(lastLongKm * (1 + SEASON_LONG_RISE_SHARE), lastLongKm + SEASON_LONG_RISE_KM));
+}
+
+/** Over this share above the strongest of the last 3 weeks, a season week's volume gets a note for the coach. */
+const SEASON_VOLUME_JUMP_SHARE = 0.25;
 
 /** Alerts measured against the weeks before: silent in a week the approved season plan built. */
 const SEASON_SILENT_WARNINGS: ReadonlySet<string> = new Set(['quality_over_30', 'target_jump']);

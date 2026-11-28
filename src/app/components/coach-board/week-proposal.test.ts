@@ -16,6 +16,7 @@ import {
   proposalLongKm,
   proposalPhase,
   proposalVolume,
+  seasonLongCapKm,
   qualityDates,
   sharpenerAnchor,
   athleteLevel,
@@ -811,7 +812,8 @@ const SEASON_LIBRARY: ProposalTemplate[] = [
 
 const proposeSeason = (season: Partial<WeekProposalSeason> = {}, extra: Partial<WeekAutofillAthleteContext> = {}, mode?: 'normal' | 'light' | 'no_quality' | 'break') =>
   computeWeekProposal({
-    athlete: athlete({ targetKm: 66, season: seasonWeek(season), ...extra }),
+    // The longest recent run is near the plan's long run, as in a plan that is being followed.
+    athlete: athlete({ targetKm: 66, season: seasonWeek(season), history: history({ lastLongKm: 20 }), ...extra }),
     assignments: [],
     weekStart: WEEK,
     today: WEEK,
@@ -999,6 +1001,35 @@ test('ladder days: the preferred days when free, else the nearest clear one', ()
   const free = [0, 1, 2, 3, 4, 6].map(day);
   assert.deepEqual(ladderDates({ weekStart: WEEK, free, hardDates: new Set(), count: 3 }).map(dayIndex), [1, 3, 6]);
   assert.deepEqual(ladderDates({ weekStart: WEEK, free: [0, 2, 4, 6].map(day), hardDates: new Set(), count: 3 }).map(dayIndex), [0, 2, 6]);
+});
+
+// Found in the live check of 2026-11-28: Michael, 48/0/0 km and a longest run of 11 km, was offered the plan's 26 km.
+test('a season long run never jumps far past the longest run of the last 3 weeks, and the week says why', () => {
+  assert.equal(seasonLongCapKm(11), 16);
+  assert.equal(seasonLongCapKm(30), 39);
+  assert.equal(seasonLongCapKm(6), 11);
+  assert.equal(seasonLongCapKm(null), null);
+  const result = proposeSeason({}, { history: history({ lastLongKm: 11 }) });
+  assert.equal(result.suggestions.find((item) => item.kind === 'long')!.km, 16);
+  assert.match(result.proposal!.notes.join(' '), /ארוכה 16 ק"מ במקום 22 ק"מ שבתכנית/);
+  assert.equal(proposeSeason().proposal!.notes.some((note) => /במקום/.test(note)), false);
+});
+
+test('a season week far above the recent weeks carries a note for the coach', () => {
+  const result = proposeSeason({}, { history: history({ lastLongKm: 20, recentWeeksKm: [48, 0, 0] }) });
+  assert.match(result.proposal!.notes.join(' '), /תכנית העונה נותנת השבוע 66 ק"מ\. השבוע החזק מבין 3 האחרונים היה 48 ק"מ/);
+  const near = proposeSeason({}, { history: history({ lastLongKm: 20, recentWeeksKm: [60, 62, 58] }) });
+  assert.equal(near.proposal!.notes.some((note) => /השבוע החזק מבין 3 האחרונים היה/.test(note)), false);
+});
+
+// Found in the live check of 2026-11-28: Tamara's plan week held one session of 0.5 km; the proposal added a second
+// one of no size and picked 12×400.
+test('a session the plan gave no km to, in a week the plan sized, is left out', () => {
+  const sessions = (extra: Partial<WeekProposalSeason>) => seasonSessions(seasonWeek(extra)).map((item) => item.role);
+  assert.deepEqual(sessions({ keySessionKm: 0.5, secondSessionKm: null }), ['key']);
+  assert.deepEqual(sessions({ keySessionKm: 8, secondSessionKm: 5 }), ['key', 'second']);
+  // A week the plan did not size at all keeps both, as before.
+  assert.deepEqual(sessions({ keySessionKm: null, secondSessionKm: null }), ['key', 'second']);
 });
 
 test('a race season plan is untouched by the ladder', () => {
