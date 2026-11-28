@@ -738,9 +738,12 @@ function doneRunSeconds(recent: readonly RecentSession[]): number {
 
 /**
  * A run/walk athlete: ran a run/walk workout the coach gave in the last 6 weeks, and has not yet run 30 minutes
- * without a walk in two done sessions (then the regular proposal takes over).
+ * without a walk in two done sessions (then the regular proposal takes over). `done`: the coach marked the ladder
+ * as finished.
  */
-export function isRunwalkAthlete(history: WeekProposalHistory | undefined): boolean {
+export function isRunwalkAthlete(history: WeekProposalHistory | undefined, done = false): boolean {
+  // The coach decided the athlete finished the run/walk ladder: a runner, whatever the recent sessions say.
+  if (done) return false;
   const recent = history?.recentQuality ?? [];
   if (!recent.some((item) => normalizeWorkoutType(item.workoutType) === RUNWALK)) return false;
   const nonStop = recent.filter((item) => passedSession(item) && (item.longestRunSeconds ?? 0) >= RUNWALK_DONE_SECONDS).length;
@@ -1050,7 +1053,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   if (!hasLong && raceIsLong) notes.push(t("No long run this week: the race takes its place, as the season plan says"));
   else if (!hasLong && raceNoLong) notes.push(t('No long run this week: the race is the key session'));
   else if (!hasLong && !longDate && !noLong && free.some((date) => [5, 6].includes(dayIndex(date)))) notes.push(t('No long run this week: a race is too close'));
-  if (freeDays <= 5 && mode !== 'no_quality' && !isRunwalkAthlete(history)) {
+  if (freeDays <= 5 && mode !== 'no_quality' && !isRunwalkAthlete(history, athlete.runwalkDone)) {
     notes.push(freeDays <= 2
       ? t('Only {n} free days this week: easy runs only', { n: freeDays })
       : freeDays <= 4
@@ -1075,7 +1078,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     .filter((item) => item.reason === 'race' && ['B', 'C'].includes((item.racePriority ?? '').trim().toUpperCase()))
     .map((item) => sameDate(item.date)));
   // A run/walk athlete gets one run/walk session a week instead of quality.
-  const runwalk = isRunwalkAthlete(history);
+  const runwalk = isRunwalkAthlete(history, athlete.runwalkDone);
   const wanted = mode === 'no_quality' ? 0 : Math.max(0, Math.min(runwalk ? 1 : shape.quality, runwalk ? (phase === 'race' ? 0 : 1) : season ? (phase === 'race' ? 0 : sessions.length) : qualityCountFor(phase, volume.averageKm, maintenanceQuality(history?.lastRaceDate, input.weekStart, lighter))) - coachQuality.length - (sideRace && !runwalk && !season ? 1 : 0));
   // The caps measure work time against the athlete's week, with their own factor learned from the coach's sessions.
   const minutes = weeklyMinutes(volume.averageKm, athlete.easyTarget.easySlowPaceSeconds);
