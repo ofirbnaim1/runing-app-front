@@ -45,6 +45,15 @@ test('the goals card is on the athlete You screen and the coach athlete view', (
   assert.match(read('../components/goals/GoalsTimelineCard.tsx'), /Training paces for goal A/);
 });
 
+test('the main goals card has no priority line; the goals list and the coach view keep it', () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const card = read('../components/goals/GoalsTimelineCard.tsx');
+  assert.match(card, /<GoalRow key=\{item\.goalId\}[^>]*showPriorityHint=\{false\}/);
+  assert.match(card, /showPriorityHint \? \[goalPriorityHint\(priority\)\] : \[\]/);
+  assert.doesNotMatch(read('../components/coach/athlete-view/AthleteGoalsRacesSection.tsx'), /showPriorityHint/);
+  assert.match(read('../components/goals/GoalsManageSheet.tsx'), /goalPriorityHint\(priority\), \.\.\.describeGoalFacts\(item\)/);
+});
+
 test('the Home card picks the nearest goal still ahead, today included', () => {
   assert.equal(pickNearestGoal([
     goal('later', '2027-03-01', 'A', { daysUntil: 130 }),
