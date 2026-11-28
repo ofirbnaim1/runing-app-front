@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { WeekAutofillAthleteContext, WeekProposalHistory, WeekProposalSeason, WorkoutStep } from '../../api/planning-contracts.ts';
 import { setLang } from '../../i18n/i18n.ts';
-import { addDays, dayIndex, EMPTY_LOCKS, type AthleteLocks, type AutofillAssignment } from './week-autofill.ts';
+import { addDays, dayIndex, EMPTY_LOCKS, moveSuggestionDay, type AthleteLocks, type AutofillAssignment } from './week-autofill.ts';
 import { allCatalogCandidates, longEasyCandidates, proposalLongEasies, proposalPool } from './week-proposal-catalog.ts';
 import { seasonLongChoice, seasonPick, seasonSessions } from './season-proposal.ts';
 import { ladderDates, ladderLong, ladderRegular, ladderVariety, ladderWeekSessions, LADDER_PYRAMIDS } from './ladder-proposal.ts';
 import {
   computeWeekProposal,
   firstWeekAutofill,
+  editLongLock,
   editQualityLock,
   isDeloadWeek,
   isProposalReady,
@@ -384,6 +385,19 @@ test('the builder version of a quality session stays on a move, sets its own km 
   assert.equal(moved.quality!.find((item) => item.date === to)?.custom?.steps, steps);
   const swapped = editQualityLock(edited, [own], pick.date, { templateId: 'pr-a' });
   assert.equal(swapped.quality!.find((item) => item.date === pick.date)?.custom, undefined);
+});
+
+test('the long run edits in the builder like a quality session: its version stays, sets its km and survives a move (2026-11-28)', () => {
+  const first = propose();
+  const long = first.suggestions.find((item) => item.kind === 'long')!;
+  const steps = [{ stepKey: 'k', stepType: 'run', advancementType: 'automatic', durationKind: 'distance', durationValue: 19, durationUnit: 'km', plannedNotes: 'easy', repeatCount: null, children: [] }] as never[];
+  const custom = { name: 'My long', code: 'LR · 19K', steps };
+  const edited = editLongLock(EMPTY_LOCKS, first.suggestions, long.date, custom);
+  const own = propose({ locks: edited }).suggestions.find((item) => item.kind === 'long')!;
+  assert.deepEqual([own.date, own.km, own.custom?.steps, own.locked], [long.date, 19, steps, true]);
+  const to = long.date === day(5) ? day(4) : day(5);
+  const moved = moveSuggestionDay(edited, [own], long.date, to);
+  assert.equal(moved.runs.find((item) => item.date === to)?.custom?.steps, steps);
 });
 
 test('a hill version saved in the draft with ↓ on the jog between blocks comes back with the fixed code (2026-11-21)', () => {

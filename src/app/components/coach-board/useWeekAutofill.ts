@@ -41,7 +41,7 @@ import {
   type SuggestionEdit,
   approvedWeekKm,
 } from './week-autofill.ts';
-import { computeWeekProposal, editQualityLock, firstWeekAutofill, frozenQuality, type ProposalTemplate } from './week-proposal.ts';
+import { computeWeekProposal, editLongLock, editQualityLock, firstWeekAutofill, frozenQuality, type ProposalTemplate } from './week-proposal.ts';
 import { allCatalogCandidates, isCatalogPick } from './week-proposal-catalog.ts';
 import { typeFolderId } from './assign-families';
 import { toPlanSteps } from '../planning/workout-builder-state';
@@ -509,6 +509,13 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     setLocks((current) => ({ ...current, [athleteId]: editQualityLock(current[athleteId] ?? EMPTY_LOCKS, result.suggestions, fromDate, change) }));
   }, [results]);
 
+  /** עריכה of the long run in the workout builder: the coach's version, kept in the suggestion until approval. */
+  const editLong = useCallback((athleteId: string, date: string, custom: QualityCustom) => {
+    const result = results.get(athleteId);
+    if (!result) return;
+    setLocks((current) => ({ ...current, [athleteId]: editLongLock(current[athleteId] ?? EMPTY_LOCKS, result.suggestions, date, custom) }));
+  }, [results]);
+
   /** The days an edited suggestion can move to: free days without another suggestion, plus its own day. */
   const moveTargets = useCallback((athleteId: string, ownDate: string): string[] => {
     const result = results.get(athleteId);
@@ -896,6 +903,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     cancelSuggestions,
     approve,
     approveRun,
+    editLong,
     approveRace,
     setMode,
     modes,

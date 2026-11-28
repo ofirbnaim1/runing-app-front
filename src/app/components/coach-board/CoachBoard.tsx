@@ -1659,8 +1659,13 @@ export function CoachBoard({
         today={today}
         busy={editing ? autofill.busyIds.includes(editing.athleteId) : false}
         onClose={() => setEditing(null)}
-        onSaveEdit={(custom) => { if (editing) autofill.editQuality(editing.athleteId, editing.date, { custom }); }}
-        onEditRun={proposalPick?.kind === 'long' ? () => { if (editing) setEditing({ ...editing, km: true }); } : undefined}
+        onSaveEdit={(custom) => {
+          if (!editing) return;
+          if (proposalPick?.kind === 'long') autofill.editLong(editing.athleteId, editing.date, custom);
+          else autofill.editQuality(editing.athleteId, editing.date, { custom });
+        }}
+        // The long run edits in the same workout builder as a quality session; only one without steps falls back to km.
+        onEditRun={proposalPick?.kind === 'long' && pickSteps(proposalPick).length === 0 ? () => { if (editing) setEditing({ ...editing, km: true }); } : undefined}
         onMove={(date) => {
           if (!editing) return;
           if (proposalPick?.kind === 'long') {

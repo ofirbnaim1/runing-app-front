@@ -889,6 +889,25 @@ export function editQualityLock(
   };
 }
 
+/**
+ * עריכה of the long run in the workout builder (the same editor as a quality session): the coach's version stays
+ * in the suggestion, locked with its km, until it is approved.
+ */
+export function editLongLock(locks: AthleteLocks, shown: readonly AutofillSuggestion[], date: string, custom: QualityCustom): AthleteLocks {
+  const own = shown.find((item) => item.date === date && item.kind === 'long');
+  if (!own) return locks;
+  const km = nominalWorkoutKm(custom.steps);
+  const run: AutofillSuggestion = {
+    ...own,
+    km: km > 0 ? Math.max(1, Math.round(km)) : own.km,
+    code: custom.code || custom.name || own.code,
+    name: custom.name || own.name,
+    custom,
+    locked: true,
+  };
+  return { ...locks, runs: [...locks.runs.filter((item) => !(item.date === date && item.slot === own.slot)), run] };
+}
+
 function toPick(date: string, template: ProposalTemplate, why: string | undefined, locked: boolean, custom?: QualityCustom): AutofillSuggestion {
   const pick: AutofillSuggestion = {
     id: `sg:${date}:quality:single`,
@@ -1183,7 +1202,8 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   // week, when it is the plain long run at easy pace.
   const finishPace = history?.nextRace && isGoalRace(history.nextRace) && raceClass(history.nextRace.distanceKm) !== 'marathon' ? 'HM' : 'M';
   const longRuns = result.suggestions.map((item) => {
-    if (item.kind !== 'long') return item;
+    // The coach's own version of the long run (edited in the builder) stays as he left it.
+    if (item.kind !== 'long' || item.custom) return item;
     const km = Math.round(item.km);
     if (season) {
       // The plan says what the long run is; a long run the coach edited keeps its km.

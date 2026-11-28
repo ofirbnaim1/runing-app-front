@@ -765,7 +765,11 @@ export function moveSuggestionDay(locks: AthleteLocks, shown: readonly AutofillS
   const moving = shown.filter((item) => item.date === fromDate);
   if (moving.length === 0 || fromDate === toDate) return locks;
   const keep = locks.runs.filter((run) => run.date !== fromDate && run.date !== toDate);
-  const moved = moving.map((item) => makeSuggestion(toDate, item.km, item.kind, item.slot, item.target, true));
+  // A long run the coach edited in the builder keeps its workout when it moves.
+  const moved = moving.map((item) => {
+    const run = makeSuggestion(toDate, item.km, item.kind, item.slot, item.target, true);
+    return item.custom ? { ...run, custom: item.custom, templateId: item.templateId, code: item.code, name: item.name, workoutType: item.workoutType, why: item.why } : run;
+  });
   return {
     ...locks,
     runs: [...keep, ...moved],
