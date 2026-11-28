@@ -10,6 +10,7 @@ import { useIsDesktopDialog } from '../components/ui/bottom-sheet';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { WEEK_PROPOSAL_PATH } from '../components/coach-board/WeekProposalCard';
 import { raceDayText } from '../utils/raceForecast.ts';
+import { ReadinessOverview } from '../components/coach/proposal-review/ReadinessOverview';
 import {
   MEASURE_FROM,
   REVIEW_VERDICTS,
@@ -133,8 +134,11 @@ export function ProposalReview() {
       ) : state.status === 'error' ? (
         <GlassErrorState title={t('Could not load the proposal review.')} description={state.message} onRetry={() => setReloadKey((key) => key + 1)} />
       ) : state.rows.length === 0 ? (
-        <GlassEmptyState title={t('No measured week yet')}
-          description={t('Approve a week through the proposal and it shows here: what was proposed, what you scheduled, and what changed. Measuring starts with the week of 29.11.')} />
+        <div className="flex min-w-0 flex-col gap-4">
+          <GlassEmptyState title={t('No measured week yet')}
+            description={t('Approve a week through the proposal and it shows here: what was proposed, what you scheduled, and what changed. Measuring starts with the week of 29.11.')} />
+          <ReadinessOverview names={state.names} />
+        </div>
       ) : (
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex min-w-0 flex-wrap gap-2" role="group" aria-label={t('Week')}>
@@ -200,6 +204,8 @@ export function ProposalReview() {
               </div>
             </div>
           </GlassCard>
+
+          <ReadinessOverview names={state.names} />
 
           <div className="flex min-w-0 flex-wrap gap-2" role="group" aria-label={t('What changed')}>
             <button type="button" className="g-chip g-chip-sm" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>{t('All')}</button>

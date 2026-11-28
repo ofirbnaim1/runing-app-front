@@ -17,6 +17,7 @@ import { HrZonesCard, type Loadable } from '../CoachAthleteInsights';
 import { AthleteDetailsCard } from './AthleteDetailsCard';
 import { AthleteGoalsRacesSection } from './AthleteGoalsRacesSection';
 import { AthletePacesCard } from './AthletePacesCard';
+import { ProposalReadinessCard } from '../proposal-review/ProposalReadinessCard';
 
 type Props = {
   athlete: Athlete;
@@ -60,6 +61,7 @@ export function AthleteProfilePanel(props: Props) {
 
   return (
     <div className="g-page-stack flex min-w-0 flex-col" data-testid="athlete-profile">
+      <ProposalReadinessCard athleteId={props.athlete.athleteId} reloadKey={props.trainingProfile} onChanged={props.onMetricsApplied} />
       <div className="grid min-w-0 grid-cols-4 gap-1.5 lg:flex lg:flex-wrap lg:gap-2" role="group" aria-label={t('Profile sections')} data-testid="profile-section-chips">
         {ATHLETE_PROFILE_SECTIONS.map((key) => (
           <button
