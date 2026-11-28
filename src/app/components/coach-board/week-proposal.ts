@@ -137,9 +137,14 @@ export function isGoalRace(race: WeekProposalHistory['nextRace'] | undefined): b
   return Boolean(race) && (race!.priority ?? '').trim().toUpperCase() !== 'C';
 }
 
+/** A B race is run through like a C race: it keeps its week's volume and takes one quality session's place. */
+export function isSmallRace(race: WeekProposalHistory['nextRace'] | undefined): boolean {
+  return ['B', 'C'].includes((race?.priority ?? '').trim().toUpperCase());
+}
+
 /**
- * A race the coach marked A or B is this week's goal race, even when the season's next goal is a later A race.
- * A race already run, or one without a priority, changes nothing.
+ * A race the coach marked A is this week's goal race, even when the season's next goal is a later A race.
+ * A B race keeps the week (the coach's rule, 2026-11-28). A race already run, or one without a priority, changes nothing.
  */
 export function withWeekRace(
   history: WeekProposalHistory | undefined,
@@ -150,7 +155,7 @@ export function withWeekRace(
   if (!history || (isGoalRace(history.nextRace) && history.nextRace!.weeksOut <= 0)) return history;
   const from = today > weekStart ? today : weekStart;
   const race = (blockedDates ?? [])
-    .filter((item) => item.reason === 'race' && ['A', 'B'].includes((item.racePriority ?? '').trim().toUpperCase()))
+    .filter((item) => item.reason === 'race' && (item.racePriority ?? '').trim().toUpperCase() === 'A')
     .filter((item) => sameDate(item.date) >= from && sameDate(item.date) <= addDays(weekStart, 6))
     .sort((a, b) => sameDate(a.date).localeCompare(sameDate(b.date)))[0];
   if (!race) return history;
@@ -163,8 +168,10 @@ export function withWeekRace(
 export function proposalPhase(history: WeekProposalHistory | undefined): ProposalPhase {
   const race = history?.nextRace;
   if (!race || !isGoalRace(race)) return 'maintenance';
-  if (race.weeksOut <= 0) return 'race';
   const weeks = PHASE_WEEKS[raceClass(race.distanceKm)];
+  // A B race gives the weeks their direction but no taper and no race week: its week keeps the volume.
+  if (isSmallRace(race) && race.weeksOut <= weeks.taper) return 'specific';
+  if (race.weeksOut <= 0) return 'race';
   if (race.weeksOut <= weeks.taper) return 'taper';
   if (race.weeksOut <= weeks.taper + weeks.specific) return 'specific';
   if (race.weeksOut <= weeks.taper + weeks.specific + weeks.build) return 'build';
@@ -648,13 +655,15 @@ export function qualityDates(input: {
   hardDates: ReadonlySet<string>;
   raceDates: readonly string[];
   count: number;
+  /** Days kept clear of quality before a race; RACE_CLEAR_DAYS when not given. */
+  clearDays?: (race: string) => number;
 }): string[] {
   const picked: string[] = [];
   const blocked = (date: string) => {
     const near = [addDays(date, -1), date, addDays(date, 1)];
     if (input.longDate && near.includes(input.longDate)) return true;
     if (near.some((item) => input.hardDates.has(item) || picked.includes(item))) return true;
-    return input.raceDates.some((race) => date <= race && addDays(date, RACE_CLEAR_DAYS) >= race);
+    return input.raceDates.some((race) => date <= race && addDays(date, input.clearDays?.(race) ?? RACE_CLEAR_DAYS) >= race);
   };
   const ordered = [...input.free].sort((a, b) => QUALITY_DAY_ORDER.indexOf(dayIndex(a)) - QUALITY_DAY_ORDER.indexOf(dayIndex(b)) || a.localeCompare(b));
   for (const date of ordered) {
@@ -1036,10 +1045,12 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
         : volume.deload ? t('a lighter week after 3 building weeks')
           : phase === 'taper' ? t('taper before the race') : undefined;
 
-  // A race this week that is not the goal (a C race) takes one quality session's place.
-  const goalDate = history?.nextRace && isGoalRace(history.nextRace) ? sameDate(history.nextRace.date) : null;
-  const sideRace = phase !== 'race' && raceDates.some((date) => days.has(date) && date !== goalDate);
-  if (sideRace && !season && mode !== 'no_quality') notes.push(t('A C race this week: it takes one quality session\'s place'));
+  // A race this week that does not make it a race week (a B or C race) takes one quality session's place.
+  const sideRace = phase !== 'race' && raceDates.some((date) => days.has(date));
+  if (sideRace && !season && mode !== 'no_quality') notes.push(t('A B or C race this week: it keeps the week and takes one quality session\'s place'));
+  const smallRaceDates = new Set((athlete.blockedDates ?? [])
+    .filter((item) => item.reason === 'race' && ['B', 'C'].includes((item.racePriority ?? '').trim().toUpperCase()))
+    .map((item) => sameDate(item.date)));
   // A run/walk athlete gets one run/walk session a week instead of quality.
   const runwalk = isRunwalkAthlete(history);
   const wanted = mode === 'no_quality' ? 0 : Math.max(0, Math.min(runwalk ? 1 : shape.quality, runwalk ? (phase === 'race' ? 0 : 1) : season ? (phase === 'race' ? 0 : sessions.length) : qualityCountFor(phase, volume.averageKm, maintenanceQuality(history?.lastRaceDate, input.weekStart, lighter))) - coachQuality.length - (sideRace && !runwalk && !season ? 1 : 0));
@@ -1091,6 +1102,8 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
       hardDates: new Set(live.filter((item) => !isAutofillOrigin(item)).map((item) => sameDate(item.scheduledDate))),
       raceDates,
       count: wanted,
+      // As in a season week: hard work up to two days before a B or C race.
+      clearDays: (race) => (smallRaceDates.has(race) ? SMALL_RACE_CLEAR_DAYS : RACE_CLEAR_DAYS),
     });
     const recent = history?.recentQuality ?? [];
     const types = typeOrder(qualityTypesFor(phase, raceClass(history?.nextRace?.distanceKm)), recent, weekStart);

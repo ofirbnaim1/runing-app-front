@@ -249,20 +249,40 @@ test('reported pain or no runs puts the athlete under review: not in approve-all
   assert.equal(empty.proposal?.volumeKm, 25);
 });
 
-test('a B race this week is the race week, even with a later A race ahead', () => {
+// The coach's rule of 2026-11-28: a B race keeps its week also without a season plan.
+test('a B race this week keeps the week: full volume, the race takes one quality session, the later A race still leads', () => {
   const later = { ...race(14, 42.2), date: day(100) };
   const block = { date: day(6), reason: 'race', racePriority: 'B', title: 'מירוץ אייל', distanceKm: 15 } as WeekAutofillAthleteContext['blockedDates'][number];
+  const plainWeek = propose({ athlete: { history: history({ nextRace: later }) } });
+  const result = propose({ athlete: { blockedDates: [block], history: history({ nextRace: later }) } });
+  const quality = (week: ReturnType<typeof propose>) => week.suggestions.filter((item) => item.kind === 'quality').length;
+  assert.equal(result.proposal!.phase, plainWeek.proposal!.phase);
+  assert.equal(result.proposal!.volumeKm, plainWeek.proposal!.volumeKm);
+  assert.equal(quality(result), quality(plainWeek) - 1);
+  assert.match(result.proposal!.notes.join(' '), /מירוץ B או C השבוע/);
+  assert.equal(withWeekRace(history({ nextRace: later }), [block], WEEK, WEEK)?.nextRace?.date, later.date);
+});
+
+test('an A race this week is the race week, even with a later A race ahead', () => {
+  const later = { ...race(14, 42.2), date: day(100) };
+  const block = { date: day(6), reason: 'race', racePriority: 'A', title: 'מירוץ אייל', distanceKm: 15 } as WeekAutofillAthleteContext['blockedDates'][number];
   const result = propose({ athlete: { blockedDates: [block], history: history({ nextRace: later }) } });
   assert.equal(result.suggestions.some((item) => item.kind === 'long'), false);
   assert.match(result.proposal!.notes.join(' '), /ללא ארוכה השבוע: המירוץ הוא האימון המרכזי/);
-  assert.equal(result.proposal!.notes.some((note) => /מירוץ C/.test(note)), false);
   assert.equal(result.proposal!.phase, propose({ athlete: { history: history({ nextRace: race(0) }) } }).proposal!.phase);
-  assert.equal(result.proposal!.whyLines.some((line) => /ארוכה \d/.test(line)), false);
-  // The volume is the race week's, not the full build.
   assert.ok(result.proposal!.volumeKm < propose({ athlete: { history: history({ nextRace: later }) } }).proposal!.volumeKm);
   const shown = withWeekRace(history({ nextRace: later }), [block], WEEK, WEEK);
   assert.equal(shown?.nextRace?.title, 'מירוץ אייל');
   assert.equal(shown?.nextRace?.weeksOut, 0);
+});
+
+test('a B race as the next race gives direction but no taper and no race week', () => {
+  const bRace = (weeksOut: number) => ({ ...race(weeksOut, 10), priority: 'B' });
+  assert.equal(proposalPhase(history({ nextRace: bRace(0) })), 'specific');
+  assert.equal(proposalPhase(history({ nextRace: bRace(1) })), 'specific');
+  assert.equal(proposalPhase(history({ nextRace: bRace(8) })), proposalPhase(history({ nextRace: race(8, 10) })));
+  assert.equal(proposalPhase(history({ nextRace: race(0, 10) })), 'race');
+  assert.equal(proposalPhase(history({ nextRace: race(1, 10) })), 'taper');
 });
 
 test('a race already run, a C race or one without a priority does not turn the week into a race week', () => {
@@ -596,7 +616,7 @@ test('a C race is run through: no phases from it, and in its week it takes one q
   assert.equal(quality(propose()), 2);
   const withRace = propose({ athlete: { blockedDates: [{ date: day(3), reason: 'race', racePriority: 'C' }] as WeekAutofillAthleteContext['blockedDates'], history: history({ nextRace: { ...race(0, 10), date: day(3), priority: 'C' } }) } });
   assert.equal(quality(withRace), 1);
-  assert.match(withRace.proposal!.notes.join(' '), /מירוץ C השבוע/);
+  assert.match(withRace.proposal!.notes.join(' '), /מירוץ B או C השבוע/);
 });
 
 test('the base phase holds two quality sessions from 40 km a week', () => {
