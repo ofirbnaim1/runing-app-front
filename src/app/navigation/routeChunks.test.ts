@@ -73,6 +73,11 @@ test('a stale chunk heals after every deploy, not once a session; "Try again" al
   assert.match(html, /if \(!force && Date\.now\(\) - last < 60000\) return false;/);
   assert.doesNotMatch(html, /if \(sessionStorage\.getItem\(key\)\) return false;/);
   assert.match(html, /window\.__rcHealNow = function \(\) \{ return reset\("rc-chunk-heal", true\); \};/);
+  // Owner 2026-11-28: a chunk asked for mid-deploy came back as the app page with the year-long /assets/ cache, and
+  // closing the browser did not help. The heal fetches the failed file and every app file seen from the network first.
+  assert.match(html, /window\.addEventListener\("vite:preloadError", function \(event\) \{\s*noteFailed\(/);
+  assert.match(html, /performance\.getEntriesByType\("resource"\)/);
+  assert.match(html, /fetch\(u, \{ cache: "reload", credentials: "same-origin" \}\)/);
   const screenError = read('src/app/components/ScreenError.tsx');
   assert.match(screenError, /if \(stale\) \(window as HealWindow\)\.__rcHealChunk\?\.\(\);/);
   assert.match(screenError, /onRetry=\{\(\) => \{ if \(!\(window as HealWindow\)\.__rcHealNow\?\.\(\)\) window\.location\.reload\(\); \}\}/);
