@@ -1,7 +1,23 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ProposalReviewRow } from '../../../api/proposal-review.ts';
-import { athletesOf, countVerdicts, rowVerdict, rowsOfWeek, weekRangeText, weekStartOf, weeksOf } from './proposal-review.ts';
+import { athletesOf, countVerdicts, isKeyRow, rowVerdict, rowsOfWeek, weekRangeText, weekStartOf, weeksOf } from './proposal-review.ts';
+
+// The coach, 2026-11-28: at this stage only quality sessions and long runs are measured.
+test('only quality sessions and long runs are measured: easy runs, race days and warm-ups are not', () => {
+  const key = (workoutType: string, kind?: string, origin?: string) => isKeyRow({ workoutType, origin, proposal: kind ? { date: '', kind, verdict: 'unchanged' } : null });
+  assert.equal(key('tempo', 'quality'), true);
+  assert.equal(key('long', 'long'), true);
+  assert.equal(key('easy', 'easy', 'week_autofill'), false);
+  assert.equal(key('race', 'race', 'week_autofill'), false);
+  assert.equal(key('easy', 'warmup', 'week_autofill'), false);
+  // A session scheduled by hand, outside the proposal, is a quality session unless its type says otherwise.
+  assert.equal(key('intervals'), true);
+  assert.equal(key(''), true);
+  assert.equal(key('easy'), false);
+  // An easy run scheduled where a quality session was proposed still counts: the proposal had a session there.
+  assert.equal(key('easy', 'quality'), true);
+});
 
 const row = (athleteId: string, scheduledDate: string, verdict?: string, kind = 'quality'): ProposalReviewRow => ({
   assignedWorkoutId: `${athleteId}-${scheduledDate}-${verdict ?? 'manual'}`,
