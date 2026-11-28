@@ -38,9 +38,10 @@ export function applyRunSnapshot(run: WeekAutofillApplyRun, mode?: string): Assi
 }
 
 /**
- * Pairs each approved suggestion with the untouched one it came from: the same day and slot first, then the same
- * day, then (a run the coach moved) an unpaired one of the same kind. A run with no pair was added by the coach.
- * Results follow the order of `approved`.
+ * Pairs each approved suggestion with the untouched one it came from. The same day and slot first. A quality session
+ * or a long run the coach moved is still the same session: it pairs with the same Library workout on another day,
+ * then with an unpaired session of its kind, and only then by its day (2026-11-28: a tempo moved by one day was
+ * compared with that day's easy run). A run with no pair was added by the coach. Results follow the order of `approved`.
  */
 export function matchOriginals(approved: readonly AutofillSuggestion[], originals: readonly AutofillSuggestion[], mode?: string): AssignmentProposalSnapshot[] {
   const used = new Set<AutofillSuggestion>();
@@ -52,6 +53,8 @@ export function matchOriginals(approved: readonly AutofillSuggestion[], original
   const pairs = new Map<AutofillSuggestion, AutofillSuggestion>();
   const passes: Array<(run: AutofillSuggestion, item: AutofillSuggestion) => boolean> = [
     (run, item) => item.date === run.date && item.slot === run.slot && isLibraryPick(item) === isLibraryPick(run),
+    (run, item) => isLibraryPick(run) && isLibraryPick(item) && item.templateId === run.templateId,
+    (run, item) => isLibraryPick(run) && isLibraryPick(item) && item.kind === run.kind,
     (run, item) => item.date === run.date,
     (run, item) => item.kind === run.kind,
   ];

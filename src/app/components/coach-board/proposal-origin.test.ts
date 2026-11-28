@@ -55,3 +55,28 @@ test('every approve path sends the proposal (week, one day, race day, Library pi
   assert.match(hook, /withRaceProposals\(athleteId, toRaceApplyRuns\(plan/);
   assert.match(hook, /\.\.\.\(proposal \? \{ proposal: proposal\.templateId === run\.templateId \? \{ \.\.\.proposal, templateId \} : proposal \} : \{\}\)/);
 });
+
+// Production, 2026-11-28 (Aviv): the tempo proposed for Monday was moved to Tuesday and was stored against
+// Tuesday's proposed easy run.
+test('a quality session moved to another day is compared with itself, not with the run of its new day', () => {
+  const tempo = run('2026-11-30', 13, 'quality', { templateId: 'tmp-20', code: 'TMPO·20m@T' });
+  const easy = run('2026-12-01', 10);
+  const [snapshot] = matchOriginals([{ ...tempo, date: '2026-12-01' }], [easy, tempo]);
+  assert.equal(snapshot.kind, 'quality');
+  assert.equal(snapshot.templateId, 'tmp-20');
+  assert.equal(snapshot.date, '2026-11-30');
+});
+
+test('a quality session moved and replaced is compared with the proposed session of its kind', () => {
+  const tempo = run('2026-11-30', 13, 'quality', { templateId: 'tmp-20', code: 'TMPO·20m@T' });
+  const long = run('2026-12-05', 26, 'long', { templateId: 'lng-26' });
+  const easy = run('2026-12-01', 10);
+  const [snapshot] = matchOriginals([run('2026-12-01', 14, 'quality', { templateId: 'int-5' })], [easy, long, tempo]);
+  assert.equal(snapshot.templateId, 'tmp-20');
+});
+
+test('an easy run on a day that held a proposed quality session still pairs by its day', () => {
+  const tempo = run('2026-11-30', 13, 'quality', { templateId: 'tmp-20' });
+  const [snapshot] = matchOriginals([run('2026-11-30', 8)], [tempo]);
+  assert.equal(snapshot.kind, 'quality');
+});

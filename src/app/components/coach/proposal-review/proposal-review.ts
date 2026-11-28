@@ -18,6 +18,19 @@ export function rowVerdict(row: Pick<ProposalReviewRow, 'proposal'>): ReviewVerd
   return proposal.verdict === 'unchanged' || proposal.verdict === 'minor' || proposal.verdict === 'replaced' ? proposal.verdict : 'manual';
 }
 
+/** Run types that are not measured at this stage (the coach, 2026-11-28): only quality sessions and long runs are. */
+const UNMEASURED_TYPES = new Set(['easy', 'recovery', 'warmup', 'race', 'strides', 'rest']);
+
+/**
+ * A quality session or a long run: the proposal had one there, or one was scheduled (the weekly autofill's own runs
+ * are easy runs, race days and warm-ups).
+ */
+export function isKeyRow(row: Pick<ProposalReviewRow, 'workoutType' | 'proposal' | 'origin'>): boolean {
+  const proposed = row.proposal?.kind ?? '';
+  if (proposed === 'quality' || proposed === 'long') return true;
+  return !UNMEASURED_TYPES.has((row.workoutType ?? '').trim().toLowerCase()) && row.origin !== 'week_autofill';
+}
+
 const DAY_MS = 86_400_000;
 const toUtc = (date: string) => Date.parse(`${date.slice(0, 10)}T00:00:00Z`);
 const toIso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
