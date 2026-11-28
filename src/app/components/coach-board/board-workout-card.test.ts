@@ -122,7 +122,7 @@ test('אישור ההצעה approves one day: the other quality sessions stay as
   const hook = read('src/app/components/coach-board/useWeekAutofill.ts');
   const run = hook.slice(hook.indexOf('const approveRun'), hook.indexOf('const approveRace'));
   assert.match(run, /const runs = result\?\.suggestions\.filter\(\(item\) => item\.date === date\) \?\? \[\];/);
-  assert.match(run, /athletes: \[\{ athleteId, runs: plain\.map\(toApplyRun\) \}\]/);
+  assert.match(run, /athletes: \[\{ athleteId, runs: plain\.map\(\(run\) => \(\{ \.\.\.toApplyRun\(run\), proposal: proposals\.get\(run\) \}\)\) \}\]/);
   assert.match(run, /await assignPicks\(runs\.filter\(isPick\)/);
   assert.match(run, /frozenQuality\(mine, result\.suggestions\)\.filter\(\(item\) => item\.date !== date\)/);
   assert.match(run, /return before \? \{ \.\.\.rest, \[athleteId\]: before \} : rest;/);

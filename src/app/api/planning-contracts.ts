@@ -592,6 +592,8 @@ export interface CreateWorkoutAssignmentRequest extends PlanningOwnershipInput {
   notes?: string;
   /** Assign flow: the coach's own workout description for this assign (omitted keeps the workout's own). */
   description?: string;
+  /** Week proposal pick (one athlete): the suggestion it came from, kept for the proposed-vs-approved comparison. */
+  proposal?: AssignmentProposalSnapshot;
 }
 
 export interface AssignmentAthleteAdjustment {
@@ -1501,6 +1503,26 @@ export interface WeekAutofillApplyRun {
   segments?: Array<{ distanceKm: number; paceSeconds: number }>;
   /** Warm-up only: 100 m Strides (with a 60 s jog) at its end. */
   stridesCount?: number;
+  /** The week proposal's own suggestion this run came from, before the coach's edits (kept for comparison). */
+  proposal?: AssignmentProposalSnapshot;
+}
+
+/**
+ * What the week proposal suggested for an approved run, stored next to it for the proposed-vs-approved
+ * comparison. `kind: 'none'`: the proposal had nothing the run came from (the coach added it). Never shown.
+ */
+export interface AssignmentProposalSnapshot {
+  date?: string;
+  kind: 'easy' | 'long' | 'quality' | 'race' | 'warmup' | 'none';
+  slot?: string;
+  distanceKm?: number;
+  name?: string;
+  code?: string;
+  /** The Library workout of a quality or long-run pick. */
+  templateId?: string;
+  target?: WeekAutofillRunTarget;
+  /** The proposal's mode for the athlete that week. */
+  mode?: string;
 }
 
 export interface WeekAutofillApplyRequest extends PlanningOwnershipInput {
