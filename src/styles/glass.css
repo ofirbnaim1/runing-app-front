@@ -4234,7 +4234,9 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
   .g-lshape-km { width: 4.5rem; text-align: center; }
   .g-lshape-preview { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--g-hair); border-radius: 14px; background: rgba(255, 255, 255, 0.05); }
   .g-lshape-preview-text { color: var(--g-text); font-size: 14px; font-variant-numeric: tabular-nums; line-height: 1.45; }
-  .g-lshape-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.8fr); gap: 16px; align-items: start; }
+  .g-lshape-split { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  .g-lshape-split > * { flex: 1 1 18rem; min-width: 0; }
+  .g-lshape-split > .g-lshape-side { flex: 0.8 1 15rem; }
   .g-lshape-side { display: flex; min-width: 0; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--g-hair); border-radius: 14px; background: rgba(255, 255, 255, 0.04); }
   .g-lshape-weeks { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
   .g-lshape-weeks li { display: flex; flex-direction: column; gap: 1px; padding: 7px 0; border-block-start: 1px solid var(--g-hair); font-size: 13px; }
