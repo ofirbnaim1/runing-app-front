@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { toApiError } from '../../api/client';
 import { getWeekAutofillContext, saveWeekAutofillSettings } from '../../api/coach';
@@ -11,7 +11,7 @@ import { BottomSheet } from '../ui/bottom-sheet';
 import { Checkbox } from '../ui/checkbox';
 import { weekDates } from './week-autofill.ts';
 import { parseKmInput } from './week-autofill-view.ts';
-import { adjustTarget, buildSettingsItems, draftFromContext, type TargetDraft } from './weekly-targets.ts';
+import { adjustTarget, buildSettingsItems, draftFromContext, returnsToSeason, typedOverSeasonKm, type TargetDraft } from './weekly-targets.ts';
 
 // "יעדים שבועיים": one table for the weekly target, rest days and the easy-run target of every athlete
 // on the board, for the board's week or a later one. Saves with one call (PUT week-autofill/settings).
@@ -47,7 +47,15 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
 
   useEffect(() => { if (open) setWeekStart(boardWeek); }, [boardWeek, open]);
 
+  // The board hands a new `rows` array on every render of its own. Reloading on that wiped what the coach had
+  // typed (and a click on "back to the season plan") whenever the board re-rendered under the open sheet, so the
+  // load follows the athletes themselves, not the array.
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  const rowsKey = rows.map((row) => row.athleteId).join(',');
+
   const load = useCallback(async () => {
+    const rows = rowsRef.current;
     setLoading(true);
     setError('');
     try {
@@ -61,7 +69,8 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
     } finally {
       setLoading(false);
     }
-  }, [clubId, coachEmail, rows, weekStart]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- rowsKey stands for the rows read through the ref
+  }, [clubId, coachEmail, rowsKey, weekStart]);
 
   useEffect(() => { if (open) void load(); }, [load, open]);
 
@@ -232,6 +241,23 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
                       />
                       {ctx?.targetFromSeason && draft.target === String(ctx.targetKm ?? '') ? (
                         <span className="mt-0.5 block t-caption text-g-muted" data-testid="target-from-season">{t('From the season plan. A change here is for this week only')}</span>
+                      ) : null}
+                      {typedOverSeasonKm(ctx) != null ? (
+                        returnsToSeason(draft, ctx) ? (
+                          <span className="mt-0.5 block t-caption text-g-muted" data-testid="target-returns-to-season">{t('Returns to the season plan on save')}</span>
+                        ) : (
+                          <span className="mt-0.5 block whitespace-nowrap t-caption text-g-muted">
+                            {t('In the season plan: {km} km', { km: typedOverSeasonKm(ctx) })}
+                            <button
+                              type="button"
+                              className="block font-semibold text-g-accent underline-offset-2 hover:underline"
+                              onClick={() => patch(row.athleteId, { target: String(typedOverSeasonKm(ctx)) })}
+                              data-testid="target-back-to-season"
+                            >
+                              {t('Back to the season plan')}
+                            </button>
+                          </span>
+                        )
                       ) : null}
                       {ctx?.targetIsCarried && draft.target === String(ctx.targetKm ?? '') ? (
                         <span className="mt-0.5 block t-caption text-g-muted">{t('Continues from the previous week')}</span>

@@ -1355,6 +1355,9 @@ export interface WeekAutofillAthleteContext {
   targetIsCarried: boolean;
   /** True when the goal is the week's volume in the approved season plan (the plan drives the weekly goal). */
   targetFromSeason?: boolean;
+  /** The week's volume in the season plan when the plan drives the goal; also set under a goal typed for this week
+   * (targetFromSeason false): clearing the typed goal returns the week to this number. */
+  seasonTargetKm?: number | null;
   /** What the week returns to without a one-week exception; also the season's peak volume. */
   standingTargetKm: number | null;
   previousWeekTargetKm: number | null;
@@ -1478,6 +1481,8 @@ export interface WeekAutofillSettingsItem {
   targetKm?: number;
   /** True: the target is an exception for this week alone. Absent: it stands from this week on. */
   targetThisWeekOnly?: boolean;
+  /** True (with no targetKm): drops the goal typed for this week alone; the week returns to the season plan. */
+  clearTargetThisWeek?: boolean;
   restDays?: number[];
   restDaysThisWeek?: number[];
   clearRestDaysThisWeek?: boolean;

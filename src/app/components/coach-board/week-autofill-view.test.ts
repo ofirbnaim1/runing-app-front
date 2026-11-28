@@ -67,6 +67,22 @@ test('input parsing', () => {
   assert.equal(parseHrInput('15'), null);
 });
 
+// 2026-11-28: the coach typed a goal on a season week, regretted it, and had no way back to the plan's number.
+test('weekly targets: a goal typed over the season plan goes back to the plan', () => {
+  const typed = ctx({ targetKm: 60, targetIsCarried: false, targetFromSeason: false, seasonTargetKm: 66 });
+  const draft = draftFromContext(typed);
+  assert.equal(buildSettingsItems('a1', draft, typed), null);
+  // "Back to the season plan" writes the plan's number; an emptied field means the same.
+  assert.deepEqual(buildSettingsItems('a1', { ...draft, target: '66' }, typed, true), { athleteId: 'a1', clearTargetThisWeek: true });
+  assert.deepEqual(buildSettingsItems('a1', { ...draft, target: ' ' }, typed), { athleteId: 'a1', clearTargetThisWeek: true });
+  // Another number is still a typed goal.
+  assert.deepEqual(buildSettingsItems('a1', { ...draft, target: '55' }, typed), { athleteId: 'a1', targetKm: 55 });
+  // A week the plan already drives, or with no plan, clears nothing.
+  const driven = ctx({ targetKm: 66, targetIsCarried: false, targetFromSeason: true, seasonTargetKm: 66 });
+  assert.equal(buildSettingsItems('a1', draftFromContext(driven), driven), null);
+  assert.equal(buildSettingsItems('a1', { ...draftFromContext(ctx()), target: '' }, ctx()), null);
+});
+
 test('weekly targets: only changed fields are sent', () => {
   const context = ctx();
   const draft = draftFromContext(context);
