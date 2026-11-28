@@ -255,6 +255,16 @@ export function mainSets(steps: ReadonlyArray<WorkoutStep>): MainSet[] {
   return setsOf(assignParts(steps).main);
 }
 
+/**
+ * How many main sets are run before the Strides: 0 for Strides after the warm-up, 1 for an easy run that
+ * ends with Strides. The paces table shows the Strides row at that place, in the workout's own order.
+ */
+export function setsBeforeStrides(steps: ReadonlyArray<WorkoutStep>): number {
+  const main = splitWorkoutParts(steps).main;
+  const at = main.findIndex(isStridesRepeat);
+  return at <= 0 ? 0 : setsOf(main.slice(0, at).filter((step) => !isStridesRepeat(step))).length;
+}
+
 /** A fixed colour per pace letter so I, T, M and R read at a glance; a typed pace (3:50) is neutral. */
 export function paceTone(anchor: string): 'e' | 'm' | 't' | 'k' | 'i' | 'r' | 'x' {
   const letter = anchor.replace(/[⁦-⁩]/g, '').trim().split(/\s/)[0].toUpperCase();
