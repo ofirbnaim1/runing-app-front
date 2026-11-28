@@ -1999,6 +1999,9 @@ input[type='date'] {
     flex: 1 1 auto;
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* The computer's default scrollbar (grey track, arrows) broke the dark sheet: a thin quiet thumb instead. */
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
   }
 
   /* The sheet's tray: a keypad docked under the scrolling body (DurationField on the phone). Empty = no height. */

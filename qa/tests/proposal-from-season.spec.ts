@@ -105,4 +105,6 @@ test('the proposal of a season week is the plan\'s week, and says so', async ({ 
   const step = (await lastStep.boundingBox())!;
   expect(paces.y + paces.height, 'the tall paces scrolled away instead of staying over the ladder').toBeLessThanOrEqual(step.y + 1);
   await page.screenshot({ path: test.info().outputPath('proposal-day-sheet-short-window.png') });
+  // 2026-11-28: on the computer the sheet showed the browser's grey scrollbar with arrows; a thin quiet thumb now.
+  expect(await page.locator('.g-sheet-body:visible').last().evaluate((node) => getComputedStyle(node).scrollbarWidth)).toBe('thin');
 });
