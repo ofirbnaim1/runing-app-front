@@ -6,6 +6,8 @@ export const dayHe: Dictionary = {
   'Training day': 'יום האימונים',
   // A workout planned for another day and run on this one (25.11).
   'Planned for {date}': 'תוכנן ל־{date}',
+  // A done workout shown on the day it was run leaves this trace on its planned day (coach + athlete screens).
+  'Moved to {date}': 'הוזז ל־{date}',
   'Day summary': 'סיכום היום',
   'Training day: who did what': 'יום האימונים: מי ביצע מה',
   'Previous day': 'היום הקודם',

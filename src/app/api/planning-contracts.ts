@@ -730,6 +730,8 @@ export interface WeeklySummaryPlannedItem {
   scheduledDate: string;
   executionStatus?: ExecutionStatus | null;
   activityId?: string | null;
+  /** The athlete-local day of the linked run (yyyy-MM-dd); null while nothing is linked or on an older backend. */
+  completedOnDate?: string | null;
   plannedDistanceKm?: number | null;
   plannedDurationSeconds?: number | null;
   compliance?: WorkoutComplianceSummaryDto | null;
