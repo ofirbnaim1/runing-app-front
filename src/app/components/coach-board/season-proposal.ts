@@ -2,6 +2,7 @@ import type { SeasonPlan, SeasonWeek, WeekProposalSeason } from '../../api/plann
 import { t } from '../../i18n/i18n.ts';
 import { sessionLabel } from '../../utils/seasonPlan.ts';
 import { normalizeWorkoutType } from '../planning/workout-code.ts';
+import { codeTypeOf } from '../planning/workout-code-reading.ts';
 import { fallbackFastKm, hasFastPart, longRunText, readShape, shapePace } from '../../utils/longRunShapes.ts';
 import type { ProposalTemplate } from './week-proposal.ts';
 import { LONG_SHAPE_PICK_PREFIX, longSegmentsCandidate, longShapeCell } from './season-long-shapes.ts';
@@ -109,6 +110,24 @@ export function seasonSessions(season: WeekProposalSeason): SeasonSession[] {
   if (!raceReplacesKey) add('key', season.keySession, season.keySessionOther, season.keySessionKm, season.keySessionDay, season.keySessionCode);
   add('second', season.secondSession, season.secondSessionOther, season.secondSessionKm, season.secondSessionDay);
   return sessions;
+}
+
+/**
+ * The plan's sessions the coach has not already covered: each quality session he scheduled himself this week takes
+ * out the plan's session of its type (at its pace when two share the type), else the plan's last session. Without
+ * it a tempo he put on Tuesday left the plan's tempo in place and the week got two (Aviv, 2026-11-28).
+ */
+export function unmatchedSessions(sessions: readonly SeasonSession[], coach: ReadonlyArray<{ workoutType?: string | null; code?: string | null }>): SeasonSession[] {
+  const left = [...sessions];
+  for (const item of coach) {
+    if (left.length === 0) break;
+    const type = normalizeWorkoutType(item.workoutType) || codeTypeOf(item.code);
+    const anchor = codeAnchor(item.code ?? '');
+    const sameType = left.filter((session) => session.library?.type === type);
+    const match = sameType.find((session) => anchor != null && session.library?.pace === anchor) ?? sameType[0] ?? left[left.length - 1];
+    left.splice(left.indexOf(match), 1);
+  }
+  return left;
 }
 
 /** The pace anchor a workout's code runs at ("TMPO · 8K@HM" → HM), else null. */

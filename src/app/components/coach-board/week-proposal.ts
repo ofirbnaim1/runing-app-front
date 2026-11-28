@@ -6,7 +6,7 @@ import { regionLabel } from '../../utils/bodyMap.ts';
 import { goalKindLabel, minutesText, phaseLabel as seasonPlanPhaseLabel } from '../../utils/seasonPlan.ts';
 import { estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate.ts';
 import { ladderDates, ladderTemplateId, ladderWeekSessions, ladderWhyLines } from './ladder-proposal.ts';
-import { seasonLongChoice, seasonPhase, seasonPick, seasonSessions, seasonWhyLines, type SeasonSession } from './season-proposal.ts';
+import { seasonLongChoice, seasonPhase, seasonPick, seasonSessions, seasonWhyLines, unmatchedSessions, type SeasonSession } from './season-proposal.ts';
 import {
   addDays,
   computeWeekAutofill,
@@ -1104,7 +1104,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
       ...(athlete.blockedDates ?? []).filter((item) => item.reason === 'race' && ['B', 'C'].includes((item.racePriority ?? '').trim().toUpperCase())).map((item) => sameDate(item.date)),
       ...(season.races ?? []).filter((race) => ['B', 'C'].includes(race.priority.trim().toUpperCase())).map((race) => sameDate(race.date)),
     ]);
-    for (const session of sessions.slice(0, wanted)) {
+    for (const session of unmatchedSessions(sessions, coachQuality).slice(0, wanted)) {
       const date = seasonSessionDate({
         wanted: addDays(weekStart, session.day), free: free.filter((date) => date !== longDate), longDate, hardDates, raceDates, picked: placed,
         clearDays: (race) => (smallRaces.has(race) ? SMALL_RACE_CLEAR_DAYS : RACE_CLEAR_DAYS),
