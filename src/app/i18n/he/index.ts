@@ -49,6 +49,7 @@ import { raceForecastHe } from './raceForecast.ts';
 import { weekProposalHe } from './week-proposal.ts';
 import { seasonHe } from './season.ts';
 import { birthdayHe } from './birthday.ts';
+import { proposalReviewHe } from './proposalReview.ts';
 
 // One file per area so parallel work never collides. A key may appear in several files
 // only with the identical translation (dictionary-coverage.test.ts enforces that).
@@ -100,6 +101,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   weekProposal: weekProposalHe,
   season: seasonHe,
   birthday: birthdayHe,
+  proposalReview: proposalReviewHe,
   compare: compareHe,
   athleteTrends: athleteTrendsHe,
   dynamicWarmup: dynamicWarmupHe,

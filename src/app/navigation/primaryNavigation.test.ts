@@ -97,7 +97,7 @@ test('coach sections each own their planning pages', () => {
 test('the desktop sidebar gives the coach conversations and tools a place of their own', () => {
   const coach = buildSideNav({ isAthlete: false, showCoach: true, showOwner: false });
   assert.deepEqual(coach.main.map((item) => item.key), ['today', 'athletes', 'schedule', 'library', 'conversations']);
-  assert.deepEqual(coach.tools.map((item) => item.path), ['/planning/race-calculator', '/planning/race-forecasts']);
+  assert.deepEqual(coach.tools.map((item) => item.path), ['/planning/race-calculator', '/planning/race-forecasts', '/planning/proposal-review']);
   assert.equal(coach.you.path, '/me');
   // The phone dock keeps its five items.
   assert.equal(buildPrimaryNavItems({ isAthlete: false, showCoach: true, showOwner: false }).length, 5);
@@ -106,6 +106,7 @@ test('the desktop sidebar gives the coach conversations and tools a place of the
   assert.equal(activeSideNavPath(coach, '/planning/race-calculator', false), '/planning/race-calculator');
   assert.equal(activeSideNavPath(coach, '/planning/race-forecasts', false), '/planning/race-forecasts');
   assert.equal(activeSideNavPath(coach, '/planning/proposal', false), '/planning');
+  assert.equal(activeSideNavPath(coach, '/planning/proposal-review', false), '/planning/proposal-review');
   assert.equal(activeSideNavPath(coach, '/planning/athlete-view', false), '/planning/athletes');
   assert.equal(activeSideNavPath(coach, '/me', false), '/me');
 

@@ -1,4 +1,4 @@
-import { Calculator, MessagesSquare, Target, type LucideIcon } from 'lucide-react';
+import { Calculator, ClipboardCheck, MessagesSquare, Target, type LucideIcon } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import { PRIMARY_NAV_ICONS } from './usePrimaryNav';
 import { NavItemIcon } from './NavItemIcon';
@@ -23,6 +23,7 @@ const EXTRA_ICONS: Readonly<Record<SideNavExtraKey, LucideIcon>> = {
   conversations: MessagesSquare,
   raceCalculator: Calculator,
   raceForecasts: Target,
+  proposalReview: ClipboardCheck,
 };
 
 const iconFor = (key: SideNavItem['key']): LucideIcon =>

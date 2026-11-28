@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { PROPOSAL_REVIEW_PATH } from '../components/coach/proposal-review/proposal-review.ts';
 import { Check, Eye, Minus, Plus, Undo2, X } from 'lucide-react';
 import { t, tn } from '../i18n/i18n.ts';
 import { BottomSheet, CardChevron, GlassCard, GlassEmptyState, GlassErrorState, GlassLoadingState, PageHeader, ToneBadge } from '../components/glass';
@@ -698,6 +699,7 @@ export function WeekProposal() {
   return (
     <div className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-10 pt-safe lg:px-0 lg:pb-0 lg:pt-0" data-testid="week-proposal">
       <PageHeader leading={back} title={title} subtitle={subtitle} />
+      <Link to={PROPOSAL_REVIEW_PATH} className="g-link g-small self-start" data-testid="proposal-review-link">{t('Proposal review ›')}</Link>
       {api.load.status === 'ready' ? <DraftsLine api={api} /> : null}
       {body}
       <EditSheet api={api} target={editing} onTarget={setEditing} onClose={() => setEditing(null)} />

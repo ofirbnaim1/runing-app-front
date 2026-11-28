@@ -110,7 +110,7 @@ export function isPrimaryNavItemActive(path: string, pathname: string, showWorko
       }
       return pathname === path || pathname === '/' || pathname === '/dashboard' || pathname === '/coach' || pathname === '/planning/day'
         // The inbox and next week's proposal are reached from Today.
-        || pathname === '/planning/conversations' || pathname === '/planning/proposal';
+        || pathname === '/planning/conversations' || pathname === '/planning/proposal' || pathname === '/planning/proposal-review';
     case '/planning/athletes':
       return pathname === path
         || pathname === '/planning/athlete-view'
@@ -152,7 +152,7 @@ export function navBadge(key: PrimaryNavKey | SideNavExtraKey, badges: NavBadges
 // same name it has on its screen. "You" is not a list item on desktop: it is the account row at the bottom.
 // ---------------------------------------------------------------------------------------------------------
 
-export type SideNavExtraKey = 'conversations' | 'raceCalculator' | 'raceForecasts';
+export type SideNavExtraKey = 'conversations' | 'raceCalculator' | 'raceForecasts' | 'proposalReview';
 
 export type SideNavItem = Omit<PrimaryNavItem, 'key'> & { key: PrimaryNavKey | SideNavExtraKey };
 
@@ -175,6 +175,7 @@ export function buildSideNav(access: PrimaryNavAccess): SideNav {
     tools: [
       { key: 'raceCalculator', label: t('Race calculator'), title: t('Race calculator'), path: '/planning/race-calculator' },
       { key: 'raceForecasts', label: t('Forecast accuracy'), title: t('Forecast accuracy'), path: '/planning/race-forecasts' },
+      { key: 'proposalReview', label: t('Proposal review'), title: t('Proposal review'), path: '/planning/proposal-review' },
     ],
     you,
   };
@@ -189,5 +190,5 @@ export function activeSideNavPath(nav: SideNav, pathname: string, isAthlete: boo
 }
 
 function isPrimaryKey(key: SideNavItem['key']): key is PrimaryNavKey {
-  return key !== 'conversations' && key !== 'raceCalculator' && key !== 'raceForecasts';
+  return key !== 'conversations' && key !== 'raceCalculator' && key !== 'raceForecasts' && key !== 'proposalReview';
 }
