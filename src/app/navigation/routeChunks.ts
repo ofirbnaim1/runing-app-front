@@ -32,6 +32,7 @@ export const screenChunks = {
   planningRaceCalculator: () => import('../screens/PlanningRaceCalculator'),
   raceForecastAccuracy: () => import('../screens/RaceForecastAccuracy'),
   weekProposal: () => import('../screens/WeekProposal'),
+  proposalReview: () => import('../screens/ProposalReview'),
   planningHealthDeclarations: () => import('../screens/PlanningHealthDeclarations'),
   // Owner
   ownerDashboard: () => import('../screens/OwnerDashboard'),

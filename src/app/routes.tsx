@@ -50,6 +50,7 @@ const PlanningAthleteView = lazyScreen(screenChunks.planningAthleteView, "Planni
 const PlanningRaceCalculator = lazyScreen(screenChunks.planningRaceCalculator, "PlanningRaceCalculator");
 const RaceForecastAccuracy = lazyScreen(screenChunks.raceForecastAccuracy, "RaceForecastAccuracy");
 const WeekProposal = lazyScreen(screenChunks.weekProposal, "WeekProposal");
+const ProposalReview = lazyScreen(screenChunks.proposalReview, "ProposalReview");
 const PlanningHealthDeclarations = lazyScreen(screenChunks.planningHealthDeclarations, "PlanningHealthDeclarations");
 const OwnerDashboard = lazyScreen(screenChunks.ownerDashboard, "OwnerDashboard");
 const Welcome = lazyScreen(screenChunks.welcome, "Welcome");
@@ -435,6 +436,10 @@ export const router = createBrowserRouter([
       {
         path: "/planning/proposal",
         element: <CoachRoute><WeekProposal /></CoachRoute>,
+      },
+      {
+        path: "/planning/proposal-review",
+        element: <CoachRoute><ProposalReview /></CoachRoute>,
       },
       {
         path: COACH_HEALTH_DECLARATIONS_PATH,
