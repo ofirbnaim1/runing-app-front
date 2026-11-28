@@ -4,7 +4,7 @@ import type { AssignedWorkout, WorkoutStep, WorkoutTemplateFolder } from '../../
 import {
   adjustedName, applyAdjustment, assignParts, baseFields, chipTag, dayCheck, describeAdjustment, editableShape, explorerFolderOf, explorerFolders,
   fieldErrors, folderPath, formatPaceField, isFixedFolder, isStageSequence, lastUseByTemplate, mainSets, mergeLastUse, paceTone, parsePaceInput, recipeCard,
-  sortTemplates, thresholdOverLimit, weekQuality, withSets,
+  setsBeforeStrides, sortTemplates, thresholdOverLimit, weekQuality, withSets,
 } from './assign-flow.ts';
 
 let counter = 0;
@@ -107,6 +107,24 @@ test('strides are never the main part: own recipe row, ✎ edits the 11 × 200 m
   const adjusted = applyAdjustment(steps, { ...base, sets: [{ ...base.sets[0], repeats: 10 }] });
   assert.equal(adjusted[1].repeatCount, 4);
   assert.equal(adjusted[2].repeatCount, 10);
+});
+
+// Reported 2026-11-28: "EASY·5K+4 strides" showed the Strides row above the 5 km it is run after.
+test('the Strides keep their place in the workout: after the warm-up, or after the run they close', () => {
+  assert.equal(setsBeforeStrides(withStrides()), 0);
+  assert.equal(setsBeforeStrides(intervals()), 0);
+  const easyThenStrides = [
+    step({ stepType: 'run', durationValue: 5, durationUnit: 'km', plannedNotes: 'vdot_easy' }),
+    step({
+      stepType: 'repeat', repeatCount: 4, durationValue: null as never, durationUnit: null as never,
+      children: [
+        step({ stepType: 'run', durationValue: 100, durationUnit: 'meters', plannedNotes: 'vdot_repetition' }),
+        step({ stepType: 'recover', durationKind: 'time', durationValue: 60, durationUnit: 'seconds' }),
+      ],
+    }),
+  ];
+  assert.equal(mainSets(easyThenStrides).length, 1);
+  assert.equal(setsBeforeStrides(easyThenStrides), 1);
 });
 
 test('main part with several sets: one set each, a rest between sets is not a set', () => {

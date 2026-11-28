@@ -21,6 +21,7 @@ import {
 import {
   assignParts,
   mainSets,
+  setsBeforeStrides,
   isEasyRun,
   isStageSequence,
   QUALITY_WARN_COUNT,
@@ -157,6 +158,8 @@ function columnHeads(steps: ReadonlyArray<WorkoutStep>) {
         return ltr(`${Math.max(1, Math.round(Number(set.repeatCount) || 1))}×${run ? compactExtent(run as never) : ''}`);
       }).join(' + ')
       : null,
+    // The Strides sit where the workout has them: after the warm-up (0) or after the run they close.
+    stridesAt: setsBeforeStrides(steps),
     stages: isStageSequence(mainSets(steps)),
     sets: mainSets(steps).map((set) => {
       const extent = set.work ? compactExtent(set.work as never) : '';
@@ -241,12 +244,13 @@ export function AssignPartsTable({
             </div>
           </td>
           {heads.warmup ? cell(row.warmup) : null}
-          {heads.strides ? cell(row.strides) : null}
+          {heads.strides && heads.stridesAt === 0 ? cell(row.strides) : null}
           {heads.sets.length ? heads.sets.map((set, index) => (
             <Fragment key={index}>
               {cell(row.sets[index]?.work ?? null, true)}
               {set.rest ? cell(row.sets[index]?.rest ?? null) : null}
               {set.after ? cell(row.sets[index]?.after ?? null) : null}
+              {heads.strides && heads.stridesAt === index + 1 ? cell(row.strides) : null}
             </Fragment>
           )) : heads.strides ? null : cell(null, true)}
           {heads.cooldown ? cell(row.cooldown) : null}
@@ -280,7 +284,7 @@ export function AssignPartsTable({
         <thead><tr><th aria-label={t('Workout parts')} /><th>{t('Pace')}</th><th>{t('Time')}</th></tr></thead>
         <tbody>
           {line('w', t('Warm-up'), row.warmup)}
-          {line('s', t('Strides'), row.strides)}
+          {heads.stridesAt === 0 ? line('s', t('Strides'), row.strides) : null}
           {heads.sets.map((set, index) => (
             <Fragment key={index}>
               {line(`m${index}`, (
@@ -303,6 +307,7 @@ export function AssignPartsTable({
                   <td>{row.sets[index]?.after?.time}</td>
                 </tr>
               ) : null}
+              {heads.stridesAt === index + 1 ? line('s', t('Strides'), row.strides) : null}
             </Fragment>
           ))}
           {line('c', t('Cool-down'), row.cooldown)}
@@ -401,7 +406,7 @@ export function AssignPartsTable({
             ) : null}
             <th>{t('Athlete')}</th>
             {heads.warmup ? <th>{t('Warm-up')}<small>{heads.warmup}</small></th> : null}
-            {heads.strides ? <th>{t('Strides')}<small>{heads.strides}</small></th> : null}
+            {heads.strides && heads.stridesAt === 0 ? <th>{t('Strides')}<small>{heads.strides}</small></th> : null}
             {heads.sets.length ? heads.sets.map((set, index) => (
               <Fragment key={index}>
                 <th className="is-main">
@@ -410,6 +415,7 @@ export function AssignPartsTable({
                 </th>
                 {set.rest ? <th>{t('Rest')}<small>{set.rest}</small></th> : null}
                 {set.after ? <th>{t('Rest between sets')}<small>{set.after}</small></th> : null}
+                {heads.strides && heads.stridesAt === index + 1 ? <th>{t('Strides')}<small>{heads.strides}</small></th> : null}
               </Fragment>
             )) : heads.strides ? null : <th className="is-main">{t('Main part')}</th>}
             {heads.cooldown ? <th>{t('Cool-down')}<small>{heads.cooldown}</small></th> : null}
