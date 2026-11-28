@@ -4804,6 +4804,15 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
       box-shadow: none;
     }
 
+    /* The flat .g-btn fill above must not wipe the green buttons: dark text on a clear fill was unreadable. */
+    .g-btn-good,
+    .g-btn-good:hover {
+      background: var(--g-good);
+      border-color: transparent;
+    }
+    .g-btn-good-outline { background: rgba(95, 212, 154, 0.07); }
+    .g-btn-good-outline:hover { background: rgba(95, 212, 154, 0.14); }
+
     .g-btn-danger { background: rgba(255, 122, 92, 0.08); }
 
     .g-icon-btn { border-radius: 8px; box-shadow: none; }
