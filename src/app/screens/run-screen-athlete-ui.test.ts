@@ -6,6 +6,13 @@ import { anchorLandingOffset, ANCHOR_LANDING_GAP, ANCHOR_SPY_TOLERANCE, pickCurr
 // The athlete's completed-run screen, approved sketch 3 (2026-10-19).
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
+test('the coach can mark any run linked to a plan as reviewed, also one without step groups (Chen, 2026-11-28)', () => {
+  const details = read('./WorkoutDetails.tsx');
+  assert.match(details, /const linkedToPlan = \(Boolean\(workout\.assignedWorkoutId\) \|\| comparisonMode === 'planned_vs_actual' \|\| comparisonMode === 'legacy_fallback'\) && Boolean\(workout\.activityId\);/);
+  assert.match(details, /const canMarkReviewed = !isAthlete && linkedToPlan && Boolean\(athleteEmail\);/);
+  assert.doesNotMatch(details, /canMarkReviewed = !isAthlete && reviewMode/);
+});
+
 test('an anchor lands just under the stuck bar, safe-area inset included', () => {
   // 48px title bar + a 47px notch inset, a 56px bar: the section top sits 12px below the bar.
   assert.equal(anchorLandingOffset(95, 56), 95 + 56 + ANCHOR_LANDING_GAP);
