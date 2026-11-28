@@ -242,17 +242,17 @@ function WeeksTable({ plan, progress, onOpen }: { plan: SeasonPlan; progress: Ma
                     <bdi dir="ltr" className="g-num">{week.number}</bdi>
                     {tags.length ? <span className="g-small g-muted ms-2">{tags.join(' · ')}</span> : null}
                   </td>
-                  <td className="whitespace-nowrap">{weekDates(week.weekStart)}</td>
-                  <td><Km value={week.plannedKm} /></td>
+                  <td className="g-season-nowrap">{weekDates(week.weekStart)}</td>
+                  <td className="g-season-nowrap"><Km value={week.plannedKm} /></td>
                   <td>
                     <Km value={week.longKm} />
                     {ownLong ? <span className="g-small g-muted ms-2">{ownLong}</span> : null}
                   </td>
                   {hasProgress ? (
                     <>
-                      <td><Km value={shownKm(shown?.assignedKm)} /></td>
-                      <td><Km value={shownKm(shown?.doneKm)} /></td>
-                      <td className="whitespace-nowrap">
+                      <td className="g-season-nowrap"><Km value={shownKm(shown?.assignedKm)} /></td>
+                      <td className="g-season-nowrap"><Km value={shownKm(shown?.doneKm)} /></td>
+                      <td className="g-season-nowrap">
                         {shown?.status ? <span className="g-season-dot me-1.5" data-status={shown.status} /> : null}
                         {shown?.donePercent != null ? <bdi dir="ltr" className="g-num">{shown.donePercent}%</bdi> : <span className="g-muted">—</span>}
                       </td>

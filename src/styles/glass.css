@@ -4375,6 +4375,9 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
     padding-block: 6px;
     white-space: nowrap;
   }
+  /* The season table always fits its sheet, with no sideways scroll: text cells wrap, numbers and dates stay on one line. */
+  .g-roster-table.g-season-table td, .g-season-table th { white-space: normal; overflow-wrap: break-word; }
+  .g-roster-table.g-season-table .g-season-nowrap { white-space: nowrap; }
 
   /* One page title size for both roles: the coach's title row and the athlete's in-page title. */
   .g-page-title { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }

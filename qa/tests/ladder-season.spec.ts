@@ -84,6 +84,16 @@ test('a goal with no race is built in minutes, a week repeated, approved and del
     expect(weeks.some((week) => week.phase !== 'ladder')).toBe(true);
     await expect(page.getByTestId('season-nonstop-mark')).toBeVisible();
     await page.screenshot({ path: `test-results/ladder-season-review-${project}.png` });
+    // 2026-11-28: on the computer the weeks table ran past the sheet and only scrolled sideways (no cell wrapped).
+    // The table and the sheet always fit, wide and at the smallest computer width.
+    const fits = () => page.getByTestId('season-plan-sheet').evaluate((root) =>
+      [root, ...root.querySelectorAll('.g-table-scroll, .g-season-table')].every((el) => el.scrollWidth <= el.clientWidth + 1));
+    expect(await fits()).toBe(true);
+    if (project !== 'phone') {
+      await page.setViewportSize({ width: 1024, height: 800 });
+      await expect.poll(fits).toBe(true);
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
 
     // Week 3 repeats week 2: the coach's choice is kept, and the step stays.
     await weekRow(page, 3).click();
