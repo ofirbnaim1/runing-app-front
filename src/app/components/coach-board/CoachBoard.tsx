@@ -1504,6 +1504,8 @@ export function CoachBoard({
           )}
         </div>
 
+        {/* One side panel at a time: the Library steps aside while a workout card is docked (glass.css). */}
+        <div className="contents" data-board-library="">
         <BoardLibraryPanel
           layout={libraryLayout}
           onLayoutChange={setLibraryLayout}
@@ -1572,6 +1574,7 @@ export function CoachBoard({
           tab={sideTab}
           onTabChange={setSideTab}
         />
+        </div>
       </div>
       ) : null}
 

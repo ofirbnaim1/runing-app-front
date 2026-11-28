@@ -61,6 +61,28 @@ export function useIsDesktopDialog(): boolean {
   return React.useSyncExternalStore(subscribe, getSnapshot, () => false);
 }
 
+/**
+ * While a side drawer is open the page makes room for it: `data-side-sheet` on <html> narrows the shell (glass.css)
+ * so the drawer sits beside the content and never over it. On a window too narrow for both, the same CSS shows a
+ * scrim instead. Counted, so two drawers swapping in one render never drop the room in between.
+ */
+const SIDE_SHEET_ATTR = "data-side-sheet";
+let openSideSheets = 0;
+function useSideSheetRoom(active: boolean) {
+  React.useLayoutEffect(() => {
+    if (!active || typeof document === "undefined") return undefined;
+    openSideSheets += 1;
+    document.documentElement.setAttribute(SIDE_SHEET_ATTR, "");
+    return () => {
+      openSideSheets -= 1;
+      if (openSideSheets <= 0) {
+        openSideSheets = 0;
+        document.documentElement.removeAttribute(SIDE_SHEET_ATTR);
+      }
+    };
+  }, [active]);
+}
+
 export type BottomSheetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -77,8 +99,9 @@ export type BottomSheetProps = {
   /** Phone: a ✕ in the header as well as the handle, for a sheet people open and leave often (the athlete peek). */
   closeButton?: boolean;
   /**
-   * Computer only: a full-height side drawer (inline-end) instead of a centred dialog. The page behind stays
-   * live (no overlay, clicks pass through), so the list can swap the drawer's content; it closes with its ✕ / Esc.
+   * Computer only: a full-height side drawer (inline-end) instead of a centred dialog. The page makes room for it
+   * and stays live beside it, so the list can swap the drawer's content; it closes with its ✕ / Esc. On a window
+   * too narrow for both (under 1200px) it opens over a scrim, and a click on the scrim closes it.
    */
   side?: boolean;
   className?: string;
@@ -102,6 +125,7 @@ export function BottomSheet({
 }: BottomSheetProps) {
   const isDesktop = useIsDesktopDialog();
   const [tray, setTray] = React.useState<HTMLDivElement | null>(null);
+  useSideSheetRoom(open && isDesktop && side);
 
   const header = (
     <div className={cn("flex min-w-0 flex-col gap-1 text-start", closeButton && !isDesktop ? "pe-11" : side ? "pe-14" : "pe-8")}>
@@ -136,6 +160,8 @@ export function BottomSheet({
     return (
       <DialogPrimitive.Root open={open} onOpenChange={onOpenChange} modal={false}>
         <DialogPrimitive.Portal>
+          {/* Shown by CSS only on a window too narrow for the page and the drawer side by side. */}
+          {open ? <div className="g-side-scrim" aria-hidden="true" onClick={() => { if (dismissible) onOpenChange(false); }} /> : null}
           <DialogPrimitive.Content
             dir="rtl"
             data-sheet="side"
@@ -144,7 +170,7 @@ export function BottomSheet({
             onFocusOutside={(event) => event.preventDefault()}
             onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}
             className={cn(
-              "g-sheet data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-y-2.5 end-2.5 z-[80] flex w-[480px] max-w-[calc(100%-1.25rem)] min-w-0 flex-col overflow-hidden rounded-[18px] p-6 shadow-[0_30px_80px_-10px_rgba(0,0,0,0.8)] outline-none",
+              "g-sheet data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 g-side-sheet fixed z-[80] flex min-w-0 flex-col overflow-hidden p-6 outline-none",
               className,
             )}
           >
