@@ -542,6 +542,12 @@ test.describe('plan is ready', () => {
     const everyone = `האימונים כבר בשעון ${Date.now()}. שבוע מוצלח! 💪`;
     await composer.getByTestId('plan-ready-note').fill(everyone);
     await expect(text).toHaveValue('');
+    // 2026-11-28 owner: on the computer the send button was dark text on a clear fill, unreadable. It is filled green.
+    const sendFill = await composer.getByTestId('plan-ready-send').evaluate((el) => {
+      const style = getComputedStyle(el);
+      return style.backgroundImage !== 'none' ? 'filled' : style.backgroundColor;
+    });
+    expect(sendFill === 'filled' || sendFill === 'rgb(95, 212, 154)', `send button fill: ${sendFill}`).toBe(true);
     const preview = composer.getByTestId('plan-ready-home-preview');
     await expect(preview).toContainText(everyone);
 
