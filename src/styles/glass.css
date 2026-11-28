@@ -3202,6 +3202,11 @@ input[type='date'] {
     overflow: hidden;
     background: transparent;
   }
+  /* No title row above the flow (untitled, no actions): its height goes to the flow, not to an empty band under the footer. */
+  .g-shell:has(.g-topbar[data-untitled='true'] .g-topbar-actions:empty) .g-af-shell.is-page.is-desk,
+  .g-shell-no-topbar .g-af-shell.is-page.is-desk {
+    height: calc(100dvh - var(--g-shell-top) - var(--g-shell-bottom));
+  }
   .g-af-shell.is-page .g-af-header { background: rgba(20, 18, 26, 0.55); }
   .g-af-shell.is-page .g-af-footer { background: rgba(20, 18, 26, 0.7); }
   .g-af-header {
@@ -3229,7 +3234,7 @@ input[type='date'] {
   .g-af-step.is-done button { color: var(--g-text-2); }
   .g-af-step.is-done .g-af-step-dot { background: rgba(95, 212, 154, 0.16); color: var(--g-good); border-color: rgba(95, 212, 154, 0.4); }
   /* Scrolls as a whole when the screen is short (a laptop at 100%), so nothing is ever cut off. */
-  .g-af-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 16px 28px 0; overflow-x: hidden; overflow-y: auto; }
+  .g-af-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 16px 28px 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent; }
 
   /* shared bits */
   .g-af-pills { display: inline-flex; gap: 4px; }
