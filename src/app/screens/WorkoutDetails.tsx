@@ -219,7 +219,10 @@ export function WorkoutDetails() {
 
   // The review page (approved 2026-10-19) replaces the planned-vs-actual layout for a planned run with steps.
   const reviewMode = comparisonMode === 'planned_vs_actual' && meaningfulStepGroups.length > 0 && Boolean(workout.activityId);
-  const canMarkReviewed = !isAthlete && reviewMode && Boolean(athleteEmail);
+  // Any run linked to a planned workout waits for review, also one whose plan has no step groups to compare
+  // (a watch file without steps): the coach marks it from here too (owner 2026-11-28, Chen's fartlek).
+  const linkedToPlan = (Boolean(workout.assignedWorkoutId) || comparisonMode === 'planned_vs_actual' || comparisonMode === 'legacy_fallback') && Boolean(workout.activityId);
+  const canMarkReviewed = !isAthlete && linkedToPlan && Boolean(athleteEmail);
   const toggleReviewed = async (reviewed: boolean) => {
     if (reviewSaving) return;
     setReviewSaving(true);
@@ -237,7 +240,7 @@ export function WorkoutDetails() {
   // The athlete sees the mark on any reviewed run; the coach's waiting/reviewed tag is for runs with a plan to review.
   const reviewChip = isAthlete
     ? (reviewedAt ? <ReviewedMark /> : null)
-    : !reviewMode ? null : <ToneBadge tone={reviewedAt ? 'good' : 'partial'} className="self-start">{reviewedAt ? t('Reviewed') : t('Waiting for review')}</ToneBadge>;
+    : !linkedToPlan ? null : <ToneBadge tone={reviewedAt ? 'good' : 'partial'} className="self-start">{reviewedAt ? t('Reviewed') : t('Waiting for review')}</ToneBadge>;
   // The feedback lives in the run's chat as a card (2026-11-03); the coach's header tag jumps to it.
   const coachFeedback = !canGiveFeedback && workout.athleteFeedback && isValidRpe(workout.athleteFeedback.rpe) ? workout.athleteFeedback : null;
   const feedbackTag = coachFeedback ? (
