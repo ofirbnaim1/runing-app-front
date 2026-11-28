@@ -3759,6 +3759,9 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-cm-actions .g-btn { flex: none; gap: 6px; }
 .g-cm-actions .g-btn svg { width: 16px; height: 16px; }
 .g-cm-badge { display: inline-grid; min-width: 18px; height: 18px; place-items: center; padding: 0 5px; border-radius: 999px; background: var(--g-accent); color: #17151d; font-size: 0.6875rem; font-weight: 700; }
+.g-cm-badge-warn { background: var(--g-partial); }
+/* "שבוע מוצע" + "תחקיר הצעות" at the top of "Needs you": the quick-action buttons, with room before the first row. */
+.g-cm-proposal-actions { padding-block: 2px 10px; }
 @media (prefers-reduced-motion: reduce) {
   .g-cm-att-ring { transition: none; }
 }

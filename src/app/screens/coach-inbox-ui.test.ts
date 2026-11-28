@@ -45,7 +45,14 @@ test('the hub is one page with three surfaces: today, what needs you, the week; 
   assert.match(hub, /<TeamWeekCard data=\{data\} back=\{hubBack\(\)\} \/>/);
   assert.doesNotMatch(hub, /<TodayAttendanceGrid [^>]*pulse=/);
   // The week proposal and race goals open the "needs you" list instead of stacking as their own cards.
-  assert.match(hub, /lead=\{<><WeekProposalCard \/><Link to=\{PROPOSAL_REVIEW_PATH\}[^>]*>[^<]*<\/Link><RaceGoalSuggestions embedded \/><\/>\}/);
+  assert.match(hub, /lead=\{<><WeekProposalCard \/><RaceGoalSuggestions embedded \/><\/>\}/);
+  // "שבוע מוצע" and "תחקיר הצעות" are real buttons, like the quick actions, not a row and a text link.
+  const card = readFileSync(new URL('../components/coach-board/WeekProposalCard.tsx', import.meta.url), 'utf8');
+  const home = card.slice(card.indexOf('export function WeekProposalCard'), card.indexOf('function NoProposalsLine'));
+  assert.match(home, /className="g-cm-actions g-cm-proposal-actions"/);
+  assert.equal((home.match(/className="g-btn g-btn-sm"/g) ?? []).length, 2);
+  assert.match(home, /to=\{PROPOSAL_REVIEW_PATH\}/);
+  assert.doesNotMatch(home, /g-link|g-cm-lead-row/);
   assert.match(hub, /if \(dayPage\) \{[\s\S]*?<DayReportPanel \/>/);
   assert.doesNotMatch(hub, /<PulseRow|<UpcomingStrip|eyebrow=|subtitle=/);
   assert.doesNotMatch(hub, /hub-tools|hub-actions|hub-devices|QUICK_ACTIONS|baseCards/);

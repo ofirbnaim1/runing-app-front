@@ -11,6 +11,9 @@ test('the weekly approval is reachable from Today on a Sunday, for next week', a
   await page.goto('/planning');
   const entry = page.locator('[data-section="week-proposal"], [data-section="week-proposal-empty"]').first();
   await expect(entry).toBeVisible({ timeout: 30_000 });
+  // 2026-11-28: both entries are real buttons, like "אימון חדש" / "שיבוץ" / "שיחות".
+  await expect(entry).toHaveClass(/g-btn/);
+  await expect(page.getByTestId('home-proposal-debrief-link')).toHaveClass(/g-btn/);
   await page.screenshot({ path: `test-results/proposal-every-day-${test.info().project.name}.png` });
   await entry.click();
   await expect(page).toHaveURL(/\/planning\/proposal/);
