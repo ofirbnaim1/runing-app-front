@@ -47,7 +47,16 @@ export type BlockRest =
   | { kind: 'pace'; length: BlockLength; target: BlockTarget }
   | { kind: 'none' };
 
-export type WarmupBlock = { kind: 'warmup'; length: BlockLength; target: BlockTarget; strides: boolean };
+/** `strideReps`: how many Strides end the warm-up when it is fewer than the usual four (absent = 4). */
+export type WarmupBlock = { kind: 'warmup'; length: BlockLength; target: BlockTarget; strides: boolean; strideReps?: 2 | 3 };
+export const STRIDE_REPS = [4, 3, 2] as const;
+/** The Strides that end a warm-up: 4, 3, 2, or 0 without them. */
+export const warmupStrideReps = (block: WarmupBlock): 0 | 2 | 3 | 4 => (block.strides ? block.strideReps ?? 4 : 0);
+/** The warm-up with `reps` Strides at its end (0 = without). */
+export function withStrideReps(block: WarmupBlock, reps: number): WarmupBlock {
+  const { strideReps: _dropped, ...rest } = block;
+  return reps === 2 || reps === 3 ? { ...rest, strides: true, strideReps: reps } : { ...rest, strides: reps > 0 };
+}
 export type CooldownBlock = { kind: 'cooldown'; length: BlockLength; target: BlockTarget };
 /** `reps` of one length at one target, in `sets` with `setRest` between them. */
 export type WorkBlock = { kind: 'work'; reps: number; length: BlockLength; target: BlockTarget; rest: BlockRest; sets: number; setRest: BlockRest; wrapped?: true };
@@ -124,13 +133,13 @@ function restStep(rest: BlockRest): WorkoutStep | null {
 const runStep = (length: BlockLength, target: BlockTarget) => leaf('run', length, targetNotes(target));
 const present = (steps: ReadonlyArray<WorkoutStep | null>): WorkoutStep[] => steps.filter((step): step is WorkoutStep => step !== null);
 
-/** 4 × (100 m Strides at R + 60″ jog), as the catalog writes them. */
-const stridesStep = () => repeat(4, [runStep(meters(100), anchorTarget('3K')), restStep({ kind: 'jog', length: { kind: 'time', seconds: 60 } })]);
+/** 4 × (100 m Strides at R + 60″ jog), as the catalog writes them; the coach may ask for 3 or 2. */
+const stridesStep = (reps = 4) => repeat(reps, [runStep(meters(100), anchorTarget('3K')), restStep({ kind: 'jog', length: { kind: 'time', seconds: 60 } })]);
 
 export function blockSteps(block: WorkoutBlock): WorkoutStep[] {
   switch (block.kind) {
     case 'warmup':
-      return [leaf('warmup', block.length, targetNotes(block.target)), ...(block.strides ? [stridesStep()] : [])];
+      return [leaf('warmup', block.length, targetNotes(block.target)), ...(block.strides ? [stridesStep(warmupStrideReps(block))] : [])];
     case 'cooldown':
       return [leaf('cooldown', block.length, targetNotes(block.target))];
     case 'work': {
@@ -259,7 +268,9 @@ function parseRepeat(step: WorkoutStep): WorkoutBlock | null {
   return { ...rungsBlock(rungs, count, setRest), ...wrapped };
 }
 
-const isStrides = (step: WorkoutStep | undefined) => Boolean(step) && sameJson(signatureOf([step as WorkoutStep]), signatureOf([stridesStep()]));
+/** How many Strides this step is (4, 3 or 2), or 0 when it is not the warm-up's Strides. */
+const stridesOf = (step: WorkoutStep | undefined): number =>
+  step ? STRIDE_REPS.find((reps) => sameJson(signatureOf([step]), signatureOf([stridesStep(reps)]))) ?? 0 : 0;
 
 function signatureOf(steps: ReadonlyArray<WorkoutStep>): unknown {
   return steps.map((step) => [step.stepType, step.durationValue, step.durationUnit, step.plannedNotes ?? '', step.repeatCount ?? null, step.advancementType, signatureOf(step.children ?? [])]);
@@ -286,8 +297,8 @@ export function stepsToBlocks(steps: ReadonlyArray<WorkoutStep> | null | undefin
         index += 1;
         continue;
       }
-      const strides = isStrides(list[index + 1]);
-      blocks.push({ kind: 'warmup', length, target, strides });
+      const strides = stridesOf(list[index + 1]);
+      blocks.push(withStrideReps({ kind: 'warmup', length, target, strides: false }, strides));
       index += strides ? 2 : 1;
       continue;
     }

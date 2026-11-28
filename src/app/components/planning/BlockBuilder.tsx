@@ -15,6 +15,9 @@ import {
   type BlockTarget,
   type LadderRung,
   type WorkoutBlock,
+  STRIDE_REPS,
+  warmupStrideReps,
+  withStrideReps,
 } from './workout-blocks.ts';
 import {
   BLOCK_LABELS,
@@ -119,7 +122,7 @@ function Stepper({ label, value, min, max, onChange, testId }: { label: string; 
   );
 }
 
-function LengthField({ kind, length, onChange, allowOpen }: { kind: BlockKind; length: BlockLength; onChange: (length: BlockLength) => void; allowOpen: boolean }) {
+function LengthField({ kind, length, onChange }: { kind: BlockKind; length: BlockLength; onChange: (length: BlockLength) => void }) {
   const unit = length.kind;
   const pickUnit = (next: BlockLength['kind']) => {
     if (next === unit) return;
@@ -129,7 +132,7 @@ function LengthField({ kind, length, onChange, allowOpen }: { kind: BlockKind; l
   const options = [
     { value: 'distance' as const, label: t('Distance') },
     { value: 'time' as const, label: t('Time') },
-    ...(allowOpen ? [{ value: 'open' as const, label: t('Open · lap') }] : []),
+    { value: 'open' as const, label: t('Open · lap') },
   ];
   return (
     <>
@@ -273,11 +276,16 @@ function RungFields({ index, count, rung, canRemove, onChange, onMove, onDuplica
           <button type="button" className="g-lf-icon-btn" aria-label={t('Remove rung')} title={t('Remove rung')} disabled={!canRemove} onClick={onRemove} data-testid="bb-remove-rung"><Trash2 size={14} /></button>
         </span>
       </div>
-      <LengthField kind="ladder" length={rung.length} allowOpen onChange={(length) => onChange({ ...rung, length })} />
+      <LengthField kind="ladder" length={rung.length} onChange={(length) => onChange({ ...rung, length })} />
       <TargetField target={rung.target} onChange={(target) => onChange({ ...rung, target })} />
       <RestField label={t('Recovery')} rest={rung.rest} onChange={(rest) => onChange({ ...rung, rest })} />
     </div>
   );
+}
+
+/** One tap picks the warm-up's Strides: 4, 3, 2 or none. */
+export function stridesOptions(): Array<{ value: string; label: string }> {
+  return [...STRIDE_REPS.map((reps) => ({ value: String(reps), label: t('{count}×100 m', { count: reps }) })), { value: '0', label: t('Without Strides') }];
 }
 
 /** The fields of one block. The phone builder keeps the warm-up's Strides on a row of their own (`stridesRow`). */
@@ -288,19 +296,22 @@ export function BlockFields({ block, onChange, stridesRow = false }: { block: Wo
     case 'warmup':
       return (
         <>
-          <LengthField kind="warmup" length={block.length} allowOpen={false} onChange={(length) => onChange({ ...block, length })} />
+          <LengthField kind="warmup" length={block.length} onChange={(length) => onChange({ ...block, length })} />
           <TargetField target={block.target} onChange={(target) => onChange({ ...block, target })} />
-          {stridesRow ? null : <label className="g-bb-toggle">
-            <input type="checkbox" checked={block.strides} onChange={(event) => onChange({ ...block, strides: event.target.checked })} />
-            <span>{t('Strides at the end')}</span>
-            <span className="g-muted g-num">{t('Strides 4×100 m')}</span>
-          </label>}
+          {stridesRow ? null : (
+            <Segments
+              label={t('Strides at the end')}
+              value={String(warmupStrideReps(block))}
+              options={stridesOptions()}
+              onPick={(reps) => onChange(withStrideReps(block, Number(reps)))}
+            />
+          )}
         </>
       );
     case 'cooldown':
       return (
         <>
-          <LengthField kind="cooldown" length={block.length} allowOpen={false} onChange={(length) => onChange({ ...block, length })} />
+          <LengthField kind="cooldown" length={block.length} onChange={(length) => onChange({ ...block, length })} />
           <TargetField target={block.target} onChange={(target) => onChange({ ...block, target })} />
         </>
       );
@@ -310,7 +321,7 @@ export function BlockFields({ block, onChange, stridesRow = false }: { block: Wo
       return (
         <>
           <Stepper label={t('Rep count')} value={block.reps} min={1} max={40} onChange={(reps) => onChange({ ...block, reps })} testId="bb-reps" />
-          <LengthField kind="work" length={block.length} allowOpen onChange={(length) => onChange({ ...block, length })} />
+          <LengthField kind="work" length={block.length} onChange={(length) => onChange({ ...block, length })} />
           <TargetField target={block.target} onChange={(target) => onChange({ ...block, target })} />
           <RestField label={t('Recovery')} rest={block.rest} onChange={(rest) => onChange({ ...block, rest })} />
           <SetsFields sets={block.sets} setRest={block.setRest} onChange={(sets, setRest) => onChange({ ...block, sets, setRest })} />

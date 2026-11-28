@@ -81,8 +81,12 @@ export const workoutDescriptionHe: Dictionary = {
   'The main part: {text}': 'בחלק המרכזי: {text}',
 
   // Warm-up and cool-down
-  'Start with {length} of easy warm-up that ends with Strides 4×100 m': "מתחילים עם {length} חימום קל שמסתיים ב-Strides 4×100 מ'",
+  'Start with {length} of easy warm-up that ends with Strides {count}×100 m': "מתחילים עם {length} חימום קל שמסתיים ב-Strides {count}×100 מ'",
   'Start with {length} of easy warm-up': 'מתחילים עם {length} חימום קל',
   'and finish with {length} of cool-down': 'ומסיימים עם {length} שחרור',
   'Finish with {length} of cool-down': 'מסיימים עם {length} שחרור',
+  'Start with an easy warm-up until the lap button is pressed, then Strides {count}×100 m': "מתחילים עם חימום קל עד לחיצה על כפתור ההקפה, ואחריו Strides {count}×100 מ'",
+  'Start with an easy warm-up until the lap button is pressed': 'מתחילים עם חימום קל עד לחיצה על כפתור ההקפה',
+  'and finish with a cool-down until the lap button is pressed': 'ומסיימים עם שחרור עד לחיצה על כפתור ההקפה',
+  'Finish with a cool-down until the lap button is pressed': 'מסיימים עם שחרור עד לחיצה על כפתור ההקפה',
 };

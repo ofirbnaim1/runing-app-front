@@ -17,7 +17,7 @@ import {
   withOffset,
   withRestKind,
 } from './block-builder-model.ts';
-import { anchorTarget, blockWarnings, blocksToSteps, defaultBlocks, EASY, garminStepCount, meters, minutes, parseTarget, stepsToBlocks, targetNotes } from './workout-blocks.ts';
+import { anchorTarget, blockWarnings, blocksToSteps, defaultBlocks, EASY, garminStepCount, meters, minutes, parseTarget, stepsToBlocks, targetNotes, warmupStrideReps, withStrideReps, type WarmupBlock } from './workout-blocks.ts';
 import { describeWorkout } from './workout-description.ts';
 
 test('targets: an anchor keeps its adjustment between anchors; heart rate and efforts round-trip through notes', () => {
@@ -155,6 +155,78 @@ test('the recovery editor offers an open length next to time and distance, and h
     const open = render({ kind: 'open' });
     assert.match(open, /aria-checked="true"[^>]*>פתוח · הקפה</);
     assert.doesNotMatch(open, />3′<|>180″</);
+  } finally {
+    await server.close();
+  }
+});
+
+test('every length of the builder can be open: warm-up and cool-down end with the lap button too', async () => {
+  setLang('he');
+  // Owner 2026-11-28: wherever time or distance can be chosen, the lap button is a choice as well.
+  const open = { kind: 'open' as const };
+  const warmup = { ...newBlock('warmup'), length: open };
+  const cooldown = { ...newBlock('cooldown'), length: open };
+  const blocks = [warmup, newBlock('work'), cooldown];
+  const steps = blocksToSteps(blocks);
+  for (const type of ['warmup', 'cooldown']) {
+    const step = steps.find((one) => one.stepType === type);
+    assert.equal(step?.advancementType, 'lap_button_press');
+    assert.equal(step?.durationValue, null);
+  }
+  assert.deepEqual(stepsToBlocks(steps), blocks);
+  assert.match(blockSummary(warmup), /פתוח · הקפה/);
+  const text = describeWorkout('intervals', blocks);
+  assert.match(text, /מתחילים עם חימום קל עד לחיצה על כפתור ההקפה, ואחריו Strides/);
+  assert.match(text, /ומסיימים עם שחרור עד לחיצה על כפתור ההקפה/);
+  assert.doesNotMatch(text, /קטע פתוח/);
+
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { BlockBuilder } = await server.ssrLoadModule('/src/app/components/planning/BlockBuilder.tsx');
+    const i18n = await server.ssrLoadModule('/src/app/i18n/i18n.ts');
+    i18n.setLang('he');
+    for (const kind of ['warmup', 'cooldown', 'work', 'ladder'] as const) {
+      const html = renderToStaticMarkup(createElement(BlockBuilder, { blocks: [newBlock(kind)], onChange: () => {}, code: 'X' }));
+      assert.match(html, /פתוח · הקפה/, kind);
+    }
+    const html = renderToStaticMarkup(createElement(BlockBuilder, { blocks: [warmup], onChange: () => {}, code: 'X' }));
+    assert.match(html, /aria-checked="true"[^>]*>פתוח · הקפה</);
+  } finally {
+    await server.close();
+  }
+});
+
+test('the warm-up ends with 4, 3 or 2 Strides, or none; each count saves, reads back and is named', async () => {
+  setLang('he');
+  // Owner 2026-11-28: choose 4, 3 or 2 Strides in the warm-up, with a comfortable pick.
+  const warmup = newBlock('warmup') as WarmupBlock;
+  assert.equal(warmupStrideReps(warmup), 4);
+  for (const reps of [4, 3, 2] as const) {
+    const block = withStrideReps(warmup, reps);
+    const blocks = [block, newBlock('work'), newBlock('cooldown')];
+    const steps = blocksToSteps(blocks);
+    assert.equal(steps[1]?.stepType, 'repeat');
+    assert.equal(steps[1]?.repeatCount, reps);
+    assert.deepEqual(stepsToBlocks(steps), blocks);
+    assert.match(blockSummary(block), new RegExp(`Strides ${reps}×100 מ'`));
+    assert.match(describeWorkout('intervals', blocks), new RegExp(`שמסתיים ב-Strides ${reps}×100 מ'`));
+  }
+  // Four is the plain warm-up of before: no extra field, so stored workouts and their codes stay as they were.
+  assert.deepEqual(withStrideReps(withStrideReps(warmup, 2), 4), warmup);
+  const none = withStrideReps(withStrideReps(warmup, 3), 0);
+  assert.deepEqual(none, { ...warmup, strides: false });
+  assert.equal(blocksToSteps([none]).length, 1);
+
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { BlockBuilder } = await server.ssrLoadModule('/src/app/components/planning/BlockBuilder.tsx');
+    const i18n = await server.ssrLoadModule('/src/app/i18n/i18n.ts');
+    i18n.setLang('he');
+    const html = renderToStaticMarkup(createElement(BlockBuilder, { blocks: [withStrideReps(warmup, 3)], onChange: () => {}, code: 'X' }));
+    assert.match(html, /aria-checked="true"[^>]*>3×100 מ&#x27;</);
+    assert.match(html, />4×100 מ&#x27;</);
+    assert.match(html, />2×100 מ&#x27;</);
+    assert.match(html, />ללא Strides</);
   } finally {
     await server.close();
   }

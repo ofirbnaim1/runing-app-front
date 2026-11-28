@@ -3,7 +3,7 @@ import { ArrowUp, Copy, Lock, Plus, Trash2 } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
 import { cn } from '../ui/utils';
 import { BottomSheet, ChoiceChips, GroupedInputRow, GroupedRow, GroupedSection } from '../glass';
-import { BlockFields, blockTone } from './BlockBuilder';
+import { BlockFields, blockTone, stridesOptions } from './BlockBuilder';
 import { PlanningNotice } from './WorkoutStructureBar';
 import { summarizeWorkoutStructure } from './builder-structure';
 import { formatDuration } from './workout-step-utils';
@@ -11,7 +11,7 @@ import { formatPlannedDistance } from '../../utils/formatters';
 import { BuilderPaceTools, folderSelectOptions } from './WorkoutBuilderDialog';
 import type { BuilderPaceAthlete } from './builder-pace-preview';
 import { BLOCK_LABELS, blockSummary, duplicateBlock, insertBlock, moveBlock, newBlock, type BlockKind } from './block-builder-model.ts';
-import { GARMIN_STEP_LIMIT, anchorTarget, blockWarnings, blocksToSteps, garminStepCount, meters, NO_REST, type WorkoutBlock } from './workout-blocks';
+import { GARMIN_STEP_LIMIT, anchorTarget, blockWarnings, blocksToSteps, garminStepCount, meters, NO_REST, warmupStrideReps, withStrideReps, type WorkoutBlock } from './workout-blocks';
 import { useBuilderSync } from './use-builder-sync';
 import { WORKOUT_TYPE_LABELS } from './library-folders';
 import { nominalWorkoutKm, nominalWorkoutSeconds, workoutTypePrefix, type WorkoutTypeValue } from './workout-code';
@@ -259,7 +259,7 @@ export function PhoneWorkoutBuilder({ title, value, onChange, folders, defaultFo
                 <GroupedRow
                   key="strides"
                   label="Strides"
-                  value={block.strides ? t('4×100 m · 60s') : ''}
+                  value={block.strides ? t('{count}×100 m · 60s', { count: warmupStrideReps(block) }) : ''}
                   placeholder={t('None')}
                   open={open === 'strides'}
                   onToggle={() => toggle('strides')}
@@ -267,9 +267,9 @@ export function PhoneWorkoutBuilder({ title, value, onChange, folders, defaultFo
                 >
                   <ChoiceChips
                     ariaLabel="Strides"
-                    value={block.strides ? 'yes' : 'no'}
-                    options={[{ value: 'yes', label: t('Strides 4×100 m') }, { value: 'no', label: t('Without Strides') }]}
-                    onChange={(next) => update(index, { ...block, strides: next === 'yes' })}
+                    value={String(warmupStrideReps(block))}
+                    options={stridesOptions()}
+                    onChange={(next) => update(index, withStrideReps(block, Number(next)))}
                   />
                 </GroupedRow>
               ) : null;
