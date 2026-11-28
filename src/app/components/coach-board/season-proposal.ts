@@ -112,6 +112,40 @@ export function seasonSessions(season: WeekProposalSeason): SeasonSession[] {
   return sessions;
 }
 
+/** The long-run day (Saturday) and the days next to it: a race there takes the long's place (server SeasonPlanShape.NearLongDay). */
+function nearLongDay(date: string): boolean {
+  const day = new Date(`${date.slice(0, 10)}T12:00:00Z`).getUTCDay();
+  return day === 5 || day === 6 || day === 0;
+}
+
+/**
+ * The coach, 2026-11-28: a race in the calendar must affect the season plan. A B or C race of this week that the
+ * stored plan does not hold yet (entered after the plan was built, or in a week already running) joins the plan's
+ * week exactly as the plan's own races do: next to the long-run day it takes the long's place, on any other day the
+ * key session's. An A race is the plan's goal and makes a race week on its own; a race with no priority counts as B.
+ */
+export function withCalendarRaces(season: WeekProposalSeason, blocked: ReadonlyArray<{ date: string; reason: string; title?: string | null; distanceKm?: number | null; racePriority?: string | null }> | null | undefined, weekStart: string): WeekProposalSeason {
+  const start = Date.parse(`${weekStart.slice(0, 10)}T12:00:00Z`);
+  const inWeek = (date: string) => {
+    const offset = Math.round((Date.parse(`${date.slice(0, 10)}T12:00:00Z`) - start) / 86_400_000);
+    return offset >= 0 && offset < 7;
+  };
+  const known = new Set((season.races ?? []).map((race) => race.date.slice(0, 10)));
+  const extra = (blocked ?? [])
+    .filter((item) => item.reason === 'race' && inWeek(item.date) && !known.has(item.date.slice(0, 10)))
+    .map((item) => ({ item, priority: (item.racePriority ?? '').trim().toUpperCase() || 'B' }))
+    .filter(({ priority }) => priority === 'B' || priority === 'C')
+    .map(({ item, priority }) => ({
+      name: item.title ?? '',
+      date: item.date.slice(0, 10),
+      distanceKm: item.distanceKm ?? null,
+      priority,
+      replacesKeySession: !nearLongDay(item.date),
+      replacesLong: nearLongDay(item.date),
+    }));
+  return extra.length ? { ...season, races: [...(season.races ?? []), ...extra] } : season;
+}
+
 /**
  * The plan's sessions the coach has not already covered: each quality session he scheduled himself this week takes
  * out the plan's session of its type (at its pace when two share the type), else the plan's last session. Without
