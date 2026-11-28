@@ -11,6 +11,7 @@ import { typeAccentVar, workoutTypeLabel, type WeekEntry } from '../../utils/ath
 import { getEntryStatus } from '../training-calendar/calendar-week-model.ts';
 import { getEntryTitle } from '../training-calendar/TrainingCalendarCell';
 import { t } from '../../i18n/i18n.ts';
+import { PlannedForLine } from './MovedWorkout';
 
 const SEGMENT_CLASS: Record<StructureSegmentKind, string> = {
   easy: 'bg-planned/45',
@@ -93,6 +94,7 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
             {keySession ? <KeySessionBadge /> : null}
             <WorkoutCodeChip code={detail?.code} />
           </div>
+          <PlannedForLine entry={entry} />
         </div>
         {showChip ? (
           <div className="-mt-2.5 -mb-2 flex shrink-0 items-center gap-2 self-start">

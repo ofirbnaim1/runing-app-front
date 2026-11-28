@@ -89,7 +89,7 @@ import { formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { cn } from '../ui/utils';
 import { BoardProposalCard, BoardWorkoutCard } from './BoardWorkoutCard';
 import { BoardChipPreview } from './BoardChipPreview';
-import { GarminChipMark, LastWeekShadows, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
+import { GarminChipMark, LastWeekShadows, MovedTraces, PlannedForLine, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
 import { MobileWeekBoard } from './MobileWeekBoard';
 import { useLibraryPrefs } from './useLibraryPrefs';
 import { ShellTopbarActions, useIsDesktopShell } from '../shell/ShellSlots';
@@ -120,6 +120,7 @@ import {
   toggleCellKey,
 } from './board-batch';
 import { useLastWeekShadows } from './useLastWeekShadows';
+import { useBorrowedDone } from './useBorrowedDone';
 import { AssignFlow } from './AssignFlow';
 import { PlanReadyComposer } from './PlanReadyComposer';
 import { breakAtJoints, FitOneLine } from '../brand/FitOneLine';
@@ -262,7 +263,9 @@ export function CoachBoard({
   const [toast, setToast] = useState<BoardToastState | null>(null);
   // "The plan is ready" composer (the assign flow is its own page, reached from the Library).
   const [planReadyOpen, setPlanReadyOpen] = useState(false);
-  const board = useMemo(() => buildCoachBoard(athletes, assignments, weekStart), [assignments, athletes, weekStart]);
+  // A done workout sits on the day it was run; runs of this week planned in the week around are borrowed in.
+  const borrowedDone = useBorrowedDone({ clubId, weekStart });
+  const board = useMemo(() => buildCoachBoard(athletes, assignments, weekStart, borrowedDone), [assignments, athletes, borrowedDone, weekStart]);
   const [search, setSearch] = useState('');
   const visibleRows = useMemo(() => filterRowsByName(board.rows, search), [board.rows, search]);
   // The open card's workout, live: a save, a send or a move shows in it at once; gone from the week, it closes.
@@ -270,7 +273,8 @@ export function CoachBoard({
     if (!cardId) return null;
     for (const row of board.rows) {
       for (const cell of row.cells) {
-        const found = cell.chips.find((chip) => chip.id === cardId);
+        // A trace of a workout run in another week opens it too.
+        const found = cell.chips.find((chip) => chip.id === cardId) ?? cell.moved.find((chip) => chip.id === cardId);
         if (found) return found;
       }
     }
@@ -1386,6 +1390,7 @@ export function CoachBoard({
                                 )[0] ?? null}
                               />
                             ))}
+                            <MovedTraces chips={cell.moved} onOpen={(chip) => { setCardId(chip.id); setLensPick({ kind: 'assignment', id: chip.id }); }} />
                             {(() => {
                               const plan = racePlanAt(cell);
                               if (!plan) return null;
@@ -1863,6 +1868,7 @@ function BoardChipButton({
             <GarminChipMark assignment={assignment} />
             <ReviewPendingMark assignment={assignment} />
           </span>
+          <PlannedForLine chip={chip} />
         </button>
       </div>
       </HoverCard.Trigger>
