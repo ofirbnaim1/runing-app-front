@@ -97,8 +97,12 @@ export type SeasonSession = {
 export function seasonSessions(season: WeekProposalSeason): SeasonSession[] {
   const raceReplacesKey = (season.races ?? []).some((race) => race.replacesKeySession !== false);
   const sessions: SeasonSession[] = [];
+  // The plan sized this week's work: a Library session it gave no km to is one the plan left out (a low-volume week
+  // holds one quality session), not a session of any size.
+  const sized = (season.keySessionKm ?? 0) > 0 || (season.secondSessionKm ?? 0) > 0;
   const add = (role: 'key' | 'second', kind: string | null | undefined, other: string | null | undefined, km: number | null | undefined, day: number, code?: string | null) => {
     if (!kind || !(kind in KIND_TYPES || HAND_PICKED_KINDS.has(kind))) return;
+    if (sized && !code && kind in KIND_TYPES && !((km ?? 0) > 0)) return;
     sessions.push({ role, kind, label: sessionLabel(kind, other), km: km ?? null, day, library: KIND_TYPES[kind] ?? null, code });
   };
   if (!raceReplacesKey) add('key', season.keySession, season.keySessionOther, season.keySessionKm, season.keySessionDay, season.keySessionCode);
