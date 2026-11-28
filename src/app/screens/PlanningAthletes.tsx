@@ -1,5 +1,5 @@
 import { AppSelect } from '../components/glass';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { cloneElement, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import axios from 'axios';
 import { t, tk, tn } from '../i18n/i18n.ts';
 import { FixedLayer } from '../components/shell/FixedLayer';
@@ -1628,7 +1628,7 @@ export function PlanningAthletes() {
                           const key = sortKeyOf[id];
                           const active = key !== undefined && sortKey === key;
                           return (
-                            <th key={id} scope="col" aria-sort={key ? (active ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}>
+                            <th key={id} data-col={id} scope="col" aria-sort={key ? (active ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}>
                               {id === 'week' && roster.status !== 'unavailable' ? (
                                 <span className="flex items-center gap-1.5 whitespace-nowrap" data-testid="roster-week-header">
                                   <button type="button" className="inline-flex items-center gap-1" onClick={() => changeSort('week')}>
@@ -1690,7 +1690,7 @@ export function PlanningAthletes() {
                                 </span>
                               </Link>
                             </td>
-                            {visibleColumnIds.map((id) => renderCell(id, row, athlete))}
+                            {visibleColumnIds.map((id) => { const cell = renderCell(id, row, athlete); return cell ? cloneElement(cell, { 'data-col': id }) : null; })}
                             <td className="g-roster-actions"><AthleteActionsMenu name={row.name} actions={rowMenuActions(row)} /></td>
                           </tr>
                         );
