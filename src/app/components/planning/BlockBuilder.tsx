@@ -247,12 +247,14 @@ function SetsFields({ sets, setRest, onChange }: { sets: number; setRest: BlockR
   );
 }
 
-/** A rung's own copy and remove, like a block's: the copy lands right after it; a sequence keeps at least two rungs. */
-function RungFields({ index, rung, canRemove, onChange, onDuplicate, onRemove }: {
+/** A rung's own move, copy and remove, like a block's: the copy lands right after it; a sequence keeps at least two rungs. */
+function RungFields({ index, count, rung, canRemove, onChange, onMove, onDuplicate, onRemove }: {
   index: number;
+  count: number;
   rung: LadderRung;
   canRemove: boolean;
   onChange: (rung: LadderRung) => void;
+  onMove: (delta: -1 | 1) => void;
   onDuplicate: () => void;
   onRemove: () => void;
 }) {
@@ -261,6 +263,8 @@ function RungFields({ index, rung, canRemove, onChange, onDuplicate, onRemove }:
       <div className="g-bb-rung-head">
         <span>{t('Rung')} {index + 1}</span>
         <span className="g-bb-editor-actions">
+          <button type="button" className="g-lf-icon-btn" aria-label={t('Move up')} title={t('Move up')} disabled={index === 0} onClick={() => onMove(-1)} data-testid="bb-rung-up"><ArrowUp size={14} /></button>
+          <button type="button" className="g-lf-icon-btn" aria-label={t('Move down')} title={t('Move down')} disabled={index === count - 1} onClick={() => onMove(1)} data-testid="bb-rung-down"><ArrowDown size={14} /></button>
           <button type="button" className="g-lf-icon-btn" aria-label={t('Duplicate')} title={t('Duplicate')} onClick={onDuplicate} data-testid="bb-duplicate-rung"><Copy size={14} /></button>
           <button type="button" className="g-lf-icon-btn" aria-label={t('Remove rung')} title={t('Remove rung')} disabled={!canRemove} onClick={onRemove} data-testid="bb-remove-rung"><Trash2 size={14} /></button>
         </span>
@@ -274,6 +278,8 @@ function RungFields({ index, rung, canRemove, onChange, onDuplicate, onRemove }:
 
 /** The fields of one block. The phone builder keeps the warm-up's Strides on a row of their own (`stridesRow`). */
 export function BlockFields({ block, onChange, stridesRow = false }: { block: WorkoutBlock; onChange: (block: WorkoutBlock) => void; stridesRow?: boolean }) {
+  // Rungs have no id; a move bumps this so every rung's fields (the heart-rate draft) start fresh from the moved values.
+  const [moves, setMoves] = useState(0);
   switch (block.kind) {
     case 'warmup':
       return (
@@ -311,11 +317,20 @@ export function BlockFields({ block, onChange, stridesRow = false }: { block: Wo
         <>
           {block.rungs.map((rung, index) => (
             <RungFields
-              key={index}
+              key={`${moves}:${index}`}
               index={index}
+              count={block.rungs.length}
               rung={rung}
               canRemove={block.rungs.length > 2}
               onChange={(next) => onChange({ ...block, rungs: block.rungs.map((one, at) => (at === index ? next : one)) })}
+              onMove={(delta) => {
+                const to = index + delta;
+                if (to < 0 || to >= block.rungs.length) return;
+                const rungs = [...block.rungs];
+                [rungs[index], rungs[to]] = [rungs[to], rungs[index]];
+                setMoves((n) => n + 1);
+                onChange({ ...block, rungs });
+              }}
               onDuplicate={() => onChange({ ...block, rungs: [...block.rungs.slice(0, index + 1), { ...rung }, ...block.rungs.slice(index + 1)] })}
               onRemove={() => block.rungs.length > 2 && onChange({ ...block, rungs: block.rungs.filter((_, at) => at !== index) })}
             />
