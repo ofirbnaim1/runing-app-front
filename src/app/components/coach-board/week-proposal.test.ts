@@ -443,6 +443,8 @@ test('run/walk athletes: one run/walk session a week, one step up the ladder whe
   const recent = (id: string, executed: boolean, score: number | null = 90) => [{ date: day(-5), code: id.toUpperCase(), workoutType: 'runwalk', sourceTemplateId: id, executed, score }];
   assert.equal(isRunwalkAthlete(history()), false);
   assert.equal(isRunwalkAthlete(history({ recentQuality: recent('rw-0', true) })), true);
+  // The coach marked the ladder as finished (2026-11-28): a runner from now on.
+  assert.equal(isRunwalkAthlete(history({ recentQuality: recent('rw-0', true) }), true), false);
   assert.equal(runwalkPick({ templates: ladder, recent: [], lighter: false })?.template.templateId, 'rw-0');
   assert.equal(runwalkPick({ templates: ladder, recent: recent('rw-0', true), lighter: false })?.template.templateId, 'rw-1');
   assert.equal(runwalkPick({ templates: ladder, recent: recent('rw-1', false), lighter: false })?.template.templateId, 'rw-1');

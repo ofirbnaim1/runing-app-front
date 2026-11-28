@@ -1370,6 +1370,8 @@ export interface WeekAutofillAthleteContext {
   easyTarget: WeekAutofillEasyTarget;
   blockedDates: WeekAutofillBlockedDate[];
   /** The coach rejected every suggestion of this week (suggestions panel). Omitted by older backends. */
+  /** The coach marked the run/walk ladder as finished: proposed as a runner. Omitted by older backends. */
+  runwalkDone?: boolean;
   rejectedAllThisWeek?: boolean;
   /** Days of this week whose suggested run the coach rejected; nothing is suggested there. */
   rejectedDatesThisWeek?: string[];
@@ -1480,6 +1482,8 @@ export interface WeekAutofillSettingsItem {
   restDaysThisWeek?: number[];
   clearRestDaysThisWeek?: boolean;
   longRunDay?: number;
+  /** True: the athlete finished the run/walk ladder. */
+  runwalkDone?: boolean;
   easyTargetMode?: AutofillEasyMode;
   easyHrLow?: number;
   easyHrHigh?: number;
