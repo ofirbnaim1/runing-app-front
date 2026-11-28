@@ -4,7 +4,7 @@ import type { Dictionary } from '../i18n.ts';
 export const proposalReviewHe: Dictionary = {
   'Proposal review': 'בקרת הצעות',
   'Proposal review ›': 'בקרת הצעות ›',
-  'How much of the proposed week you approved as it was': 'כמה מהשבוע המוצע אישרת כמו שהוא',
+  'Quality sessions and long runs: how many you approved as proposed': 'אימוני איכות וארוכות: כמה אישרת כמו שהוצעו',
   'Proposed week': 'שבוע מוצע',
   'Loading the proposal review...': 'טוען את בקרת ההצעות...',
   'Could not load the proposal review.': 'לא ניתן לטעון את בקרת ההצעות.',
@@ -21,8 +21,8 @@ export const proposalReviewHe: Dictionary = {
   'Nothing was proposed here': 'לא הוצע כאן אימון',
   '{count} of {total}': '{count} מתוך {total}',
   'Nothing approved through the proposal yet': 'עוד לא אושר אימון דרך ההצעה',
-  'The percentages count runs the proposal suggested and you scheduled. A proposed run you rejected is not saved, so it is not counted.':
-    'האחוזים סופרים אימונים שההצעה הציעה ואתה שיבצת. אימון מוצע שדחית לא נשמר, ולכן לא נספר.',
+  'Only quality sessions and long runs are counted; easy runs are not. A proposed session you rejected is not saved, so it is not counted.':
+    'נספרים רק אימוני איכות וארוכות. ריצות קלות לא נספרות. אימון מוצע שדחית לא נשמר, ולכן לא נספר.',
   'By athlete': 'לפי ספורטאי',
   '{count} of {total} unchanged': '{count} מתוך {total} ללא שינוי',
   '{count} outside the proposal': '{count} מחוץ להצעה',
