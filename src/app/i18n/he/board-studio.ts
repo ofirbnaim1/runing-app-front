@@ -40,4 +40,10 @@ export const boardStudioHe: Dictionary = {
   Results: 'תוצאות',
   'Time or distance': 'זמן או מרחק',
   'Already has a workout on this day': 'כבר יש אימון ביום הזה',
+  // Drop on a day adds, drop right on an easy run merges (owner 2026-11-28)
+  'Merge into one run': 'איחוד לריצה אחת',
+  'Merge into one run with': 'איחוד לריצה אחת עם',
+  'Merged into one run on {day}: {name}.': 'שתי הריצות אוחדו לריצה אחת ב{day}: {name}.',
+  'The two runs are separate again.': 'שתי הריצות חזרו להיות נפרדות.',
+  'Could not merge the runs: {message}': 'לא ניתן היה לאחד את הריצות: {message}',
 };

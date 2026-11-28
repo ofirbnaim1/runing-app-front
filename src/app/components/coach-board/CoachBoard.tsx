@@ -50,6 +50,8 @@ import {
   type DragPayload,
   type DropTarget,
 } from './board-drop';
+import { mergedRunContent } from './easy-merge';
+import { undoAssignmentRange } from '../../api/range-events';
 import { useBoardDrag, useTouchDragGuard } from './useBoardDrag';
 import { BoardToast, type BoardToastState } from './BoardToast';
 import type { CalendarEvent } from '../../api/range-events-contracts';
@@ -452,34 +454,6 @@ export function CoachBoard({
     return () => window.removeEventListener('keydown', onKey);
   }, [clearSelection, selectedCells.length]);
 
-  const handleDrop = useCallback(async (payload: DragPayload, target: DropTarget | null) => {
-    const result = resolveBoardDrop(payload, target, assignments);
-    if (result.kind === 'none') return;
-    if (result.kind === 'invalid') {
-      showToast({ message: t(result.reason), tone: 'error' });
-      return;
-    }
-    if (result.kind === 'ghost') {
-      if (!autofill.moveSuggestion(result.athleteId, result.fromDate, result.toDate)) {
-        showToast({ message: t('That day is not free for a run.'), tone: 'error' });
-      }
-      return;
-    }
-    if (result.kind === 'move') {
-      const name = payload.name;
-      onAssignmentsChange((current) => applyMove(current, result.assignmentId, result.toDate));
-      try {
-        const updated = await rescheduleAssignment(result.assignmentId, { ...owner, scheduledDate: result.toDate });
-        if (updated?.assignedWorkoutId) onAssignmentsChange((current) => replaceAssignment(current, updated));
-        const undo: BoardUndo = { kind: 'move', assignmentId: result.assignmentId, fromDate: result.fromDate, toDate: result.toDate, name };
-        showToast({ message: describeBoardChange(undo, ''), tone: 'success', onUndo: () => void undoChange(undo) });
-      } catch (err) {
-        onAssignmentsChange((current) => rollbackMove(current, result.assignmentId, result.fromDate));
-        showToast({ message: t('Could not move {name}: {message}', { name, message: toApiError(err).message }), tone: 'error' });
-      }
-    }
-  }, [assignments, autofill.moveSuggestion, onAssignmentsChange, owner, showToast, undoChange]);
-
   // A matrix cell nobody saved yet: created in its type's folder.
   const createCellWorkout = useCallback(async (form: CatalogForm, cell: CatalogCell): Promise<WorkoutTemplate | null> => {
     setCellBusy(true);
@@ -630,6 +604,79 @@ export function CoachBoard({
     else void removeWorkout(assignment);
   };
 
+  // A drop right on another easy run (owner 2026-11-28): that run grows by the dragged one's length, and the dragged
+  // one leaves. Undo gives the first its content back and schedules the second again on its day.
+  const mergeRuns = useCallback(async (dragged: AssignedWorkout, into: AssignedWorkout) => {
+    const content = mergedRunContent(dragged, into);
+    if (!content) return;
+    const fromDate = dragged.scheduledDate.slice(0, 10);
+    try {
+      const updated = await updateAssignmentContent(into.assignedWorkoutId, {
+        ...assignmentContentPayload(into, owner),
+        name: content.code || into.name,
+        code: content.code,
+        steps: toPlanSteps(content.steps),
+      });
+      await cancelAssignment(dragged.assignedWorkoutId, owner);
+      onAssignmentsChange((current) => removeAssignments(mergeAssignment(current, updated), [dragged.assignedWorkoutId]));
+      showToast({
+        message: t('Merged into one run on {day}: {name}.', { name: updated.name, day: formatDayLabel(into.scheduledDate.slice(0, 10)) }),
+        tone: 'success',
+        onUndo: () => {
+          setToast((current) => (current ? { ...current, busy: true } : current));
+          updateAssignmentContent(into.assignedWorkoutId, assignmentContentPayload(into, owner))
+            .then(() => undoAssignmentRange({ ...owner, operation: 'delete', items: [{ assignedWorkoutId: dragged.assignedWorkoutId, athleteId: dragged.athleteId, scheduledDate: fromDate }] }))
+            .then((undone) => {
+              if (undone.failedCount > 0) throw new Error(undone.failures[0]?.message ?? '');
+              showToast({ message: t('The two runs are separate again.'), tone: 'success' });
+              onReload();
+            })
+            .catch((err) => {
+              showToast({ message: t('Could not undo: {message}', { message: toApiError(err).message }), tone: 'error' });
+              onReload();
+            });
+        },
+      });
+    } catch (err) {
+      showToast({ message: t('Could not merge the runs: {message}', { message: toApiError(err).message }), tone: 'error' });
+      onReload();
+    }
+  }, [onAssignmentsChange, onReload, owner, showToast]);
+
+  const handleDrop = useCallback(async (payload: DragPayload, target: DropTarget | null) => {
+    const result = resolveBoardDrop(payload, target, assignments);
+    if (result.kind === 'none') return;
+    if (result.kind === 'invalid') {
+      showToast({ message: t(result.reason), tone: 'error' });
+      return;
+    }
+    if (result.kind === 'ghost') {
+      if (!autofill.moveSuggestion(result.athleteId, result.fromDate, result.toDate)) {
+        showToast({ message: t('That day is not free for a run.'), tone: 'error' });
+      }
+      return;
+    }
+    if (result.kind === 'merge') {
+      const dragged = assignments.find((item) => item.assignedWorkoutId === result.assignmentId);
+      const into = assignments.find((item) => item.assignedWorkoutId === result.intoId);
+      if (dragged && into) await mergeRuns(dragged, into);
+      return;
+    }
+    if (result.kind === 'move') {
+      const name = payload.name;
+      onAssignmentsChange((current) => applyMove(current, result.assignmentId, result.toDate));
+      try {
+        const updated = await rescheduleAssignment(result.assignmentId, { ...owner, scheduledDate: result.toDate });
+        if (updated?.assignedWorkoutId) onAssignmentsChange((current) => replaceAssignment(current, updated));
+        const undo: BoardUndo = { kind: 'move', assignmentId: result.assignmentId, fromDate: result.fromDate, toDate: result.toDate, name };
+        showToast({ message: describeBoardChange(undo, ''), tone: 'success', onUndo: () => void undoChange(undo) });
+      } catch (err) {
+        onAssignmentsChange((current) => rollbackMove(current, result.assignmentId, result.fromDate));
+        showToast({ message: t('Could not move {name}: {message}', { name, message: toApiError(err).message }), tone: 'error' });
+      }
+    }
+  }, [assignments, autofill.moveSuggestion, mergeRuns, onAssignmentsChange, owner, showToast, undoChange]);
+
   const { drag, begin, consumeDropClick, isActive } = useBoardDrag({
     onDrop: (payload, target) => void handleDrop(payload, target),
     scrollRef,
@@ -702,6 +749,8 @@ export function CoachBoard({
   const selectedSet = useMemo(() => new Set(selectedCells), [selectedCells]);
   const futureKeys = (keys: readonly string[]) => keys.filter((key) => (key.split('|')[1] ?? '') >= today);
   const selectCell = (event: ReactMouseEvent, key: string) => {
+    // The click that ends a drag inside one day (a run dropped on the run next to it) picks nothing.
+    if (consumeDropClick()) return;
     const adding = event.ctrlKey || event.metaKey || event.shiftKey;
     const control = (event.target as HTMLElement).closest('button, a, input, [role="button"]');
     if (control && (!adding || !control.hasAttribute('data-cell-add'))) return;
@@ -1367,6 +1416,7 @@ export function CoachBoard({
                                   setLensPick({ kind: 'assignment', id: chip.id });
                                 }}
                                 dimmed={draggedId === chip.id || autofill.replacing.has(chip.id)}
+                                mergeTarget={dropResult?.kind === 'merge' && dropResult.intoId === chip.id}
                                 isDragging={isActive}
                                 onPointerDown={(event) => {
                                   if (!chip.movable) return;
@@ -1650,6 +1700,9 @@ export function CoachBoard({
           { kind: 'chip', assignmentId: assignment.assignedWorkoutId, athleteId: assignment.athleteId, fromDate: assignment.scheduledDate.slice(0, 10), name: assignment.name, plannedWorkoutId: assignment.plannedWorkoutId },
           { athleteId: assignment.athleteId, date },
         )}
+        mergeTarget={(assignment, date) => assignments.find((item) => item.athleteId === assignment.athleteId
+          && item.scheduledDate.slice(0, 10) === date && mergedRunContent(assignment, item) !== null) ?? null}
+        onMerge={(assignment, into) => void mergeRuns(assignment, into)}
         onSaveEdit={saveBoardEdit}
         onSaveNotes={saveBoardNotes}
         onSend={sendOne}
@@ -1784,6 +1837,8 @@ type BoardChipButtonProps = {
   /** A click, a right-click, Enter / Space or a tap: the workout card (and the workout in the lens below). */
   onOpen: () => void;
   dimmed: boolean;
+  /** An easy run is being dragged right over this one: dropping merges the two. */
+  mergeTarget?: boolean;
   isDragging: () => boolean;
   onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => void;
   consumeDropClick: () => boolean;
@@ -1800,6 +1855,7 @@ function BoardChipButton({
   open,
   onOpen,
   dimmed,
+  mergeTarget = false,
   isDragging,
   onPointerDown,
   consumeDropClick,
@@ -1821,13 +1877,14 @@ function BoardChipButton({
   return (
      <HoverCard.Root open={hovered && previewEnabled && !open && !chip.pending} onOpenChange={setHovered} openDelay={500} closeDelay={80}>
       <HoverCard.Trigger asChild>
-      <div className="min-w-0">
+      <div className="min-w-0" data-board-chip={chip.pending ? undefined : chip.id}>
         <button
           ref={ref}
           type="button"
           disabled={chip.pending}
           data-edge={summary.edge}
-          className={`g-board-cell @container flex min-h-11 w-full min-w-0 select-none flex-col items-start gap-0.5 rounded-g-sm border border-g-hair bg-white/[0.04] px-2 py-1.5 text-start [-webkit-touch-callout:none] hover:border-g-hair-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${chip.movable ? 'cursor-grab active:cursor-grabbing' : ''} ${dimmed ? 'opacity-40' : ''} ${chip.pending ? 'animate-pulse' : ''}`}
+          data-merge-target={mergeTarget || undefined}
+          className={`g-board-cell ${mergeTarget ? 'ring-2 ring-g-accent' : ''} @container flex min-h-11 w-full min-w-0 select-none flex-col items-start gap-0.5 rounded-g-sm border border-g-hair bg-white/[0.04] px-2 py-1.5 text-start [-webkit-touch-callout:none] hover:border-g-hair-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${chip.movable ? 'cursor-grab active:cursor-grabbing' : ''} ${dimmed ? 'opacity-40' : ''} ${chip.pending ? 'animate-pulse' : ''}`}
           aria-label={chip.isKey ? t('{name}, {status}, key session. Open the workout', { name: chip.name, status: chip.statusLabel }) : t('{name}, {status}. Open the workout', { name: chip.name, status: chip.statusLabel })}
           aria-haspopup="dialog"
           onPointerDown={(event) => {

@@ -1,6 +1,7 @@
 import { PENDING_ID_PREFIX } from './board-grid.ts';
 import { t, tk } from '../../i18n/i18n.ts';
 import { formatDayLabel } from '../planning/schedule-weeks.ts';
+import { mergedRunContent, type MergeableRun } from './easy-merge.ts';
 
 // B15 coach board: what a drop means, and the optimistic change it makes to the loaded list.
 // The backend moves a workout to another day only (PUT assignments/{id}/schedule takes a date),
@@ -11,27 +12,30 @@ export type DragPayload =
   // A week-autofill ghost chip: not saved yet, moves to another free day of the same athlete.
   | { kind: 'ghost'; athleteId: string; fromDate: string; name: string };
 
-export type DropTarget = { athleteId: string; date: string };
+/** `chipId`: the workout the pointer is right on, when there is one (a drop on it merges two easy runs). */
+export type DropTarget = { athleteId: string; date: string; chipId?: string | null };
 
-export type BoardDropAssignment = {
-  assignedWorkoutId: string;
-  athleteId: string;
+export type BoardDropAssignment = MergeableRun & {
   scheduledDate: string;
   plannedWorkoutId?: string | null;
-  status?: string | null;
 };
 
 export type BoardDropResult =
   | { kind: 'move'; assignmentId: string; fromDate: string; toDate: string }
+  // The dragged easy run joins the easy run it was dropped on: one run, the two lengths added up.
+  | { kind: 'merge'; assignmentId: string; intoId: string; fromDate: string; toDate: string }
   | { kind: 'ghost'; athleteId: string; fromDate: string; toDate: string }
   | { kind: 'none' }
   | { kind: 'invalid'; reason: string };
 
 /** English keys: render with t(). */
 export const OTHER_ATHLETE_REASON = tk('A workout stays with its athlete. Drop it on another day in the same row.');
-export const DUPLICATE_DAY_REASON = tk('This workout is already on that day.');
 
-/** Resolves a drop on a cell. `assignments` is the loaded week, used to block duplicates. */
+/**
+ * Resolves a drop (owner 2026-11-28). On a day: the workout moves there, next to whatever the day already holds,
+ * the same workout too. Right on another easy run: the two become one run; when they cannot (a quality session, one
+ * by distance and one by time) the drop just moves the workout to that day. `assignments` is the loaded week.
+ */
 export function resolveBoardDrop(
   payload: DragPayload | null,
   target: DropTarget | null,
@@ -39,16 +43,14 @@ export function resolveBoardDrop(
 ): BoardDropResult {
   if (!payload || !target) return { kind: 'none' };
   if (target.athleteId !== payload.athleteId) return { kind: 'invalid', reason: OTHER_ATHLETE_REASON };
+  if (payload.kind === 'chip' && target.chipId && target.chipId !== payload.assignmentId) {
+    const find = (id: string) => assignments.find((item) => item.assignedWorkoutId === id);
+    if (mergedRunContent(find(payload.assignmentId), find(target.chipId))) {
+      return { kind: 'merge', assignmentId: payload.assignmentId, intoId: target.chipId, fromDate: payload.fromDate, toDate: target.date };
+    }
+  }
   if (target.date === payload.fromDate) return { kind: 'none' };
   if (payload.kind === 'ghost') return { kind: 'ghost', athleteId: payload.athleteId, fromDate: payload.fromDate, toDate: target.date };
-  // The backend refuses a second active copy of the same workout for the athlete on that day.
-  const duplicate = Boolean(payload.plannedWorkoutId) && assignments.some((item) =>
-    item.assignedWorkoutId !== payload.assignmentId
-    && item.athleteId === payload.athleteId
-    && item.plannedWorkoutId === payload.plannedWorkoutId
-    && (item.scheduledDate || '').slice(0, 10) === target.date
-    && (item.status ?? 'assigned') !== 'cancelled');
-  if (duplicate) return { kind: 'invalid', reason: DUPLICATE_DAY_REASON };
   return { kind: 'move', assignmentId: payload.assignmentId, fromDate: payload.fromDate, toDate: target.date };
 }
 
@@ -57,6 +59,8 @@ export function describeDropPreview(result: BoardDropResult): { valid: boolean; 
   switch (result.kind) {
     case 'move':
       return { valid: true, label: t('Move to {day}', { day: formatDayLabel(result.toDate) }) };
+    case 'merge':
+      return { valid: true, label: t('Merge into one run') };
     case 'ghost':
       return { valid: true, label: t('Move to {day}', { day: formatDayLabel(result.toDate) }) };
     case 'invalid':
@@ -121,8 +125,7 @@ export type BoardUndo =
 
 /** The toast after a successful drop. */
 export function describeBoardChange(undo: BoardUndo, athleteName: string): string {
-  if (undo.kind === 'move') return t('Moved {name} to {day}.', { name: undo.name, day: formatDayLabel(undo.toDate) });
-  return t('Scheduled {name} for {athlete}. Send it to Garmin with the button above.', { name: undo.name, athlete: athleteName });
+  if (undo.kind === 'move') return t('Moved {name} to {day}.', { name: undo.name, day: formatDayLabel(undo.toDate) });  return t('Scheduled {name} for {athlete}. Send it to Garmin with the button above.', { name: undo.name, athlete: athleteName });
 }
 
 /** The toast after Undo worked. */
