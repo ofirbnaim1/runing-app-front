@@ -207,3 +207,4 @@ input[data-date-input='true']::-webkit-date-and-time-value,
     opacity: 0.45;
   }
 }
+@import './strength.css';

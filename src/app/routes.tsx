@@ -39,6 +39,8 @@ const ChangePassword = lazyScreen(screenChunks.changePassword, "ChangePassword")
 const HealthDeclaration = lazyScreen(screenChunks.healthDeclaration, "HealthDeclaration");
 const Onboarding = lazyScreen(screenChunks.onboarding, "Onboarding");
 const Intake = lazyScreen(screenChunks.intake, "Intake");
+const Strength = lazyScreen(screenChunks.strength, "Strength");
+const StrengthWorkoutScreen = lazyScreen(screenChunks.strengthWorkout, "StrengthWorkoutScreen");
 const PlanningDashboard = lazyScreen(screenChunks.planningDashboard, "PlanningDashboard");
 const PlanningConversations = lazyScreen(screenChunks.planningConversations, "PlanningConversations");
 const PlanningAthletes = lazyScreen(screenChunks.planningAthletes, "PlanningAthletes");
@@ -346,6 +348,14 @@ export const router = createBrowserRouter([
       {
         path: "/progress",
         element: <ProtectedRoute><Progress /></ProtectedRoute>,
+      },
+      {
+        path: "/strength",
+        element: <ProtectedRoute><Strength /></ProtectedRoute>,
+      },
+      {
+        path: "/strength/:id",
+        element: <ProtectedRoute><StrengthWorkoutScreen /></ProtectedRoute>,
       },
       {
         path: "/messages",
