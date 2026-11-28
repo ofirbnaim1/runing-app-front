@@ -14,6 +14,7 @@ export const libraryFamiliesHe: Dictionary = {
   "until lap press": "עד לחיצה",
   "By feel": "לפי תחושה",
   "Strides 4×100 m": "Strides 4×100 מ'",
+  "Strides {count}×100 m": "Strides {count}×100 מ'",
   "{count} sets": "{count} סטים",
   "Time": "זמן",
   "Length": "אורך",
