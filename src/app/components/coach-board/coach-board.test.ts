@@ -12,8 +12,8 @@ import {
   isPendingId,
   parseBoardCellKey,
 } from './board-grid.ts';
+import { mergeEasySteps, mergedRunContent } from './easy-merge.ts';
 import {
-  DUPLICATE_DAY_REASON,
   OTHER_ATHLETE_REASON,
   applyMove,
   createPendingAssignment,
@@ -109,11 +109,52 @@ test('a chip moves to another day of the same athlete only', () => {
   assert.deepEqual(resolveBoardDrop(chipPayload, { athleteId: 'b', date: '2026-10-14' }), { kind: 'invalid', reason: OTHER_ATHLETE_REASON });
   assert.deepEqual(resolveBoardDrop(chipPayload, { athleteId: 'a', date: '2026-10-11' }), { kind: 'none' });
   assert.deepEqual(resolveBoardDrop(chipPayload, null), { kind: 'none' });
-  // The same workout already on that day is refused, like the backend does.
+  // Owner 2026-11-28: a day that already holds the same workout takes it too (it used to be refused).
   const loaded = [item('9', 'a', '2026-10-14', { plannedWorkoutId: 'p1' })];
-  assert.deepEqual(resolveBoardDrop(chipPayload, { athleteId: 'a', date: '2026-10-14' }, loaded), { kind: 'invalid', reason: DUPLICATE_DAY_REASON });
-  const cancelled = [item('9', 'a', '2026-10-14', { plannedWorkoutId: 'p1', status: 'cancelled' })];
-  assert.equal(resolveBoardDrop(chipPayload, { athleteId: 'a', date: '2026-10-14' }, cancelled).kind, 'move');
+  assert.equal(resolveBoardDrop(chipPayload, { athleteId: 'a', date: '2026-10-14' }, loaded).kind, 'move');
+});
+
+const easy = (id: string, date: string, value: number, unit: string, extra: Record<string, unknown> = {}) => ({
+  ...item(id, 'a', date),
+  workoutType: 'easy',
+  resolvedSteps: [{ stepKey: 'r', stepType: 'run', advancementType: '', durationKind: unit === 'km' ? 'distance' : 'time', durationValue: value, durationUnit: unit, plannedNotes: 'vdot_easy', repeatCount: null, children: [] }],
+  ...extra,
+});
+
+test('a drop on the day adds; a drop right on another easy run merges the two (owner 2026-11-28)', () => {
+  const week = [easy('1', '2026-10-11', 6, 'km'), easy('2', '2026-10-14', 8, 'km'), easy('3', '2026-10-15', 40, 'minutes'), easy('4', '2026-10-16', 8, 'km', { workoutType: 'intervals' })];
+  // On the day, next to the run that is there: a plain move.
+  assert.equal(resolveBoardDrop(chipPayload, { athleteId: 'a', date: '2026-10-14' }, week).kind, 'move');
+  // Right on the easy run: one run.
+  assert.deepEqual(resolveBoardDrop(chipPayload, { athleteId: 'a', date: '2026-10-14', chipId: '2' }, week), {
+    kind: 'merge', assignmentId: '1', intoId: '2', fromDate: '2026-10-11', toDate: '2026-10-14',
+  });
+  assert.deepEqual(describeDropPreview({ kind: 'merge', assignmentId: '1', intoId: '2', fromDate: '2026-10-11', toDate: '2026-10-14' }), { valid: true, label: 'Merge into one run' });
+  // One by distance and one by time, or a quality session: no merge, the run is added to the day.
+  assert.equal(resolveBoardDrop(chipPayload, { athleteId: 'a', date: '2026-10-15', chipId: '3' }, week).kind, 'move');
+  assert.equal(resolveBoardDrop(chipPayload, { athleteId: 'a', date: '2026-10-16', chipId: '4' }, week).kind, 'move');
+  // On itself: nothing. Two easy runs already on one day merge too.
+  assert.equal(resolveBoardDrop(chipPayload, { athleteId: 'a', date: '2026-10-11', chipId: '1' }, week).kind, 'none');
+  const sameDay = [easy('1', '2026-10-11', 6, 'km'), easy('5', '2026-10-11', 4, 'km')];
+  assert.equal(resolveBoardDrop(chipPayload, { athleteId: 'a', date: '2026-10-11', chipId: '5' }, sameDay).kind, 'merge');
+});
+
+test('merging easy runs adds the lengths and keeps Strides once', () => {
+  const strides = { stepKey: 's', stepType: 'repeat', advancementType: '', durationKind: '', durationValue: null, durationUnit: '', plannedNotes: '', repeatCount: 4, children: [] };
+  const a = easy('1', '2026-10-11', 6, 'km');
+  const b = easy('2', '2026-10-14', 8, 'km');
+  const merged = mergedRunContent(a, b);
+  assert.equal(merged?.steps[0].durationValue, 14);
+  assert.equal(merged?.steps[0].durationUnit, 'km');
+  assert.match(merged?.code ?? '', /^EASY·14K/);
+  assert.equal(mergeEasySteps(easy('3', WEEK, 40, 'minutes').resolvedSteps, easy('4', WEEK, 30, 'minutes').resolvedSteps)?.[0].durationValue, 70);
+  // Strides of the dragged run survive when the run it joins has none; never twice.
+  assert.equal(mergeEasySteps(b.resolvedSteps, [...a.resolvedSteps, strides])?.length, 2);
+  assert.equal(mergeEasySteps([...b.resolvedSteps, strides], [...a.resolvedSteps, strides])?.length, 2);
+  // A done run, another athlete, a run with a warm-up: no merge.
+  assert.equal(mergedRunContent(a, { ...b, deliveryStatus: 'completed' }), null);
+  assert.equal(mergedRunContent(a, { ...b, athleteId: 'b' }), null);
+  assert.equal(mergeEasySteps([{ ...a.resolvedSteps[0], stepType: 'warmup' }, ...b.resolvedSteps], a.resolvedSteps), null);
 });
 
 test('the drop preview: a move names the day, a refused drop says why', () => {

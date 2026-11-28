@@ -38,7 +38,11 @@ function targetAt(x: number, y: number): DropTarget | null {
   if (typeof document === 'undefined') return null;
   const element = document.elementFromPoint(x, y);
   const cell = element instanceof Element ? element.closest('[data-board-cell]') : null;
-  return parseBoardCellKey(cell?.getAttribute('data-board-cell'));
+  const target = parseBoardCellKey(cell?.getAttribute('data-board-cell'));
+  if (!target) return null;
+  // Right on a workout of that day: its id rides along (a drop on an easy run merges the two).
+  const chipId = element instanceof Element ? element.closest('[data-board-chip]')?.getAttribute('data-board-chip') : null;
+  return chipId ? { ...target, chipId } : target;
 }
 
 export function useBoardDrag({ onDrop, scrollRef, disabled = false }: UseBoardDragOptions) {

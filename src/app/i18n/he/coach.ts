@@ -192,7 +192,6 @@ export const coachHe: Dictionary = {
   "Weekly training load: {description}": "עומס אימונים שבועי: {description}",
   "This week (so far)": "השבוע (עד כה)",
   "A workout stays with its athlete. Drop it on another day in the same row.": "אימון נשאר אצל הספורטאי/ת שלו. אפשר לשחרר אותו ביום אחר באותה שורה.",
-  "This workout is already on that day.": "האימון הזה כבר קיים ביום הזה.",
   "Move to {day}": "העברה ל{day}",
   "Moved {name} to {day}.": "{name} הועבר ל{day}.",
   "Scheduled {name} for {athlete}. Send it to Garmin with the button above.": "{name} שובץ עבור {athlete}. אפשר לשלוח אותו ל-Garmin בכפתור שלמעלה.",

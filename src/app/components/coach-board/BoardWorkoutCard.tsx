@@ -44,6 +44,9 @@ export type BoardWorkoutCardProps = {
   onMove: (assignment: AssignedWorkout, date: string) => void;
   /** Load warnings of moving to a day: the same text the desktop drag tooltip shows. */
   moveWarnings?: (assignment: AssignedWorkout, date: string) => string[];
+  /** The easy run on that day this one can join (owner 2026-11-28), or null: the move sheet then offers the merge too. */
+  mergeTarget?: (assignment: AssignedWorkout, date: string) => AssignedWorkout | null;
+  onMerge?: (assignment: AssignedWorkout, into: AssignedWorkout) => void;
   /** Saves the edited workout for this athlete; resolves to an error message, '' when saved. */
   onSaveEdit: (assignment: AssignedWorkout, blocks: WorkoutBlock[]) => Promise<string>;
   /** Saves the coach's notes for this athlete's workout; resolves to an error message, '' when saved. */
@@ -54,7 +57,7 @@ export type BoardWorkoutCardProps = {
 };
 
 export function BoardWorkoutCard({
-  chip, athleteName, pace, today, planTable, onClose, onAction, onMove, moveWarnings, onSaveEdit, onSaveNotes, onSend, onToggleKey, onAddAnother,
+  chip, athleteName, pace, today, planTable, onClose, onAction, onMove, moveWarnings, mergeTarget, onMerge, onSaveEdit, onSaveNotes, onSend, onToggleKey, onAddAnother,
 }: BoardWorkoutCardProps) {
   // The layers keep what they show while they close, so they leave as they were.
   const [editing, setEditing] = useState(false);
@@ -234,6 +237,22 @@ export function BoardWorkoutCard({
         {(moveWarnings?.(assignment, moveDay) ?? []).map((warning) => (
           <p key={warning} className="g-small m-0 mt-2 text-partial" data-testid="move-load-warning">⚠ {warning}</p>
         ))}
+        {(() => {
+          // The picked day holds an easy run this one can join: one run instead of two (the drag on the computer
+          // does it with a drop right on that run).
+          const into = moveDay && onMerge ? mergeTarget?.(assignment, moveDay) ?? null : null;
+          if (!into) return null;
+          return (
+            <button
+              type="button"
+              className="g-btn mt-3 w-full min-w-0"
+              onClick={() => { setMoving(false); onMerge?.(assignment, into); }}
+              data-testid="board-workout-merge"
+            >
+              {t('Merge into one run with')} <bdi dir="ltr">{liveWorkoutCode({ ...into, steps: (into.resolvedSteps ?? []) as WorkoutStep[] })}</bdi>
+            </button>
+          );
+        })()}
       </BottomSheet>
     </>
   );
