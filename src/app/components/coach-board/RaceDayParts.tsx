@@ -326,7 +326,7 @@ export function RaceDayEditor({ plan, edit, athleteName, inSheet = false, busy =
       </div>
 
       <div className="flex min-w-0 flex-col gap-1">
-        <div className="grid max-h-[22rem] min-w-0 grid-cols-[minmax(3.5rem,auto)_1fr_1fr_minmax(3.5rem,auto)_auto_2rem] items-center gap-x-2 gap-y-1.5 overflow-y-auto">
+        <div className="grid max-h-[22rem] min-w-0 grid-cols-[auto_minmax(2.5rem,2fr)_minmax(3.25rem,3fr)_auto_auto_2rem] items-center gap-x-1.5 gap-y-1.5 overflow-y-auto">
           <span className="t-caption text-g-muted">{t('Segment')}</span>
           <span className="t-caption text-g-muted">{t('Km')}</span>
           <span className="t-caption text-g-muted">{t('Pace')}</span>
@@ -430,8 +430,8 @@ function RaceRow({ label, row, cumulative, onChange, onUp, onDown, onRemove }: {
   return (
     <>
       <bdi className="min-w-0 truncate t-small font-medium text-g-text" style={ltrIsolate}>{label}</bdi>
-      <input className="g-input g-num min-w-0 text-center text-[16px]" dir="ltr" inputMode="decimal" value={row.km} onChange={(event) => onChange({ km: event.target.value })} aria-label={t('{segment} distance (km)', { segment: label })} />
-      <input className="g-input g-num min-w-0 text-center text-[16px]" dir="ltr" inputMode="numeric" value={row.pace} onChange={(event) => onChange({ pace: event.target.value })} aria-label={t('{segment} pace per km', { segment: label })} />
+      <input className="g-input g-num min-w-0 px-1.5 text-center text-[16px]" dir="ltr" inputMode="decimal" value={row.km} onChange={(event) => onChange({ km: event.target.value })} aria-label={t('{segment} distance (km)', { segment: label })} />
+      <input className="g-input g-num min-w-0 px-1.5 text-center text-[16px]" dir="ltr" inputMode="numeric" value={row.pace} onChange={(event) => onChange({ pace: event.target.value })} aria-label={t('{segment} pace per km', { segment: label })} />
       <bdi className="g-num t-small text-end text-g-text-2" dir="ltr" style={ltrIsolate}>{cumulative != null ? formatDuration(cumulative) : '—'}</bdi>
       <span className="flex items-center" data-testid="race-move-segment">
         {/* Both arrows always hold their place, so the column never shifts between the first and the last split. */}
