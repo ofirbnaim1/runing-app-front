@@ -78,3 +78,15 @@ test('one line per athlete, sorted by name', () => {
   assert.equal(athletes[0].counts.keptPercent, 50);
   assert.equal(athletes[1].counts.keptPercent, 100);
 });
+
+test('a proposed key session nothing was scheduled for counts once its day has passed', async () => {
+  const { droppedCount } = await import('./proposal-review.ts');
+  const unscheduled = [
+    { athleteId: 'a', weekStart: '2026-11-29', pick: { date: '2026-11-30', kind: 'quality' } },
+    { athleteId: 'a', weekStart: '2026-11-29', pick: { date: '2026-12-04', kind: 'long' } },
+    { athleteId: 'b', weekStart: '2026-12-06', pick: { date: '2026-12-07', kind: 'quality' } },
+  ];
+  assert.equal(droppedCount(unscheduled, '2026-11-29', '2026-12-02'), 1);
+  assert.equal(droppedCount(unscheduled, null, '2026-12-10'), 3);
+  assert.equal(droppedCount(undefined, null, '2026-12-10'), 0);
+});

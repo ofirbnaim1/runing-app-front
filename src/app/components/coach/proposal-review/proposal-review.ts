@@ -1,4 +1,4 @@
-import type { ProposalReviewRow } from '../../../api/proposal-review.ts';
+import type { ProposalReviewResponse, ProposalReviewRow } from '../../../api/proposal-review.ts';
 
 // Pure counting for the coach's "proposal review" screen: how much of the week proposal was kept as it was.
 
@@ -85,4 +85,12 @@ export function athletesOf(rows: readonly ProposalReviewRow[], names: ReadonlyMa
   return [...byAthlete.entries()]
     .map(([athleteId, items]) => ({ athleteId, name: names.get(athleteId) ?? '', counts: countVerdicts(items) }))
     .sort((a, b) => a.name.localeCompare(b.name, 'he'));
+}
+
+/**
+ * The week proposal's quality sessions and long runs nothing was scheduled for, once their day has passed (a day
+ * still ahead may yet be scheduled). `week` null = every week.
+ */
+export function droppedCount(unscheduled: ProposalReviewResponse['unscheduled'], week: string | null, today: string): number {
+  return (unscheduled ?? []).filter((item) => (!week || item.weekStart === week) && item.pick.date.slice(0, 10) < today).length;
 }

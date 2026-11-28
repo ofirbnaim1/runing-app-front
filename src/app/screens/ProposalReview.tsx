@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getPlanningAthletes } from '../api/coach';
-import { getProposalReview, type ProposalReviewRow } from '../api/proposal-review';
+import { getProposalReview, type ProposalReviewResponse, type ProposalReviewRow } from '../api/proposal-review';
 import { toApiError } from '../api/client';
 import { t } from '../i18n/i18n.ts';
 import { getPlanningSession } from '../planning-session';
@@ -16,6 +16,7 @@ import {
   REVIEW_VERDICTS,
   athletesOf,
   countVerdicts,
+  droppedCount,
   isKeyRow,
   rowVerdict,
   rowsOfWeek,
@@ -25,9 +26,15 @@ import {
   type ReviewVerdict,
 } from '../components/coach/proposal-review/proposal-review.ts';
 
+/** Today in the device's time zone, yyyy-MM-dd. */
+const localToday = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
+
 type State =
   | { status: 'loading' }
-  | { status: 'ready'; rows: ProposalReviewRow[]; names: Map<string, string> }
+  | { status: 'ready'; rows: ProposalReviewRow[]; names: Map<string, string>; unscheduled: ProposalReviewResponse['unscheduled'] }
   | { status: 'error'; message: string };
 
 const VERDICT_TONE: Readonly<Record<ReviewVerdict, GlassTone>> = {
@@ -75,14 +82,15 @@ function ProposedLine({ row }: { row: ProposalReviewRow }) {
   );
 }
 
-function Summary({ counts }: { counts: ReviewCounts }) {
+function Summary({ counts, dropped }: { counts: ReviewCounts; dropped: number }) {
   const of = counts.proposed ? t('{count} of {total}', { count: String(counts.unchanged), total: String(counts.proposed) }) : t('Nothing approved through the proposal yet');
   return (
-    <div className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-4" data-testid="proposal-review-summary">
+    <div className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-5" data-testid="proposal-review-summary">
       <StatTile label={t('Approved unchanged')} value={percent(counts.keptPercent)} sub={of} />
       <StatTile label={t('Unchanged or small change')} value={percent(counts.closePercent)} />
       <StatTile label={t('Replaced')} value={String(counts.replaced)} />
       <StatTile label={t('Outside the proposal')} value={String(counts.manual + counts.added)} />
+      <StatTile label={t('Proposed, not scheduled')} value={String(dropped)} />
     </div>
   );
 }
@@ -106,7 +114,7 @@ export function ProposalReview() {
       .then(([review, athletes]) => {
         if (cancelled) return;
         const names = new Map((athletes.items ?? []).map((athlete) => [athlete.athleteId, athlete.displayName || `${athlete.firstName} ${athlete.lastName}`.trim()]));
-        setState({ status: 'ready', rows: (review.rows ?? []).filter(isKeyRow), names });
+        setState({ status: 'ready', rows: (review.rows ?? []).filter(isKeyRow), names, unscheduled: review.unscheduled ?? [] });
       })
       .catch((error) => !cancelled && setState({ status: 'error', message: toApiError(error).message || t('Could not load the proposal review.') }));
     return () => {
@@ -118,6 +126,7 @@ export function ProposalReview() {
   const weeks = useMemo(() => (ready ? weeksOf(ready.rows) : []), [ready]);
   const weekRows = useMemo(() => (ready ? rowsOfWeek(ready.rows, week) : []), [ready, week]);
   const counts = useMemo(() => countVerdicts(weekRows), [weekRows]);
+  const dropped = ready ? droppedCount(ready.unscheduled, week, localToday()) : 0;
   const athletes = useMemo(() => (ready ? athletesOf(weekRows, ready.names) : []), [ready, weekRows]);
   const shown = filter === 'all' ? weekRows : weekRows.filter((row) => rowVerdict(row) === filter);
   const nameOf = (athleteId: string) => ready?.names.get(athleteId) || '—';
@@ -151,7 +160,7 @@ export function ProposalReview() {
             ))}
           </div>
 
-          <Summary counts={counts} />
+          <Summary counts={counts} dropped={dropped} />
           <p className="g-small g-muted m-0">
             {t('Only quality sessions and long runs are counted; easy runs are not. A proposed session you rejected is not saved, so it is not counted.')}
           </p>
