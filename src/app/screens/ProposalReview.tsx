@@ -1,30 +1,34 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getPlanningAthletes } from '../api/coach';
-import { getProposalReview, type ProposalReviewResponse, type ProposalReviewRow } from '../api/proposal-review';
+import { getPlanningAthletes, getWeekAutofillContext } from '../api/coach';
+import { getProposalReview, type ProposalReviewResponse } from '../api/proposal-review';
 import { toApiError } from '../api/client';
 import { t } from '../i18n/i18n.ts';
 import { getPlanningSession } from '../planning-session';
-import { GlassCard, GlassEmptyState, GlassErrorState, GlassLoadingState, PageHeader, StatTile, ToneBadge } from '../components/glass';
-import type { GlassTone } from '../components/glass/glass-utils.ts';
+import { GlassCard, GlassEmptyState, GlassErrorState, GlassLoadingState, PageHeader, StatTile } from '../components/glass';
 import { useIsDesktopDialog } from '../components/ui/bottom-sheet';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { WEEK_PROPOSAL_PATH } from '../components/coach-board/WeekProposalCard';
-import { raceDayText } from '../utils/raceForecast.ts';
 import { ReadinessOverview } from '../components/coach/proposal-review/ReadinessOverview';
+import { ProposalDebrief, debriefStatusLabel } from '../components/coach/proposal-review/ProposalDebrief';
 import {
   MEASURE_FROM,
-  REVIEW_VERDICTS,
   athletesOf,
   countVerdicts,
   droppedCount,
   isKeyRow,
-  rowVerdict,
   rowsOfWeek,
   weekRangeText,
   weeksOf,
   type ReviewCounts,
-  type ReviewVerdict,
 } from '../components/coach/proposal-review/proposal-review.ts';
+import {
+  DEBRIEF_STATUSES,
+  athleteWeeks,
+  buildDebrief,
+  debriefCounts,
+  debriefScore,
+  type DebriefStatus,
+} from '../components/coach/proposal-review/proposal-debrief.ts';
 
 /** Today in the device's time zone, yyyy-MM-dd. */
 const localToday = () => {
@@ -34,58 +38,19 @@ const localToday = () => {
 
 type State =
   | { status: 'loading' }
-  | { status: 'ready'; rows: ProposalReviewRow[]; names: Map<string, string>; unscheduled: ProposalReviewResponse['unscheduled'] }
+  | { status: 'ready'; review: ProposalReviewResponse; names: Map<string, string> }
   | { status: 'error'; message: string };
 
-const VERDICT_TONE: Readonly<Record<ReviewVerdict, GlassTone>> = {
-  unchanged: 'good',
-  minor: 'partial',
-  replaced: 'bad',
-  added: 'planned',
-  manual: 'neutral',
-};
-
-function verdictLabel(verdict: ReviewVerdict): string {
-  switch (verdict) {
-    case 'unchanged': return t('Unchanged');
-    case 'minor': return t('Small change');
-    case 'replaced': return t('Replaced');
-    case 'added': return t('Added in the proposal');
-    default: return t('Outside the proposal');
-  }
-}
+/** How many of the newest weeks are asked for the coach's rejections (one request each). */
+const REJECTION_WEEKS = 3;
 
 const percent = (value: number | null) => (value == null ? '—' : `${value}%`);
-const km = (value?: number | null) => (value ? `${Math.round(value * 10) / 10} ${t('km')}` : '');
 
-/** The workout as one line: its code when it has one, else its name. Codes are Latin, so they stay left to right. */
-function WorkoutLine({ code, name, distanceKm }: { code?: string | null; name?: string | null; distanceKm?: number | null }) {
-  const text = (code || name || '').trim();
-  if (!text) return <span className="g-muted">—</span>;
-  return (
-    <span className="min-w-0 break-words">
-      <bdi dir={code ? 'ltr' : undefined}>{text}</bdi>
-      {distanceKm ? <span className="g-small g-muted"> · {km(distanceKm)}</span> : null}
-    </span>
-  );
-}
-
-function ProposedLine({ row }: { row: ProposalReviewRow }) {
-  const proposal = row.proposal;
-  if (!proposal || proposal.kind === 'none') return <span className="g-small g-muted">{t('Nothing was proposed here')}</span>;
-  const moved = proposal.date && proposal.date.slice(0, 10) !== row.scheduledDate.slice(0, 10);
-  return (
-    <span className="min-w-0 break-words">
-      <WorkoutLine code={proposal.code} name={proposal.name} distanceKm={proposal.distanceKm} />
-      {moved ? <span className="g-small g-muted"> · {raceDayText(proposal.date)}</span> : null}
-    </span>
-  );
-}
-
-function Summary({ counts, dropped }: { counts: ReviewCounts; dropped: number }) {
+function Summary({ counts, dropped, score }: { counts: ReviewCounts; dropped: number; score: number | null }) {
   const of = counts.proposed ? t('{count} of {total}', { count: String(counts.unchanged), total: String(counts.proposed) }) : t('Nothing approved through the proposal yet');
   return (
-    <div className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-5" data-testid="proposal-review-summary">
+    <div className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-6" data-testid="proposal-review-summary">
+      <StatTile label={t('Proposal score')} value={score == null ? '—' : String(score)} sub={t('out of 100')} />
       <StatTile label={t('Approved unchanged')} value={percent(counts.keptPercent)} sub={of} />
       <StatTile label={t('Unchanged or small change')} value={percent(counts.closePercent)} />
       <StatTile label={t('Replaced')} value={String(counts.replaced)} />
@@ -96,16 +61,18 @@ function Summary({ counts, dropped }: { counts: ReviewCounts; dropped: number })
 }
 
 /**
- * "בקרת הצעות" (coach sub-screen, reached from the week proposal and the desktop sidebar): how much of the week
- * proposal the coach kept, per week and per athlete, and every scheduled run next to what was proposed for it.
+ * "תחקיר הצעות" (coach sub-screen, reached from Home, the week proposal and the desktop sidebar): how much of the
+ * week proposal the coach kept, per week and per athlete, and a debrief of every quality session and long run: what
+ * was proposed and why, what the coach did with it, a score and the conclusion.
  */
 export function ProposalReview() {
-  const { clubId } = getPlanningSession();
+  const { clubId, coachEmail } = getPlanningSession();
   const desktop = useIsDesktopDialog();
   const [state, setState] = useState<State>({ status: 'loading' });
   const [week, setWeek] = useState<string | null>(null);
-  const [filter, setFilter] = useState<ReviewVerdict | 'all'>('all');
+  const [filter, setFilter] = useState<DebriefStatus | 'all'>('all');
   const [reloadKey, setReloadKey] = useState(0);
+  const [rejected, setRejected] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map());
 
   useEffect(() => {
     let cancelled = false;
@@ -114,7 +81,7 @@ export function ProposalReview() {
       .then(([review, athletes]) => {
         if (cancelled) return;
         const names = new Map((athletes.items ?? []).map((athlete) => [athlete.athleteId, athlete.displayName || `${athlete.firstName} ${athlete.lastName}`.trim()]));
-        setState({ status: 'ready', rows: (review.rows ?? []).filter(isKeyRow), names, unscheduled: review.unscheduled ?? [] });
+        setState({ status: 'ready', review: { ...review, rows: (review.rows ?? []).filter(isKeyRow) }, names });
       })
       .catch((error) => !cancelled && setState({ status: 'error', message: toApiError(error).message || t('Could not load the proposal review.') }));
     return () => {
@@ -123,13 +90,47 @@ export function ProposalReview() {
   }, [clubId, reloadKey]);
 
   const ready = state.status === 'ready' ? state : null;
-  const weeks = useMemo(() => (ready ? weeksOf(ready.rows) : []), [ready]);
-  const weekRows = useMemo(() => (ready ? rowsOfWeek(ready.rows, week) : []), [ready, week]);
+
+  // The coach's rejections live with the week's settings: asked for the newest weeks that have an unscheduled proposal.
+  const openWeeks = useMemo(
+    () => [...new Set((ready?.review.unscheduled ?? []).map((item) => item.weekStart))].sort().reverse().slice(0, REJECTION_WEEKS).join(','),
+    [ready],
+  );
+  useEffect(() => {
+    if (!openWeeks) return;
+    let cancelled = false;
+    Promise.all(openWeeks.split(',').map((weekStart) => getWeekAutofillContext({ clubId, coachEmail, weekStart }).then((context) => ({ weekStart, context })).catch(() => null)))
+      .then((results) => {
+        if (cancelled) return;
+        const map = new Map<string, ReadonlySet<string>>();
+        for (const result of results) {
+          for (const athlete of result?.context.athletes ?? []) {
+            const days = new Set<string>(athlete.rejectedDatesThisWeek ?? []);
+            if (athlete.rejectedAllThisWeek) days.add('all');
+            if (days.size) map.set(`${athlete.athleteId}|${result!.weekStart}`, days);
+          }
+        }
+        setRejected(map);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [clubId, coachEmail, openWeeks]);
+
+  const rows = ready?.review.rows ?? [];
+  const weeks = useMemo(() => (ready ? weeksOf(ready.review.rows) : []), [ready]);
+  const weekRows = useMemo(() => (ready ? rowsOfWeek(ready.review.rows, week) : []), [ready, week]);
   const counts = useMemo(() => countVerdicts(weekRows), [weekRows]);
-  const dropped = ready ? droppedCount(ready.unscheduled, week, localToday()) : 0;
   const athletes = useMemo(() => (ready ? athletesOf(weekRows, ready.names) : []), [ready, weekRows]);
-  const shown = filter === 'all' ? weekRows : weekRows.filter((row) => rowVerdict(row) === filter);
-  const nameOf = (athleteId: string) => ready?.names.get(athleteId) || '—';
+  const today = localToday();
+  const dropped = ready ? droppedCount(ready.review.unscheduled, week, today) : 0;
+  const debrief = useMemo(() => (ready ? buildDebrief(ready.review, today, rejected) : []), [ready, rejected, today]);
+  const weekDebrief = useMemo(() => (week ? debrief.filter((item) => item.weekStart === week) : debrief), [debrief, week]);
+  const statusCounts = useMemo(() => debriefCounts(weekDebrief), [weekDebrief]);
+  const blocks = useMemo(
+    () => (ready ? athleteWeeks(filter === 'all' ? weekDebrief : weekDebrief.filter((item) => item.status === filter), ready.names, ready.review.weeks) : []),
+    [filter, ready, weekDebrief],
+  );
 
   return (
     <div className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-10 pt-safe lg:px-0 lg:pb-0 lg:pt-0" data-testid="proposal-review">
@@ -143,7 +144,7 @@ export function ProposalReview() {
         <GlassLoadingState label={t('Loading the proposal review...')} />
       ) : state.status === 'error' ? (
         <GlassErrorState title={t('Could not load the proposal review.')} description={state.message} onRetry={() => setReloadKey((key) => key + 1)} />
-      ) : state.rows.length === 0 ? (
+      ) : rows.length === 0 && debrief.length === 0 ? (
         <div className="flex min-w-0 flex-col gap-4">
           <GlassEmptyState title={t('No measured week yet')}
             description={t('Approve a week through the proposal and it shows here: what was proposed, what you scheduled, and what changed. Measuring starts with the week of 29.11.')} />
@@ -160,9 +161,9 @@ export function ProposalReview() {
             ))}
           </div>
 
-          <Summary counts={counts} dropped={dropped} />
+          <Summary counts={counts} dropped={dropped} score={debriefScore(weekDebrief)} />
           <p className="g-small g-muted m-0">
-            {t('Only quality sessions and long runs are counted; easy runs are not. A proposed session you rejected is not saved, so it is not counted.')}
+            {t('Only quality sessions and long runs are counted; easy runs are not. Every session you schedule is compared with my proposal, from any screen.')}
           </p>
 
           <GlassCard>
@@ -217,70 +218,20 @@ export function ProposalReview() {
 
           <ReadinessOverview names={state.names} />
 
-          <div className="flex min-w-0 flex-wrap gap-2" role="group" aria-label={t('What changed')}>
+          <h2 className="t-body m-0 font-semibold text-g-text">{t('Debrief by session')}</h2>
+          <div className="flex min-w-0 flex-wrap gap-2" role="group" aria-label={t('Status')}>
             <button type="button" className="g-chip g-chip-sm" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>{t('All')}</button>
-            {REVIEW_VERDICTS.map((verdict) => (
-              <button key={verdict} type="button" className="g-chip g-chip-sm" aria-pressed={filter === verdict} onClick={() => setFilter(verdict)}>
-                {verdictLabel(verdict)} · {counts[verdict]}
+            {DEBRIEF_STATUSES.filter((status) => statusCounts[status] > 0 || filter === status).map((status) => (
+              <button key={status} type="button" className="g-chip g-chip-sm" aria-pressed={filter === status} onClick={() => setFilter(status)}>
+                {debriefStatusLabel(status)} · {statusCounts[status]}
               </button>
             ))}
           </div>
 
-          {shown.length === 0 ? (
+          {blocks.length === 0 ? (
             <GlassEmptyState title={t('No runs here')} description={t('Choose another week or another filter.')} />
-          ) : desktop ? (
-            <GlassCard>
-              <div className="g-table-scroll">
-                <table className="g-table g-rf-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('Athlete')}</th>
-                      <th scope="col">{t('Day')}</th>
-                      <th scope="col">{t('Scheduled')}</th>
-                      <th scope="col">{t('Proposed')}</th>
-                      <th scope="col">{t('What changed')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {shown.map((row) => {
-                      const verdict = rowVerdict(row);
-                      return (
-                        <tr key={row.assignedWorkoutId}>
-                          <td>{nameOf(row.athleteId)}</td>
-                          <td>{raceDayText(row.scheduledDate)}</td>
-                          <td className="g-rf-wrap"><WorkoutLine code={row.code} name={row.name} distanceKm={row.distanceKm} /></td>
-                          <td className="g-rf-wrap"><ProposedLine row={row} /></td>
-                          <td><ToneBadge tone={VERDICT_TONE[verdict]}>{verdictLabel(verdict)}</ToneBadge></td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </GlassCard>
           ) : (
-            <div className="flex min-w-0 flex-col gap-3">
-              {shown.map((row) => {
-                const verdict = rowVerdict(row);
-                return (
-                  <GlassCard key={row.assignedWorkoutId} as="article">
-                    <div className="flex min-w-0 flex-col gap-2">
-                      <div className="flex min-w-0 items-start justify-between gap-3">
-                        <div className="flex min-w-0 flex-col">
-                          <span className="t-body font-semibold text-g-text">{nameOf(row.athleteId)}</span>
-                          <span className="g-small g-muted">{raceDayText(row.scheduledDate)}</span>
-                        </div>
-                        <ToneBadge tone={VERDICT_TONE[verdict]}>{verdictLabel(verdict)}</ToneBadge>
-                      </div>
-                      <div className="flex min-w-0 flex-col"><span className="g-label">{t('Scheduled')}</span><WorkoutLine code={row.code} name={row.name} distanceKm={row.distanceKm} /></div>
-                      {verdict === 'unchanged' ? null : (
-                        <div className="flex min-w-0 flex-col"><span className="g-label">{t('Proposed')}</span><ProposedLine row={row} /></div>
-                      )}
-                    </div>
-                  </GlassCard>
-                );
-              })}
-            </div>
+            <ProposalDebrief blocks={blocks} />
           )}
         </div>
       )}

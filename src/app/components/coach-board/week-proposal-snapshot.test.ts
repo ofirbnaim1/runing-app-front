@@ -29,9 +29,9 @@ test('only quality sessions and long runs are saved, a catalog pick by its own n
     { date: '2026-12-04', km: 20, kind: 'long', templateId: 'tpl-l' },
   ] as unknown as AutofillSuggestion[];
   assert.deepEqual(snapshotPicks(suggestions), [
-    { date: '2026-11-30', kind: 'quality', templateId: 'tpl-1', code: 'HILL', name: 'Hills', distanceKm: 10 },
-    { date: '2026-12-02', kind: 'quality', templateId: null, code: 'FRTK', name: 'Fartlek', distanceKm: 10 },
-    { date: '2026-12-04', kind: 'long', templateId: 'tpl-l', code: null, name: null, distanceKm: 20 },
+    { date: '2026-11-30', kind: 'quality', templateId: 'tpl-1', code: 'HILL', name: 'Hills', distanceKm: 10, why: null },
+    { date: '2026-12-02', kind: 'quality', templateId: null, code: 'FRTK', name: 'Fartlek', distanceKm: 10, why: null },
+    { date: '2026-12-04', kind: 'long', templateId: 'tpl-l', code: null, name: null, distanceKm: 20, why: null },
   ]);
 });
 
