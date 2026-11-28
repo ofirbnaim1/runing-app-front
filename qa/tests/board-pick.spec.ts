@@ -164,10 +164,15 @@ test('a proposed long run opens the same card, and its עריכה goes back to i
   await expect(card).toBeVisible({ timeout: 15_000 });
   await expect(card.getByTestId('board-proposal-card-approve')).toBeVisible();
 
+  // 2026-11-28: עריכה of the long run opens the same workout builder as a quality session, not a km form.
   await card.getByTestId('board-proposal-card-edit').click();
-  await expect(card).toBeHidden();
-  await expect(page.getByTestId('suggestion-editor')).toBeVisible();
+  const layer = page.getByTestId('assign-edit-layer');
+  await expect(layer).toBeVisible();
+  await expect(page.getByTestId('suggestion-editor')).toHaveCount(0);
+  await expect(layer.getByTestId('assign-edit-layer-note')).toHaveText('זו הצעה. השינוי נשמר בהצעה ויישלח רק אחרי אישור.');
+  await page.screenshot({ path: info.outputPath('long-edit-builder.png') });
   await page.keyboard.press('Escape');
+  await expect(layer).toBeHidden();
   await expect(card).toBeVisible();
 });
 
