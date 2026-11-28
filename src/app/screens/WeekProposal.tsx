@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { PROPOSAL_REVIEW_PATH } from '../components/coach/proposal-review/proposal-review.ts';
 import { Check, Eye, Minus, Plus, Undo2, X } from 'lucide-react';
@@ -411,6 +411,28 @@ function Decision({ api, row }: { api: WeekProposalsApi; row: ProposalRow }) {
   return null;
 }
 
+/**
+ * The planned paces above the ladder. They stay pinned while the ladder scrolls under them, so a pick swaps the table
+ * in place, but only while they fit in half the sheet: a long workout pinned taller than the sheet hid its own last
+ * parts and the whole ladder, and nothing scrolled. Then the paces scroll away with the rest.
+ */
+function PinnedPaces({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [tall, setTall] = useState(false);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    const body = node?.closest('.g-sheet-body');
+    if (!node || !(body instanceof HTMLElement)) return;
+    const check = () => setTall(node.offsetHeight > body.clientHeight * 0.5);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(node);
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={ref} className="g-wp-pinned" data-tall={tall ? '' : undefined} data-testid="wp-pinned-paces">{children}</div>;
+}
+
 function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; target: EditTarget | null; onTarget: (target: EditTarget) => void; onClose: () => void }) {
   const row = target ? api.proposals.find((item) => item.athleteId === target.athleteId) : undefined;
   const result = target ? api.autofill.results.get(target.athleteId) : undefined;
@@ -467,9 +489,9 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
             <>
               {/* The paces stay pinned while the ladder scrolls under them: a pick swaps the table in place. */}
               {steps.length > 0 ? (
-                <div className="g-wp-pinned" data-testid="wp-pinned-paces">
+                <PinnedPaces>
                   <ProposalWorkoutPeek steps={steps} pace={api.paceOf(row.athleteId)} athleteId={row.athleteId} name={pickedName} />
-                </div>
+                </PinnedPaces>
               ) : null}
               <span className="g-small g-muted">{t('The {type} ladder: your Library and the catalog', { type: workoutTypeLabel(type) || type })}</span>
               <div className="g-wp-group">
@@ -501,9 +523,9 @@ function EditSheet({ api, target, onTarget, onClose }: { api: WeekProposalsApi; 
             <div className="g-wp-group">
               {/* The long run is a Library workout: its planned paces, like a quality session's. */}
               {run.kind === 'long' && steps.length > 0 ? (
-                <div className="g-wp-pinned" data-testid="wp-pinned-paces">
+                <PinnedPaces>
                   <ProposalWorkoutPeek steps={steps} pace={api.paceOf(row.athleteId)} athleteId={row.athleteId} name={pickedName} />
-                </div>
+                </PinnedPaces>
               ) : null}
               <div className="g-wp-gr" data-static="">
                 <span className="g-small">{t('{title} · distance', { title: suggestionTitle(run) })}</span>
