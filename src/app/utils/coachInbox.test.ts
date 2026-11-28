@@ -211,6 +211,21 @@ test('a workout to review with its run links to the run page, the athlete email 
   assert.deepEqual(rows[0].link, { to: '/workout/g%2F77', label: 'Review the workout', state: { athleteEmail: 'dana@x.com', source: 'coach-inbox' } });
 });
 
+test('a workout to review shows the day it was run, not when it was linked', async () => {
+  const { formatInboxRowTime } = await import('./coachInbox.ts');
+  const now = new Date('2026-11-28T10:00:00Z');
+  const rows = buildInboxRows([
+    { athleteId: 'a-chen', displayName: 'Chen', attentionItems: [{ reason: 'workout_to_review', occurredAt: '2026-11-28T08:00:00Z', detail: null, handled: false, workoutId: 'w-1', runDate: '2026-11-25' }] },
+    { athleteId: 'a-old', displayName: 'Old', attentionItems: [{ reason: 'workout_to_review', occurredAt: '2026-11-28T08:00:00Z', detail: null, handled: false, workoutId: 'w-2', runDate: 'bad' }] },
+  ] as never, {}, now);
+  setLang('he');
+  assert.equal(formatInboxRowTime(rows.find((row) => row.athleteId === 'a-chen')!, now), 'רץ/ה ב־25.11');
+  const old = rows.find((row) => row.athleteId === 'a-old')!;
+  assert.equal(old.runDate, null);
+  assert.equal(formatInboxRowTime(old, now), formatRelativeTime(old.occurredAt, now));
+  setLang('en');
+});
+
 test('the inbox line is built in Hebrew from the workouts: when + which, never the tag again', async () => {
   const { describeAttentionWorkouts } = await import('./coachInbox.ts');
   const now = new Date(2026, 9, 27, 9, 0); // Tuesday

@@ -572,7 +572,10 @@ export function hasAnyTrainingLoad(bars: ReadonlyArray<TrainingLoadBar>): boolea
 
 export type WeekWorkoutRow = {
   assignedWorkoutId: string;
+  /** The day the row shows on: the day of its linked run once done, else its planned day. */
   date: string;
+  /** The day the coach planned it; differs from `date` when the run happened on another day. */
+  plannedDate: string;
   name: string;
   status: ExecutionStatus | null;
   plannedDistanceKm: number | null;
@@ -585,6 +588,19 @@ export type WeekWorkoutRow = {
   athleteFeedback: AthleteFeedbackDto | null;
 };
 
+/**
+ * The day a linked workout was really run (owner 2026-11-28: a done workout shows on the day it was run, not the
+ * planned one): the backend's completedOnDate, else the linked run's own day. Null while nothing is linked.
+ */
+export function doneOnDate(
+  item: Pick<WeeklySummaryPlannedItem, 'activityId'> & { completedOnDate?: string | null },
+  activity?: Pick<WeeklySummaryActivityItem, 'localDate'> | null,
+): string | null {
+  if (!item.activityId) return null;
+  const day = (item.completedOnDate || activity?.localDate || '').slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
+}
+
 export function buildWeekWorkoutRows(summary: AthleteWeeklySummaryResponse | null | undefined): WeekWorkoutRow[] {
   const days = Array.isArray(summary?.days) ? summary.days : [];
   const activitiesById = new Map<string, WeeklySummaryActivityItem>();
@@ -592,9 +608,11 @@ export function buildWeekWorkoutRows(summary: AthleteWeeklySummaryResponse | nul
 
   return days.flatMap((day) => (day.planned ?? []).map((item: WeeklySummaryPlannedItem) => {
     const activity = item.activityId ? activitiesById.get(item.activityId) : undefined;
+    const plannedDate = (item.scheduledDate || day.date).slice(0, 10);
     return {
       assignedWorkoutId: item.assignedWorkoutId,
-      date: item.scheduledDate || day.date,
+      date: doneOnDate(item, activity) ?? plannedDate,
+      plannedDate,
       name: item.name,
       status: item.executionStatus ?? null,
       plannedDistanceKm: numberOrNull(item.plannedDistanceKm),

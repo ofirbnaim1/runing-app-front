@@ -4,6 +4,7 @@ import { getLocale, t } from '../../i18n/i18n.ts';
 import { type AthleteWeek, type WeekDay, type WeekEntry } from '../../utils/athleteWeek.ts';
 import { ToneBadge } from '../glass';
 import { cn } from '../ui/utils';
+import { MovedTrace } from '../week/MovedWorkout';
 import { WeekEntryCard } from '../week/WeekEntryCard';
 import { formatDayCount, formatWeekKm, weekProgressFraction } from './calendar-week-model.ts';
 import { getSelectedDayEmptyMessage } from './calendar-utils.ts';
@@ -91,7 +92,8 @@ type DayEntriesProps = {
 /** The workouts of one day as cards (structure, paces, notes, what was run), or the day's empty line. */
 export function DayEntries({ day, details, periodHasWorkouts, loading = false, error = false, onOpenPlan, onOpenRun }: DayEntriesProps) {
   const entries = day?.entries ?? [];
-  if (entries.length === 0) {
+  const traces = day?.movedOut ?? [];
+  if (entries.length === 0 && traces.length === 0) {
     const message = getSelectedDayEmptyMessage({ loading, error, dayCount: 0, periodHasWorkouts });
     if (!message) return null;
     return (
@@ -112,6 +114,7 @@ export function DayEntries({ day, details, periodHasWorkouts, loading = false, e
           onOpenRun={onOpenRun}
         />
       ))}
+      {traces.map((entry) => <MovedTrace key={`${entry.id}-moved`} entry={entry} onOpen={(item) => onOpenRun(item)} />)}
     </div>
   );
 }

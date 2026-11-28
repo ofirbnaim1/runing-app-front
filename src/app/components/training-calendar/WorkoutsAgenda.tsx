@@ -16,6 +16,7 @@ import { kindStyle } from './WorkoutsMonth';
 import { getDayKind, splitDayEntries } from './workouts-screen-model.ts';
 import { plannedPaceSeconds, type AgendaRow } from './agenda-model.ts';
 import { breakAtJoints, FitOneLine } from '../brand/FitOneLine';
+import { MovedTrace, PlannedForLine } from '../week/MovedWorkout';
 
 /** The id of a day's row, for scrolling to it. */
 export const agendaRowId = (dayKey: string) => `agenda-${dayKey}`;
@@ -96,9 +97,10 @@ function AgendaDay({ day, active, away, onOpen, onOpenRun, onOpenAway }: {
         {day.isToday ? <span className="g-wcard-tag">{t('Today')}</span> : null}
       </h3>
       {away.map((event) => <AwayDayRow key={event.eventId} event={event} onOpen={onOpenAway} />)}
-      {day.entries.length === 0 && away.length === 0 ? <p className="g-ag-free">{t('Rest')}</p> : null}
+      {day.entries.length === 0 && day.movedOut.length === 0 && away.length === 0 ? <p className="g-ag-free">{t('Rest')}</p> : null}
       {planned.map((entry) => <AgendaEntry key={entry.id} entry={entry} onOpen={onOpen} />)}
       {extra.map((entry) => <AgendaEntry key={entry.id} entry={entry} onOpen={(item) => onOpenRun(item)} />)}
+      {day.movedOut.map((entry) => <MovedTrace key={`${entry.id}-moved`} entry={entry} onOpen={onOpen} />)}
     </section>
   );
 }
@@ -119,6 +121,7 @@ export function AgendaEntry({ entry, onOpen }: { entry: WeekEntry; onOpen: (entr
       <span className="g-ag-name">
         <b><FitOneLine minPx={11} dir="auto">{breakAtJoints(getEntryTitle(entry))}</FitOneLine></b>
         <AgendaFacts entry={entry} />
+        <PlannedForLine entry={entry} />
       </span>
       {entry.reviewed ? <ReviewedMark className="self-center" /> : null}
     </button>

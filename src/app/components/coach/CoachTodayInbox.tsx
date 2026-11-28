@@ -15,7 +15,7 @@ import {
   buildInboxRows,
   canMarkReasonHandled,
   describeHandledToast,
-  formatRelativeTime,
+  formatInboxRowTime,
   splitInbox,
   withoutRace,
   type InboxRow,
@@ -396,7 +396,7 @@ export function CoachTodayInbox({
   const actionsShell = 'flex shrink-0 items-center gap-1 self-center';
 
   const renderHandledRow = (row: InboxRow) => {
-    const time = formatRelativeTime(row.occurredAt, now);
+    const time = formatInboxRowTime(row, now);
     return (
       <li key={row.key} className={cn(rowShell, 'py-2 opacity-70')} data-handled="true">
         <GlassAvatar name={row.name} size="sm" />
@@ -482,7 +482,7 @@ export function CoachTodayInbox({
     const closable = canMarkHandled ? handleableRows(card) : [];
     const errors = card.items.map((item) => rowErrors[item.key]).filter(Boolean);
     const row = first.kind === 'attention' ? first.row : null;
-    const time = row ? formatRelativeTime(row.occurredAt, now) : '';
+    const time = row ? formatInboxRowTime(row, now) : '';
     const email = emails.get(card.athleteId) ?? '';
     const reply = first.kind === 'attention' && first.row.reason === 'new_comment' && first.threadKey && email && canMarkHandled
       ? { threadKey: first.threadKey, row: first.row }
@@ -548,7 +548,7 @@ export function CoachTodayInbox({
             <div className="flex min-w-0 items-start gap-2">
               <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2">
                 <Link className="t-body min-w-0 text-g-text no-underline hover:underline" to={athleteViewLink(card.athleteId)} state={withBackNavigation({}, back)}><FitOneLine>{card.name}</FitOneLine></Link>
-                {time && row?.occurredAt ? <time className="g-small g-muted whitespace-nowrap" dateTime={row.occurredAt}>{time}</time> : null}
+                {time && row?.occurredAt ? <time className="g-small g-muted whitespace-nowrap" dateTime={(row.reason === 'workout_to_review' && row.runDate) || row.occurredAt}>{time}</time> : null}
               </div>
               {firstAsRow ? null : firstActions}
             </div>

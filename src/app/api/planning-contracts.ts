@@ -245,6 +245,8 @@ export interface AssignedWorkout extends AuditMetadata {
   garminActivityId?: string | null;
   sentAt?: string | null;
   completedAt?: string | null;
+  /** The athlete-local day of the linked run (yyyy-MM-dd); null while nothing is linked or on an older backend. */
+  completedOnDate?: string | null;
   /** Developer text from the delivery attempt: coach-only secondary detail, never shown to athletes. */
   lastDeliveryError?: string;
   /** Machine-readable reason for a failed delivery; map it to copy with utils/garminDelivery. */
@@ -730,6 +732,8 @@ export interface WeeklySummaryPlannedItem {
   scheduledDate: string;
   executionStatus?: ExecutionStatus | null;
   activityId?: string | null;
+  /** The athlete-local day of the linked run (yyyy-MM-dd); null while nothing is linked or on an older backend. */
+  completedOnDate?: string | null;
   plannedDistanceKm?: number | null;
   plannedDurationSeconds?: number | null;
   compliance?: WorkoutComplianceSummaryDto | null;
@@ -847,6 +851,8 @@ export interface CoachAttentionItem {
   workoutId?: string | null;
   activityId?: string | null;
   count?: number | null;
+  /** workout_to_review: the day (yyyy-MM-dd) the latest waiting workout was run; null on runs saved before it existed. */
+  runDate?: string | null;
   /** new_comment: the thread of the latest unread comment ("w:{assignedWorkoutId}" or "a:{activityId}"). */
   threadKey?: string | null;
   /** The workouts behind the reason, by date (yyyy-MM-dd), so the app writes its own line; null when not about workouts. */

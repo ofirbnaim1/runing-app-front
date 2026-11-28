@@ -343,6 +343,32 @@ test('week rows join planned items to their linked run', () => {
   assert.deepEqual(buildWeekWorkoutRows(null), []);
 });
 
+// Owner 2026-11-28 (Chen): the Saturday easy run was run on Friday; the week showed it on Saturday and Friday as rest.
+test('a done workout shows on the day it was run; its planned day is kept for the trace', () => {
+  const week = {
+    weekStart: '2026-11-22',
+    days: [
+      { date: '2026-11-27', planned: [], activities: [{ activityId: 'r-fri', localDate: '2026-11-27', distanceKm: 4.55, assignedWorkoutId: 'aw-sat' }] },
+      {
+        date: '2026-11-28',
+        planned: [
+          { assignedWorkoutId: 'aw-sat', name: 'EASY·30m', scheduledDate: '2026-11-28', executionStatus: 'completed' as const, activityId: 'r-fri' },
+          { assignedWorkoutId: 'aw-old', name: 'Long', scheduledDate: '2026-11-28', executionStatus: 'completed' as const, activityId: 'r-x', completedOnDate: '2026-11-26' },
+          { assignedWorkoutId: 'aw-next', name: 'Easy', scheduledDate: '2026-11-28', executionStatus: 'planned' as const, activityId: null },
+        ],
+        activities: [],
+      },
+    ],
+  };
+  const rows = buildWeekWorkoutRows(week);
+  assert.deepEqual(rows.map((row) => [row.assignedWorkoutId, row.date, row.plannedDate]), [
+    ['aw-sat', '2026-11-27', '2026-11-28'],
+    ['aw-old', '2026-11-26', '2026-11-28'],
+    ['aw-next', '2026-11-28', '2026-11-28'],
+  ]);
+  assert.equal(rows[0].actualDistanceKm, 4.55);
+});
+
 test('link picker offers unplanned runs; only unlinked, started workouts can be linked', () => {
   const runs = getUnplannedRuns(summary);
   assert.deepEqual(runs.map((run) => run.activityId), ['r2']);
