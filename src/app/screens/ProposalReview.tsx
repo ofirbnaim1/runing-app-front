@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getPlanningAthletes, getWeekAutofillContext } from '../api/coach';
-import { getProposalReview, type ProposalReviewResponse } from '../api/proposal-review';
+import { getProposalReview, saveProposalReviewNote, type ProposalReviewResponse } from '../api/proposal-review';
 import { toApiError } from '../api/client';
 import { t } from '../i18n/i18n.ts';
 import { getPlanningSession } from '../planning-session';
@@ -9,7 +9,7 @@ import { useIsDesktopDialog } from '../components/ui/bottom-sheet';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { WEEK_PROPOSAL_PATH } from '../components/coach-board/WeekProposalCard';
 import { ReadinessOverview } from '../components/coach/proposal-review/ReadinessOverview';
-import { ProposalDebrief, debriefStatusLabel } from '../components/coach/proposal-review/ProposalDebrief';
+import { ProposalDebrief, debriefStatusLabel, type SaveDebriefNote } from '../components/coach/proposal-review/ProposalDebrief';
 import {
   MEASURE_FROM,
   athletesOf,
@@ -27,6 +27,7 @@ import {
   buildDebrief,
   debriefCounts,
   debriefScore,
+  notesMap,
   type DebriefStatus,
 } from '../components/coach/proposal-review/proposal-debrief.ts';
 
@@ -73,6 +74,7 @@ export function ProposalReview() {
   const [filter, setFilter] = useState<DebriefStatus | 'all'>('all');
   const [reloadKey, setReloadKey] = useState(0);
   const [rejected, setRejected] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map());
+  const [notes, setNotes] = useState<ReadonlyMap<string, string>>(new Map());
 
   useEffect(() => {
     let cancelled = false;
@@ -82,6 +84,7 @@ export function ProposalReview() {
         if (cancelled) return;
         const names = new Map((athletes.items ?? []).map((athlete) => [athlete.athleteId, athlete.displayName || `${athlete.firstName} ${athlete.lastName}`.trim()]));
         setState({ status: 'ready', review: { ...review, rows: (review.rows ?? []).filter(isKeyRow) }, names });
+        setNotes(notesMap(review.notes));
       })
       .catch((error) => !cancelled && setState({ status: 'error', message: toApiError(error).message || t('Could not load the proposal review.') }));
     return () => {
@@ -90,6 +93,17 @@ export function ProposalReview() {
   }, [clubId, reloadKey]);
 
   const ready = state.status === 'ready' ? state : null;
+
+  // The coach's note on one entry: the server answers with that athlete-week's notes, which replace the ones shown.
+  const saveNote: SaveDebriefNote = async (item, itemKey, text) => {
+    const saved = await saveProposalReviewNote({ athleteId: item.athleteId, weekStart: item.weekStart, itemKey, text });
+    setNotes((current) => {
+      const prefix = `${item.athleteId}|${item.weekStart}|`;
+      const next = new Map([...current].filter(([key]) => !key.startsWith(prefix)));
+      for (const [key, value] of notesMap(saved)) next.set(key, value);
+      return next;
+    });
+  };
 
   // The coach's rejections live with the week's settings: asked for the newest weeks that have an unscheduled proposal.
   const openWeeks = useMemo(
@@ -231,7 +245,7 @@ export function ProposalReview() {
           {blocks.length === 0 ? (
             <GlassEmptyState title={t('No runs here')} description={t('Choose another week or another filter.')} />
           ) : (
-            <ProposalDebrief blocks={blocks} />
+            <ProposalDebrief blocks={blocks} notes={notes} onSaveNote={saveNote} />
           )}
         </div>
       )}
