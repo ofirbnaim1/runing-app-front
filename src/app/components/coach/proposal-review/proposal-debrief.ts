@@ -55,6 +55,19 @@ export function familyOf(code?: string | null): string {
   return ((code ?? '').trim().match(/^[A-Za-z]+/)?.[0] ?? '').toUpperCase();
 }
 
+/**
+ * The key the coach's note on an entry is saved under: the proposed session (its day and family) when there is one, so
+ * a note written while it was still pending stays with it once it is scheduled; else the scheduled run itself.
+ */
+export function noteKeyOf(item: Pick<DebriefItem, 'key' | 'proposed'>): string {
+  return item.proposed ? `p:${item.proposed.date}:${familyOf(item.proposed.code) || '-'}` : `a:${item.key}`;
+}
+
+/** "athlete|week|itemKey" → text. */
+export function notesMap(notes: readonly { athleteId: string; weekStart: string; itemKey: string; text: string }[] = []): Map<string, string> {
+  return new Map(notes.map((note) => [`${note.athleteId}|${note.weekStart}|${note.itemKey}`, note.text]));
+}
+
 function fromRow(row: ProposalReviewRow, measuredWeeks: ReadonlySet<string>): DebriefItem {
   const verdict = rowVerdict(row);
   const proposal = row.proposal ?? null;

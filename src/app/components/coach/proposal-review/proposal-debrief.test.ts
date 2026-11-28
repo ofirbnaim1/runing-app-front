@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ProposalReviewResponse, ProposalReviewRow } from '../../../api/proposal-review.ts';
-import { athleteWeeks, buildDebrief, debriefScore, familyOf, mainFinding } from './proposal-debrief.ts';
+import { athleteWeeks, buildDebrief, debriefScore, familyOf, mainFinding, noteKeyOf, notesMap } from './proposal-debrief.ts';
 
 // The coach, 2026-11-28: a debrief of every proposed session: what he did with it, a score, and the conclusion.
 const row = (id: string, date: string, code: string, proposal: ProposalReviewRow['proposal'], extra: Partial<ProposalReviewRow> = {}): ProposalReviewRow => ({
@@ -71,4 +71,19 @@ test('the family is the Latin prefix of the code', () => {
   assert.equal(familyOf(' intv·5×1K'), 'INTV');
   assert.equal(familyOf('ריצה'), '');
   assert.equal(familyOf(null), '');
+});
+
+// The coach, 2026-11-28: his own note on each entry, so I learn why he approved, rejected or changed it.
+test('a note on a proposed session keeps its key once the session is scheduled', () => {
+  const pending = { key: 'a|2026-12-02|quality|t1', proposed: { date: '2026-12-02', code: 'INTV·5×1K' } };
+  const scheduled = { key: 'w-77', proposed: { date: '2026-12-02', code: 'INTV·6×1K' } };
+  assert.equal(noteKeyOf(pending), 'p:2026-12-02:INTV');
+  assert.equal(noteKeyOf(scheduled), noteKeyOf(pending));
+  assert.equal(noteKeyOf({ key: 'w-9', proposed: null }), 'a:w-9');
+});
+
+test('notes are found by athlete, week and entry', () => {
+  const map = notesMap([{ athleteId: 'a', weekStart: '2026-11-29', itemKey: 'a:w-9', text: 'הוא חזר מפציעה' }]);
+  assert.equal(map.get('a|2026-11-29|a:w-9'), 'הוא חזר מפציעה');
+  assert.equal(notesMap().size, 0);
 });

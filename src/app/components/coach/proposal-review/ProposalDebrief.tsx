@@ -1,10 +1,85 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { t } from '../../../i18n/i18n.ts';
 import { GlassCard, ToneBadge } from '../../glass';
 import type { GlassTone } from '../../glass/glass-utils.ts';
 import { raceDayText } from '../../../utils/raceForecast.ts';
 import { weekRangeText } from './proposal-review.ts';
-import type { AthleteWeekDebrief, DebriefFinding, DebriefItem, DebriefSide, DebriefStatus } from './proposal-debrief.ts';
+import { noteKeyOf, type AthleteWeekDebrief, type DebriefFinding, type DebriefItem, type DebriefSide, type DebriefStatus } from './proposal-debrief.ts';
+
+/** Saves the coach's note on one entry (empty text removes it); rejects when it was not saved. */
+export type SaveDebriefNote = (item: DebriefItem, itemKey: string, text: string) => Promise<void>;
+
+const NOTE_MAX = 2000;
+
+/** The coach's own words on one entry: why he approved, rejected or changed it. Free text, only he sees it. */
+function NoteField({ item, note, onSave }: { item: DebriefItem; note: string; onSave: SaveDebriefNote }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(note);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const open = () => {
+    setText(note);
+    setFailed(false);
+    setEditing(true);
+  };
+  const save = async () => {
+    setSaving(true);
+    setFailed(false);
+    try {
+      await onSave(item, noteKeyOf(item), text.trim());
+      setEditing(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (editing) {
+    return (
+      <div className="flex min-w-0 flex-col gap-2" data-testid="debrief-note-editor">
+        <span className="g-label">{t('My note')}</span>
+        <textarea
+          aria-label={t('My note')}
+          className="g-input"
+          rows={3}
+          maxLength={NOTE_MAX}
+          value={text}
+          autoFocus
+          placeholder={t('Why I approved, rejected or changed it')}
+          onChange={(event) => setText(event.target.value)}
+          data-testid="debrief-note-input"
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="g-btn g-btn-accent" onClick={() => void save()} disabled={saving || text.trim() === note.trim()} data-testid="debrief-note-save">
+            {saving ? t('Saving...') : t('Save')}
+          </button>
+          <button type="button" className="g-btn" onClick={() => setEditing(false)} disabled={saving}>
+            {t('Cancel')}
+          </button>
+        </div>
+        {failed ? <p className="g-small m-0" role="alert" style={{ color: 'var(--g-missed)' }}>{t('The note was not saved. Try again')}</p> : null}
+      </div>
+    );
+  }
+  if (note) {
+    return (
+      <div className="flex min-w-0 flex-col" data-testid="debrief-note">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="g-label">{t('My note')}</span>
+          <button type="button" className="g-link g-small" onClick={open} data-testid="debrief-note-edit">{t('Edit')}</button>
+        </span>
+        <span className="g-small min-w-0 break-words text-g-text" style={{ whiteSpace: 'pre-wrap' }}>{note}</span>
+      </div>
+    );
+  }
+  return (
+    <button type="button" className="g-link g-small self-start" onClick={open} data-testid="debrief-note-add">
+      + {t('Add my note')}
+    </button>
+  );
+}
 
 // The debrief blocks of "תחקיר הצעות": per athlete and week, the goal the week was built for, and per session what
 // was proposed, what the coach did, the score and the conclusion. The same blocks on the phone and on the computer.
@@ -99,7 +174,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Entry({ item }: { item: DebriefItem }) {
+function Entry({ item, note, onSaveNote }: { item: DebriefItem; note: string; onSaveNote?: SaveDebriefNote }) {
   const moved = Boolean(item.proposed && item.scheduled && item.proposed.date !== item.scheduled.date);
   return (
     <li className="flex min-w-0 flex-col gap-2 border-t border-g-hair-soft pt-3" data-testid="debrief-entry" data-status={item.status}>
@@ -120,6 +195,7 @@ function Entry({ item }: { item: DebriefItem }) {
       </div>
       {item.why ? <Field label={t('Why I proposed it')}><span className="g-small text-g-text">{item.why}</span></Field> : null}
       <Field label={t('Conclusion')}><span className="g-small text-g-text">{conclusion(item)}</span></Field>
+      {onSaveNote ? <NoteField item={item} note={note} onSave={onSaveNote} /> : null}
     </li>
   );
 }
@@ -154,7 +230,16 @@ function ContextLines({ block }: { block: AthleteWeekDebrief }) {
   );
 }
 
-export function ProposalDebrief({ blocks }: { blocks: readonly AthleteWeekDebrief[] }) {
+export function ProposalDebrief({
+  blocks,
+  notes = new Map(),
+  onSaveNote,
+}: {
+  blocks: readonly AthleteWeekDebrief[];
+  /** "athlete|week|itemKey" → the coach's note. */
+  notes?: ReadonlyMap<string, string>;
+  onSaveNote?: SaveDebriefNote;
+}) {
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="proposal-debrief">
       {blocks.map((block) => {
@@ -178,7 +263,9 @@ export function ProposalDebrief({ blocks }: { blocks: readonly AthleteWeekDebrie
                 </p>
               ) : null}
               <ul className="m-0 flex min-w-0 list-none flex-col gap-3 p-0">
-                {block.items.map((item) => <Entry key={item.key} item={item} />)}
+                {block.items.map((item) => (
+                  <Entry key={item.key} item={item} note={notes.get(`${item.athleteId}|${item.weekStart}|${noteKeyOf(item)}`) ?? ''} onSaveNote={onSaveNote} />
+                ))}
               </ul>
             </div>
           </GlassCard>

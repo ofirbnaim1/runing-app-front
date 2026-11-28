@@ -48,6 +48,23 @@ export interface ProposalReviewResponse {
   unscheduled?: Array<{ athleteId: string; weekStart: string; pick: WeekProposalPick }>;
   /** Athlete-weeks that have a saved proposal. */
   weeks?: Array<{ athleteId: string; weekStart: string; source: string; savedAt: string; frozen?: boolean; context?: WeekProposalContext | null }>;
+  /** The coach's own notes on debrief entries. */
+  notes?: ProposalReviewNote[];
+}
+
+/** The coach's free-text note on one debrief entry (backend ProposalReviewNote). */
+export interface ProposalReviewNote {
+  athleteId: string;
+  weekStart: string;
+  itemKey: string;
+  text: string;
+  updatedAt: string;
+}
+
+/** PUT /api/coach/proposal-review/notes: saves the coach's note on one debrief entry; empty text removes it. Returns the athlete-week's notes. */
+export async function saveProposalReviewNote(request: { athleteId: string; weekStart: string; itemKey: string; text: string }) {
+  const response = await apiClient.put<{ notes: ProposalReviewNote[] }>('/api/coach/proposal-review/notes', request);
+  return response.data.notes ?? [];
 }
 
 export async function getProposalReview(from: string, to?: string) {
