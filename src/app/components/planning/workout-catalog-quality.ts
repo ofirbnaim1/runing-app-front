@@ -952,22 +952,11 @@ const HILLS: CatalogForm[] = [
   hillByTime(30, [4, 6, 8, 10, 12], { reps: 8, pace: '5K' }),
   hillByTime(45, [6, 8, 10], { reps: 8, pace: '5K' }),
   hillByTime(60, [5, 6, 8, 10, 12], { reps: 8, pace: '5K' }),
-  // No climb over 1′ (owner 2026-11-28: "a hill beyond a minute is not needed"); by distance that is up to 200 m.
+  // No climb over 1′ (owner 2026-11-28: "a hill beyond a minute is not needed"); by distance up to 250 m (his ceiling).
+  // No continuous "rolling hills run" either: he asked to remove it the same day.
   hillByDistance(100, [4, 6, 8, 10, 12], { reps: 8, pace: '3K' }),
   hillByDistance(200, [6, 8, 10], { reps: 8, pace: '5K' }),
-  {
-    id: 'hil-continuous',
-    type: 'hills',
-    group: 'continuous',
-    title: tk('Rolling hills run'),
-    blurb: tk('A hilly route at a steady effort, push every climb'),
-    rows: minutesAxis([20, 30, 40, 50, 60], 'duration', tk('Duration')),
-    cols: paceAxis(['M', 'HM', 'T', 'feel']),
-    chips: [],
-    defaults: { duration: m(30), pace: a('M') },
-    main: (q) => [run(q.duration, pace(q))],
-    cap: (q) => volumeCaps([run(q.duration, pace(q))]),
-  },
+  hillByDistance(250, [5, 6, 8], { reps: 6, pace: '5K' }),
   {
     id: 'hil-kenyan',
     type: 'hills',
