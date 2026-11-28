@@ -178,9 +178,27 @@ function stepMeters(step: StrideStep): number | null {
 /** A set run hard for 30 seconds or less is strides too ("4 × 20s"). */
 export const STRIDE_MAX_SECONDS = 30;
 
-/** One repetition of a set whose every running step (not rest or recovery) is up to 100 m or up to 30 seconds. */
+/** Strides come back on a short easy return; a rest longer than this (hill sprints, 30″ with 3′ down) is a main set. */
+export const STRIDE_MAX_REST_SECONDS = 120;
+const STRIDE_MAX_REST_METERS = 400;
+
+function restTooLong(step: StrideStep): boolean {
+  const meters = stepMeters(step);
+  if (meters != null) return meters > STRIDE_MAX_REST_METERS;
+  const value = Number(step.durationValue);
+  if (!Number.isFinite(value) || value <= 0) return false;
+  const seconds = step.durationUnit === 'minutes' ? value * 60 : step.durationUnit === 'seconds' ? value : 0;
+  return seconds > STRIDE_MAX_REST_SECONDS;
+}
+
+/**
+ * One repetition of a set whose every running step (not rest or recovery) is up to 100 m or up to 30 seconds,
+ * with no rest over 2 minutes.
+ */
 export function isStrideRepetition(repetition: ReadonlyArray<StrideStep>): boolean {
-  const running = repetition.filter((step) => !/^(recover|rest)/.test((step.stepType || '').trim().toLowerCase()));
+  const isRestStep = (step: StrideStep) => /^(recover|rest)/.test((step.stepType || '').trim().toLowerCase());
+  const running = repetition.filter((step) => !isRestStep(step));
+  if (repetition.some((step) => isRestStep(step) && restTooLong(step))) return false;
   return running.length > 0 && running.every((step) => {
     const meters = stepMeters(step);
     if (meters != null) return meters <= STRIDE_MAX_METERS;
