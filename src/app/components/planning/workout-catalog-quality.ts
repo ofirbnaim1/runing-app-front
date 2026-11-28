@@ -955,14 +955,12 @@ const HILLS: CatalogForm[] = [
   hillByTime(75, [5, 6, 8], { reps: 6, pace: '5K' }),
   hillByTime(90, [4, 5, 6, 8], { reps: 6, pace: '5K' }),
   hillByTime(120, [4, 5, 6, 8], { reps: 5, pace: '10K' }),
+  // No climb over 3′ or 400 m (owner 2026-11-28): a 4′ or 800 m rep is an interval session, not a hill.
   hillByTime(180, [3, 4, 5, 6], { reps: 4, pace: 'T' }),
-  hillByTime(240, [3, 4, 5], { reps: 3, pace: 'T' }),
-  hillByTime(300, [2, 3, 4], { reps: 3, pace: 'T' }),
   hillByDistance(100, [4, 6, 8, 10, 12], { reps: 8, pace: '3K' }),
   hillByDistance(200, [6, 8, 10], { reps: 8, pace: '5K' }),
   hillByDistance(300, [5, 6, 8], { reps: 6, pace: '5K' }),
   hillByDistance(400, [4, 5, 6, 8], { reps: 6, pace: '5K' }),
-  hillByDistance(800, [3, 4, 5], { reps: 4, pace: '10K' }),
   {
     id: 'hil-continuous',
     type: 'hills',

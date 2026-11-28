@@ -98,6 +98,16 @@ test('cell keys round-trip', () => {
   assert.equal(catalogCell(item, parsed?.params).key, key);
 });
 
+test('hill shapes offer no climb over 3m or 400 m (a 4m or 800 m rep is not a hill)', () => {
+  const reps = formsOfType('hills').filter((item) => /^hil-[td]\d+$/.test(item.id));
+  assert.ok(reps.length >= 10);
+  reps.forEach((item) => {
+    const rep = item.defaults.rep;
+    assert.ok(Number(rep.slice(1)) <= (rep.startsWith('d') ? 400 : 180), `${item.id} ${rep}`);
+  });
+  ['hil-t240', 'hil-t300', 'hil-d800'].forEach((id) => assert.equal(catalogForm(id), null, id));
+});
+
 test('short versions for beginners: 4×400, fartlek by feel from 8m, hill sprints from 4', () => {
   assert.equal(form('int-d400').rows.values[0], n(4));
   assert.equal(form('frt-free').rows.values[0], m(8));
