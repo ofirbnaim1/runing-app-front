@@ -17,7 +17,8 @@ import {
   withOffset,
   withRestKind,
 } from './block-builder-model.ts';
-import { anchorTarget, blocksToSteps, defaultBlocks, EASY, garminStepCount, meters, minutes, parseTarget, stepsToBlocks, targetNotes } from './workout-blocks.ts';
+import { anchorTarget, blockWarnings, blocksToSteps, defaultBlocks, EASY, garminStepCount, meters, minutes, parseTarget, stepsToBlocks, targetNotes } from './workout-blocks.ts';
+import { describeWorkout } from './workout-description.ts';
 
 test('targets: an anchor keeps its adjustment between anchors; heart rate and efforts round-trip through notes', () => {
   const t5 = withOffset(anchorTarget('T'), 'o-5');
@@ -111,6 +112,49 @@ test('the builder renders the blocks, the locked code (no Garmin counter tag) an
     assert.match(html, /לפי תחושה/);
     assert.match(html, /data-testid="bb-add-ladder"/);
     assert.doesNotMatch(html, /data-testid="bb-add-warmup"/);
+  } finally {
+    await server.close();
+  }
+});
+
+test('an open recovery: the athlete ends the rest with the lap button; it saves as a lap-button step and reads well', () => {
+  setLang('he');
+  const work = { kind: 'work' as const, reps: 6, length: meters(1000), target: anchorTarget('T'), rest: { kind: 'jog' as const, length: { kind: 'open' as const } }, sets: 1, setRest: { kind: 'none' as const } };
+  const blocks = [newBlock('warmup'), work, { kind: 'rest' as const, rest: { kind: 'walk' as const, length: { kind: 'open' as const } } }, newBlock('cooldown')];
+  const steps = blocksToSteps(blocks);
+  const recover = steps.find((step) => step.stepType === 'repeat' && step.repeatCount === 6)?.children?.[1];
+  assert.equal(recover?.stepType, 'recover');
+  assert.equal(recover?.advancementType, 'lap_button_press');
+  assert.equal(recover?.durationValue, null);
+  assert.deepEqual(stepsToBlocks(steps), blocks);
+  // Switching the kind keeps the recovery open.
+  assert.deepEqual(withRestKind(work.rest, 'walk'), { kind: 'walk', length: { kind: 'open' } });
+  assert.match(blockSummary(work), /ג'וג עד לחיצה$/);
+  assert.equal(blockSummary(blocks[2]!), 'הליכה עד לחיצה');
+  const text = describeWorkout('intervals', blocks);
+  assert.match(text, /עם ג'וג עד לחיצה על כפתור ההקפה בין החזרות/);
+  assert.match(text, /הליכה עד לחיצה על כפתור ההקפה להתאוששות/);
+  assert.doesNotMatch(text, /קטע פתוח/);
+  // The athlete decides how long it lasts, so Daniels' "too little rest" never fires on it.
+  const iReps = { ...work, reps: 10, length: meters(400), target: anchorTarget('I') };
+  assert.deepEqual(blockWarnings([iReps]), []);
+  assert.equal(blockWarnings([{ ...iReps, rest: { kind: 'jog' as const, length: { kind: 'time' as const, seconds: 30 } } }]).length, 1);
+});
+
+test('the recovery editor offers an open length next to time and distance, and hides the length chips when open', async () => {
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { BlockBuilder } = await server.ssrLoadModule('/src/app/components/planning/BlockBuilder.tsx');
+    const i18n = await server.ssrLoadModule('/src/app/i18n/i18n.ts');
+    i18n.setLang('he');
+    const rest = (length: unknown) => [{ kind: 'rest', rest: { kind: 'jog', length } }];
+    const render = (length: unknown) => renderToStaticMarkup(createElement(BlockBuilder, { blocks: rest(length), onChange: () => {}, code: 'X' }));
+    const timed = render({ kind: 'time', seconds: 180 });
+    assert.match(timed, /פתוח · הקפה/);
+    assert.match(timed, /aria-checked="true"[^>]*>זמן</);
+    const open = render({ kind: 'open' });
+    assert.match(open, /aria-checked="true"[^>]*>פתוח · הקפה</);
+    assert.doesNotMatch(open, />3′<|>180″</);
   } finally {
     await server.close();
   }

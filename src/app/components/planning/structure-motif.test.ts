@@ -239,6 +239,19 @@ test('a set of 100 m or less is named strides, on the ruler and in the step list
   assert.equal(chapters[1].detail, 'Rests 90s');
   assert.equal(isStrideRepetition([{ durationUnit: 'meters', durationValue: 101 }]), false);
   assert.equal(isStrideRepetition([{ durationUnit: 'km', durationValue: 0.1 }]), true);
+  // Tamara 2026-11-30: 4 × (30s fast uphill + 3′ jog down) is the main set, not strides.
+  assert.equal(isStrideRepetition([
+    { stepType: 'run', durationUnit: 'seconds', durationValue: 30 },
+    { stepType: 'recovery', durationUnit: 'minutes', durationValue: 3 },
+  ]), false);
+  assert.equal(isStrideRepetition([
+    { stepType: 'run', durationUnit: 'seconds', durationValue: 20 },
+    { stepType: 'recovery', durationUnit: 'seconds', durationValue: 60 },
+  ]), true);
+  assert.equal(isStrideRepetition([
+    { stepType: 'run', durationUnit: 'meters', durationValue: 100 },
+    { stepType: 'recovery', durationUnit: 'minutes', durationValue: 1 },
+  ]), true);
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { buildStepChapters } = await server.ssrLoadModule('/src/app/components/planning/scheduled-step-rows.ts');
