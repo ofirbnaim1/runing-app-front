@@ -621,8 +621,10 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
   let final = Math.max(0, Math.min(ladder.length - 1, index));
   const longest = input.ownLongKm != null && input.ownLongKm > 0 ? input.ownLongKm : null;
   if (longest != null && ladder[final].km > longest) {
+    const before = final;
     while (final > 0 && ladder[final].km > longest) final--;
-    why = `${why} · ${t('shortened to the athlete\'s longest recent run ({km} km)', { km: Math.round(longest * 10) / 10 })}`;
+    // The lowest step may still be longer than that run: say "shortened" only when a shorter step was really taken.
+    if (final < before) why = `${why} · ${t('shortened to the athlete\'s longest recent run ({km} km)', { km: Math.round(longest * 10) / 10 })}`;
   }
   return { template: ladder[final], why };
 }
