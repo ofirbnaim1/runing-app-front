@@ -205,6 +205,23 @@ test('the total is the nominal km: distances, timed steps at their pace (fixed o
   assert.equal(generateWorkoutCode('intervals', steps), 'INTV·2×(1K+60s)+2m›4×(400+60s+1K+60s+400+4m)›10m@3:50');
   assert.equal(generateWorkoutCode('tempo', [minutes(10, 'warmup'), paced(20, '4:00'), minutes(10, 'cooldown')]), 'TMPO·20m@4:00');
 });
+test('a short hill set right after the warm-up is the main block, not warm-up strides (2026-11-28)', () => {
+  // Idan's workout: 20′ warm-up, 6 × (30s fast + 3′ down), 5′ cool-down. It was named HILL·25m.
+  const fast = (step: ReturnType<typeof seconds>) => ({ ...step, plannedNotes: 'fast' });
+  const steps = [minutes(20, 'warmup'), repeat(6, [fast(seconds(30)), minutes(3, 'recover')]), minutes(5, 'cooldown')];
+  assert.equal(generateWorkoutCode('hills', steps), 'HILL·6×(30s@fast+3m↓)');
+  // A short rest too: with nothing else behind it, the set is the workout.
+  assert.equal(generateWorkoutCode('hills', [minutes(20, 'warmup'), repeat(6, [seconds(30), seconds(90, 'recover')]), minutes(5, 'cooldown')]), 'HILL·6×(30s+90s↓)');
+  // Real warm-up strides before the hills stay out of the name.
+  const withStrides = [minutes(20, 'warmup'), repeat(4, [meters(100), minutes(1, 'recover')]), repeat(4, [fast(seconds(30)), minutes(3, 'recover')]), minutes(10, 'cooldown')];
+  assert.equal(generateWorkoutCode('hills', withStrides), 'HILL·4×(30s@fast+3m↓)');
+  // The name saved the old way reads the new way on every screen.
+  assert.equal(liveWorkoutCode({ code: 'HILL·25m·~6.1KM', workoutType: 'hills', steps }), 'HILL·6×(30s@fast+3m↓)');
+  assert.equal(liveWorkoutCode({ code: 'HILL·25m', workoutType: 'hills', steps }), 'HILL·6×(30s@fast+3m↓)');
+  // A name the coach wrote by hand stays.
+  assert.equal(liveWorkoutCode({ code: 'עליות קצרות', workoutType: 'hills', steps }), 'עליות קצרות');
+});
+
 test('liveWorkoutCode refreshes a hill code saved with ↓ on the jog between blocks (2026-11-21)', () => {
   const steps = [minutes(20, 'warmup'), repeat(6, [seconds(45), seconds(75, 'recover')]), minutes(5, 'recover'), repeat(6, [seconds(30), seconds(75, 'recover')]), minutes(10, 'cooldown')];
   const generated = generateWorkoutCode('hills', steps);

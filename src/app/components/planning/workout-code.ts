@@ -25,7 +25,7 @@
 // The type prefixes are fixed identifiers (never translated), like the type values themselves.
 
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
-import { floatFeelOf } from './structure-motif.ts';
+import { floatFeelOf, STRIDE_MAX_REST_METERS, STRIDE_MAX_REST_SECONDS } from './structure-motif.ts';
 
 /** The types offered for new workouts, in the order of the pickers and chips. */
 export const WORKOUT_TYPE_VALUES = [
@@ -514,11 +514,14 @@ const STRIDES_FINISH_TYPES: ReadonlySet<WorkoutTypeValue> = new Set<WorkoutTypeV
 const STRIDE_MAX_METERS = 150;
 const STRIDE_MAX_SECONDS = 30;
 
-function stridesCount(step: WorkoutStep): number {
+function stridesCount(step: WorkoutStep, legacy = false): number {
   if (!isRepeat(step)) return 0;
   const children = step.children ?? [];
   const work = children.filter((child) => !isRecovery(child));
   if (children.some(isRepeat) || work.length === 0) return 0;
+  // Strides come back on a short return: a set with a rest over 2 minutes (hill sprints, 30″ with 3′ down) is a main set.
+  const longRest = children.some((child) => isRecovery(child) && (stepSeconds(child) > STRIDE_MAX_REST_SECONDS || stepMeters(child) > STRIDE_MAX_REST_METERS));
+  if (longRest && !legacy) return 0;
   const short = work.every((child) => {
     const meters = stepMeters(child);
     const seconds = stepSeconds(child);
@@ -679,6 +682,21 @@ export function generateWorkoutCode(
   steps: ReadonlyArray<WorkoutStep> | null | undefined,
   name?: string | null,
 ): string {
+  return buildWorkoutCode(type, steps, name, false);
+}
+
+/** A workout's main work: a set, or a run that is not the warm-up, the cool-down or a rest. */
+function isMainWork(step: WorkoutStep): boolean {
+  return isRepeat(step) || (!isWarmupOrCooldown(step) && !isRecovery(step) && (stepSeconds(step) > 0 || stepMeters(step) > 0));
+}
+
+/** `legacy` writes the code as it was before 2026-11-28 (any short set after the warm-up left out), to spot codes saved that way. */
+function buildWorkoutCode(
+  type: string | null | undefined,
+  steps: ReadonlyArray<WorkoutStep> | null | undefined,
+  name: string | null | undefined,
+  legacy: boolean,
+): string {
   const list = steps ?? [];
   const codeType = resolveCodeType(type, name, list);
   const prefix = workoutTypePrefix(codeType);
@@ -691,10 +709,13 @@ export function generateWorkoutCode(
   // The strides that finish an easy run are not its main block.
   const strides = STRIDES_FINISH_TYPES.has(codeType) ? list.reduce((sum, step) => sum + stridesCount(step), 0) : 0;
   // Strides right after the warm-up belong to the warm-up, never the main block (a 20′ tempo stays "20m@T").
-  // A short set with a rest over 2′ (hill sprints, 30″ with 3′ down) is the main set, not Strides (as in structure-motif).
-  const longRest = (step: WorkoutStep) => (step.children ?? []).some((child) => isRecovery(child) && stepSeconds(child) > 120);
-  const warmupStrides = (step: WorkoutStep, index: number) => stridesCount(step) > 0 && !longRest(step) && list[index - 1]?.stepType === 'warmup';
-  const kept = list.filter((step, index) => !(strides > 0 && stridesCount(step) > 0) && !warmupStrides(step, index));
+  // A short set with a rest over 2′ (hill sprints, 30″ with 3′ down) is the main set, not Strides: stridesCount says so.
+  const warmupStrides = (step: WorkoutStep, index: number) => stridesCount(step, legacy) > 0 && list[index - 1]?.stepType === 'warmup';
+  const withoutWarmupStrides = list.filter((step, index) => !(strides > 0 && stridesCount(step) > 0) && !warmupStrides(step, index));
+  // A short set after the warm-up with no other work behind it is the workout itself (6×30s hills), not warm-up strides.
+  const kept = legacy || strides > 0 || withoutWarmupStrides.some(isMainWork)
+    ? withoutWarmupStrides
+    : list.filter((step) => !(strides > 0 && stridesCount(step) > 0));
   const body = codeType === 'test' ? kept.map(withMaxEffort) : kept;
 
   const sequence = NO_SEQUENCE_TYPES.has(codeType) ? null : sequenceBlock(body, recoveryStyleOf(codeType));
@@ -790,5 +811,7 @@ export function liveWorkoutCode(workout: {
       .split(' ')
       .filter((part) => part && !/^~?\d+(\.\d)?km$/.test(part))
       .join(' ');
-  return head(stored) === head(generated) ? generated : stored;
+  if (head(stored) === head(generated)) return generated;
+  // A code saved before 2026-11-28 left out a short set right after the warm-up ("HILL·25m" for 6×30s hills).
+  return head(stored) === head(buildWorkoutCode(workout.workoutType, workout.steps, workout.name, true)) ? generated : stored;
 }
