@@ -67,6 +67,7 @@ import { cn } from '../../ui/utils';
 import { SeasonArc } from './SeasonArc';
 import { LongShapePicker } from './LongShapePicker';
 import { longPreviewText, longShapeLabel, readShape, vdotLongPaces } from '../../../utils/longRunShapes.ts';
+import { overKm, segmentsPreviewText } from '../../../utils/longSegments.ts';
 import { SeasonWeekDetail } from './SeasonWeekDetail';
 import { SeasonWeekEditor } from './SeasonWeekEditor';
 import { LadderWeekDetail, LadderWeekEditor } from './LadderWeekEditor';
@@ -296,13 +297,16 @@ function BlockRows({
   const paces = vdotLongPaces(vdot);
   const longWeeks = blockLongWeeks(plan, { ...block, longRun: longShape.shape ?? block.longRun, longRunPace: longShape.pace });
   const sample = longWeeks.filter((item) => !item.light && !item.race && item.km).sort((a, b) => (b.km ?? 0) - (a.km ?? 0))[0];
+  const weekStrides = (item: (typeof longWeeks)[number]) => item.shape === 'easy' && !item.light && Boolean(block.longRunStrides);
   const weekLines = longWeeks.map((item) => ({
     key: item.week.weekStart,
     label: item.light ? `${t('Week {number}', { number: item.week.number })} · ${t('Lighter')}` : t('Week {number}', { number: item.week.number }),
     text: item.race
-      ?? (item.km && item.shape && item.shape !== 'other'
-        ? longPreviewText(item.shape, item.pace, item.km, item.fastKm, null, item.shape === 'easy' && !item.light && Boolean(block.longRunStrides))
-        : longShapeLabel(item.shape, block.longRunOther)),
+      ?? (item.km && item.segments && item.shape !== 'other'
+        ? segmentsWeekText(item.segments, item.km, weekStrides(item))
+        : item.km && item.shape && item.shape !== 'other'
+          ? longPreviewText(item.shape, item.pace, item.km, item.fastKm, null, weekStrides(item))
+          : longShapeLabel(item.shape, block.longRunOther)),
     light: item.light,
   }));
   // The main kind cannot alternate with itself, and "none" is not a session to take a turn.
@@ -350,7 +354,7 @@ function BlockRows({
       >
         <LongShapePicker
           mode="block"
-          value={{ shape: longShape.shape, pace: longShape.pace, paceOther: block.longRunPaceOther, other: block.longRunOther, strides: block.longRunStrides, fastKm: block.longRunFastKm, fastKmTo: block.longRunFastKmTo }}
+          value={{ shape: longShape.shape, pace: longShape.pace, paceOther: block.longRunPaceOther, other: block.longRunOther, strides: block.longRunStrides, fastKm: block.longRunFastKm, fastKmTo: block.longRunFastKmTo, segments: block.longRunSegments }}
           onChange={(patch) => onChange({
             ...block,
             // An old kind is saved as the shape and pace it meant.
@@ -363,9 +367,11 @@ function BlockRows({
             ...('strides' in patch ? { longRunStrides: Boolean(patch.strides) } : {}),
             ...('fastKm' in patch ? { longRunFastKm: patch.fastKm ?? null } : {}),
             ...('fastKmTo' in patch ? { longRunFastKmTo: patch.fastKmTo ?? null } : {}),
+            ...('segments' in patch ? { longRunSegments: patch.segments ?? null } : {}),
           })}
           raceKm={raceKm}
           sampleKm={sample?.km}
+          sampleStep={sample?.step}
           paces={paces}
           weeks={weekLines}
           isDesktop={isDesktop}
@@ -392,6 +398,13 @@ function BlockRows({
       </GroupedRow>
     </GroupedSection>
   );
+}
+
+/** A week's long from the segments: "18 ק"מ: 13 קל · 5 ק"מ בקצב HM", and "חסר 2 ק"מ" when they do not fit. */
+function segmentsWeekText(segments: Parameters<typeof segmentsPreviewText>[0], km: number, strides: boolean): string {
+  const over = overKm(segments, km);
+  const text = segmentsPreviewText(segments, null, strides);
+  return over > 0 ? `${text} · ${t('Short by {km} km', { km: over })}` : text;
 }
 
 /**

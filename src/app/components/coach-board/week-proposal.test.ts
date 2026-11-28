@@ -1005,3 +1005,16 @@ test('a race season plan is untouched by the ladder', () => {
   const result = proposeSeason();
   assert.ok(result.suggestions.some((item) => item.kind === 'long' && item.km === 22));
 });
+
+test('the coach\'s segments set the long run: their own workout, the HM finish named (2026-11-28)', () => {
+  const longRunSegments = [{ kind: 'run' as const, km: 16, pace: 'E', fill: true }, { kind: 'run' as const, km: 6, pace: 'HM' }];
+  const long = seasonLongChoice(SEASON_LIBRARY, seasonWeek({ longRun: 'fast_finish', longRunPace: 'HM', longRunSegments }), 22, 'M');
+  assert.match(long?.template.templateId ?? '', /^catalog:segments-/);
+  assert.equal(long?.template.km, 22);
+  assert.equal(long?.template.longFinish, 'HM');
+  assert.equal(long?.template.mainVolume, 6000);
+  assert.match(long?.why ?? '', /6 ק"מ בקצב HM/);
+  // No segments: the old path, untouched.
+  const plain = seasonLongChoice(SEASON_LIBRARY, seasonWeek({ longRun: 'fast_finish', longRunPace: 'HM', longFastKm: 6 }), 22, 'M');
+  assert.match(plain?.template.templateId ?? '', /^catalog:lng-finish-hm/);
+});

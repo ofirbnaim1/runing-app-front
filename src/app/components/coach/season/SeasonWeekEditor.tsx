@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { SeasonPlan, SeasonWeek } from '../../../api/planning-contracts';
 import { t } from '../../../i18n/i18n.ts';
-import { blockOf, kmText, RACE_SLOTS, raceSlot, raceSlotFlags, raceSlotLabel, type RaceSlot, parseKm, SESSION_KINDS, sessionLabel, weekSessions } from '../../../utils/seasonPlan.ts';
+import { blockLongWeeks, blockOf, kmText, RACE_SLOTS, raceSlot, raceSlotFlags, raceSlotLabel, type RaceSlot, parseKm, SESSION_KINDS, sessionLabel, weekSessions } from '../../../utils/seasonPlan.ts';
 import { readShape, shapePace, vdotLongPaces } from '../../../utils/longRunShapes.ts';
+import { sizeSegments } from '../../../utils/longSegments.ts';
 import { ChoiceChips, GroupedInputRow, GroupedRow, GroupedSection } from '../../glass';
 import { LongShapePicker } from './LongShapePicker';
 
@@ -29,6 +30,9 @@ export function SeasonWeekEditor({ plan, week, onChange, vdot }: SeasonWeekEdito
   // The week's own long shape, and what it follows when it has none: its turn, else the block's.
   const own = week.longRun ? readShape(week.longRun, week.longRunPace) : { shape: null, pace: null };
   const inherited = readShape(week.longRunTurn || block?.longRun, block?.longRunPace);
+  // The block's segments for this week, sized for the long km typed here.
+  const blockRow = block?.longRunSegments?.length ? blockLongWeeks(plan, block).find((item) => item.week.weekStart === week.weekStart) : undefined;
+  const blockSegments = block?.longRunSegments?.length && blockRow?.blockSegments ? sizeSegments(block.longRunSegments, week.longKm, blockRow.step) : null;
 
   const secondOptions = [
     { value: INHERIT, label: t('From the block') },
@@ -92,13 +96,15 @@ export function SeasonWeekEditor({ plan, week, onChange, vdot }: SeasonWeekEdito
         >
           <LongShapePicker
             mode="week"
-            value={{ shape: own.shape, pace: week.longRunPace ?? null, fastKm: week.longFastKm ?? null }}
+            value={{ shape: own.shape, pace: week.longRunPace ?? null, fastKm: week.longFastKm ?? null, segments: week.longRunSegments }}
             inheritedPace={{ shape: inherited.shape, pace: shapePace(inherited.shape, inherited.pace, plan.raceDistanceKm) }}
+            inheritedSegments={blockSegments}
             onChange={(patch) => onChange({
               ...week,
               ...('shape' in patch ? { longRun: patch.shape ?? null } : {}),
               ...('pace' in patch ? { longRunPace: patch.pace ?? null } : {}),
               ...('fastKm' in patch ? { longFastKm: patch.fastKm ?? null } : {}),
+              ...('segments' in patch ? { longRunSegments: patch.segments ?? null } : {}),
             })}
             raceKm={plan.raceDistanceKm}
             sampleKm={week.longKm}
