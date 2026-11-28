@@ -10,6 +10,7 @@ import { getMonthLabel } from './calendar-utils';
 import { dayKeyToDate } from './calendar-url-state';
 import { kmText } from './calendar-week-model.ts';
 import { PeriodBar } from './PeriodBar';
+import { MovedTrace } from '../week/MovedWorkout';
 import { AgendaEntry } from './WorkoutsAgenda';
 import { MonthCalendar } from './WorkoutsMonth';
 import { buildWeekRings, splitDayEntries } from './workouts-screen-model.ts';
@@ -113,9 +114,10 @@ export function WorkoutsDesk({
           </h2>
           {away.map((event) => <AwayDayRow key={event.eventId} event={event} onOpen={onOpenAway} />)}
           {!day ? <p className="g-ag-free">{t('Loading…')}</p> : null}
-          {day && day.entries.length === 0 && away.length === 0 ? <p className="g-ag-free">{t('Rest')}</p> : null}
+          {day && day.entries.length === 0 && day.movedOut.length === 0 && away.length === 0 ? <p className="g-ag-free">{t('Rest')}</p> : null}
           {planned.map((entry) => <AgendaEntry key={entry.id} entry={entry} onOpen={open} />)}
           {extra.map((entry) => <AgendaEntry key={entry.id} entry={entry} onOpen={(item) => onOpenRun(item)} />)}
+          {(day?.movedOut ?? []).map((entry) => <MovedTrace key={`${entry.id}-moved`} entry={entry} onOpen={open} />)}
         </GlassCard>
 
         <GlassCard className="flex min-w-0 flex-col gap-1" data-testid="workouts-desk-week">

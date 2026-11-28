@@ -42,6 +42,8 @@ export type WeekEntry = {
   actual: WeekEntryActual | null;
   /** Further runs of the same planned day (an athlete who ran twice), in start order after `actual`. */
   moreRuns: WeekEntryActual[];
+  /** Set only on a done workout shown on the day it was run: the day the coach planned it for. */
+  plannedDayKey?: string;
 };
 
 export type WeekDay = {
@@ -51,6 +53,8 @@ export type WeekDay = {
   isToday: boolean;
   isPast: boolean;
   entries: WeekEntry[];
+  /** Done workouts planned for this day but run on another one: a faint trace here, the card (`entry.dayKey`) there. */
+  movedOut: WeekEntry[];
   /** No planned workout and no run: a rest day. */
   isRest: boolean;
 };
@@ -191,16 +195,23 @@ export function buildAthleteWeek(input: {
   const byDay = new Map<string, WeekEntry[]>(keys.map((key) => [key, []]));
   const entryByPlannedKey = new Map<string, WeekEntry>();
   const entryById = new Map<string, WeekEntry>();
+  const traces: WeekEntry[] = [];
 
   for (const item of input.planned) {
     if (!item.assignedWorkoutId) continue;
     const linkedRun = item.activityId ? runById.get(item.activityId) : undefined;
-    // A done workout sits on the day it was planned for.
-    const dayKey = readDayKey(item.scheduledDate) || (linkedRun ? runDayKey(linkedRun) : '');
-    if (!inWeek(dayKey)) continue;
-    if (linkedRun) usedRuns.add(linkedRun.activityId);
+    const plannedKey = readDayKey(item.scheduledDate);
+    const runKey = linkedRun ? runDayKey(linkedRun) : '';
+    // A done workout sits on the day it was run (a trace stays on the planned day); anything else on its planned day.
+    const status = normalizeExecutionStatus(item.executionStatus);
+    const moved = Boolean(linkedRun && plannedKey && runKey && runKey !== plannedKey && (status === 'completed' || status === 'partial'));
+    const dayKey = moved ? runKey : plannedKey || runKey;
+    const showsHere = inWeek(dayKey);
+    if (!showsHere && !(moved && inWeek(plannedKey))) continue;
+    if (linkedRun && showsHere) usedRuns.add(linkedRun.activityId);
     const meters = positive(item.distanceMeters);
     const entry: WeekEntry = {
+      ...(moved ? { plannedDayKey: plannedKey } : {}),
       id: item.assignedWorkoutId,
       dayKey,
       title: item.title,
@@ -214,6 +225,8 @@ export function buildAthleteWeek(input: {
       moreRuns: [],
       reviewed: Boolean(item.coachReviewedAtUtc || linkedRun?.coachReviewedAtUtc),
     };
+    if (moved && inWeek(plannedKey)) traces.push(entry);
+    if (!showsHere) continue;
     byDay.get(dayKey)?.push(entry);
     entryById.set(entry.id, entry);
     if (item.plannedWorkoutKey) entryByPlannedKey.set(item.plannedWorkoutKey, entry);
@@ -259,11 +272,17 @@ export function buildAthleteWeek(input: {
       isToday: dayKey === todayKey,
       isPast: dayKey < todayKey,
       entries,
+      movedOut: traces.filter((entry) => entry.plannedDayKey === dayKey),
       isRest: entries.length === 0,
     };
   });
 
-  const planned = days.flatMap((day) => day.entries).filter((entry) => entry.assignedWorkoutId && entry.state !== 'cancelled');
+  // Planned counts stay with the planned day: a workout run in another week still counts as planned (and done) here,
+  // and one run here from another week is that week's plan, not this one's. Km run follow the run (`allRuns` below).
+  const planned = [
+    ...days.flatMap((day) => day.entries).filter((entry) => !entry.plannedDayKey || inWeek(entry.plannedDayKey)),
+    ...traces.filter((entry) => !inWeek(entry.dayKey)),
+  ].filter((entry) => entry.assignedWorkoutId && entry.state !== 'cancelled');
   const allRuns = days.flatMap((day) => day.entries).flatMap((entry) => (entry.actual ? [entry.actual, ...entry.moreRuns] : []));
   const totals: WeekTotals = {
     sessions: planned.length,

@@ -192,3 +192,51 @@ test('a run on the week row is the whole run with its heart rate, not just the m
   assert.equal(actual?.seconds, 4500);
   assert.equal(actual?.avgHr, 152);
 });
+
+// Chen, week 2026-11-22..28 (Sunday first).
+const CHEN_START = '2026-11-22';
+const chenPlanned = [
+  plan({ id: 'c1', assignedWorkoutId: 'e40', title: 'EASY·40m@T+15s·~7.5KM', scheduledDate: '2026-11-23', distanceMeters: 7500, executionStatus: 'missed' }),
+  plan({ id: 'c2', assignedWorkoutId: 'frtk', title: 'FRTK·2×(20m@T+15s+1mW)·~7.3KM', scheduledDate: '2026-11-25', distanceMeters: 7300, activityId: 'rw', executionStatus: 'completed' }),
+  plan({ id: 'c3', assignedWorkoutId: 'e30', title: 'EASY·30m@T+15s·~6.1KM', scheduledDate: '2026-11-28', distanceMeters: 6100, activityId: 'rf', executionStatus: 'completed' }),
+];
+const chenRuns = [
+  run({ activityId: 'rw', localDate: '2026-11-25', date: '2026-11-25', activityDate: '2026-11-25', totalDistanceKm: 4.03 }),
+  run({ activityId: 'rf', localDate: '2026-11-27', date: '2026-11-27', activityDate: '2026-11-27', totalDistanceKm: 4.55 }),
+];
+
+test('a done workout shows on the day it was run, with a trace on its planned day', () => {
+  const week = buildAthleteWeek({ weekStart: CHEN_START, todayKey: '2026-11-28', planned: chenPlanned, runs: chenRuns });
+  const [, mon, , wed, , fri, sat] = week.days;
+  assert.equal(mon.entries[0].assignedWorkoutId, 'e40', 'not done stays on its day');
+  assert.equal(mon.entries[0].plannedDayKey, undefined);
+  assert.equal(mon.movedOut.length, 0);
+  assert.equal(wed.entries[0].assignedWorkoutId, 'frtk', 'run on the planned day: unchanged');
+  assert.equal(wed.entries[0].plannedDayKey, undefined);
+  assert.equal(wed.movedOut.length, 0);
+  assert.equal(fri.entries.length, 1);
+  assert.equal(fri.entries[0].assignedWorkoutId, 'e30');
+  assert.equal(fri.entries[0].plannedDayKey, '2026-11-28');
+  assert.equal(fri.entries[0].actual?.km, 4.55);
+  assert.equal(sat.entries.length, 0);
+  assert.equal(sat.movedOut.length, 1);
+  assert.equal(sat.movedOut[0].dayKey, '2026-11-27');
+  assert.equal(week.totals.sessions, 3, 'planned counts do not move');
+  assert.equal(week.totals.doneSessions, 2);
+  assert.equal(week.totals.doneKm, 8.6);
+});
+
+test('a workout run in another week moves to that week; planned counts stay with the planned week', () => {
+  const planned = [plan({ assignedWorkoutId: 'x', scheduledDate: '2026-11-21', activityId: 'rx', executionStatus: 'completed' })];
+  const runs = [run({ activityId: 'rx', localDate: '2026-11-22', date: '2026-11-22', activityDate: '2026-11-22', totalDistanceKm: 5 })];
+  const before = buildAthleteWeek({ weekStart: '2026-11-15', todayKey: '2026-11-28', planned, runs });
+  const after = buildAthleteWeek({ weekStart: CHEN_START, todayKey: '2026-11-28', planned, runs });
+  assert.equal(before.days[6].entries.length, 0);
+  assert.equal(before.days[6].movedOut.length, 1);
+  assert.equal(before.totals.sessions, 1);
+  assert.equal(before.totals.doneSessions, 1);
+  assert.equal(before.totals.doneKm, 0, 'km follow the run');
+  assert.equal(after.days[0].entries[0].plannedDayKey, '2026-11-21');
+  assert.equal(after.totals.sessions, 0);
+  assert.equal(after.totals.doneKm, 5);
+});

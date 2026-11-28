@@ -11,6 +11,7 @@ import { nodeLabel } from './WorkoutsWeek';
 import { getDayKind, getMonthDayCell, getMonthDayDots, getNodeKind, splitDayEntries, type DayKind } from './workouts-screen-model.ts';
 import { getEntryKmText, getEntryTitle } from './TrainingCalendarCell';
 import { breakAtJoints } from '../brand/FitOneLine';
+import { formatShortDay } from '../../utils/coachGlass';
 
 /** Milky pastel per workout type (tokens in glass.css). */
 const KIND_COLOR: Record<DayKind, string> = {
@@ -154,6 +155,12 @@ function MonthDayCell({ day, outside, selected, race, away, onSelect, rich }: {
               </span>
             );
           })}
+          {day.movedOut.map((entry) => (
+            <span key={`${entry.id}-moved`} className="g-mc-chip" style={{ border: '1px dashed rgba(255, 255, 255, 0.22)', background: 'transparent', opacity: 0.75 }} data-testid="month-cell-moved">
+              <span className="g-mc-chip-name" dir="auto" style={{ color: 'var(--g-muted)', fontWeight: 400 }}>{breakAtJoints(getEntryTitle(entry))}</span>
+              <span className="g-mc-chip-state">{t('Moved to {date}', { date: formatShortDay(entry.dayKey) })}</span>
+            </span>
+          ))}
           {entries.length === 0 && race ? (
             <span className="g-mc-chip" style={kindStyle('race')} data-node="planned"><span className="g-mc-chip-name">{t('Race')}</span></span>
           ) : null}

@@ -18,6 +18,9 @@ export type CoachBoardAssignment = {
   executionStatus?: unknown;
   isKeySession?: boolean;
   createdAt?: string;
+  garminActivityId?: string | null;
+  /** The athlete-local day of the linked run; a done workout shows on this day. */
+  completedOnDate?: string | null;
 };
 
 export type CoachBoardAthlete = {
@@ -37,7 +40,10 @@ export type CoachBoardGroup = {
 export type BoardChip<T extends CoachBoardAssignment> = {
   id: string;
   name: string;
+  /** The day it shows on: the run day once done, else the planned day. */
   date: string;
+  /** The day the coach planned it. Differs from `date` only for a workout run on another day. */
+  plannedDate: string;
   athleteId: string;
   /** Status word shown next to the colour. */
   statusLabel: string;
@@ -54,6 +60,8 @@ export type BoardCell<T extends CoachBoardAssignment> = {
   athleteId: string;
   date: string;
   chips: Array<BoardChip<T>>;
+  /** Workouts planned for this day and run on another one: a faint "moved to" trace each. */
+  moved: Array<BoardChip<T>>;
 };
 
 export type BoardRow<T extends CoachBoardAssignment> = {
@@ -102,13 +110,25 @@ export function describeChipStatus(assignment: Pick<CoachBoardAssignment, 'statu
   return { label: t('Planned'), tone: 'planned' };
 }
 
+/**
+ * The day a workout shows on the board: the day its linked run was run, else the planned day. Display only;
+ * moving, load warnings and proposals keep working on `scheduledDate`.
+ */
+export function boardShownDate(assignment: Pick<CoachBoardAssignment, 'scheduledDate' | 'garminActivityId' | 'completedOnDate'>): string {
+  const planned = (assignment.scheduledDate || '').slice(0, 10);
+  if (!assignment.garminActivityId) return planned;
+  const ran = (assignment.completedOnDate || '').slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(ran) ? ran : planned;
+}
+
 export function toBoardChip<T extends CoachBoardAssignment>(assignment: T): BoardChip<T> {
   const status = describeChipStatus(assignment);
   const pending = isPendingId(assignment.assignedWorkoutId);
   return {
     id: assignment.assignedWorkoutId,
     name: assignment.name,
-    date: (assignment.scheduledDate || '').slice(0, 10),
+    date: boardShownDate(assignment),
+    plannedDate: (assignment.scheduledDate || '').slice(0, 10),
     athleteId: assignment.athleteId,
     statusLabel: pending ? t('Saving') : status.label,
     tone: status.tone,
@@ -138,32 +158,42 @@ export function filterBoardAthletes<A extends CoachBoardAthlete>(
 /**
  * Builds the grid for the week starting `weekStart` (a Sunday). Cancelled workouts are left out;
  * assignments of athletes not in the rows, or outside the week, are ignored. Chips keep their
- * creation order inside a cell.
+ * creation order inside a cell. A done workout sits on the day it was run and leaves a trace on
+ * its planned day; `neighbours` are done workouts planned in the weeks around, so a run from
+ * this week planned for another one shows here too.
  */
 export function buildCoachBoard<T extends CoachBoardAssignment>(
   athletes: readonly CoachBoardAthlete[],
   assignments: readonly T[],
   weekStart: string,
+  neighbours: readonly T[] = [],
 ): CoachBoard<T> {
   const days = buildWeekDays(weekStart);
   const daySet = new Set(days);
-  const byCell = new Map<string, T[]>();
-  const ordered = [...assignments].sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+  const byCell = new Map<string, Array<BoardChip<T>>>();
+  const movedByCell = new Map<string, Array<BoardChip<T>>>();
+  const seen = new Set<string>();
+  const ordered = [...assignments, ...neighbours]
+    .filter((item) => (seen.has(item.assignedWorkoutId) ? false : (seen.add(item.assignedWorkoutId), true)))
+    .sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+  const push = (map: Map<string, Array<BoardChip<T>>>, key: string, chip: BoardChip<T>) => {
+    const list = map.get(key) ?? [];
+    list.push(chip);
+    map.set(key, list);
+  };
   ordered.forEach((assignment) => {
     if (assignment.status === 'cancelled' || normalizeExecutionStatus(assignment.executionStatus) === 'cancelled') return;
-    const date = (assignment.scheduledDate || '').slice(0, 10);
-    if (!daySet.has(date)) return;
-    const key = boardCellKey(assignment.athleteId, date);
-    const list = byCell.get(key) ?? [];
-    list.push(assignment);
-    byCell.set(key, list);
+    const chip = toBoardChip(assignment);
+    if (daySet.has(chip.date)) push(byCell, boardCellKey(assignment.athleteId, chip.date), chip);
+    if (chip.plannedDate !== chip.date && daySet.has(chip.plannedDate)) push(movedByCell, boardCellKey(assignment.athleteId, chip.plannedDate), chip);
   });
 
   const rows = athletes.map((athlete) => {
     const cells = days.map((date) => ({
       athleteId: athlete.athleteId,
       date,
-      chips: (byCell.get(boardCellKey(athlete.athleteId, date)) ?? []).map((item) => toBoardChip(item)),
+      chips: byCell.get(boardCellKey(athlete.athleteId, date)) ?? [],
+      moved: movedByCell.get(boardCellKey(athlete.athleteId, date)) ?? [],
     }));
     return {
       athleteId: athlete.athleteId,
@@ -174,6 +204,16 @@ export function buildCoachBoard<T extends CoachBoardAssignment>(
   });
 
   return { weekStart, days, rows };
+}
+
+/**
+ * Done workouts planned in the week before or after that were run inside this week: the board borrows
+ * them so they show on their run day. Neighbour weeks only (a run more than a week off its plan stays
+ * with its own week).
+ */
+export function borrowedDoneWorkouts<T extends CoachBoardAssignment>(neighbourWeeks: readonly T[], weekStart: string): T[] {
+  const days = new Set(buildWeekDays(weekStart));
+  return neighbourWeeks.filter((item) => !days.has((item.scheduledDate || '').slice(0, 10)) && days.has(boardShownDate(item)));
 }
 
 /** The query range for one board week: Sunday to Saturday, both inclusive. */

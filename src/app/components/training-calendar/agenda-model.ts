@@ -76,7 +76,7 @@ export function buildAgendaRows(input: {
       if (day.weekdayIndex === 0 || day.dayKey === first) rows.push({ kind: 'week', key: `w-${day.dayKey}`, weekStart: week.weekStart });
       if (!input.loadedMonths.has(month)) {
         rows.push({ kind: 'loading', key: day.dayKey, dayKey: day.dayKey });
-      } else if (day.entries.length > 0 || day.isToday || input.busyDays?.has(day.dayKey)) {
+      } else if (day.entries.length > 0 || day.movedOut.length > 0 || day.isToday || input.busyDays?.has(day.dayKey)) {
         rows.push({ kind: 'day', key: day.dayKey, day });
       } else {
         rows.push({ kind: 'rest', key: day.dayKey, day });
