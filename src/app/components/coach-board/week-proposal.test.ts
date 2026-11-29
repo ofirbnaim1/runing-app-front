@@ -201,7 +201,7 @@ test('the week after a race: one quality from the Library, the long run from the
   assert.equal(result.proposal?.phase, 'תחזוקה');
   assert.ok(result.suggestions.every((item) => item.kind === 'quality' || item.target.mode === 'none'));
   assert.equal(isProposalReady(result), true);
-  assert.ok(result.proposal?.whyLines.includes('שבוע אחרי מירוץ: אימון איכות אחד'));
+  assert.ok(result.proposal?.whyLines.includes('שבוע אחרי מירוץ ארוך: אימון איכות קל אחד וארוכה רגילה'));
 });
 
 test('no race ahead: two quality sessions, one the week after a race or in a lighter week', () => {

@@ -223,9 +223,54 @@ function qualityTypesFor(phase: ProposalPhase, race: RaceClass): string[] {
   return phase === 'maintenance' ? MAINTENANCE_TYPES : PHASE_TYPES[race][phase];
 }
 
-/** No race ahead: one quality session the week after a race or in a lighter week, else two. */
-export function maintenanceQuality(lastRaceDate: string | null | undefined, weekStart: string, lighter: boolean): number {
-  return lighter || isWeekAfterRace(lastRaceDate, weekStart) ? 1 : 2;
+/**
+ * No race ahead: one quality session in a lighter week or the week after a long race (or one without a distance),
+ * else two. After a race up to 10 km both stay, as light speed (see afterRaceKind).
+ */
+export function maintenanceQuality(lastRaceDate: string | null | undefined, weekStart: string, lighter: boolean, lastRaceKm?: number | null): number {
+  if (lighter) return 1;
+  const after = afterRaceKind(lastRaceDate, lastRaceKm, weekStart);
+  return after === 'long' ? 1 : 2;
+}
+
+/** Up to this distance a race is a short one: the week after it is light speed. */
+const SHORT_RACE_KM = 10.5;
+
+/**
+ * The week after a race, by its distance (the coach's rule, 2026-11-29): after a race up to 10 km the quality sessions
+ * are light speed (1′/1′ or 30″, as he gave on 2.11 and 4.11 after the races of 28.10); after a half or longer one
+ * light session and a plain long run. A race without a distance counts as a long one, the lighter of the two.
+ */
+export function afterRaceKind(lastRaceDate: string | null | undefined, lastRaceKm: number | null | undefined, weekStart: string): 'short' | 'long' | null {
+  if (!isWeekAfterRace(lastRaceDate, weekStart)) return null;
+  return lastRaceKm != null && lastRaceKm > 0 && lastRaceKm <= SHORT_RACE_KM ? 'short' : 'long';
+}
+
+/**
+ * A B or C race with an A race still ahead: the week after it stays as it was. An old server sends no priority, then
+ * only an A race dated later tells (the last race was not that one).
+ */
+export function onTheWayToARace(history: Pick<WeekProposalHistory, 'lastRaceDate' | 'lastRacePriority' | 'nextRace'> | null | undefined): boolean {
+  const next = history?.nextRace;
+  if (!history?.lastRaceDate || !next?.date || next.date <= history.lastRaceDate) return false;
+  if ((next.priority ?? '').trim().toUpperCase() !== 'A') return false;
+  return (history.lastRacePriority ?? '').trim().toUpperCase() !== 'A';
+}
+
+const repSeconds = (count: string, unit: string) => Number(count) * (unit === 'm' ? 60 : 1);
+
+/**
+ * Light speed: a fartlek or repetitions of one minute or less each, with a rest at least as long that is easy or
+ * open (FRTK·20×(1m@fast/1m), REPS·8×(30s@R+1m@E)); not 1m@10K/1m@M, whose rest is at marathon pace.
+ */
+export function isLightSpeed(template: Pick<ProposalTemplate, 'code' | 'workoutType'>): boolean {
+  const type = normalizeWorkoutType(template.workoutType);
+  if (type !== 'fartlek' && type !== 'repetitions') return false;
+  const code = template.code.replace(/·~.*$/, '');
+  const match = code.match(/^[A-Z]+·\d+×\((\d+)(s|m)@[^/+)]+[/+](\d+)(s|m)(@E)?\)$/);
+  if (!match) return false;
+  const rep = repSeconds(match[1], match[2]);
+  return rep <= 60 && repSeconds(match[3], match[4]) >= rep;
 }
 
 /** The race was in the 7 days before the week starts. */
@@ -872,7 +917,7 @@ function whyLinesFor(input: {
   qualityCount: number;
   mode: ProposalMode;
   runwalk?: boolean;
-  afterRace?: boolean;
+  afterRace?: 'short' | 'long';
   /** Km of the week's volume that fit nowhere: the volume line says what the week really holds. */
   droppedKm?: number;
 }): string[] {
@@ -896,7 +941,8 @@ function whyLinesFor(input: {
       ? t('{km} km: the strongest of the last 3 weeks was {avg} km', { km: input.volumeKm, avg: input.averageKm })
       : t('{km} km: your weekly target', { km: input.volumeKm }));
   if (input.deload) lines.push(t('Lighter week after 3 building weeks'));
-  if (input.afterRace) lines.push(t('The week after the race: one quality session'));
+  if (input.afterRace === 'long') lines.push(t('The week after a long race: one light quality session and a plain long run'));
+  if (input.afterRace === 'short') lines.push(t('The week after a short race: light speed'));
   if (input.mode === 'light') lines.push(t('You chose a light week'));
   const lastLong = input.history?.lastLongKm;
   if (input.longKm != null && lastLong != null && lastLong > 0) {
@@ -1031,6 +1077,12 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   // In a season only an A race makes a race week: a B or C race keeps the plan's week and takes the slot the coach chose.
   const seasonRaceWeek = racePhase === 'race' && (history?.nextRace?.priority ?? 'A').trim().toUpperCase() === 'A';
   const phase: ProposalPhase = season ? (seasonRaceWeek ? 'race' : seasonPhase(season)) : racePhase;
+  // The week after a race, without a season plan (in a plan its own week after the race decides, and a B race in the
+  // middle of it changes nothing); a race or taper week ahead keeps its own rules, and so does a B or C race on the
+  // way to an A race (r-recovery: no; on 22.11 he gave Aviv a plain week after his B half).
+  const afterRace = season || phase === 'race' || phase === 'taper' || mode === 'no_quality' || onTheWayToARace(history)
+    ? null
+    : afterRaceKind(history?.lastRaceDate, history?.lastRaceDistanceKm, input.weekStart);
   const volume = season
     ? seasonVolume(season, history, mode, athlete)
     : proposalVolume({ history, targetKm: athlete.targetKm != null && athlete.targetKm > 0 ? athlete.targetKm : null, phase, mode });
@@ -1081,7 +1133,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
       ? [t('A break week: nothing is proposed')]
       : season
         ? seasonWhyLines({ season, phaseLabel: phaseLabel(phase), volumeKm: volume.km!, longKm, sessions: placedSessions, mode, droppedKm })
-        : whyLinesFor({ phase, history, volumeKm: volume.km!, averageKm: volume.averageKm, deload: volume.deload, longKm, qualityCount, mode, droppedKm, afterRace: phase === 'maintenance' && mode !== 'no_quality' && isWeekAfterRace(history?.lastRaceDate, input.weekStart) }),
+        : whyLinesFor({ phase, history, volumeKm: volume.km!, averageKm: volume.averageKm, deload: volume.deload, longKm, qualityCount, mode, droppedKm, afterRace: afterRace ?? undefined }),
   });
   if (mode === 'break') {
     return { ...plain, targetKm: plain.targetKm, status: 'no_gap', suggestions: [], suggestedKm: 0, gapKm: 0, extension: null, proposal: info() };
@@ -1139,7 +1191,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     .map((item) => sameDate(item.date)));
   // A run/walk athlete gets one run/walk session a week instead of quality.
   const runwalk = isRunwalkAthlete(history, athlete.runwalkDone);
-  const wanted = mode === 'no_quality' ? 0 : Math.max(0, Math.min(runwalk ? 1 : shape.quality, runwalk ? (phase === 'race' ? 0 : 1) : season ? (phase === 'race' ? 0 : sessions.length) : qualityCountFor(phase, volume.averageKm, maintenanceQuality(history?.lastRaceDate, input.weekStart, lighter))) - coachQuality.length - (sideRace && !runwalk && !season ? 1 : 0));
+  const wanted = mode === 'no_quality' ? 0 : Math.max(0, Math.min(runwalk ? 1 : shape.quality, runwalk ? (phase === 'race' ? 0 : 1) : season ? (phase === 'race' ? 0 : sessions.length) : Math.min(afterRace === 'long' ? 1 : 2, qualityCountFor(phase, volume.averageKm, maintenanceQuality(history?.lastRaceDate, input.weekStart, lighter, history?.lastRaceDistanceKm)))) - coachQuality.length - (sideRace && !runwalk && !season ? 1 : 0));
   // The caps measure work time against the athlete's week, with their own factor learned from the coach's sessions.
   const minutes = weeklyMinutes(volume.averageKm, athlete.easyTarget.easySlowPaceSeconds);
   const cap: CapBasis = { weeklyMinutes: minutes, factor: learnedCapFactor(history?.recentQuality ?? [], input.templates, minutes).factor };
@@ -1203,7 +1255,24 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     const types = typeOrder(qualityTypesFor(phase, raceClass(history?.nextRace?.distanceKm)), recent, weekStart);
     const racePace = phase === 'specific' ? sharpenerAnchor(history?.nextRace?.distanceKm) : undefined;
     const used = new Set<string>();
+    // The week after a race: light speed only, by the athlete's level (one step lower after a long race).
+    const light = afterRace && !runwalk ? input.templates.filter(isLightSpeed) : [];
+    const raceKm = history?.lastRaceDistanceKm;
+    const lightWhy = raceKm != null && raceKm > 0
+      ? t('The week after the {km} km race: light speed', { km: Math.round(raceKm * 10) / 10 })
+      : t('The week after the race: light speed');
     for (const date of dates) {
+      const lightPick = light.length > 0
+        ? (['fartlek', 'repetitions'] as const)
+          .filter((type) => !used.has(type))
+          .map((type) => ladderPick({ templates: light, workoutType: type, recent: [], lighter: afterRace === 'long', level: athleteLevel(volume.averageKm), cap, shared: input.shared }))
+          .find((item) => item != null)
+        : undefined;
+      if (lightPick) {
+        used.add(normalizeWorkoutType(lightPick.template.workoutType));
+        picks.push(toPick(date, lightPick.template, lightWhy, false, undefined, lightPick.options));
+        continue;
+      }
       const pick = runwalk ? runwalkPick({ templates: input.templates, recent, lighter }) : types
         .filter((type) => !used.has(type))
         .map((type) => ladderPick({ templates: input.templates, workoutType: type, recent, ...(tired && !lighter && used.size === 0 ? { lighter: true, lighterCause: tiredCause } : { lighter, lighterCause }), level: athleteLevel(volume.averageKm), cap, racePace, feedback: history?.recentFeedback, shared: input.shared }))
@@ -1292,7 +1361,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
       if (!choice || (item.locked && choice.template.km !== km)) return item;
       return { ...item, km: choice.template.km, code: choice.template.code || choice.template.name, workoutType: 'long', templateId: choice.template.templateId, name: choice.template.name, why: choice.why };
     }
-    const finish = lighter || phase === 'taper' || phase === 'race'
+    const finish = lighter || phase === 'taper' || phase === 'race' || afterRace === 'long'
       ? undefined
       : input.templates.find((template) => template.longFinish === finishPace && template.km === km);
     const plain = finish ? undefined : nearestLongEasy(input.templates, km);
