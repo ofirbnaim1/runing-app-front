@@ -940,6 +940,11 @@ export interface WorkoutComparisonMainSetDto {
   spreadSeconds?: number | null;
 }
 
+/** POST /api/comparisons/main-parts: only runs that have work reps are listed. */
+export interface RunMainPartsResponseDto {
+  items: Array<{ activityId: string; mainSet: WorkoutComparisonMainSetDto }>;
+}
+
 export type WorkoutComparisonStepRole = 'warmup' | 'work' | 'recovery' | 'cooldown' | 'strides' | '';
 
 export interface WorkoutComparisonMetricSetDto {

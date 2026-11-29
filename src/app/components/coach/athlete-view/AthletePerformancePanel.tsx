@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pencil } from 'lucide-react';
 import type { TrainingLoadResponseDto, WeeklyRunningTargetDto } from '../../../api/contracts';
 import type { AthleteWeeklySummaryResponse } from '../../../api/planning-contracts';
@@ -10,10 +10,56 @@ import { FitnessCard, type FitnessLoad } from '../../fitness/FitnessCard';
 import { GlassCard, Ring, SegmentedControl } from '../../glass';
 import { TrainingLoadCard, type Loadable } from '../CoachAthleteInsights';
 import { WeekNavigator } from '../WeekNavigator';
-import { buildCoachTrends, DEFAULT_COACH_PERIOD, firstRunDay, inWindow, longestCoveredPeriod, periodCovered, type CoachPeriod, type CoachRun, type CoachWindow } from '../../../utils/coachTrends';
+import { buildCoachTrends, firstRunDay, inWindow, longestCoveredPeriod, periodCovered, type CoachPeriod, type CoachRun, type CoachWindow } from '../../../utils/coachTrends';
 import type { ProgressPlan } from '../../../utils/progressPeriods';
 import { addDaysToKey } from '../../../utils/weeklySummary';
 import { FoldedCard, MissedQualitySheet, NotEnoughData, PeriodSelector, TrendsCumulative, TrendsHero, TrendsSignals, TrendsVolume } from './AthleteTrendsCards';
+import type { WorkoutComparisonMainSetDto } from '../../../api/contracts';
+import { fetchRunMainParts } from '../../../api/runcompare';
+import {
+  buildProgressRows,
+  buildProgressVerdict,
+  groupProgressWeeks,
+  mainPartCandidates,
+  paceSeriesByWeek,
+  type ProgressFilter,
+  type ProgressRow,
+} from '../../../utils/athleteProgress';
+import { MainPaceCard, ProgressRunsTable, ProgressVerdictCard } from './AthleteProgressCards';
+
+/** The period shown first: 3 months, the span where a pace trend shows (shorter when the history is shorter). */
+export const PERFORMANCE_DEFAULT_PERIOD: CoachPeriod = '3';
+
+const NO_PARTS: ReadonlyMap<string, WorkoutComparisonMainSetDto> = new Map();
+type MainParts = { email: string; items: ReadonlyMap<string, WorkoutComparisonMainSetDto> };
+
+/** Main parts of the planned runs in the window, asked once per run and kept while the panel is open. */
+function useMainParts(athleteEmail: string | undefined, ids: string[]): { parts: ReadonlyMap<string, WorkoutComparisonMainSetDto>; loading: boolean } {
+  const [state, setState] = useState<MainParts>({ email: '', items: new Map() });
+  const [pending, setPending] = useState(0);
+  const asked = useRef<{ email: string; ids: Set<string> }>({ email: '', ids: new Set() });
+  const key = ids.join(',');
+  useEffect(() => {
+    if (!athleteEmail) return;
+    if (asked.current.email !== athleteEmail) asked.current = { email: athleteEmail, ids: new Set() };
+    const missing = ids.filter((id) => !asked.current.ids.has(id)).slice(0, 200);
+    if (missing.length === 0) return;
+    missing.forEach((id) => asked.current.ids.add(id));
+    setPending((count) => count + 1);
+    fetchRunMainParts(athleteEmail, missing)
+      .then((response) => {
+        setState((prev) => {
+          const items = new Map(prev.email === athleteEmail ? prev.items : []);
+          for (const item of response.items ?? []) if (item?.activityId && item.mainSet) items.set(item.activityId, item.mainSet);
+          return { email: athleteEmail, items };
+        });
+      })
+      .catch(() => undefined)
+      .finally(() => setPending((count) => Math.max(0, count - 1)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [athleteEmail, key]);
+  return { parts: state.email === athleteEmail ? state.items : NO_PARTS, loading: pending > 0 };
+}
 
 /** Whole kilometres, or one decimal at most ("45", "45.3"). */
 export function formatWholeOrTenth(km: number): string {
@@ -50,6 +96,10 @@ type Props = {
   initialPeriod?: CoachPeriod;
   /** "To all the workouts" in the list of quality workouts not done. */
   onOpenWorkouts?: () => void;
+  /** The athlete's email: the runs table asks the server for each run's main part with it. */
+  athleteEmail?: string;
+  /** A row of the runs table opens the run. */
+  onOpenRun?: (run: ProgressRow) => void;
 };
 
 type ShownWeek = { status: 'loading' } | { status: 'ready'; data: AthleteWeeklySummaryResponse } | { status: 'unavailable' };
@@ -231,16 +281,22 @@ function sliceFitness(fitness: FitnessLoad, window: CoachWindow): FitnessLoad {
 
 /**
  * Coach athlete view, "Performance" tab: one selector (week, 1–4 months) drives every card.
- * Week: the week card, cumulative by day against last week, signals, load. Months: hero (the quality
- * tile opens the workouts not done), weekly volume, cumulative against the period before, signals, load.
+ * Week: the week card, cumulative by day against last week, signals, load, the runs of the week. Months: the
+ * verdict on the paces, hero, main-part pace by week, weekly volume, load, then every run by week.
  * Phone: one column, load folded at the bottom. Computer: hero + signals beside volume + cumulative + load.
  */
 export function AthletePerformancePanel(props: Props) {
-  const [period, setPeriod] = useState<CoachPeriod>(props.initialPeriod ?? DEFAULT_COACH_PERIOD);
+  const { runs, plans, todayIso, maxHr } = props;
+  // Until the coach picks a period: 3 months, or the longest period a shorter history fills.
+  const [picked, setPicked] = useState<CoachPeriod | null>(props.initialPeriod ?? null);
+  const firstDay = useMemo(() => firstRunDay(runs), [runs]);
+  const period: CoachPeriod = picked
+    ?? (firstDay && !periodCovered(PERFORMANCE_DEFAULT_PERIOD, firstDay, todayIso) ? longestCoveredPeriod(firstDay, todayIso) : PERFORMANCE_DEFAULT_PERIOD);
+  const setPeriod = (value: CoachPeriod) => setPicked(value);
   const [weekStart, setWeekStart] = useState(() => getWeekStart(props.todayIso));
   const [missedOpen, setMissedOpen] = useState(false);
   const [loadOpen, setLoadOpen] = useState(false);
-  const { runs, plans, todayIso, maxHr } = props;
+  const [filter, setFilter] = useState<ProgressFilter>('all');
   const week = period === 'week';
   const trends = useMemo(
     () => buildCoachTrends({ period, runs, plans, today: todayIso, weekStart: week ? weekStart : undefined, maxHr: maxHr ?? undefined }),
@@ -249,8 +305,65 @@ export function AthletePerformancePanel(props: Props) {
   const trainingLoad = useMemo(() => sliceLoad(props.trainingLoad, trends.window), [props.trainingLoad, trends.window]);
   const fitness = useMemo(() => sliceFitness(props.fitness, trends.window), [props.fitness, trends.window]);
   const loading = Boolean(props.workoutsLoading) && runs.length === 0;
-  const firstDay = useMemo(() => firstRunDay(runs), [runs]);
   const covered = loading || periodCovered(period, firstDay, todayIso);
+
+  const candidates = useMemo(() => mainPartCandidates(runs, trends.window.start), [runs, trends.window.start]);
+  const { parts, loading: mainLoading } = useMainParts(props.athleteEmail, candidates);
+  const rows = useMemo(() => buildProgressRows({ runs, plans, mainParts: parts, window: trends.window }), [runs, plans, parts, trends.window]);
+  const progressWeeks = useMemo(() => groupProgressWeeks(rows, trends.window, todayIso), [rows, trends.window, todayIso]);
+  const weekStarts = useMemo(() => [...progressWeeks].reverse().map((item) => item.weekStart), [progressWeeks]);
+  const paceSeries = useMemo(() => paceSeriesByWeek(rows, trends.window), [rows, trends.window]);
+  const verdict = useMemo(() => buildProgressVerdict(rows), [rows]);
+  const plannedKm = useMemo(() => new Map(trends.weeks.map((item) => [item.weekStart, item.plannedKm] as const)), [trends.weeks]);
+  const runsTable = (
+    <ProgressRunsTable
+      weeks={progressWeeks}
+      plannedKm={plannedKm}
+      filter={filter}
+      onFilter={setFilter}
+      onOpenRun={(row) => props.onOpenRun?.(row)}
+      mainLoading={mainLoading && parts.size === 0}
+    />
+  );
+  const loadCard = (
+    <>
+      <div className={loadOpen ? 'min-w-0' : 'hidden min-w-0 lg:block'}>
+        <LoadFitnessCard trainingLoad={trainingLoad} fitness={fitness} onFitnessRetry={props.onFitnessRetry} />
+      </div>
+      {loadOpen ? null : (
+        <div className="min-w-0 lg:hidden">
+          <FoldedCard title={t('Training load and fitness')} sub={t('TRIMP, fitness and form')} onOpen={() => setLoadOpen(true)} />
+        </div>
+      )}
+    </>
+  );
+
+  if (!week) {
+    return (
+      <div className="g-page-stack flex min-w-0 flex-col" data-testid="athlete-performance" data-period={period}>
+        <PeriodSelector value={period} onChange={setPeriod} />
+        {loading ? <p className="g-small g-muted m-0" role="status">{t('Loading...')}</p> : null}
+        {covered ? null : <NotEnoughData period={period} firstDay={firstDay} longest={longestCoveredPeriod(firstDay, todayIso)} onPick={setPeriod} />}
+        {covered ? (
+          <>
+            <ProgressVerdictCard verdict={verdict} period={period} trends={trends} onOpenQuality={() => setMissedOpen(true)} />
+            <div className="grid min-w-0 grid-cols-1 items-start gap-3 lg:grid-cols-2 lg:gap-4">
+              <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
+                <TrendsHero period={period} trends={trends} onOpenQuality={() => setMissedOpen(true)} />
+                <MainPaceCard series={paceSeries} weekStarts={weekStarts} />
+              </div>
+              <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
+                <TrendsVolume trends={trends} />
+                {loadCard}
+              </div>
+            </div>
+            {runsTable}
+          </>
+        ) : null}
+        <MissedQualitySheet period={period} trends={trends} open={missedOpen} onOpenChange={setMissedOpen} onOpenWorkouts={props.onOpenWorkouts} />
+      </div>
+    );
+  }
 
   return (
     <div className="g-page-stack flex min-w-0 flex-col" data-testid="athlete-performance" data-period={period}>
@@ -260,37 +373,26 @@ export function AthletePerformancePanel(props: Props) {
       {covered ? (
       <div className="grid min-w-0 grid-cols-1 items-start gap-3 lg:grid-cols-2 lg:gap-4">
         <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
-          {week ? (
-            <WeekCard
-              athleteId={props.athleteId}
-              todayIso={todayIso}
-              currentWeek={props.currentWeek}
-              weeklyTarget={props.weeklyTarget}
-              onSaveTarget={props.onSaveTarget}
-              reloadKey={props.weekReloadKey}
-              weekStart={weekStart}
-              onWeekChange={setWeekStart}
-            />
-          ) : (
-            <TrendsHero period={period} trends={trends} onOpenQuality={() => setMissedOpen(true)} />
-          )}
+          <WeekCard
+            athleteId={props.athleteId}
+            todayIso={todayIso}
+            currentWeek={props.currentWeek}
+            weeklyTarget={props.weeklyTarget}
+            onSaveTarget={props.onSaveTarget}
+            reloadKey={props.weekReloadKey}
+            weekStart={weekStart}
+            onWeekChange={setWeekStart}
+          />
           <div className="hidden min-w-0 lg:block"><TrendsSignals period={period} trends={trends} /></div>
         </div>
         <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
-          {week ? null : <TrendsVolume trends={trends} />}
           <TrendsCumulative period={period} trends={trends} />
           <div className="min-w-0 lg:hidden"><TrendsSignals period={period} trends={trends} /></div>
-          <div className={loadOpen ? 'min-w-0' : 'hidden min-w-0 lg:block'}>
-            <LoadFitnessCard trainingLoad={trainingLoad} fitness={fitness} onFitnessRetry={props.onFitnessRetry} />
-          </div>
-          {loadOpen ? null : (
-            <div className="min-w-0 lg:hidden">
-              <FoldedCard title={t('Training load and fitness')} sub={t('TRIMP, fitness and form')} onOpen={() => setLoadOpen(true)} />
-            </div>
-          )}
+          {loadCard}
         </div>
       </div>
       ) : null}
+      {covered ? runsTable : null}
       <MissedQualitySheet period={period} trends={trends} open={missedOpen} onOpenChange={setMissedOpen} onOpenWorkouts={props.onOpenWorkouts} />
     </div>
   );
