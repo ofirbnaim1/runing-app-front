@@ -216,6 +216,12 @@ test("the local-day boundary: a today block of another day is ignored and recent
 });
 
 test('totals ignore empty runs and never divide by zero', () => {
-  assert.deepEqual(buildTodayTotals([]), { count: 0, distanceKm: 0, movingSeconds: 0, paceSeconds: null });
+  assert.deepEqual(buildTodayTotals([]), { count: 0, distanceKm: 0, movingSeconds: 0, paceSeconds: null, avgHr: null });
+  // Heart rate: weighted by time, runs without one left out.
+  assert.equal(buildTodayTotals([
+    { distanceKm: 10, durationSeconds: 3000, avgHr: 140 },
+    { distanceKm: 2, durationSeconds: 1000, avgHr: 160 },
+    { distanceKm: 1, durationSeconds: 400, avgHr: null },
+  ]).avgHr, 145);
   assert.equal(buildTodayTotals([{ distanceKm: 0, durationSeconds: 600 }]).paceSeconds, null);
 });
