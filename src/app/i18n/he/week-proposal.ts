@@ -119,6 +119,8 @@ export const weekProposalHe: Dictionary = {
   'Same step: at the cap for this type ({minutes}m of work)': 'אותה מדרגה: בתקרה לסוג הזה ({minutes}m עבודה)',
   'At the cap for this type ({minutes}m of work)': 'בתקרה לסוג הזה ({minutes}m עבודה)',
   'The last one was changed before it was sent: starting again from the level': 'האימון הקודם שונה לפני השליחה: מתחילים שוב מהרמה',
+  'the same session as {names}': 'אותו אימון כמו {names}',
+  'a smaller size, to do the same session as {names}': 'קצת קטן יותר, כדי לעשות את אותו אימון כמו {names}',
   "A B or C race this week: it keeps the week and takes one quality session's place": 'מירוץ B או C השבוע: השבוע נשאר מלא, והמירוץ במקום אימון איכות אחד',
   'No long run this week: the race is the key session': 'ללא ארוכה השבוע: המירוץ הוא האימון המרכזי',
   "No long run this week: the race takes its place, as the season plan says": 'ללא ארוכה השבוע: המירוץ במקומה, לפי תכנית העונה',

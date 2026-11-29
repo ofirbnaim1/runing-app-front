@@ -7,6 +7,7 @@ import { goalKindLabel, minutesText, phaseLabel as seasonPlanPhaseLabel } from '
 import { estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate.ts';
 import { ladderDates, ladderTemplateId, ladderWeekSessions, ladderWhyLines } from './ladder-proposal.ts';
 import { seasonLongChoice, seasonPhase, seasonPick, seasonSessions, seasonWhyLines, unmatchedSessions, withCalendarRaces, type SeasonSession } from './season-proposal.ts';
+import { shareOptions, withShared, type SharedQuality } from './shared-quality.ts';
 import {
   addDays,
   computeWeekAutofill,
@@ -65,6 +66,8 @@ export type ProposalTemplate = {
 export type ProposalInput = AutofillInput & {
   templates: readonly ProposalTemplate[];
   mode?: ProposalMode;
+  /** The week's group quality (shared-quality.ts): the workout this athlete shares with others, by type. */
+  shared?: SharedQuality;
 };
 
 /** Weekly growth: 8% of the strongest recent week, at most 5 km. */
@@ -318,6 +321,8 @@ type LadderInput = {
   racePace?: string;
   /** The athlete's effort ratings: a session rated as a max effort is never followed by a step up. */
   feedback?: WeekProposalHistory['recentFeedback'];
+  /** The week's group quality: the athlete takes the shared workout when it is their pick or the step below. */
+  shared?: SharedQuality;
 };
 
 /** From this rating (of 10) a session was a max effort: the next one of its type stays on the same step, never a step up. */
@@ -552,7 +557,7 @@ export function lastOfType(
   return { templateId: done?.templateId ?? last.sourceTemplateId, ...stepFromLast(last, feedback) };
 }
 
-function ladderPick(input: LadderInput): { template: ProposalTemplate; why: string } | null {
+function ladderPick(input: LadderInput): { template: ProposalTemplate; why: string; options: string[] } | null {
   const all = ladderFor(input.templates, input.workoutType);
   // The goal race's pace first: its own ladder when the type has 2+ workouts at it.
   const atRacePace = input.racePace ? all.filter((template) => codeRacePace(template.code) === input.racePace) : [];
@@ -602,7 +607,11 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
     index -= 1;
     why = `${why} · ${input.lighterCause ? t('one step down: {cause}', { cause: input.lighterCause }) : t('lighter week')}`;
   }
-  return { template: ladder[Math.max(0, Math.min(ladder.length - 1, index))], why };
+  const final = Math.max(0, Math.min(ladder.length - 1, index));
+  // Sharing never takes the athlete below the last one of the type they ran, or the step below their pick if lower.
+  const floor = Math.min(workSeconds(ladder[Math.max(0, final - 1)]), done ? workSeconds(done) : Infinity);
+  const options = shareOptions(ladder[final], ladder, floor, workSeconds);
+  return withShared({ template: ladder[final], why }, options, input.workoutType, input.shared);
 }
 
 export function pickOnLadder(input: LadderInput): ProposalTemplate | null {
@@ -961,8 +970,9 @@ export function editLongLock(locks: AthleteLocks, shown: readonly AutofillSugges
   return { ...locks, runs: [...locks.runs.filter((item) => !(item.date === date && item.slot === own.slot)), run] };
 }
 
-function toPick(date: string, template: ProposalTemplate, why: string | undefined, locked: boolean, custom?: QualityCustom): AutofillSuggestion {
+function toPick(date: string, template: ProposalTemplate, why: string | undefined, locked: boolean, custom?: QualityCustom, groupOptions?: string[]): AutofillSuggestion {
   const pick: AutofillSuggestion = {
+    ...(groupOptions?.length ? { groupOptions } : {}),
     id: `sg:${date}:quality:single`,
     date,
     km: Math.max(1, Math.round(template.km)),
@@ -1165,11 +1175,19 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
       if (!date) { notes.push(t('No clear day this week for {kind} from the season plan', { kind: session.label })); continue; }
       // The plan sets the kind and its size; the athlete's last one of that type sets the step around it.
       const last = session.library ? lastOfType(history?.recentQuality ?? [], session.library.type, history?.recentFeedback, input.templates) : null;
-      const pick = seasonPick(input.templates, session, last, tired && placed.length === 0 ? tiredCause : undefined);
-      if (!pick) { notes.push(t('Season plan: {kind} has no Library workout, pick one by hand', { kind: session.label })); continue; }
+      const own = seasonPick(input.templates, session, last, tired && placed.length === 0 ? tiredCause : undefined);
+      if (!own) { notes.push(t('Season plan: {kind} has no Library workout, pick one by hand', { kind: session.label })); continue; }
+      // The coach's own code for the week is never shared away; a Library pick may be (group quality).
+      const type = normalizeWorkoutType(own.template.workoutType);
+      const coachCode = !!session.code && (own.template.code === session.code || own.template.name === session.code);
+      const lastDone = last ? input.templates.find((item) => item.templateId === last.templateId) : undefined;
+      const floor = Math.min(workSeconds(own.below ?? own.template), lastDone ? workSeconds(lastDone) : Infinity);
+      const pick = coachCode
+        ? { ...own, options: [] }
+        : withShared(own, shareOptions(own.template, own.pool, floor, workSeconds), type, input.shared);
       placed.push(date);
       placedSeason.push(session);
-      picks.push(toPick(date, pick.template, pick.why, false));
+      picks.push(toPick(date, pick.template, pick.why, false, undefined, pick.options));
     }
   } else {
     const dates = qualityDates({
@@ -1188,11 +1206,11 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     for (const date of dates) {
       const pick = runwalk ? runwalkPick({ templates: input.templates, recent, lighter }) : types
         .filter((type) => !used.has(type))
-        .map((type) => ladderPick({ templates: input.templates, workoutType: type, recent, ...(tired && !lighter && used.size === 0 ? { lighter: true, lighterCause: tiredCause } : { lighter, lighterCause }), level: athleteLevel(volume.averageKm), cap, racePace, feedback: history?.recentFeedback }))
+        .map((type) => ladderPick({ templates: input.templates, workoutType: type, recent, ...(tired && !lighter && used.size === 0 ? { lighter: true, lighterCause: tiredCause } : { lighter, lighterCause }), level: athleteLevel(volume.averageKm), cap, racePace, feedback: history?.recentFeedback, shared: input.shared }))
         .find((item) => item != null);
       if (!pick) break;
       used.add(normalizeWorkoutType(pick.template.workoutType));
-      picks.push(toPick(date, pick.template, pick.why, false));
+      picks.push(toPick(date, pick.template, pick.why, false, undefined, 'options' in pick ? pick.options : undefined));
     }
     const raceDate = raceDates.find((date) => days.has(date)) ?? (history?.nextRace && days.has(sameDate(history.nextRace.date)) ? sameDate(history.nextRace.date) : null);
     if (phase === 'race' && !runwalk && mode !== 'no_quality' && coachQuality.length === 0 && raceDate) {

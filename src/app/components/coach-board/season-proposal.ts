@@ -180,14 +180,20 @@ export const SEASON_STEP_BAND = 0.2;
 /** The athlete's last session of the type: the Library workout they got, and the step their run and rating give. */
 export type SeasonLast = { templateId: string; step: -1 | 0 | 1; why: string };
 
-export function seasonPick(templates: readonly ProposalTemplate[], session: SeasonSession, last?: SeasonLast | null, lowerCause?: string): { template: ProposalTemplate; why: string } | null {
+/** `below`: the next smaller workout of the same kind and pace, the one the athlete may take to share a session. */
+export function seasonPick(templates: readonly ProposalTemplate[], session: SeasonSession, last?: SeasonLast | null, lowerCause?: string): { template: ProposalTemplate; why: string; below?: ProposalTemplate; pool: ProposalTemplate[] } | null {
   const pick = seasonStep(templates, session, last);
   if (!pick) return null;
-  if (!lowerCause || pick.pool.length === 0) return { template: pick.template, why: pick.why };
+  const pool = pick.pool;
+  const belowOf = (template: ProposalTemplate) => {
+    const smaller = pool.filter((item) => item.mainVolume < template.mainVolume);
+    return smaller[smaller.length - 1];
+  };
+  if (!lowerCause || pool.length === 0) return { template: pick.template, why: pick.why, below: belowOf(pick.template), pool };
   // One step down for a cause of the week (a tired athlete): the next smaller workout of the same kind and pace.
-  const smaller = pick.pool.filter((item) => item.mainVolume < pick.template.mainVolume);
-  if (smaller.length === 0) return { template: pick.template, why: pick.why };
-  return { template: smaller[smaller.length - 1], why: `${pick.why} · ${t('one step down: {cause}', { cause: lowerCause })}` };
+  const lower = belowOf(pick.template);
+  if (!lower) return { template: pick.template, why: pick.why, pool };
+  return { template: lower, why: `${pick.why} · ${t('one step down: {cause}', { cause: lowerCause })}`, below: belowOf(lower), pool };
 }
 
 function seasonStep(templates: readonly ProposalTemplate[], session: SeasonSession, last?: SeasonLast | null): { template: ProposalTemplate; why: string; pool: ProposalTemplate[] } | null {
