@@ -6,7 +6,6 @@ import { t } from '../../i18n/i18n.ts';
 import {
   describeGoalFacts,
   goalHorizon,
-  goalPriorityHint,
   goalPriorityTone,
   normalizeGoalPriority,
   goalSpanDays,
@@ -17,7 +16,7 @@ import { cn } from '../ui/utils';
 
 /**
  * Home: the nearest goal still ahead as a horizon line, from the day it was set (start side) to the race
- * flag (end side). The weekly ticks stay put and today's dot moves toward the flag; the last week is a
+ * flag (end side). The title row is only name · priority letter · days left (no priority wording). The weekly ticks stay put and today's dot moves toward the flag; the last week is a
  * fixed zone by the flag with a tick per day. Under it the facts: date · distance ·
  * target. The whole card opens the goals. Only one goal, even when there are several; nothing at all
  * while loading, without goals, or when goals are unavailable.
@@ -47,7 +46,6 @@ export function NearestGoalCard({ className }: { className?: string }) {
           <p className="g-goal-name">
             <span dir="auto">{goal.name}</span>
             <ToneBadge tone={goalPriorityTone(priority)}>{priority}</ToneBadge>
-            <span className="g-small g-muted ms-2 font-normal" data-testid="home-nearest-goal-priority-hint">{goalPriorityHint(priority)}</span>
           </p>
           <span className="flex shrink-0 items-center gap-2">
             <span className="g-goal-when g-num" data-testid="home-nearest-goal-when">{horizon.text}</span>
