@@ -4,6 +4,7 @@ import type { SeasonLongSegment } from '../api/planning-contracts.ts';
 import { setLang } from '../i18n/i18n.ts';
 import { longSegmentsCandidate, longSegmentsCode, longSegmentsSteps } from '../components/coach-board/season-long-shapes.ts';
 import {
+  averagePace,
   defaultSegments,
   durationText,
   fixedKm,
@@ -11,6 +12,7 @@ import {
   paceSeconds,
   parseClock,
   segmentKm,
+  segmentSeconds,
   segmentsFit,
   segmentsPreviewText,
   segmentsSeconds,
@@ -73,6 +75,18 @@ test('the coach\'s own pace wins over the anchor; upper easy is easy less 15 s; 
   assert.equal(segmentsSeconds([{ kind: 'run', km: 10, pace: 'E' }], paces), 3600);
   assert.equal(durationText(3600), '1:00 שע׳');
   assert.match(segmentsPreviewText([{ kind: 'run', km: 5, pace: 'M', paceSec: 280 }], paces), /4:40/);
+});
+
+test('the summary: each segment\'s average pace per km (repeats with their rest), and the whole run\'s', () => {
+  const repeats: SeasonLongSegment = { kind: 'repeats', reps: 3, km: 2, pace: 'M', restKm: 1, restPace: 'E' };
+  // 3×2 km at 4:50 + 2×1 km at 6:00 = 1740 + 720 s over 8 km = 5:08 per km.
+  assert.equal(segmentSeconds(repeats, paces), 2460);
+  assert.equal(averagePace(segmentSeconds(repeats, paces), segmentKm(repeats)), 308);
+  const sized = sizeSegments([fill, repeats], 20, null);
+  // 12 km at 6:00 + the repeats = 6780 s over 20 km = 5:39 per km.
+  assert.equal(averagePace(segmentsSeconds(sized, paces), 20), 339);
+  assert.equal(averagePace(segmentSeconds(repeats, null), 8), null);
+  assert.equal(averagePace(100, 0), null);
 });
 
 test('the segments become workout steps with a stable code and id', () => {

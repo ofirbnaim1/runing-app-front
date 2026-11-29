@@ -4315,8 +4315,23 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
   .g-lseg-add { align-self: flex-start; min-height: 38px; padding: 0 14px; border: 1px dashed rgba(255, 255, 255, 0.22); border-radius: 999px; background: none; color: var(--g-text); font: inherit; font-size: 14px; cursor: pointer; }
   .g-lseg-add:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); }
   .g-lseg-add:disabled { opacity: 0.4; cursor: default; }
-  .g-lseg-total { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--g-text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
-  .g-lseg-over { color: rgb(253, 186, 116); font-weight: 600; }
+  /* The summary under the segments: each one's km and average pace, then the whole run. */
+  .g-lseg-sum { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .g-lseg-sum > caption { padding-block-end: 6px; color: var(--g-text); font-size: 14px; font-weight: 600; text-align: start; }
+  .g-lseg-sum th, .g-lseg-sum td { padding: 7px 4px; border-block-start: 1px solid var(--g-hair); color: var(--g-text-2); font-weight: 400; text-align: start; vertical-align: middle; overflow-wrap: anywhere; }
+  .g-lseg-sum thead th { border-block-start: 0; color: var(--g-muted); font-size: 12px; }
+  .g-lseg-sum th:first-child { width: 42%; }
+  .g-lseg-sum tbody th { color: var(--g-text); }
+  .g-lseg-sum tbody th > .g-lseg-dot { display: inline-block; margin-inline-end: 6px; vertical-align: middle; }
+  .g-lseg-sum tr { --lseg-color: rgba(226, 232, 240, 0.5); }
+  .g-lseg-sum tr[data-level='steady'] { --lseg-color: rgba(167, 214, 236, 0.8); }
+  .g-lseg-sum tr[data-level='M'] { --lseg-color: rgba(147, 197, 253, 0.9); }
+  .g-lseg-sum tr[data-level='HM'] { --lseg-color: rgba(196, 167, 255, 0.92); }
+  .g-lseg-sum tr[data-level='T'] { --lseg-color: rgba(251, 182, 206, 0.92); }
+  .g-lseg-sum tr[data-level='surge'] { --lseg-color: rgba(253, 224, 171, 0.95); }
+  .g-lseg-sum tfoot th, .g-lseg-sum tfoot td { border-block-start: 1px solid rgba(255, 255, 255, 0.22); color: var(--g-text); font-weight: 600; }
+  .g-lseg-sum-time { display: block; color: var(--g-text-2); font-size: 12px; font-weight: 400; white-space: nowrap; }
+  .g-lseg-over { margin: 0; color: rgb(253, 186, 116); font-size: 13px; font-weight: 600; }
 }
 
 /* Intake questionnaire (onboarding step "היכרות" and the Home card): one milky card per question, chips inside, a
