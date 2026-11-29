@@ -429,14 +429,16 @@ test('levels come from the numbers: the workout from Daniels work time, the athl
   assert.deepEqual([athleteLevel(null), athleteLevel(20), athleteLevel(30), athleteLevel(60)], ['beginner', 'beginner', 'intermediate', 'advanced']);
   const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 4500), template('i4', 'intervals', 6000), template('i5', 'intervals', 6900)];
   // First time: the athlete's level starts at its first step.
-  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: [], lighter: false, level: 'beginner' })?.templateId, 'i1');
-  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: [], lighter: false, level: 'intermediate' })?.templateId, 'i2');
-  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: [], lighter: false, level: 'advanced' })?.templateId, 'i4');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', noFloor: true, recent: [], lighter: false, level: 'beginner' })?.templateId, 'i1');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', noFloor: true, recent: [], lighter: false, level: 'intermediate' })?.templateId, 'i2');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', noFloor: true, recent: [], lighter: false, level: 'advanced' })?.templateId, 'i4');
   // A beginner climbs into intermediate, not straight to advanced.
   const done = (id: string) => [{ date: day(-5), code: id, workoutType: 'intervals', sourceTemplateId: id, executed: true, score: 95 }];
-  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i2'), lighter: false, level: 'beginner' })?.templateId, 'i3');
-  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i3'), lighter: false, level: 'beginner' })?.templateId, 'i3');
-  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i3'), lighter: false, level: 'intermediate' })?.templateId, 'i4');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', noFloor: true, recent: done('i2'), lighter: false, level: 'beginner' })?.templateId, 'i3');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', noFloor: true, recent: done('i3'), lighter: false, level: 'beginner' })?.templateId, 'i3');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', noFloor: true, recent: done('i3'), lighter: false, level: 'intermediate' })?.templateId, 'i4');
+  // Without noFloor the 10-minute first step goes up to 12+ (r-floor): i2, 3000 m at 5:00 is 15m of work.
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: [], lighter: false, level: 'beginner' })?.templateId, 'i2');
 });
 
 test('run/walk athletes: three run/walk sessions a week (r-runwalk), one step up the ladder when the last was run', () => {

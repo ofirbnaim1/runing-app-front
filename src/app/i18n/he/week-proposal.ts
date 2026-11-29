@@ -43,6 +43,8 @@ export const weekProposalHe: Dictionary = {
   'Why this workout': 'למה האימון הזה',
   'Planned paces': 'קצבים מתוכננים',
   'Run/walk athlete: three run/walk sessions by minutes, no long run, tempo or easy runs': 'ספורטאי הליכה-ריצה: 3 אימוני הליכה-ריצה לפי דקות, בלי ארוכה, טמפו או ריצות קלות',
+  'raised to {minutes}m of work: no quality session under 12 minutes': 'הועלה ל-{minutes} דק׳ עבודה: אין אימון איכות מתחת ל-12 דקות',
+  'One quality session this week: two would each be under 12 minutes of work': 'אימון איכות אחד השבוע: שניים היו יוצאים כל אחד מתחת ל-12 דקות עבודה',
   'Run/walk ladder: the step below, to open the week': 'סולם הליכה-ריצה: מדרגה אחת מתחת, לפתיחת השבוע',
   'Run/walk ladder: the top step': 'סולם הליכה-ריצה: המדרגה העליונה',
   'Beginner level': 'מתחילים',

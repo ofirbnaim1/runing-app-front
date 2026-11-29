@@ -352,6 +352,8 @@ export function proposalLongKm(input: {
 type LadderInput = {
   templates: readonly ProposalTemplate[];
   workoutType: string;
+  /** The week after a race: its light speed keeps its own size, no floor. */
+  noFloor?: boolean;
   recent: WeekProposalHistory['recentQuality'];
   lighter: boolean;
   /** Why the week is lighter, shown with the step down (pain on 21.10, a light week you chose…). */
@@ -602,7 +604,14 @@ export function lastOfType(
   return { templateId: done?.templateId ?? last.sourceTemplateId, ...stepFromLast(last, feedback) };
 }
 
-function ladderPick(input: LadderInput): { template: ProposalTemplate; why: string; options: string[] } | null {
+/**
+ * No quality session under 12 minutes of work (the coach's rule, r-floor 2026-11-29): at a low volume one real
+ * session instead of two tiny ones. Repetitions and strides are short by nature (8×200 is 5 minutes) and stay out.
+ */
+export const QUALITY_FLOOR_SECONDS = 12 * 60;
+const FLOOR_FREE_TYPES = new Set(['repetitions', 'strides']);
+
+function ladderPick(input: LadderInput): { template: ProposalTemplate; why: string; options: string[]; floored?: boolean } | null {
   const all = ladderFor(input.templates, input.workoutType);
   // The goal race's pace first: its own ladder when the type has 2+ workouts at it.
   const atRacePace = input.racePace ? all.filter((template) => codeRacePace(template.code) === input.racePace) : [];
@@ -652,11 +661,23 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
     index -= 1;
     why = `${why} · ${input.lighterCause ? t('one step down: {cause}', { cause: input.lighterCause }) : t('lighter week')}`;
   }
-  const final = Math.max(0, Math.min(ladder.length - 1, index));
+  let final = Math.max(0, Math.min(ladder.length - 1, index));
+  // The floor: a step under 12 minutes of work goes up to the smallest one at 12 or more (when the ladder has one).
+  const floored = !input.noFloor && !FLOOR_FREE_TYPES.has(input.workoutType) && workSeconds(ladder[final]) < QUALITY_FLOOR_SECONDS;
+  let raised = false;
+  if (floored) {
+    const up = ladder.reduce((best, template, at) => (workSeconds(template) >= QUALITY_FLOOR_SECONDS && (best < 0 || workSeconds(template) < workSeconds(ladder[best])) ? at : best), -1);
+    if (up >= 0) {
+      final = up;
+      raised = true;
+      why = `${why} · ${t('raised to {minutes}m of work: no quality session under 12 minutes', { minutes: Math.round(workSeconds(ladder[up]) / 60) })}`;
+    }
+  }
   // Sharing never takes the athlete below the last one of the type they ran, or the step below their pick if lower.
-  const floor = Math.min(workSeconds(ladder[Math.max(0, final - 1)]), done ? workSeconds(done) : Infinity);
+  const floor = raised ? workSeconds(ladder[final]) : Math.min(workSeconds(ladder[Math.max(0, final - 1)]), done ? workSeconds(done) : Infinity);
   const options = shareOptions(ladder[final], ladder, floor, workSeconds);
-  return withShared({ template: ladder[final], why }, options, input.workoutType, input.shared);
+  // Raised above what the week holds for this type: the week keeps this one session only.
+  return { ...withShared({ template: ladder[final], why }, options, input.workoutType, input.shared), ...(raised && capShare(ladder[final], basis) > 1 ? { floored: true } : {}) };
 }
 
 export function pickOnLadder(input: LadderInput): ProposalTemplate | null {
@@ -1280,11 +1301,12 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
       ? t('The week after the {km} km race: light speed', { km: Math.round(raceKm * 10) / 10 })
       : t('The week after the race: light speed');
     const runwalkPicks = runwalk ? runwalkWeek({ templates: input.templates, recent, lighter }, dates.length) : [];
+    let floorCut = false;
     for (const [index, date] of dates.entries()) {
       const lightPick = light.length > 0
         ? (['fartlek', 'repetitions'] as const)
           .filter((type) => !used.has(type))
-          .map((type) => ladderPick({ templates: light, workoutType: type, recent: [], lighter: afterRace === 'long', level: athleteLevel(volume.averageKm), cap, shared: input.shared }))
+          .map((type) => ladderPick({ templates: light, workoutType: type, noFloor: true, recent: [], lighter: afterRace === 'long', level: athleteLevel(volume.averageKm), cap, shared: input.shared }))
           .find((item) => item != null)
         : undefined;
       if (lightPick) {
@@ -1299,7 +1321,15 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
       if (!pick) break;
       used.add(normalizeWorkoutType(pick.template.workoutType));
       picks.push(toPick(date, pick.template, pick.why, false, undefined, 'options' in pick ? pick.options : undefined));
+      // The volume cannot hold two sessions of 12 minutes of work: one real session instead of two tiny ones
+      // (none of ours when the coach already placed one himself).
+      if ('floored' in pick && pick.floored && (picks.length > 1 || coachQuality.length > 0 || wanted > 1)) {
+        picks.splice(0, coachQuality.length > 0 ? picks.length : picks.length - 1);
+        floorCut = true;
+        break;
+      }
     }
+    if (floorCut) notes.push(t('One quality session this week: two would each be under 12 minutes of work'));
     const raceDate = raceDates.find((date) => days.has(date)) ?? (history?.nextRace && days.has(sameDate(history.nextRace.date)) ? sameDate(history.nextRace.date) : null);
     if (phase === 'race' && !runwalk && mode !== 'no_quality' && coachQuality.length === 0 && raceDate) {
       const sharpener = sharpenerPick({
@@ -1311,7 +1341,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
       });
       if (sharpener) picks.push(toPick(sharpener.date, sharpener.template, t('Race week: a short sharpener {days} days before the race', { days: sharpener.daysBefore }), false));
     }
-    if (wanted > 0 && picks.length < wanted) notes.push(t('Not enough free days or Library workouts for every quality session'));
+    if (wanted > 0 && picks.length < wanted && !floorCut) notes.push(t('Not enough free days or Library workouts for every quality session'));
   }
   // The coach rejected these sessions: they leave the week.
   for (let index = picks.length - 1; index >= 0; index--) {
