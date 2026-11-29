@@ -44,6 +44,7 @@ import {
 import { saveWeekProposalSnapshots, type SaveWeekProposalSnapshotsRequest } from '../../api/proposal-review';
 import { forgetSent, snapshotContext, snapshotKey, snapshotPicks, takeUnsent, weekHasKeySession, withoutWeekKeySessions } from './week-proposal-snapshot.ts';
 import { computeWeekProposal, editLongLock, editQualityLock, firstWeekAutofill, frozenQuality, phaseLabel, type ProposalTemplate } from './week-proposal.ts';
+import { firstName, sharedQuality, type SharedQuality } from './shared-quality.ts';
 import { allCatalogCandidates, isCatalogPick } from './week-proposal-catalog.ts';
 import { typeFolderId } from './assign-families';
 import { toPlanSteps } from '../planning/workout-builder-state';
@@ -232,7 +233,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
   const effectiveToday = context?.today && context.weekStart === weekStart ? context.today : today;
 
   /** The engine's result for one athlete, with the coach's edits (`withLocks`) or as the system made it. */
-  const computeFor = useCallback((athleteId: string, withLocks: boolean): AutofillResult | null => {
+  const computeOne = useCallback((athleteId: string, withLocks: boolean, shared?: SharedQuality): AutofillResult | null => {
     const athlete = contextByAthlete.get(athleteId);
     if (!athlete) return null;
     const mine = assignments.filter((item) => item.athleteId === athleteId);
@@ -248,7 +249,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     };
     // A proposal for an athlete with no history yet still keeps the first-week caps (round 2, R1).
     const result = proposalTemplates && athlete.history
-      ? computeWeekProposal({ ...input, templates: proposalTemplates(athleteId), mode: modes[athleteId] })
+      ? computeWeekProposal({ ...input, templates: proposalTemplates(athleteId), mode: modes[athleteId], shared })
       : proposalTemplates ? firstWeekAutofill(input) : computeWeekAutofill(input);
     // A rejected week suggests no runs (no ghosts, no extension) until the coach restores it. Its race-day plans
     // stay: only rejecting the race day itself hides one (rejectedDates, in the engine).
@@ -264,6 +265,24 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
       }
       : result;
   }, [assignments, contextByAthlete, effectiveToday, locks, modes, proposalTemplates, rebalance, weekStart]);
+
+  // Group quality: who is due the same type this week shares one Library workout, read from the proposals as the
+  // system makes them. An athlete whose quality session the coach changed is not in a group.
+  const shared = useMemo(() => {
+    const own = new Map<string, AutofillResult>();
+    rows.forEach((row) => {
+      if (locks[row.athleteId]?.quality?.some((item) => item.locked)) return;
+      const result = computeOne(row.athleteId, false);
+      if (result) own.set(row.athleteId, result);
+    });
+    const names = new Map(rows.map((row) => [row.athleteId, firstName(row.name)]));
+    return sharedQuality(own, (id) => names.get(id) ?? '');
+  }, [computeOne, locks, rows]);
+
+  const computeFor = useCallback(
+    (athleteId: string, withLocks: boolean) => computeOne(athleteId, withLocks, shared.get(athleteId)),
+    [computeOne, shared],
+  );
 
   const results = useMemo(() => {
     const map = new Map<string, AutofillResult>();
@@ -289,7 +308,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
         const mine = assignments.filter((item) => item.athleteId === row.athleteId);
         const input = { athlete, assignments: withoutWeekKeySessions(mine, weekStart), weekStart, today: effectiveToday };
         const result = athlete.history
-          ? computeWeekProposal({ ...input, templates: proposalTemplates(row.athleteId) })
+          ? computeWeekProposal({ ...input, templates: proposalTemplates(row.athleteId), shared: shared.get(row.athleteId) })
           : firstWeekAutofill(input);
         const picks = snapshotPicks(result.suggestions);
         const frozen = weekHasKeySession(mine, weekStart);
@@ -302,7 +321,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
       saveWeekProposalSnapshots({ weekStart, athletes }).catch(() => forgetSent(keys));
     }, 1500);
     return () => clearTimeout(timer);
-  }, [assignments, context, contextByAthlete, effectiveToday, owner.clubId, proposalTemplates, rows, weekStart]);
+  }, [assignments, context, contextByAthlete, effectiveToday, owner.clubId, proposalTemplates, rows, shared, weekStart]);
 
   /**
    * What the week proposal suggested before the coach's edits, for the athletes being approved: sent with each

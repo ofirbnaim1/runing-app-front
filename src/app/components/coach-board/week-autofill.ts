@@ -57,6 +57,8 @@ export type AutofillSuggestion = {
   why?: string;
   /** The coach's own version of the quality pick for this athlete (the builder): assigned instead, the Library unchanged. */
   custom?: QualityCustom;
+  /** The Library workouts this pick could be shared as with other athletes: the pick, then the step below it. */
+  groupOptions?: string[];
 };
 
 /** A quality pick reshaped in the builder for one athlete: sent as the assign's adjustment. */
