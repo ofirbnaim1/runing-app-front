@@ -93,7 +93,16 @@ test('the coach picks the long run by its shape, and sees it in every week of th
   await expect(card).toContainText('מקטעים');
   await expect(preview).toContainText('קוד האימון:');
   await expect(preview).not.toContainText('מהספרייה:');
-  const list = block.getByTestId('long-weeks');
+  // 2026-11-29: the summary under the segments, one row per segment and the whole run, each with its km and pace.
+  const summary = card.getByTestId('long-segments-summary');
+  await expect(summary).toContainText('סיכום הריצה');
+  await expect(summary).toContainText('קצב ממוצע לק"מ');
+  await expect(summary.getByTestId('long-segments-summary-row')).toHaveCount(2);
+  // Sized for the sample week, where the HM segment has grown to 6 km; its pace reads m:ss.
+  await expect(summary.getByTestId('long-segments-summary-row').nth(1)).toContainText(/HM.*6 ק"מ.*\d:\d\d/);
+  const whole = summary.getByTestId('long-segments-summary-total');
+  await expect(whole).toContainText('כל הריצה');
+  await expect(whole).toContainText(/\d:\d\d|—/);  const list = block.getByTestId('long-weeks');
   if (info.project.name === 'phone') await block.locator('.g-lshape-fold > summary').click();
   await expect(list.locator('li')).toHaveCount(COUNT);
   await expect(list.locator('li').nth(0)).toContainText('4 ק"מ בקצב HM');

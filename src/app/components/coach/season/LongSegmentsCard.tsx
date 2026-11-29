@@ -7,6 +7,7 @@ import {
   MIN_PACE_SEC,
   SEGMENT_PACES,
   SURGE_SECONDS,
+  averagePace,
   durationText,
   overKm,
   paceSeconds,
@@ -16,6 +17,7 @@ import {
   segmentLevel,
   segmentName,
   segmentPaceLabel,
+  segmentSeconds,
   segmentsSeconds,
   sizeSegments,
 } from '../../../utils/longSegments.ts';
@@ -197,6 +199,42 @@ function SegmentRow({ segment, shown, paces, grows, isDesktop, removable, onChan
   );
 }
 
+/** 2026-11-29: under the segments, each one's km and average pace per km, then the whole run's km, pace and time. */
+function LongRunSummary({ shown, paces, total, seconds }: { shown: SeasonLongSegment[]; paces: LongPaces | null; total: number; seconds: number | null }) {
+  const paceCell = (sec: number | null) => (sec ? <bdi dir="ltr">{clock(sec)}</bdi> : '—');
+  return (
+    <table className="g-lseg-sum" data-testid="long-segments-summary">
+      <caption>{t('Long run summary')}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{t('Segment')}</th>
+          <th scope="col">{t('Distance')}</th>
+          <th scope="col">{t('Average pace per km')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {shown.map((segment, at) => {
+          const km = tenth(segmentKm(segment));
+          return (
+            <tr key={at} data-level={segmentKind(segment) === 'surges' ? 'surge' : segmentLevel(segment.pace)} data-testid="long-segments-summary-row">
+              <th scope="row"><span className="g-lseg-dot" aria-hidden="true" />{segmentName(segment)}</th>
+              <td>{t('{km} km', { km })}</td>
+              <td>{paceCell(averagePace(segmentSeconds(segment, paces), km))}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+      <tfoot>
+        <tr data-testid="long-segments-summary-total">
+          <th scope="row">{t('Whole run')}</th>
+          <td>{t('{km} km', { km: total })}</td>
+          <td>{paceCell(averagePace(seconds, total))}{seconds ? <span className="g-lseg-sum-time">{durationText(seconds)}</span> : null}</td>
+        </tr>
+      </tfoot>
+    </table>
+  );
+}
+
 /**
  * The segments of a long run. `segments` is the list as saved (a grown segment with its "up to"); the rows show it
  * sized for `sampleKm`. Any change hands the whole list back; `onChange(null)` returns to the default or the block.
@@ -243,10 +281,8 @@ export function LongSegmentsCard({ segments, origin, sampleKm, step, paces, grow
       {segments.length < MAX_SEGMENTS ? (
         <button type="button" className="g-lseg-add" onClick={() => onChange([...segments, { kind: 'run', km: 2, pace: 'E' }])}>{t('+ Add a segment')}</button>
       ) : null}
-      <div className="g-lseg-total" dir="auto">
-        <span>{t('{km} km', { km: total })}{seconds ? ` · ${durationText(seconds)}` : ''}</span>
-        {over > 0 ? <span className="g-lseg-over" role="status">{t('Short by {km} km', { km: over })}</span> : null}
-      </div>
+      <LongRunSummary shown={shown} paces={paces} total={total} seconds={seconds} />
+      {over > 0 ? <p className="g-lseg-over" role="status">{t('Short by {km} km', { km: over })}</p> : null}
     </div>
   );
 }

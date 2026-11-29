@@ -371,6 +371,8 @@ export const seasonHe: Dictionary = {
   'Back to the block': 'חזרה לבלוק',
   '+ Add a segment': '+ הוספת מקטע',
   'Short by {km} km': 'חסר {km} ק"מ',
+  'Long run summary': 'סיכום הריצה',
+  'Average pace per km': 'קצב ממוצע לק"מ',
   'Workout code: {code}': 'קוד האימון: {code}',
   'Upper easy': 'קל-עליון',
   'My own': 'משלי',

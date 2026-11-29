@@ -45,6 +45,33 @@ test('a bell with the notifications state beside each athlete name', async ({ pa
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await page.screenshot({ path: `test-results/athletes-push-bell-${info.project.name}.png` });
+  if (info.project.name === 'desktop') {
+    // 2026-11-29: hover shows the app's own bubble (never the system title box) with each notification on/off.
+    const partial = page.locator('[data-testid="push-bell"][data-status="partial"]').filter({ visible: true }).first();
+    await expect(partial).not.toHaveAttribute('title', /.+/);
+    await partial.hover();
+    const tip = page.getByTestId('app-tooltip');
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText('התראות פועלות חלקית');
+    await expect(tip.locator('li.is-off')).toHaveText(/תזכורת לאימון מחר.*כבוי/);
+    await expect(tip.locator('li.is-on')).toHaveCount(3);
+    await page.screenshot({ path: 'test-results/athletes-push-bell-tip.png' });
+    // Any plain title elsewhere: the same bubble, and the title is back once the pointer leaves.
+    const first = page.locator('[title]').filter({ visible: true }).first();
+    if (await first.count()) {
+      await first.evaluate((el) => el.setAttribute('data-qa-titled', '1'));
+      const titled = page.locator('[data-qa-titled]');
+      const text = await titled.getAttribute('title');
+      await page.mouse.move(2, 2);
+      await titled.hover();
+      await expect(tip).toHaveText(text ?? '');
+      await expect(titled).not.toHaveAttribute('title', /.*/);
+      await page.screenshot({ path: 'test-results/app-tooltip-plain.png' });
+      await page.mouse.move(2, 2);
+      await expect(tip).toHaveCount(0);
+      await expect(titled).toHaveAttribute('title', text ?? '');
+    }
+  }
   if (info.project.name === 'phone') {
     await page.locator('[data-athlete-tile] button').first().click();
     await expect(page.getByTestId('athlete-peek').getByTestId('peek-push')).toBeVisible();
