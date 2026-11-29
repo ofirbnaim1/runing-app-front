@@ -248,16 +248,23 @@ async function renderPerformance(server: Awaited<Parameters<Parameters<typeof wi
   return renderToStaticMarkup(createElement(MemoryRouterOf(await server.ssrLoadModule('react-router')), null, createElement(ui.AthletePerformancePanel as never, { ...PERFORMANCE_PROPS, ...extra } as never)));
 }
 
-test('the performance tab: one period selector, months show hero + volume + cumulative + signals + load, no 13-week card', async () => {
+test('the performance tab: one period selector, months show the verdict, hero, main-part pace, volume, load and the runs by week', async () => {
   await withServer(async (server) => {
     const oldRun = { activityId: 'r0', activityDate: '2026-05-01T07:00:00', date: '2026-05-01', totalDistanceKm: 5, totalTimeSeconds: 1800, workoutName: 'Easy run' };
     const html = await renderPerformance(server, { initialPeriod: '4', runs: [oldRun, ...PERFORMANCE_PROPS.runs] });
     assert.match(html, /data-period="4"/);
     assert.equal(html.includes('data-testid="trends-not-enough"'), false, 'history covers the 4 months');
     assert.match(html, /role="radiogroup"[^>]*aria-label="Period"/);
-    for (const id of ['trends-hero', 'trends-volume', 'trends-cumulative', 'trends-signals', 'trends-quality-tile', 'athlete-load-fitness', 'trends-load-folded']) {
+    for (const id of ['progress-verdict', 'trends-hero', 'progress-main-pace', 'trends-volume', 'trends-quality-tile', 'athlete-load-fitness', 'trends-load-folded', 'progress-runs', 'progress-filter']) {
       assert.ok(html.includes(`data-testid="${id}"`), id);
     }
+    for (const id of ['trends-cumulative', 'trends-signals']) {
+      assert.equal(html.includes(`data-testid="${id}"`), false, `${id} is folded into the verdict`);
+    }
+    assert.equal((html.match(/data-testid="progress-week"/g) ?? []).length, 17, 'every week of the 4 months, also an empty one');
+    assert.ok(html.indexOf('data-week="2026-11-01"') < html.indexOf('data-week="2026-10-18"'), 'newest week first');
+    assert.match(html, /data-kind="unplanned" data-testid="progress-row"/, 'a run without a plan is unplanned');
+    assert.match(html, /data-testid="progress-verdict-missed"/, 'the quality not done opens from the verdict');
     assert.match(html, /data-testid="trends-hero-km"[^]*?>22</, 'the 4 months km');
     assert.match(html, /0\/1/, 'quality done of due');
     assert.match(html, /1 not done/);
@@ -280,11 +287,14 @@ test('the performance tab, a range longer than the saved runs: not enough data i
   });
 });
 
-test('the performance tab opens on the week by default', async () => {
+test('the performance tab opens on 3 months, or on the longest period a shorter history fills', async () => {
   await withServer(async (server) => {
-    const html = await renderPerformance(server);
-    assert.match(html, /data-period="week"/);
-    assert.ok(html.includes('data-testid="athlete-week-card"'), 'the week card shows first');
+    const short = await renderPerformance(server);
+    assert.match(short, /data-period="week"/, 'runs only from 20.10: not a full month yet');
+    assert.equal(short.includes('data-testid="trends-not-enough"'), false);
+    const oldRun = { activityId: 'r0', activityDate: '2026-05-01T07:00:00', date: '2026-05-01', totalDistanceKm: 5, totalTimeSeconds: 1800, workoutName: 'Easy run' };
+    const long = await renderPerformance(server, { runs: [oldRun, ...PERFORMANCE_PROPS.runs] });
+    assert.match(long, /data-period="3"/);
   });
 });
 

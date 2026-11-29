@@ -10,6 +10,7 @@ import type {
   AuthLoginDto,
   ChangePasswordRequestDto,
   ClubMembersDto,
+  RunMainPartsResponseDto,
   AddOwnerClubCoachRequestDto,
   AddOwnerClubCoachResponseDto,
   MemberPasswordResetResponseDto,
@@ -113,6 +114,15 @@ export async function compareWorkouts(athleteEmail: string, activityIds: string[
     activityIds,
   });
 
+  return response.data;
+}
+
+/** The main part (work reps, no rests) of each listed run, for the coach's progress table. */
+export async function fetchRunMainParts(athleteEmail: string, activityIds: string[]) {
+  const response = await apiClient.post<RunMainPartsResponseDto>('/api/comparisons/main-parts', {
+    athleteEmail,
+    activityIds,
+  });
   return response.data;
 }
 

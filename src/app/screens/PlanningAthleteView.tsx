@@ -948,6 +948,15 @@ function AthleteViewScreen() {
       workoutsLoading={loadingWorkouts}
       maxHr={trendsMaxHr}
       onOpenWorkouts={() => setTab('board')}
+      athleteEmail={selectedAthlete.email.trim()}
+      onOpenRun={(run) => navigate(`/workout/${run.activityId}`, {
+        state: withBackNavigation({
+          workoutTitle: run.name,
+          athleteEmail: selectedAthlete.email.trim(),
+          clubId,
+          source: 'coach-athlete-overview',
+        }, { to: `/planning/athlete-view${athleteViewTabSearch('performance', `athleteId=${encodeURIComponent(selectedAthleteId)}`)}`, label: t('Athlete') }),
+      })}
     />
   ) : null;
 
