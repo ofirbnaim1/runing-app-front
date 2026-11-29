@@ -2928,8 +2928,12 @@ input[type='date'] {
   .g-today-big { display: inline-flex; flex-shrink: 0; align-items: baseline; gap: 3px; }
   .g-today-big > bdi { font-size: 36px; font-weight: 300; line-height: 0.9; letter-spacing: -0.03em; }
   .g-today-big-unit { color: var(--g-muted); font-size: 12px; margin-inline-start: 3px; }
-  .g-today-nums { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; }
+  .g-today-nums { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 0; margin: 0; }
+  .g-today-nums > div { display: inline-flex; align-items: baseline; }
+  /* A small dot between the numbers, so four of them still read apart. */
+  .g-today-nums > div + div::before { content: ''; align-self: center; width: 3px; height: 3px; margin: 0 10px; border-radius: 50%; background: var(--g-muted); opacity: 0.7; }
   .g-today-nums dd { display: inline-flex; align-items: baseline; margin: 0; font-size: 16px; }
+  .g-today-hr-icon { align-self: center; width: 13px; height: 13px; margin-inline-start: 4px; color: var(--g-muted); }
   .g-today-watch { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
 
   /* The workout as a voice-note wave: one bar a minute, taller when harder; lilac once it is "played". */
