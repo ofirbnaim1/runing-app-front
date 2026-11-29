@@ -48,7 +48,7 @@ export function PeriodSelector({ value, onChange }: { value: CoachPeriod; onChan
   );
 }
 
-function weekdayShort(key: string) {
+export function weekdayShort(key: string) {
   return new Intl.DateTimeFormat(getLocale(), { weekday: 'narrow' }).format(new Date(`${key}T12:00:00`));
 }
 
@@ -270,7 +270,7 @@ function SignalRow({ tone, title, value, detail }: { tone: SignalTone; title: st
   );
 }
 
-function signalRow(signal: TrendSignal, period: CoachPeriod) {
+export function signalRow(signal: TrendSignal, period: CoachPeriod) {
   const before = previousName(period);
   switch (signal.kind) {
     case 'jump':

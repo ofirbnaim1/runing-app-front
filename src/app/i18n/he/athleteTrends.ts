@@ -69,4 +69,34 @@ export const athleteTrendsHe: Dictionary = {
   // load, folded on the phone
   'Training load and fitness': 'עומס אימונים וכושר',
   'TRIMP, fitness and form': 'TRIMP, כושר ורעננות',
+
+  // the bottom line on the paces
+  'The bottom line': 'השורה התחתונה',
+  'The paces are improving': 'הקצבים משתפרים',
+  'The paces are steady': 'הקצבים יציבים',
+  'A slowdown worth checking': 'יש האטה שכדאי לבדוק',
+  'Not enough quality sessions to tell yet': 'עדיין אין מספיק אימוני איכות כדי לקבוע',
+  'Main-part pace of each type: the first sessions of the period against the last': 'קצב החלק המרכזי בכל סוג: האימונים הראשונים בתקופה מול האחרונים',
+  'A trend needs at least 3 sessions of a type in the period': 'כדי לזהות מגמה צריך לפחות 3 אימונים מאותו סוג בתקופה',
+  'Steady, within the usual spread of {spread}': 'יציב, בתוך הפיזור הרגיל של {spread}',
+  'Faster by {gap} per km': 'מהיר יותר ב־{gap} לק"מ',
+  'Slower by {gap} per km': 'איטי יותר ב־{gap} לק"מ',
+  'Worth a look': 'כדאי לבדוק',
+  '{count} sessions of the type': { one: 'אימון אחד', two: 'שני אימונים', other: '{count} אימונים' },
+  '{count} quality workouts not done': { one: 'אימון איכות אחד לא בוצע', two: 'שני אימוני איכות לא בוצעו', other: '{count} אימוני איכות לא בוצעו' },
+
+  // main-part pace by week
+  'Are the paces getting faster?': 'האם הקצבים משתפרים?',
+  'Main-part pace by week': 'קצב החלק המרכזי לפי שבוע',
+  'Work reps only, without warm-up, cool-down and rests': 'רק מקטעי העבודה, בלי חימום, שחרור ומנוחות',
+  'No quality sessions or long runs with a main part in the period': 'אין בתקופה אימוני איכות או ריצות ארוכות עם חלק מרכזי',
+
+  // runs by week
+  'How did each run go?': 'איך הייתה כל ריצה?',
+  'Runs by week': 'ריצות לפי שבוע',
+  'Main part: work reps only. Whole run: with warm-up, cool-down and rests': 'חלק מרכזי: רק מקטעי העבודה. כל הריצה: כולל חימום, שחרור ומנוחות',
+  'Run type': 'סוג ריצה',
+  'plan {km}': 'תכנון {km}',
+  'Loading the main parts…': 'טוען את החלקים המרכזיים…',
+  'No runs of this type in the period': 'אין ריצות מהסוג הזה בתקופה',
 };
