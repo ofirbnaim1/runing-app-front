@@ -183,7 +183,7 @@ function Header({ chip }: { chip?: ReactNode }) {
   );
 }
 
-/** "15.00 km  1:20:00  5:20 /km" on one line under the title. */
+/** "15.00 km · 1:20:00 · 5:20 /km · 142 ♥" on one line under the title; the heart rate only when the watch had one. */
 function Totals({ overview }: { overview: HomeTodayOverview }) {
   const { totals } = overview;
   return (
@@ -191,6 +191,9 @@ function Totals({ overview }: { overview: HomeTodayOverview }) {
       <div><dt className="sr-only">{t('Distance')}</dt><dd><Ltr>{formatDistanceValue(totals.distanceKm)}</Ltr><span className="g-today-big-unit">{t('km')}</span></dd></div>
       <div><dt className="sr-only">{t('Time')}</dt><dd><Ltr>{formatDuration(totals.movingSeconds)}</Ltr></dd></div>
       <div><dt className="sr-only">{t('Avg pace')}</dt><dd><Ltr>{paceClock(totals.paceSeconds)}</Ltr><span className="g-today-big-unit">{t('/km')}</span></dd></div>
+      {totals.avgHr ? (
+        <div data-testid="today-totals-hr"><dt className="sr-only">{t('Avg HR')}</dt><dd><Ltr>{String(totals.avgHr)}</Ltr><Heart aria-hidden="true" className="g-today-hr-icon" /><span className="sr-only">{t('bpm')}</span></dd></div>
+      ) : null}
     </dl>
   );
 }

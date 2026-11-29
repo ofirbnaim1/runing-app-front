@@ -256,6 +256,8 @@ export type TodayTotals = {
   movingSeconds: number;
   /** Distance-weighted average pace, seconds per km. */
   paceSeconds: number | null;
+  /** Time-weighted average heart rate over the runs that have one; null when none does. */
+  avgHr: number | null;
 };
 
 export type TodayPlanItem<T extends TodayWorkout> = {
@@ -300,10 +302,13 @@ function paceOf(distanceKm: number, seconds: number) {
   return distanceKm > 0 && seconds > 0 ? seconds / distanceKm : null;
 }
 
-export function buildTodayTotals(runs: ReadonlyArray<Pick<TodayRunRow, 'distanceKm' | 'durationSeconds'>>): TodayTotals {
+export function buildTodayTotals(runs: ReadonlyArray<Pick<TodayRunRow, 'distanceKm' | 'durationSeconds'> & { avgHr?: number | null }>): TodayTotals {
   const distanceKm = runs.reduce((sum, run) => sum + run.distanceKm, 0);
   const movingSeconds = runs.reduce((sum, run) => sum + run.durationSeconds, 0);
-  return { count: runs.length, distanceKm, movingSeconds, paceSeconds: paceOf(distanceKm, movingSeconds) };
+  const withHr = runs.filter((run) => finitePositive(run.avgHr) > 0 && run.durationSeconds > 0);
+  const hrSeconds = withHr.reduce((sum, run) => sum + run.durationSeconds, 0);
+  const avgHr = hrSeconds > 0 ? Math.round(withHr.reduce((sum, run) => sum + (run.avgHr ?? 0) * run.durationSeconds, 0) / hrSeconds) : null;
+  return { count: runs.length, distanceKm, movingSeconds, paceSeconds: paceOf(distanceKm, movingSeconds), avgHr };
 }
 
 /**
