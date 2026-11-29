@@ -40,6 +40,21 @@
           if (window.caches && caches.keys) {
             jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
           }
+          // A chunk asked for during a deploy switch gets the app page back with the year-long /assets/ cache
+          // (owner 2026-11-28: the computer kept "המסך לא נפתח" after closing the browser). Fetch every app file
+          // seen so far straight from the network, so the browser cache holds the real file before the reload.
+          if (window.fetch) {
+            var seen = {};
+            failed.forEach(function (u) { seen[u] = 1; });
+            try {
+              performance.getEntriesByType("resource").forEach(function (e) {
+                if (/\/assets\/[^?#]+\.(js|css)$/.test(e.name)) seen[e.name] = 1;
+              });
+            } catch (e) {}
+            jobs.push(Promise.all(Object.keys(seen).map(function (u) {
+              return fetch(u, { cache: "reload", credentials: "same-origin" }).catch(function () {});
+            })));
+          }
           Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
           return true;
         }
@@ -51,9 +66,17 @@
         // same way (navigation/lazyScreen.ts); the error screen's buttons always do (components/ScreenError.tsx).
         window.__rcHealChunk = function () { return reset("rc-chunk-heal"); };
         window.__rcHealNow = function () { return reset("rc-chunk-heal", true); };
+        var failed = [];
+        function noteFailed(text) {
+          var m = String(text || "").match(/https?:\/\/[^\s'"]+\/assets\/[^\s'"?#]+\.(js|css)/g);
+          if (m) failed = failed.concat(m);
+        }
+        window.addEventListener("vite:preloadError", function (event) {
+          noteFailed(event.payload && (event.payload.message || event.payload));
+        });
         window.addEventListener("error", function (event) {
           var el = event.target;
-          if (el && el.tagName === "SCRIPT" && (el.src || "").indexOf("/assets/") !== -1) heal();
+          if (el && el.tagName === "SCRIPT" && (el.src || "").indexOf("/assets/") !== -1) { noteFailed(el.src); heal(); }
         }, true);
         // Module scripts run before "load"; still not booted a moment after it means the app never started.
         window.addEventListener("load", function () { setTimeout(heal, 1500); });
