@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { WeekAutofillAthleteContext } from '../../api/planning-contracts';
 import { setLang } from '../../i18n/i18n.ts';
 import type { AutofillResult } from './week-autofill.ts';
-import { buildPanelCards, cardKmLine, filterPanelCards, panelCount, selectedIds } from './suggestions-panel.ts';
+import { buildPanelCards, cardCompareLine, cardKmLine, filterPanelCards, isReadyCard, panelCount, proposedWeekKm, selectedIds } from './suggestions-panel.ts';
 
 setLang('he');
 
@@ -72,4 +72,21 @@ test('a rejected week keeps its race-day plan: the card still has work to approv
   const cards = buildPanelCards([{ athleteId: 'c', name: 'Yael' }], new Map([['c', race]]), contexts);
   assert.equal(cards[0].rejectedAll, true);
   assert.equal(cards[0].hasWork, true);
+});
+
+test('"מוכנים": weeks with work, no warning and not rejected; the approve-ready button takes exactly these', () => {
+  const cards = buildPanelCards(rows, results, contexts);
+  assert.deepEqual(cards.filter(isReadyCard).map((card) => card.athleteId), ['a']);
+  assert.deepEqual(filterPanelCards(cards, 'ready').map((card) => card.athleteId), ['a']);
+  assert.deepEqual(filterPanelCards(cards, 'warned').map((card) => card.athleteId), ['b']);
+});
+
+test('the card compares the proposed week with the season plan when the plan built it, else shows a plain line', () => {
+  const base = result('a', 18);
+  assert.equal(proposedWeekKm(base), 80);
+  const onPlan = { ...base, proposal: { season: { plannedKm: 80, weekNumber: 3, totalWeeks: 12 } } } as unknown as AutofillResult;
+  assert.equal(cardCompareLine(onPlan, undefined).tone, 'ok');
+  const offPlan = { ...base, proposal: { season: { plannedKm: 60, weekNumber: 3, totalWeeks: 12 } } } as unknown as AutofillResult;
+  assert.equal(cardCompareLine(offPlan, undefined).tone, 'warn');
+  assert.equal(cardCompareLine(base, undefined).tone, 'plain');
 });

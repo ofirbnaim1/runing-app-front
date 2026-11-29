@@ -11,7 +11,11 @@ test('week proposal: coach route, Home card from Thursday, nothing changes the m
   assert.match(dashboard, /lead=\{<><WeekProposalCard \/><RaceGoalSuggestions embedded \/><\/>\}/);
   const card = read('../components/coach-board/WeekProposalCard.tsx');
   assert.match(card, /proposalWeekStart\(todayIsoDate\(\)\)/);
-  assert.match(card, /<Link to=\{WEEK_PROPOSAL_PATH\}/);
+  // "שבוע מוצע" opens the board on the proposed week with its suggestions open (2026-11-29).
+  assert.match(card, /<Link to=\{boardProposalPath\(weekStart\)\}/);
+  assert.doesNotMatch(card, /to=\{WEEK_PROPOSAL_PATH\}/);
+  assert.match(card, /panel=suggestions/);
+  assert.match(read('./PlanningAssignments.tsx'), /openSuggestions=\{searchParams\.get\('panel'\) === 'suggestions'\}/);
   const board = read('../components/coach-board/MobileWeekBoard.tsx');
   assert.doesNotMatch(board, /WeekProposal/);
 });
@@ -37,7 +41,9 @@ test('week proposal screen: approve, reject and restore go through the board aut
   // Easy runs carry no pace target; the athlete preview hides the proposal wording.
   const rows = read('../components/coach-board/ProposalWeekView.tsx');
   assert.match(rows, /run\.kind === 'easy' \? <span className="g-caption g-muted">\{t\('No pace target'\)\}/);
-  assert.match(screen, /function PreviewSheet/);
+  // "כך הספורטאי יראה" is one sheet, on this screen and on every board suggestion card.
+  assert.match(screen, /<ProposalPreviewSheet /);
+  assert.match(read('../components/coach-board/SuggestionsPanel.tsx'), /<ProposalPreviewSheet /);
   // The screen and the season week editor draw a week with the same rows, strip and numbers.
   const season = read('../components/coach/season/SeasonWeekPreview.tsx');
   for (const part of ['<ProposalDayRows', '<ProposalStrip', '<ProposalStats']) {
