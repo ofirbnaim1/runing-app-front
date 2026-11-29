@@ -136,6 +136,7 @@ export const weekProposalHe: Dictionary = {
   "The athlete's goal {time}": 'יעד הספורטאי/ת {time}',
   'Long run with a faster finish: the last {km} km at {pace}': 'ארוכה עם סיום מהיר: {km} הק"מ האחרונים בקצב {pace}',
   'Long run at easy pace: {km} km': 'ארוכה בקצב קל: {km} ק"מ',
+  "last week's long run was strong: they take turns": 'הארוכה הקודמת הייתה חזקה: הן מתחלפות',
   '{phase}: {race} is a C race, run through without a taper': '{phase}: {race} הוא מירוץ C, בלי טייפר',
   'Your version for this athlete': 'הגרסה שלך לספורטאי/ת',
   'No structure for this workout': 'אין מבנה לאימון הזה',

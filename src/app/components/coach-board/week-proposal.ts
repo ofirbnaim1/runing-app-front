@@ -606,6 +606,21 @@ export function lastOfType(
 }
 
 /**
+ * The last long run the coach gave in the 13 days before the week was a strong one (a faster part: "LONG·15K›5K@M",
+ * "LONG·7K@T"); a plain one is all easy ("LONG·20K", "LNG · 21K"). Strong and plain take turns (r-long 2026-11-29:
+ * 13 strong of his 29 long runs).
+ */
+export function lastLongWasStrong(recent: WeekProposalHistory['recentQuality'] | null | undefined, weekStart: string): boolean {
+  const from = addDays(weekStart, -13);
+  const last = [...(recent ?? [])]
+    .filter((item) => normalizeWorkoutType(item.workoutType) === 'long' && sameDate(item.date) >= from && sameDate(item.date) < weekStart)
+    .sort((a, b) => sameDate(a.date).localeCompare(sameDate(b.date)))
+    .pop();
+  // Any part faster than plain easy ("@M", "@T", "@E-15s"); "@E" alone is the plain long run.
+  return last != null && [...(last.code ?? '').matchAll(/@([A-Za-z0-9]+(?:[-+]\d+s?)?)/g)].some((match) => match[1].toUpperCase() !== 'E');
+}
+
+/**
  * No quality session under 12 minutes of work (the coach's rule, r-floor 2026-11-29): at a low volume one real
  * session instead of two tiny ones. Repetitions, strides and hills are short by nature (8×200 is 5 minutes, 6×10s
  * hill sprints less) and stay out.
@@ -1413,7 +1428,9 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
       if (!choice || (item.locked && choice.template.km !== km)) return item;
       return { ...item, km: choice.template.km, code: choice.template.code || choice.template.name, workoutType: 'long', templateId: choice.template.templateId, name: choice.template.name, why: choice.why };
     }
-    const finish = lighter || phase === 'taper' || phase === 'race' || afterRace === 'long'
+    // Strong and plain long runs take turns week by week; a strong one every week only in the specific phase (r-long).
+    const turn = phase !== 'specific' && lastLongWasStrong(history?.recentQuality, weekStart);
+    const finish = lighter || phase === 'taper' || phase === 'race' || afterRace === 'long' || turn
       ? undefined
       : input.templates.find((template) => template.longFinish === finishPace && template.km === km);
     const plain = finish ? undefined : nearestLongEasy(input.templates, km);
@@ -1429,7 +1446,9 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
       name: chosen.name,
       why: finish
         ? t('Long run with a faster finish: the last {km} km at {pace}', { km: Math.round(finish.mainVolume / 1000), pace: finishPace })
-        : t('Long run at easy pace: {km} km', { km: chosen.km }),
+        : turn
+          ? `${t('Long run at easy pace: {km} km', { km: chosen.km })} · ${t('last week\'s long run was strong: they take turns')}`
+          : t('Long run at easy pace: {km} km', { km: chosen.km }),
     };
   });
   const suggestions = [...longRuns, ...picks].sort((a, b) => a.date.localeCompare(b.date));
