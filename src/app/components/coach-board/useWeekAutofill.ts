@@ -47,6 +47,8 @@ import { computeWeekProposal, editLongLock, editQualityLock, firstWeekAutofill, 
 import { allCatalogCandidates, isCatalogPick } from './week-proposal-catalog.ts';
 import { typeFolderId } from './assign-families';
 import { toPlanSteps } from '../planning/workout-builder-state';
+import { describeSteps } from '../planning/workout-description';
+import { codeTypeOf } from '../planning/workout-code-reading';
 
 // The board's week autofill state: the context (A) of the shown week, the coach's edits (locks), the
 // live engine result per athlete, and the actions (target, rest day, approve, undo). Suggestions are
@@ -633,7 +635,8 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
         scheduledDate: run.date,
         athleteId,
         // The builder's version for this athlete only: the Library workout stays as it is.
-        adjustments: run.custom ? [{ athleteId, name: run.custom.name, code: run.custom.code, steps: run.custom.steps }] : undefined,
+        // Its description follows its steps, never the Library workout's text (bug 2026-11-29).
+        adjustments: run.custom ? [{ athleteId, name: run.custom.name, code: run.custom.code, steps: run.custom.steps, description: describeSteps(codeTypeOf(run.custom.code), run.custom.steps) }] : undefined,
         // The coach's notes written in the suggestion's editor (one athlete per call, so they are this athlete's).
         ...(run.custom?.notes !== undefined ? { notes: run.custom.notes } : {}),
         // A catalog pick becomes a Library workout here: the proposal names the workout it was saved as.

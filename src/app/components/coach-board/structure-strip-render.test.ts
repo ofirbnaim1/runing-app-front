@@ -28,3 +28,27 @@ test('the structure strip names each pace with one per-km unit', async () => {
     await server.close();
   }
 });
+
+// Bug 2026-11-29 (Amit, 30/11): 5×(1K+1m) then 2×(1K+1m) showed no rest between rep 5 and rep 6. The chart is the
+// workout one to one: 7 runs and 7 rests, the rest after the last rep too.
+test('the structure strip draws every rest of the workout, also between two sets and after the last rep', async () => {
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { StructureStrip } = await server.ssrLoadModule('/src/app/components/coach-board/StructureStrip.tsx');
+    const step = (stepType: string, durationKind: string, durationValue: number, durationUnit: string, plannedNotes: string) => ({
+      stepKey: `${stepType}${durationValue}${plannedNotes}`, stepType, advancementType: 'automatic', durationKind, durationValue, durationUnit, plannedNotes, repeatCount: null, children: [],
+    });
+    const set = (reps: number, notes: string) => ({ ...step('repeat', '', reps, '', notes), repeatCount: reps, children: [step('run', 'distance', 1, 'km', notes), step('rest', 'time', 1, 'minutes', '')] });
+    const steps = [
+      step('warmup', 'time', 20, 'minutes', 'vdot_easy'),
+      set(5, 'vdot_interval'),
+      set(2, 'vdot_interval-5s'),
+      step('cooldown', 'time', 10, 'minutes', 'vdot_easy'),
+    ];
+    const markup = renderToStaticMarkup(createElement(StructureStrip, { steps }));
+    assert.equal((markup.match(/g-ss-rep/g) ?? []).length, 7);
+    assert.equal((markup.match(/g-ss-rest/g) ?? []).length, 7);
+  } finally {
+    await server.close();
+  }
+});

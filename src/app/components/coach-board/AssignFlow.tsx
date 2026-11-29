@@ -480,7 +480,8 @@ export function AssignFlow({
       const steps = own ? toPlanSteps(blocksToSteps(own)) : changed && edit.blocks ? toPlanSteps(blocksToSteps(edit.blocks)) : saved.steps;
       const updated = await updateAssignmentContent(target.assignedWorkoutId, {
         ...templateContentPayload({ ...saved, notes: notesText.trim(), ...(descriptionChanged ? { description: descriptionText.trim() } : {}) }, owner),
-        ...(own ? { name: ownCode, code: ownCode } : {}),
+        // This athlete's own version is described by its own steps, unless the coach wrote the text.
+        ...(own ? { name: ownCode, code: ownCode, ...(descriptionChanged ? {} : { description: describeWorkout(workoutType, own) }) } : {}),
         steps,
       });
       onAssignmentsChange((current) => (updated?.assignedWorkoutId ? mergeAssignment(current, updated) : current));
@@ -546,11 +547,12 @@ export function AssignFlow({
         const own = adjustments.get(id);
         if (own) {
           const ownCode = blocksCode(workoutType, own);
-          return [{ athleteId: id, name: ownCode, code: ownCode, steps: toPlanSteps(blocksToSteps(own)) }];
+          // Its description follows its own steps, unless the coach wrote the text for this assign.
+          return [{ athleteId: id, name: ownCode, code: ownCode, steps: toPlanSteps(blocksToSteps(own)), ...(descriptionChanged ? {} : { description: describeWorkout(workoutType, own) }) }];
         }
         // A copy of the coach's own version for the original athlete keeps that version.
         return copy && source?.isCustomized
-          ? [{ athleteId: id, name: source.name, code: source.code ?? '', steps: toPlanSteps(source.resolvedSteps ?? []) }]
+          ? [{ athleteId: id, name: source.name, code: source.code ?? '', steps: toPlanSteps(source.resolvedSteps ?? []), ...(source.description ? { description: source.description } : {}) }]
           : [];
       }),
     }));

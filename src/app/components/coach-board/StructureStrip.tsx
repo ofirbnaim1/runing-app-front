@@ -62,7 +62,10 @@ function secondsOf(step: WorkoutStep, pace: AthletePaceContext): number {
   return Math.max(1, estimate.seconds ?? (estimate.meters ? estimate.meters * 0.33 : 60));
 }
 
-/** The runs and rests of the main part in order, the reps unrolled; the last rest of a set and the jog into the cool-down left out. */
+/**
+ * The runs and rests of the main part in order, the reps unrolled: one to one with the workout, every rest kept
+ * (the owner, 2026-11-29: the chart drops nothing of the workout; it had hidden the minute between two sets).
+ */
 function mainBars(main: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext): Bar[] {
   const leaves: WorkoutStep[] = [];
   const unroll = (step: WorkoutStep) => {
@@ -72,10 +75,8 @@ function mainBars(main: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext): B
     }
     const children = step.children ?? [];
     for (let rep = 0; rep < repeatsOf(step); rep += 1) children.forEach(unroll);
-    if (leaves.length && isRest(leaves[leaves.length - 1])) leaves.pop();
   };
   main.forEach(unroll);
-  if (leaves.length && isRest(leaves[leaves.length - 1])) leaves.pop();
   const runs = leaves.filter((step) => !isRest(step)).length;
   let run = 0;
   return leaves.map((step, index) => {

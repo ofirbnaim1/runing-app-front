@@ -6,6 +6,7 @@ import type {
 } from '../../api/planning-contracts.ts';
 import { t } from '../../i18n/i18n.ts';
 import { isKeyByDefault } from '../planning/key-session.ts';
+import { describeSteps } from '../planning/workout-description.ts';
 import { buildRaceDayPlans, isRaceDayAssignment, raceDayKm, type RaceDayEdit, type RaceDayPlan } from './race-plan.ts';
 
 // Week autofill ("השלמת שבוע אוטומטית"): a pure engine that fills the gap between an athlete's weekly
@@ -838,7 +839,7 @@ export function extendedRunName(name: string, fromKm: number, toKm: number): str
 }
 
 /** Content edit for the extension: the same single distance step, longer. The server re-sends it to the watch. */
-export function extensionContentPayload<T extends { name: string; code: string; steps: WorkoutStep[] }>(base: T, extension: AutofillExtension): T {
+export function extensionContentPayload<T extends { name: string; code: string; steps: WorkoutStep[]; description?: string; workoutType?: string }>(base: T, extension: AutofillExtension): T {
   let changed = false;
   const steps = base.steps.map((step) => {
     if (changed || step.durationKind !== 'distance' || (step.children?.length ?? 0) > 0) return step;
@@ -851,5 +852,7 @@ export function extensionContentPayload<T extends { name: string; code: string; 
     name: extendedRunName(base.name, extension.fromKm, extension.toKm),
     code: describeRunCode(extension.kind, extension.toKm),
     steps,
+    // A run that had a description gets one for its new length (never the shorter run's text).
+    ...(base.description ? { description: describeSteps(base.workoutType ?? extension.kind, steps) } : {}),
   };
 }
