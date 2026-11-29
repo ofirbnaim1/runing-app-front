@@ -101,7 +101,7 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(unplannedHtml, /data-today-state="done"/);
     assert.match(unplannedHtml, /data-status="unplanned"/);
     assert.match(unplannedHtml, /How was it\?/);
-    assert.match(unplannedHtml, /data-testid="today-totals-hr"><dt class="sr-only">Avg HR<\/dt><dd><bdi dir="ltr"[^>]*>150</, 'the average heart rate sits in the totals');
+    assert.match(unplannedHtml, /data-testid="today-totals-hr"><dt class="sr-only">Avg HR<\/dt><dd><svg[^>]*g-today-hr-icon[^>]*>.*?<\/svg><bdi dir="ltr"[^>]*>150</, 'the average heart rate sits in the totals');
     const noHr = render(buildTodayOverview({ workouts: [], runs: [], todayKey: TODAY, today: { date: TODAY, runs: [dashRun('solo', '07:00', 6, 1800, { avgHr: null })] } }));
     assert.doesNotMatch(noHr, /today-totals-hr/, 'no heart rate from the watch, no heart rate in the totals');
     // The shared corner link (same markup as Progress on the week card) sits in the card footer, below the tag; no pill button.
