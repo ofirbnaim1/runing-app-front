@@ -162,7 +162,7 @@ test('the long run grows by 1 km, at most 35% of the week, shorter on a lighter 
 });
 
 test('the ladder steps up after 90%+, stays at 70-89%, steps down when missed; first time = lower third', () => {
-  const recent = (score: number | null, executed = true) => [{ date: day(-7), code: 'X', workoutType: 'intervals', sourceTemplateId: 'int-b', executed, score }];
+  const recent = (score: number | null, executed = true) => [{ date: day(-7), code: 'INT-B', workoutType: 'intervals', sourceTemplateId: 'int-b', executed, score }];
   const pick = (items: WeekProposalHistory['recentQuality'], lighter = false) =>
     pickOnLadder({ templates: LIBRARY, workoutType: 'intervals', recent: items, lighter })?.templateId;
   assert.equal(pick(recent(95)), 'int-c');
@@ -612,6 +612,29 @@ test('the work leaves the recoveries out: 8×(2m@I/2m) is 16 minutes at I', () =
   const [item] = toProposalTemplates([{ templateId: 'f', name: 'F', workoutType: 'fartlek', steps }], { anchors });
   // 8 × 120 s at 3:02/km ≈ 5.3 km; the jogs would have added 3.6 km.
   assert.ok(item.mainVolume > 5200 && item.mainVolume < 5350, String(item.mainVolume));
+});
+
+test('a session changed before it was sent climbs from its own work, not from its source (Chen 2026-12-02)', () => {
+  // 5:00/km: i1 10m, i2 15m, i3 22.5m, i4 30m, i5 34.5m of work.
+  const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 4500), template('i4', 'intervals', 6000), template('i5', 'intervals', 6900)];
+  const sent = (code: string, runSeconds?: number) => [{ date: day(-5), code, workoutType: 'intervals', sourceTemplateId: 'i4', executed: true, score: 95, runSeconds }];
+  const pick = (recent: ReturnType<typeof sent>) => pickOnLadder({ templates: ladder, workoutType: 'intervals', recent, lighter: false, level: 'intermediate', weeklyKm: 80 })?.templateId;
+  // Built from i4 but cut to 15m of work: one step above 15m, not above 30m.
+  assert.equal(pick(sent('I·6×(3M/2M)', 900)), 'i3');
+  // The same work written another way is still i4.
+  assert.equal(pick(sent('I4 · WRITTEN OTHERWISE', 1800)), 'i5');
+  // No work to go by: start again from the level.
+  assert.equal(pick(sent('I·6×(3M/2M)')), 'i2');
+});
+
+test('a step down from above the cap lands within the cap; the same step stays', () => {
+  const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 4500), template('i4', 'intervals', 6000), template('i5', 'intervals', 6900)];
+  // 40 km a week: the I cap is 19.2m of work, i2 is the top. The last one was i5 and was not run: a step down to i4 is still above it.
+  const recent = [{ date: day(-5), code: 'I5', workoutType: 'intervals', sourceTemplateId: 'i5', executed: false }];
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent, lighter: false, level: 'advanced', weeklyKm: 40 })?.templateId, 'i2');
+  // Run at 80%: the athlete holds the size they ran, above the cap or not.
+  const held = [{ ...recent[0], executed: true, score: 80 }];
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: held, lighter: false, level: 'advanced', weeklyKm: 40 })?.templateId, 'i5');
 });
 
 test('a step up never goes above the cap for the type', () => {

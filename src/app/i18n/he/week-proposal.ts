@@ -117,6 +117,8 @@ export const weekProposalHe: Dictionary = {
   '{km} km instead of {target}: the free days cannot take more': '{km} ק"מ במקום {target}: הימים הפנויים לא מכילים יותר',
   'taper before the race': 'טייפר לפני המירוץ',
   'Same step: at the cap for this type ({minutes}m of work)': 'אותה מדרגה: בתקרה לסוג הזה ({minutes}m עבודה)',
+  'At the cap for this type ({minutes}m of work)': 'בתקרה לסוג הזה ({minutes}m עבודה)',
+  'The last one was changed before it was sent: starting again from the level': 'האימון הקודם שונה לפני השליחה: מתחילים שוב מהרמה',
   "A B or C race this week: it keeps the week and takes one quality session's place": 'מירוץ B או C השבוע: השבוע נשאר מלא, והמירוץ במקום אימון איכות אחד',
   'No long run this week: the race is the key session': 'ללא ארוכה השבוע: המירוץ הוא האימון המרכזי',
   "No long run this week: the race takes its place, as the season plan says": 'ללא ארוכה השבוע: המירוץ במקומה, לפי תכנית העונה',

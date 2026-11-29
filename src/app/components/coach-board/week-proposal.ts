@@ -499,15 +499,57 @@ export function stepFromLast(
   return { step, why };
 }
 
+/** "FRTK·4K·~9.0KM" and "FRTK·4K" are the same workout: the estimated km at the end is display only. */
+function sameCode(a: string | null | undefined, b: string | null | undefined): boolean {
+  const plain = (code: string | null | undefined) => (code ?? '').replace(/·~[\d.]+KM$/i, '').replace(/\s+/g, '').toUpperCase();
+  return plain(a) !== '' && plain(a) === plain(b);
+}
+
+/**
+ * The Library workout a past session really was. Its source, unless the coach changed it before sending it (the
+ * session's code is not the source's): then the Library workout with the session's code, or none. Chen, 2026-12-02:
+ * FRTK·6×(3m@fast/2m) was built from FRTK·5×(1K@10K/1K), and the ladder climbed on from the 14 km source.
+ */
+export function libraryOfLast(
+  templates: readonly ProposalTemplate[],
+  last: Pick<WeekProposalHistory['recentQuality'][number], 'sourceTemplateId' | 'code' | 'runSeconds'>,
+): ProposalTemplate | undefined {
+  const source = last.sourceTemplateId ? templates.find((template) => template.templateId === last.sourceTemplateId) : undefined;
+  if (!last.code?.trim() || (source && sameCode(source.code, last.code))) return source;
+  // The code reads differently but the work is the source's ("INTV·15×(400@5K+200)" vs "INTV·15×(400m@5K/200m)").
+  if (source && sameWork(source, last.runSeconds)) return source;
+  return templates.find((template) => sameCode(template.code, last.code)) ?? (source && !source.code?.trim() ? source : undefined);
+}
+
+/** Within 5% of the template's work: the same session written another way. */
+function sameWork(template: ProposalTemplate, runSeconds: number | null | undefined): boolean {
+  const work = workSeconds(template);
+  return runSeconds != null && runSeconds > 0 && work > 0 && Math.abs(work - runSeconds) <= work * 0.05;
+}
+
+/** The step whose work is nearest a changed session's own running. */
+function nearestByWork(ladder: readonly ProposalTemplate[], seconds: number): number {
+  return ladder.reduce((best, template, index) => (Math.abs(workSeconds(template) - seconds) < Math.abs(workSeconds(ladder[best]) - seconds) ? index : best), 0);
+}
+
 /** The last session of a type the athlete got from the Library, as the season pick reads it. */
 export function lastOfType(
   recent: WeekProposalHistory['recentQuality'],
   workoutType: string,
   feedback: WeekProposalHistory['recentFeedback'] | undefined,
+  templates?: readonly ProposalTemplate[],
 ): { templateId: string; step: -1 | 0 | 1; why: string } | null {
   const last = [...recent].reverse().find((item) => normalizeWorkoutType(item.workoutType) === workoutType);
   if (!last?.sourceTemplateId) return null;
-  return { templateId: last.sourceTemplateId, ...stepFromLast(last, feedback) };
+  // A session the coach changed is not its source: the plan's size decides, not a step from the source.
+  const done = templates ? libraryOfLast(templates, last) : undefined;
+  if (templates && !done) {
+    // Changed before it was sent: the workout of this type nearest the work it really had, or none.
+    const ladder = ladderFor(templates, workoutType);
+    if (!last.runSeconds || ladder.length === 0) return null;
+    return { templateId: ladder[nearestByWork(ladder, last.runSeconds)].templateId, ...stepFromLast(last, feedback) };
+  }
+  return { templateId: done?.templateId ?? last.sourceTemplateId, ...stepFromLast(last, feedback) };
 }
 
 function ladderPick(input: LadderInput): { template: ProposalTemplate; why: string } | null {
@@ -518,21 +560,25 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
   if (ladder.length === 0) return null;
   const basis = input.cap ?? { weeklyMinutes: weeklyMinutes(input.weeklyKm) };
   const last = [...input.recent].reverse().find((item) => normalizeWorkoutType(item.workoutType) === input.workoutType);
-  let at = last?.sourceTemplateId ? ladder.findIndex((template) => template.templateId === last.sourceTemplateId) : -1;
+  const done = last ? libraryOfLast(all, last) : undefined;
+  // The coach changed the last one before sending it and no Library workout has its code.
+  const changed = last?.sourceTemplateId != null && !done;
+  let at = done ? ladder.findIndex((template) => template.templateId === done.templateId) : -1;
   // The last one is off the race-pace ladder: the step nearest its work.
-  if (last?.sourceTemplateId && at < 0 && ladder !== all) {
-    const done = all.find((template) => template.templateId === last.sourceTemplateId);
-    if (done) at = ladder.reduce((best, template, index) => (Math.abs(workSeconds(template) - workSeconds(done)) < Math.abs(workSeconds(ladder[best]) - workSeconds(done)) ? index : best), 0);
-  }
+  if (done && at < 0 && ladder !== all) at = nearestByWork(ladder, workSeconds(done));
+  // Changed: the step nearest the work it really had; without that, start again from the level.
+  if (changed && last?.runSeconds) at = nearestByWork(ladder, last.runSeconds);
   const rank = (template: ProposalTemplate) => LEVELS.indexOf(templateLevel(template, basis));
   const own = input.level ? LEVELS.indexOf(input.level) : -1;
   // Never above the cap: the highest step whose work fits it (the lowest step when none does).
   const top = Math.max(0, ladder.reduce((last, template, index) => (capShare(template, basis) <= 1 ? index : last), -1));
   const atLevel = own >= 0 ? ladder.findIndex((template) => rank(template) >= own) : -1;
   let index = atLevel >= 0 ? Math.min(atLevel, top) : Math.min(top, Math.floor((ladder.length - 1) / 3));
-  let why = atLevel >= 0 && input.level
-    ? t('First time in 6 weeks: the first {level} step', { level: levelLabel(input.level) })
-    : t('First time in 6 weeks: a low step');
+  let why = changed
+    ? t('The last one was changed before it was sent: starting again from the level')
+    : atLevel >= 0 && input.level
+      ? t('First time in 6 weeks: the first {level} step', { level: levelLabel(input.level) })
+      : t('First time in 6 weeks: a low step');
   if (last && at >= 0) {
     const { step, why: stepWhy } = stepFromLast(last, input.feedback);
     index = at + step;
@@ -542,10 +588,14 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
       index = at;
       why = t('Same step: the top for the {level} level', { level: levelLabel(input.level!) });
     }
-    // …and within the cap for this type.
-    if (step > 0 && index > top) {
-      index = Math.min(at, top);
-      why = t('Same step: at the cap for this type ({minutes}m of work)', { minutes: Math.round(typeCapSeconds(input.workoutType, basis) / 60) });
+    // …and within the cap for this type, a step down too: the last one may have been far above it (Chen 2026-12-02,
+    // 14 km not run). The same step stays: the athlete ran that size, it is their own.
+    if (index > top && step !== 0) {
+      const minutes = Math.round(typeCapSeconds(input.workoutType, basis) / 60);
+      why = step > 0 && at <= top
+        ? t('Same step: at the cap for this type ({minutes}m of work)', { minutes })
+        : t('At the cap for this type ({minutes}m of work)', { minutes });
+      index = step > 0 ? Math.min(at, top) : top;
     }
   }
   if (input.lighter) {
@@ -1114,7 +1164,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
       });
       if (!date) { notes.push(t('No clear day this week for {kind} from the season plan', { kind: session.label })); continue; }
       // The plan sets the kind and its size; the athlete's last one of that type sets the step around it.
-      const last = session.library ? lastOfType(history?.recentQuality ?? [], session.library.type, history?.recentFeedback) : null;
+      const last = session.library ? lastOfType(history?.recentQuality ?? [], session.library.type, history?.recentFeedback, input.templates) : null;
       const pick = seasonPick(input.templates, session, last, tired && placed.length === 0 ? tiredCause : undefined);
       if (!pick) { notes.push(t('Season plan: {kind} has no Library workout, pick one by hand', { kind: session.label })); continue; }
       placed.push(date);
