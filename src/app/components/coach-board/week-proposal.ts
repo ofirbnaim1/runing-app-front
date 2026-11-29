@@ -1136,7 +1136,8 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     athlete: input.athlete,
     assignments: input.assignments,
     weekStart: input.weekStart,
-    workOf: (id) => { const template = byId.get(id); return template ? workSeconds(template) : null; },
+    // Light speed (reps up to a minute, rest as long: the week after a race) is short by nature, like repetitions.
+    workOf: (id) => { const template = byId.get(id); return template && !isLightSpeed(template) ? workSeconds(template) : null; },
     specificPhase: result.proposal?.phase === phaseLabel('specific'),
   }, result);
 }

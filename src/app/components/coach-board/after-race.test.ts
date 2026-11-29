@@ -34,7 +34,7 @@ test('the week after a race is short up to 10 km, long from more or without a di
   assert.equal(maintenanceQuality(day(-4), WEEK, false), 1);
 });
 
-function weekAfter(raceKm: number) {
+function weekAfter(raceKm: number, extra: ProposalTemplate[] = []) {
   const history: WeekProposalHistory = {
     recentWeeksKm: [50, 52, 48], lastLongKm: 18, painDates: [], nextRace: null, lastRaceDate: day(-4), lastRaceDistanceKm: raceKm,
     recentQuality: [{ date: day(-10), code: 'INTV·5×(1K@I+2m)', workoutType: 'intervals', sourceTemplateId: 'i5', executed: true, score: 95 }],
@@ -54,7 +54,7 @@ function weekAfter(raceKm: number) {
     tpl('r1', 'REPS·8×(30s@R+1m@E)', 'repetitions', 1600),
     tpl('r2', 'REPS·12×(30s@R+1m@E)', 'repetitions', 2400),
   ];
-  return computeWeekProposal({ athlete, assignments: [], weekStart: WEEK, today: WEEK, templates });
+  return computeWeekProposal({ athlete, assignments: [], weekStart: WEEK, today: WEEK, templates: [...templates, ...extra] });
 }
 
 test('after a 10 km race the quality sessions are light speed', () => {
@@ -84,4 +84,12 @@ test('a B or C race on the way to an A race leaves the week after it as it was',
   assert.equal(onTheWayToARace({ lastRaceDate: day(-2), lastRacePriority: 'A', nextRace: ahead }), false);
   assert.equal(onTheWayToARace({ lastRaceDate: day(-2), lastRacePriority: 'B', nextRace: { ...ahead, priority: 'B' } }), false);
   assert.equal(onTheWayToARace({ lastRaceDate: day(-2), lastRacePriority: 'B', nextRace: null }), false);
+});
+
+// Replay 2026-11-29: the one check flagged 18×30s after a race as "under 12 minutes"; light speed is short by nature.
+test('light speed the week after a race is not flagged as under the floor', () => {
+  const small: ProposalTemplate = { templateId: 'f0', name: 'FRTK·18×(30s@fast/1m)', code: 'FRTK·18×(30s@fast/1m)', workoutType: 'fartlek', km: 8, mainVolume: 1800 };
+  const result = weekAfter(10, [small]);
+  assert.ok(result.suggestions.some((item) => item.templateId === 'f0'));
+  assert.equal((result.proposal?.review ?? []).some((line) => line.includes('מתחת ל-12')), false);
 });
