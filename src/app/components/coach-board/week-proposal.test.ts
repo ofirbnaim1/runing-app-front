@@ -13,6 +13,7 @@ import {
   editQualityLock,
   isDeloadWeek,
   isProposalReady,
+  lastOfType,
   pickOnLadder,
   proposalLongKm,
   proposalPhase,
@@ -630,6 +631,20 @@ test('a session changed before it was sent climbs from its own work, not from it
   assert.equal(pick(sent('I4 · WRITTEN OTHERWISE', 1800)), 'i5');
   // No work to go by: start again from the level.
   assert.equal(pick(sent('I·6×(3M/2M)')), 'i2');
+});
+
+test('a session the coach built by hand: the ladder goes on from the step nearest its work', () => {
+  // 5:00/km: i1 10m, i2 15m, i3 22.5m, i4 30m, i5 34.5m of work.
+  const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 4500), template('i4', 'intervals', 6000), template('i5', 'intervals', 6900)];
+  const own = (runSeconds?: number) => [{ date: day(-5), code: 'INTV·6×(1K@T+1m)', workoutType: 'intervals', executed: true, score: 95, runSeconds }];
+  const pick = (recent: ReturnType<typeof own>) => pickOnLadder({ templates: ladder, workoutType: 'intervals', recent, lighter: false, level: 'intermediate', weeklyKm: 80 });
+  // 30m of work by hand, run well: one step above i4, not the level's first step.
+  assert.equal(pick(own(1800))?.templateId, 'i5');
+  // No work to go by: the level, as before.
+  assert.equal(pick(own())?.templateId, 'i2');
+  // The season pick reads it too.
+  assert.equal(lastOfType(own(1800), 'intervals', undefined, ladder)?.templateId, 'i4');
+  assert.equal(lastOfType(own(1800), 'intervals', undefined), null);
 });
 
 test('a step down from above the cap lands within the cap; the same step stays', () => {

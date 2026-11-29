@@ -593,16 +593,16 @@ export function lastOfType(
   templates?: readonly ProposalTemplate[],
 ): { templateId: string; step: -1 | 0 | 1; why: string } | null {
   const last = [...recent].reverse().find((item) => normalizeWorkoutType(item.workoutType) === workoutType);
-  if (!last?.sourceTemplateId) return null;
+  if (!last || (!last.sourceTemplateId && !templates)) return null;
   // A session the coach changed is not its source: the plan's size decides, not a step from the source.
   const done = templates ? libraryOfLast(templates, last) : undefined;
   if (templates && !done) {
-    // Changed before it was sent: the workout of this type nearest the work it really had, or none.
+    // Changed before it was sent, or built by hand: the workout of this type nearest the work it really had, or none.
     const ladder = ladderFor(templates, workoutType);
     if (!last.runSeconds || ladder.length === 0) return null;
     return { templateId: ladder[nearestByWork(ladder, last.runSeconds)].templateId, ...stepFromLast(last, feedback) };
   }
-  return { templateId: done?.templateId ?? last.sourceTemplateId, ...stepFromLast(last, feedback) };
+  return { templateId: done?.templateId ?? last.sourceTemplateId ?? '', ...stepFromLast(last, feedback) };
 }
 
 /**
@@ -640,11 +640,13 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
   const done = last ? libraryOfLast(all, last) : undefined;
   // The coach changed the last one before sending it and no Library workout has its code.
   const changed = last?.sourceTemplateId != null && !done;
+  // Built by hand, not from the Library (and no Library workout has its code): the coach's own session.
+  const handBuilt = last != null && last.sourceTemplateId == null && !done;
   let at = done ? ladder.findIndex((template) => template.templateId === done.templateId) : -1;
   // The last one is off the race-pace ladder: the step nearest its work.
   if (done && at < 0 && ladder !== all) at = nearestByWork(ladder, workSeconds(done));
-  // Changed: the step nearest the work it really had; without that, start again from the level.
-  if (changed && last?.runSeconds) at = nearestByWork(ladder, last.runSeconds);
+  // Changed or built by hand: the step nearest the work it really had; without that, start again from the level.
+  if ((changed || handBuilt) && last?.runSeconds) at = nearestByWork(ladder, last.runSeconds);
   const rank = (template: ProposalTemplate) => LEVELS.indexOf(templateLevel(template, basis));
   const own = input.level ? LEVELS.indexOf(input.level) : -1;
   // Never above the cap: the highest step whose work fits it (the lowest step when none does).
@@ -659,7 +661,7 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
   if (last && at >= 0) {
     const { step, why: stepWhy } = stepFromLast(last, input.feedback);
     index = at + step;
-    why = stepWhy;
+    why = handBuilt ? `${t('From your own session: the step nearest its work')} · ${stepWhy}` : stepWhy;
     // A step up stays within one level above the athlete's.
     if (step > 0 && own >= 0 && index < ladder.length && rank(ladder[index]) > own + 1) {
       index = at;
