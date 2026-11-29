@@ -192,7 +192,7 @@ function Totals({ overview }: { overview: HomeTodayOverview }) {
       <div><dt className="sr-only">{t('Time')}</dt><dd><Ltr>{formatDuration(totals.movingSeconds)}</Ltr></dd></div>
       <div><dt className="sr-only">{t('Avg pace')}</dt><dd><Ltr>{paceClock(totals.paceSeconds)}</Ltr><span className="g-today-big-unit">{t('/km')}</span></dd></div>
       {totals.avgHr ? (
-        <div data-testid="today-totals-hr"><dt className="sr-only">{t('Avg HR')}</dt><dd><Heart aria-hidden="true" className="g-today-hr-icon" /><Ltr>{String(totals.avgHr)}</Ltr><span className="sr-only">{t('bpm')}</span></dd></div>
+        <div data-testid="today-totals-hr"><dt className="sr-only">{t('Avg HR')}</dt><dd><Ltr>{String(totals.avgHr)}</Ltr><Heart aria-hidden="true" className="g-today-hr-icon" /><span className="sr-only">{t('bpm')}</span></dd></div>
       ) : null}
     </dl>
   );

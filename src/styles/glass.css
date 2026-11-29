@@ -2933,8 +2933,8 @@ input[type='date'] {
   /* A small dot between the numbers, so four of them still read apart. */
   .g-today-nums > div + div::before { content: ''; align-self: center; width: 3px; height: 3px; margin: 0 10px; border-radius: 50%; background: var(--g-muted); opacity: 0.7; }
   .g-today-nums dd { display: inline-flex; align-items: baseline; margin: 0; font-size: 16px; }
-  /* Same heart as the calendar list (.g-ag-hr): pink, before the number. */
-  .g-today-hr-icon { align-self: center; width: 14px; height: 14px; margin-inline-end: 4px; color: #f4a7c4; opacity: 0.8; }
+  /* Same pink heart as the calendar list (.g-ag-hr), in the unit spot after the number like km and /km. */
+  .g-today-hr-icon { align-self: center; width: 14px; height: 14px; margin-inline-start: 4px; color: #f4a7c4; opacity: 0.8; }
   .g-today-watch { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
 
   /* The workout as a voice-note wave: one bar a minute, taller when harder; lilac once it is "played". */
