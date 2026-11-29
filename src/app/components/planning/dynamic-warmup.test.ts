@@ -21,9 +21,10 @@ const quality = [warm, strides, interval, cool];
 const place = (steps: ResolvedWorkoutStep[]) => dynamicWarmupAfter(steps, buildStepChapters(steps));
 const easyRun = step('run', 2700, 'seconds');
 
-test('every workout with a warm-up block has the drills right after it, before Strides or the main part', () => {
-  assert.equal(place(quality), 0);
+test('every workout with a warm-up block has the drills after it, and after its Strides, before the main part', () => {
   assert.ok(buildStepChapters(quality)[1].strides);
+  assert.equal(place(quality), 1, '2026-11-29: חימום → Strides → חימום דינמי → main part');
+  assert.ok(!buildStepChapters(quality)[2].strides);
   assert.equal(place([warm, interval, cool]), 0);
   assert.equal(place([warm, easyRun, cool]), 0, 'easy or long run');
   assert.equal(place([warm, step('run', 42.2, 'km')]), 0, 'race of any length');
