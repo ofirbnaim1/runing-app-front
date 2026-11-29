@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setLang } from '../../i18n/i18n.ts';
-import { describeWorkout, isSuggestedDescription } from './workout-description.ts';
+import { describeSteps, describeWorkout, isSuggestedDescription } from './workout-description.ts';
 import { EASY, NO_REST, anchorTarget, defaultBlocks, meters, minutes, type WorkoutBlock } from './workout-blocks.ts';
 
 setLang('he');
@@ -66,4 +66,25 @@ test('a suggestion is replaced only while the coach has not written their own te
   assert.equal(isSuggestedDescription('', 'x'), true);
   assert.equal(isSuggestedDescription('x ', 'x'), true);
   assert.equal(isSuggestedDescription('my own words', 'x'), false);
+});
+
+// Bug 2026-11-29 (Amit, 30/11): the week proposal sent 5×1K + 2×1K with a minute's rest for one athlete, and the
+// description kept the Library workout's "7 repeats ... 3 minutes jog". A version from steps describes those steps.
+test('a version made from steps is described by its own steps, never by the workout it came from', () => {
+  const leaf = (stepType: string, durationKind: string, durationValue: number, durationUnit: string, plannedNotes = '') =>
+    ({ stepKey: `${stepType}-${durationValue}-${plannedNotes}`, stepType, advancementType: 'automatic', durationKind, durationValue, durationUnit, plannedNotes, repeatCount: null, children: [] });
+  const repeat = (count: number, children: unknown[]) =>
+    ({ stepKey: `repeat-${count}-${children.length}`, stepType: 'repeat', advancementType: 'automatic', durationKind: 'repeat', durationValue: null, durationUnit: 'repeat', plannedNotes: '', repeatCount: count, children });
+  const steps = [
+    leaf('warmup', 'time', 20, 'minutes', 'vdot_easy'),
+    repeat(4, [leaf('run', 'distance', 100, 'meters', 'vdot_repetition'), leaf('recover', 'time', 1, 'minutes')]),
+    repeat(5, [leaf('run', 'distance', 1, 'km', 'vdot_interval'), leaf('rest', 'time', 1, 'minutes')]),
+    repeat(2, [leaf('run', 'distance', 1, 'km', 'vdot_interval-5s'), leaf('rest', 'time', 1, 'minutes')]),
+    leaf('cooldown', 'time', 10, 'minutes', 'vdot_easy'),
+  ] as unknown as Parameters<typeof describeSteps>[1];
+  const text = describeSteps('intervals', steps);
+  assert.doesNotMatch(text, /7 חזרות|3 דקות/);
+  assert.match(text, /5 חזרות/);
+  assert.match(text, /2 חזרות/);
+  assert.match(text, /דקה/);
 });

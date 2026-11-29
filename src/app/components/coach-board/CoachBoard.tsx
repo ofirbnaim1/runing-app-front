@@ -69,6 +69,7 @@ import type { CellChoice } from '../planning/FamilyMatrixPane';
 import { CellBuilderDialog } from '../planning/CellBuilderDialog';
 import type { CatalogCell, CatalogForm } from '../planning/workout-catalog';
 import { toPlanSteps } from '../planning/workout-builder-state';
+import { describeSteps } from '../planning/workout-description';
 import { blocksCode, blocksToSteps, type WorkoutBlock } from '../planning/workout-blocks';
 import { lastUseByTemplate, referencePace } from './assign-flow';
 import { templateUsage, typeFolderId, type ScheduledHistoryItem } from './assign-families';
@@ -616,6 +617,8 @@ export function CoachBoard({
         name: content.code || into.name,
         code: content.code,
         steps: toPlanSteps(content.steps),
+        // A run that had a description gets one for its new length (never the old run's text).
+        ...(into.description ? { description: describeSteps(into.workoutType ?? 'easy', content.steps) } : {}),
       });
       await cancelAssignment(dragged.assignedWorkoutId, owner);
       onAssignmentsChange((current) => removeAssignments(mergeAssignment(current, updated), [dragged.assignedWorkoutId]));

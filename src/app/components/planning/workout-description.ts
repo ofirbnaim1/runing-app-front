@@ -5,7 +5,8 @@ import { t, tn } from '../../i18n/i18n.ts';
 import { paceClock } from './workout-catalog.ts';
 import { normalizeWorkoutType } from './workout-code.ts';
 import type { BlockLength, BlockRest, BlockTarget, LadderBlock, WorkBlock, WorkoutBlock } from './workout-blocks.ts';
-import { warmupStrideReps } from './workout-blocks.ts';
+import { stepsToBlocks, warmupStrideReps } from './workout-blocks.ts';
+import type { WorkoutStep } from '../../api/planning-contracts.ts';
 
 const PURPOSE: Readonly<Record<string, string>> = {
   runwalk: 'Running and walking in turns. The walks are part of the workout, not a break: they let you keep going longer and come back fresh.',
@@ -170,6 +171,14 @@ function purposeWords(stored: string, blocks: ReadonlyArray<WorkoutBlock> | null
 export function describeWorkout(type: string, blocks: ReadonlyArray<WorkoutBlock> | null): string {
   if (!blocks) return purposeWords(type, null);
   return [purposeWords(type, blocks), mainWords(blocks), edgesWords(blocks)].filter(Boolean).join(' ');
+}
+
+/**
+ * The description of a workout given as steps (a version made for one athlete, a merged or extended run): it always
+ * says what the steps are, so it never keeps the text of the workout it was made from.
+ */
+export function describeSteps(type: string, steps: ReadonlyArray<WorkoutStep> | null | undefined): string {
+  return describeWorkout(type, stepsToBlocks(steps));
 }
 
 /** Whether the description may be replaced by a fresh suggestion: it is empty or it is still the last suggestion. */

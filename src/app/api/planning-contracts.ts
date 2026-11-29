@@ -603,6 +603,8 @@ export interface AssignmentAthleteAdjustment {
   name?: string;
   code?: string;
   steps: WorkoutStep[];
+  /** The description of this athlete's version (what the athlete and the watch read); omitted keeps the assign's. */
+  description?: string;
 }
 
 /** POST /api/coach/plan-ready: "the plan for the week is ready" to the chosen athletes. */
