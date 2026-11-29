@@ -817,6 +817,7 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
 
   const boardElement = (assignPage: boolean) => (
     <CoachBoard
+      openSuggestions={searchParams.get('panel') === 'suggestions'}
       clubId={clubId}
       coachEmail={coachEmail}
       weekStart={weekStart}

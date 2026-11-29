@@ -2,11 +2,12 @@ import { t } from '../../i18n/i18n.ts';
 import type { WeekAutofillAthleteContext } from '../../api/planning-contracts';
 import type { AutofillResult } from './week-autofill.ts';
 import { hasApprovable, racesMissingGoal } from './week-autofill-view.ts';
+import { deltaText, planDeltaText, recentAverageKm } from './week-proposal-view.ts';
 
 // The suggestions panel beside the Library (pure, tested in suggestions-panel.test.ts): one card per athlete
 // with something to review, the filter chips, and which cards start selected.
 
-export type PanelFilter = 'all' | 'warned' | 'rejected';
+export type PanelFilter = 'all' | 'warned' | 'ready' | 'rejected';
 
 export type PanelCard = {
   athleteId: string;
@@ -50,8 +51,14 @@ export function buildPanelCards(
 
 export function filterPanelCards(cards: readonly PanelCard[], filter: PanelFilter): PanelCard[] {
   if (filter === 'warned') return cards.filter((card) => card.warned);
+  if (filter === 'ready') return cards.filter(isReadyCard);
   if (filter === 'rejected') return cards.filter((card) => card.rejectedAll || card.rejectedDates.length > 0);
   return cards.filter((card) => card.hasWork || card.missingGoal);
+}
+
+/** A week to approve with nothing to look at first: "אישור N מוכנים" approves exactly these. */
+export function isReadyCard(card: PanelCard): boolean {
+  return card.hasWork && !card.warned && !card.rejectedAll;
 }
 
 /** Warned athletes are not selected until the coach picks them (or "Select all"). */
@@ -87,4 +94,24 @@ export function cardKmLine(result: AutofillResult): string {
   if (suggested > 0) parts.push(t('suggested {km}', { km: suggested }));
   if (race > 0) parts.push(t('race {km}', { km: race }));
   return parts.join(' · ');
+}
+
+/** The whole proposed week: what is planned plus the suggestions and the race day. */
+export function proposedWeekKm(result: AutofillResult): number {
+  return round(result.plannedQualityKm + result.plannedAutofillKm + result.unplannedKm + result.suggestedKm
+    + (result.extension ? result.extension.toKm - result.extension.fromKm : 0) + (result.raceKm ?? 0));
+}
+
+/**
+ * How the proposed week compares, as on the week proposal screen: against the season plan's week when the plan
+ * built it, else against the 3-week average. `onPlan` marks a week that sits on the plan.
+ */
+export function cardCompareLine(result: AutofillResult, context: Pick<WeekAutofillAthleteContext, 'history'> | undefined): { text: string; tone: 'ok' | 'warn' | 'plain' } {
+  const km = proposedWeekKm(result);
+  const planKm = result.proposal?.season?.plannedKm;
+  if (planKm != null) {
+    const text = planDeltaText(km, planKm);
+    return { text, tone: text === t('By the season plan') ? 'ok' : 'warn' };
+  }
+  return { text: deltaText(km, recentAverageKm(context)), tone: 'plain' };
 }

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, Pencil, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, Eye, Pencil, RotateCcw, X } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
 import { ToneBadge } from '../glass';
 import { cn } from '../ui/utils';
 import { formatDayLabel } from '../planning/schedule-weeks';
+import type { AssignedWorkout } from '../../api/planning-contracts';
 import type { WeekAutofillApi } from './useWeekAutofill';
+import { ProposalPreviewSheet } from './ProposalPreviewSheet';
 import type { ProposalMode } from './week-autofill.ts';
 import { SuggestionEditor, WeekMeter } from './WeekAutofillParts';
 import { easyHrOf } from './weekly-targets.ts';
@@ -13,6 +15,7 @@ import { ghostDetail, ghostLabel, warningText } from './week-autofill-view.ts';
 import { PROPOSAL_MODES, PROPOSAL_MODE_LABELS } from './week-proposal.ts';
 import {
   buildPanelCards,
+  cardCompareLine,
   cardKmLine,
   filterPanelCards,
   selectedIds,
@@ -43,17 +46,20 @@ export type SuggestionsPanelProps = {
   onMode?: (athleteId: string, mode: ProposalMode) => void;
   /** A proposed key session opens the board's one workout card. */
   onOpenPick?: (athleteId: string, date: string) => void;
+  /** The board's week and its workouts: with them each card offers "how the athlete will see the week". */
+  preview?: { weekStart: string; assignments: readonly AssignedWorkout[] };
 };
 
 export function useSuggestionCards(autofill: WeekAutofillApi, rows: ReadonlyArray<Row>): PanelCard[] {
   return useMemo(() => buildPanelCards(rows, autofill.results, autofill.contextByAthlete), [autofill.contextByAthlete, autofill.results, rows]);
 }
 
-export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHoverAthlete, compact = false, onRaceEvent, onMode = autofill.setMode, onOpenPick }: SuggestionsPanelProps) {
+export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHoverAthlete, compact = false, onRaceEvent, onMode = autofill.setMode, onOpenPick, preview }: SuggestionsPanelProps) {
   const cards = useSuggestionCards(autofill, rows);
   const [filter, setFilter] = useState<PanelFilter>('all');
   const [picks, setPicks] = useState<Record<string, boolean>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const weekKey = autofill.context?.weekStart ?? '';
 
   // A new week starts with the default selection and no card in edit.
@@ -69,9 +75,11 @@ export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHover
   const counts = {
     all: filterPanelCards(cards, 'all').length,
     warned: filterPanelCards(cards, 'warned').length,
+    ready: filterPanelCards(cards, 'ready').length,
     rejected: filterPanelCards(cards, 'rejected').length,
   };
 
+  const previewRow = previewId ? rows.find((row) => row.athleteId === previewId) : undefined;
   const setAll = (value: boolean) => setPicks(Object.fromEntries(selectable.map((card) => [card.athleteId, value])));
 
   if (!autofill.active) {
@@ -87,7 +95,7 @@ export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHover
     <div className={cn('flex min-w-0 flex-col gap-2', compact ? '' : 'min-h-0 flex-1')} data-testid="suggestions-panel">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <div className="g-chips min-w-0 flex-1" role="group" aria-label={t('Filter suggestions')}>
-          {(['all', 'warned', 'rejected'] as const).map((key) => (
+          {(['all', 'warned', 'ready', 'rejected'] as const).map((key) => (
             <button
               key={key}
               type="button"
@@ -96,11 +104,13 @@ export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHover
               onClick={() => setFilter(key)}
               data-filter={key}
             >
-              {key === 'all' ? t('All') : key === 'warned' ? t('With a warning') : t('Rejected ones')}
+              {key === 'all' ? t('All') : key === 'warned' ? t('To review') : key === 'ready' ? t('Ready ones') : t('Rejected ones')}
               <span className="g-num opacity-70">{counts[key]}</span>
             </button>
           ))}
         </div>
+        {/* No separate "אישור N מוכנים" here: the ready weeks are the ones selected by default, so
+            "אישור המסומנים" below already approves exactly them. */}
       </div>
       {filter !== 'rejected' && selectable.length > 0 ? (
         <div className="flex min-w-0 items-center gap-2 t-small">
@@ -112,7 +122,7 @@ export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHover
 
       <ul className={cn('m-0 flex min-w-0 list-none flex-col gap-2 p-0', compact ? '' : 'min-h-0 overflow-y-auto lg:max-h-[calc(100dvh-20rem)]')} data-testid="suggestion-cards">
         {shown.length === 0 ? (
-          <li className="g-small g-muted p-2">{filter === 'rejected' ? t('Nothing was rejected this week.') : filter === 'warned' ? t('No suggestion has a warning.') : t('No suggestions left for this week.')}</li>
+          <li className="g-small g-muted p-2">{filter === 'rejected' ? t('Nothing was rejected this week.') : filter === 'warned' ? t('No week waits for review.') : filter === 'ready' ? t('No ready weeks') : t('No suggestions left for this week.')}</li>
         ) : shown.map((card) => (
           <SuggestionCard
             key={card.athleteId}
@@ -127,6 +137,7 @@ export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHover
             onRaceEvent={onRaceEvent}
             onMode={onMode}
             onOpenPick={onOpenPick}
+            onPreview={preview ? () => setPreviewId(card.athleteId) : undefined}
           />
         ))}
       </ul>
@@ -154,13 +165,48 @@ export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHover
           </button>
         </div>
       ) : null}
+      {preview ? (
+        <ProposalPreviewSheet weekStart={preview.weekStart} autofill={autofill} assignments={preview.assignments} athlete={previewRow} onClose={() => setPreviewId(null)} />
+      ) : null}
+    </div>
+  );
+}
+
+/** "לבדיקה" / "מוכן" beside the name, as on the week proposal screen, and the season plan's week when it built it. */
+function CardStatus({ card }: { card: PanelCard }) {
+  const season = card.result.proposal?.season;
+  if (!card.hasWork && !season) return null;
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-1" data-testid="card-status">
+      {card.hasWork ? <ToneBadge tone={card.warned ? 'partial' : 'good'} className="shrink-0">{card.warned ? t('To review') : t('Ready')}</ToneBadge> : null}
+      {season ? <ToneBadge tone="neutral" className="min-w-0">{t('Season plan · week {n} of {total}', { n: season.weekNumber, total: season.totalWeeks })}</ToneBadge> : null}
+    </span>
+  );
+}
+
+/** "למה השבוע הזה": the engine's reasons, folded so the card stays short. */
+function WhyThisWeek({ lines }: { lines: readonly string[] }) {
+  const [open, setOpen] = useState(false);
+  if (lines.length === 0) return null;
+  return (
+    <div className="flex min-w-0 flex-col gap-1" data-testid="card-why">
+      <button type="button" className="inline-flex min-h-8 items-center gap-1 self-start t-caption font-semibold text-g-text-2 hover:text-g-text" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        {t('Why this week')}
+        <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-180')} aria-hidden="true" />
+      </button>
+      {open ? (
+        <ul className="m-0 flex min-w-0 list-disc flex-col gap-0.5 ps-4">
+          {lines.map((line) => <li key={line} className="t-caption min-w-0 break-words text-g-text-2">{line}</li>)}
+        </ul>
+      ) : null}
     </div>
   );
 }
 
 function SuggestionCard({
-  card, autofill, selected, onSelect, editing, onEdit, highlighted, onHover, onRaceEvent, onMode, onOpenPick,
+  card, autofill, selected, onSelect, editing, onEdit, highlighted, onHover, onRaceEvent, onMode, onOpenPick, onPreview,
 }: {
+  onPreview?: () => void;
   onMode?: (athleteId: string, mode: ProposalMode) => void;
   onOpenPick?: SuggestionsPanelProps['onOpenPick'];
   card: PanelCard;
@@ -182,6 +228,7 @@ function SuggestionCard({
   const dates = Array.from(new Set(result.suggestions.map((item) => item.date)));
   const races = result.racePlans ?? [];
   const [raceDate, setRaceDate] = useState<string | null>(null);
+  const compare = card.hasWork ? cardCompareLine(result, autofill.contextByAthlete.get(card.athleteId)) : null;
 
   useEffect(() => {
     if (highlighted) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -191,7 +238,7 @@ function SuggestionCard({
   return (
     <li
       ref={ref}
-      className={cn('g-milky flex min-w-0 flex-col gap-2 p-3 transition-shadow', highlighted ? 'ring-2 ring-g-accent' : '', card.rejectedAll ? 'opacity-70' : '')}
+      className={cn('g-milky flex min-w-0 shrink-0 flex-col gap-2 p-3 transition-shadow', highlighted ? 'ring-2 ring-g-accent' : '', card.rejectedAll ? 'opacity-70' : '')}
       onPointerEnter={() => onHover?.(card.athleteId)}
       onPointerLeave={() => onHover?.(null)}
       data-suggestion-card={card.athleteId}
@@ -207,18 +254,7 @@ function SuggestionCard({
             aria-label={t('Select {name}', { name: card.name })}
           />
         ) : null}
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-sm font-semibold text-g-text" title={card.name}>{card.name}</span>
-          <span className="g-num t-caption text-g-text-2">{cardKmLine(result)}</span>
-          {result.proposal ? (
-            <span className="t-caption min-w-0 break-words text-g-muted" data-testid="card-proposal-reason">
-              <span className="font-semibold text-g-text-2">{result.proposal.phase}</span> · {result.proposal.reason}
-            </span>
-          ) : null}
-          {result.proposal?.notes.map((line) => (
-            <span key={line} className="t-caption min-w-0 break-words text-g-muted" data-testid="card-proposal-note">{line}</span>
-          ))}
-        </div>
+        <span className="min-w-0 flex-1 break-words pt-0.5 text-sm font-semibold text-g-text">{card.name}</span>
         {card.hasWork ? (
           <div className="flex shrink-0 items-center gap-1">
             <button type="button" className="g-icon-btn" aria-label={t('Approve {name}', { name: card.name })} title={t('Approve')} disabled={busy} onClick={() => void autofill.approve([card.athleteId])} data-testid="card-approve">
@@ -227,6 +263,11 @@ function SuggestionCard({
             <button type="button" className="g-icon-btn" aria-label={t("Reject {name}'s week", { name: card.name })} title={t('Reject the week')} disabled={busy} onClick={() => void autofill.rejectWeeks([card.athleteId])} data-testid="card-reject">
               <X aria-hidden="true" />
             </button>
+            {onPreview ? (
+              <button type="button" className="g-icon-btn" aria-label={t('How {name} will see the week after approval', { name: card.name })} onClick={onPreview} data-testid="card-preview">
+                <Eye aria-hidden="true" />
+              </button>
+            ) : null}
             {result.suggestions.length > 0 ? (
               <button type="button" className={cn('g-icon-btn', editing ? 'g-btn-accent' : '')} aria-pressed={editing} aria-label={t('Edit {name}', { name: card.name })} title={t('Edit')} onClick={onEdit} data-testid="card-edit">
                 <Pencil aria-hidden="true" />
@@ -235,6 +276,25 @@ function SuggestionCard({
           </div>
         ) : null}
       </div>
+
+      {/* The details take the card's full width under the name: beside four buttons they broke every few words. */}
+      <div className="flex min-w-0 flex-col gap-0.5">
+          <CardStatus card={card} />
+          <span className="g-num t-caption text-g-text-2">{cardKmLine(result)}</span>
+          {compare ? (
+            <span className={cn('t-caption min-w-0 break-words', compare.tone === 'ok' ? 'g-wp-ok' : compare.tone === 'warn' ? 'g-wp-warn' : 'text-g-muted')} data-testid="card-compare">{compare.text}</span>
+          ) : null}
+          {result.proposal ? (
+            <span className="t-caption min-w-0 break-words text-g-muted" data-testid="card-proposal-reason">
+              <span className="font-semibold text-g-text-2">{result.proposal.phase}</span> · {result.proposal.reason}
+            </span>
+          ) : null}
+          {result.proposal?.notes.map((line) => (
+            <span key={line} className="t-caption min-w-0 break-words text-g-muted" data-testid="card-proposal-note">{line}</span>
+          ))}
+      </div>
+
+      {card.hasWork ? <WhyThisWeek lines={result.proposal?.whyLines ?? []} /> : null}
 
       {(card.hasWork || card.missingGoal) && result.targetKm != null ? <WeekMeter targetKm={result.targetKm} solidKm={solid} raceKm={result.raceKm ?? 0} suggestedKm={result.suggestedKm + (extension ? extension.toKm - extension.fromKm : 0)} /> : null}
 
