@@ -9,13 +9,19 @@ import { proposalWeekStart, weekRangeText } from './week-proposal-view.ts';
 
 export const WEEK_PROPOSAL_PATH = '/planning/proposal';
 
+/** "שבוע מוצע" opens on the board: the proposed week with its suggestions open beside it (2026-11-29). */
+export function boardProposalPath(weekStart: string): string {
+  return `/planning/assignments?week=${weekStart}&date=${weekStart}&panel=suggestions`;
+}
+
 /**
  * Coach Today, every day: "שבוע מוצע" and "תחקיר הצעות" as real buttons, the same as the quick actions
  * (new workout / schedule / conversations). The week proposal button carries the count of ready weeks as a badge,
  * and a second, amber badge when weeks wait for review. It is always there, also before the proposals load.
  */
 export function WeekProposalCard() {
-  const api = useWeekProposals(proposalWeekStart(todayIsoDate()));
+  const weekStart = proposalWeekStart(todayIsoDate());
+  const api = useWeekProposals(weekStart);
   const ready = api.load.status === 'ready' ? api.counts.ready : 0;
   const review = api.load.status === 'ready' ? api.counts.review : 0;
   const label = [t('Week proposal'), ready ? t('Ready {count}', { count: ready }) : '', review ? t('To review {count}', { count: review }) : '']
@@ -24,7 +30,7 @@ export function WeekProposalCard() {
     <nav className="g-cm-actions g-cm-proposal-actions" aria-label={t('Week proposal')}>
       <Link
         className="g-btn g-btn-sm"
-        to={WEEK_PROPOSAL_PATH}
+        to={boardProposalPath(weekStart)}
         aria-label={label}
         data-section={ready || review ? 'week-proposal' : 'week-proposal-empty'}
       >
@@ -42,9 +48,9 @@ export function WeekProposalCard() {
 }
 
 /** Nothing to approve yet: a quiet line that still leads to "שבוע מוצע", so the screen stays reachable. */
-function NoProposalsLine() {
+function NoProposalsLine({ weekStart }: { weekStart: string }) {
   return (
-    <Link to={WEEK_PROPOSAL_PATH} className="g-small g-muted flex min-w-0 items-center gap-2 px-1" data-section="week-proposal-empty">
+    <Link to={boardProposalPath(weekStart)} className="g-small g-muted flex min-w-0 items-center gap-2 px-1" data-section="week-proposal-empty">
       <CalendarRange className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1">{t('No new proposals')}</span>
       <CardChevron />
@@ -57,11 +63,11 @@ export function WeekProposalRow() {
   const weekStart = proposalWeekStart(todayIsoDate());
   const api = useWeekProposals(weekStart);
   if (api.load.status !== 'ready') return null;
-  if (api.proposals.length === 0) return <NoProposalsLine />;
+  if (api.proposals.length === 0) return <NoProposalsLine weekStart={weekStart} />;
   const { counts } = api;
   return (
     <Link
-      to={WEEK_PROPOSAL_PATH}
+      to={boardProposalPath(weekStart)}
       className="g-glass g-card flex min-w-0 items-center gap-2 text-g-text"
       data-section="week-proposal-row"
       style={{ paddingBlock: 10 }}

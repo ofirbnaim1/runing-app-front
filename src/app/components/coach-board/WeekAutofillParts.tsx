@@ -31,6 +31,27 @@ import { scheduledKm, weekOverTargetKm } from './mobile-board.ts';
 
 const ltrIsolate = { unicodeBidi: 'isolate' as const };
 
+/**
+ * A workout code in a narrow day cell: it breaks only at its joints, never inside a part, so
+ * "INTV · 6×(30 s@5K+30s)" never leaves "s )" alone on a line and "20.0KM" never splits (2026-11-29).
+ * A "·" or "›" stays at the end of its line (the next part starts the new one); "+", "@", "/" and "→" may
+ * start a line, as in breakAtJoints.
+ */
+export function codeLines(code: string): string {
+  let depth = 0;
+  let out = '';
+  for (const char of code) {
+    if (char === '(') depth += 1;
+    else if (char === ')') depth = Math.max(0, depth - 1);
+    out += char === ' ' && depth > 0 ? '\u00a0' : char;
+  }
+  return out
+    .replace(/\u00a0+\)/g, ')')
+    .replace(/( *)([·›])( *)/g, (_match, before: string, joint: string, after: string) => `${before ? '\u00a0' : ''}${joint}${after || '\u200b'}`)
+    .replace(/-/g, '\u2011')
+    .replace(/([+@/→])/g, '\u200b$1');
+}
+
 // ---- ghost chip ------------------------------------------------------------------------------------
 
 export function GhostChip({
@@ -64,7 +85,7 @@ export function GhostChip({
       onContextMenu={(event) => event.preventDefault()}
     >
       {item.kind === 'quality' ? <WorkoutTypeTag workoutType={item.workoutType} className="g-type-tag-sm" /> : null}
-      <bdi dir={item.kind === 'quality' ? 'ltr' : undefined} className="g-num t-small max-w-full font-semibold leading-tight text-g-text [overflow-wrap:anywhere]">{label}</bdi>
+      <bdi dir={item.kind === 'quality' || (item.kind === 'long' && item.code) ? 'ltr' : undefined} className="g-num t-small max-w-full break-words font-semibold leading-tight text-g-text">{item.code && (item.kind === 'quality' || item.kind === 'long') ? codeLines(label) : label}</bdi>
       {detail.slot || detail.target ? (
         <span className="flex min-w-0 flex-wrap items-center gap-x-1 t-caption text-g-text-2">
           {detail.slot ? <span>{detail.slot}</span> : null}
@@ -235,11 +256,12 @@ export function AthleteWeekFlags({ result, active, rebalancing, onToggleRebalanc
         <Popover.Trigger asChild>
           <button
             type="button"
-            className="relative inline-flex rounded-full text-partial focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-3 [@media(pointer:coarse)]:after:content-['']"
+            className="g-badge g-badge-partial relative cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2 [@media(pointer:coarse)]:after:content-['']"
             aria-label={t('Week warnings: {list}', { list: warnings.join('. ') })}
             data-testid="autofill-warnings"
           >
-            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+            {/* "לבדיקה" in words, as on the suggestions card: a bare ⚠ said nothing (2026-11-29). */}
+            <span aria-hidden="true">{t('To review')}</span>
           </button>
         </Popover.Trigger>
         <Popover.Portal>

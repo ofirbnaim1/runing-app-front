@@ -161,6 +161,8 @@ export type CoachBoardProps = {
   onToggleKey: (assignment: AssignedWorkout) => void;
   /** Reloads the week after an Undo that could not be applied locally. */
   onReload: () => void;
+  /** Arrived from "שבוע מוצע": open the suggestions (the side tab, or the sheet on a phone). */
+  openSuggestions?: boolean;
   /** The ⋯ menu: copy week, select days, add event, schedule dialog, list, refresh. */
   menuActions?: ReadonlyArray<BoardMenuEntry>;
   /** The one group filter (a chip on a phone, a select on desktop). */
@@ -221,6 +223,7 @@ export function CoachBoard({
   onToggleKey,
   onReload,
   menuActions = [],
+  openSuggestions = false,
   groups = [],
   groupId = '',
   onGroupChange,
@@ -379,6 +382,15 @@ export function CoachBoard({
   const suggestionCount = panelCount(suggestionCards);
   const [sideTab, setSideTab] = useState<SidePanelTab>('library');
   const [suggestionsSheetOpen, setSuggestionsSheetOpen] = useState(false);
+  const suggestionPreview = useMemo(() => ({ weekStart, assignments }), [assignments, weekStart]);
+  // "שבוע מוצע" from Today lands here with the suggestions open: the tab beside the board, or the sheet on a phone.
+  useEffect(() => {
+    if (!openSuggestions) return;
+    if (isDesktop) setSideTab('suggestions');
+    else setSuggestionsSheetOpen(true);
+    // Only on arrival: the coach closes it and it stays closed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openSuggestions]);
   const [hoveredAthleteId, setHoveredAthleteId] = useState<string | null>(null);
   const [highlightedCardId, setHighlightedCardId] = useState<string | null>(null);
   const pointAtCard = (athleteId: string) => {
@@ -1621,7 +1633,7 @@ export function CoachBoard({
           suggestions={{
             count: suggestionCount,
             content: (
-              <SuggestionsPanel autofill={autofill} rows={visibleRows} highlightedId={highlightedCardId} onHoverAthlete={setHoveredAthleteId} onRaceEvent={openRaceEvent} onOpenPick={(athleteId, date) => setEditing({ athleteId, date })} />
+              <SuggestionsPanel autofill={autofill} rows={visibleRows} highlightedId={highlightedCardId} onHoverAthlete={setHoveredAthleteId} onRaceEvent={openRaceEvent} onOpenPick={(athleteId, date) => setEditing({ athleteId, date })} preview={suggestionPreview} />
             ),
           }}
           tab={sideTab}
@@ -1789,7 +1801,7 @@ export function CoachBoard({
           size="lg"
           data-testid="suggestions-sheet"
         >
-          <SuggestionsPanel autofill={autofill} rows={visibleRows} compact onRaceEvent={openRaceEvent} onOpenPick={(athleteId, date) => setEditing({ athleteId, date })} />
+          <SuggestionsPanel autofill={autofill} rows={visibleRows} compact onRaceEvent={openRaceEvent} onOpenPick={(athleteId, date) => setEditing({ athleteId, date })} preview={suggestionPreview} />
         </BottomSheet>
       ) : null}
 

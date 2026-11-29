@@ -15,6 +15,8 @@ export const weekProposalHe: Dictionary = {
   'To review': 'לבדיקה',
   'To review {count}': 'לבדיקה {count}',
   'Ready {count}': 'מוכנים {count}',
+  'Ready ones': 'מוכנים',
+  'No week waits for review.': 'אין שבוע שמחכה לבדיקה.',
   'Approved': 'אושרו',
   'Approved {count}': 'אושרו {count}',
   'All {count}': 'הכול {count}',

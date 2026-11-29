@@ -130,5 +130,10 @@ test('Board: back from a workout page returns to the open card, the same week an
 
 test('Board: a proposed session code wraps inside its day cell', () => {
   const parts = read('src/app/components/coach-board/WeekAutofillParts.tsx');
-  assert.match(parts, /max-w-full font-semibold leading-tight text-g-text \[overflow-wrap:anywhere\]">\{label\}<\/bdi>/);
+  assert.match(parts, /max-w-full break-words font-semibold leading-tight text-g-text">\{item\.code && \(item\.kind === 'quality' \|\| item\.kind === 'long'\) \? codeLines\(label\) : label\}<\/bdi>/);
+  // It breaks only at its joints: spaces inside (…) turn non-breaking, so "6×(30 s@5K+30s)" never leaves "s )"
+  // alone on a line (2026-11-29).
+  assert.doesNotMatch(parts, /overflow-wrap:anywhere\]">\{label\}/);
+  assert.match(parts, /out \+= char === ' ' && depth > 0 \? '\\u00a0' : char;/);
+  assert.match(parts, /\$\{joint\}\$\{after \|\| '\\u200b'\}/);
 });
