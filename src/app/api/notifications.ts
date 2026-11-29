@@ -1,5 +1,6 @@
 import { apiClient } from './client';
 import type {
+  CoachAthletePushStatusDto,
   NotificationPreferencesDto,
   PushConfigDto,
   PushSubscriptionStatusDto,
@@ -36,6 +37,12 @@ export async function fetchNotificationPreferences() {
 
 export async function updateNotificationPreferences(request: Partial<NotificationPreferencesDto>) {
   const response = await apiClient.put<NotificationPreferencesDto>('/api/notifications/preferences', request);
+  return response.data;
+}
+
+/** Coach roster: on / partial / off per athlete (the bell next to each name). */
+export async function fetchAthletePushStatuses() {
+  const response = await apiClient.get<CoachAthletePushStatusDto[]>('/api/coach/athletes/push-status');
   return response.data;
 }
 

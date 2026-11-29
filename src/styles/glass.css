@@ -3853,6 +3853,20 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
   font-size: 0.9375rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere;
 }
 .g-athlete-line .g-tile-name { -webkit-line-clamp: 1; }
+/* Coach roster: the notifications bell beside the athlete's name (on / partly / off). */
+.g-tile-name-row { display: flex; min-width: 0; align-items: center; gap: 5px; }
+.g-tile-name-row .g-tile-name { min-width: 0; }
+.g-push-bell {
+  display: inline-grid; flex: none; place-items: center; width: 18px; height: 18px; border-radius: 999px;
+  color: var(--push-tone); background: color-mix(in srgb, var(--push-tone) 16%, transparent);
+}
+.g-push-bell svg { width: 11px; height: 11px; stroke-width: 2.4; }
+.g-roster-table .g-push-bell { width: 20px; height: 20px; }
+.g-roster-table .g-push-bell svg { width: 12px; height: 12px; }
+.g-push-bell.is-on, .g-push-chip.is-on { --push-tone: var(--g-positive); }
+.g-push-bell.is-partial, .g-push-chip.is-partial { --push-tone: var(--g-warning); }
+.g-push-bell.is-off, .g-push-chip.is-off { --push-tone: var(--g-negative); }
+.g-peek-chip.g-push-chip { color: var(--push-tone); }
 .g-tile-group { font-size: 0.75rem; color: var(--g-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .g-tile-target { font-size: 0.75rem; color: var(--g-text-2); white-space: nowrap; }
 .g-tile-ring-target { margin-top: 2px; font-size: 0.6875rem; color: var(--g-text-2); }

@@ -14,4 +14,15 @@ export const notificationsHe: Dictionary = {
   "Get a notification on this device when your coach changes your plan, and a reminder the evening before each workout.": "התראה במכשיר הזה כשהמאמן משנה את התוכנית שלך, ותזכורת בערב שלפני כל אימון.",
   "Get a notification on this device when an athlete finishes a workout or sends a message.": "התראה במכשיר הזה כשספורטאי מסיים אימון או שולח הודעה.",
   "Choose what to hear about": "אפשר לבחור על מה לקבל התראות",
+  // Coach roster: the bell next to each athlete's name.
+  "Notifications on": "התראות פועלות",
+  "Notifications partly on": "התראות פועלות חלקית",
+  "Notifications off": "התראות כבויות",
+  "No registered device": "אין מכשיר רשום",
+  "One device": "מכשיר אחד",
+  "{count} devices": "{count} מכשירים",
+  "Turned off: {list}": "כבוי: {list}",
+  "Tomorrow reminder": "תזכורת לאימון מחר",
+  "My comments": "תגובות שלי",
+  "Updated {date}": "עודכן {date}",
 };

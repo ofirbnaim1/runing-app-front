@@ -18,6 +18,8 @@ import { cn } from '../ui/utils';
 import { BottomSheet, useIsDesktopDialog } from '../ui/bottom-sheet';
 import { GlassAvatar } from '../glass';
 import { WeekStrip } from './WeekStrip';
+import { PushBell } from './PushBell';
+import type { CoachAthletePushStatusDto } from '../../api/contracts';
 import { ReasonChipBadge, useLongPress } from './AthleteRosterParts';
 import { getAttentionLink, getAttentionReasonInfo, getConversationLink } from '../../utils/needsAttention';
 import { pickReasonChip, reasonChipText } from '../../utils/athletesScreen.ts';
@@ -57,6 +59,8 @@ export type TileItem = {
   days: ReadonlyArray<WeekStripDay>;
   /** The age turned today, on the athlete's birthday (a cake on the avatar). */
   birthdayAge?: number | null;
+  /** Phone notifications on / partly / off: a bell beside the name. Missing = not loaded, no bell. */
+  push?: CoachAthletePushStatusDto;
 };
 
 const TONE_COLOR: Record<string, string> = {
@@ -249,7 +253,9 @@ function AthleteTile({ item, view, todayIso, selectionMode, selected, onOpen, on
     <span className={cn('g-tile-check', selected && 'is-on')} aria-hidden="true">{selected ? <Check className="h-3.5 w-3.5" /> : null}</span>
   ) : null;
 
-  const name = <span className="g-tile-name">{row.name}</span>;
+  const name = item.push ? (
+    <span className="g-tile-name-row"><span className="g-tile-name">{row.name}</span><PushBell row={item.push} /></span>
+  ) : <span className="g-tile-name">{row.name}</span>;
   const group = row.groupName ? <span className="g-tile-group">{row.groupName}</span> : null;
   // Tiles: done and target together inside the ring ("22" over "/45"), the unit under it.
   // List: a plain ring with the whole "22 / 45 ק"מ" beside it.
