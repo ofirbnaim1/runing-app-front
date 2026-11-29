@@ -5,6 +5,7 @@ import { normalizeWorkoutType } from '../planning/workout-code.ts';
 import { codeTypeOf } from '../planning/workout-code-reading.ts';
 import { fallbackFastKm, hasFastPart, longRunText, readShape, shapePace } from '../../utils/longRunShapes.ts';
 import type { ProposalTemplate } from './week-proposal.ts';
+import { proposalMayGive } from './short-hills.ts';
 import { LONG_SHAPE_PICK_PREFIX, longSegmentsCandidate, longShapeCell } from './season-long-shapes.ts';
 import { fixedKm, segmentText } from '../../utils/longSegments.ts';
 
@@ -202,7 +203,7 @@ function seasonStep(templates: readonly ProposalTemplate[], session: SeasonSessi
     if (own) return { template: own, why: t('Season plan: {kind}, your code for this week', { kind: session.label }), pool: [] };
   }
   if (!session.library) return null;
-  const ofType = templates.filter((template) => !template.sharpener && !template.longEasy && !template.longFinish
+  const ofType = templates.filter((template) => !template.sharpener && !template.longEasy && !template.longFinish && proposalMayGive(template)
     && normalizeWorkoutType(template.workoutType) === session.library!.type && template.km > 0);
   const atPace = session.library.pace ? ofType.filter((template) => codeAnchor(template.code) === session.library!.pace) : [];
   const pool = atPace.length > 0 ? atPace : ofType;

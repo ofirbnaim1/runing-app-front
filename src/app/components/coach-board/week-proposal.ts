@@ -8,6 +8,7 @@ import { estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-es
 import { ladderDates, ladderTemplateId, ladderWeekSessions, ladderWhyLines } from './ladder-proposal.ts';
 import { seasonLongChoice, seasonPhase, seasonPick, seasonSessions, seasonWhyLines, unmatchedSessions, withCalendarRaces, type SeasonSession } from './season-proposal.ts';
 import { shareOptions, withShared, type SharedQuality } from './shared-quality.ts';
+import { proposalMayGive } from './short-hills.ts';
 import {
   addDays,
   computeWeekAutofill,
@@ -606,16 +607,18 @@ export function lastOfType(
 
 /**
  * No quality session under 12 minutes of work (the coach's rule, r-floor 2026-11-29): at a low volume one real
- * session instead of two tiny ones. Repetitions and strides are short by nature (8×200 is 5 minutes) and stay out.
+ * session instead of two tiny ones. Repetitions, strides and hills are short by nature (8×200 is 5 minutes, 6×10s
+ * hill sprints less) and stay out.
  */
 export const QUALITY_FLOOR_SECONDS = 12 * 60;
-const FLOOR_FREE_TYPES = new Set(['repetitions', 'strides']);
+const FLOOR_FREE_TYPES = new Set(['repetitions', 'strides', 'hills']);
 
 function ladderPick(input: LadderInput): { template: ProposalTemplate; why: string; options: string[]; floored?: boolean } | null {
   const all = ladderFor(input.templates, input.workoutType);
   // The goal race's pace first: its own ladder when the type has 2+ workouts at it.
   const atRacePace = input.racePace ? all.filter((template) => codeRacePace(template.code) === input.racePace) : [];
-  const ladder = atRacePace.length >= 2 ? atRacePace : all;
+  // Long hills only by the coach's own choice (r-hills).
+  const ladder = (atRacePace.length >= 2 ? atRacePace : all).filter(proposalMayGive);
   if (ladder.length === 0) return null;
   const basis = input.cap ?? { weeklyMinutes: weeklyMinutes(input.weeklyKm) };
   const last = [...input.recent].reverse().find((item) => normalizeWorkoutType(item.workoutType) === input.workoutType);
