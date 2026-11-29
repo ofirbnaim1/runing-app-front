@@ -34,8 +34,9 @@ const warmsUp = (step: ResolvedWorkoutStep): boolean => (step.stepType || '').tr
 export const hasDynamicWarmup = (steps: ReadonlyArray<ResolvedWorkoutStep> | null | undefined): boolean => (steps ?? []).some(warmsUp);
 
 /**
- * The chapter the drills stand right after: the warm-up (its last block when it has several in a row). Every workout
- * with a warm-up block has the whole list, of any type; a workout without one has none (null).
+ * The chapter the drills stand right after: the warm-up (its last block when it has several in a row), or the Strides
+ * that follow it (he asked 2026-11-29: חימום → Strides → חימום דינמי → main part). Every workout with a warm-up block
+ * has the whole list, of any type; a workout without one has none (null).
  */
 export function dynamicWarmupAfter(steps: ReadonlyArray<ResolvedWorkoutStep>, chapters: ReadonlyArray<StepChapter>): number | null {
   const first = steps.findIndex(warmsUp);
@@ -43,6 +44,8 @@ export function dynamicWarmupAfter(steps: ReadonlyArray<ResolvedWorkoutStep>, ch
   let last = first;
   while (last + 1 < steps.length && warmsUp(steps[last + 1])) last += 1;
   const key = steps[last].stepKey || `step-${last}`;
-  const index = chapters.findIndex((chapter) => chapter.key === key);
-  return index < 0 ? null : index;
+  let index = chapters.findIndex((chapter) => chapter.key === key);
+  if (index < 0) return null;
+  while (chapters[index + 1]?.strides) index += 1;
+  return index;
 }

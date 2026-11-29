@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { authFile } from './qa-env';
 
-// 2026-11-25: the dynamic warm-up. A chapter in the step list of a planned workout (between the warm-up and Strides) that
+// 2026-11-25: the dynamic warm-up. A chapter in the step list of a planned workout (after the warm-up and its Strides, since 2026-11-29) that
 // opens the drill player: the figure turns all the way round by hand without closing the sheet, and ✕ returns to the same
 // place. Every workout with a warm-up block has all ten; one without a warm-up has none. The workout call is answered here.
 test.use({ storageState: authFile('noa') });
@@ -30,13 +30,16 @@ async function openWorkout(page: Page, id: string, body: object) {
   await expect(page.getByTestId('scheduled-step-list')).toBeVisible();
 }
 
-test('the drills stand between the warm-up and Strides, the figure turns by hand, and ✕ returns to the same place', async ({ page }) => {
+test('the drills stand after the warm-up and its Strides, the figure turns by hand, and ✕ returns to the same place', async ({ page }) => {
   await openWorkout(page, 'qa-dyn', {});
   const chapters = page.locator('[data-testid=scheduled-step-list] .g-step-chapter');
   const card = page.getByTestId('dynamic-warmup-chapter');
   await expect(card).toContainText('12 תרגילים');
-  await expect(chapters.nth(1)).toHaveAttribute('data-dyn', 'true');
-  await expect(chapters.nth(2)).toContainText('Strides');
+  // 2026-11-29: חימום → Strides → חימום דינמי → main part.
+  await expect(chapters.nth(1)).toContainText('Strides');
+  await expect(chapters.nth(2)).toHaveAttribute('data-dyn', 'true');
+  await card.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+  await page.screenshot({ path: `test-results/dynamic-warmup-order-${test.info().project.name}.png` });
 
   const press = card.getByRole('button');
   await press.evaluate((node) => node.scrollIntoView({ block: 'center' }));
