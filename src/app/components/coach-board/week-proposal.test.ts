@@ -13,6 +13,7 @@ import {
   editQualityLock,
   isDeloadWeek,
   isProposalReady,
+  lastOfType,
   pickOnLadder,
   proposalLongKm,
   proposalPhase,
@@ -162,7 +163,7 @@ test('the long run grows by 1 km, at most 35% of the week, shorter on a lighter 
 });
 
 test('the ladder steps up after 90%+, stays at 70-89%, steps down when missed; first time = lower third', () => {
-  const recent = (score: number | null, executed = true) => [{ date: day(-7), code: 'X', workoutType: 'intervals', sourceTemplateId: 'int-b', executed, score }];
+  const recent = (score: number | null, executed = true) => [{ date: day(-7), code: 'INT-B', workoutType: 'intervals', sourceTemplateId: 'int-b', executed, score }];
   const pick = (items: WeekProposalHistory['recentQuality'], lighter = false) =>
     pickOnLadder({ templates: LIBRARY, workoutType: 'intervals', recent: items, lighter })?.templateId;
   assert.equal(pick(recent(95)), 'int-c');
@@ -201,7 +202,7 @@ test('the week after a race: one quality from the Library, the long run from the
   assert.equal(result.proposal?.phase, 'תחזוקה');
   assert.ok(result.suggestions.every((item) => item.kind === 'quality' || item.target.mode === 'none'));
   assert.equal(isProposalReady(result), true);
-  assert.ok(result.proposal?.whyLines.includes('שבוע אחרי מירוץ: אימון איכות אחד'));
+  assert.ok(result.proposal?.whyLines.includes('שבוע אחרי מירוץ ארוך: אימון איכות קל אחד וארוכה רגילה'));
 });
 
 test('no race ahead: two quality sessions, one the week after a race or in a lighter week', () => {
@@ -429,17 +430,19 @@ test('levels come from the numbers: the workout from Daniels work time, the athl
   assert.deepEqual([athleteLevel(null), athleteLevel(20), athleteLevel(30), athleteLevel(60)], ['beginner', 'beginner', 'intermediate', 'advanced']);
   const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 4500), template('i4', 'intervals', 6000), template('i5', 'intervals', 6900)];
   // First time: the athlete's level starts at its first step.
-  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: [], lighter: false, level: 'beginner' })?.templateId, 'i1');
-  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: [], lighter: false, level: 'intermediate' })?.templateId, 'i2');
-  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: [], lighter: false, level: 'advanced' })?.templateId, 'i4');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', noFloor: true, recent: [], lighter: false, level: 'beginner' })?.templateId, 'i1');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', noFloor: true, recent: [], lighter: false, level: 'intermediate' })?.templateId, 'i2');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', noFloor: true, recent: [], lighter: false, level: 'advanced' })?.templateId, 'i4');
   // A beginner climbs into intermediate, not straight to advanced.
   const done = (id: string) => [{ date: day(-5), code: id, workoutType: 'intervals', sourceTemplateId: id, executed: true, score: 95 }];
-  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i2'), lighter: false, level: 'beginner' })?.templateId, 'i3');
-  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i3'), lighter: false, level: 'beginner' })?.templateId, 'i3');
-  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i3'), lighter: false, level: 'intermediate' })?.templateId, 'i4');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', noFloor: true, recent: done('i2'), lighter: false, level: 'beginner' })?.templateId, 'i3');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', noFloor: true, recent: done('i3'), lighter: false, level: 'beginner' })?.templateId, 'i3');
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', noFloor: true, recent: done('i3'), lighter: false, level: 'intermediate' })?.templateId, 'i4');
+  // Without noFloor the 10-minute first step goes up to 12+ (r-floor): i2, 3000 m at 5:00 is 15m of work.
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: [], lighter: false, level: 'beginner' })?.templateId, 'i2');
 });
 
-test('run/walk athletes: one run/walk session a week, one step up the ladder when the last was run', () => {
+test('run/walk athletes: three run/walk sessions a week (r-runwalk), one step up the ladder when the last was run', () => {
   const ladder = [0, 1, 2].map((step) => ({ ...template(`rw-${step}`, 'runwalk', 3000, 4), runwalkStep: step }));
   const recent = (id: string, executed: boolean, score: number | null = 90) => [{ date: day(-5), code: id.toUpperCase(), workoutType: 'runwalk', sourceTemplateId: id, executed, score }];
   assert.equal(isRunwalkAthlete(history()), false);
@@ -451,7 +454,7 @@ test('run/walk athletes: one run/walk session a week, one step up the ladder whe
   assert.equal(runwalkPick({ templates: ladder, recent: recent('rw-1', false), lighter: false })?.template.templateId, 'rw-1');
   assert.equal(runwalkPick({ templates: ladder, recent: recent('rw-1', true, 50), lighter: false })?.template.templateId, 'rw-1');
   assert.equal(runwalkPick({ templates: ladder, recent: recent('rw-2', true), lighter: false })?.template.templateId, 'rw-2');
-  // In the week: the run/walk step instead of quality, and no easy or long runs around it.
+  // In the week: three run/walk sessions instead of quality, the step below first, a day between, no easy or long runs.
   const result = computeWeekProposal({
     athlete: athlete({ history: history({ recentWeeksKm: [12, 14, 13], lastLongKm: 5, recentQuality: recent('rw-0', true) }) }),
     assignments: [],
@@ -459,9 +462,12 @@ test('run/walk athletes: one run/walk session a week, one step up the ladder whe
     today: WEEK,
     templates: [...LIBRARY, ...ladder],
   });
-  assert.deepEqual(result.suggestions.map((item) => [item.kind, item.templateId]), [['quality', 'rw-1']]);
-  assert.equal(result.suggestedKm, result.suggestions[0].km);
-  assert.equal(result.proposal?.volumeKm, result.suggestions[0].km);
+  assert.deepEqual(result.suggestions.map((item) => [item.kind, item.templateId]), [['quality', 'rw-0'], ['quality', 'rw-1'], ['quality', 'rw-1']]);
+  const days = result.suggestions.map((item) => dayIndex(item.date));
+  for (let index = 1; index < days.length; index += 1) assert.ok(days[index] - days[index - 1] >= 2, days.join());
+  assert.match(result.suggestions[0].why ?? '', /מדרגה אחת מתחת, לפתיחת השבוע/);
+  assert.equal(result.suggestedKm, Math.round(result.suggestions.reduce((sum, item) => sum + item.km, 0) * 10) / 10);
+  assert.equal(result.proposal?.volumeKm, result.suggestedKm);
 });
 
 // Regression 2026-11-21: an athlete running 15–22 minutes without a walk in the coach's own sessions (not on the
@@ -612,6 +618,43 @@ test('the work leaves the recoveries out: 8×(2m@I/2m) is 16 minutes at I', () =
   const [item] = toProposalTemplates([{ templateId: 'f', name: 'F', workoutType: 'fartlek', steps }], { anchors });
   // 8 × 120 s at 3:02/km ≈ 5.3 km; the jogs would have added 3.6 km.
   assert.ok(item.mainVolume > 5200 && item.mainVolume < 5350, String(item.mainVolume));
+});
+
+test('a session changed before it was sent climbs from its own work, not from its source (Chen 2026-12-02)', () => {
+  // 5:00/km: i1 10m, i2 15m, i3 22.5m, i4 30m, i5 34.5m of work.
+  const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 4500), template('i4', 'intervals', 6000), template('i5', 'intervals', 6900)];
+  const sent = (code: string, runSeconds?: number) => [{ date: day(-5), code, workoutType: 'intervals', sourceTemplateId: 'i4', executed: true, score: 95, runSeconds }];
+  const pick = (recent: ReturnType<typeof sent>) => pickOnLadder({ templates: ladder, workoutType: 'intervals', recent, lighter: false, level: 'intermediate', weeklyKm: 80 })?.templateId;
+  // Built from i4 but cut to 15m of work: one step above 15m, not above 30m.
+  assert.equal(pick(sent('I·6×(3M/2M)', 900)), 'i3');
+  // The same work written another way is still i4.
+  assert.equal(pick(sent('I4 · WRITTEN OTHERWISE', 1800)), 'i5');
+  // No work to go by: start again from the level.
+  assert.equal(pick(sent('I·6×(3M/2M)')), 'i2');
+});
+
+test('a session the coach built by hand: the ladder goes on from the step nearest its work', () => {
+  // 5:00/km: i1 10m, i2 15m, i3 22.5m, i4 30m, i5 34.5m of work.
+  const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 4500), template('i4', 'intervals', 6000), template('i5', 'intervals', 6900)];
+  const own = (runSeconds?: number) => [{ date: day(-5), code: 'INTV·6×(1K@T+1m)', workoutType: 'intervals', executed: true, score: 95, runSeconds }];
+  const pick = (recent: ReturnType<typeof own>) => pickOnLadder({ templates: ladder, workoutType: 'intervals', recent, lighter: false, level: 'intermediate', weeklyKm: 80 });
+  // 30m of work by hand, run well: one step above i4, not the level's first step.
+  assert.equal(pick(own(1800))?.templateId, 'i5');
+  // No work to go by: the level, as before.
+  assert.equal(pick(own())?.templateId, 'i2');
+  // The season pick reads it too.
+  assert.equal(lastOfType(own(1800), 'intervals', undefined, ladder)?.templateId, 'i4');
+  assert.equal(lastOfType(own(1800), 'intervals', undefined), null);
+});
+
+test('a step down from above the cap lands within the cap; the same step stays', () => {
+  const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 4500), template('i4', 'intervals', 6000), template('i5', 'intervals', 6900)];
+  // 40 km a week: the I cap is 19.2m of work, i2 is the top. The last one was i5 and was not run: a step down to i4 is still above it.
+  const recent = [{ date: day(-5), code: 'I5', workoutType: 'intervals', sourceTemplateId: 'i5', executed: false }];
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent, lighter: false, level: 'advanced', weeklyKm: 40 })?.templateId, 'i2');
+  // Run at 80%: the athlete holds the size they ran, above the cap or not.
+  const held = [{ ...recent[0], executed: true, score: 80 }];
+  assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: held, lighter: false, level: 'advanced', weeklyKm: 40 })?.templateId, 'i5');
 });
 
 test('a step up never goes above the cap for the type', () => {
@@ -1082,4 +1125,20 @@ test('the coach\'s segments set the long run: their own workout, the HM finish n
   // No segments: the old path, untouched.
   const plain = seasonLongChoice(SEASON_LIBRARY, seasonWeek({ longRun: 'fast_finish', longRunPace: 'HM', longFastKm: 6 }), 22, 'M');
   assert.match(plain?.template.templateId ?? '', /^catalog:lng-finish-hm/);
+});
+
+// Wave 2, 2026-11-29: a season plan with a 1 km key session gave a 7-minute fartlek in the live check.
+test('a season plan with a tiny key session is raised to at least 12 minutes of work', () => {
+  const out = computeWeekProposal({
+    athlete: athlete({ targetKm: 66, season: seasonWeek({ keySessionKm: 2, secondSession: 'none', secondSessionKm: null }), history: history({ lastLongKm: 20 }) }),
+    assignments: [],
+    weekStart: WEEK,
+    today: WEEK,
+    templates: [...SEASON_LIBRARY, { ...template('tmp-t2', 'tempo', 2000), code: 'TMPO · 2K@T' }],
+  });
+  const key = out.suggestions.find((item) => item.kind === 'quality');
+  assert.ok(key);
+  assert.notEqual(key.templateId, 'tmp-t2');
+  assert.equal(key.templateId, 'tmp-t5');
+  assert.match(key.why ?? '', /12/);
 });

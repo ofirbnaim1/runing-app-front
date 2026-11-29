@@ -1460,6 +1460,10 @@ export interface WeekProposalHistory {
   nextRace: { date: string; title?: string | null; distanceKm?: number | null; priority?: string | null; weeksOut: number } | null;
   /** Latest confirmed race of the 14 days before the week start. */
   lastRaceDate?: string | null;
+  /** That race's distance in km (null when the calendar has none; missing on an older server). */
+  lastRaceDistanceKm?: number | null;
+  /** That race's priority (A, B, C or null); a B or C race on the way to an A race leaves the week after it as it was. */
+  lastRacePriority?: string | null;
   /** Confirmed races of the 3 days just after the week: no long run on its last days (missing on an older server). */
   raceDatesAhead?: string[];
 }

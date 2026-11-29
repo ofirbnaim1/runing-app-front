@@ -5,6 +5,8 @@ import { normalizeWorkoutType } from '../planning/workout-code.ts';
 import { codeTypeOf } from '../planning/workout-code-reading.ts';
 import { fallbackFastKm, hasFastPart, longRunText, readShape, shapePace } from '../../utils/longRunShapes.ts';
 import type { ProposalTemplate } from './week-proposal.ts';
+import { proposalMayGive } from './short-hills.ts';
+import { PROPOSAL_CHECK, QUALITY_FLOOR_FREE } from './proposal-check.ts';
 import { LONG_SHAPE_PICK_PREFIX, longSegmentsCandidate, longShapeCell } from './season-long-shapes.ts';
 import { fixedKm, segmentText } from '../../utils/longSegments.ts';
 
@@ -180,14 +182,37 @@ export const SEASON_STEP_BAND = 0.2;
 /** The athlete's last session of the type: the Library workout they got, and the step their run and rating give. */
 export type SeasonLast = { templateId: string; step: -1 | 0 | 1; why: string };
 
-export function seasonPick(templates: readonly ProposalTemplate[], session: SeasonSession, last?: SeasonLast | null, lowerCause?: string): { template: ProposalTemplate; why: string } | null {
-  const pick = seasonStep(templates, session, last);
-  if (!pick) return null;
-  if (!lowerCause || pick.pool.length === 0) return { template: pick.template, why: pick.why };
+/** `below`: the next smaller workout of the same kind and pace, the one the athlete may take to share a session. */
+export function seasonPick(templates: readonly ProposalTemplate[], session: SeasonSession, last?: SeasonLast | null, lowerCause?: string): { template: ProposalTemplate; why: string; below?: ProposalTemplate; pool: ProposalTemplate[] } | null {
+  const step = seasonStep(templates, session, last);
+  if (!step) return null;
+  const pick = floored(step, session);
+  const pool = pick.pool;
+  const floorFree = !session.library || QUALITY_FLOOR_FREE.has(session.library.type);
+  const belowOf = (template: ProposalTemplate) => {
+    const smaller = pool.filter((item) => item.mainVolume < template.mainVolume && (floorFree || work(item) >= PROPOSAL_CHECK.floorSeconds));
+    return smaller[smaller.length - 1];
+  };
+  if (!lowerCause || pool.length === 0) return { template: pick.template, why: pick.why, below: belowOf(pick.template), pool };
   // One step down for a cause of the week (a tired athlete): the next smaller workout of the same kind and pace.
-  const smaller = pick.pool.filter((item) => item.mainVolume < pick.template.mainVolume);
-  if (smaller.length === 0) return { template: pick.template, why: pick.why };
-  return { template: smaller[smaller.length - 1], why: `${pick.why} · ${t('one step down: {cause}', { cause: lowerCause })}` };
+  const lower = belowOf(pick.template);
+  if (!lower) return { template: pick.template, why: pick.why, pool };
+  return { template: lower, why: `${pick.why} · ${t('one step down: {cause}', { cause: lowerCause })}`, below: belowOf(lower), pool };
+}
+
+/** Seconds of work, as `workSeconds` in week-proposal.ts reads it (importing it would be circular). */
+const work = (template: ProposalTemplate) => template.mainSeconds ?? template.mainVolume * 0.3;
+
+/**
+ * No quality session under 12 minutes of work (r-floor), on the season path too: a plan's small key session (Tamara,
+ * 1 km of fartlek, 7 minutes) goes up to the smallest Library workout of its kind at 12 minutes. The coach's own code
+ * for the week stays as he wrote it.
+ */
+function floored(pick: { template: ProposalTemplate; why: string; pool: ProposalTemplate[] }, session: SeasonSession) {
+  if (pick.pool.length === 0 || !session.library || QUALITY_FLOOR_FREE.has(session.library.type) || work(pick.template) >= PROPOSAL_CHECK.floorSeconds) return pick;
+  const up = pick.pool.filter((item) => work(item) >= PROPOSAL_CHECK.floorSeconds).sort((a, b) => work(a) - work(b))[0];
+  if (!up) return pick;
+  return { ...pick, template: up, why: `${pick.why} · ${t('raised to {minutes}m of work: no quality session under 12 minutes', { minutes: Math.round(work(up) / 60) })}` };
 }
 
 function seasonStep(templates: readonly ProposalTemplate[], session: SeasonSession, last?: SeasonLast | null): { template: ProposalTemplate; why: string; pool: ProposalTemplate[] } | null {
@@ -196,7 +221,7 @@ function seasonStep(templates: readonly ProposalTemplate[], session: SeasonSessi
     if (own) return { template: own, why: t('Season plan: {kind}, your code for this week', { kind: session.label }), pool: [] };
   }
   if (!session.library) return null;
-  const ofType = templates.filter((template) => !template.sharpener && !template.longEasy && !template.longFinish
+  const ofType = templates.filter((template) => !template.sharpener && !template.longEasy && !template.longFinish && proposalMayGive(template)
     && normalizeWorkoutType(template.workoutType) === session.library!.type && template.km > 0);
   const atPace = session.library.pace ? ofType.filter((template) => codeAnchor(template.code) === session.library!.pace) : [];
   const pool = atPace.length > 0 ? atPace : ofType;
