@@ -439,7 +439,7 @@ test('levels come from the numbers: the workout from Daniels work time, the athl
   assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i3'), lighter: false, level: 'intermediate' })?.templateId, 'i4');
 });
 
-test('run/walk athletes: one run/walk session a week, one step up the ladder when the last was run', () => {
+test('run/walk athletes: three run/walk sessions a week (r-runwalk), one step up the ladder when the last was run', () => {
   const ladder = [0, 1, 2].map((step) => ({ ...template(`rw-${step}`, 'runwalk', 3000, 4), runwalkStep: step }));
   const recent = (id: string, executed: boolean, score: number | null = 90) => [{ date: day(-5), code: id.toUpperCase(), workoutType: 'runwalk', sourceTemplateId: id, executed, score }];
   assert.equal(isRunwalkAthlete(history()), false);
@@ -451,7 +451,7 @@ test('run/walk athletes: one run/walk session a week, one step up the ladder whe
   assert.equal(runwalkPick({ templates: ladder, recent: recent('rw-1', false), lighter: false })?.template.templateId, 'rw-1');
   assert.equal(runwalkPick({ templates: ladder, recent: recent('rw-1', true, 50), lighter: false })?.template.templateId, 'rw-1');
   assert.equal(runwalkPick({ templates: ladder, recent: recent('rw-2', true), lighter: false })?.template.templateId, 'rw-2');
-  // In the week: the run/walk step instead of quality, and no easy or long runs around it.
+  // In the week: three run/walk sessions instead of quality, the step below first, a day between, no easy or long runs.
   const result = computeWeekProposal({
     athlete: athlete({ history: history({ recentWeeksKm: [12, 14, 13], lastLongKm: 5, recentQuality: recent('rw-0', true) }) }),
     assignments: [],
@@ -459,9 +459,12 @@ test('run/walk athletes: one run/walk session a week, one step up the ladder whe
     today: WEEK,
     templates: [...LIBRARY, ...ladder],
   });
-  assert.deepEqual(result.suggestions.map((item) => [item.kind, item.templateId]), [['quality', 'rw-1']]);
-  assert.equal(result.suggestedKm, result.suggestions[0].km);
-  assert.equal(result.proposal?.volumeKm, result.suggestions[0].km);
+  assert.deepEqual(result.suggestions.map((item) => [item.kind, item.templateId]), [['quality', 'rw-0'], ['quality', 'rw-1'], ['quality', 'rw-1']]);
+  const days = result.suggestions.map((item) => dayIndex(item.date));
+  for (let index = 1; index < days.length; index += 1) assert.ok(days[index] - days[index - 1] >= 2, days.join());
+  assert.match(result.suggestions[0].why ?? '', /מדרגה אחת מתחת, לפתיחת השבוע/);
+  assert.equal(result.suggestedKm, Math.round(result.suggestions.reduce((sum, item) => sum + item.km, 0) * 10) / 10);
+  assert.equal(result.proposal?.volumeKm, result.suggestedKm);
 });
 
 // Regression 2026-11-21: an athlete running 15–22 minutes without a walk in the coach's own sessions (not on the

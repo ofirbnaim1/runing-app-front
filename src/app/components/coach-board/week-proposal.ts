@@ -889,6 +889,23 @@ export function runwalkPick(input: { templates: readonly ProposalTemplate[]; rec
   return { template: ladder[next], why: next > at ? t('Run/walk ladder: one step up') : t('Run/walk ladder: the top step') };
 }
 
+/** Run/walk sessions a week, by minutes, with no long run and no tempo (the coach's rule, r-runwalk 2026-11-29). */
+export const RUNWALK_WEEK_SESSIONS = 3;
+
+/**
+ * The run/walk week: three sessions as the coach gives them (Chen and Idan, 8.11). The week opens on the step below
+ * the week's step, then the week's step twice; on the first step all three are the first step.
+ */
+export function runwalkWeek(input: Parameters<typeof runwalkPick>[0], count = RUNWALK_WEEK_SESSIONS): Array<{ template: ProposalTemplate; why: string }> {
+  const main = runwalkPick(input);
+  if (!main || count <= 0) return [];
+  if (count === 1) return [main];
+  const ladder = input.templates.filter((item) => item.runwalkStep != null).sort((a, b) => a.runwalkStep! - b.runwalkStep!);
+  const at = ladder.indexOf(main.template);
+  const lead = at > 0 ? { template: ladder[at - 1], why: t('Run/walk ladder: the step below, to open the week') } : main;
+  return [lead, ...Array.from({ length: count - 1 }, () => main)];
+}
+
 function reasonText(input: { phase: ProposalPhase; history: WeekProposalHistory | undefined; volumeKm: number; averageKm: number | null; deload: boolean; droppedKm?: number }): string {
   const race = input.history?.nextRace;
   const parts: string[] = [];
@@ -931,7 +948,7 @@ function whyLinesFor(input: {
       ? t('{phase}: {race} is a C race, run through without a taper', { phase: phaseLabel(input.phase), race: race.title || t('the race') })
       : t('{phase}: no race ahead', { phase: phaseLabel(input.phase) }));
   if (input.runwalk) {
-    lines.push(t('Run/walk athlete: only the run/walk session, no easy runs around it'));
+    lines.push(t('Run/walk athlete: three run/walk sessions by minutes, no long run, tempo or easy runs'));
     return lines;
   }
   const dropped = input.droppedKm ?? 0;
@@ -1189,9 +1206,9 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   const smallRaceDates = new Set((athlete.blockedDates ?? [])
     .filter((item) => item.reason === 'race' && ['B', 'C'].includes((item.racePriority ?? '').trim().toUpperCase()))
     .map((item) => sameDate(item.date)));
-  // A run/walk athlete gets one run/walk session a week instead of quality.
+  // A run/walk athlete gets three run/walk sessions a week instead of quality (r-runwalk).
   const runwalk = isRunwalkAthlete(history, athlete.runwalkDone);
-  const wanted = mode === 'no_quality' ? 0 : Math.max(0, Math.min(runwalk ? 1 : shape.quality, runwalk ? (phase === 'race' ? 0 : 1) : season ? (phase === 'race' ? 0 : sessions.length) : Math.min(afterRace === 'long' ? 1 : 2, qualityCountFor(phase, volume.averageKm, maintenanceQuality(history?.lastRaceDate, input.weekStart, lighter, history?.lastRaceDistanceKm)))) - coachQuality.length - (sideRace && !runwalk && !season ? 1 : 0));
+  const wanted = mode === 'no_quality' ? 0 : Math.max(0, Math.min(runwalk ? RUNWALK_WEEK_SESSIONS : shape.quality, runwalk ? (phase === 'race' ? 0 : RUNWALK_WEEK_SESSIONS) : season ? (phase === 'race' ? 0 : sessions.length) : Math.min(afterRace === 'long' ? 1 : 2, qualityCountFor(phase, volume.averageKm, maintenanceQuality(history?.lastRaceDate, input.weekStart, lighter, history?.lastRaceDistanceKm)))) - coachQuality.length - (sideRace && !runwalk && !season ? 1 : 0));
   // The caps measure work time against the athlete's week, with their own factor learned from the coach's sessions.
   const minutes = weeklyMinutes(volume.averageKm, athlete.easyTarget.easySlowPaceSeconds);
   const cap: CapBasis = { weeklyMinutes: minutes, factor: learnedCapFactor(history?.recentQuality ?? [], input.templates, minutes).factor };
@@ -1243,8 +1260,9 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     }
   } else {
     const dates = qualityDates({
-      free: free.filter((date) => date !== longDate),
-      longDate,
+      // A run/walk week has no long run: its days are free for the three sessions.
+      free: runwalk ? free : free.filter((date) => date !== longDate),
+      longDate: runwalk ? null : longDate,
       hardDates: new Set(live.filter((item) => !isAutofillOrigin(item)).map((item) => sameDate(item.scheduledDate))),
       raceDates,
       count: wanted,
@@ -1261,7 +1279,8 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
     const lightWhy = raceKm != null && raceKm > 0
       ? t('The week after the {km} km race: light speed', { km: Math.round(raceKm * 10) / 10 })
       : t('The week after the race: light speed');
-    for (const date of dates) {
+    const runwalkPicks = runwalk ? runwalkWeek({ templates: input.templates, recent, lighter }, dates.length) : [];
+    for (const [index, date] of dates.entries()) {
       const lightPick = light.length > 0
         ? (['fartlek', 'repetitions'] as const)
           .filter((type) => !used.has(type))
@@ -1273,7 +1292,7 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
         picks.push(toPick(date, lightPick.template, lightWhy, false, undefined, lightPick.options));
         continue;
       }
-      const pick = runwalk ? runwalkPick({ templates: input.templates, recent, lighter }) : types
+      const pick = runwalk ? runwalkPicks[index] : types
         .filter((type) => !used.has(type))
         .map((type) => ladderPick({ templates: input.templates, workoutType: type, recent, ...(tired && !lighter && used.size === 0 ? { lighter: true, lighterCause: tiredCause } : { lighter, lighterCause }), level: athleteLevel(volume.averageKm), cap, racePace, feedback: history?.recentFeedback, shared: input.shared }))
         .find((item) => item != null);
