@@ -174,24 +174,34 @@ export function segmentsPreviewText(sized: readonly SeasonLongSegment[], paces: 
   return `${t('{km} km', { km: total })}: ${body.join(' · ')}`;
 }
 
-/** Minutes the segments take at the athlete's paces; null when a pace is not known. */
+/** Seconds one sized segment takes: repeats with their rest, surges at easy, plain at its pace; null without paces. */
+export function segmentSeconds(segment: SeasonLongSegment, paces: LongPaces | null): number | null {
+  const work = paceSeconds(segment.pace, segment.paceSec, paces);
+  const easy = paceSeconds('E', null, paces);
+  if (!work || !easy) return null;
+  const reps = Math.max(1, segment.reps ?? 1);
+  if (segmentKind(segment) === 'repeats') {
+    const rest = paceSeconds(segment.restPace ?? 'E', segment.restPaceSec, paces) ?? easy;
+    return reps * segment.km * work + Math.max(0, reps - 1) * (segment.restKm ?? 0) * rest;
+  }
+  if (segmentKind(segment) === 'surges') return reps * (segment.restKm ?? 0) * easy;
+  return segment.km * work;
+}
+
+/** Seconds the segments take at the athlete's paces; null when a pace is not known. */
 export function segmentsSeconds(sized: readonly SeasonLongSegment[], paces: LongPaces | null): number | null {
   let seconds = 0;
   for (const segment of sized) {
-    const work = paceSeconds(segment.pace, segment.paceSec, paces);
-    const easy = paceSeconds('E', null, paces);
-    if (!work || !easy) return null;
-    const reps = Math.max(1, segment.reps ?? 1);
-    if (segmentKind(segment) === 'repeats') {
-      const rest = paceSeconds(segment.restPace ?? 'E', segment.restPaceSec, paces) ?? easy;
-      seconds += reps * segment.km * work + Math.max(0, reps - 1) * (segment.restKm ?? 0) * rest;
-    } else if (segmentKind(segment) === 'surges') {
-      seconds += reps * (segment.restKm ?? 0) * easy;
-    } else {
-      seconds += segment.km * work;
-    }
+    const one = segmentSeconds(segment, paces);
+    if (one == null) return null;
+    seconds += one;
   }
   return Math.round(seconds);
+}
+
+/** Average seconds per km, rounded; null when the time or the km is missing. */
+export function averagePace(seconds: number | null, km: number): number | null {
+  return seconds != null && km > 0 ? Math.round(seconds / km) : null;
 }
 
 /** "1:52 ש׳" or "48 דק׳". */
