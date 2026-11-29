@@ -1126,3 +1126,19 @@ test('the coach\'s segments set the long run: their own workout, the HM finish n
   const plain = seasonLongChoice(SEASON_LIBRARY, seasonWeek({ longRun: 'fast_finish', longRunPace: 'HM', longFastKm: 6 }), 22, 'M');
   assert.match(plain?.template.templateId ?? '', /^catalog:lng-finish-hm/);
 });
+
+// Wave 2, 2026-11-29: a season plan with a 1 km key session gave a 7-minute fartlek in the live check.
+test('a season plan with a tiny key session is raised to at least 12 minutes of work', () => {
+  const out = computeWeekProposal({
+    athlete: athlete({ targetKm: 66, season: seasonWeek({ keySessionKm: 2, secondSession: 'none', secondSessionKm: null }), history: history({ lastLongKm: 20 }) }),
+    assignments: [],
+    weekStart: WEEK,
+    today: WEEK,
+    templates: [...SEASON_LIBRARY, { ...template('tmp-t2', 'tempo', 2000), code: 'TMPO · 2K@T' }],
+  });
+  const key = out.suggestions.find((item) => item.kind === 'quality');
+  assert.ok(key);
+  assert.notEqual(key.templateId, 'tmp-t2');
+  assert.equal(key.templateId, 'tmp-t5');
+  assert.match(key.why ?? '', /12/);
+});

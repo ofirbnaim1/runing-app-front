@@ -9,6 +9,7 @@ import { ladderDates, ladderTemplateId, ladderWeekSessions, ladderWhyLines } fro
 import { seasonLongChoice, seasonPhase, seasonPick, seasonSessions, seasonWhyLines, unmatchedSessions, withCalendarRaces, type SeasonSession } from './season-proposal.ts';
 import { shareOptions, withShared, type SharedQuality } from './shared-quality.ts';
 import { proposalMayGive } from './short-hills.ts';
+import { withProposalCheck } from './proposal-check.ts';
 import {
   addDays,
   computeWeekAutofill,
@@ -104,6 +105,10 @@ export function noHistoryRunCaps(easySlowPaceSeconds: number | null | undefined)
 
 /** An athlete the context sends with no history at all (just joined): the plain autofill under the first-week caps. */
 export function firstWeekAutofill(input: AutofillInput): AutofillResult {
+  return withProposalCheck({ athlete: input.athlete, assignments: input.assignments, weekStart: input.weekStart }, buildFirstWeek(input));
+}
+
+function buildFirstWeek(input: AutofillInput): AutofillResult {
   const target = input.athlete.targetKm;
   return computeWeekAutofill({
     ...input,
@@ -1125,6 +1130,18 @@ export function freeDaysOf(blockedDates: WeekAutofillAthleteContext['blockedDate
 }
 
 export function computeWeekProposal(input: ProposalInput): AutofillResult {
+  const result = buildWeekProposal(input);
+  const byId = new Map(input.templates.map((template) => [template.templateId, template]));
+  return withProposalCheck({
+    athlete: input.athlete,
+    assignments: input.assignments,
+    weekStart: input.weekStart,
+    workOf: (id) => { const template = byId.get(id); return template ? workSeconds(template) : null; },
+    specificPhase: result.proposal?.phase === phaseLabel('specific'),
+  }, result);
+}
+
+function buildWeekProposal(input: ProposalInput): AutofillResult {
   const { athlete, assignments, weekStart, today } = input;
   const mode = input.mode ?? 'normal';
   if (athlete.season?.goalKind) return ladderProposal(input, athlete.season, mode);

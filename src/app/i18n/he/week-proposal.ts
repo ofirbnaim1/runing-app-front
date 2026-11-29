@@ -3,6 +3,14 @@ import type { Dictionary } from '../i18n.ts';
 // Hebrew strings for the coach week proposal ("שבוע מוצע"). Keys are the English source strings.
 export const weekProposalHe: Dictionary = {
   'Week proposal': 'שבוע מוצע',
+  // The one check of the coach's rules on every proposed week (proposal-check.ts).
+  'Two hard days in a row: {first} and {second}': 'שני ימים קשים ברצף: {first} ו-{second}',
+  '{count} hard sessions this week with the long run (at most {max})': '{count} אימונים קשים השבוע כולל הארוכה (עד {max})',
+  'Easy run of {km} km on {day}: over the {cap} km cap (60% of the long run or 20% of the week)': 'ריצה קלה של {km} ק"מ ב-{day}: מעל התקרה של {cap} ק"מ (60% מהארוכה או 20% מהשבוע)',
+  '{code} on {day}: {minutes}m of work, under 12 minutes': '{code} ב-{day}: {minutes} דק׳ עבודה, מתחת ל-12 דקות',
+  '{code} on {day}: a climb over {seconds} seconds': '{code} ב-{day}: עלייה של יותר מ-{seconds} שניות',
+  'A strong long run again on {day}: the last one ({last}) was strong too': 'ארוכה חזקה שוב ב-{day}: גם הקודמת ({last}) הייתה חזקה',
+  'A run proposed on {day}, a day off': 'ריצה מוצעת ב-{day}: יום מנוחה או יום לא זמין',
   'Week proposal · {range}': 'שבוע מוצע · {range}',
   'To review': 'לבדיקה',
   'To review {count}': 'לבדיקה {count}',
