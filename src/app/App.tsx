@@ -8,6 +8,7 @@ import { BrandSplash } from './components/brand/BrandSplash';
 import { TopLoadingBar } from './components/brand/TopLoadingBar';
 import { AppNameSync } from './components/brand/AppNameSync';
 import { AppMovedReporter } from './components/AppMovedReporter';
+import { AppTooltip } from './components/ui/app-tooltip';
 
 export default function App() {
   return (
@@ -19,6 +20,7 @@ export default function App() {
           <TopLoadingBar />
           <AppNameSync />
           <AppMovedReporter />
+          <AppTooltip />
           <BrandSplash />
         </PlanningAuthProvider>
       </SessionProvider>
