@@ -100,7 +100,7 @@ test('Board: a proposed key session opens the one workout card with its planned 
   const proposal = card.slice(card.indexOf('export function BoardProposalCard'));
   assert.match(proposal, /<PlanTable table=\{planTable\} cards \/>/);
   // The coach's version is assigned for this athlete only on approve; the Library workout is not changed.
-  assert.match(autofill, /adjustments: run\.custom \? \[\{ athleteId, name: run\.custom\.name, code: run\.custom\.code, steps: run\.custom\.steps \}\] : undefined/);
+  assert.match(autofill, /adjustments: run\.custom \? \[\{ athleteId, name: run\.custom\.name, code: run\.custom\.code, steps: run\.custom\.steps, description: describeSteps\(codeTypeOf\(run\.custom\.code\), run\.custom\.steps\) \}\] : undefined/);
   assert.doesNotMatch(card, /createWorkoutTemplate|updateWorkoutTemplate/);
 });
 
