@@ -32,6 +32,21 @@ test('the payment dot is coach-only: no amounts, never imported by athlete scree
   }
 });
 
+test('notifications bell beside every athlete name: tiles, computer table and peek chip', () => {
+  const screen = read('src/app/screens/PlanningAthletes.tsx');
+  const tiles = read('src/app/components/coach/AthletesMobile.tsx');
+  const bell = read('src/app/components/coach/PushBell.tsx');
+  assert.match(screen, /fetchAthletePushStatuses\(\)/);
+  assert.match(screen, /push: pushStatus\.get\(row\.athleteId\)/);
+  assert.match(screen, /<PushBell row=\{pushStatus\.get\(row\.athleteId\)\} \/>/);
+  assert.match(screen, /<PushStatusChip row=\{pushStatus\.get\(row\.athleteId\)\} \/>/);
+  assert.match(tiles, /<PushBell row=\{item\.push\} \/>/);
+  assert.match(bell, /on: Bell, partial: BellDot, off: BellOff/);
+  assert.match(read('src/app/api/notifications.ts'), /'\/api\/coach\/athletes\/push-status'/);
+  const he = read('src/app/i18n/he/notifications.ts');
+  for (const text of ['התראות פועלות', 'התראות פועלות חלקית', 'התראות כבויות', 'אין מכשיר רשום']) assert.ok(he.includes(text), text);
+});
+
 test('?edit=<athleteId> opens the edit form once and clears the param', () => {
   const screen = read('src/app/screens/PlanningAthletes.tsx');
   assert.match(screen, /searchParams\.get\('edit'\)/);

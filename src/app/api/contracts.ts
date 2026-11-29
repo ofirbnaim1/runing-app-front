@@ -1368,6 +1368,18 @@ export interface PushTestResultDto {
   subscriptionCount: number;
 }
 
+/** GET /api/coach/athletes/push-status: does each athlete get phone notifications. */
+export type AthletePushStatus = 'on' | 'partial' | 'off';
+
+export interface CoachAthletePushStatusDto {
+  athleteId: string;
+  status: AthletePushStatus;
+  /** Registered devices, newest first; empty when off. */
+  devices: Array<{ label: string; updatedAt: string }>;
+  /** Athlete switches turned off: workoutChanges, tomorrowReminder, workoutComments, birthdays. */
+  disabledPreferences: string[];
+}
+
 /**
  * GET/PUT /api/notifications/preferences. Every toggle defaults to on. Coaches use workoutCompleted;
  * athletes use workoutChanges and tomorrowReminder. PUT takes any subset.

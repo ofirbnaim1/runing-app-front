@@ -23,6 +23,9 @@ import { CalendarEventDialog } from '../components/calendar-events/CalendarEvent
 import { formatDuration } from '../components/coach-board/race-plan.ts';
 import { WeekProposalRow } from '../components/coach-board/WeekProposalCard';
 import { birthdayAgeToday } from '../components/birthday/birthday.ts';
+import { PushBell, PushStatusChip } from '../components/coach/PushBell';
+import { fetchAthletePushStatuses } from '../api/notifications';
+import type { CoachAthletePushStatusDto } from '../api/contracts';
 import { AthletePeek, AthleteStatusNotes, AthleteStatusSheet, AthleteTilesSkeleton, AthleteTilesView, AvatarWithBadge, type AthletesMobileView, type TileItem } from '../components/coach/AthletesMobile';
 import { sendGarminReminder } from '../components/coach/garminReminder';
 import { buildRing, groupTiles, type RingState } from '../utils/athleteTiles.ts';
@@ -659,6 +662,20 @@ export function PlanningAthletes() {
     };
   }, []);
 
+  // Phone notifications per athlete (the bell beside the name). Extra information: a failed call hides the bells.
+  const [pushStatus, setPushStatus] = useState<Map<string, CoachAthletePushStatusDto>>(() => new Map());
+  useEffect(() => {
+    let cancelled = false;
+    fetchAthletePushStatuses()
+      .then((rows) => {
+        if (!cancelled) setPushStatus(new Map(rows.map((row) => [row.athleteId, row])));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const todayIso = useMemo(() => toLocalIsoDay(), []);
   const rosterData = roster.status === 'ready' ? roster.data : null;
   const athleteById = useMemo(() => new Map(athletes.map((athlete) => [athlete.athleteId, athlete])), [athletes]);
@@ -712,12 +729,13 @@ export function PlanningAthletes() {
       imageUrl: athleteById.get(row.athleteId)?.profileImageUrl,
       birthdayAge: birthdayAgeToday(athleteById.get(row.athleteId)?.dateOfBirth, todayIso),
       days: buildWeekStrip(row.weekDays, todayIso),
+      push: pushStatus.get(row.athleteId),
     });
     if (sortKey === 'attention') {
       return groupTiles(visibleRows).map((group) => ({ section: group.section, items: group.rows.map(toItem) }));
     }
     return [{ section: null, items: visibleRows.map(toItem) }];
-  }, [athleteById, rings, sortKey, todayIso, visibleRows]);
+  }, [athleteById, pushStatus, rings, sortKey, todayIso, visibleRows]);
   const tileItems = useMemo(() => tileGroups.flatMap((group) => group.items), [tileGroups]);
   const peekFound = peekId ? tileItems.findIndex((item) => item.row.athleteId === peekId) : -1;
   const peekIndex = peekFound >= 0 ? peekFound : null;
@@ -1355,6 +1373,7 @@ export function PlanningAthletes() {
       <>
         {payment === 'unpaid' || payment === 'partial' ? <span className="g-peek-chip" data-testid="peek-payment"><PaymentDotMark status={payment} withLabel /></span> : null}
         {declarationStatus.has(row.athleteId) ? <HealthDeclarationChip status={declarationStatus.get(row.athleteId)} withLabel /> : null}
+        <PushStatusChip row={pushStatus.get(row.athleteId)} />
       </>
     );
   };
@@ -1685,7 +1704,10 @@ export function PlanningAthletes() {
                               >
                                 <AvatarWithBadge row={row} imageUrl={athlete?.profileImageUrl} size="sm" unpaid={paymentStatus.get(row.athleteId) === 'unpaid'} birthdayAge={birthdayAgeToday(athlete?.dateOfBirth, todayIso)} />
                                 <span className="flex min-w-0 flex-col">
-                                  <span className="g-roster-name whitespace-nowrap">{row.name}</span>
+                                  <span className="flex min-w-0 items-center gap-1.5">
+                                    <span className="g-roster-name whitespace-nowrap">{row.name}</span>
+                                    <PushBell row={pushStatus.get(row.athleteId)} />
+                                  </span>
                                   {!show('group') ? <span className="t-caption g-sub whitespace-nowrap">{row.groupName || t('No group')}</span> : null}
                                 </span>
                               </Link>
