@@ -2817,18 +2817,29 @@ input[type='date'] {
   .g-ladder-lap-num { font-size: 12px; color: var(--g-muted); font-variant-numeric: tabular-nums; }
   .g-ladder-track-word { display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--g-muted); }
   /* Phone: the two new columns take their room from pace, HR and the bar's margins, so the bar keeps its three words. */
+  /* Widths hold the widest bold value, "1:20:19" and "12.00" (owner 2026-11-30: a 12 km run's time ran into its distance). */
   @media (max-width: 1023.98px) {
-    .g-ladder-time { width: 44px; }
-    .g-ladder-dist { width: 36px; }
+    .g-ladder-time { width: 56px; }
+    .g-ladder-dist { width: 42px; }
+    .g-ladder-time.is-lead, .g-ladder-dist.is-lead { font-size: 14px; }
     .g-ladder-pace { width: 44px; }
     .g-ladder-hr { width: 30px; }
     .g-ladder-num { width: 22px; }
     .g-ladder-track, .g-ladder-scale { margin: 0 4px; }
     .g-ladder-scale { font-size: 12px; gap: 4px; }
+    /* The bar is narrower than three words: its header keeps only "Target" (the legend below names fast and slow). */
+    .g-ladder-scale { justify-content: center; }
+    .g-ladder-scale > span:not(.text-g-accent) { display: none; }
+  }
+  /* Small phones (360-380px): the bold values step down so the bar keeps its room. */
+  @media (max-width: 380px) {
+    .g-ladder-time { width: 52px; }
+    .g-ladder-dist { width: 40px; }
+    .g-ladder-time.is-lead, .g-ladder-dist.is-lead { font-size: 13px; }
   }
   @media (min-width: 1024px) {
-    .g-ladder-time { width: 64px; }
-    .g-ladder-dist { width: 56px; }
+    .g-ladder-time { width: 76px; }
+    .g-ladder-dist { width: 60px; }
     .g-ladder-time, .g-ladder-dist { font-size: 14px; }
     .g-ladder-time.is-lead, .g-ladder-dist.is-lead { font-size: 16px; }
   }
