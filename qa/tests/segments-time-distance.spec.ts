@@ -66,6 +66,10 @@ test('the widest time and distance never touch each other or the next column', a
       return out;
     });
     expect(clashes, `${width}px`).toEqual([]);
+    // The bar's header names fast, target and slow (owner: keep them); only a 360px phone has no room and keeps "Target".
+    const words = await card.locator('.g-ladder-head .g-ladder-scale > span').evaluateAll((spans) =>
+      spans.filter((span) => (span as HTMLElement).offsetWidth > 0).map((span) => span.textContent));
+    expect(words, `${width}px`).toEqual(width < 381 ? ['יעד'] : ['מהיר', 'יעד', 'איטי']);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `${width}px`).toBeLessThanOrEqual(0);
   }
