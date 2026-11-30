@@ -113,6 +113,17 @@ test('Board: the suggestions panel opens a key session with the same paces card 
   assert.match(panel, /onClick=\{\(\) => \(pick \? onOpenPick\?\.\(card\.athleteId, date\) : setEditDate\(/);
 });
 
+test('Board: each proposed run with a reason has its own "why this workout" button, outside the disabled row button', () => {
+  const panel = read('src/app/components/coach-board/SuggestionsPanel.tsx');
+  assert.match(panel, /const whys = group\.filter\(\(item\) => Boolean\(item\.why\)\);/);
+  assert.match(panel, /aria-label=\{t\('Why this workout'\)\}/);
+  assert.match(panel, /data-testid="card-why-run"/);
+  assert.match(panel, /data-testid="card-why-text"/);
+  // The info button is a sibling of the row button (which is disabled outside edit mode), so it always answers.
+  const row = panel.slice(panel.indexOf('data-testid="card-day"'), panel.indexOf('data-testid="card-reject-run"'));
+  assert.ok(row.indexOf('card-why-run') > row.lastIndexOf('</button>', row.indexOf('card-why-run')));
+});
+
 test('Board: back from a workout page returns to the open card, the same week and the coach edits', () => {
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
   const screen = read('src/app/screens/PlanningAssignments.tsx');
