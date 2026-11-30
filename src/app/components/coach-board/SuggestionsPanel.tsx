@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, ChevronDown, Eye, Pencil, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, Eye, Info, Pencil, RotateCcw, X } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
 import { ToneBadge } from '../glass';
 import { cn } from '../ui/utils';
@@ -221,6 +221,7 @@ function SuggestionCard({
 }) {
   const ref = useRef<HTMLLIElement | null>(null);
   const [editDate, setEditDate] = useState<string | null>(null);
+  const [whyDate, setWhyDate] = useState<string | null>(null);
   const { result } = card;
   const busy = autofill.busyIds.includes(card.athleteId);
   const solid = result.plannedQualityKm + result.plannedAutofillKm + result.unplannedKm;
@@ -366,6 +367,9 @@ function SuggestionCard({
             // A key session opens the board's workout card, without the ✎ edit mode: its paces are what the coach checks.
             const pick = Boolean(onOpenPick) && group.some((item) => (item.kind === 'quality' || item.kind === 'long') && Boolean(item.templateId));
             const open = editing && !pick && editDate === date;
+            // "למה האימון הזה": the engine's reason for each run of the day, opened only when asked.
+            const whys = group.filter((item) => Boolean(item.why));
+            const whyOpen = whyDate === date && whys.length > 0;
             return (
               <li key={date} className="flex min-w-0 flex-col gap-1">
                 <div className="flex min-w-0 items-center gap-2 rounded-g-sm border border-dashed border-g-hair-strong px-2 py-1" data-testid="card-day" data-date={date}>
@@ -392,6 +396,19 @@ function SuggestionCard({
                     })}
                     {editing || pick ? <Pencil className="h-3 w-3 shrink-0 text-g-muted" aria-hidden="true" /> : null}
                   </button>
+                  {whys.length > 0 ? (
+                    <button
+                      type="button"
+                      className="g-icon-btn h-8 min-h-8 w-8 min-w-8 shrink-0"
+                      aria-label={t('Why this workout')}
+                      title={t('Why this workout')}
+                      aria-expanded={whyOpen}
+                      onClick={() => setWhyDate((current) => (current === date ? null : date))}
+                      data-testid="card-why-run"
+                    >
+                      <Info aria-hidden="true" />
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     className="g-icon-btn h-8 min-h-8 w-8 min-w-8 shrink-0"
@@ -404,6 +421,16 @@ function SuggestionCard({
                     <X aria-hidden="true" />
                   </button>
                 </div>
+                {whyOpen ? (
+                  <div className="flex min-w-0 flex-col gap-0.5 rounded-g-sm border border-g-hair-soft [background:var(--g-surface-tile)] px-2.5 py-1.5" data-testid="card-why-text">
+                    {whys.map((item) => (
+                      <span key={item.id} className="t-caption min-w-0 break-words text-g-text-2">
+                        {whys.length > 1 ? <b className="g-num font-semibold">{ghostLabel(item)}: </b> : null}
+                        {item.why}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
                 {open ? (
                   <div className="rounded-g-sm border border-g-hair-soft p-2.5">
                     <SuggestionEditor
