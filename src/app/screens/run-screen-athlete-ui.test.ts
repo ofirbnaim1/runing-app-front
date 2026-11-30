@@ -47,9 +47,11 @@ test('the summary card keeps the sentence and shows distance, duration, average 
   assert.match(card, /className="m-0 flex flex-wrap items-start justify-between gap-x-3 gap-y-3" data-testid="review-facts"/);
 });
 
-test('the athlete review page drops the data tiles but keeps the map and charts card, as the coach does', () => {
+test('the review page has no cadence/climb tiles for anyone, but keeps the map and charts card', () => {
   const layout = read('../components/workouts/review/WorkoutReviewLayout.tsx');
-  assert.match(layout, /\{isAthlete \? null : <ReviewDataTiles cadence=\{runStats\.cadence\} elevationGain=\{runStats\.climb\} \/>\}/);
+  // Owner 2026-11-30: cadence and climb already show in the charts and the segments table.
+  assert.doesNotMatch(layout, /ReviewDataTiles/);
+  assert.doesNotMatch(read('../components/workouts/review/ReviewCards.tsx'), /review-data-tiles/);
   // The completed run's route and data card is for both (2026-10-19, sketch A).
   assert.match(layout, /<WorkoutStreamsSection [^>]*hideSplits \/>/);
   assert.doesNotMatch(layout, /hideAnalysis/);
