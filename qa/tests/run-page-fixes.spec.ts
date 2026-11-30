@@ -154,7 +154,7 @@ test('a cool-down the watch only touched reads "—" across, not a pace with no 
     await route.fulfill({ response, json: body });
   });
   await page.goto(`/workout/${RUN_WITH_PLAN}`);
-  const row = page.getByTestId('review-segments-ends').getByTestId('review-segment-99');
+  const row = page.getByTestId('review-segments-table').getByTestId('review-segment-99');
   await expect(row).toBeVisible();
   await expect(row.locator('.g-ladder-pace')).toHaveText('—');
   await expect(row.locator('.g-ladder-hr')).toHaveText('—');
@@ -162,9 +162,9 @@ test('a cool-down the watch only touched reads "—" across, not a pace with no 
   await page.getByTestId('review-segments').screenshot({ path: `test-results/segments-sliver-cooldown-${test.info().project.name}.png` });
 });
 
-test('the ends read as a table: name first, done/planned only where the part fell short (owner 2026-11-22)', async ({ page }) => {
+test('the ends sit in the one table: name first, done/planned only where the part fell short (owner 2026-11-22, 2026-11-30)', async ({ page }) => {
   // Idan 2026-11-21: stopped a 10-minute cool-down after a minute; a second 5-minute one ran in full.
-  await page.route(new RegExp(`/api/workouts/${RUN_WITH_PLAN}(\?|$)`), async (route) => {
+  await page.route(new RegExp(`/api/workouts/${RUN_WITH_PLAN}(\\?|$)`), async (route) => {
     const response = await route.fetch();
     const body = await response.json();
     const groups = body.plannedVsActual?.groups ?? [];
@@ -178,23 +178,22 @@ test('the ends read as a table: name first, done/planned only where the part fel
     await route.fulfill({ response, json: body });
   });
   await page.goto(`/workout/${RUN_WITH_PLAN}`);
-  const ends = page.getByTestId('review-segments-ends');
-  await expect(ends.getByTestId('review-segments-ends-head')).toContainText('בוצע/תוכנן');
+  const ends = page.getByTestId('review-segments-table');
   const short = ends.getByTestId('review-segment-98');
   const full = ends.getByTestId('review-segment-99');
-  await expect(short.getByTestId('review-segment-time-98')).toHaveText('1:02.6/10:00');
+  await expect(short.getByTestId('review-segment-time-98')).toHaveText('1:03/10:00'); // whole seconds, as every lap time
   await expect(full.getByTestId('review-segment-time-99')).toHaveText('5:00');
-  // The part's name is the first cell, on the right, and every column lines up under its header.
+  // The part's name stands right after the (empty) number cell, on the right, and every column lines up under its header.
   for (const row of [short, full]) {
-    await expect(row.locator(':scope > *').first()).toHaveClass(/g-ladder-end-name/);
+    await expect(row.locator(':scope > *').nth(1)).toHaveClass(/g-ladder-name/);
   }
-  const head = ends.getByTestId('review-segments-ends-head');
+  const head = page.getByTestId('review-segments-head');
   for (const cell of ['.g-ladder-time', '.g-ladder-dist', '.g-ladder-pace', '.g-ladder-hr']) {
     const top = await head.locator(cell).boundingBox();
     const under = await short.locator(cell).boundingBox();
     expect(Math.abs((top!.x + top!.width / 2) - (under!.x + under!.width / 2))).toBeLessThan(2);
   }
-  const nameBox = await short.locator('.g-ladder-end-name').boundingBox();
+  const nameBox = await short.locator(':scope > .g-ladder-name').boundingBox();
   const timeBox = await short.locator('.g-ladder-time').boundingBox();
   expect(nameBox!.x).toBeGreaterThan(timeBox!.x);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

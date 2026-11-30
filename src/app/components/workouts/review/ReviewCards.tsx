@@ -160,31 +160,39 @@ export function CoachNoteCard({ activityId, athleteEmail }: { activityId: string
 
 // ---- segments ladder -----------------------------------------------------------------------------------
 
-/** The name cell of a warm-up, strides or cool-down row: a chevron before the name when the row opens to its splits. */
-function EndName({ name, canOpen, isOpen, panelId, onToggle }: { name: ReactNode; canOpen: boolean; isOpen: boolean; panelId: string; onToggle: () => void }) {
+type Opener = { isOpen: boolean; panelId: string; label: string; onToggle: () => void };
+
+/** A row's name ("Warm-up", "Strides", "Run", "Recovery"), with the chevron after it when the row opens. */
+function NameCell({ name, opener = null }: { name: ReactNode; opener?: Opener | null }) {
   return (
-    <span className="g-ladder-end-name">
-      {canOpen ? (
-        <button type="button" className="g-ladder-chev" aria-expanded={isOpen} aria-controls={panelId} aria-label={typeof name === 'string' ? name : t('Strides')} onClick={(event) => { event.stopPropagation(); onToggle(); }}>
-          <ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 transition-transform motion-reduce:transition-none', isOpen && 'rotate-180')} />
+    <span className="g-ladder-name">
+      <bdi className="g-ladder-name-text">{name}</bdi>
+      {opener ? (
+        <button type="button" className="g-ladder-chev" aria-expanded={opener.isOpen} aria-controls={opener.panelId} aria-label={opener.label} onClick={(event) => { event.stopPropagation(); opener.onToggle(); }}>
+          <ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 transition-transform motion-reduce:transition-none', opener.isOpen && 'rotate-180')} />
         </button>
-      ) : <span className="g-ladder-chev" aria-hidden="true" />}
-      <span className="g-ladder-end-label">{name}</span>
+      ) : null}
     </span>
   );
 }
 
-/** One split inside an open warm-up, strides or cool-down: its number, time, distance, pace and HR, as a segment's km. */
-function EndSplit({ index, seconds, km, paceSeconds, hr, testId }: { index: number; seconds: number | null; km: number | null; paceSeconds: number | null; hr: number | null; testId: string }) {
+/** A row inside an open one: a km of a segment or warm-up, a stride or the recovery after it, with every column. */
+function SubRow({ name, seconds, km, paceSeconds, hr, track = null, testId, rest = false }: {
+  name: ReactNode; seconds: number | null; km: number | null; paceSeconds: number | null; hr: number | null; track?: ReactNode; testId?: string; rest?: boolean;
+}) {
   return (
-    <div className="g-ladder-row g-ladder-lap g-ladder-end-split" data-testid={testId}>
-      <span className="g-ladder-end-name"><span className="g-ladder-lap-num">{index}</span></span>
+    <div className={cn('g-ladder-row g-ladder-lap', rest && 'g-ladder-lap-rest')} data-testid={testId}>
+      <span className="g-ladder-num" aria-hidden="true" />
+      <NameCell name={name} />
       <TimeDistance seconds={seconds} km={km} lead={null} />
-      <bdi dir="ltr" className="g-ladder-pace font-semibold text-g-text-2">{paceSeconds != null ? paceClock(paceSeconds) : '—'}</bdi>
+      {track ?? <span className="g-ladder-track" aria-hidden="true" />}
+      <bdi dir="ltr" className="g-ladder-pace font-semibold text-g-text-2">{paceClock(paceSeconds)}</bdi>
       <span className="g-ladder-hr">{hr ?? '—'}</span>
     </div>
   );
 }
+
+const roundHr = (hr: number | null | undefined) => (hr != null && Number.isFinite(hr) ? Math.round(hr) : null);
 
 type SegmentsProps = {
   blocks: StepBlock[];
@@ -267,18 +275,18 @@ function TimeDistance(props: {
     </>
   );
 }
-
 /**
- * The segments card (sketches E4 + R4, 2026-10-21): a row per work segment with its number, its planned length and a
- * dot against that segment's own target band, the fast side on the left; the target and its range show only on hover
- * or tap of the band. A chevron on the right opens a row when there is something in it: its km laps (2 km or more) and
- * the rest that follows it. Warm-up and cool-down sit in a list below, with any running after the workout last.
+ * The segments card: ONE table in the order the workout was run (owner 2026-11-30, sketch v5): warm-up, Strides, the
+ * main part with each rep followed by its recovery (as Garmin lists its laps), cool-down, and any running after the
+ * workout last. Every row has the same columns: name, time, distance, the target track, pace and heart rate. A rep's
+ * dot sits against its own target band, the fast side on the left; the target and its range show only on hover or tap
+ * of the band. A row without a pace target names its effort there ("Easy"). Only the main reps carry a number. A
+ * chevron after the name opens a row: a segment or warm-up to its km, the Strides to each stride and its recovery.
  */
 export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }: SegmentsProps) {
   const points = stream?.points ?? [];
   const ladder = useMemo(() => ladderBlocks(blocks), [blocks]);
   const ends = useMemo(() => endBlocks(blocks), [blocks]);
-  // Strides sit under the ladder with the warm-up and cool-down, in the order they were run.
   const strides = useMemo(() => stridesRows(blocks), [blocks]);
   const endRows = useMemo(() => [
     ...ends.map((block) => ({ kind: 'end' as const, stepIndex: block.stepIndex, block })),
@@ -309,32 +317,26 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
   });
   if (blocks.length === 0) return null;
 
-  const expandable = (block: StepBlock) => {
-    const row = rows.get(block.stepIndex);
-    return row != null && (row.kms.length >= 2 || (typeFilter == null && row.rest != null));
-  };
-  // Every row that opens, sets and the segments inside them alike, for "open all"; with all types shown, also the
-  // warm-up, strides and cool-down (owner 2026-11-30: the button opens and closes everything).
+  const ranStrides = (row: (typeof strides)[number]) => row.blocks.filter((block) => block.status !== 'not_run' && block.status !== 'none');
+  const expandable = (block: StepBlock) => (rows.get(block.stepIndex)?.kms.length ?? 0) >= 2;
+  // Every row that opens, for "open all"; with all types shown, also the warm-up, Strides and cool-down.
   const endOpenKeys = typeFilter != null ? [] : endRows.flatMap((entry) => (entry.kind === 'strides'
-    ? (entry.row.blocks.filter((block) => block.status !== 'not_run' && block.status !== 'none').length >= 2 ? [`end-${entry.row.key}`] : [])
+    ? (ranStrides(entry.row).length >= 1 ? [`end-${entry.row.key}`] : [])
     : ((endKms.get(entry.block.stepIndex) ?? []).length > 0 ? [`end-${entry.block.key}`] : [])));
   const openKeys = [...items.flatMap((item) => (item.kind === 'single'
     ? (expandable(item.block) ? [`segment-${item.block.stepIndex}`] : [])
     : [item.key, ...item.blocks.filter(expandable).map((block) => `segment-${block.stepIndex}`)])), ...endOpenKeys];
   const allOpen = openKeys.length > 0 && openKeys.every((key) => open.has(key));
-  // Step types as Garmin lists them (owner 2026-11-02): a run shows the ladder, a recovery or rest lists those rests
-  // under the number of the segment they follow, a warm-up or cool-down shows only its row below.
+  // Step types as Garmin lists them (owner 2026-11-02): a run shows the reps, a recovery or rest lists those rests
+  // under the number of the segment they follow, a warm-up, Strides or cool-down shows only its row.
   const rests = ladder.map((block) => rows.get(block.stepIndex)?.rest).filter((rest): rest is StepBlock => rest != null);
   const strideBlocks = strides.flatMap((row) => row.blocks);
   const typeOptions = typeChips([...ladder, ...rests, ...ends], strideBlocks.length);
   const restView = isRestType(typeFilter);
-  const showLadder = typeFilter == null || typeFilter === 'run' || restView;
-  const showEnds = typeFilter == null || typeFilter === 'warmup' || typeFilter === 'strides' || typeFilter === 'cooldown';
   // The running after the workout belongs to no step type: it shows only under "All".
   const shownEnds = typeFilter == null ? endRows : endRows.filter((entry) => (entry.kind === 'strides'
     ? typeFilter === 'strides'
     : segmentTypeOf(entry.block) === typeFilter));
-  const shownExtra = typeFilter == null ? extra : null;
 
   // One neutral line under the title, following the picked chip (owner 2026-11-21):
   // "All" the whole workout as listed: "8/10 segments in target · 14.20 km · avg 5:10 · total time 1:13:20";
@@ -367,121 +369,115 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
     own.timeSeconds != null ? t('total time {time}', { time: `⁦${formatDuration(own.timeSeconds)}⁩` }) : null,
   ].filter(Boolean).join(' · ');
   const showOpenAll = openKeys.length > 1 && (typeFilter == null || typeFilter === 'run');
+  // The in/fast/slow legend explains the dots; a list of rests, Strides, warm-up or cool-down has none.
+  const showLegend = !allByFeel && (typeFilter == null || typeFilter === 'run' || (restView && typeFilter?.startsWith('float-') === true));
 
-  // The rest after a segment: inside its open row, or a numbered row of its own when the rests are filtered.
+  // The target column of a row: its dot against its band, or the effort word when the step has no pace target.
+  const track = (block: StepBlock, value: number | null | undefined, tipKey: string, lap = false) => {
+    const feel = feelInPlaceOfTarget(block);
+    if (feel) return <span className="g-ladder-track g-ladder-track-word"><bdi>{feel}</bdi></span>;
+    const ran = block.status !== 'not_run';
+    const mark = ran ? segmentMark(value, block) : null;
+    return (
+      <LadderTrack
+        lap={lap}
+        position={lap ? dotPosition(value, block) : mark?.position ?? null}
+        tone={lap ? valueTone(value, block) : mark?.tone ?? null}
+        tip={targetTip(block)}
+        tipOpen={tip === tipKey}
+        onTip={(show) => setTip(show ? tipKey : null)}
+      />
+    );
+  };
+  const toneOf = (block: StepBlock, value: number | null | undefined) => (block.status !== 'not_run' ? segmentMark(value, block)?.tone ?? null : null);
+  const opener = (key: string, panelId: string, label: string): Opener => ({ isOpen: open.has(key), panelId, label, onToggle: () => toggle(key) });
+
+  // The rest after a segment: its own row right under it in "All", numbered as its segment when the rests are filtered.
   const restRow = (block: StepBlock, rest: StepBlock, number: number | null) => {
-    // A float run at a feel ("1m Medium") is run to a pace, so it looks exactly like a segment (owner 2026-11-02):
-    // same name, target bar and toned pace.
+    const ran = rest.status !== 'not_run';
+    // A float run at a feel ("1m Medium") is run to a pace, so it looks like a segment (owner 2026-11-02): named by its
+    // feel, with its target bar and toned pace.
     if (rest.floatFeel) {
-      const ran = rest.status !== 'not_run';
-      const mark = ran ? segmentMark(rest.targetUnit === 'hr' ? rest.avgHr : rest.actualPaceSeconds, rest) : null;
-      const tone = mark?.tone ?? null;
-      const tipKey = `rest-${rest.key}`;
-      const feel = feelInPlaceOfTarget(rest);
+      const value = rest.targetUnit === 'hr' ? rest.avgHr : rest.actualPaceSeconds;
+      const tone = toneOf(rest, value);
       return (
-        <div key={`rest-${block.key}`} className="g-ladder-row g-ladder-rep g-ladder-float" data-testid={`review-segment-${block.stepIndex}-rest`}>
-          <span className="g-ladder-chev" aria-hidden="true" />
+        <div key={`rest-${block.key}`} className="g-ladder-row g-ladder-rest g-ladder-float" data-testid={`review-segment-${block.stepIndex}-rest`}>
           <span className="g-ladder-num">{number != null ? <span>{number}</span> : null}</span>
-          <TimeDistance block={rest} note={feel ? null : floatName(rest.floatFeel)} />
-          {feel ? <span className="g-ladder-track g-ladder-track-word" data-testid={`review-segment-${block.stepIndex}-rest-feel`}><bdi>{feel}</bdi></span> : <LadderTrack
-            position={mark?.position ?? null}
-            tone={tone}
-            tip={targetTip(rest)}
-            tipOpen={tip === tipKey}
-            onTip={(show) => setTip(show ? tipKey : null)}
-          />}
+          <NameCell name={floatName(rest.floatFeel)} />
+          <TimeDistance block={rest} />
+          {track(rest, value, `rest-${rest.key}`)}
           <bdi dir="ltr" className={cn('g-ladder-pace font-bold', tone ? PACE_TONE[tone] : 'text-g-text')}>{ran ? paceClock(rest.actualPaceSeconds) : '—'}</bdi>
-          <span className="g-ladder-hr">{rest.avgHr != null ? Math.round(rest.avgHr) : '—'}</span>
+          <span className="g-ladder-hr">{roundHr(rest.avgHr) ?? '—'}</span>
         </div>
       );
     }
-    // A plain rest: its time and distance in their columns, the word "Rest" where a segment has its target bar.
+    // A plain recovery: "Recovery" (or "Rest" when the plan stands still), its effort word where a segment has its bar.
+    const word = rest.restKind === 'rest' ? null : effortWord(rest);
     return (
-    <div key={`rest-${block.key}`} className={cn('g-ladder-row g-ladder-rest', number == null ? 'g-ladder-lap' : 'g-ladder-rep')} data-testid={`review-segment-${block.stepIndex}-rest`}>
-      <span className="g-ladder-chev" aria-hidden="true" />
-      <span className="g-ladder-num">{number != null ? <span>{number}</span> : null}</span>
-      <TimeDistance block={rest} timeTestId={`review-segment-${block.stepIndex}-rest-actual`} />
-      <span className="g-ladder-track g-ladder-track-word"><bdi>{t('Rest')}</bdi></span>
-      <bdi dir="ltr" className="g-ladder-pace font-medium text-g-muted">{rest.actualPaceSeconds != null ? paceClock(rest.actualPaceSeconds) : '—'}</bdi>
-      <span className="g-ladder-hr">{rest.avgHr != null ? Math.round(rest.avgHr) : '—'}</span>
-    </div>
+      <div key={`rest-${block.key}`} className="g-ladder-row g-ladder-rest" data-testid={`review-segment-${block.stepIndex}-rest`}>
+        <span className="g-ladder-num">{number != null ? <span>{number}</span> : null}</span>
+        <NameCell name={rest.restKind === 'rest' ? t('Rest') : t('Recovery')} />
+        <TimeDistance block={rest} timeTestId={`review-segment-${block.stepIndex}-rest-actual`} />
+        <span className="g-ladder-track g-ladder-track-word">{word ? <bdi>{word}</bdi> : null}</span>
+        <bdi dir="ltr" className="g-ladder-pace font-medium text-g-muted">{paceClock(rest.actualPaceSeconds)}</bdi>
+        <span className="g-ladder-hr">{roundHr(rest.avgHr) ?? '—'}</span>
+      </div>
     );
   };
+  const inlineRest = (block: StepBlock | undefined) => {
+    const rest = block && typeFilter == null ? rows.get(block.stepIndex)?.rest : null;
+    return block && rest ? restRow(block, rest, null) : null;
+  };
 
-  // A segment row; inside an open set or strides row it has no number of its own.
+  // A segment row; inside an open set it has no number of its own. It opens to its km (2 km or more).
   const segmentRow = (block: StepBlock, number: number | null) => {
     const { kms, hr } = rows.get(block.stepIndex)!;
-    // The rest after a segment opens under it only in "All"; a picked type shows that type alone.
-    const rest = typeFilter == null ? rows.get(block.stepIndex)!.rest : null;
     const laps = kms.length >= 2 ? kms : [];
-    const expandable = laps.length > 0 || rest != null;
+    const canOpen = laps.length > 0;
     const openKey = `segment-${block.stepIndex}`;
-    const isOpen = expandable && open.has(openKey);
+    const isOpen = canOpen && open.has(openKey);
     const panelId = `segment-more-${block.stepIndex}`;
     const ran = block.status !== 'not_run';
     const value = block.targetUnit === 'hr' ? hr : block.actualPaceSeconds;
-    const mark = ran ? segmentMark(value, block) : null;
-    const tone = mark?.tone ?? null;
-    const tipText = targetTip(block);
-    const tipKey = `${block.key}`;
+    const tone = toneOf(block, value);
     const feel = feelInPlaceOfTarget(block);
     return (
       <div key={block.key} className={cn('g-ladder-group', isOpen && 'is-open', number == null && 'is-inner')}>
         <div
-          className={cn('g-ladder-row g-ladder-rep', expandable && 'is-expandable')}
-          onClick={expandable ? () => toggle(openKey) : undefined}
+          className={cn('g-ladder-row g-ladder-rep', canOpen && 'is-expandable')}
+          onClick={canOpen ? () => toggle(openKey) : undefined}
           data-testid={`review-segment-${block.stepIndex}`}
         >
-          {expandable ? (
-            <button type="button" className="g-ladder-chev" aria-expanded={isOpen} aria-controls={panelId} aria-label={blockName(block)} onClick={(event) => { event.stopPropagation(); toggle(openKey); }}>
-              <ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 transition-transform motion-reduce:transition-none', isOpen && 'rotate-180')} />
-            </button>
-          ) : <span className="g-ladder-chev" aria-hidden="true" />}
           <span className="g-ladder-num">{number != null ? <span>{number}</span> : null}</span>
+          <NameCell name={block.kind === 'work' ? t('Run') : blockName(block)} opener={canOpen ? opener(openKey, panelId, blockName(block)) : null} />
           {/* By feel the word moves from under the time to where the target bar stands, so it is not said twice. */}
           <TimeDistance block={block} note={feel ? null : ran ? effortWord(block) : plannedLengthLabel(block)} />
-          {feel ? <span className="g-ladder-track g-ladder-track-word" data-testid={`review-segment-${block.stepIndex}-feel`}><bdi>{feel}</bdi></span> : <LadderTrack
-            position={mark?.position ?? null}
-            tone={tone}
-            tip={tipText}
-            tipOpen={tip === tipKey}
-            onTip={(show) => setTip(show ? tipKey : null)}
-          />}
+          {track(block, value, block.key)}
           <bdi dir="ltr" className={cn('g-ladder-pace font-bold', tone ? PACE_TONE[tone] : 'text-g-text')}>{ran ? paceClock(block.actualPaceSeconds) : '—'}</bdi>
           <span className="g-ladder-hr">{hr ?? '—'}</span>
         </div>
         {block.endedByLap ? <p className="g-ladder-note" data-testid={`review-segment-${block.stepIndex}-skipped`}>{describePartial(block)}</p> : null}
         {isOpen ? (
           <div id={panelId}>
-            {laps.map((km) => {
-              const lapValue = block.targetUnit === 'hr' ? km.avgHr : km.paceSeconds;
-              const lapTipKey = `${block.key}-${km.key}`;
-              return (
-                <div key={km.key} className="g-ladder-row g-ladder-lap" data-testid={`review-segment-${block.stepIndex}-km-${km.index}`}>
-                  <span className="g-ladder-chev" aria-hidden="true" />
-                  <span className="g-ladder-num g-ladder-lap-num">{km.index}</span>
-                  <TimeDistance seconds={km.timeSeconds} km={km.distanceMeters / 1000} lead={null} />
-                  <LadderTrack
-                    lap
-                    position={dotPosition(lapValue, block)}
-                    tone={valueTone(lapValue, block)}
-                    tip={tipText}
-                    tipOpen={tip === lapTipKey}
-                    onTip={(show) => setTip(show ? lapTipKey : null)}
-                  />
-                  <bdi dir="ltr" className="g-ladder-pace font-semibold text-g-text-2">{paceClock(km.paceSeconds)}</bdi>
-                  <span className="g-ladder-hr">{km.avgHr ?? '—'}</span>
-                </div>
-              );
-            })}
-            {rest ? restRow(block, rest, null) : null}
+            {laps.map((km) => (
+              <SubRow
+                key={km.key}
+                name={`${t('km')} ${km.index}`}
+                seconds={km.timeSeconds}
+                km={km.distanceMeters / 1000}
+                paceSeconds={km.paceSeconds}
+                hr={km.avgHr}
+                track={feel ? null : track(block, block.targetUnit === 'hr' ? km.avgHr : km.paceSeconds, `${block.key}-${km.key}`, true)}
+                testId={`review-segment-${block.stepIndex}-km-${km.index}`}
+              />
+            ))}
           </div>
         ) : null}
       </div>
     );
   };
 
-  // A set pass: one row with a small dot per segment, opening to the segment rows.
+  // A set pass: one row with a small dot per segment, opening to the segment rows and the rests between them.
   const setRow = (item: Exclude<LadderItem, { kind: 'single' }>, number: number) => {
     const isOpen = open.has(item.key);
     const panelId = `segment-set-${item.key}`;
@@ -496,10 +492,8 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
     return (
       <div key={item.key} className={cn('g-ladder-group g-ladder-set', isOpen && 'is-open')}>
         <div className="g-ladder-row g-ladder-rep is-expandable" onClick={() => toggle(item.key)} data-testid={`review-segment-${item.key}`}>
-          <button type="button" className="g-ladder-chev" aria-expanded={isOpen} aria-controls={panelId} aria-label={`${label} · ${parts}`} onClick={(event) => { event.stopPropagation(); toggle(item.key); }}>
-            <ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 transition-transform motion-reduce:transition-none', isOpen && 'rotate-180')} />
-          </button>
           <span className="g-ladder-num"><span>{number}</span></span>
+          <NameCell name={t('Run')} opener={opener(item.key, panelId, `${label} · ${parts}`)} />
           {/* A set shows its time and distance only (owner 2026-11-27: "2.0 km" under "2.00" said it twice); its steps
               (2+1+1+1) are behind the chevron. */}
           <TimeDistance seconds={setTime(item.blocks)} km={setDistance(item.blocks)} lead={setLead(item.blocks)} />
@@ -531,13 +525,117 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
           <bdi dir="ltr" className={cn('g-ladder-pace font-bold', allGood ? PACE_TONE.good : 'text-g-text')}>{stats.paceSeconds != null ? paceClock(stats.paceSeconds) : '—'}</bdi>
           <span className="g-ladder-hr">{stats.hr ?? '—'}</span>
         </div>
-        {isOpen ? <div id={panelId} className="g-ladder-set-body">{item.blocks.map((block) => segmentRow(block, null))}</div> : null}
+        {isOpen ? (
+          <div id={panelId} className="g-ladder-set-body">
+            {item.blocks.map((block, index) => [segmentRow(block, null), index < item.blocks.length - 1 ? inlineRest(block) : null])}
+          </div>
+        ) : null}
       </div>
     );
   };
 
+  // A warm-up or cool-down: every column, its effort word (or its dot when it has a target); it opens to its km.
+  const endRow = (block: StepBlock) => {
+    const kms = endKms.get(block.stepIndex) ?? [];
+    const openKey = `end-${block.key}`;
+    const panelId = `end-more-${block.key}`;
+    const canOpen = kms.length > 0;
+    const isOpen = canOpen && open.has(openKey);
+    const ran = block.status !== 'not_run';
+    const value = block.targetUnit === 'hr' ? block.avgHr : block.actualPaceSeconds;
+    const tone = toneOf(block, value);
+    const feel = feelInPlaceOfTarget(block);
+    return (
+      <div key={block.key} className={cn('g-ladder-group', isOpen && 'is-open')}>
+        <div className={cn('g-ladder-row g-ladder-end', canOpen && 'is-expandable')} onClick={canOpen ? () => toggle(openKey) : undefined} data-testid={`review-segment-${block.stepIndex}`}>
+          <span className="g-ladder-num" aria-hidden="true" />
+          <NameCell name={blockName(block)} opener={canOpen ? opener(openKey, panelId, blockName(block)) : null} />
+          <TimeDistance seconds={ran ? block.actualTimeSeconds : null} km={ran ? block.actualDistanceKm : null} lead={null} plannedSeconds={block.plannedTimeSeconds} plannedKm={block.plannedDistanceKm} timeTestId={`review-segment-time-${block.stepIndex}`} distanceTestId={`review-segment-distance-${block.stepIndex}`} />
+          {track(block, value, block.key)}
+          <bdi dir="ltr" className={cn('g-ladder-pace font-bold', tone ? PACE_TONE[tone] : 'text-g-text')}>{ran ? paceClock(block.actualPaceSeconds) : '—'}</bdi>
+          <span className="g-ladder-hr">{roundHr(block.avgHr) ?? '—'}</span>
+        </div>
+        {isOpen ? (
+          <div id={panelId}>
+            {kms.map((km) => (
+              <SubRow key={km.key} name={`${t('km')} ${km.index}`} seconds={km.timeSeconds} km={km.distanceMeters / 1000} paceSeconds={km.paceSeconds} hr={km.avgHr} track={feel ? <span className="g-ladder-track g-ladder-track-word"><bdi>{feel}</bdi></span> : null} testId={`review-segment-${block.stepIndex}-km-${km.index}`} />
+            ))}
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+
+  // The Strides: their own time, distance and pace however fast (owner 2026-11-30), opening to each stride and the
+  // recovery after it, each with its pace. No target: they are judged on completion only.
+  const stridesRow = (row: (typeof strides)[number]) => {
+    const splits = ranStrides(row);
+    const openKey = `end-${row.key}`;
+    const panelId = `end-more-${row.key}`;
+    const canOpen = splits.length >= 1;
+    const isOpen = canOpen && open.has(openKey);
+    const pace = row.timeSeconds != null && row.distanceKm != null && row.distanceKm > 0 ? row.timeSeconds / row.distanceKm : null;
+    return (
+      <div key={row.key} className={cn('g-ladder-group', isOpen && 'is-open')}>
+        <div className={cn('g-ladder-row g-ladder-end', canOpen && 'is-expandable')} onClick={canOpen ? () => toggle(openKey) : undefined} data-testid={`review-strides-${row.stepIndex}`}>
+          <span className="g-ladder-num" aria-hidden="true" />
+          <NameCell name={t('Strides')} opener={canOpen ? opener(openKey, panelId, t('Strides')) : null} />
+          <TimeDistance seconds={row.timeSeconds} km={row.distanceKm} lead={null} plannedKm={finiteSum(row.blocks.map((block) => block.plannedDistanceKm))} timeTestId={`review-strides-time-${row.stepIndex}`} distanceTestId={`review-strides-distance-${row.stepIndex}`} />
+          <span className="g-ladder-track" aria-hidden="true" />
+          <bdi dir="ltr" className="g-ladder-pace font-bold text-g-text" data-testid={`review-strides-pace-${row.stepIndex}`}>{paceClock(pace)}</bdi>
+          <span className="g-ladder-hr" data-testid={`review-strides-hr-${row.stepIndex}`}>{row.avgHr ?? '—'}</span>
+        </div>
+        {isOpen ? (
+          <div id={panelId}>
+            {splits.flatMap((block, index) => {
+              const rest = restAfter(blocks, block);
+              return [
+                <SubRow key={block.key} name={t('Strides')} seconds={block.actualTimeSeconds} km={block.actualDistanceKm} paceSeconds={block.actualPaceSeconds} hr={roundHr(block.avgHr)} testId={`review-strides-${row.stepIndex}-split-${index + 1}`} />,
+                rest && rest.status !== 'not_run' && rest.status !== 'none'
+                  ? <SubRow key={rest.key} rest name={t('Recovery')} seconds={rest.actualTimeSeconds} km={rest.actualDistanceKm} paceSeconds={rest.actualPaceSeconds} hr={roundHr(rest.avgHr)} testId={`review-strides-${row.stepIndex}-rest-${index + 1}`} />
+                  : null,
+              ];
+            })}
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+
+  const extraRow = extra ? (
+    <div key="extra" className="g-ladder-row g-ladder-end" data-testid="review-segment-extra">
+      <span className="g-ladder-num" aria-hidden="true" />
+      <NameCell name={t('After the workout')} />
+      <TimeDistance seconds={extra.paceSeconds != null ? extra.paceSeconds * extra.distanceKm : null} km={extra.distanceKm} lead={null} />
+      <span className="g-ladder-track" aria-hidden="true" />
+      <bdi dir="ltr" className="g-ladder-pace font-bold text-g-text">{paceClock(extra.paceSeconds)}</bdi>
+      <span className="g-ladder-hr">{extra.avgHr ?? '—'}</span>
+    </div>
+  ) : null;
+
+  const endNode = (entry: (typeof endRows)[number]) => (entry.kind === 'strides' ? stridesRow(entry.row) : endRow(entry.block));
+  const body: ReactNode[] = restView
+    ? items.flatMap((item, position) => (item.kind === 'single' ? [item.block] : item.blocks).flatMap((block) => {
+      const rest = rows.get(block.stepIndex)?.rest;
+      return rest && segmentTypeOf(rest) === typeFilter ? [restRow(block, rest, position + 1)] : [];
+    }))
+    : typeFilter === 'run'
+      ? items.map((item, position) => (item.kind === 'single' ? segmentRow(item.block, position + 1) : setRow(item, position + 1)))
+      : typeFilter != null
+        ? shownEnds.map(endNode)
+        // "All": every row in the order it was run, each rep followed by its recovery, the running after it last.
+        : [
+          ...[
+            ...endRows.map((entry) => ({ at: entry.stepIndex, nodes: [endNode(entry)] })),
+            ...items.map((item, position) => (item.kind === 'single'
+              ? { at: item.block.stepIndex, nodes: [segmentRow(item.block, position + 1), inlineRest(item.block)] }
+              : { at: item.blocks[0].stepIndex, nodes: [setRow(item, position + 1), inlineRest(item.blocks[item.blocks.length - 1])] })),
+          ].sort((left, right) => left.at - right.at).flatMap((entry) => entry.nodes),
+          extraRow,
+        ];
+
   return (
-    <GlassCard as="section" id={sectionId} padding="md" className="flex min-w-0 scroll-mt-28 flex-col gap-3" aria-labelledby="review-segments-heading" data-testid="review-segments">
+    <GlassCard as="section" id={sectionId} padding="md" className="g-segments-card flex min-w-0 scroll-mt-28 flex-col gap-3" aria-labelledby="review-segments-heading" data-testid="review-segments">
       {/* Always open (user 2026-10-25): the segments are the point of the page, no fold. */}
       <div className="flex min-w-0 flex-col gap-0.5">
         <h2 id="review-segments-heading" className="g-h3 m-0">{isMainPart ? t('Segments, main part') : t('Segments')}</h2>
@@ -552,7 +650,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
             <button key={chip.key} type="button" className="g-ladder-chip" aria-pressed={typeFilter === chip.key} onClick={() => {
               const next = typeFilter === chip.key ? null : chip.key;
               setTypeFilter(next);
-              // A warm-up, strides or cool-down picked alone opens to its splits: the one summary row says little on its own.
+              // A warm-up, Strides or cool-down picked alone opens to its splits: the one summary row says little on its own.
               const endKeys = next == null ? [] : endRows.flatMap((entry) => (entry.kind === 'strides'
                 ? (next === 'strides' ? [`end-${entry.row.key}`] : [])
                 : (segmentTypeOf(entry.block) === next ? [`end-${entry.block.key}`] : [])));
@@ -564,10 +662,12 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
         </div>
       ) : null}
       <div id="review-segments-body" className="flex min-w-0 flex-col gap-3">
-          {showLadder ? (<>
-          <div className="g-ladder" data-testid="review-segments-table">
-            <div className="g-ladder-row g-ladder-head">
-              {/* "Open all" heads the chevron column it works on (owner 2026-11-17: in the chips row it broke their order). */}
+        <div className="g-ladder" data-testid="review-segments-table">
+          <div className="g-ladder-row g-ladder-head" data-testid="review-segments-head">
+            <span className="g-ladder-num" aria-hidden="true" />
+            <span className="g-ladder-name">
+              <span aria-hidden="true">{t('Segment')}</span>
+              {/* "Open all" heads the name column whose chevrons it works on (owner 2026-11-17). */}
               {showOpenAll ? (
                 <button
                   type="button"
@@ -580,98 +680,24 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
                 >
                   <ChevronsUpDown aria-hidden="true" className="h-3.5 w-3.5" />
                 </button>
-              ) : <span className="g-ladder-chev" aria-hidden="true" />}
-              <span className="g-ladder-num" aria-hidden="true" />
-              {/* Time and distance of every segment, as Garmin Connect lists its laps (owner 2026-11-18). */}
-              <span className="g-ladder-time" aria-hidden="true">{t('Time')}</span>
-              <span className="g-ladder-dist" aria-hidden="true">{t('Distance')}<span className="g-ladder-cell-note">{t('km')}</span></span>
-              {/* Physical order: fast on the left, slow on the right, in either text direction. */}
-              <span className="g-ladder-scale" dir="ltr" aria-hidden="true"><span>{t('Fast')}</span><span className="text-g-accent">{t('Target')}</span><span>{t('Slow')}</span></span>
-              <span className="g-ladder-pace" aria-hidden="true">{t('Pace')}</span>
-              <span className="g-ladder-hr" aria-hidden="true">{t('HR')}</span>
-            </div>
-            {restView
-              ? items.flatMap((item, position) => (item.kind === 'single' ? [item.block] : item.blocks).flatMap((block) => {
-                const rest = rows.get(block.stepIndex)?.rest;
-                return rest && segmentTypeOf(rest) === typeFilter ? [restRow(block, rest, position + 1)] : [];
-              }))
-              : items.map((item, position) => (item.kind === 'single' ? segmentRow(item.block, position + 1) : setRow(item, position + 1)))}
-          </div>
-          {typeFilter === 'recover' || typeFilter === 'rest' || allByFeel ? null : <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--g-hair)] pt-2.5 t-caption text-g-text-2" data-testid="review-segments-legend">
-            <span><span aria-hidden="true" style={{ color: DOT_FILL.good }}>● </span>{t('In target')}</span>
-            <span><span aria-hidden="true" style={{ color: DOT_FILL.fast }}>● </span>{t('Faster than the target')}</span>
-            <span><span aria-hidden="true" style={{ color: DOT_FILL.slow }}>● </span>{t('Slower than the target')}</span>
-          </div>}
-          </>) : null}
-          {showEnds && (shownEnds.length > 0 || shownExtra) ? (
-            <ul className="g-ladder-ends m-0 flex list-none flex-col p-0" data-testid="review-segments-ends">
-              {/* A small table of its own (owner 2026-11-22): the part's name first, then time and distance as done/planned, pace, heart rate. */}
-              <li className="g-ladder-row g-ladder-head g-ladder-ends-head" aria-hidden="true" data-testid="review-segments-ends-head">
-                <span className="g-ladder-end-name">{t('Segment')}</span>
-                <span className="g-ladder-time">{t('Time')}<span className="g-ladder-cell-note">{t('done/planned')}</span></span>
-                <span className="g-ladder-dist">{t('Distance')}<span className="g-ladder-cell-note">{t('km')}</span></span>
-                <span className="g-ladder-pace">{t('Pace')}</span>
-                <span className="g-ladder-hr">{t('HR')}</span>
-              </li>
-              {shownEnds.map((entry) => entry.kind === 'strides' ? (() => {
-                const { row } = entry;
-                // Each stride a row of its own once opened (owner 2026-11-30), with its time, distance, pace and HR.
-                const splits = row.blocks.filter((block) => block.status !== 'not_run' && block.status !== 'none');
-                const openKey = `end-${row.key}`;
-                const canOpen = splits.length >= 2;
-                const isOpen = canOpen && open.has(openKey);
-                return (
-                  <li key={row.key} className={cn('g-ladder-end-group', isOpen && 'is-open')}>
-                    {/* The word "strides" with their total distance and time (owner 2026-11-02) and heart rate (2026-11-17); no count or pace. */}
-                    <div className={cn('g-ladder-row g-ladder-end', canOpen && 'is-expandable')} onClick={canOpen ? () => toggle(openKey) : undefined} data-testid={`review-strides-${row.stepIndex}`}>
-                      <EndName name={<bdi>{t('Strides')}</bdi>} canOpen={canOpen} isOpen={isOpen} panelId={`end-more-${row.key}`} onToggle={() => toggle(openKey)} />
-                      <TimeDistance seconds={row.timeSeconds} km={row.distanceKm} lead={null} plannedKm={finiteSum(row.blocks.map((block) => block.plannedDistanceKm))} timeTestId={`review-strides-time-${row.stepIndex}`} distanceTestId={`review-strides-distance-${row.stepIndex}`} />
-                      <span className="g-ladder-pace" aria-hidden="true" />
-                      <span className="g-ladder-hr" data-testid={`review-strides-hr-${row.stepIndex}`}>{row.avgHr ?? '—'}</span>
-                    </div>
-                    {isOpen ? (
-                      <div id={`end-more-${row.key}`}>
-                        {splits.map((block, index) => (
-                          <EndSplit key={block.key} index={index + 1} seconds={block.actualTimeSeconds} km={block.actualDistanceKm} paceSeconds={block.actualPaceSeconds} hr={block.avgHr != null ? Math.round(block.avgHr) : null} testId={`review-strides-${row.stepIndex}-split-${index + 1}`} />
-                        ))}
-                      </div>
-                    ) : null}
-                  </li>
-                );
-              })() : (() => {
-                const { block } = entry;
-                const kms = endKms.get(block.stepIndex) ?? [];
-                const openKey = `end-${block.key}`;
-                const canOpen = kms.length > 0;
-                const isOpen = canOpen && open.has(openKey);
-                return (
-                <li key={block.key} className={cn('g-ladder-end-group', isOpen && 'is-open')}>
-                  <div className={cn('g-ladder-row g-ladder-end', canOpen && 'is-expandable')} onClick={canOpen ? () => toggle(openKey) : undefined} data-testid={`review-segment-${block.stepIndex}`}>
-                    <EndName name={blockName(block)} canOpen={canOpen} isOpen={isOpen} panelId={`end-more-${block.key}`} onToggle={() => toggle(openKey)} />
-                    <TimeDistance seconds={block.status === 'not_run' ? null : block.actualTimeSeconds} km={block.status === 'not_run' ? null : block.actualDistanceKm} lead={null} plannedSeconds={block.plannedTimeSeconds} plannedKm={block.plannedDistanceKm} timeTestId={`review-segment-time-${block.stepIndex}`} distanceTestId={`review-segment-distance-${block.stepIndex}`} />
-                    <bdi dir="ltr" className="g-ladder-pace font-bold text-g-text">{block.status === 'not_run' ? '—' : paceClock(block.actualPaceSeconds)}</bdi>
-                    <span className="g-ladder-hr">{block.avgHr != null ? Math.round(block.avgHr) : '—'}</span>
-                  </div>
-                  {isOpen ? (
-                    <div id={`end-more-${block.key}`}>
-                      {kms.map((km) => (
-                        <EndSplit key={km.key} index={km.index} seconds={km.timeSeconds} km={km.distanceMeters / 1000} paceSeconds={km.paceSeconds} hr={km.avgHr} testId={`review-segment-${block.stepIndex}-km-${km.index}`} />
-                      ))}
-                    </div>
-                  ) : null}
-                </li>
-              ); })())}
-              {shownExtra ? (
-                <li className="g-ladder-row g-ladder-end" data-testid="review-segment-extra">
-                  <span className="g-ladder-end-name">{t('After the workout')}</span>
-                  <TimeDistance seconds={shownExtra.paceSeconds != null ? shownExtra.paceSeconds * shownExtra.distanceKm : null} km={shownExtra.distanceKm} lead={null} />
-                  <bdi dir="ltr" className="g-ladder-pace font-bold text-g-text">{paceClock(shownExtra.paceSeconds)}</bdi>
-                  <span className="g-ladder-hr">{shownExtra.avgHr ?? '—'}</span>
-                </li>
               ) : null}
-            </ul>
-          ) : null}
+            </span>
+            {/* Time and distance of every segment, as Garmin Connect lists its laps (owner 2026-11-18). */}
+            <span className="g-ladder-time" aria-hidden="true">{t('Time')}</span>
+            <span className="g-ladder-dist" aria-hidden="true">{t('Distance')}<span className="g-ladder-cell-note">{t('km')}</span></span>
+            {/* Physical order: fast on the left, slow on the right, in either text direction. */}
+            <span className="g-ladder-scale" dir="ltr" aria-hidden="true"><span>{t('Fast')}</span><span className="text-g-accent">{t('Target')}</span><span>{t('Slow')}</span></span>
+            <span className="g-ladder-pace" aria-hidden="true">{t('Pace')}</span>
+            <span className="g-ladder-hr" aria-hidden="true">{t('HR')}</span>
+          </div>
+          {body}
         </div>
+        {showLegend ? <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--g-hair)] pt-2.5 t-caption text-g-text-2" data-testid="review-segments-legend">
+          <span><span aria-hidden="true" style={{ color: DOT_FILL.good }}>● </span>{t('In target')}</span>
+          <span><span aria-hidden="true" style={{ color: DOT_FILL.fast }}>● </span>{t('Faster than the target')}</span>
+          <span><span aria-hidden="true" style={{ color: DOT_FILL.slow }}>● </span>{t('Slower than the target')}</span>
+        </div> : null}
+      </div>
     </GlassCard>
   );
 }
