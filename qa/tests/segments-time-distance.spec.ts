@@ -30,3 +30,47 @@ test('the km total is exact and every segment row shows both time and distance',
   expect(overflow).toBeLessThanOrEqual(0);
   await card.screenshot({ path: `test-results/segments-time-distance-${test.info().project.name}.png` });
 });
+
+// 2026-11-30 (owner, phone): a 12 km run's row read "12.001:20:19" — the bold time ran into the distance.
+// The seed has no hour-long segment, so the widest real values are written into every row's cells.
+// Every row, the header too: the text of each column keeps at least 3px from the next one, and stays in its column.
+test('the widest time and distance never touch each other or the next column', async ({ page }, info) => {
+  const widths = info.project.name === 'phone' ? [390, 360] : [1440];
+  await page.goto(`/workout/${RUN_WITH_PLAN}`);
+  const card = page.getByTestId('review-segments');
+  await expect(card).toBeVisible();
+  await card.evaluate((root) => {
+    for (const row of Array.from(root.querySelectorAll<HTMLElement>('.g-ladder-row:not(.g-ladder-head)'))) {
+      row.querySelector('.g-ladder-time bdi')?.replaceChildren('1:20:19');
+      row.querySelector('.g-ladder-dist bdi')?.replaceChildren('12.00');
+      row.querySelector('.g-ladder-time')?.classList.add('is-lead');
+      row.querySelector('.g-ladder-dist')?.classList.add('is-lead');
+    }
+  });
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    const clashes = await card.evaluate((root) => {
+      const out: string[] = [];
+      root.querySelectorAll<HTMLElement>('.g-ladder-row').forEach((row, index) => {
+        const cells = Array.from(row.children).filter((cell) => /g-ladder-(time|dist|scale|pace|hr|name)\b/.test(cell.className)).map((cell) => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          return { name: cell.className.split(' ')[0], text: range.getBoundingClientRect(), box: cell.getBoundingClientRect() };
+        }).filter((cell) => cell.text.width > 0).sort((a, b) => a.text.left - b.text.left);
+        cells.forEach((cell, i) => {
+          if (cell.text.left < cell.box.left - 0.5 || cell.text.right > cell.box.right + 0.5) out.push(`row ${index}: ${cell.name} wider than its column`);
+          const next = cells[i + 1];
+          if (next && next.text.left - cell.text.right < 3) out.push(`row ${index}: ${cell.name} and ${next.name} ${(next.text.left - cell.text.right).toFixed(1)}px apart`);
+        });
+      });
+      return out;
+    });
+    expect(clashes, `${width}px`).toEqual([]);
+    // The bar's header names fast, target and slow (owner: keep them); only a 360px phone has no room and keeps "Target".
+    const words = await card.locator('.g-ladder-head .g-ladder-scale > span').evaluateAll((spans) =>
+      spans.filter((span) => (span as HTMLElement).offsetWidth > 0).map((span) => span.textContent));
+    expect(words, `${width}px`).toEqual(width < 381 ? ['יעד'] : ['מהיר', 'יעד', 'איטי']);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `${width}px`).toBeLessThanOrEqual(0);
+  }
+});
