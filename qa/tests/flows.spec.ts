@@ -66,6 +66,26 @@ test.describe('athlete flows', () => {
     expect(failures, failures.map((f) => `${f.rule}: ${f.detail}`).join('\n')).toEqual([]);
   });
 
+  // 2026-11-30 owner ask: values at the side of every strip, x values and the axis name under every strip,
+  // distance and position as the defaults.
+  test('run chart shows values and the axis name under every strip', async ({ page }) => {
+    await page.goto(`/workout/${RUN_WITH_PLAN}`);
+    const strips = page.getByTestId('route-data-strips');
+    await strips.scrollIntoViewIfNeeded();
+    await expect(page.getByRole('radiogroup', { name: /ציר|axis/i }).getByRole('radio', { name: 'מרחק' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('radiogroup', { name: /כלי|tool/i }).getByRole('radio', { name: 'מיקום' })).toHaveAttribute('aria-checked', 'true');
+    const svgs = strips.locator('svg.block.w-full');
+    const count = await svgs.count();
+    expect(count).toBeGreaterThan(1);
+    for (let i = 0; i < count; i++) {
+      const svg = svgs.nth(i);
+      expect(await svg.getByTestId('route-data-y-tick').count(), `strip ${i}: side values`).toBeGreaterThanOrEqual(2);
+      await expect(svg.getByTestId('route-data-x-name'), `strip ${i}: axis name`).toHaveText('מרחק (ק"מ)');
+    }
+    await page.getByRole('radiogroup', { name: /ציר|axis/i }).getByRole('radio', { name: 'זמן' }).click();
+    await expect(svgs.first().getByTestId('route-data-x-name')).toHaveText('זמן');
+  });
+
   // 2026-10-30 owner bugs: "3 workouts" in English on a multi-run day, and a double unplanned/Garmin tag.
   test('calendar day with two runs', async ({ page }, info) => {
     const audit = new PageAudit(page, info, 'flow-calendar-day');
