@@ -51,6 +51,14 @@ test('one chip per type in Garmin order with its count, a float named "Medium" n
   assert.deepEqual(typeChips([block({ stepIndex: 1 }), block({ stepIndex: 2 })]), []);
 });
 
+test('strides have a chip of their own after the warm-up, counted per stride (owner 2026-11-30)', () => {
+  const blocks = [block({ stepIndex: 0, kind: 'warmup' }), block({ stepIndex: 5 }), block({ stepIndex: 9, kind: 'cooldown' })];
+  const chips = typeChips(blocks, 4);
+  assert.deepEqual(chips.map((chip) => [chip.key, chip.count]), [['warmup', 1], ['strides', 4], ['run', 1], ['cooldown', 1]]);
+  assert.equal(chips[1].label, 'Strides');
+  assert.deepEqual(typeChips(blocks).map((chip) => chip.key), ['warmup', 'run', 'cooldown']);
+});
+
 test('a float at a pace has its own chip named like the code, after the feels', () => {
   const blocks = [
     block({ stepIndex: 1 }), recovery(2, { floatFeel: 'M' }),
