@@ -109,10 +109,12 @@ test('the card offers the type chips and "open all" only when there is something
     // "Open all" heads the chevron column of the table, out of the chips row (owner 2026-11-17).
     const row = html.match(/review-segments-type-filter"[^>]*>(.*?)<\/div>/)?.[1] ?? '';
     assert.doesNotMatch(row, /review-segments-open-all/);
-    const head = html.match(/<div class="g-ladder-row g-ladder-head">(.*?)<\/div>/)?.[1] ?? '';
-    assert.match(head, /^<button[^>]*class="g-ladder-chev g-ladder-open-all"[^>]*data-testid="review-segments-open-all"/);
-    // Closed by default: no float row until a chevron opens it.
-    assert.doesNotMatch(html, /review-segment-\d+-rest"/);
+    // One table in workout order (owner 2026-11-30): each float is its own row under its rep, so nothing opens and
+    // there is no "open all".
+    assert.doesNotMatch(html, /review-segments-open-all/);
+    const at = (id: string) => html.indexOf(`data-testid="${id}"`);
+    assert.ok(at('review-segment-1') < at('review-segment-1-rest') && at('review-segment-1-rest') < at('review-segment-3'));
+    assert.ok(at('review-segment-3') < at('review-segment-3-rest') && at('review-segment-3-rest') < at('review-segment-5'));
     const plain = renderToStaticMarkup(createElement(SegmentsTable, { blocks: [block({ stepIndex: 1 }), block({ stepIndex: 2, key: 'x' })] }));
     assert.doesNotMatch(plain, /review-segments-type-filter/);
     assert.doesNotMatch(plain, /review-segments-open-all/);

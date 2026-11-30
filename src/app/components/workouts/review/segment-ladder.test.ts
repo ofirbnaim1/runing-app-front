@@ -155,7 +155,7 @@ test('the card shows the one neutral summary line, without the target', async ()
   try {
     const { SegmentsTable } = await server.ssrLoadModule('/src/app/components/workouts/review/ReviewCards.tsx');
     const blocks = [
-      block({ stepIndex: 0, kind: 'warmup', repNumber: null }),
+      block({ stepIndex: 0, kind: 'warmup', repNumber: null, targetUnit: null, targetLabel: 'easy' }),
       ...Array.from({ length: 10 }, (_, i) => block({ key: `r${i}`, stepIndex: i + 1, status: i < 8 ? 'in_range' : 'slight' })),
     ];
     const html = renderToStaticMarkup(createElement(SegmentsTable, { blocks }));
@@ -180,7 +180,12 @@ test('the card shows the one neutral summary line, without the target', async ()
     const body = renderToStaticMarkup(createElement(SegmentsTable, { blocks }));
     assert.equal((body.match(/class="g-ladder-row g-ladder-rep/g) ?? []).length, 10);
     assert.match(body, /data-testid="review-segments-legend"/);
-    assert.match(body, /data-testid="review-segments-ends"/);
+    // A warm-up with no pace target names its effort where a rep has its target bar (owner 2026-11-30).
+    assert.match(body, /data-testid="review-segment-0">.*?<span class="g-ladder-track g-ladder-track-word"><bdi>(קל|Easy)<\/bdi><\/span>/);
+    // One table (owner 2026-11-30): the warm-up is a row of it, before the first rep; no second list.
+    assert.doesNotMatch(body, /data-testid="review-segments-ends"/);
+    const table = body.slice(body.indexOf('data-testid="review-segments-table"'));
+    assert.ok(table.indexOf('data-testid="review-segment-0"') > 0 && table.indexOf('data-testid="review-segment-0"') < table.indexOf('data-testid="review-segment-1"'));
     assert.equal((body.match(/class="g-ladder-dot"/g) ?? []).length, 10);
     assert.doesNotMatch(body, /role="tooltip"/);
     // Fast on the left in either direction; no chevron where there is nothing to open, no rests line.
@@ -193,7 +198,10 @@ test('the card shows the one neutral summary line, without the target', async ()
     assert.doesNotMatch(body, /class="g-ladder-label/);
     const withRest = [blocks[1], block({ key: 'rest', stepIndex: 2, kind: 'recovery', repNumber: null, actualTimeSeconds: 60 }), blocks[2]];
     const restBody = renderToStaticMarkup(createElement(SegmentsTable, { blocks: withRest }));
-    assert.equal((restBody.match(/<button[^>]*class="g-ladder-chev"/g) ?? []).length, 1);
+    // The recovery is its own row right under its rep, as Garmin lists it (owner 2026-11-30), not behind a chevron.
+    assert.equal((restBody.match(/<button[^>]*class="g-ladder-chev"/g) ?? []).length, 0);
+    assert.ok(restBody.indexOf('data-testid="review-segment-1-rest"') > restBody.indexOf('data-testid="review-segment-1"'));
+    assert.ok(restBody.indexOf('data-testid="review-segment-1-rest"') < restBody.indexOf('data-testid="review-segment-2"'));
     // A set row shows only its time and distance, no length repeated under them (owner 2026-11-27); its steps stay behind the chevron.
     const step = (stepIndex: number, minutes: number) => block({
       stepIndex, key: `t${stepIndex}`, plannedDistanceKm: null, plannedTimeSeconds: minutes * 60, splitLabel: `${minutes} min`,
@@ -210,7 +218,7 @@ test('the card shows the one neutral summary line, without the target', async ()
   }
 });
 
-test('the ends read as a small table: name first, then done/planned only where the part fell short (owner 2026-11-22)', async () => {
+test('one table in workout order: warm-up, rep, cool-down, each named; done/planned only where a part fell short (owner 2026-11-30)', async () => {
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { SegmentsTable, shortOf } = await server.ssrLoadModule('/src/app/components/workouts/review/ReviewCards.tsx');
@@ -228,14 +236,18 @@ test('the ends read as a small table: name first, then done/planned only where t
       block({ ...timed, key: 'c', stepIndex: 2, kind: 'cooldown', repNumber: null, plannedTimeSeconds: 300, actualTimeSeconds: 300, actualDistanceKm: 0.9 }),
     ];
     const html = renderToStaticMarkup(createElement(SegmentsTable, { blocks }));
-    const ends = html.slice(html.indexOf('data-testid="review-segments-ends"'));
-    // The header names every column, the part's name first.
-    assert.match(ends, /data-testid="review-segments-ends-head"><span class="g-ladder-end-name">(מקטע|Segment)<\/span><span class="g-ladder-time">(זמן|Time)<span class="g-ladder-cell-note">(בוצע\/תוכנן|done\/planned)<\/span>/);
+    assert.doesNotMatch(html, /review-segments-ends/);
+    // One header for the whole table, the name column after the number.
+    assert.match(html, /<span class="g-ladder-name"><span aria-hidden="true">(מקטע|Segment)<\/span><\/span><span class="g-ladder-time" aria-hidden="true">/);
+    // In the order run: warm-up, the rep, cool-down.
+    const at = (id: string) => html.indexOf(`data-testid="${id}"`);
+    assert.ok(at('review-segment-0') < at('review-segment-1') && at('review-segment-1') < at('review-segment-2'));
     // Cut short: "1:03/10:00" (whole seconds, owner 2026-11-23). Completed: only "5:00", never "5:00/5:00".
-    assert.match(ends, /data-testid="review-segment-0"><span class="g-ladder-end-name">.*?<\/span><\/span><span class="g-ladder-time"[^>]*><bdi dir="ltr">1:03<span class="g-ladder-of">\/10:00<\/span><\/bdi>/);
-    assert.match(ends, /data-testid="review-segment-2"><span class="g-ladder-end-name">.*?<\/span><\/span><span class="g-ladder-time"[^>]*><bdi dir="ltr">5:00<\/bdi>/);
-    assert.equal((ends.match(/class="g-ladder-of"/g) ?? []).length, 1);
-    assert.doesNotMatch(ends, /g-ladder-end-dot/);
+    assert.match(html, /data-testid="review-segment-0"><span class="g-ladder-num" aria-hidden="true"><\/span><span class="g-ladder-name"><bdi class="g-ladder-name-text">(חימום|Warm-up)<\/bdi><\/span><span class="g-ladder-time"[^>]*><bdi dir="ltr">1:03<span class="g-ladder-of">\/10:00<\/span><\/bdi>/);
+    assert.match(html, /data-testid="review-segment-2"><span class="g-ladder-num" aria-hidden="true"><\/span><span class="g-ladder-name"><bdi class="g-ladder-name-text">(שחרור|Cool-down)<\/bdi><\/span><span class="g-ladder-time"[^>]*><bdi dir="ltr">5:00<\/bdi>/);
+    assert.equal((html.match(/class="g-ladder-of"/g) ?? []).length, 1);
+    // Only the main rep carries a number.
+    assert.equal((html.match(/class="g-ladder-num"><span>/g) ?? []).length, 1);
   } finally {
     await server.close();
   }
@@ -266,9 +278,15 @@ test('warm-up, strides and cool-down open to their splits, and strides have a fi
     // A chevron beside the warm-up and the strides; a cool-down of a single lap has nothing to open.
     assert.match(row('review-segment-0'), /<button[^>]*class="g-ladder-chev"[^>]*aria-expanded="false"/);
     assert.match(row('review-strides-1'), /<button[^>]*class="g-ladder-chev"[^>]*aria-expanded="false"/);
-    assert.doesNotMatch(row('review-segment-9'), /<button/);
+    assert.doesNotMatch(row('review-segment-9'), /class="g-ladder-chev"/);
     // Closed until opened: no split rows yet.
-    assert.doesNotMatch(html, /g-ladder-end-split/);
+    assert.doesNotMatch(html, /review-segment-0-km-|review-strides-1-split-/);
+    // Strides show their own distance and pace however fast (owner 2026-11-30): 4 × 27 s over 0.40 km is 4:30.
+    assert.match(row('review-strides-1'), /data-testid="review-strides-distance-1"><bdi dir="ltr">0\.40/);
+    assert.match(row('review-strides-1'), /data-testid="review-strides-pace-1">4:30</);
+    // All in one table, in the order run: warm-up, Strides, the rep, cool-down.
+    const at = (id: string) => html.indexOf(`data-testid="${id}"`);
+    assert.ok(at('review-segment-0') < at('review-strides-1') && at('review-strides-1') < at('review-segment-5') && at('review-segment-5') < at('review-segment-9'));
     // Every segment type has its chip, strides counted one by one.
     const filter = html.slice(html.indexOf('data-testid="review-segments-type-filter"'));
     assert.match(filter, /<bdi>Strides<\/bdi><span class="g-ladder-chip-count">4<\/span>/);
@@ -339,7 +357,7 @@ test('the "Segments, main part" card is always open: no fold toggle', () => {
   assert.match(source, /<div id="review-segments-body"/);
 });
 
-test('strides never appear in the segments ladder (owner rule 2026-10-31)', () => {
+test('strides are never reps of the ladder; they have a row of their own with pace (owner 2026-11-30)', () => {
   const stride = (stepIndex: number, iteration: number) => block({
     stepIndex, key: `s${stepIndex}`, kind: 'work', plannedDistanceKm: 0.1, splitLabel: '100 m', repeat: { parentStepIndex: 2, iteration, count: 4 },
   });
@@ -367,15 +385,19 @@ test('strides never appear in the segments ladder (owner rule 2026-10-31)', () =
   assert.equal(withHr[0].avgHr, 148);
   assert.equal(stridesRows([{ ...timed(3, 1), avgHr: null }])[0].avgHr, null);
   const source = readFileSync(new URL('./ReviewCards.tsx', import.meta.url), 'utf8');
-  // The summary row: no count or pace. Once opened, each stride is a row with its own pace (owner 2026-11-30).
+  // The Strides row has every column, pace too, however fast (owner 2026-11-30); no count. Once opened, each stride
+  // and the recovery after it is a row with its own pace.
   const stridesStart = source.indexOf('data-testid={`review-strides-${row.stepIndex}`}');
   const stridesLi = source.slice(stridesStart, source.indexOf('</div>', stridesStart));
-  const stridesOpen = source.slice(stridesStart, source.indexOf('</li>', stridesStart));
-  assert.doesNotMatch(stridesLi, /paceClock|paceSeconds|×/);
-  assert.match(stridesOpen, /<EndSplit [^>]*paceSeconds=\{block\.actualPaceSeconds\}/);
+  const stridesOpen = source.slice(stridesStart, source.indexOf('const extraRow', stridesStart));
+  assert.doesNotMatch(stridesLi, /×/);
+  assert.match(stridesLi, /paceClock\(pace\)/);
+  assert.match(stridesOpen, /<SubRow [^>]*paceSeconds=\{block\.actualPaceSeconds\}/);
+  assert.match(stridesOpen, /restAfter\(blocks, block\)/);
+  assert.match(stridesOpen, /<SubRow [^>]*rest name=\{t\('Recovery'\)\}[^>]*paceSeconds=\{rest\.actualPaceSeconds\}/);
   assert.match(stridesLi, /row\.avgHr/);
   // Written "Strides", as everywhere in the app (term-strides).
-  assert.match(stridesLi, /<bdi>\{t\('Strides'\)\}<\/bdi>/);
+  assert.match(stridesLi, /name=\{t\('Strides'\)\}/);
   assert.match(stridesLi, /row\.distanceKm/);
   assert.match(stridesLi, /seconds=\{row\.timeSeconds\}/);
 });

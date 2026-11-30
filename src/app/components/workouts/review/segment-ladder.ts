@@ -121,7 +121,7 @@ export type LadderSummary = {
 
 /** The work segments make the ladder; a workout without work steps shows all of its non-rest steps. */
 export function ladderBlocks(blocks: ReadonlyArray<StepBlock>): StepBlock[] {
-  // Strides never appear in the segments (owner's rule, 2026-10-31): judged on completion only, they would only add noise.
+  // The ladder's own rows leave the strides out: they stand in a row of their own, after the warm-up (owner 2026-11-30).
   const kept = blocks.filter((block) => !isStride(block));
   const work = kept.filter((block) => block.kind === 'work');
   return work.length > 0 ? work : kept.filter((block) => block.kind !== 'recovery');

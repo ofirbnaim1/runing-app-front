@@ -42,7 +42,7 @@ async function seasonOnFirstAthlete(page: Page) {
   return () => athleteId;
 }
 
-test('the proposal of a season week is the plan's week, and says so', async ({ page }) => {
+test("the proposal of a season week is the plan's week, and says so", async ({ page }) => {
   const week = nextWeek();
   const athleteId = await seasonOnFirstAthlete(page);
   await page.goto(boardProposalUrl(week));
