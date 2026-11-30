@@ -105,7 +105,7 @@ test('the desktop sidebar gives the coach conversations and tools a place of the
   assert.equal(activeSideNavPath(coach, '/planning/conversations', false), '/planning/conversations');
   assert.equal(activeSideNavPath(coach, '/planning/race-calculator', false), '/planning/race-calculator');
   assert.equal(activeSideNavPath(coach, '/planning/race-forecasts', false), '/planning/race-forecasts');
-  assert.equal(activeSideNavPath(coach, '/planning/proposal', false), '/planning');
+  assert.equal(activeSideNavPath(coach, '/planning/proposal', false), '/planning'); // old links redirect to the board
   assert.equal(activeSideNavPath(coach, '/planning/proposal-review', false), '/planning/proposal-review');
   assert.equal(activeSideNavPath(coach, '/planning/athlete-view', false), '/planning/athletes');
   assert.equal(activeSideNavPath(coach, '/me', false), '/me');

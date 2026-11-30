@@ -5,14 +5,8 @@ import { CardChevron } from '../glass';
 import { todayIsoDate } from '../planning/assignment-board';
 import { PROPOSAL_REVIEW_PATH } from '../coach/proposal-review/proposal-review.ts';
 import { useWeekProposals } from './useWeekProposals';
-import { proposalWeekStart, weekRangeText } from './week-proposal-view.ts';
+import { boardProposalPath, proposalWeekStart, weekRangeText } from './week-proposal-view.ts';
 
-export const WEEK_PROPOSAL_PATH = '/planning/proposal';
-
-/** "שבוע מוצע" opens on the board: the proposed week with its suggestions open beside it (2026-11-29). */
-export function boardProposalPath(weekStart: string): string {
-  return `/planning/assignments?week=${weekStart}&date=${weekStart}&panel=suggestions`;
-}
 
 /**
  * Coach Today, every day: "שבוע מוצע" and "תחקיר הצעות" as real buttons, the same as the quick actions

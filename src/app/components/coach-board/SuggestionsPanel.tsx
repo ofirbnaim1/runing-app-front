@@ -368,7 +368,7 @@ function SuggestionCard({
             const open = editing && !pick && editDate === date;
             return (
               <li key={date} className="flex min-w-0 flex-col gap-1">
-                <div className="flex min-w-0 items-center gap-2 rounded-g-sm border border-dashed border-g-hair-strong px-2 py-1">
+                <div className="flex min-w-0 items-center gap-2 rounded-g-sm border border-dashed border-g-hair-strong px-2 py-1" data-testid="card-day" data-date={date}>
                   <button
                     type="button"
                     className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-2 text-start disabled:cursor-default"
@@ -383,7 +383,7 @@ function SuggestionCard({
                     {group.map((item) => {
                       const detail = ghostDetail(item);
                       return (
-                        <span key={item.id} className="inline-flex min-w-0 items-center gap-1 t-caption text-g-text-2">
+                        <span key={item.id} className="inline-flex min-w-0 items-center gap-1 t-caption text-g-text-2" data-testid="card-run" data-kind={item.kind} data-km={item.km} data-why={item.why || undefined}>
                           <span className="g-num">{ghostLabel(item)}</span>
                           {detail.slot ? <span>{detail.slot}</span> : null}
                           {detail.target ? <span className="g-num" dir="ltr" style={ltrIsolate}>{detail.target}</span> : null}

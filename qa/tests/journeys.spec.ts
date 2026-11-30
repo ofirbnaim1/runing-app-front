@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { PageAudit } from './checks';
-import { athlete, authFile, RUN_UNPLANNED } from './qa-env';
+import { athlete, authFile, boardProposalUrl, RUN_UNPLANNED } from './qa-env';
 
 // Coach journeys the owner walks by hand every week: Library → builder, the week proposal of every athlete,
 // an athlete's execution report and the race plan. Clicks and reads only: nothing is saved or approved, so no
@@ -46,26 +46,21 @@ test('library: every type opens, codes follow the naming rule, a row opens the b
 test('week proposal: every athlete opens', async ({ page }, info) => {
   test.setTimeout(180_000);
   const audit = new PageAudit(page, info, 'journey-proposal');
-  const rows = page.locator('button.flex').filter({ hasText: /בדיקה|ויינברגר/ });
-  await page.goto('/planning/proposal');
+  const rows = page.locator('[data-suggestion-card]').filter({ hasText: /בדיקה|ויינברגר/ });
+  await page.goto(boardProposalUrl());
   await audit.settle();
   const count = await rows.count();
   if (count < 4) audit.add('warn', 'journey', `the proposal lists ${count} of the 4 QA athletes`);
-  // Each athlete from a fresh list: on the desktop an open athlete replaces the list.
+  // One card per athlete on the board's suggestions panel: each card is read in place.
   for (let i = 0; i < count; i += 1) {
-    if (i) {
-      await page.goto('/planning/proposal');
-      await audit.settle();
-    }
-    const isNew = (await rows.nth(i).innerText()).includes(athlete('long').name.split(' ')[0]);
-    await rows.nth(i).click();
-    await audit.settle();
-    const text = await page.locator('body').innerText();
+    const card = rows.nth(i);
+    const isNew = (await card.innerText()).includes(athlete('long').name.split(' ')[0]);
+    const text = await card.innerText();
     if (/NaN|undefined/.test(text)) audit.add('fail', 'journey', `athlete ${i + 1} in the proposal shows NaN/undefined`);
     // A new athlete with no runs got 2×27 km easy (round 2, R1): a first week stays ≤25 km, every run ≤16 km.
     if (isNew) {
-      const total = Number(await page.locator('.g-wp-stats b.g-num').first().innerText().catch(() => '0'));
-      const runs = (await page.locator('span.g-num.g-body.whitespace-nowrap').allInnerTexts()).map((km) => parseFloat(km)).filter((km) => !Number.isNaN(km));
+      const runs = (await card.locator('[data-testid="card-run"]').evaluateAll((nodes) => nodes.map((node) => Number(node.getAttribute('data-km'))))).filter((km) => !Number.isNaN(km));
+      const total = runs.reduce((sum, km) => sum + km, 0);
       if (total > 25) audit.add('fail', 'journey', `the new athlete's first week proposes ${total} km (max 25)`);
       for (const km of runs.filter((km) => km > 16)) audit.add('fail', 'journey', `the new athlete gets a ${km} km run (max 16)`);
     }

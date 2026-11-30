@@ -31,7 +31,6 @@ export const screenChunks = {
   planningAthleteView: () => import('../screens/PlanningAthleteView'),
   planningRaceCalculator: () => import('../screens/PlanningRaceCalculator'),
   raceForecastAccuracy: () => import('../screens/RaceForecastAccuracy'),
-  weekProposal: () => import('../screens/WeekProposal'),
   proposalReview: () => import('../screens/ProposalReview'),
   planningHealthDeclarations: () => import('../screens/PlanningHealthDeclarations'),
   // Owner
@@ -52,7 +51,7 @@ export type ScreenChunk = keyof typeof screenChunks;
 // The screens each role moves between, most used first. An athlete never downloads a coach screen
 // unless they open it.
 const athleteScreens: ScreenChunk[] = ['home', 'trainingCalendar', 'workoutDetails', 'messages', 'progress', 'me', 'scheduledWorkoutDetails', 'workoutComparison'];
-const coachScreens: ScreenChunk[] = ['planningDashboard', 'planningAthletes', 'planningAssignments', 'planningTemplates', 'planningConversations', 'workoutDetails', 'scheduledWorkoutDetails', 'me', 'weekProposal', 'planningAthleteView'];
+const coachScreens: ScreenChunk[] = ['planningDashboard', 'planningAthletes', 'planningAssignments', 'planningTemplates', 'planningConversations', 'workoutDetails', 'scheduledWorkoutDetails', 'me', 'planningAthleteView'];
 const ownerScreens: ScreenChunk[] = ['ownerDashboard', 'me'];
 const COACH_ROLES = new Set(['owner', 'admin', 'coach']);
 

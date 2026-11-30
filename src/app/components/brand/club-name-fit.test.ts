@@ -59,7 +59,6 @@ test('every first-run step shows the club logo and name, also on the last card',
 
 test('an athlete name is never cut with an ellipsis either: one line that shrinks, or two in a narrow cell (QA R2)', () => {
   const places: Array<[string, RegExp]> = [
-    ['src/app/screens/WeekProposal.tsx', /<FitOneLine[^>]*>\{row\.name\}/],
     ['src/app/components/coach-board/MobileWeekBoard.tsx', /<FitOneLine lines=\{2\}[^>]*>\{row\.name\}/],
     ['src/app/components/coach-board/AssignFlowDatePhone.tsx', /<FitOneLine lines=\{2\}[^>]*>\{athlete\.name\}/],
     ['src/app/components/coach-board/BoardFitLens.tsx', /<FitOneLine[^>]*>\{row\.name\}/],

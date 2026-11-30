@@ -8,7 +8,7 @@ const read = (relativePath: string) => readFileSync(resolve(process.cwd(), relat
 const routes = read('src/app/routes.tsx');
 const chunks = read('src/app/navigation/routeChunks.ts');
 
-const coachOnly = (screen: ScreenChunk) => /^(coach|planning|raceForecast|weekProposal|owner)/.test(screen);
+const coachOnly = (screen: ScreenChunk) => /^(coach|planning|raceForecast|owner)/.test(screen);
 
 test('an athlete prefetches only athlete screens, never a coach or owner screen', () => {
   const athlete = screensForRole('athlete', false);

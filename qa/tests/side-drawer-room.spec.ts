@@ -28,7 +28,6 @@ async function textsUnderDrawer(page: Page): Promise<number> {
 
 const DRAWERS = [
   { name: 'Library quick look', path: '/planning/templates', open: '[data-testid="lr-row"]', drawer: 'library-quick-look' },
-  { name: 'week proposal athlete', path: '/planning/proposal', open: '[data-testid="proposal-table"] tbody tr td:nth-child(3)', drawer: 'proposal-side' },
   { name: 'athlete peek', path: '/planning/athletes', open: '[data-athlete-row] td:nth-child(4)', drawer: 'athlete-peek' },
   { name: 'board workout card', path: '/planning/assignments', open: '[data-testid="coach-board"] button[data-edge]', drawer: 'board-workout-card' },
 ];

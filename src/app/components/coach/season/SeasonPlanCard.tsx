@@ -5,7 +5,7 @@ import type { Athlete, AthleteGroup, SeasonPlan, SeasonPlanContextResponse, Seas
 import type { CalendarEvent } from '../../../api/range-events-contracts';
 import { withBackNavigation } from '../../../navigation/backNavigation';
 import { CalendarEventDialog } from '../../calendar-events/CalendarEventDialog';
-import { weekRangeText } from '../../coach-board/week-proposal-view.ts';
+import { boardProposalPath, weekRangeText } from '../../coach-board/week-proposal-view.ts';
 import { t, tn } from '../../../i18n/i18n.ts';
 import { formatMonthDay } from '../../../utils/coachGlass';
 import { blockText, deviationText, goalKindLabel, isLadder, ladderStepText, minutesText, newLadderRequest, phaseLabel, progressByWeek, seasonNextStep, seasonPosition, shownKm, weekSessions } from '../../../utils/seasonPlan.ts';
@@ -245,7 +245,7 @@ export function SeasonPlanCard({ athleteId, onAddRace, athleteNames, athlete, gr
       }
     : undefined;
   const toProposal = (weekStart: string) => navigate(
-    `/planning/proposal?week=${weekStart}&athlete=${encodeURIComponent(athleteId)}`,
+    boardProposalPath(weekStart, athleteId),
     { state: withBackNavigation({}, { to: `${location.pathname}${location.search}`, label: 'Athlete' }) },
   );
 
