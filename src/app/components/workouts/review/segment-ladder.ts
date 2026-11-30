@@ -67,6 +67,18 @@ export function valueTone(value: number | null | undefined, block: Pick<StepBloc
 }
 
 /**
+ * How the bar's header "Fast · Target · Slow" fits the bar's width (owner 2026-11-30): one line whenever the three
+ * words fit; two lines ("Target" on top, fast and slow under it at the ends) only when they don't, e.g. when an
+ * hour-long time widens its column; "Target" alone when even fast and slow side by side don't fit.
+ */
+export function scaleFit(words: { fast: number; target: number; slow: number }, available: number): 'one' | 'two' | 'target' {
+  const gap = 4;
+  if (words.fast + words.target + words.slow + 2 * gap <= available) return 'one';
+  if (Math.max(words.target, words.fast + words.slow + 2) <= available) return 'two';
+  return 'target';
+}
+
+/**
  * A segment's dot and colour. The server's verdict wins, so the row colours always agree with the "8/10 in target"
  * count: an in-range segment stays on the band, a missed one sits just outside it on the side it missed.
  */
