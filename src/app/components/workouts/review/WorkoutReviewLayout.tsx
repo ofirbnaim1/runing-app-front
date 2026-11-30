@@ -14,7 +14,7 @@ import { GlassCard } from '../../glass';
 import { ExecutionProfile } from './ExecutionProfile';
 import { ReviewSummaryCard } from './ReviewSummaryCard';
 import { extraAfterWorkout } from './segment-ladder';
-import { CoachNoteCard, CoachRecommendationCard, InsightsCard, ReviewDataTiles, SegmentsTable } from './ReviewCards';
+import { CoachNoteCard, CoachRecommendationCard, InsightsCard, SegmentsTable } from './ReviewCards';
 import { t } from '../../../i18n/i18n.ts';
 
 type Props = {
@@ -56,14 +56,10 @@ export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpan
   const runStats = useMemo(() => {
     const points = stream?.points ?? [];
     let maxHr = 0;
-    let cadSum = 0;
-    let cadCount = 0;
     for (const point of points) {
       if (typeof point.hr === 'number' && point.hr > maxHr) maxHr = point.hr;
-      if (typeof point.cad === 'number' && point.cad > 0) { cadSum += point.cad; cadCount += 1; }
     }
-    const climb = stream?.splits.length ? stream.splits.reduce((sum, split) => sum + (split.elevationGainMeters ?? 0), 0) : null;
-    return { maxHr: maxHr > 0 ? maxHr : null, cadence: cadCount > 0 ? cadSum / cadCount : null, climb };
+    return { maxHr: maxHr > 0 ? maxHr : null };
   }, [stream]);
   const [threadVersion, setThreadVersion] = useState(0);
   const avgPaceSeconds = workout.totalDistanceKm > 0 && workout.totalTimeSeconds > 0 ? workout.totalTimeSeconds / workout.totalDistanceKm : null;
@@ -104,8 +100,7 @@ export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpan
           <ExecutionProfile blocks={blocks} spans={planSpans} points={stream?.points} zones={stream?.zones} />
         </GlassCard>
         <InsightsCard insights={insights} />
-        {/* Pace and HR sit in the summary and the zones card has the time in each zone; the coach also gets cadence and climb. */}
-        {isAthlete ? null : <ReviewDataTiles cadence={runStats.cadence} elevationGain={runStats.climb} />}
+        {/* No cadence/climb tiles (owner 2026-11-30): both already show in the charts and the segments table. */}
         <SegmentsTable blocks={blocks} spans={planSpans} stream={stream} sectionId={ACTIVITY_SECTION_IDS.segments} extra={extra} />
         {/* The athlete reads the run from the plan-vs-execution card; the map and the five-series chart stay for the coach. */}
         <WorkoutStreamsSection state={streamState} onRetry={onRetryStream} plan={planSpans} progression={progression} hideSplits />
