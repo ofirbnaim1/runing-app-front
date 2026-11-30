@@ -2,6 +2,10 @@
 
 **The app has one name: Ofir's Running Club** (`DEFAULT_APP_NAME` in `src/app/brand.ts`). "RunCompare" is only an old internal code name that survives in identifiers (file names, storage keys). Never write it in anything a person reads: UI text, file names a user downloads, reports, sketches, page titles, messages to the owner.
 
+The owner's standing rules for both repositories live in the backend repository and load here too:
+@C:/Dev/running-app-lambda-aws/docs/claude/rules.md
+@C:/Dev/running-app-lambda-aws/docs/claude/rules-training.md
+
 The rules in this file are mandatory. Consult `docs/agents.md` when a task needs the detailed project roles, sequencing, product invariants, release discipline, or prompt templates. Read `docs/HANDOFF.md` when starting maintenance, feature, release, or cross-repository work; it is a dated snapshot, so verify it against Git before relying on it.
 
 ## Repository scope
