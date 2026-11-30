@@ -2826,18 +2826,13 @@ input[type='date'] {
     .g-ladder-hr { width: 30px; }
     .g-ladder-num { width: 22px; }
     .g-ladder-track, .g-ladder-scale { margin: 0 4px; }
-    /* The bar is narrower than three words in a row: "Target" sits on top and fast/slow under it at the bar's two ends,
-       two lines like "Distance / km" beside it (owner 2026-11-30: keep fast and slow). Children: Fast, Target, Slow (LTR). */
-    .g-ladder-scale { font-size: 12px; display: grid; grid-template-columns: auto auto; grid-template-areas: "target target" "fast slow"; justify-content: space-between; column-gap: 2px; line-height: 1.25; }
-    .g-ladder-scale > span:nth-child(1) { grid-area: fast; }
-    .g-ladder-scale > span:nth-child(2) { grid-area: target; justify-self: center; }
-    .g-ladder-scale > span:nth-child(3) { grid-area: slow; }
-  }
-  /* Small phones (360-380px): the bold values step down so the bar keeps its room, and the bar (~46px) is narrower
-     than "fast" and "slow" side by side, so its header keeps only "Target" (the legend below names fast and slow). */
-  @media (max-width: 380px) {
-    .g-ladder-scale { display: flex; justify-content: center; }
+    .g-ladder-scale { font-size: 12px; gap: 4px; }
+    /* The bar is narrower than three words: its header keeps only "Target" (the legend below names fast and slow). */
+    .g-ladder-scale { justify-content: center; }
     .g-ladder-scale > span:not(.text-g-accent) { display: none; }
+  }
+  /* Small phones (360-380px): the bold values step down so the bar keeps its room. */
+  @media (max-width: 380px) {
     .g-ladder-time { width: 52px; }
     .g-ladder-dist { width: 40px; }
     .g-ladder-time.is-lead, .g-ladder-dist.is-lead { font-size: 13px; }
