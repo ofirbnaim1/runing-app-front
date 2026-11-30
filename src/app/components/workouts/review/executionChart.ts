@@ -3,7 +3,7 @@
 // and its pace above it. Time runs right to left. Plain SVG, no 3D; selection lives in React, this class draws it and
 // reports taps.
 import { buildChartAxis, groupVisible, paceShare, type ChartAxis, type ChartColumn, type ChartGroup, type ChartView } from './execution-columns';
-import { columnLabel, columnNumberFit } from './column-text';
+import { columnLabelLines, columnNumberFit, isTwoLineLabel } from './column-text';
 import { columnSeconds, timeWidths } from './column-widths';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -29,6 +29,15 @@ type Col = {
 };
 type Tick = { pace: number; line: SVGElement; txt: SVGElement };
 type Band = { seg: number; label: string; line: SVGElement; txt: SVGElement };
+
+/** Half the drawn width of a label's widest line; 0 where the browser cannot measure (tests, a hidden chart). */
+function labelHalfWidth(text: SVGElement): number {
+  let widest = 0;
+  for (const span of Array.from(text.children)) {
+    try { widest = Math.max(widest, (span as SVGTextContentElement).getComputedTextLength()); } catch { /* not measurable */ }
+  }
+  return widest / 2;
+}
 
 function el(name: string, attrs: Attrs, parent?: Element): SVGElement {
   const node = document.createElementNS(NS, name) as SVGElement;
@@ -84,6 +93,8 @@ export class ExecutionChart {
   private padR = 2;
   private padT = 26;
   private Hm = 150;
+  /** Room for the second label line ("ק"מ" over "4") when the shown columns have km labels. */
+  private lift = 0;
 
   constructor(stage: HTMLElement, unit: string, onTap: (group: number | null, column: number | null) => void) {
     this.stage = stage;
@@ -333,7 +344,7 @@ export class ExecutionChart {
     const scale = this.W / rect.width;
     const x = (event.clientX - rect.left) * scale;
     const y = (event.clientY - rect.top) * scale;
-    if (y < this.padT - 22 || y > this.base + 50) return null;
+    if (y < this.padT - 22 || y > this.base + 50 + this.lift) return null;
     let best: Col | null = null;
     let distance = 1e9;
     for (const col of this.cols) {
@@ -358,6 +369,20 @@ export class ExecutionChart {
     set(this.baseLine, { x1: left, x2: right, y1: base + 0.5, y2: base + 0.5 });
     if (this.unit) set(this.unit, { x: 0, y: phone ? 10 : 11 });
     this.layout();
+    const labelSize = phone ? 11 : 12;
+    const lineGap = phone ? 13 : 14;
+    // The km labels of one segment read alike: all "ק"מ" over the number, or all the number alone (its narrowest km decides).
+    const kmRoom = new Map<number, number>();
+    for (const col of this.cols) {
+      if (!col.on || !isTwoLineLabel(col.data.label)) continue;
+      const w = Math.max(0.5, col.x1 - col.x0);
+      kmRoom.set(col.seg, Math.min(kmRoom.get(col.seg) ?? Infinity, w));
+    }
+    // Room for the second line only when a segment shows it, so a chart of numbers alone keeps its height.
+    const twoLines = this.cols.some((col) => kmRoom.has(col.seg) && columnLabelLines(col.data.label, col.data.short, kmRoom.get(col.seg)! + 4, labelSize).length > 1);
+    this.lift = twoLines ? lineGap : 0;
+    const H = Math.round(this.padT + this.Hm + (phone ? 58 : 62) + this.lift);
+    if (H !== this.H) { this.H = H; this.svg.setAttribute('viewBox', `0 0 ${this.W} ${H}`); }
     const sel = this.sel;
     for (const col of this.cols) {
       const shown = col.on;
@@ -405,12 +430,24 @@ export class ExecutionChart {
       // The miss ("+6″") inside the column, near its top, when there is room for it.
       const markRoom = w >= 34 && base - Math.max(top, boxBottom) >= 24 && Boolean(data.mark);
       set(col.dv, { x: (x0 + x1) / 2, y: Math.max(top, boxBottom) + 14, opacity: markRoom && this.rise >= 0.98 ? 1 : 0 });
-      // The column's own label ("ק"מ 4") under it while its segment is open.
-      const label = columnLabel(data.label, data.short, w + 4, phone ? 11 : 12);
-      if (col.lab.textContent !== label) col.lab.textContent = label;
-      set(col.lab, { x: (x0 + x1) / 2, y: base + (phone ? 20 : 22), opacity: inSel && w >= 10 ? 1 : 0, 'font-weight': this.focus === col ? 700 : 500 });
+      // The column's own label under it while its segment is open: "ק"מ" over "4", one line for any other label.
+      const lines = columnLabelLines(data.label, data.short, (kmRoom.get(col.seg) ?? w) + 4, labelSize);
+      if (col.lab.dataset.lines !== lines.join('\n')) {
+        col.lab.dataset.lines = lines.join('\n');
+        col.lab.textContent = '';
+        lines.forEach((line, index) => {
+          const span = el('tspan', { dy: index === 0 ? 0 : lineGap }, col.lab);
+          span.textContent = line;
+        });
+      }
+      // Kept inside the chart: the first km sits at the right edge and its "ק"מ" is wider than the column.
+      let cx = (x0 + x1) / 2;
+      const half = labelHalfWidth(col.lab);
+      cx = Math.max(this.padL + half, Math.min(this.W - half, cx));
+      for (const span of Array.from(col.lab.children)) span.setAttribute('x', String(cx));
+      set(col.lab, { x: cx, y: base + (phone ? 20 : 22), opacity: inSel && w >= 10 ? 1 : 0, 'font-weight': this.focus === col ? 700 : 500 });
     }
-    const off = phone ? 30 : 34;
+    const off = (phone ? 30 : 34) + this.lift;
     for (const band of this.bands) {
       const own = this.cols.filter((col) => col.seg === band.seg && col.on);
       const shown = own.length > 0;
