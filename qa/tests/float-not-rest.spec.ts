@@ -71,9 +71,7 @@ test('the run page segments ladder calls a float by its feel, never a rest', asy
     await route.fulfill({ response, json: body });
   });
   await page.goto(`/workout/${RUN_WITH_PLAN}`);
-  const rows = page.locator('[data-testid^="review-segment-"] .g-ladder-chev[aria-expanded]');
-  await expect(rows.first()).toBeVisible();
-  for (const chevron of await rows.all()) if ((await chevron.getAttribute('aria-expanded')) === 'false') await chevron.click();
+  // 2026-11-30: one table in workout order, every float its own row under its rep, nothing to open.
   const rests = page.locator('[data-testid$="-rest"]');
   await expect(rests.first()).toBeVisible();
   for (const rest of await rests.all()) {
@@ -83,9 +81,9 @@ test('the run page segments ladder calls a float by its feel, never a rest', asy
   await page.screenshot({ path: `test-results/float-ladder-${test.info().project.name}.png`, fullPage: true });
 });
 
-// 2026-11-02: the segments card filters by step type like Garmin and opens every row at once. "בינוני" lists only the
-// floats, "ריצה" only the segments (no float opens under them), "פתיחת הכול" opens and closes every chevron.
-test('the segments card filters by step type and opens every row at once', async ({ page }) => {
+// 2026-11-02: the segments card filters by step type like Garmin. "בינוני" lists only the floats, "ריצה" only the
+// segments (no float opens under them). 2026-11-30: "הכול" is one table in workout order, each float right under its rep.
+test('the segments card filters by step type; "All" lists each float under its rep', async ({ page }) => {
   await page.route(new RegExp(`/api/workouts/${RUN_WITH_PLAN}(\\?|$)`), async (route) => {
     const response = await route.fetch();
     const body = await response.json();
@@ -100,12 +98,12 @@ test('the segments card filters by step type and opens every row at once', async
   const chevrons = page.locator('[data-testid^="review-segment-"] .g-ladder-chev[aria-expanded]');
   const rests = page.locator('[data-testid$="-rest"]');
 
-  const openAll = page.getByTestId('review-segments-open-all');
-  await openAll.click();
-  for (const chevron of await chevrons.all()) await expect(chevron).toHaveAttribute('aria-expanded', 'true');
   await expect(rests.first()).toBeVisible();
-  await openAll.click();
-  for (const chevron of await chevrons.all()) await expect(chevron).toHaveAttribute('aria-expanded', 'false');
+  const order = await page.getByTestId('review-segments-table').locator('.g-ladder-row[data-testid^="review-segment-"]')
+    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid') ?? ''));
+  const firstRest = order.findIndex((id) => id.endsWith('-rest'));
+  expect(firstRest).toBeGreaterThan(0);
+  expect(order[firstRest]).toBe(`${order[firstRest - 1]}-rest`);
 
   await chips.getByRole('button', { name: /בינוני/ }).click();
   await expect(rests.first()).toBeVisible();
@@ -162,7 +160,6 @@ test('a recovery run to a pace reads its pace in the segments ladder, never a re
     await route.fulfill({ response, json: body });
   });
   await page.goto(`/workout/${RUN_WITH_PLAN}`);
-  await page.getByTestId('review-segments-open-all').click();
   const rests = page.locator('[data-testid$="-rest"]');
   await expect(rests.first()).toBeVisible();
   for (const rest of await rests.all()) {
