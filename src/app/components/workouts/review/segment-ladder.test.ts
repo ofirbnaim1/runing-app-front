@@ -170,9 +170,11 @@ test('the card shows the one neutral summary line, without the target', async ()
     assert.match(plain, / 8\.00 /);
     assert.match(plain, /(total time|זמן כולל) ⁦45:00⁩$/);
     const body = renderToStaticMarkup(createElement(SegmentsTable, { blocks }));
-    assert.equal((body.match(/class="g-ladder-row g-ladder-rep/g) ?? []).length, 10);
+    // 10 segments and the warm-up, one list in run order (owner 2026-11-30): the warm-up first, no table of its own.
+    assert.equal((body.match(/class="g-ladder-row g-ladder-rep/g) ?? []).length, 11);
     assert.match(body, /data-testid="review-segments-legend"/);
-    assert.match(body, /data-testid="review-segments-ends"/);
+    assert.doesNotMatch(body, /review-segments-ends/);
+    assert.ok(body.indexOf('data-testid="review-segment-0"') < body.indexOf('data-testid="review-segment-1"'));
     assert.equal((body.match(/class="g-ladder-dot"/g) ?? []).length, 10);
     assert.doesNotMatch(body, /role="tooltip"/);
     // Fast on the left in either direction; no chevron where there is nothing to open, no rests line.
@@ -202,7 +204,7 @@ test('the card shows the one neutral summary line, without the target', async ()
   }
 });
 
-test('the ends read as a small table: name first, then done/planned only where the part fell short (owner 2026-11-22)', async () => {
+test('the ends are ladder rows in run order, done/planned only where the part fell short (owner 2026-11-22, 2026-11-30)', async () => {
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { SegmentsTable, shortOf } = await server.ssrLoadModule('/src/app/components/workouts/review/ReviewCards.tsx');
@@ -220,13 +222,16 @@ test('the ends read as a small table: name first, then done/planned only where t
       block({ ...timed, key: 'c', stepIndex: 2, kind: 'cooldown', repNumber: null, plannedTimeSeconds: 300, actualTimeSeconds: 300, actualDistanceKm: 0.9 }),
     ];
     const html = renderToStaticMarkup(createElement(SegmentsTable, { blocks }));
-    const ends = html.slice(html.indexOf('data-testid="review-segments-ends"'));
-    // The header names every column, the part's name first.
-    assert.match(ends, /data-testid="review-segments-ends-head"><span class="g-ladder-end-name">(מקטע|Segment)<\/span><span class="g-ladder-time">(זמן|Time)<span class="g-ladder-cell-note">(בוצע\/תוכנן|done\/planned)<\/span>/);
-    // Cut short: "1:03/10:00" (whole seconds, owner 2026-11-23). Completed: only "5:00", never "5:00/5:00".
-    assert.match(ends, /data-testid="review-segment-0"><span class="g-ladder-end-name">.*?<\/span><\/span><span class="g-ladder-time"[^>]*><bdi dir="ltr">1:03<span class="g-ladder-of">\/10:00<\/span><\/bdi>/);
-    assert.match(ends, /data-testid="review-segment-2"><span class="g-ladder-end-name">.*?<\/span><\/span><span class="g-ladder-time"[^>]*><bdi dir="ltr">5:00<\/bdi>/);
-    assert.equal((ends.match(/class="g-ladder-of"/g) ?? []).length, 1);
+    const ends = html.slice(html.indexOf('data-testid="review-segments-table"'));
+    // One list: warm-up, the segment, cool-down, in the order they were run.
+    const order = ['review-segment-0', 'review-segment-1', 'review-segment-2'].map((id) => ends.indexOf(`data-testid="${id}"`));
+    assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])));
+    // The name stands in the bar's column, in full.
+    assert.match(ends, /data-testid="review-segment-0">.*?<span class="g-ladder-track g-ladder-step-name"><bdi>(חימום|Warm-up)<\/bdi>/);
+    // Cut short: "1:03" over "/10:00" (whole seconds, owner 2026-11-23). Completed: only "5:00", never "5:00/5:00".
+    assert.match(ends, /data-testid="review-segment-0">.*?<span class="g-ladder-time"[^>]*><bdi dir="ltr">1:03<\/bdi><span class="g-ladder-cell-note g-ladder-of"><bdi dir="ltr">\/10:00<\/bdi><\/span>/);
+    assert.match(ends, /data-testid="review-segment-2">.*?<span class="g-ladder-time"[^>]*><bdi dir="ltr">5:00<\/bdi><\/span>/);
+    assert.equal((ends.match(/ g-ladder-of"/g) ?? []).length, 1);
     assert.doesNotMatch(ends, /g-ladder-end-dot/);
   } finally {
     await server.close();
@@ -362,7 +367,7 @@ test('strides never appear in the segments ladder (owner rule 2026-10-31)', () =
   // The summary row: no count or pace. Once opened, each stride is a row with its own pace (owner 2026-11-30).
   const stridesStart = source.indexOf('data-testid={`review-strides-${row.stepIndex}`}');
   const stridesLi = source.slice(stridesStart, source.indexOf('</div>', stridesStart));
-  const stridesOpen = source.slice(stridesStart, source.indexOf('</li>', stridesStart));
+  const stridesOpen = source.slice(stridesStart, source.indexOf('-split-', stridesStart));
   assert.doesNotMatch(stridesLi, /paceClock|paceSeconds|×/);
   assert.match(stridesOpen, /<EndSplit [^>]*paceSeconds=\{block\.actualPaceSeconds\}/);
   assert.match(stridesLi, /row\.avgHr/);
