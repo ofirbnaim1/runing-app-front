@@ -89,7 +89,8 @@ test('the strips read cleanly: four distinct milky hues, touch capture released,
   // The data strips run left to right like the watch: the run starts at the left edge, nothing is mirrored.
   assert.match(card, /ref=\{hostRef\}\s+dir="ltr"/);
   assert.ok(!card.includes('matrix(-1 0 0 1'), 'strips must not be mirrored');
-  assert.ok(card.includes('(clientX - rect.left) / rect.width'), 'missing: left-to-right pointer');
+  // The value column sits at the left; the run starts right after it.
+  assert.ok(card.includes('(clientX - rect.left - gutter) / inner'), 'missing: left-to-right pointer');
   // A run without stream samples says so instead of drawing empty strips.
   assert.ok(card.includes("t('No pace, heart-rate or elevation samples for this run.')"), 'missing: empty strips message');
   // Splits: every column starts at the same edge (text-align: start, tabular digits); zones carry their bpm range per row.

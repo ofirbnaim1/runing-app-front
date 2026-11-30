@@ -23,6 +23,7 @@ import {
   stripPath,
   stripValueAt,
   stripY,
+  stripYTicks,
   trackDomain,
   xAtIndex,
   xToPx,
@@ -48,9 +49,17 @@ const SELECTION_COLOR = '#e3a0ff';
 const DEFAULT_W = 640;
 /** Strip plot height in CSS pixels: compact on a phone, roomier from a tablet. */
 export function stripHeightFor(width: number): number {
-  return width < 520 ? 56 : 72;
+  // About the proportion of Garmin Connect's run charts (2026-11-30): tall enough for four round values.
+  return width < 520 ? 112 : 140;
 }
-const TICK_SPACE = 20;
+/** Room under a strip for its x values and, below them, the axis name (like Garmin Connect). */
+const TICK_SPACE = 38;
+/** Least room between two value labels at the side, so 12px numbers never touch. */
+const Y_TICK_GAP_PX = 28;
+/** Width of the value column at the left of the strips (the run starts right after it). */
+export function yGutterFor(width: number): number {
+  return width < 520 ? 34 : 44;
+}
 /** A press that travels less than this is a tap (selects the segment under it). */
 const DRAG_THRESHOLD_PX = 6;
 
@@ -96,7 +105,8 @@ export function WorkoutRouteData({ points, plan, progression = false, renderMap 
   const metrics = useMemo(() => availableStripMetrics(points), [points]);
   const hasTime = useMemo(() => points.some((point) => point.t > 0) && buildScrubTrack(points, 'time').xs.length > 1, [points]);
   const [mode, setMode] = useState<OverlayXMode>('distance');
-  const [tool, setTool] = useState<Tool>('range');
+  // Owner's call (2026-11-30): a touch on the chart shows the values at one place by default.
+  const [tool, setTool] = useState<Tool>('point');
   const [pointIndex, setPointIndex] = useState<number | null>(null);
   const [selection, setSelection] = useState<IndexRange | null>(null);
   const [zoom, setZoom] = useState<IndexRange | null>(null);
@@ -104,6 +114,8 @@ export function WorkoutRouteData({ points, plan, progression = false, renderMap 
   const dragRef = useRef<{ pointerId: number; anchor: number; startX: number; moved: boolean } | null>(null);
   const [W, setW] = useState(DEFAULT_W);
   const plotH = stripHeightFor(W);
+  const gutter = yGutterFor(W);
+  const plotW = W - gutter;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -162,7 +174,8 @@ export function WorkoutRouteData({ points, plan, progression = false, renderMap 
     const rect = hostRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || !domain) return null;
     // The data strips run left to right like the watch: the start of the run is at the left edge.
-    return indexAtRatio(track, domain, (clientX - rect.left) / rect.width);
+    const inner = rect.width - gutter;
+    return inner > 0 ? indexAtRatio(track, domain, (clientX - rect.left - gutter) / inner) : null;
   };
 
   const handleDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -238,8 +251,8 @@ export function WorkoutRouteData({ points, plan, progression = false, renderMap 
   const map = renderMap(view);
   const ticks = domain ? axisTicks(domain, mode, W < 420 ? 5 : 7) : [];
   const pointX = shownPoint !== null ? xAtIndex(track, shownPoint) : null;
-  const crossPx = domain && pointX !== null && pointX >= domain.min && pointX <= domain.max ? xToPx(domain, pointX, W) : null;
-  const selectionPx = domain && shownSelection ? selectionPixels(track, domain, shownSelection, W) : null;
+  const crossPx = domain && pointX !== null && pointX >= domain.min && pointX <= domain.max ? xToPx(domain, pointX, plotW) : null;
+  const selectionPx = domain && shownSelection ? selectionPixels(track, domain, shownSelection, plotW) : null;
   const hintId = 'route-data-hint';
   const hint = tool === 'point'
     ? t('Drag across the charts to see values and the point on the map')
@@ -266,7 +279,7 @@ export function WorkoutRouteData({ points, plan, progression = false, renderMap 
                 value={mode}
                 onChange={changeMode}
                 options={[
-                  { value: 'distance', label: t('km') },
+                  { value: 'distance', label: t('Distance') },
                   { value: 'time', label: t('Time') },
                 ]}
               />
@@ -337,16 +350,17 @@ export function WorkoutRouteData({ points, plan, progression = false, renderMap 
             style={{ touchAction: 'pan-y', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}
             data-testid="route-data-strips"
           >
-            {series.map((entry, position) => {
-              const last = position === series.length - 1;
+            {series.map((entry) => {
               return (
                 <Strip
                   key={entry.metric}
                   series={entry}
                   domain={domain}
                   width={W}
+                  gutter={gutter}
                   plotH={plotH}
-                  ticks={last ? ticks : null}
+                  ticks={ticks}
+                  axisName={mode === 'distance' ? t('Distance (km)') : t('Time')}
                   bands={bands}
                   selectionPx={selectionPx}
                   crossPx={crossPx}
@@ -401,9 +415,11 @@ function stripValue(
 function Strip({
   series,
   domain,
-  width,
+  width: fullWidth,
+  gutter,
   plotH,
   ticks,
+  axisName,
   bands,
   selectionPx,
   crossPx,
@@ -413,8 +429,12 @@ function Strip({
   series: StripSeries;
   domain: XDomain;
   width: number;
+  /** The value column at the left; the plot fills the rest. */
+  gutter: number;
   plotH: number;
   ticks: ReturnType<typeof axisTicks> | null;
+  /** What the values under the strip count: "Distance (km)" or "Time". */
+  axisName: string;
   bands: ReturnType<typeof placePlanBands>;
   selectionPx: { left: number; right: number } | null;
   crossPx: number | null;
@@ -422,7 +442,10 @@ function Strip({
   dotValue: number | null;
 }) {
   const { metric } = series;
+  const width = fullWidth - gutter;
   const inner = plotH - 6;
+  // Round values on faint gridlines, like Garmin Connect: as many as the strip height holds without crowding.
+  const yTicks = useMemo(() => stripYTicks(series, Math.max(2, Math.floor(inner / Y_TICK_GAP_PX) + 1)), [series, inner]);
   const line = useMemo(() => stripPath(series, domain, width, inner), [series, domain, width, inner]);
   const area = useMemo(() => (metric === 'elevation' ? stripAreaPath(series, domain, width, inner) : ''), [metric, series, domain, width, inner]);
   const height = plotH + (ticks ? TICK_SPACE : 0);
@@ -448,8 +471,17 @@ function Strip({
           </span>
         ) : null}
       </div>
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="block w-full overflow-visible" aria-hidden="true">
-        <g>
+      <svg width={fullWidth} height={height} viewBox={`0 0 ${fullWidth} ${height}`} className="block w-full overflow-visible" aria-hidden="true">
+        {yTicks.map((tick) => {
+          const y = 3 + stripY(series, tick.value, inner);
+          return (
+            <g key={tick.value} data-testid="route-data-y-tick">
+              <line x1={gutter} x2={fullWidth} y1={y} y2={y} stroke="var(--g-text)" strokeOpacity={0.14} strokeWidth={1} strokeDasharray="2 4" />
+              <text x={gutter - 6} y={y} dy="0.35em" textAnchor="end" className="g-rd-tick">{tick.label}</text>
+            </g>
+          );
+        })}
+        <g transform={`translate(${gutter} 0)`}>
         {bands.map((band) => {
           const left = Math.max(0, xToPx(domain, band.startX, width));
           const right = Math.min(width, xToPx(domain, band.endX, width));
@@ -476,9 +508,12 @@ function Strip({
           const x = xToPx(domain, tick.value, width);
           const anchor = x < 16 ? 'start' : x > width - 16 ? 'end' : 'middle';
           return (
-            <text key={tick.value} x={Math.min(width, Math.max(0, x))} y={plotH + 15} textAnchor={anchor} className="g-rd-tick">{tick.label}</text>
+            <text key={tick.value} x={gutter + Math.min(width, Math.max(0, x))} y={plotH + 15} textAnchor={anchor} className="g-rd-tick">{tick.label}</text>
           );
         })}
+        {ticks ? (
+          <text x={gutter + width / 2} y={plotH + 33} textAnchor="middle" direction={dirFor(getLang())} className="g-rd-tick" data-testid="route-data-x-name">{axisName}</text>
+        ) : null}
       </svg>
     </div>
   );

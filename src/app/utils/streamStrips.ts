@@ -139,6 +139,35 @@ export function buildStripSeries(
   return { metric, buckets, min: low - pad, max: high + pad, inverted: metric === 'pace' };
 }
 
+export interface YTick {
+  value: number;
+  label: string;
+}
+
+// Round steps for the value scale beside each strip, like the watch app: pace in seconds per km, the rest in units.
+const PACE_Y_STEPS = [5, 10, 15, 20, 30, 60, 120, 300];
+const UNIT_Y_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
+
+/**
+ * Round values inside the strip's range (at most `maxTicks`), for gridlines and their labels. Pace reads as m:ss,
+ * the rest as whole numbers.
+ */
+export function stripYTicks(series: Pick<StripSeries, 'metric' | 'min' | 'max'>, maxTicks = 3): YTick[] {
+  const span = series.max - series.min;
+  if (!(span > 0) || maxTicks < 1) return [];
+  const steps = series.metric === 'pace' ? PACE_Y_STEPS : UNIT_Y_STEPS;
+  const fits = (step: number) => Math.floor(series.max / step) - Math.ceil(series.min / step) + 1;
+  const step = steps.find((candidate) => fits(candidate) <= maxTicks) ?? steps[steps.length - 1];
+  const ticks: YTick[] = [];
+  for (let k = Math.ceil(series.min / step); k * step <= series.max + 1e-9; k += 1) {
+    const value = k * step;
+    if (series.metric === 'pace' && value <= 0) continue;
+    const whole = Math.round(value);
+    ticks.push({ value, label: series.metric === 'pace' ? `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}` : String(whole) });
+  }
+  return ticks;
+}
+
 /** Vertical pixel of a value inside a strip of `height` (clamped to the strip). */
 export function stripY(series: Pick<StripSeries, 'min' | 'max' | 'inverted'>, value: number, height: number): number {
   const ratio = Math.min(1, Math.max(0, (value - series.min) / (series.max - series.min)));

@@ -19,6 +19,7 @@ import {
   stripPath,
   stripValueAt,
   stripY,
+  stripYTicks,
   trackDomain,
   xAtIndex,
 } from './streamStrips.ts';
@@ -126,6 +127,13 @@ test('ticks stay readable and follow the zoom', () => {
   assert.deepEqual(axisTicks({ min: 1, max: 2 }, 'distance').map((tick) => tick.label), ['1.0', '1.2', '1.4', '1.6', '1.8', '2.0']);
   assert.deepEqual(axisTicks({ min: 0, max: 15 }, 'time').map((tick) => tick.label), ['0:00', '5:00', '10:00', '15:00']);
   assert.deepEqual(axisTicks({ min: 0, max: 95 }, 'time').map((tick) => tick.label), ['0:00', '20:00', '40:00', '1:00:00', '1:20:00']);
+});
+
+test('side values are round, never more than the strip holds (owner 2026-11-30)', () => {
+  assert.deepEqual(stripYTicks({ metric: 'pace', min: 250, max: 330 }, 4).map((tick) => tick.label), ['4:20', '4:40', '5:00', '5:20']);
+  assert.deepEqual(stripYTicks({ metric: 'hr', min: 120, max: 175 }, 4).map((tick) => tick.label), ['120', '140', '160']);
+  assert.deepEqual(stripYTicks({ metric: 'hr', min: 120, max: 175 }, 2).map((tick) => tick.label), ['150']);
+  assert.deepEqual(stripYTicks({ metric: 'cadence', min: 170, max: 170 }, 4), []);
 });
 
 test('a tap selects the planned step, numbering only the work reps', () => {
