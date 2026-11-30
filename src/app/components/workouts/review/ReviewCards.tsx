@@ -23,7 +23,7 @@ import { cn } from '../../ui/utils';
 import { blockName, describePartial } from './ExecutionProfile';
 import { dotPosition, endBlocks, ladderBlocks, ladderItems, ladderSummary, plannedLengthLabel, restAfter, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, stridesRows, targetTip, valueTone, wholeSummary, type ExtraRun, type LadderItem } from './segment-ladder';
 import { CommentImage } from '../WorkoutThread';
-import { effortWord, floatName, isRestType, segmentTypeOf, typeChips, type SegmentType } from './segment-ladder-filters';
+import { effortWord, feelInPlaceOfTarget, floatName, isRestType, segmentTypeOf, typeChips, type SegmentType } from './segment-ladder-filters';
 import { t } from '../../../i18n/i18n.ts';
 
 // ---- insights ------------------------------------------------------------------------------------------
@@ -374,6 +374,8 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
     : typeFilter === 'strides' ? strideBlocks
     : ends.filter((block) => segmentTypeOf(block) === typeFilter);
   const main = ladderSummary(ladder);
+  // Every segment by feel: no target bar on any row, so the in/fast/slow legend has nothing to explain.
+  const allByFeel = ladder.length > 0 && ladder.every((block) => feelInPlaceOfTarget(block) != null);
   const ofMain = typeFilter === 'run' || typeOptions.length === 0;
   const own = typeFilter == null && typeOptions.length > 0 ? wholeSummary(blocks, extra) : ladderSummary(picked);
   const isMainPart = typeFilter === 'run' && (ends.length > 0 || blocks.some((block) => block.kind === 'recovery'));
@@ -403,18 +405,19 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
       const mark = ran ? segmentMark(rest.targetUnit === 'hr' ? rest.avgHr : rest.actualPaceSeconds, rest) : null;
       const tone = mark?.tone ?? null;
       const tipKey = `rest-${rest.key}`;
+      const feel = feelInPlaceOfTarget(rest);
       return (
         <div key={`rest-${block.key}`} className="g-ladder-row g-ladder-rep g-ladder-float" data-testid={`review-segment-${block.stepIndex}-rest`}>
           <span className="g-ladder-chev" aria-hidden="true" />
           <span className="g-ladder-num">{number != null ? <span>{number}</span> : null}</span>
-          <TimeDistance block={rest} note={floatName(rest.floatFeel)} />
-          <LadderTrack
+          <TimeDistance block={rest} note={feel ? null : floatName(rest.floatFeel)} />
+          {feel ? <span className="g-ladder-track g-ladder-track-word" data-testid={`review-segment-${block.stepIndex}-rest-feel`}><bdi>{feel}</bdi></span> : <LadderTrack
             position={mark?.position ?? null}
             tone={tone}
             tip={targetTip(rest)}
             tipOpen={tip === tipKey}
             onTip={(show) => setTip(show ? tipKey : null)}
-          />
+          />}
           <bdi dir="ltr" className={cn('g-ladder-pace font-bold', tone ? PACE_TONE[tone] : 'text-g-text')}>{ran ? paceClock(rest.actualPaceSeconds) : '—'}</bdi>
           <span className="g-ladder-hr">{rest.avgHr != null ? Math.round(rest.avgHr) : '—'}</span>
         </div>
@@ -449,6 +452,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
     const tone = mark?.tone ?? null;
     const tipText = targetTip(block);
     const tipKey = `${block.key}`;
+    const feel = feelInPlaceOfTarget(block);
     return (
       <div key={block.key} className={cn('g-ladder-group', isOpen && 'is-open', number == null && 'is-inner')}>
         <div
@@ -462,14 +466,15 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
             </button>
           ) : <span className="g-ladder-chev" aria-hidden="true" />}
           <span className="g-ladder-num">{number != null ? <span>{number}</span> : null}</span>
-          <TimeDistance block={block} note={ran ? effortWord(block) : plannedLengthLabel(block)} />
-          <LadderTrack
+          {/* By feel the word moves from under the time to where the target bar stands, so it is not said twice. */}
+          <TimeDistance block={block} note={feel ? null : ran ? effortWord(block) : plannedLengthLabel(block)} />
+          {feel ? <span className="g-ladder-track g-ladder-track-word" data-testid={`review-segment-${block.stepIndex}-feel`}><bdi>{feel}</bdi></span> : <LadderTrack
             position={mark?.position ?? null}
             tone={tone}
             tip={tipText}
             tipOpen={tip === tipKey}
             onTip={(show) => setTip(show ? tipKey : null)}
-          />
+          />}
           <bdi dir="ltr" className={cn('g-ladder-pace font-bold', tone ? PACE_TONE[tone] : 'text-g-text')}>{ran ? paceClock(block.actualPaceSeconds) : '—'}</bdi>
           <span className="g-ladder-hr">{hr ?? '—'}</span>
         </div>
@@ -620,7 +625,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
               }))
               : items.map((item, position) => (item.kind === 'single' ? segmentRow(item.block, position + 1) : setRow(item, position + 1)))}
           </div>
-          {typeFilter === 'recover' || typeFilter === 'rest' ? null : <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--g-hair)] pt-2.5 t-caption text-g-text-2" data-testid="review-segments-legend">
+          {typeFilter === 'recover' || typeFilter === 'rest' || allByFeel ? null : <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--g-hair)] pt-2.5 t-caption text-g-text-2" data-testid="review-segments-legend">
             <span><span aria-hidden="true" style={{ color: DOT_FILL.good }}>● </span>{t('In target')}</span>
             <span><span aria-hidden="true" style={{ color: DOT_FILL.fast }}>● </span>{t('Faster than the target')}</span>
             <span><span aria-hidden="true" style={{ color: DOT_FILL.slow }}>● </span>{t('Slower than the target')}</span>
