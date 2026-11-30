@@ -1,6 +1,6 @@
 // Cards of the completed-workout review (approved sketch, sections 03-07): insights, the coach's suggested
 // recommendation, the athlete's coach note, the data tiles and the segments ladder (sketch E4).
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ChevronDown, ChevronsUpDown, Zap } from 'lucide-react';
 import type { WorkoutCommentDto, WorkoutStreamDto } from '../../../api/contracts';
 import { fetchWorkoutThread, postWorkoutComment } from '../../../api/workout-threads';
@@ -21,7 +21,7 @@ import { formatAppDate, formatDuration } from '../../../utils/formatters';
 import { GlassCard, ToneBadge } from '../../glass';
 import { cn } from '../../ui/utils';
 import { blockName, describePartial } from './ExecutionProfile';
-import { dotPosition, endBlocks, ladderBlocks, ladderItems, ladderSummary, plannedLengthLabel, restAfter, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, stridesRows, targetTip, valueTone, wholeSummary, type ExtraRun, type LadderItem } from './segment-ladder';
+import { dotPosition, scaleFit, endBlocks, ladderBlocks, ladderItems, ladderSummary, plannedLengthLabel, restAfter, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, stridesRows, targetTip, valueTone, wholeSummary, type ExtraRun, type LadderItem } from './segment-ladder';
 import { CommentImage } from '../WorkoutThread';
 import { effortWord, feelInPlaceOfTarget, floatName, isRestType, segmentTypeOf, typeChips, type SegmentType } from './segment-ladder-filters';
 import { t } from '../../../i18n/i18n.ts';
@@ -264,7 +264,8 @@ function TimeDistance(props: {
   const noteUnder = note ? <span className="g-ladder-cell-note"><bdi>{note}</bdi></span> : null;
   return (
     <>
-      <span className={cn('g-ladder-time', lead === 'time' && 'is-lead')} data-testid={timeTestId}>
+      {/* An hour-long time ("1:20:19") widens the whole column (glass.css); shorter ones keep it narrow. */}
+      <span className={cn('g-ladder-time', lead === 'time' && 'is-lead', ((seconds ?? 0) >= 3599.5 || (plannedClock != null && props.plannedSeconds! >= 3599.5)) && 'is-hours')} data-testid={timeTestId}>
         <bdi dir="ltr">{segmentClock(seconds)}{plannedClock ? <span className="g-ladder-of">/{plannedClock}</span> : null}</bdi>
         {lead !== 'distance' ? noteUnder : null}
       </span>
@@ -685,8 +686,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
             {/* Time and distance of every segment, as Garmin Connect lists its laps (owner 2026-11-18). */}
             <span className="g-ladder-time" aria-hidden="true">{t('Time')}</span>
             <span className="g-ladder-dist" aria-hidden="true">{t('Distance')}<span className="g-ladder-cell-note">{t('km')}</span></span>
-            {/* Physical order: fast on the left, slow on the right, in either text direction. */}
-            <span className="g-ladder-scale" dir="ltr" aria-hidden="true"><span>{t('Fast')}</span><span className="text-g-accent">{t('Target')}</span><span>{t('Slow')}</span></span>
+            <LadderScaleHead />
             <span className="g-ladder-pace" aria-hidden="true">{t('Pace')}</span>
             <span className="g-ladder-hr" aria-hidden="true">{t('HR')}</span>
           </div>
@@ -706,6 +706,40 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
  * Columns of the type chips: one row on a computer; on a phone full rows only (4 → 2+2, 5 → 3+2, 6 → 3+3), since
  * "התאוששות 6" needs a third of the card.
  */
+/**
+ * The bar's header, "Fast · Target · Slow" (physical order: fast on the left in either text direction). One line when
+ * the three words fit the bar; two lines only when they don't (an hour-long time widens its column, a narrow phone);
+ * "Target" alone when even that doesn't fit (owner 2026-11-30). Measured, so it follows the real width and font.
+ */
+function LadderScaleHead() {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [fit, setFit] = useState<'one' | 'two' | 'target'>('one');
+  useLayoutEffect(() => {
+    const scale = ref.current;
+    if (!scale) return undefined;
+    const textWidth = (node: Element | undefined) => {
+      if (!node) return 0;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getBoundingClientRect().width;
+    };
+    const measure = () => {
+      const [fast, target, slow] = Array.from(scale.children);
+      setFit(scaleFit({ fast: textWidth(fast), target: textWidth(target), slow: textWidth(slow) }, scale.clientWidth));
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(scale);
+    void document.fonts?.ready.then(measure);
+    return () => observer?.disconnect();
+  }, []);
+  return (
+    <span ref={ref} className="g-ladder-scale" data-fit={fit} dir="ltr" aria-hidden="true">
+      <span>{t('Fast')}</span><span className="text-g-accent">{t('Target')}</span><span>{t('Slow')}</span>
+    </span>
+  );
+}
+
 function chipColumns(count: number): CSSProperties {
   const phone = count <= 3 ? count : count === 4 ? 2 : 3;
   return { '--chip-cols': phone, '--chip-cols-wide': count } as CSSProperties;

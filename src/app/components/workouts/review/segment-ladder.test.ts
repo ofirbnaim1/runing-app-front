@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { BAND_END, BAND_START, dotPosition, segmentMark, endBlocks, extraAfterWorkout, ladderBlocks, ladderItems, ladderSummary, stridesRows, lapLabel, plannedLengthLabel, restAfter, segmentLengthLabel, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone, wholeSummary } from './segment-ladder.ts';
+import { BAND_END, BAND_START, dotPosition, scaleFit, segmentMark, endBlocks, extraAfterWorkout, ladderBlocks, ladderItems, ladderSummary, stridesRows, lapLabel, plannedLengthLabel, restAfter, segmentLengthLabel, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone, wholeSummary } from './segment-ladder.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 
 const pace = { targetUnit: 'pace' as const, targetFast: 335, targetSlow: 345, oneSided: false };
@@ -400,4 +400,13 @@ test('strides are never reps of the ladder; they have a row of their own with pa
   assert.match(stridesLi, /name=\{t\('Strides'\)\}/);
   assert.match(stridesLi, /row\.distanceKm/);
   assert.match(stridesLi, /seconds=\{row\.timeSeconds\}/);
+});
+
+test('the bar header is one line when its three words fit, two lines only when they do not (owner 2026-11-30)', () => {
+  const words = { fast: 22, target: 19, slow: 22 };
+  assert.equal(scaleFit(words, 76), 'one');
+  assert.equal(scaleFit(words, 71), 'one');
+  assert.equal(scaleFit(words, 70), 'two');
+  assert.equal(scaleFit(words, 46), 'two');
+  assert.equal(scaleFit(words, 45), 'target');
 });
