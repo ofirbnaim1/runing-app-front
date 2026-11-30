@@ -10,9 +10,10 @@ export type SegmentType = string;
 /** A chip: its type, its label and how many rows it keeps. */
 export type FilterChip = { key: SegmentType; label: string; count: number };
 
-const TYPE_ORDER: ReadonlyArray<SegmentType> = ['warmup', 'run', 'float-Fast', 'float-Medium', 'recover', 'rest', 'cooldown'];
+// Strides have a chip of their own (owner 2026-11-30: "a filter for every segment type"), after the warm-up they end.
+const TYPE_ORDER: ReadonlyArray<SegmentType> = ['warmup', 'strides', 'run', 'float-Fast', 'float-Medium', 'recover', 'rest', 'cooldown'];
 const TYPE_LABELS: Readonly<Record<SegmentType, string>> = {
-  warmup: 'Warm-up', run: 'Run', 'float-Fast': 'Fast', 'float-Medium': 'Medium', recover: 'Recovery', rest: 'Rest', cooldown: 'Cool-down',
+  warmup: 'Warm-up', strides: 'Strides', run: 'Run', 'float-Fast': 'Fast', 'float-Medium': 'Medium', recover: 'Recovery', rest: 'Rest', cooldown: 'Cool-down',
 };
 
 /** A step's type: work is a run, a float is its feel, other recoveries are a rest only when the plan stands still. */
@@ -39,12 +40,12 @@ export function isRestType(type: SegmentType | null): boolean {
   return type != null && (type === 'recover' || type === 'rest' || type.startsWith('float-'));
 }
 
-/** Type chips in Garmin's order, each with its count; none when the workout has a single type. */
-export function typeChips(blocks: ReadonlyArray<Pick<StepBlock, 'kind' | 'restKind' | 'floatFeel'>>): FilterChip[] {
-  const types = blocks.map(segmentTypeOf);
+/** Type chips in Garmin's order, each with its count; none when the workout has a single type. Strides are counted apart. */
+export function typeChips(blocks: ReadonlyArray<Pick<StepBlock, 'kind' | 'restKind' | 'floatFeel'>>, stridesCount = 0): FilterChip[] {
+  const types = [...blocks.map(segmentTypeOf), ...Array.from({ length: stridesCount }, () => 'strides')];
   // A float at a pace ("float-M") has its own chip, after the feels and before the recoveries.
   const paced = [...new Set(types.filter((type) => type.startsWith('float-') && !TYPE_ORDER.includes(type)))];
-  const order = [...TYPE_ORDER.slice(0, 4), ...paced, ...TYPE_ORDER.slice(4)];
+  const order = [...TYPE_ORDER.slice(0, 5), ...paced, ...TYPE_ORDER.slice(5)];
   const chips = order
     .map((key) => ({ key, label: TYPE_LABELS[key] ? t(TYPE_LABELS[key]) : floatName(key.slice('float-'.length)), count: types.filter((type) => type === key).length }))
     .filter((chip) => chip.count > 0);
