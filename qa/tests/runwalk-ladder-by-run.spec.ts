@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { athlete as seeded, authFile } from './qa-env';
+import { athlete as seeded, authFile, boardProposalUrl } from './qa-env';
 
 // 2026-11-21: Chen ran 15m + 22m, 10m + 15m + 18m with a short walk between, yet the week proposal gave her the
 // first ladder step, RNWK·15×(30s@E+90sW): none of her sessions was a ladder workout, so the ladder knew nothing.
@@ -43,28 +43,28 @@ async function asChen(page: Page, before: (days: number) => string, extra: Array
 }
 
 async function openAthlete(page: Page, week: string, athleteId: () => string) {
-  await page.goto(`/planning/proposal?week=${week}`);
+  await page.goto(boardProposalUrl(week));
   await expect.poll(athleteId).not.toBe('');
-  await page.goto(`/planning/proposal?week=${week}&athlete=${athleteId()}`);
+  await page.goto(boardProposalUrl(week, athleteId()));
 }
 
 test('a run/walk athlete who ran 22 minutes without a walk is not sent back to 30 seconds of running', async ({ page }) => {
   const { week, before } = nextWeek();
   await openAthlete(page, week, await asChen(page, before));
-  const rows = page.locator('.g-wp-dr:visible');
+  // The suggestions panel: one row per proposed run; the reason of each run rides on it (data-why).
+  const rows = page.locator('[data-suggestion-card]:visible [data-testid="card-run"]');
   await expect(rows.first()).toBeVisible();
   await expect(rows.filter({ hasText: /15×\(30s/ })).toHaveCount(0);
   const runwalk = rows.filter({ hasText: /RNWK|LADR|30m/ }).first();
   await expect(runwalk).toBeVisible();
-  await runwalk.getByRole('button', { name: 'למה האימון הזה' }).click();
-  await expect(page.getByText(/מדרגה אחת מעל 22 דק' ריצה ברצף/).first()).toBeVisible();
+  await expect(runwalk).toHaveAttribute('data-why', /מדרגה אחת מעל 22 דק' ריצה ברצף/);
   await page.screenshot({ path: test.info().outputPath('runwalk-by-run.png'), fullPage: true });
 });
 
 test('two sessions of 30 minutes without a walk: the regular proposal, no run/walk session', async ({ page }) => {
   const { week, before } = nextWeek();
   await openAthlete(page, week, await asChen(page, before, [{ days: 2, longest: 1800 }, { days: 0, longest: 1900 }]));
-  const rows = page.locator('.g-wp-dr:visible');
+  const rows = page.locator('[data-suggestion-card]:visible [data-testid="card-run"]');
   await expect(rows.first()).toBeVisible();
   await expect(rows.filter({ hasText: /RNWK/ })).toHaveCount(0);
 });

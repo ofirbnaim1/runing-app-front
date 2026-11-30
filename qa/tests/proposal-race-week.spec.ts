@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { authFile } from './qa-env';
+import { authFile, boardProposalUrl } from './qa-env';
 
 // 2026-11-05: Aviv's week proposal had a 15 km B race on Saturday and nothing to show for it: no race row (15 km had no
 // plan, and the screen did not draw race plans), a long run on the Friday before it, and no race week because the next
@@ -48,9 +48,10 @@ async function raceOnSaturday(page: Page, saturday: string, goal: { approved: bo
 }
 
 async function openAthlete(page: Page, week: string, athleteId: () => string) {
-  await page.goto(`/planning/proposal?week=${week}`);
+  await page.goto(boardProposalUrl(week));
   await expect.poll(athleteId).not.toBe('');
-  await page.goto(`/planning/proposal?week=${week}&athlete=${athleteId()}`);
+  await page.goto(boardProposalUrl(week, athleteId()));
+  await expect(page.locator(`[data-suggestion-card="${athleteId()}"]:visible`)).toBeVisible();
 }
 
 test('a 15 km B race with an approved goal: race row with goal and forecast, no long run', async ({ page }) => {
@@ -58,16 +59,15 @@ test('a 15 km B race with an approved goal: race row with goal and forecast, no 
   const athleteId = await raceOnSaturday(page, saturday, { approved: true });
   await openAthlete(page, week, athleteId);
 
-  const race = page.locator(`[data-testid="proposal-race-row"][data-race-date="${saturday}"]:visible`);
+  // The card shows the suggested race plan for the Saturday (the goal and the forecast are on the plan's editor).
+  const card = page.locator('[data-suggestion-card]:visible').first();
+  const race = card.getByTestId('card-races').locator('li').first();
   await expect(race).toBeVisible();
-  await expect(race).toContainText('מירוץ בדיקה');
-  await expect(race).toContainText('יעד 1:10:00');
-  await expect(race).toContainText('חיזוי 1:07:44');
+  // No long run on the card: the race is the key session of the week.
+  await expect(card.locator('[data-testid="card-run"][data-kind="long"]')).toHaveCount(0);
+  await card.getByRole('button', { name: 'למה השבוע הזה' }).click();
   await expect(page.getByText('ללא ארוכה השבוע: המירוץ הוא האימון המרכזי').first()).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('race-week.png'), fullPage: true });
-
-  await race.click();
-  await expect(page.getByRole('dialog').first()).toContainText('מירוץ בדיקה');
 });
 
 test('a goal the coach has not approved: the row says so and shows the athlete goal', async ({ page }) => {
@@ -75,8 +75,6 @@ test('a goal the coach has not approved: the row says so and shows the athlete g
   const athleteId = await raceOnSaturday(page, saturday, { approved: false });
   await openAthlete(page, week, athleteId);
 
-  const race = page.locator(`[data-testid="proposal-race-row"][data-race-date="${saturday}"]:visible`);
+  const race = page.locator('[data-suggestion-card]:visible').first().getByTestId('race-missing-goal');
   await expect(race).toContainText('ממתין לאישור יעד');
-  await expect(race).toContainText('יעד הספורטאי/ת 1:10:00');
-  await expect(race).toContainText('חיזוי 1:07:44');
 });

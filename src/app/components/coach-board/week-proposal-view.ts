@@ -166,6 +166,12 @@ export function longKmOf(result: AutofillResult | undefined, cells: ReadonlyArra
  * The proposal looks at next week, on every day of the week: the coach who builds a season on a Sunday finds the
  * weekly approval at once. Sending stays one week at a time.
  */
+/** "שבוע מוצע" opens on the board: the proposed week with its suggestions open beside it; an athlete focuses the board on them. */
+export function boardProposalPath(weekStart: string, athleteId?: string): string {
+  const athlete = athleteId ? `&athleteId=${encodeURIComponent(athleteId)}` : '';
+  return `/planning/assignments?week=${weekStart}&date=${weekStart}&panel=suggestions${athlete}`;
+}
+
 export function proposalWeekStart(today: string): string {
   return addDays(today, 7 - dayIndex(today));
 }

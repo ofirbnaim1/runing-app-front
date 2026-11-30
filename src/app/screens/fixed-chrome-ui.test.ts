@@ -142,7 +142,6 @@ test('screens move the page through pageScroll, never the window directly', () =
     'src/app/components/intake/IntakeFlow.tsx',
     'src/app/components/coach-board/AssignFlow.tsx',
     'src/app/screens/PlanningAthleteView.tsx',
-    'src/app/screens/WeekProposal.tsx',
   ]) {
     const source = read(file);
     assert.doesNotMatch(source, /window\.scroll(To|By)\(|window\.scrollY|window\.addEventListener\('scroll'/, file);

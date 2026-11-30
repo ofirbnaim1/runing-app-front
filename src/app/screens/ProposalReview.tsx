@@ -7,7 +7,6 @@ import { getPlanningSession } from '../planning-session';
 import { GlassCard, GlassEmptyState, GlassErrorState, GlassLoadingState, PageHeader, StatTile } from '../components/glass';
 import { useIsDesktopDialog } from '../components/ui/bottom-sheet';
 import { PageBackNavigation } from '../components/PageBackNavigation';
-import { WEEK_PROPOSAL_PATH } from '../components/coach-board/WeekProposalCard';
 import { ReadinessOverview } from '../components/coach/proposal-review/ReadinessOverview';
 import { ProposalDebrief, debriefStatusLabel, type SaveDebriefNote } from '../components/coach/proposal-review/ProposalDebrief';
 import {
@@ -149,7 +148,7 @@ export function ProposalReview() {
   return (
     <div className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-10 pt-safe lg:px-0 lg:pb-0 lg:pt-0" data-testid="proposal-review">
       <PageHeader
-        leading={<PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} allowedOrigins={[{ to: WEEK_PROPOSAL_PATH, label: t('Proposed week') }]} />}
+        leading={<PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} allowedOrigins={[{ to: '/planning/assignments', label: t('Proposed week') }]} />}
         title={t('Proposal review')}
         subtitle={t('Quality sessions and long runs: how many you approved as proposed')}
       />

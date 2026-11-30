@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { PageAudit } from './checks';
-import { athlete, authFile } from './qa-env';
+import { athlete, authFile, boardProposalUrl } from './qa-env';
 
 // Athletes unlike Noa: one who just joined (no watch, no plan, no runs, a very long name) and Itay with a race
 // in two weeks and two away days. Screens must not break, show NaN/empty shells, or cut the long name. Read-only.
@@ -55,9 +55,9 @@ for (const { who, paths } of ATHLETE_SCREENS) {
 
 test.describe('coach sees the varieties', () => {
   test.use({ storageState: authFile('coach') });
-  for (const path of ['/planning', '/planning/athletes', '/planning/proposal']) {
+  for (const path of ['/planning', '/planning/athletes', boardProposalUrl()]) {
     test(`long name on ${path}`, async ({ page }, info) => {
-      const audit = new PageAudit(page, info, `variety-coach${path.replaceAll('/', '-')}`);
+      const audit = new PageAudit(page, info, `variety-coach${path.replace(/[/?=&]/g, '-')}`);
       await page.goto(path);
       await audit.settle();
       await audit.run();

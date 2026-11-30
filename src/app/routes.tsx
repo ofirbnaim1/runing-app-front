@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createBrowserRouter, Link, Navigate, Outlet, ScrollRestoration, useLocation, type ScrollRestorationProps } from "react-router";
+import { ProposalRedirect } from "./navigation/ProposalRedirect";
 import { NotificationsPrompt } from "./components/me/NotificationsPrompt";
 import { lazyScreen } from "./navigation/lazyScreen";
 import { prefetchScreens, preloadScreen, screenChunks, screenForPath, screensForRole } from "./navigation/routeChunks.ts";
@@ -49,7 +50,6 @@ const PlanningAssignments = lazyScreen(screenChunks.planningAssignments, "Planni
 const PlanningAthleteView = lazyScreen(screenChunks.planningAthleteView, "PlanningAthleteView");
 const PlanningRaceCalculator = lazyScreen(screenChunks.planningRaceCalculator, "PlanningRaceCalculator");
 const RaceForecastAccuracy = lazyScreen(screenChunks.raceForecastAccuracy, "RaceForecastAccuracy");
-const WeekProposal = lazyScreen(screenChunks.weekProposal, "WeekProposal");
 const ProposalReview = lazyScreen(screenChunks.proposalReview, "ProposalReview");
 const PlanningHealthDeclarations = lazyScreen(screenChunks.planningHealthDeclarations, "PlanningHealthDeclarations");
 const OwnerDashboard = lazyScreen(screenChunks.ownerDashboard, "OwnerDashboard");
@@ -435,7 +435,7 @@ export const router = createBrowserRouter([
       },
       {
         path: "/planning/proposal",
-        element: <CoachRoute><WeekProposal /></CoachRoute>,
+        element: <CoachRoute><ProposalRedirect /></CoachRoute>,
       },
       {
         path: "/planning/proposal-review",

@@ -10,6 +10,9 @@ type Athlete = Login & { key: string; athleteId: string; name: string };
 
 export const seed = JSON.parse(fs.readFileSync(SEED_FILE, 'utf-8')) as { coach: Login; athletes: Athlete[] };
 export const athlete = (key: string) => seed.athletes.find((a) => a.key === key)!;
+/** The board on a week with its suggestions open (the old /planning/proposal screen redirects here); an athlete focuses the board on them. */
+export const boardProposalUrl = (week?: string, athleteId?: string) =>
+  `/planning/assignments?${week ? `week=${week}&date=${week}&` : ''}panel=suggestions${athleteId ? `&athleteId=${encodeURIComponent(athleteId)}` : ''}`;
 export const authFile = (who: string) => path.resolve(import.meta.dirname, `../.auth/${who}.json`);
 
 // Seeded FIT runs: activity id = 990000000 + index in seed_qa_club.py RUNS.
@@ -34,7 +37,7 @@ export const SCREENS: { who: string; name: string; path: string }[] = [
   { who: 'coach', name: 'coach-athlete-view', path: `/planning/athlete-view?athleteId=${encodeURIComponent(athlete('noa').athleteId)}` },
   { who: 'coach', name: 'coach-athletes', path: '/planning/athletes' },
   { who: 'coach', name: 'coach-conversations', path: '/planning/conversations' },
-  { who: 'coach', name: 'coach-proposal', path: '/planning/proposal' },
+  { who: 'coach', name: 'coach-proposal', path: '/planning/assignments?panel=suggestions' },
   { who: 'coach', name: 'coach-race-calculator', path: '/planning/race-calculator' },
   { who: 'coach', name: 'coach-race-forecasts', path: '/planning/race-forecasts' },
   { who: 'coach', name: 'coach-library', path: '/planning/templates' },
