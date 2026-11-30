@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { columnLabel, columnNumberFit, columnNumberSize } from './column-text.ts';
+import { columnLabel, columnLabelLines, columnNumberFit, columnNumberSize, isTwoLineLabel } from './column-text.ts';
+
+// 2026-11-30: on the phone the km labels ("ק"מ 1", "ק"מ 2") of a 12 km run ran into each other. The number goes under the word.
+test('a km label is two lines, the word over its number; other labels stay one line', () => {
+  assert.deepEqual(columnLabelLines('ק"מ 12', '12', 26, 11), ['ק"מ', '12']);
+  assert.deepEqual(columnLabelLines('ק"מ 4', '4', 8, 11), ['4']);
+  assert.deepEqual(columnLabelLines("670 מ'", '3', 60, 11), ["670 מ'"]);
+  assert.deepEqual(columnLabelLines('800m', '800m', 60, 11), ['800m']);
+  assert.equal(isTwoLineLabel('ק"מ 4'), true);
+  assert.equal(isTwoLineLabel("670 מ'"), false);
+});
 
 // 2026-11-11: on the phone the short last warm-up km read "6:06" on its side and its label lost "ק"מ" (just "4").
 test('a narrow column keeps its pace upright and smaller, never on its side', () => {

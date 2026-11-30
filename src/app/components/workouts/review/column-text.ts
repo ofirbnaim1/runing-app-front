@@ -31,3 +31,24 @@ export function columnNumberFit(text: string, width: number, full: number, min: 
 export function columnLabel(label: string, short: string, room: number, size: number): string {
   return textWidth(label, size) <= room ? label : short;
 }
+
+/** A km label ("ק"מ 4"): the word and its number, or null for any other label ("670 מ'", "800m"). */
+function kmParts(label: string): [string, string] | null {
+  const match = /^(\D+?)\s+(\d+)$/.exec(label);
+  return match ? [match[1], match[2]] : null;
+}
+
+/** True when the label is written as two lines (a km label), so the chart keeps room for the second line. */
+export function isTwoLineLabel(label: string): boolean {
+  return kmParts(label) !== null;
+}
+
+/**
+ * The lines under a column. A km label stands as two lines, the word over its number ("ק"מ" over "4"): side by side
+ * the labels of neighbouring km ran into each other (owner, 2026-11-30). Any other label is one line, as before.
+ */
+export function columnLabelLines(label: string, short: string, room: number, size: number): string[] {
+  const parts = kmParts(label);
+  if (!parts) return [columnLabel(label, short, room, size)];
+  return Math.max(textWidth(parts[0], size), textWidth(parts[1], size)) <= room ? parts : [short];
+}
