@@ -91,6 +91,14 @@ test('the summary names the length of equal reps once, counts hits, sums distanc
   assert.equal(ladderSummary([block({})]).name, '');
 });
 
+test('segments by feel are not counted in target (owner 2026-11-30: 4 × 30 s "Fast" hills showed "4/4 in target")', () => {
+  const feel = { targetUnit: null, targetFast: null, targetSlow: null, targetLabel: 'fast' };
+  const hills = Array.from({ length: 4 }, (_, i) => block({ stepIndex: i * 2 + 9, status: 'in_range', ...feel }));
+  assert.equal(ladderSummary(hills).hits, '');
+  // A workout mixing paced reps and a feel segment counts only the paced ones.
+  assert.equal(ladderSummary([block({ stepIndex: 1 }), block({ stepIndex: 3, status: 'slight' }), block({ stepIndex: 5, ...feel })]).hits, '1/2');
+});
+
 test('"All" sums every step run and the running after the workout (owner 2026-11-21)', () => {
   const steps = [
     block({ stepIndex: 0, kind: 'warmup', actualDistanceKm: 3, actualTimeSeconds: 1080 }),
