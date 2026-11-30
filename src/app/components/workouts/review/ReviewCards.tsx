@@ -158,34 +158,6 @@ export function CoachNoteCard({ activityId, athleteEmail }: { activityId: string
   );
 }
 
-// ---- data tiles ----------------------------------------------------------------------------------------
-
-type TilesProps = {
-  cadence: number | null;
-  elevationGain: number | null;
-};
-
-/** Coach only (2026-10-19): pace and HR moved to the summary card and the time in zones to the zones card. */
-export function ReviewDataTiles({ cadence, elevationGain }: TilesProps) {
-  const tiles: Array<{ key: string; label: string; value: string; unit?: string }> = [];
-  if (cadence) tiles.push({ key: 'cad', label: t('Cadence'), value: String(Math.round(cadence)), unit: t('spm') });
-  if (elevationGain != null) tiles.push({ key: 'climb', label: t('Climb'), value: String(Math.round(elevationGain)), unit: t('m') });
-  if (tiles.length === 0) return null;
-  return (
-    <GlassCard as="section" padding="sm" className="min-w-0" aria-label={t('Run data')} data-testid="review-data-tiles">
-      <dl className="m-0 grid grid-cols-2 gap-3">
-        {tiles.map((tile) => (
-          <div key={tile.key} className="flex min-w-0 flex-col gap-0.5">
-            <dt className="t-caption g-label">{tile.label}</dt>
-            <dd className="m-0 g-num whitespace-nowrap text-lg font-semibold leading-tight"><bdi dir="ltr">{tile.value}</bdi></dd>
-            {tile.unit ? <dd className="t-caption g-muted m-0 whitespace-nowrap"><bdi dir="ltr">{tile.unit}</bdi></dd> : null}
-          </div>
-        ))}
-      </dl>
-    </GlassCard>
-  );
-}
-
 // ---- segments ladder -----------------------------------------------------------------------------------
 
 type SegmentsProps = {
