@@ -59,3 +59,14 @@ export function effortWord(block: Pick<StepBlock, 'targetLabel'>): string | null
   const label = block.targetLabel;
   return label && EFFORT_LABELS[label] ? t(EFFORT_LABELS[label]) : null;
 }
+
+/**
+ * A step run by feel has no target to be judged on (owner 2026-11-30: 30 s "Fast" hills were shown against 6:30), so
+ * its row names the feel where the target bar stands ("Fast", "Medium", "Easy") and it never counts in target.
+ * Null when the step has a target, or no feel.
+ */
+export function feelInPlaceOfTarget(block: Pick<StepBlock, 'targetUnit' | 'targetLabel' | 'floatFeel'>): string | null {
+  if (block.targetUnit != null) return null;
+  if (block.floatFeel) return FEELS.has(block.floatFeel) ? t(block.floatFeel) : null;
+  return effortWord(block);
+}

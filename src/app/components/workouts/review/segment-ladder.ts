@@ -7,6 +7,7 @@ import { paceClock } from '../../../utils/workoutReview.ts';
 import { t } from '../../../i18n/i18n.ts';
 import { formatDurationUnits } from '../../../utils/formatters.ts';
 import { lapSeconds } from '../../../utils/lapTime.ts';
+import { feelInPlaceOfTarget } from './segment-ladder-filters.ts';
 
 /** The target band sits in the middle of the track: from BAND_START to BAND_END percent, measured from the fast (left) side. */
 export const BAND_START = 37.5;
@@ -192,7 +193,8 @@ export function extraAfterWorkout(plannedVsActual: Pick<WorkoutPlannedVsActualDt
 export function ladderSummary(ladder: ReadonlyArray<StepBlock>): LadderSummary {
   const lengths = new Set(ladder.map(plannedLengthLabel));
   const name = ladder.length > 1 && lengths.size === 1 ? plannedLengthLabel(ladder[0]) : '';
-  const judged = ladder.filter((block) => block.status !== 'none' && block.status !== 'not_run');
+  // A segment by feel has no target, so it is neither in nor out of one (owner 2026-11-30).
+  const judged = ladder.filter((block) => block.status !== 'none' && block.status !== 'not_run' && feelInPlaceOfTarget(block) == null);
   const inRange = judged.filter((block) => block.status === 'in_range' && !block.partial).length;
   const run = ladder.filter((block) => finite(block.actualDistanceKm) && block.actualDistanceKm > 0);
   const meters = run.reduce((sum, block) => sum + (block.actualDistanceKm ?? 0) * 1000, 0);

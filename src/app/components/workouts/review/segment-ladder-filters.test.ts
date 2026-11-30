@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { effortWord, floatName, isRestType, segmentTypeOf, typeChips } from './segment-ladder-filters.ts';
+import { effortWord, feelInPlaceOfTarget, floatName, isRestType, segmentTypeOf, typeChips } from './segment-ladder-filters.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 
 const block = (over: Partial<StepBlock>): StepBlock => ({
@@ -25,6 +25,18 @@ test('a step type follows Garmin: warm-up, run, a float by its feel, recovery, r
   assert.equal(segmentTypeOf(recovery(1, { floatFeel: 'Fast' })), 'float-Fast');
   assert.equal(segmentTypeOf(recovery(1)), 'recover');
   assert.equal(segmentTypeOf(recovery(1, { restKind: 'rest' })), 'rest');
+});
+
+test('a step by feel without a target names its feel where the bar stands (owner 2026-11-30)', () => {
+  const none = { targetUnit: null, targetFast: null, targetSlow: null };
+  assert.match(feelInPlaceOfTarget(block({ ...none, targetLabel: 'fast' })) ?? '', /^(מהיר|Fast)$/);
+  assert.match(feelInPlaceOfTarget(block({ ...none, targetLabel: 'medium' })) ?? '', /^(בינוני|Medium)$/);
+  assert.match(feelInPlaceOfTarget(block({ ...none, targetLabel: 'easy' })) ?? '', /^(קל|Easy)$/);
+  assert.match(feelInPlaceOfTarget(recovery(1, { ...none, floatFeel: 'Medium' })) ?? '', /^(בינוני|Medium)$/);
+  // A target keeps its bar; a step with neither a target nor a feel keeps the empty bar it had.
+  assert.equal(feelInPlaceOfTarget(block({ targetLabel: 'fast' })), null);
+  assert.equal(feelInPlaceOfTarget(block({ ...none })), null);
+  assert.equal(feelInPlaceOfTarget(recovery(1, { ...none, floatFeel: 'M' })), null);
 });
 
 test('only the rest types list the rests after the segments', () => {
