@@ -274,6 +274,26 @@ test('the performance tab: one period selector, months show the verdict, hero, m
   });
 });
 
+test('runs by week: one table with one header, the week as a side cell over its runs, no week rows, a part switch on the phone', async () => {
+  await withServer(async (server) => {
+    const oldRun = { activityId: 'r0', activityDate: '2026-05-01T07:00:00', date: '2026-05-01', totalDistanceKm: 5, totalTimeSeconds: 1800, workoutName: 'Easy run' };
+    const html = await renderPerformance(server, { initialPeriod: '4', runs: [oldRun, ...PERFORMANCE_PROPS.runs] });
+    const desk = html.slice(html.indexOf('data-testid="progress-week-table"'), html.indexOf('</table>', html.indexOf('data-testid="progress-week-table"')));
+    assert.equal((desk.match(/<thead/g) ?? []).length, 1, 'the column headers show once, not per week');
+    assert.equal((desk.match(/data-testid="progress-week"/g) ?? []).length, 17, 'every week is a body of the one table');
+    assert.match(desk, /<td rowSpan="1"|<td rowspan="1"/i, 'the week is a cell at the side');
+    assert.match(desk, /until/, 'the week cell shows its dates');
+    assert.doesNotMatch(desk, />0 runs</, 'a week without runs shows only its dates, not "0 km · 0 runs" in a tall cell');
+    assert.doesNotMatch(desk, /plan \d|than the last|Faster by|Slower by/, 'no bar, no plan and no "vs previous" in the table');
+    assert.match(desk, /data-kind="unplanned" data-testid="progress-row"[^]*?—/, 'a run without a main part shows a dash');
+    assert.match(html, /data-testid="progress-phone-table" data-part="main"/, 'the phone opens on the main part');
+    assert.match(html, /data-testid="progress-part-switch"/);
+    assert.match(html, /data-filter="\*"[^>]*>Clear</, 'all types on: the clear chip');
+    assert.equal((html.match(/data-filter="(tempo|intervals|long|easy|unplanned)"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-filter="(tempo|intervals|long|easy|unplanned)"/g) ?? []).length, 5, 'the table opens with every type on');
+    assert.equal(html.includes('data-filter="all"'), false, 'no single-choice "All" chip');
+  });
+});
+
 test('the performance tab, a range longer than the saved runs: not enough data instead of numbers that repeat a shorter range', async () => {
   await withServer(async (server) => {
     const html = await renderPerformance(server, { initialPeriod: '4' });
