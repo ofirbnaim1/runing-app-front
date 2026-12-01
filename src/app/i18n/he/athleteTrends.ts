@@ -98,5 +98,9 @@ export const athleteTrendsHe: Dictionary = {
   'Run type': 'סוג ריצה',
   'plan {km}': 'תכנון {km}',
   'Loading the main parts…': 'טוען את החלקים המרכזיים…',
-  'No runs of this type in the period': 'אין ריצות מהסוג הזה בתקופה',
+  'until': 'עד',
+  'No runs of the chosen types': 'אין ריצות מהסוגים שנבחרו',
+  'No run type chosen. Tap a type to show only it': 'לא נבחר סוג ריצה. לחיצה על סוג מציגה רק אותו',
+  'Lilac background = main part': 'רקע לילך = חלק מרכזי',
+  '— = no main part (easy, unplanned)': '— = אין חלק מרכזי (קל, לא מתוכנן)',
 };

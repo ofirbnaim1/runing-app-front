@@ -17,6 +17,7 @@ import { FoldedCard, MissedQualitySheet, NotEnoughData, PeriodSelector, TrendsCu
 import type { WorkoutComparisonMainSetDto } from '../../../api/contracts';
 import { fetchRunMainParts } from '../../../api/runcompare';
 import {
+  ALL_PROGRESS_KINDS,
   buildProgressRows,
   buildProgressVerdict,
   groupProgressWeeks,
@@ -296,7 +297,7 @@ export function AthletePerformancePanel(props: Props) {
   const [weekStart, setWeekStart] = useState(() => getWeekStart(props.todayIso));
   const [missedOpen, setMissedOpen] = useState(false);
   const [loadOpen, setLoadOpen] = useState(false);
-  const [filter, setFilter] = useState<ProgressFilter>('all');
+  const [filter, setFilter] = useState<ProgressFilter>(ALL_PROGRESS_KINDS);
   const week = period === 'week';
   const trends = useMemo(
     () => buildCoachTrends({ period, runs, plans, today: todayIso, weekStart: week ? weekStart : undefined, maxHr: maxHr ?? undefined }),
@@ -314,11 +315,9 @@ export function AthletePerformancePanel(props: Props) {
   const weekStarts = useMemo(() => [...progressWeeks].reverse().map((item) => item.weekStart), [progressWeeks]);
   const paceSeries = useMemo(() => paceSeriesByWeek(rows, trends.window), [rows, trends.window]);
   const verdict = useMemo(() => buildProgressVerdict(rows), [rows]);
-  const plannedKm = useMemo(() => new Map(trends.weeks.map((item) => [item.weekStart, item.plannedKm] as const)), [trends.weeks]);
   const runsTable = (
     <ProgressRunsTable
       weeks={progressWeeks}
-      plannedKm={plannedKm}
       filter={filter}
       onFilter={setFilter}
       onOpenRun={(row) => props.onOpenRun?.(row)}

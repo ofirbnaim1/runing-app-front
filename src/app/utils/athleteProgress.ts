@@ -10,8 +10,11 @@ import { classifyWorkoutKind } from './workoutKinds.ts';
 
 /** The chips of the table, in the Library's wording: tempo, intervals, long, easy, unplanned (and the rest). */
 export type ProgressKind = 'tempo' | 'intervals' | 'long' | 'easy' | 'unplanned' | 'other';
-export const PROGRESS_FILTERS = ['all', 'tempo', 'intervals', 'long', 'easy', 'unplanned'] as const;
-export type ProgressFilter = (typeof PROGRESS_FILTERS)[number];
+/** The type chips, in order; "other" shows only when the period has such a run. */
+export const PROGRESS_KINDS: readonly ProgressKind[] = ['tempo', 'intervals', 'long', 'easy', 'unplanned', 'other'];
+/** The types the table shows: several at once; the table opens with every type on. */
+export type ProgressFilter = ReadonlySet<ProgressKind>;
+export const ALL_PROGRESS_KINDS: ProgressFilter = new Set(PROGRESS_KINDS);
 
 /** The kinds whose pace is followed over time (the chart lines and the verdict). */
 export const PACE_KINDS = ['tempo', 'intervals', 'long'] as const;
@@ -121,8 +124,19 @@ export function buildProgressRows(input: {
 }
 
 export function matchesFilter(row: ProgressRow, filter: ProgressFilter): boolean {
-  if (filter === 'all') return true;
-  return row.kind === filter;
+  return filter.has(row.kind);
+}
+
+/**
+ * A chip tap: a type that is on goes off and the rest stay; "*" (the clear chip) turns every type off, or, when
+ * none is on, every type back on.
+ */
+export function toggleProgressKind(filter: ProgressFilter, kind: ProgressKind | '*'): ProgressFilter {
+  if (kind === '*') return filter.size > 0 ? new Set() : ALL_PROGRESS_KINDS;
+  const next = new Set(filter);
+  if (next.has(kind)) next.delete(kind);
+  else next.add(kind);
+  return next;
 }
 
 /** The weeks of the window, newest first; every week is listed, also one without runs. */

@@ -5,13 +5,30 @@ import {
   buildProgressRows,
   buildProgressVerdict,
   groupProgressWeeks,
+  ALL_PROGRESS_KINDS,
   kindTrend,
   mainPartCandidates,
+  matchesFilter,
   paceSeriesByWeek,
   progressKindOf,
+  toggleProgressKind,
   type ProgressRow,
 } from './athleteProgress.ts';
 import { coachWindow, type CoachRun } from './coachTrends.ts';
+
+test('the type filter takes several types: a tap takes one off and the rest stay; clear turns all off, then all back on', () => {
+  const noEasy = toggleProgressKind(ALL_PROGRESS_KINDS, 'easy');
+  assert.equal(noEasy.has('easy'), false);
+  for (const kind of ['tempo', 'intervals', 'long', 'unplanned'] as const) assert.ok(noEasy.has(kind), `${kind} stays on`);
+  const row = (kind: ProgressRow['kind']) => ({ kind } as ProgressRow);
+  assert.equal(matchesFilter(row('easy'), noEasy), false);
+  assert.equal(matchesFilter(row('tempo'), noEasy), true);
+  const none = toggleProgressKind(noEasy, '*');
+  assert.equal(none.size, 0, 'clear turns every type off');
+  assert.deepEqual([...toggleProgressKind(none, 'tempo')], ['tempo'], 'after clear, a tap shows only that type');
+  assert.equal(toggleProgressKind(none, '*').size, ALL_PROGRESS_KINDS.size, 'with none on, the clear chip turns all back on');
+  assert.equal(toggleProgressKind(noEasy, 'easy').has('easy'), true, 'a second tap brings the type back');
+});
 
 const TODAY = '2026-11-23';
 
