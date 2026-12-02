@@ -166,7 +166,9 @@ export class ExecutionChart {
         num.textContent = data.text;
         const dv = el('text', { class: 'g-num', 'font-weight': 600, fill: 'rgba(21,18,27,.8)', 'text-anchor': 'middle', direction: 'ltr' }, g);
         dv.textContent = data.mark;
-        const lab = el('text', { fill: '#f6f3fa', 'font-weight': 500, 'text-anchor': 'middle', opacity: 0 }, this.topLayer);
+        // A group with one <text> per line: lines in one <text> share a single bidi run, and the browser moved letters
+        // of "מקטע" onto the number's line ("מקט5" over "ע", owner 2026-12-02).
+        const lab = el('g', { fill: '#f6f3fa', 'font-weight': 500, 'text-anchor': 'middle', direction: 'rtl', opacity: 0, 'data-col-label': '' }, this.topLayer);
         cols.push({
           seg, ki, data, group, on: groupVisible(group, this.view), seconds: columnSeconds(data),
           x0: 0, x1: 0, top: 0, g, bar, box, rib, dot, edge, num, dv, lab,
@@ -435,17 +437,15 @@ export class ExecutionChart {
       if (col.lab.dataset.lines !== lines.join('\n')) {
         col.lab.dataset.lines = lines.join('\n');
         col.lab.textContent = '';
-        lines.forEach((line, index) => {
-          const span = el('tspan', { dy: index === 0 ? 0 : lineGap }, col.lab);
-          span.textContent = line;
-        });
+        for (const line of lines) el('text', {}, col.lab).textContent = line;
       }
       // Kept inside the chart: the first km sits at the right edge and its "ק"מ" is wider than the column.
       let cx = (x0 + x1) / 2;
       const half = labelHalfWidth(col.lab);
       cx = Math.max(this.padL + half, Math.min(this.W - half, cx));
-      for (const span of Array.from(col.lab.children)) span.setAttribute('x', String(cx));
-      set(col.lab, { x: cx, y: base + (phone ? 20 : 22), opacity: inSel && w >= 10 ? 1 : 0, 'font-weight': this.focus === col ? 700 : 500 });
+      const labelY = base + (phone ? 20 : 22);
+      Array.from(col.lab.children).forEach((line, index) => set(line as SVGElement, { x: cx, y: labelY + index * lineGap }));
+      set(col.lab, { opacity: inSel && w >= 10 ? 1 : 0, 'font-weight': this.focus === col ? 700 : 500 });
     }
     const off = (phone ? 30 : 34) + this.lift;
     for (const band of this.bands) {

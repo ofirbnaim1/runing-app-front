@@ -19,9 +19,10 @@ test('the warm-up columns keep their numbers upright and their km labels whole',
 
   const rotated = await stage.locator('text.g-num').evaluateAll((nodes) => nodes.filter((node) => (node.getAttribute('transform') ?? '').includes('rotate')).length);
   expect(rotated).toBe(0);
-  const labels = await stage.locator('svg text').evaluateAll((nodes) => nodes
+  // Each column label is a group of lines ("ק"מ" over "4"): read the whole group, not one line of it.
+  const labels = await stage.locator('[data-col-label]').evaluateAll((nodes) => nodes
     .filter((node) => Number(node.getAttribute('opacity') ?? '1') > 0.5 && (node.textContent ?? '').trim() !== '')
-    .map((node) => (node.textContent ?? '').trim()));
+    .map((node) => Array.from(node.children).map((line) => (line.textContent ?? '').trim()).join(' ')));
   // A km column under the open warm-up reads "ק"מ N", never a bare digit.
   expect(labels.filter((text) => /^\d$/.test(text))).toEqual([]);
 
