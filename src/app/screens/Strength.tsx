@@ -7,6 +7,7 @@ import { PageHeader } from '../components/glass';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { StrengthPlayer } from '../components/strength/StrengthPlayer';
+import { StrengthWaiverGate } from '../components/strength/StrengthWaiverGate';
 import { GROUPS } from '../components/strength/strength-exercises.ts';
 import { LEVELS, STRENGTH_WORKOUTS, TOTAL_EXERCISES, exercisesOf, levelName, workoutById } from '../components/strength/strength-workouts.ts';
 
@@ -19,6 +20,7 @@ export function Strength() {
   const { athleteEmail } = useSession();
   if (!isStrengthAudience(athleteEmail)) return <Navigate to="/" replace />;
   return (
+    <StrengthWaiverGate>
     <div className="st-page g-page-stack flex min-w-0 flex-col gap-[var(--g-space-section)] px-4 pt-safe pb-8 lg:p-0" data-testid="strength-library">
       <PageHeader
         leading={<PageBackNavigation fallback={HOME} allowedOrigins={[HOME]} />}
@@ -61,6 +63,7 @@ export function Strength() {
         </section>
       ))}
     </div>
+    </StrengthWaiverGate>
   );
 }
 
@@ -76,6 +79,7 @@ export function StrengthWorkoutScreen() {
   const { athleteEmail } = useSession();
   if (!isStrengthAudience(athleteEmail)) return <Navigate to="/" replace />;
   return (
+    <StrengthWaiverGate>
     <div className="st-page st-workout g-page-stack flex min-w-0 flex-col gap-[var(--g-space-section)] px-4 pt-safe pb-8 lg:p-0" data-testid="strength-workout">
       <PageHeader
         leading={<PageBackNavigation fallback={LIBRARY} allowedOrigins={[LIBRARY]} />}
@@ -120,5 +124,6 @@ export function StrengthWorkoutScreen() {
       </div>
       <StrengthPlayer title={workout.name} exercises={exercises} start={player ?? 0} open={player !== null} onOpenChange={(open) => { if (!open) setPlayer(null); }} />
     </div>
+    </StrengthWaiverGate>
   );
 }
