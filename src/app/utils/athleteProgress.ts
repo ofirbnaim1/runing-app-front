@@ -37,6 +37,8 @@ export type ProgressRow = {
   total: ProgressPart;
   /** The main part, or null when the run has none or it is the whole run. */
   main: (ProgressPart & { reps: number }) | null;
+  /** The reps run without the rests ("10×1K"); a fartlek that alternates shows its parts ("6×(3m/2m)"). */
+  structure: string | null;
 };
 
 export type ProgressWeek = { weekStart: string; end: string; rows: ProgressRow[]; km: number; isCurrent: boolean };
@@ -118,9 +120,20 @@ export function buildProgressRows(input: {
       main: showMain
         ? { km: set.distanceKm, paceSeconds: positive(set.paceSeconds) || null, hr: positive(set.avgHr) || null, reps: set.repCount }
         : null,
+      structure: showMain ? structureOf(set, plan?.workoutType, plan?.title || run.workoutName) : null,
     });
   }
   return rows.sort((a, b) => b.day.localeCompare(a.day));
+}
+
+/**
+ * What the reps were, without the rests: "10×1K". A fartlek that alternates fast and easy (3m/2m) shows both parts,
+ * since there the easy part is part of the work: "6×(3m/2m)" (owner, 2026-12-02).
+ */
+export function structureOf(set: WorkoutComparisonMainSetDto | undefined, workoutType: string | null | undefined, name: string | null | undefined): string | null {
+  if (!set) return null;
+  const fartlek = (workoutType ?? '').toLowerCase() === 'fartlek' || /^\s*FRTK\b/i.test(name ?? '');
+  return (fartlek && set.alternatingStructure?.trim()) || set.structure?.trim() || null;
 }
 
 export function matchesFilter(row: ProgressRow, filter: ProgressFilter): boolean {

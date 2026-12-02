@@ -60,8 +60,34 @@ function row(day: string, kind: ProgressRow['kind'], mainPace: number | null, to
     kind,
     total: { km: 10, paceSeconds: totalPace, hr: 150 },
     main: mainPace === null ? null : { km: 5, paceSeconds: mainPace, hr: 170, reps: 5 },
+    structure: null,
   };
 }
+
+test('the main part says what was run: reps only, a fartlek with its fast and easy parts', () => {
+  const window = coachWindow('1', TODAY);
+  const reps = run('2026-11-22', 14, { assignedWorkoutId: 'w1', isPlanned: true });
+  const fartlek = run('2026-11-20', 12, { assignedWorkoutId: 'w2', isPlanned: true });
+  const named = run('2026-11-19', 12, { assignedWorkoutId: 'w3', isPlanned: true });
+  const both = { structure: '6×3m', alternatingStructure: '6×(3m/2m)' };
+  const rows = buildProgressRows({
+    runs: [reps, fartlek, named],
+    plans: [
+      { assignedWorkoutId: 'w1', title: 'FRTK·5×(1K@T›1K@T/5m)', workoutType: 'intervals' },
+      { assignedWorkoutId: 'w2', title: 'x', workoutType: 'fartlek' },
+      { assignedWorkoutId: 'w3', title: 'FRTK·6×(3m@10K+2m@E)' },
+    ],
+    mainParts: new Map([
+      [reps.activityId, { ...set(10, 230, 171, 10), structure: '10×1K', alternatingStructure: null }],
+      [fartlek.activityId, { ...set(7.2, 250), ...both }],
+      [named.activityId, { ...set(7.2, 250), ...both }],
+    ]),
+    window,
+  });
+  assert.equal(rows[0].structure, '10×1K', 'the floats between rounds are not part of it');
+  assert.equal(rows[1].structure, '6×(3m/2m)', 'a fartlek shows its parts');
+  assert.equal(rows[2].structure, '6×(3m/2m)', 'a FRTK name is a fartlek too');
+});
 
 test('the type comes from the plan first, then from the name; no plan is unplanned', () => {
   const planned = { assignedWorkoutId: 'w1', isPlanned: true };
