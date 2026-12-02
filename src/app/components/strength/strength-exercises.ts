@@ -1,7 +1,7 @@
 // Generated from the figure kit's exercise list (65 exercises). Names stay in their original English; everything else is Hebrew.
 // A Latin name inside a Hebrew line is wrapped in FSI…PDI (⁨…⁩) so it keeps its own direction.
 export type StrengthExercise = { id: string; group: string; name: string; hint: string; dose: string; cue: string; part: string; check: string; easier: string; harder: string };
-export const GROUPS: Record<string, string> = {"legs":"רגליים וישבן","ham":"ירך אחורית","calf":"שוק וקרסול","jump":"קפיצות","box":"קפיצות קופסה","core":"ליבה","up":"פלג גוף עליון","mob":"מוביליטי ושחרור"};
+export const GROUPS: Record<string, string> = {"legs":"רגליים וישבן","ham":"ירך אחורית","calf":"שוק וקרסול","jump":"קפיצות","box":"נחיתה ובלימה","core":"ליבה","up":"פלג גוף עליון","mob":"מוביליטי ושחרור"};
 export const EXERCISES: StrengthExercise[] = [
   {"id":"dl","group":"ham","name":"Deadlift","hint":"מוט מהרצפה","dose":"3 × 5 · מוט","cue":"המוט מעל אמצע כף הרגל, הגב ישר והחזה פתוח. דוחפים את הרצפה ברגליים, והמוט עולה צמוד לגוף","part":"ישבן, ירך אחורית וגב","check":"הצלחות נוגעות ברצפה בתחתית, המוט עולה צמוד לשוקיים ולירכיים, והידיים נשארות ישרות","easier":"⁨Kettlebell Deadlift⁩ מהרצפה","harder":"עצירה מתחת לברך בדרך למעלה"},
   {"id":"hop","group":"jump","name":"Single-Leg Hops","hint":"ניתורים על רגל אחת","dose":"3 × 10 לכל רגל","cue":"מגע קצר וקפיצי על כרית כף הרגל, ברך רכה, והאגן יציב ולא נופל לצד","part":"שוק, קרסול וכף רגל","check":"רק רגל אחת נוגעת ברצפה, העקב לא נוחת, והרגל השנייה נשארת מקופלת מאחור","easier":"ניתורים על שתי רגליים","harder":"ניתורים קדימה ואחורה"},

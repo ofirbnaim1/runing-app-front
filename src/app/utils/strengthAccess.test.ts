@@ -5,7 +5,7 @@ import test from 'node:test';
 import { emailHash, isStrengthAudience } from './strengthAccess.ts';
 import { STRENGTH_NEWS_KEY, skipNewsWindowsForNewAthlete, strengthNewsText } from './strengthNews.ts';
 import { NEWS_KEY as DYNAMIC_WARMUP_NEWS_KEY } from './dynamicWarmupNews.ts';
-import { EXERCISES } from '../components/strength/strength-exercises.ts';
+import { EXERCISES, GROUPS } from '../components/strength/strength-exercises.ts';
 import { STRENGTH_WORKOUTS } from '../components/strength/strength-workouts.ts';
 
 const read = (relativePath: string) => readFileSync(resolve(process.cwd(), relativePath), 'utf8');
@@ -81,6 +81,10 @@ test('the workout names the owner approved', () => {
     'סקוואט וכוח רגליים', 'ירך אחורית וישבן', 'כוח על רגל אחת',
     'פליומטרי · קרסול ושוק', 'פליומטרי · גובה ומרחק', 'פליומטרי · בלימה',
   ]);
+  // No "קפיצות קופסה", and no line under a name that repeats the name.
+  assert.equal(GROUPS.box, 'נחיתה ובלימה');
+  assert.ok(!Object.values(GROUPS).includes('קפיצות קופסה'));
+  for (const workout of STRENGTH_WORKOUTS) assert.ok(!workout.why.startsWith(workout.name), workout.id);
 });
 
 test('the 9 workouts use every figure exercise exactly once', () => {
