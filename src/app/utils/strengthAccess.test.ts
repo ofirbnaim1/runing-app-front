@@ -29,6 +29,18 @@ test('the 9 workouts use every figure exercise exactly once', () => {
   assert.deepEqual([...used].sort(), EXERCISES.map((exercise) => exercise.id).sort());
 });
 
+test('exercise names keep their original English, every other text is Hebrew without sketch notes', () => {
+  for (const exercise of EXERCISES) {
+    assert.match(exercise.name, /^[A-Za-z0-9'/ -]+$/, exercise.id);
+    for (const field of [exercise.hint, exercise.cue, exercise.part, exercise.check, exercise.easier, exercise.harder]) {
+      assert.match(field, /[֐-׿]/, `${exercise.id}: ${field}`);
+      // A Latin run inside a Hebrew line is isolated (FSI…PDI), so it keeps its own direction.
+      assert.doesNotMatch(field.replace(/⁨[^⁩]*⁩/g, ''), /[A-Za-z]/, `${exercise.id}: ${field}`);
+      assert.doesNotMatch(field, /הדמות|בסבב הזה|תיקנתי|הוספתי|אדם אמיתי|נוחתים רך(?!ה)/, `${exercise.id}: ${field}`);
+    }
+  }
+});
+
 test('the 3.3 MB figure is never precached: it downloads only when an exercise opens', () => {
   assert.match(read('vite.config.ts'), /globIgnores: \[[^\]]*'strength\/\*\*'/);
 });

@@ -25,7 +25,7 @@ export function Strength() {
         title="אימוני כוח"
         subtitle={`${STRENGTH_WORKOUTS.length} אימונים לרצים · ${TOTAL_EXERCISES} תרגילים`}
       />
-      <p className="st-intro">בניתי לכם אימוני כוח לרצים. בוחרים אימון ועושים מתי שנוח לכם. הסטים והחזרות הם הצעה שלי, את המשקל והקצב אתם קובעים</p>
+      <p className="st-intro">בניתי לכם אימוני כוח לרצים. בוחרים אימון ועושים אותו מתי שנוח לכם. הסטים והחזרות הם הצעה שלי, ואת המשקל והקצב קובעים אתם</p>
       {LEVELS.map((level, li) => (
         <section key={level.id} className="st-level" aria-labelledby={`st-l-${level.id}`}>
           <header className="st-level-head">
@@ -91,7 +91,7 @@ export function StrengthWorkoutScreen() {
                 <button type="button" className="st-row" onClick={() => setPlayer(i)} data-testid="strength-row">
                   <span className="st-row-n">{i + 1}</span>
                   <span className="st-row-body">
-                    <b>{ex.name}</b>
+                    <b><bdi dir="ltr">{ex.name}</bdi></b>
                     <span className="st-row-hint">{GROUPS[ex.group]} · {ex.hint}</span>
                   </span>
                   <span className="st-row-dose">{ex.dose}</span>
@@ -103,13 +103,13 @@ export function StrengthWorkoutScreen() {
         </section>
         <aside className="st-side">
           <button type="button" className="g-btn g-btn-accent g-btn-block st-start" onClick={() => setPlayer(0)} data-testid="strength-start">
-            <Play aria-hidden="true" />להתחיל מהתרגיל הראשון
+            <Play aria-hidden="true" />התחלה מהתרגיל הראשון
           </button>
           <div className="st-note g-milky">
             <b>למה האימון הזה</b>
             <p>{workout.why}</p>
             <b>איך עושים</b>
-            <p>לפי הסדר מלמעלה למטה. מנוחה של דקה עד שתיים בין סט לסט. הסטים והחזרות הם הצעה שלי, את המשקל אתם קובעים לפי ההרגשה</p>
+            <p>לפי הסדר מלמעלה למטה. מנוחה של דקה עד שתיים בין סט לסט. הסטים והחזרות הם הצעה שלי, ואת המשקל קובעים לפי ההרגשה</p>
           </div>
           {next ? (
             <button type="button" className="st-next" onClick={() => navigate(`/strength/${next.id}`, { state: withBackNavigation({}, LIBRARY), replace: true })}>

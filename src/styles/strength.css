@@ -79,8 +79,8 @@
 .dw.st .st-text { text-align: start; }
 .st-cue { margin: 6px 0 0; font-size: 14.5px; line-height: 1.55; color: var(--g-text); text-wrap: pretty; }
 .st-more { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 0; }
-.st-more > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; font-size: 13px; line-height: 1.5; }
-.st-more dt { color: #d3a2ff; font-weight: 600; }
+.st-more > div { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 8px; font-size: 13px; line-height: 1.5; }
+.st-more dt { color: #d3a2ff; font-weight: 600; white-space: nowrap; }
 .st-more dd { margin: 0; color: var(--g-text-2); }
 .st-item b { font-size: 14px; font-weight: 700; }
 .dw.st:not(.is-desk) .st-item { height: 36px; }
