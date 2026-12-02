@@ -14,6 +14,7 @@ import { formatAppDate } from '../../utils/formatters';
 import { getDeviceId, healthDeclarationErrorMessage, nationalIdError, newClientRequestId, normalizeNationalId } from '../../utils/healthDeclaration.ts';
 import { isWaiverKnownSigned, rememberWaiverSigned, waiverProblems, type WaiverForm, type WaiverProblem } from '../../utils/strengthWaiver.ts';
 import { cn } from '../ui/utils';
+import { scrollPageTo } from '../../navigation/pageScroll.ts';
 
 const HOME = { to: '/', label: 'Home' };
 
@@ -32,6 +33,11 @@ export function StrengthWaiverGate({ children }: { children: ReactNode }) {
   const [text, setText] = useState<StrengthWaiverDto | null>(null);
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  // The form is long and the sign button sits at its bottom: once signed, the screen behind it opens at its title.
+  const [justSigned, setJustSigned] = useState(false);
+  useEffect(() => {
+    if (justSigned) scrollPageTo(0);
+  }, [justSigned]);
 
   useEffect(() => {
     if (signed) return;
@@ -68,7 +74,7 @@ export function StrengthWaiverGate({ children }: { children: ReactNode }) {
       ) : !text ? (
         <GlassLoadingState label={t('Loading the declaration')} />
       ) : (
-        <WaiverForm text={text} onSigned={(version) => { rememberWaiverSigned(version); setSigned(true); }} />
+        <WaiverForm text={text} onSigned={(version) => { rememberWaiverSigned(version); setSigned(true); setJustSigned(true); }} />
       )}
     </div>
   );
