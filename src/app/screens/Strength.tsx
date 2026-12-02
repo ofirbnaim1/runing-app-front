@@ -27,7 +27,7 @@ export function Strength() {
         title="אימוני כוח"
         subtitle={`${STRENGTH_WORKOUTS.length} אימונים לרצים · ${TOTAL_EXERCISES} תרגילים`}
       />
-      <p className="st-intro">בניתי לכם אימוני כוח לרצים. בוחרים אימון ועושים אותו מתי שנוח לכם. הסטים והחזרות הם הצעה שלי, ואת המשקל והקצב קובעים אתם</p>
+      <p className="st-intro">בניתי לכם {STRENGTH_WORKOUTS.length} תוכניות אימוני כוח לרצים, בשלוש רמות. בוחרים אימון ועושים אותו מתי שנוח לכם. הסטים והחזרות הם הצעה שלי, ואת המשקל והקצב קובעים אתם</p>
       {LEVELS.map((level, li) => (
         <section key={level.id} className="st-level" aria-labelledby={`st-l-${level.id}`}>
           <header className="st-level-head">

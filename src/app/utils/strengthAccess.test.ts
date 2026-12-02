@@ -44,6 +44,11 @@ test('the Home card and both screens check the audience', () => {
   assert.equal(screens.match(/if \(!isStrengthAudience\(athleteEmail\)\) return <Navigate to="\/" replace \/>;/g)?.length, 2);
 });
 
+// 2026-12-02: the owner's wording for the library intro (programs, counted from the library).
+test('the library intro says how many programs, in the coach voice', () => {
+  assert.match(read('src/app/screens/Strength.tsx'), /בניתי לכם \{STRENGTH_WORKOUTS\.length\} תוכניות אימוני כוח לרצים, בשלוש רמות\. בוחרים/);
+});
+
 test('the 9 workouts use every figure exercise exactly once', () => {
   const used = STRENGTH_WORKOUTS.flatMap((workout) => workout.exercises);
   assert.equal(STRENGTH_WORKOUTS.length, 9);
