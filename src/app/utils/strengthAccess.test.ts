@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { emailHash, isStrengthAudience } from './strengthAccess.ts';
-import { STRENGTH_NEWS_KEY, strengthNewsText } from './strengthNews.ts';
+import { STRENGTH_NEWS_KEY, skipNewsWindowsForNewAthlete, strengthNewsText } from './strengthNews.ts';
+import { NEWS_KEY as DYNAMIC_WARMUP_NEWS_KEY } from './dynamicWarmupNews.ts';
 import { EXERCISES } from '../components/strength/strength-exercises.ts';
 import { STRENGTH_WORKOUTS } from '../components/strength/strength-workouts.ts';
 
@@ -44,9 +45,36 @@ test('the Home card and both screens check the audience', () => {
   assert.equal(screens.match(/if \(!isStrengthAudience\(athleteEmail\)\) return <Navigate to="\/" replace \/>;/g)?.length, 2);
 });
 
+// 2026-12-02: a new athlete gets no "what's new" windows, and the drills chapter has no "new" tag any more.
+test('finishing the first-run screens marks both news windows seen; the drills chapter has no new tag', () => {
+  const store = new Map<string, string>();
+  const globals = globalThis as unknown as { window?: unknown };
+  const before = globals.window;
+  globals.window = { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) } };
+  try {
+    skipNewsWindowsForNewAthlete();
+    assert.equal(store.get('rc.strength.news.v1'), '1');
+    assert.equal(store.get(DYNAMIC_WARMUP_NEWS_KEY), '1');
+  } finally {
+    globals.window = before;
+  }
+  assert.match(read('src/app/screens/Onboarding.tsx'), /await completeOnboarding\(onboardingRequest\);\s+skipNewsWindowsForNewAthlete\(\);/);
+  const chapter = read('src/app/components/planning/DynamicWarmup.tsx');
+  assert.doesNotMatch(chapter, /dw-new"|showNew|New drills tag/);
+});
+
 // 2026-12-02: the owner's wording for the library intro (programs, counted from the library).
 test('the library intro says how many programs, in the coach voice', () => {
   assert.match(read('src/app/screens/Strength.tsx'), /בניתי לכם \{STRENGTH_WORKOUTS\.length\} תוכניות אימוני כוח לרצים, בשלוש רמות\. בוחרים/);
+});
+
+// 2026-12-02: the owner approved names that say what each workout builds, not the gear ("רגל אחת וקופסה").
+test('the workout names the owner approved', () => {
+  assert.deepEqual(STRENGTH_WORKOUTS.map((workout) => workout.name), [
+    'יציבות ברך וקרסול', 'ישבן ויציבות אגן', 'כוח רגליים בסיסי',
+    'סקוואט וכוח רגליים', 'ירך אחורית וישבן', 'כוח על רגל אחת',
+    'ניתורים, קרסול ושוק', 'קפיצות לגובה ולמרחק', 'נחיתות וקפיצות לקופסה',
+  ]);
 });
 
 test('the 9 workouts use every figure exercise exactly once', () => {
