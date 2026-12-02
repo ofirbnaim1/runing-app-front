@@ -824,6 +824,7 @@ export type CoachAttentionReason =
   | 'new_comment'
   | 'workout_to_review'
   | 'race_to_approve'
+  | 'goal_removed'
   | 'intake_submitted'
   | 'missed_key_session'
   | 'missed_workouts'
@@ -863,8 +864,18 @@ export interface CoachAttentionItem {
   note?: string | null;
   /** race_soon: the race's day (yyyy-MM-dd), so the link opens its race-day plan on the board. */
   date?: string | null;
-  /** race_to_approve: every race waiting for the coach, soonest first. Absent on older backends. */
+  /** race_to_approve: every race waiting for the coach, soonest first. goal_removed: the deleted upcoming races. Absent on older backends. */
   races?: ReadonlyArray<CoachAttentionRace> | null;
+}
+
+/** added: a new race; updated: an edit of a race the coach confirmed; removed: the athlete deleted it. */
+export type CoachAttentionRaceChange = 'added' | 'updated' | 'removed';
+
+/** One field the athlete changed, raw: dates yyyy-MM-dd, distance in km ("21.1"), priority "A"/"B"/"C". */
+export interface CoachAttentionRaceFieldChange {
+  field: 'title' | 'date' | 'distance' | 'goalTime' | 'priority' | 'notes' | string;
+  from?: string | null;
+  to?: string | null;
 }
 
 export interface CoachAttentionRace {
@@ -874,6 +885,12 @@ export interface CoachAttentionRace {
   date: string;
   distanceKm?: number | null;
   goalTime?: string | null;
+  /** Absent on older backends (read as "added"). */
+  change?: CoachAttentionRaceChange | null;
+  /** updated: what changed since the coach confirmed it; empty when nothing the coach sees changed. */
+  changes?: ReadonlyArray<CoachAttentionRaceFieldChange> | null;
+  /** removed: when the athlete deleted it (ISO date-time). */
+  removedAt?: string | null;
 }
 
 export interface CoachAttentionWorkout {

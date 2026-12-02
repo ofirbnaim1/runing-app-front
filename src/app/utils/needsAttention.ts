@@ -17,6 +17,8 @@ export const ATTENTION_REASON_ORDER = [
   'new_comment',
   'workout_to_review',
   'race_to_approve',
+  // The athlete deleted an upcoming race (goal) in the last 14 days; the coach marks it seen.
+  'goal_removed',
   // A new athlete sent the intake questionnaire (or an update the coach asked for).
   'intake_submitted',
   'missed_key_session',
@@ -62,6 +64,7 @@ const REASON_INFO: Record<string, Omit<AttentionReasonInfo, 'reason'>> = {
   // A planned workout the athlete ran (from 2026-10-19) that no coach marked reviewed yet.
   workout_to_review: { label: tk('Workout to review'), action: tk('Review the workout'), tone: 'planned' },
   race_to_approve: { label: tk('Race to approve'), action: tk('Approve the race'), tone: 'planned' },
+  goal_removed: { label: tk('Race deleted'), action: tk('Open the athlete'), tone: 'neutral' },
   intake_submitted: { label: tk('Filled in the intake questionnaire'), action: tk('Intake'), tone: 'planned' },
   missed_key_session: { label: tk('Missed a key session'), action: tk('Check in'), tone: 'missed' },
   away_conflict: { label: tk('Away on scheduled days'), action: tk('Move the workouts'), tone: 'partial' },
