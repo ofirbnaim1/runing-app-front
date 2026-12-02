@@ -73,11 +73,11 @@ export function StrengthPlayer({ title, exercises, start, open, onOpenChange }: 
   const last = at === exercises.length - 1;
   const text = (
     <div className="dw-text st-text" aria-live="polite">
-      <h3>{ex.name}</h3>
+      <h3><bdi dir="ltr">{ex.name}</bdi></h3>
       <p className="dw-dose">{ex.dose}</p>
       <p className="st-cue">{ex.cue}</p>
       <dl className="st-more">
-        <div><dt>נכון כש</dt><dd>{ex.check}</dd></div>
+        <div><dt>סימן שזה נכון</dt><dd>{ex.check}</dd></div>
         <div><dt>קל יותר</dt><dd>{ex.easier}</dd></div>
         <div><dt>קשה יותר</dt><dd>{ex.harder}</dd></div>
       </dl>
@@ -94,7 +94,7 @@ export function StrengthPlayer({ title, exercises, start, open, onOpenChange }: 
       title={title}
       description={`תרגיל ${at + 1} מתוך ${exercises.length}`}
       data-testid="strength-player"
-      footer={last ? <button type="button" className="g-btn g-btn-accent" onClick={() => onOpenChange(false)}>סיימתי, חזרה לאימון</button> : undefined}
+      footer={last ? <button type="button" className="g-btn g-btn-accent" onClick={() => onOpenChange(false)}>סיום וחזרה לאימון</button> : undefined}
     >
       <div className={cn('dw st', desktop && 'is-desk')}>
         <div className="dw-bar" aria-hidden="true">{exercises.map((item, i) => <i key={item.id} data-on={i <= at ? 'true' : undefined} />)}</div>
@@ -115,7 +115,7 @@ export function StrengthPlayer({ title, exercises, start, open, onOpenChange }: 
             {exercises.map((item, i) => (
               <button key={item.id} type="button" className="dw-item st-item" data-on={i === at ? 'true' : undefined} aria-pressed={i === at} aria-label={item.name} onClick={() => setAt(i)}>
                 <b>{i + 1}</b>
-                {desktop ? <><span>{item.name}</span><em>{item.dose}</em></> : null}
+                {desktop ? <><span><bdi dir="ltr">{item.name}</bdi></span><em>{item.dose}</em></> : null}
               </button>
             ))}
           </div>
