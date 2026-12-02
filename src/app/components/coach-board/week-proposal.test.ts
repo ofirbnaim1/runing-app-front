@@ -35,6 +35,7 @@ import {
   toProposalTemplates,
   workoutLevel,
   maintenanceQuality,
+  ownQualityCount,
   withWeekRace,
   seasonWeekKm,
   type ProposalTemplate,
@@ -210,7 +211,8 @@ test('no race ahead: two quality sessions, one the week after a race or in a lig
   assert.equal(qualityOf(propose()), 2);
   assert.equal(qualityOf(propose({ athlete: { history: history({ lastRaceDate: day(-10) }) } })), 2);
   assert.equal(qualityOf(propose({ mode: 'light' })), 1);
-  assert.equal(qualityOf(propose({ athlete: { history: history({ recentWeeksKm: [20, 22, 18] }) } })), 1);
+  // A low volume alone no longer cuts the week to one: only what the coach gave does.
+  assert.equal(qualityOf(propose({ athlete: { history: history({ recentWeeksKm: [20, 22, 18] }) } })), 2);
   assert.equal(maintenanceQuality(day(-7), WEEK, false), 1);
   assert.equal(maintenanceQuality(day(-8), WEEK, false), 2);
   assert.equal(maintenanceQuality(day(0), WEEK, false), 2);
@@ -680,11 +682,29 @@ test('a C race is run through: no phases from it, and in its week it takes one q
   assert.match(withRace.proposal!.notes.join(' '), /מירוץ B או C השבוע/);
 });
 
-test('the base phase holds two quality sessions from 40 km a week', () => {
-  const quality = (weeks: number[]) => propose({ athlete: { targetKm: 120, history: history({ recentWeeksKm: weeks, nextRace: race(14) }) } })
+test('two quality sessions a week, or as many as the coach gave lately to an athlete he still builds up', () => {
+  const session = (offset: number, workoutType: string) => ({ date: day(offset), code: 'x', workoutType, sourceTemplateId: null, executed: true, score: 90 });
+  const quality = (weeks: number[], recentQuality: WeekProposalHistory['recentQuality'] = []) => propose({ athlete: { targetKm: 120, history: history({ recentWeeksKm: weeks, nextRace: race(14), recentQuality }) } })
     .suggestions.filter((item) => item.kind === 'quality').length;
-  assert.equal(quality([34, 36, 33]), 1);
+  // The coach's rule (2026-12-02): two in the base phase too, whatever the volume.
+  assert.equal(quality([34, 36, 33]), 2);
   assert.equal(quality([42, 44, 41]), 2);
+  // A beginner the coach gives one quality session a week (+ easy and long runs): one.
+  const oneAWeek = [session(-3, 'fartlek'), session(-5, 'easy'), session(-1, 'long'), session(-10, 'progression'), session(-8, 'long'), session(-17, 'intervals')];
+  assert.equal(quality([20, 22, 18], oneAWeek), 1);
+  // Once he gives two in a week, the proposal follows.
+  assert.equal(quality([20, 22, 18], [...oneAWeek, session(-6, 'tempo')]), 2);
+});
+
+test('ownQualityCount: the most quality sessions of one of the last 4 weeks, approved proposals and run/walk left out', () => {
+  const session = (offset: number, workoutType: string, fromProposal = false) => ({ date: day(offset), code: 'x', workoutType, sourceTemplateId: null, executed: true, fromProposal });
+  assert.equal(ownQualityCount([], WEEK), null);
+  assert.equal(ownQualityCount([session(-2, 'tempo'), session(-4, 'progression'), session(-9, 'intervals')], WEEK), 2);
+  assert.equal(ownQualityCount([session(-2, 'easy'), session(-1, 'long')], WEEK), 1);
+  assert.equal(ownQualityCount([session(-2, 'runwalk'), session(-4, 'runwalk')], WEEK), 1);
+  // Older than 4 weeks: not read.
+  assert.equal(ownQualityCount([session(-30, 'tempo'), session(-31, 'tempo')], WEEK), null);
+  assert.equal(ownQualityCount([session(-2, 'tempo'), session(-4, 'intervals', true)], WEEK), 1);
 });
 
 test('the volume starts from the strongest of the 3 weeks, so a break does not pull it down', () => {
