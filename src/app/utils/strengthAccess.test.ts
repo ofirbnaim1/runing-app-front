@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { emailHash, isStrengthAudience } from './strengthAccess.ts';
+import { STRENGTH_NEWS_KEY, strengthNewsText } from './strengthNews.ts';
 import { EXERCISES } from '../components/strength/strength-exercises.ts';
 import { STRENGTH_WORKOUTS } from '../components/strength/strength-workouts.ts';
 
@@ -14,6 +15,27 @@ test('only the owner athlete account sees the strength workouts for now', () => 
   assert.equal(isStrengthAudience(''), false);
   assert.equal(isStrengthAudience('someone@example.com'), false);
   assert.equal(isStrengthAudience(` ${'OFIRBNAIM'}@gmail.com `), true);
+});
+
+// 2026-12-02: the one-time Home window that introduces the strength workouts, like the dynamic warm-up one.
+test('the strength news window: counts from the library, the coach voice, one key, before the drills window on Home', () => {
+  const text = strengthNewsText();
+  assert.match(text, new RegExp(`${STRENGTH_WORKOUTS.length} אימוני כוח`));
+  assert.match(text, new RegExp(`${EXERCISES.length} תרגילים`));
+  assert.match(text, /^הוספתי /);
+  assert.doesNotMatch(text, /המאמן|Garmin|\.$/);
+  assert.equal(STRENGTH_NEWS_KEY, 'rc.strength.news.v1');
+  const home = read('src/app/screens/Home.tsx');
+  assert.match(home, /isStrengthNewsDue\(athleteEmail, clubId\) \? <StrengthNews \/> : <DynamicWarmupNews /);
+  // QA logins mark it seen, like the drills window, so it does not cover the other tests.
+  assert.match(read('qa/tests/auth.setup.ts'), /localStorage\.setItem\('rc\.strength\.news\.v1', '1'\)/);
+});
+
+// 2026-12-02: after signing, the library opened at the bottom of the page (where the sign button was).
+test('signing the waiver brings the screen behind it to its title', () => {
+  const gate = read('src/app/components/strength/StrengthWaiverGate.tsx');
+  assert.match(gate, /if \(justSigned\) scrollPageTo\(0\);/);
+  assert.match(gate, /setSigned\(true\); setJustSigned\(true\);/);
 });
 
 test('the Home card and both screens check the audience', () => {
