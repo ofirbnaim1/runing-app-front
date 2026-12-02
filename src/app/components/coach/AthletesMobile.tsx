@@ -27,7 +27,7 @@ import type { WeekStripDay } from '../../utils/weekStrip.ts';
 import { setRosterSettings } from '../../api/coach';
 import { toApiError } from '../../api/client';
 import { sendGarminReminder } from './garminReminder';
-import { PlannedVsDonePeek } from './athlete-view/PlannedVsDoneCard';
+import { SeasonPeek } from './season/SeasonPeek';
 import {
   COACH_SETTABLE_STATUSES,
   addDaysIso,
@@ -571,8 +571,8 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, vdot, chips
           </Link>
         ) : null}
 
-        {/* 13 weeks of planned against done (the athlete page's chart), with its legend and range. */}
-        <PlannedVsDonePeek key={row.athleteId} athleteId={row.athleteId} />
+        {/* Where the athlete stands on the way to the goal: the season arc (13 weeks of planned vs done when there is no season plan). */}
+        <SeasonPeek key={row.athleteId} athleteId={row.athleteId} />
 
         <div className="g-peek-acts" data-testid="peek-actions">
           <Link to={getConversationLink(row.athleteId)} state={linkState} className="g-peek-act"><span className="g-peek-act-icon"><MessageCircle className="h-5 w-5" aria-hidden="true" /></span>{t('Message')}</Link>

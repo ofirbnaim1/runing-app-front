@@ -3,7 +3,7 @@ import type { SeasonPlan, SeasonProgress } from '../../../api/planning-contracts
 import { t } from '../../../i18n/i18n.ts';
 import { arcBars, firstNonStopWeek, phaseLabel } from '../../../utils/seasonPlan.ts';
 
-const STATUS_KEYS = [
+export const STATUS_KEYS = [
   ['met', () => t('Goals met')],
   ['one_missing', () => t('One goal missing')],
   ['off_track', () => t('Two goals or more missing')],
