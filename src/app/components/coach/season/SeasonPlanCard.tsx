@@ -6,11 +6,12 @@ import type { CalendarEvent } from '../../../api/range-events-contracts';
 import { withBackNavigation } from '../../../navigation/backNavigation';
 import { CalendarEventDialog } from '../../calendar-events/CalendarEventDialog';
 import { boardProposalPath, weekRangeText } from '../../coach-board/week-proposal-view.ts';
-import { t, tn } from '../../../i18n/i18n.ts';
+import { t } from '../../../i18n/i18n.ts';
 import { formatMonthDay } from '../../../utils/coachGlass';
-import { blockText, deviationText, goalKindLabel, isLadder, ladderStepText, minutesText, newLadderRequest, phaseLabel, progressByWeek, seasonNextStep, seasonPosition, shownKm, weekSessions } from '../../../utils/seasonPlan.ts';
+import { blockText, deviationText, isLadder, ladderStepText, minutesText, newLadderRequest, phaseLabel, progressByWeek, seasonNextStep, seasonPosition, shownKm, weekSessions } from '../../../utils/seasonPlan.ts';
 import { CardChevron, GlassCard, KeyValueRow, ToneBadge } from '../../glass';
 import { SeasonArc } from './SeasonArc';
+import { goalLine, raceLine } from './SeasonGoalLine';
 import { SeasonPlanSheet, type SeasonStep } from './SeasonPlanSheet';
 
 export type SeasonPlanCardViewProps = {
@@ -26,25 +27,6 @@ export type SeasonPlanCardViewProps = {
   /** Opens the weekly approval ("שבוע מוצע") on this athlete for the given week; without it the card shows no next step. */
   onNextStep?: (weekStart: string) => void;
 };
-
-function raceLine(name: string, distanceKm: number | null | undefined, daysUntil: number | null) {
-  return (
-    <p className="g-small g-muted m-0 min-w-0 break-words">
-      {name}
-      {distanceKm != null ? <> · <bdi dir="ltr">{distanceKm}</bdi> {t('km')}</> : null}
-      {daysUntil != null ? <> · {tn(daysUntil, 'in 1 day', 'in {count} days')}</> : null}
-    </p>
-  );
-}
-
-/** A goal with no race: what it is and its approximate date, coach-only like the rest of the card. */
-function goalLine(plan: SeasonPlan) {
-  return (
-    <p className="g-small g-muted m-0 min-w-0 break-words" data-testid="season-goal-line">
-      {goalKindLabel(plan.goalKind, plan.raceName)} · {formatMonthDay(plan.raceDate)}
-    </p>
-  );
-}
 
 function Minutes({ value }: { value: number | null | undefined }) {
   return value == null ? <>—</> : <bdi dir="ltr">{minutesText(value)}</bdi>;

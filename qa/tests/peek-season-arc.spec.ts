@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { athlete, authFile } from './qa-env';
 
-// 2026-12-02: the roster peek shows the season arc (this week marked, first week to race day) in place of the 13 weeks
+// 2026-12-02: the roster peek shows the season arc (goal · days to it, this week marked) in place of the 13 weeks
 // of planned vs done, so the coach sees where the athlete stands on the way to the goal. With no approved season the
 // 13 weeks stay. Itay gets a race and an approved season for the run (QA data only), removed at the end.
 test.use({ storageState: authFile('coach') });
@@ -86,7 +86,9 @@ test('the peek shows the season arc with this week marked, and the 13 weeks with
   await expect(arc).toBeVisible();
   await expect(arc.getByTestId('peek-season-week')).toContainText(/שבוע 5 מתוך \d+/);
   await expect(arc.locator('.g-season-bar[data-current="true"]')).toHaveCount(1);
-  await expect(arc).toContainText('יום המרוץ');
+  // As on the athlete page's season card: the race, its distance and the days to it.
+  await expect(arc.getByTestId('peek-season-goal')).toContainText(RACE_TITLE);
+  await expect(arc.getByTestId('peek-season-goal')).toContainText(/21\.1 ק"מ · בעוד \d+ ימים/);
   await expect(arc.getByTestId('peek-season-legend').locator('.g-season-key').first()).toBeVisible();
   expect(await peek.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await expect(peek.getByTestId('peek-planned-vs-done')).toHaveCount(0);

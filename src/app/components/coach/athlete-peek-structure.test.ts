@@ -46,6 +46,9 @@ test('the peek shows the season arc toward the goal, and the 13 weeks only when 
   assert.match(season, /position\.state === 'after'[^\n]*<PlannedVsDonePeek/);
   // Every coloured bar has a visible legend (the arc is compact, so the peek draws its own).
   assert.match(season, /data-testid="peek-season-legend"/);
+  // The goal and the days to it, the same line as the athlete page's season card.
+  assert.match(season, /raceLine\(plan\.raceName, plan\.raceDistanceKm, daysUntil\)/);
+  assert.match(read('./season/SeasonPlanCard.tsx'), /from '\.\/SeasonGoalLine'/);
   assert.match(season, /className="g-season-key" data-phase=/);
 });
 
