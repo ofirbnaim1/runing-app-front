@@ -63,9 +63,11 @@ test('finishing the first-run screens marks both news windows seen; the drills c
   assert.doesNotMatch(chapter, /dw-new"|showNew|New drills tag/);
 });
 
-// 2026-12-02: the owner's wording for the library intro (programs, counted from the library).
-test('the library intro says how many programs, in the coach voice', () => {
-  assert.match(read('src/app/screens/Strength.tsx'), /בניתי לכם \{STRENGTH_WORKOUTS\.length\} תוכניות אימוני כוח לרצים, בשלוש רמות\. בוחרים/);
+// 2026-12-02: the owner's wording for the library intro (counted from the library; "תוכניות" did not fit).
+test('the library intro says how many workouts, in the coach voice', () => {
+  const screen = read('src/app/screens/Strength.tsx');
+  assert.match(screen, /בניתי לכם \{STRENGTH_WORKOUTS\.length\} אימוני כוח לרצים, בשלוש רמות\. בוחרים אימון ועושים אותו מתי שנוח לכם\. הסטים והחזרות הם הצעה שלי, ואת המשקל והקצב קובעים אתם</);
+  assert.doesNotMatch(screen, /תוכניות/);
 });
 
 // 2026-12-02: the owner approved names that say what each workout builds, not the gear ("רגל אחת וקופסה").
