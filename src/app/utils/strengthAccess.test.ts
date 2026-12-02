@@ -5,7 +5,7 @@ import test from 'node:test';
 import { emailHash, isStrengthAudience } from './strengthAccess.ts';
 import { STRENGTH_NEWS_KEY, skipNewsWindowsForNewAthlete, strengthNewsText } from './strengthNews.ts';
 import { NEWS_KEY as DYNAMIC_WARMUP_NEWS_KEY } from './dynamicWarmupNews.ts';
-import { EXERCISES } from '../components/strength/strength-exercises.ts';
+import { EXERCISES, GROUPS } from '../components/strength/strength-exercises.ts';
 import { STRENGTH_WORKOUTS } from '../components/strength/strength-workouts.ts';
 
 const read = (relativePath: string) => readFileSync(resolve(process.cwd(), relativePath), 'utf8');
@@ -63,9 +63,11 @@ test('finishing the first-run screens marks both news windows seen; the drills c
   assert.doesNotMatch(chapter, /dw-new"|showNew|New drills tag/);
 });
 
-// 2026-12-02: the owner's wording for the library intro (programs, counted from the library).
-test('the library intro says how many programs, in the coach voice', () => {
-  assert.match(read('src/app/screens/Strength.tsx'), /בניתי לכם \{STRENGTH_WORKOUTS\.length\} תוכניות אימוני כוח לרצים, בשלוש רמות\. בוחרים/);
+// 2026-12-02: the owner's wording for the library intro (counted from the library; "תוכניות" did not fit).
+test('the library intro says how many workouts, in the coach voice', () => {
+  const screen = read('src/app/screens/Strength.tsx');
+  assert.match(screen, /בניתי לכם \{STRENGTH_WORKOUTS\.length\} אימוני כוח לרצים, בשלוש רמות\. בוחרים אימון ועושים אותו מתי שנוח לכם\. הסטים והחזרות הם הצעה שלי, ואת המשקל והקצב קובעים אתם</);
+  assert.doesNotMatch(screen, /תוכניות/);
 });
 
 // 2026-12-02: the owner approved names that say what each workout builds, not the gear ("רגל אחת וקופסה").
@@ -81,6 +83,10 @@ test('the workout names the owner approved', () => {
     'סקוואט וכוח רגליים', 'ירך אחורית וישבן', 'כוח על רגל אחת',
     'פליומטרי · קרסול ושוק', 'פליומטרי · גובה ומרחק', 'פליומטרי · בלימה',
   ]);
+  // No "קפיצות קופסה", and no line under a name that repeats the name.
+  assert.equal(GROUPS.box, 'נחיתה ובלימה');
+  assert.ok(!Object.values(GROUPS).includes('קפיצות קופסה'));
+  for (const workout of STRENGTH_WORKOUTS) assert.ok(!workout.why.startsWith(workout.name), workout.id);
 });
 
 test('the 9 workouts use every figure exercise exactly once', () => {
