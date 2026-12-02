@@ -2,18 +2,19 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { isStrengthAudience } from './strengthAccess.ts';
+import { emailHash, isStrengthAudience } from './strengthAccess.ts';
 import { STRENGTH_NEWS_KEY, strengthNewsText } from './strengthNews.ts';
 import { EXERCISES } from '../components/strength/strength-exercises.ts';
 import { STRENGTH_WORKOUTS } from '../components/strength/strength-workouts.ts';
 
 const read = (relativePath: string) => readFileSync(resolve(process.cwd(), relativePath), 'utf8');
 
-test('every signed-in athlete sees the strength workouts (opened to all 2026-12-02)', () => {
+test('only the owner athlete account sees the strength workouts for now', () => {
+  assert.equal(emailHash('a'), 'e40c292c');
   assert.equal(isStrengthAudience(null), false);
   assert.equal(isStrengthAudience(''), false);
-  assert.equal(isStrengthAudience('  '), false);
-  assert.equal(isStrengthAudience('someone@example.com'), true);
+  assert.equal(isStrengthAudience('someone@example.com'), false);
+  assert.equal(isStrengthAudience(` ${'OFIRBNAIM'}@gmail.com `), true);
 });
 
 // 2026-12-02: the one-time Home window that introduces the strength workouts, like the dynamic warm-up one.
