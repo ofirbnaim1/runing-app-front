@@ -39,6 +39,15 @@ export default defineConfig({
       testIgnore: /prod\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
+    {
+      // The iPhone's own engine, only for checks of how text is drawn: Safari broke the chart labels that Chromium drew
+      // right ("מקט5" over "ע", 2026-12-02).
+      // Desktop width: the seeded run's columns are wide enough there for two-line labels.
+      name: 'webkit',
+      dependencies: ['setup'],
+      testMatch: /column-label-lines\.spec\.ts/,
+      use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } },
+    },
   ],
   webServer: {
     command: `npx vite --port ${PORT} --strictPort`,
