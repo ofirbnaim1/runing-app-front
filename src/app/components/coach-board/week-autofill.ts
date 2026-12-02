@@ -215,7 +215,7 @@ export function isQualityAssignment(assignment: AutofillAssignment): boolean {
 }
 
 export function isLongAssignment(assignment: AutofillAssignment): boolean {
-  return (assignment.workoutType ?? '').toLowerCase() === 'long' || (assignment.code ?? '').toUpperCase().startsWith('LNG');
+  return (assignment.workoutType ?? '').toLowerCase() === 'long' || /^(LONG|LNG)\b/i.test((assignment.code ?? '').trim());
 }
 
 function assignmentKm(assignment: AutofillAssignment): number {
@@ -782,17 +782,18 @@ export function moveSuggestionDay(locks: AthleteLocks, shown: readonly AutofillS
 
 // ---- naming and the apply payload -------------------------------------------------------------------
 
-export function describeRunName(kind: AutofillKind, slot: AutofillSlot, km: number): string {
-  const rounded = Math.round(km);
-  if (kind === 'long') return t('Long run {km} km', { km: rounded });
-  if (slot === 'morning') return t('Easy run {km} km · morning', { km: rounded });
-  if (slot === 'evening') return t('Easy run {km} km · evening', { km: rounded });
-  return t('Easy run {km} km', { km: rounded });
+/**
+ * The name is the code, as in the library: "EASY·8K", "LONG·26K". No Hebrew name and no second tag beside it
+ * (owner 2026-12-02: "ריצה קלה 12 ק"מ" + "EAS · 12K" beside a library "EASY·8K" on the same week). The slot is not
+ * in the name: a morning and an evening run of the same km read alike, their order on the day tells them apart.
+ */
+export function describeRunName(kind: AutofillKind, _slot: AutofillSlot, km: number): string {
+  return describeRunCode(kind, km);
 }
 
-/** LTR code such as "EAS · 8K" or "LNG · 26K". */
+/** The library's code for a plain easy or long run: "EASY·8K", "LONG·26K". */
 export function describeRunCode(kind: AutofillKind, km: number): string {
-  return `${kind === 'long' ? 'LNG' : 'EAS'} · ${Math.round(km)}K`;
+  return `${kind === 'long' ? 'LONG' : 'EASY'}·${Math.round(km)}K`;
 }
 
 export function toApplyRun(item: AutofillSuggestion): WeekAutofillApplyRun {

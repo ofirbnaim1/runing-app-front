@@ -93,10 +93,11 @@ export function ladderLong(step: number): LadderSession | null {
 
 /** After the ladder: an easy run non-stop of `minutes`. */
 export function nonStopRun(minutes: number, long: boolean): LadderSession {
-  const name = long ? t('Long session · {minutes}', { minutes: minutesText(minutes) }) : t('Easy run {minutes} non-stop', { minutes: minutesText(minutes) });
-  return session(long ? 'long' : 'regular', name, [warmup(), runFor(minutes)], long
+  // An easy or long run is named by its code, as in the library ("EASY·…", "LONG·…"), never a Hebrew name (owner 2026-12-02).
+  const built = session(long ? 'long' : 'regular', '', [warmup(), runFor(minutes)], long
     ? t('Long session {minutes} from the season plan', { minutes: minutesText(minutes) })
     : t('Easy run {minutes} non-stop, from the season plan', { minutes: minutesText(minutes) }), long ? 'long' : 'easy');
+  return { ...built, custom: { ...built.custom, name: built.custom.code } };
 }
 
 /** The week's sessions in order, the long one last; the weakest ones go first when the week is lighter. */

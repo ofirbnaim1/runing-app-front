@@ -360,11 +360,11 @@ test('extension payload: the distance step, name and code get the new km', () =>
   assert.equal(extendedRunName('Recovery', 8, 12), 'Recovery');
   const step = { stepKey: 'step-1', stepType: 'run', advancementType: 'automatic', durationKind: 'distance', durationValue: 8, durationUnit: 'km', plannedNotes: '5:35', repeatCount: null, children: [] };
   const payload = extensionContentPayload(
-    { name: 'ריצה קלה 8 ק"מ', code: 'EAS · 8K', steps: [step] },
+    { name: 'EASY·8K', code: 'EASY·8K', steps: [step] },
     { assignmentId: 'x', date: day(2), kind: 'easy', fromKm: 8, toKm: 12, sent: true },
   );
-  assert.equal(payload.name, 'ריצה קלה 12 ק"מ');
-  assert.equal(payload.code, 'EAS · 12K');
+  assert.equal(payload.name, 'EASY·12K');
+  assert.equal(payload.code, 'EASY·12K');
   assert.equal(payload.steps[0].durationValue, 12);
   assert.equal(payload.steps[0].plannedNotes, '5:35');
 });
@@ -378,14 +378,25 @@ test('splitByWeight sums exactly', () => {
 test('apply run: names, LTR codes, rounded km', () => {
   const result = run({ athlete: { targetKm: 100 }, assignments: [quality(0, 10), quality(2, 10), quality(4, 10)] });
   const long = toApplyRun(result.suggestions.find((item) => item.kind === 'long')!);
-  assert.equal(long.name, 'ריצה ארוכה 26 ק"מ');
-  assert.equal(long.code, 'LNG · 26K');
+  // 2026-12-02: the name is the library code, English only, one tag ("EASY·12K"), not "ריצה קלה 12 ק"מ" + "EAS · 12K".
+  assert.equal(long.name, 'LONG·26K');
+  assert.equal(long.code, 'LONG·26K');
   assert.equal(long.distanceKm, 26);
-  assert.equal(describeRunName('easy', 'morning', 8), 'ריצה קלה 8 ק"מ · בוקר');
-  assert.equal(describeRunName('easy', 'evening', 6), 'ריצה קלה 6 ק"מ · ערב');
-  assert.equal(describeRunName('easy', 'single', 10), 'ריצה קלה 10 ק"מ');
-  assert.equal(describeRunName('long', 'single', 26), 'ריצה ארוכה 26 ק"מ');
-  assert.equal(describeRunCode('easy', 8), 'EAS · 8K');
+  assert.equal(describeRunName('easy', 'morning', 8), 'EASY·8K');
+  assert.equal(describeRunName('easy', 'evening', 6), 'EASY·6K');
+  assert.equal(describeRunName('easy', 'single', 10), 'EASY·10K');
+  assert.equal(describeRunName('long', 'single', 26), 'LONG·26K');
+  assert.equal(describeRunCode('easy', 8), 'EASY·8K');
+  for (const item of result.suggestions) {
+    const applied = toApplyRun(item);
+    assert.doesNotMatch(applied.name, /[֐-׿]/);
+    assert.equal(applied.name, applied.code);
+  }
+});
+
+test('a long run written with the library code LONG counts as the long run', () => {
+  const byCode = run({ athlete: { targetKm: 60 }, assignments: [quality(5, 20, { workoutType: 'easy', code: 'LONG·20K' })] });
+  assert.equal(byCode.suggestions.some((item) => item.kind === 'long'), false);
 });
 
 test('pace text parses to seconds', () => {
