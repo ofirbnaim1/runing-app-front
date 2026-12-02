@@ -401,8 +401,7 @@ const NO_SEQUENCE_TYPES: ReadonlySet<WorkoutTypeValue> = new Set<WorkoutTypeValu
  */
 function sequenceBlock(steps: ReadonlyArray<WorkoutStep>, style: RecoveryStyle): string | null {
   const core = steps.filter((step) => !isWarmupOrCooldown(step) && (isRepeat(step) || stepSeconds(step) > 0 || stepMeters(step) > 0));
-  type Unit = { work: string; leaf: WorkoutStep | null; anchor: string | null; rest: string };
-  const units: Unit[] = [];
+  const units: SequenceUnit[] = [];
   for (const step of core) {
     if (isRecovery(step)) {
       const last = units[units.length - 1];
@@ -448,14 +447,76 @@ function sequenceBlock(steps: ReadonlyArray<WorkoutStep>, style: RecoveryStyle):
   // Consecutive identical sets are counted: 1K@M+1m›1K@M+1m reads 2×(1K@M+1m). The last set joins its group like the
   // last repetition of a repeat, whose recovery a repeat also writes: 4×(15s@10K/15s), not 3×(15s@10K/15s)›15s@10K.
   const merged: Array<{ work: string; text: string; count: number; leaf: boolean }> = [];
-  units.forEach((unit, index) => {
+  collapseDriftingRounds(units).forEach((unit, index, list) => {
     const text = `${unit.work}${unit.rest}`;
     const last = merged[merged.length - 1];
-    const closing = index === units.length - 1 && last?.work === unit.work;
+    const closing = index === list.length - 1 && last?.work === unit.work;
     if (last && last.leaf && unit.leaf && (last.text === text || closing)) last.count += 1;
     else merged.push({ work: unit.work, text, count: 1, leaf: Boolean(unit.leaf) });
   });
   return chainSets(merged.map((part) => (part.count > 1 ? `${part.count}×(${part.text})` : part.text)));
+}
+
+type SequenceUnit = { work: string; leaf: WorkoutStep | null; anchor: string | null; rest: string };
+
+/**
+ * Rounds of the same sets whose pace offset drifts a little between rounds are one counted group, the offset kept
+ * only where every round has it: 1K@T›1K@T+5s/5m, 1K@T›1K@T+5s/5m, 1K@T-2s›1K@T+4s/5m… reads 5×(1K@T›1K@T/5m)
+ * (Hananel's FRTK, 2026-11-25: written in full, the name ran past 200 characters and the watch cut it).
+ * The last round may end in a different recovery, written after the group: 5×(1K@T›600@T)/5m›4×(30s@10K/1m).
+ */
+function collapseDriftingRounds(units: ReadonlyArray<SequenceUnit>): SequenceUnit[] {
+  const out: SequenceUnit[] = [];
+  let index = 0;
+  while (index < units.length) {
+    if (!units[index].leaf) {
+      out.push(units[index]);
+      index += 1;
+      continue;
+    }
+    let end = index;
+    while (end < units.length && units[end].leaf) end += 1;
+    const run = units.slice(index, end);
+    out.push(...(driftGroup(run) ?? run));
+    index = end;
+  }
+  return out;
+}
+
+function driftGroup(run: ReadonlyArray<SequenceUnit>): SequenceUnit[] | null {
+  const base = (unit: SequenceUnit) => {
+    const step = unit.leaf as WorkoutStep;
+    const anchor = paceAnchorOf(step.plannedNotes);
+    return `${formatWork(step)}@${anchor ?? unit.anchor ?? ''}`;
+  };
+  const n = run.length;
+  for (let period = 1; period <= n / 2; period += 1) {
+    if (n % period !== 0) continue;
+    const rounds = n / period;
+    const fits = run.every((unit, i) => {
+      const head = run[i % period];
+      if (base(unit) !== base(head)) return false;
+      // The last round may end in another recovery. One set drifting with no recovery between is a progression, not rounds.
+      if (i === n - 1) return true;
+      if (unit.rest !== head.rest) return false;
+      return period > 1 || Boolean(unit.rest);
+    });
+    if (!fits) continue;
+    const positions = Array.from({ length: period }, (_, p) => run.filter((_, i) => i % period === p));
+    // Only a real drift: identical rounds are already counted by the usual merge.
+    if (positions.every((same) => same.every((unit) => unit.work === same[0].work))) return null;
+    // Only an anchored pace drifts; a typed pace or a feel must match in every round.
+    if (positions.some((same) => same.some((unit) => unit.work !== same[0].work) && !paceAnchorOf(same[0].leaf?.plannedNotes))) return null;
+    const parts = positions.map((same, p) => {
+      const step = same[0].leaf as WorkoutStep;
+      const steady = same.every((unit) => unit.work === same[0].work);
+      const work = steady ? same[0].work : `${formatWork(step)}@${paceAnchorOf(step.plannedNotes)}`;
+      return `${work}${run[p].rest}`;
+    });
+    const trailing = run[n - 1].rest !== run[period - 1].rest ? run[n - 1].rest : '';
+    return [{ work: `${rounds}×(${parts.join('›')})`, leaf: null, anchor: null, rest: trailing }];
+  }
+  return null;
 }
 
 /** Sets in a row; a repeating run of different sets is counted: 1K@fast›1K@medium eight times reads 8×(1K@fast›1K@medium). */
