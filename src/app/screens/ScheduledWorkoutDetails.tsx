@@ -428,7 +428,7 @@ export function ScheduledWorkoutDetails() {
                 steps={steps}
                 activeKey={linkedStep}
                 onSelect={setLinkedStep}
-                warmup={drillsAfter != null ? { afterChapter: drillsAfter, showNew: isAthlete, onOpen: () => setDrillsOpen(true) } : null}
+                warmup={drillsAfter != null ? { afterChapter: drillsAfter, onOpen: () => setDrillsOpen(true) } : null}
               />
             ) : (
               <p className="g-small g-muted m-0">{t('No planned steps were returned for this scheduled workout.')}</p>

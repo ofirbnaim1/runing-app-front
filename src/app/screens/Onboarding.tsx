@@ -13,6 +13,7 @@ import { IntakeFlow } from '../components/intake/IntakeFlow';
 import { IntakeFinish } from '../components/intake/IntakeFinish';
 import { useSession } from '../session-provider';
 import { canUsePush, readPushEnvironment, subscribeThisDevice } from '../utils/pushDevice';
+import { skipNewsWindowsForNewAthlete } from '../utils/strengthNews.ts';
 import { ONBOARDING_STEPS, onboardingStepOf, type OnboardingStage } from '../utils/onboarding';
 import { t, tk } from '../i18n/i18n.ts';
 
@@ -107,6 +108,7 @@ export function Onboarding() {
     setSubmitError('');
     try {
       await completeOnboarding(onboardingRequest);
+      skipNewsWindowsForNewAthlete();
       setStage('done');
     } catch (error) {
       setSubmitError(toApiError(error).message);
