@@ -30,7 +30,7 @@ import { GlassAvatar, GlassCard, ToneBadge } from '../glass';
 import { cn } from '../ui/utils';
 import { AttentionReasonBadge } from './AttentionReasonBadge';
 import { QuickReply } from './morning/QuickReply';
-import { RaceRows } from './morning/RaceRows';
+import { RaceChangeList, RaceRows } from './morning/RaceRows';
 import { CalendarEventDialog } from '../calendar-events/CalendarEventDialog';
 import { FitOneLine } from '../brand/FitOneLine';
 import { useIsDesktopShell } from '../shell/ShellSlots';
@@ -557,6 +557,7 @@ export function CoachTodayInbox({
                 <div className="g-cm-item-main">
                   <AttentionReasonBadge reason={row.reason} label={row.label} className="g-cm-reason self-start" />
                   {row.detail ? <p className="g-small g-sub g-cm-detail m-0 break-words">{row.detail}</p> : null}
+                  {firstRace ? <RaceChangeList race={firstRace} /> : null}
                 </div>
                 {firstActions}
               </div>
@@ -565,6 +566,7 @@ export function CoachTodayInbox({
                 <AttentionReasonBadge reason={row.reason} label={row.label} className="g-cm-reason self-start" />
                 {raceList ? <RaceRows races={raceList.races} busyEventId={busyRace} onOpen={(race) => void openRace(raceList, race)} />
                   : row.detail ? <p className="g-small g-sub g-cm-detail m-0 break-words">{row.detail}</p> : null}
+                {firstRace ? <RaceChangeList race={firstRace} /> : null}
               </>
             ) : null}
             {/* Every reason has its own way in: a race to approve behind a pain report was a tag that led nowhere (owner 2026-11-04). */}

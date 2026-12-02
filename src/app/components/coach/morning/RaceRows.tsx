@@ -2,9 +2,34 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { CoachAttentionRace } from '../../../api/planning-contracts';
 import { t, tn } from '../../../i18n/i18n.ts';
-import { formatRaceDay } from '../../../utils/coachInbox';
+import { describeRaceChanges, formatRaceDay } from '../../../utils/coachInbox';
 
 const SHOWN_RACES = 3;
+
+/**
+ * What the athlete changed in a race the coach had confirmed, one line per field: "זמן יעד 3:10:00 ← 3:05:00".
+ * Nothing renders for a new race or an edit that changed nothing the coach sees.
+ */
+export function RaceChangeList({ race }: { race: CoachAttentionRace }) {
+  const lines = describeRaceChanges(race);
+  if (!lines.length) return null;
+  return (
+    <ul className="m-0 flex min-w-0 list-none flex-col gap-0.5 p-0" data-race-changes={race.eventId} aria-label={t('What changed')}>
+      {lines.map((line) => (
+        <li key={line.field} className="g-small g-sub min-w-0 break-words" data-race-change={line.field}>
+          <span className="g-muted">{line.label}</span>
+          {line.field === 'notes' ? null : (
+            <>
+              {' '}<bdi className="g-num">{line.from ?? '—'}</bdi>
+              {' '}<span aria-hidden="true">←</span>{' '}
+              <bdi className="g-num text-g-text">{line.to ?? '—'}</bdi>
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 type RaceRowsProps = {
   races: ReadonlyArray<CoachAttentionRace>;
@@ -33,6 +58,7 @@ export function RaceRows({ races, busyEventId, onOpen }: RaceRowsProps) {
               {race.distanceKm ? <> · <span className="g-num">{t('{distance} km', { distance: race.distanceKm })}</span></> : null}
               {race.goalTime ? <> · <span className="g-num">{t('Target {time}', { time: race.goalTime })}</span></> : null}
             </span>
+            <RaceChangeList race={race} />
           </div>
           <button
             type="button"
