@@ -37,6 +37,18 @@ test('the 13-week card has a planned / done legend and range labels, and no comp
   assert.doesNotMatch(peekCard, /idleText/);
 });
 
+test('the peek shows the season arc toward the goal, and the 13 weeks only when there is no approved season', () => {
+  assert.match(peekSource, /<SeasonPeek key=\{row\.athleteId\}/);
+  assert.doesNotMatch(peekSource, /<PlannedVsDonePeek/);
+  const season = read('./season/SeasonPeek.tsx');
+  assert.match(season, /status === 'approved'/);
+  assert.match(season, /<SeasonArc plan=\{plan\} progress=\{progress\} current=/);
+  assert.match(season, /position\.state === 'after'[^\n]*<PlannedVsDonePeek/);
+  // Every coloured bar has a visible legend (the arc is compact, so the peek draws its own).
+  assert.match(season, /data-testid="peek-season-legend"/);
+  assert.match(season, /className="g-season-key" data-phase=/);
+});
+
 test('the four actions are compact round icon buttons', () => {
   assert.equal((peekSource.match(/className="g-peek-act"/g) ?? []).length, 4);
   assert.match(read('../../../styles/glass.css'), /\.g-peek-act-icon \{[^}]*border-radius: 999px/);
