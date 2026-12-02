@@ -17,7 +17,7 @@ export function StrengthHomeCard({ className }: { className?: string }) {
       <span className="st-home-ic"><Dumbbell aria-hidden="true" /></span>
       <span className="st-home-body">
         <b>אימוני כוח</b>
-        <span>{STRENGTH_WORKOUTS.length} אימונים לרצים · {TOTAL_EXERCISES} תרגילים עם דמות</span>
+        <span>{STRENGTH_WORKOUTS.length} אימונים לרצים · {TOTAL_EXERCISES} תרגילים</span>
       </span>
       <ChevronLeft className="st-home-go" aria-hidden="true" />
     </button>

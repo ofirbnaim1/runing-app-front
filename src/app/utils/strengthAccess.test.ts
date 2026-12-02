@@ -69,6 +69,12 @@ test('the library intro says how many programs, in the coach voice', () => {
 });
 
 // 2026-12-02: the owner approved names that say what each workout builds, not the gear ("רגל אחת וקופסה").
+test('the Home card counts workouts and exercises, without "with a figure"', () => {
+  const card = read('src/app/components/home/StrengthHomeCard.tsx');
+  assert.match(card, /\{STRENGTH_WORKOUTS\.length\} אימונים לרצים · \{TOTAL_EXERCISES\} תרגילים</);
+  assert.doesNotMatch(card, /עם דמות/);
+});
+
 test('the workout names the owner approved', () => {
   assert.deepEqual(STRENGTH_WORKOUTS.map((workout) => workout.name), [
     'יציבות ברך וקרסול', 'ישבן ויציבות אגן', 'כוח רגליים בסיסי',
