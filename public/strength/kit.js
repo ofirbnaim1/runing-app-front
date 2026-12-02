@@ -4934,15 +4934,12 @@
   E.mob9090 = { T: 5.2, az: 0.7, y: 0.4, d: 4.4, need: 1.2, mat: true, floor: true, shiftZ: -0.05,
     gen: function (t) {
       var c = K(t, [[0, -1], [0.7, -1], [2.0, 1], [3.3, 1], [4.6, -1], [5.2, -1]]);
-      // side 1: the left leg in front (shin across), the right leg out to the side and back; side -1 is the mirror
-      function pose(s, side) {
-        if (s === side) return { a: V(-side * 0.3, 0.08, 0.47), q: qy(-side * 1.5).multiply(qz(side * 1.1)), pole: V(side * 0.35, -0.1, 1) };
-        return { a: V(-side * 0.58, 0.08, -0.4), q: qy(Math.PI).multiply(qz(side * 1.0)), pole: V(-side, -0.05, 0.12) };
-      }
-      function mid(s) { return { a: V(s * 0.38, AY, 0.48), q: qy(s * 0.2), pole: V(s * 0.3, 1, 0.2) }; }
+      // windshield wipers: both feet stay planted wide on the floor; only the knees fall together from side to side.
+      // c = -1: both knees down to +x (left leg out, right leg in); c = 1: the mirror; c = 0: knees up
+      var d = c < 0 ? 1 : -1, k = ease(Math.abs(c));
       function leg(s) {
-        var A = c < 0 ? pose(s, 1) : mid(s), B = c < 0 ? mid(s) : pose(s, -1), k = ease(c < 0 ? c + 1 : c);
-        return { a: A.a.clone().lerp(B.a, k), q: A.q.clone().slerp(B.q, k), pole: A.pole.clone().lerp(B.pole, k) };
+        var up = { q: qy(s * 0.2), pole: V(s * 0.3, 1, 0.2) }, down = { q: qy(s * 0.2).multiply(qz(d * 0.55)), pole: V(d, 0.08, 0.6) };
+        return { a: V(s * 0.42, AY, 0.34), q: up.q.clone().slerp(down.q, k), pole: up.pole.clone().lerp(down.pole, k) };
       }
       var qP = qy(-c * 0.35).multiply(qx(-0.05)), qC = qy(-c * 0.4).multiply(qx(-0.18)), qT = qy(-c * 0.35);
       return { P: V(0, 0.11, 0), qP: qP, qC: qC, qH: qy(-c * 0.45).multiply(qx(0.12)), l: leg(1), r: leg(-1),
