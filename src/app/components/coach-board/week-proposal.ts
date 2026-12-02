@@ -86,8 +86,6 @@ const RACE_CLEAR_DAYS = 3;
 const SMALL_RACE_CLEAR_DAYS = 1;
 /** The race-week sharpener: this many days before the race, the first free one. */
 const SHARPENER_DAYS = [3, 4, 2];
-/** Under this average a week holds one quality session at most. */
-const ONE_QUALITY_UNDER_KM = 25;
 /** No runs to read (a new athlete): a first week of at most 25 km, easy runs of up to 60 minutes, a long one of 90. */
 export const NO_HISTORY_MAX_KM = 25;
 const NO_HISTORY_EASY_MINUTES = 60;
@@ -286,13 +284,35 @@ export function isWeekAfterRace(lastRaceDate: string | null | undefined, weekSta
   return days > 0 && days <= 7;
 }
 
-/** From this weekly volume the base phase holds two quality sessions too. */
-const BASE_TWO_QUALITY_KM = 40;
+/** The coach's week (2026-12-02): two quality sessions and a long run. */
+const QUALITY_PER_WEEK = 2;
+/** The weeks back the coach's own count is read from. */
+const OWN_QUALITY_WEEKS = 4;
+/** Not quality in the coach's count: everything he gives that is not an easy run or a long run is (progression too). */
+const NOT_QUALITY_TYPES: ReadonlySet<string> = new Set(['easy', 'recovery', 'long', RUNWALK, 'race', 'walk']);
 
-function qualityCountFor(phase: ProposalPhase, averageKm: number | null, maintenance = 1): number {
-  const base = averageKm != null && averageKm >= BASE_TWO_QUALITY_KM ? 2 : 1;
-  const count = phase === 'build' || phase === 'specific' ? 2 : phase === 'race' ? 0 : phase === 'maintenance' ? maintenance : base;
-  return averageKm != null && averageKm < ONE_QUALITY_UNDER_KM ? Math.min(1, count) : count;
+/**
+ * The most quality sessions the coach gave the athlete in one week of the last 4, at least 1; null with no week he
+ * gave anything in. An athlete he still builds up (a beginner just off run/walk, a comeback after a break) gets one,
+ * and two once he gives two: the proposal follows him, it does not raise the athlete on its own.
+ */
+export function ownQualityCount(recent: WeekProposalHistory['recentQuality'] | null | undefined, weekStart: string): number | null {
+  const start = Date.parse(weekStart);
+  const perWeek = new Map<number, number>();
+  for (const item of recent ?? []) {
+    if (item.fromProposal) continue;
+    const back = Math.floor((start - Date.parse(item.date.slice(0, 10))) / (7 * 86_400_000));
+    if (back < 0 || back >= OWN_QUALITY_WEEKS) continue;
+    const quality = NOT_QUALITY_TYPES.has(normalizeWorkoutType(item.workoutType)) ? 0 : 1;
+    perWeek.set(back, (perWeek.get(back) ?? 0) + quality);
+  }
+  if (perWeek.size === 0) return null;
+  return Math.max(1, ...perWeek.values());
+}
+
+function qualityCountFor(phase: ProposalPhase, own: number | null, maintenance = QUALITY_PER_WEEK): number {
+  const count = phase === 'race' ? 0 : phase === 'maintenance' ? maintenance : QUALITY_PER_WEEK;
+  return own == null ? count : Math.min(count, own);
 }
 
 function average(values: readonly number[]): number | null {
@@ -1267,7 +1287,7 @@ function buildWeekProposal(input: ProposalInput): AutofillResult {
     .map((item) => sameDate(item.date)));
   // A run/walk athlete gets three run/walk sessions a week instead of quality (r-runwalk).
   const runwalk = isRunwalkAthlete(history, athlete.runwalkDone);
-  const wanted = mode === 'no_quality' ? 0 : Math.max(0, Math.min(runwalk ? RUNWALK_WEEK_SESSIONS : shape.quality, runwalk ? (phase === 'race' ? 0 : RUNWALK_WEEK_SESSIONS) : season ? (phase === 'race' ? 0 : sessions.length) : Math.min(afterRace === 'long' ? 1 : 2, qualityCountFor(phase, volume.averageKm, maintenanceQuality(history?.lastRaceDate, input.weekStart, lighter, history?.lastRaceDistanceKm)))) - coachQuality.length - (sideRace && !runwalk && !season ? 1 : 0));
+  const wanted = mode === 'no_quality' ? 0 : Math.max(0, Math.min(runwalk ? RUNWALK_WEEK_SESSIONS : shape.quality, runwalk ? (phase === 'race' ? 0 : RUNWALK_WEEK_SESSIONS) : season ? (phase === 'race' ? 0 : sessions.length) : Math.min(afterRace === 'long' ? 1 : 2, qualityCountFor(phase, ownQualityCount(history?.recentQuality, input.weekStart), maintenanceQuality(history?.lastRaceDate, input.weekStart, lighter, history?.lastRaceDistanceKm)))) - coachQuality.length - (sideRace && !runwalk && !season ? 1 : 0));
   // The caps measure work time against the athlete's week, with their own factor learned from the coach's sessions.
   const minutes = weeklyMinutes(volume.averageKm, athlete.easyTarget.easySlowPaceSeconds);
   const cap: CapBasis = { weeklyMinutes: minutes, factor: learnedCapFactor(history?.recentQuality ?? [], input.templates, minutes).factor };

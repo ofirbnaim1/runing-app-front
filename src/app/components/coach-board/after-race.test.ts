@@ -37,7 +37,11 @@ test('the week after a race is short up to 10 km, long from more or without a di
 function weekAfter(raceKm: number, extra: ProposalTemplate[] = []) {
   const history: WeekProposalHistory = {
     recentWeeksKm: [50, 52, 48], lastLongKm: 18, painDates: [], nextRace: null, lastRaceDate: day(-4), lastRaceDistanceKm: raceKm,
-    recentQuality: [{ date: day(-10), code: 'INTV·5×(1K@I+2m)', workoutType: 'intervals', sourceTemplateId: 'i5', executed: true, score: 95 }],
+    recentQuality: [
+      // A second quality session that week: the coach gives this athlete two.
+      { date: day(-12), code: 'PROG·10K[2]:6K@E›4K@M', workoutType: 'progression', sourceTemplateId: null, executed: true, score: 95 },
+      { date: day(-10), code: 'INTV·5×(1K@I+2m)', workoutType: 'intervals', sourceTemplateId: 'i5', executed: true, score: 95 },
+    ],
   };
   const athlete: WeekAutofillAthleteContext = {
     athleteId: 'a1', targetKm: 50, targetIsCarried: false, previousWeekTargetKm: 50, previousWeekCompletedKm: 50, completedKm: 0, unplannedRuns: [],
