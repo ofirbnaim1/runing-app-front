@@ -2,7 +2,7 @@
 // within a reason. Handled rows move to a muted "Show handled" list. Pure, no React, so it runs
 // under `node --test`. Backend rules: docs/api-contract.md (B5) in the backend repo.
 
-import { t, tn } from '../i18n/i18n.ts';
+import { t, tk, tn } from '../i18n/i18n.ts';
 import type { CoachAttentionItem, CoachAttentionRace, CoachUpcomingDay, CoachUpcomingItem } from '../api/planning-contracts';
 import { daysBetween, formatMonthDay, toLocalIsoDay } from './coachGlass.ts';
 import {
@@ -61,6 +61,51 @@ export function formatRaceDay(date: string): string {
   const day = new Date(`${date}T12:00:00`);
   if (Number.isNaN(day.getTime())) return date;
   return `${dayWord(DAY_KEYS[day.getDay()])} ${day.getDate()}.${day.getMonth() + 1}`;
+}
+
+/**
+ * The tag of a race row: a new race, an edit of one the coach confirmed, or a deleted one. Null keeps the
+ * reason's own label (an older backend without races or without `change`).
+ */
+export function raceRowLabel(reason: string, races: ReadonlyArray<CoachAttentionRace>): string | null {
+  if (!races.length) return null;
+  if (reason === 'goal_removed') {
+    return races.length > 1 ? t('{count} races deleted', { count: races.length }) : t('Race deleted');
+  }
+  if (reason !== 'race_to_approve') return null;
+  if (races.length > 1) return t('{count} races to approve', { count: races.length });
+  if (races[0].change === 'updated') return t('Race updated, to approve');
+  if (races[0].change === 'added') return t('New race to approve');
+  return null;
+}
+
+const RACE_FIELD_LABELS: Record<string, string> = {
+  title: tk('Race field: name'),
+  date: tk('Race field: date'),
+  distance: tk('Race field: distance'),
+  goalTime: tk('Race field: goal time'),
+  priority: tk('Race field: priority'),
+  notes: tk('Notes updated'),
+};
+
+export type RaceChangeLine = { field: string; label: string; from: string | null; to: string | null };
+
+/**
+ * What the athlete changed in a race since the coach confirmed it, one line per field: "זמן יעד 3:10:00 ← 3:05:00".
+ * Notes only say they changed (the text itself is in the race sheet). An empty value reads "—".
+ */
+export function describeRaceChanges(race: CoachAttentionRace): RaceChangeLine[] {
+  if (race.change !== 'updated' || !Array.isArray(race.changes)) return [];
+  const value = (field: string, raw: string | null | undefined): string | null => {
+    const text = raw?.trim();
+    if (!text) return null;
+    if (field === 'date') return formatRaceDay(text);
+    if (field === 'distance') return t('{distance} km', { distance: text });
+    return text;
+  };
+  return race.changes.filter((change) => change?.field && RACE_FIELD_LABELS[change.field]).map((change) => change.field === 'notes'
+    ? { field: 'notes', label: t('Notes updated'), from: null, to: null }
+    : { field: change.field, label: t(RACE_FIELD_LABELS[change.field]), from: value(change.field, change.from), to: value(change.field, change.to) });
 }
 
 const MAX_LISTED_WORKOUTS = 3;
@@ -188,7 +233,7 @@ export function readAttentionEntries(source: AttentionSource | null | undefined,
       reason,
       occurredAt: textOrNull(item.occurredAt),
       detail: races.length
-        ? `${races[0].title} · ${formatRaceDay(races[0].date)}`
+        ? (reason === 'goal_removed' ? races : races.slice(0, 1)).map((race) => `${race.title} · ${formatRaceDay(race.date)}`).join(', ')
         : describeAttentionWorkouts(reason, item, now) ?? localizeAttentionDetail(textOrNull(item.detail)),
       handled: item.handled === true,
       // Only "workout to review" carries one: the latest workout waiting for the coach.
@@ -297,7 +342,7 @@ export function buildInboxRows(athletes: ReadonlyArray<InboxAthlete> | null | un
         athleteId: athlete.athleteId,
         name,
         reason: entry.reason,
-        label: (entry.races?.length ?? 0) > 1 ? t('{count} races to approve', { count: entry.races!.length }) : formatAttentionReason(entry.reason, athlete),
+        label: raceRowLabel(entry.reason, entry.races ?? []) ?? formatAttentionReason(entry.reason, athlete),
         info: getAttentionReasonInfo(entry.reason),
         detail: entry.detail ?? defaultDetail(entry.reason),
         races: entry.races ?? [],
