@@ -938,6 +938,10 @@ export interface WorkoutComparisonMainSetDto {
   avgHr: number;
   /** Slowest minus fastest rep pace, s/km; null with fewer than two reps. */
   spreadSeconds?: number | null;
+  /** The reps run by planned extent, without rests: "10×1K", "5×(1K›600) · 4×30s"; null when unknown. */
+  structure?: string | null;
+  /** Only when every rep has its own easy part after it (a 3m/2m fartlek): "6×(3m/2m)". */
+  alternatingStructure?: string | null;
 }
 
 /** POST /api/comparisons/main-parts: only runs that have work reps are listed. */

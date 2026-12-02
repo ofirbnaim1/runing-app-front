@@ -179,6 +179,12 @@ function RunTitle({ row, compact }: { row: ProgressRow; compact: boolean }) {
   );
 }
 
+/** What the main part was, in reps ("10×1K", "6×(3m/2m)"): a Latin run kept LTR, lilac like its column group. */
+function StructureText({ value, small }: { value: string | null; small?: boolean }) {
+  if (!value) return <span className="text-g-muted opacity-45">—</span>;
+  return <bdi dir="ltr" className={`g-num font-semibold text-[#c9a7ff] ${small ? 't-caption' : 'text-[14px]'}`}>{value}</bdi>;
+}
+
 function Num({ children }: { children: ReactNode }) {
   return <bdi className="g-num">{children}</bdi>;
 }
@@ -275,20 +281,21 @@ function DesktopTable({ shown, onOpenRun }: { shown: WeekRows[]; onOpenRun: (row
     <table ref={ref} className="w-full table-fixed border-separate border-spacing-0 text-[14px]" data-testid="progress-week-table">
       <colgroup>
         <col className="w-[96px]" /><col className="w-[66px]" /><col />
-        <col className="w-[62px]" /><col className="w-[68px]" /><col className="w-[56px]" />
+        <col className="w-[118px]" /><col className="w-[62px]" /><col className="w-[68px]" /><col className="w-[56px]" />
         <col className="w-[62px]" /><col className="w-[66px]" /><col className="w-[56px]" />
       </colgroup>
       <thead className="sticky top-0 z-[3]">
         <tr>
           <th className={TH} /><th className={TH} /><th className={TH} />
-          <th className={`${TH} ${TH_MAIN} ${EDGE} pb-[3px] t-caption font-semibold text-[#c9a7ff]`} colSpan={3} scope="colgroup">{t('Main part')}</th>
+          <th className={`${TH} ${TH_MAIN} ${EDGE} pb-[3px] t-caption font-semibold text-[#c9a7ff]`} colSpan={4} scope="colgroup">{t('Main part')}</th>
           <th className={`${TH} ${EDGE} pb-[3px] t-caption font-semibold text-g-muted`} colSpan={3} scope="colgroup">{t('Whole run')}</th>
         </tr>
         <tr>
           <th className={`${TH} text-start`} scope="col">{t('Week')}</th>
           <th className={`${TH} text-start`} scope="col">{t('Date')}</th>
           <th className={`${TH} text-start`} scope="col">{t('Workout')}</th>
-          <th className={`${TH} ${TH_MAIN} ${EDGE}`} scope="col">{t('km')}</th>
+          <th className={`${TH} ${TH_MAIN} ${EDGE}`} scope="col">{t('Structure')}</th>
+          <th className={`${TH} ${TH_MAIN}`} scope="col">{t('km')}</th>
           <th className={`${TH} ${TH_MAIN}`} scope="col">{t('Pace')}</th>
           <th className={`${TH} ${TH_MAIN}`} scope="col">{t('HR')}</th>
           <th className={`${TH} ${EDGE}`} scope="col">{t('km')}</th>
@@ -301,7 +308,7 @@ function DesktopTable({ shown, onOpenRun }: { shown: WeekRows[]; onOpenRun: (row
           {rows.length === 0 ? (
             <tr>
               <WeekCell week={week} rows={1} />
-              <td colSpan={8} className={`${TD} py-3 t-small text-g-muted`}>{emptyWeekText(week)}</td>
+              <td colSpan={9} className={`${TD} py-3 t-small text-g-muted`}>{emptyWeekText(week)}</td>
             </tr>
           ) : rows.map((row, index) => {
             const compact = !row.main;
@@ -318,11 +325,12 @@ function DesktopTable({ shown, onOpenRun }: { shown: WeekRows[]; onOpenRun: (row
                 </td>
                 {row.main ? (
                   <>
-                    <td className={`${TD} ${pad} ${MAIN_TINT} ${EDGE} ${VALUE} text-g-text`}><Num>{kmText(row.main.km)}</Num></td>
+                    <td className={`${TD} ${pad} ${MAIN_TINT} ${EDGE}`} data-testid="progress-structure"><StructureText value={row.structure} /></td>
+                    <td className={`${TD} ${pad} ${MAIN_TINT} ${VALUE} text-g-text`}><Num>{kmText(row.main.km)}</Num></td>
                     <td className={`${TD} ${pad} ${MAIN_TINT} ${VALUE} ${PACE_INK}`}><Num>{paceText(row.main.paceSeconds)}</Num></td>
                     <td className={`${TD} ${pad} ${MAIN_TINT} ${VALUE} ${HR_INK}`}><Num>{hrText(row.main.hr)}</Num></td>
                   </>
-                ) : <Dashes count={3} tint edge />}
+                ) : <Dashes count={4} tint edge />}
                 <td className={`${TD} ${pad} ${EDGE} g-num text-g-sub ${compact ? 't-cell' : ''}`}><Num>{kmText(row.total.km)}</Num></td>
                 <td className={`${TD} ${pad} g-num text-g-sub ${compact ? 't-cell' : ''}`}><Num>{paceText(row.total.paceSeconds)}</Num></td>
                 <td className={`${TD} ${pad} g-num text-g-sub ${compact ? 't-cell' : ''}`}><Num>{hrText(row.total.hr)}</Num></td>
@@ -396,6 +404,7 @@ function PhoneTable({ shown, onOpenRun }: { shown: WeekRows[]; onOpenRun: (row: 
                 <td className={`${PTD} ${pad} ps-1.5 text-start t-small`}>
                   <NameButton row={row} onOpenRun={onOpenRun}>
                     <RunTitle row={row} compact={compact} />
+                    {part === 'main' && row.structure ? <span className="mt-0.5 block" data-testid="progress-structure-phone"><StructureText value={row.structure} small /></span> : null}
                     <span className="mt-0.5 block t-caption font-normal text-g-muted"><Num>{weekdayShort(row.day)} {dayMonth(row.day)}</Num></span>
                   </NameButton>
                 </td>
