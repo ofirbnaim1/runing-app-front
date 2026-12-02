@@ -10,7 +10,6 @@
 .dw-card-body > span { font-size: 13px; line-height: 1.45; color: var(--g-text-2); }
 .dw-card-body > .dw-card-go { display: inline-flex; align-items: center; gap: 3px; margin-top: 4px; color: var(--g-accent); font-weight: 600; font-size: 14px; }
 .dw-card-go svg { width: 16px; height: 16px; }
-.dw-new { position: absolute; top: 12px; inset-inline-end: 12px; padding: 2px 8px; border-radius: 999px; background: #b35cf0; color: #fff; font-size: 12px; font-weight: 700; }
 .dw { display: flex; flex-direction: column; gap: 12px; }
 .dw-bar { display: flex; gap: 4px; }
 .dw-bar i { flex: 1; height: 4px; border-radius: 4px; background: rgba(255,255,255,.13); }

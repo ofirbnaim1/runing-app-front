@@ -3,10 +3,8 @@ import { ChevronLeft, ChevronRight, Rotate3d, RotateCcw } from 'lucide-react';
 import { BottomSheet, useIsDesktopDialog } from '../ui/bottom-sheet';
 import { cn } from '../ui/utils';
 import { t } from '../../i18n/i18n.ts';
-import { readFlag, writeFlag } from '../../utils/appMove.ts';
 import { DRILLS, DYNAMIC_WARMUP_MINUTES, DYN_BASE } from './dynamic-warmup.ts';
 
-const SEEN_KEY = 'rc.dynamicWarmup.seen';
 const file = (name: string) => `${import.meta.env.BASE_URL}${DYN_BASE}${name}`;
 
 type Engine = {
@@ -155,9 +153,8 @@ let land = false;
 /** The next drills chapter to mount scrolls itself into view (the Home window leads here). */
 export const landOnDrills = () => { land = true; };
 
-/** The chapter inside the step timeline. `showNew`: the athlete sees "new" until the drills were opened once on this device. */
-export function DynamicWarmupChapter({ showNew, onOpen }: { showNew: boolean; onOpen: () => void }) {
-  const [seen, setSeen] = useState(() => readFlag(SEEN_KEY));
+/** The chapter inside the step timeline. No "new" tag since 2026-12-02: the drills are part of every warm-up now. */
+export function DynamicWarmupChapter({ onOpen }: { onOpen: () => void }) {
   const chapter = useRef<HTMLElement>(null);
   // Arriving from the Home window: the chapter stands in the middle of the screen once.
   const [landed] = useState(() => land);
@@ -173,7 +170,7 @@ export function DynamicWarmupChapter({ showNew, onOpen }: { showNew: boolean; on
         <span className="min-w-0">{t('Dynamic warm-up · {count} drills', { count: DRILLS.length })}</span>
         <span className="ms-auto shrink-0">{t('~{count} min', { count: DYNAMIC_WARMUP_MINUTES })}</span>
       </header>
-      <button type="button" className="dw-card" onClick={() => { if (showNew) { writeFlag(SEEN_KEY); setSeen(true); } onOpen(); }}>
+      <button type="button" className="dw-card" onClick={onOpen}>
         <span className="dw-card-fig">
           <picture>
             <source media="(prefers-reduced-motion: reduce)" srcSet={file('swing.png')} />
@@ -184,7 +181,6 @@ export function DynamicWarmupChapter({ showNew, onOpen }: { showNew: boolean; on
           <b>{t('Stop here for the drills')}</b>
           <span className="dw-card-go">{t('How to do them')}<ChevronLeft aria-hidden="true" /></span>
         </span>
-        {showNew && !seen ? <span className="dw-new">{t('New drills tag')}</span> : null}
       </button>
     </section>
   );

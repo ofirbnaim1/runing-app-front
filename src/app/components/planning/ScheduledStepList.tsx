@@ -6,7 +6,7 @@ import { buildStepChapters, type StepChapterItem } from './scheduled-step-rows.t
 import { DynamicWarmupChapter } from './DynamicWarmup';
 
 /** The drills chapter: where it stands, whether it can carry the "new" mark, and the press that opens the player. */
-export type StepListWarmup = { /** Right after this chapter. */ afterChapter: number; showNew: boolean; onOpen: () => void };
+export type StepListWarmup = { /** Right after this chapter. */ afterChapter: number; onOpen: () => void };
 
 type LinkProps = {
   /** The step lit in the structure chart (hovered or tapped there), lit here too. */
@@ -66,7 +66,7 @@ export function ScheduledStepList({ steps, className, activeKey = null, onSelect
           </ol>
           {chapter.estimate ? <p className="g-step-estimate" data-testid="main-estimate">{t('Estimated distance and pace:')} <bdi>{chapter.estimate}</bdi></p> : null}
         </section>
-        {warmup?.afterChapter === index ? <DynamicWarmupChapter showNew={warmup.showNew} onOpen={warmup.onOpen} /> : null}
+        {warmup?.afterChapter === index ? <DynamicWarmupChapter onOpen={warmup.onOpen} /> : null}
         </Fragment>
       ))}
       {chapters.length > 0 ? <p className="g-small g-muted m-0">{t('Pace per kilometre. Tap a block in the chart or a line to see its details.')}</p> : null}
