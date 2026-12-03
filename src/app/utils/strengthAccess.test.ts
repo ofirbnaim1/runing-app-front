@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { emailHash, isStrengthAudience } from './strengthAccess.ts';
+import { isStrengthAudience } from './strengthAccess.ts';
 import { STRENGTH_NEWS_KEY, skipNewsWindowsForNewAthlete, strengthNewsText } from './strengthNews.ts';
 import { NEWS_KEY as DYNAMIC_WARMUP_NEWS_KEY } from './dynamicWarmupNews.ts';
 import { EXERCISES, GROUPS } from '../components/strength/strength-exercises.ts';
@@ -10,12 +10,14 @@ import { STRENGTH_WORKOUTS } from '../components/strength/strength-workouts.ts';
 
 const read = (relativePath: string) => readFileSync(resolve(process.cwd(), relativePath), 'utf8');
 
-test('only the owner athlete account sees the strength workouts for now', () => {
-  assert.equal(emailHash('a'), 'e40c292c');
+// 2026-12-03: opened to every athlete; the waiver still comes first on every strength screen.
+test('every signed-in athlete sees the strength workouts, behind the waiver', () => {
   assert.equal(isStrengthAudience(null), false);
   assert.equal(isStrengthAudience(''), false);
-  assert.equal(isStrengthAudience('someone@example.com'), false);
-  assert.equal(isStrengthAudience(` ${'OFIRBNAIM'}@gmail.com `), true);
+  assert.equal(isStrengthAudience('  '), false);
+  assert.equal(isStrengthAudience('someone@example.com'), true);
+  const screens = read('src/app/screens/Strength.tsx');
+  assert.equal(screens.match(/<StrengthWaiverGate>/g)?.length, 2);
 });
 
 // 2026-12-02: the one-time Home window that introduces the strength workouts, like the dynamic warm-up one.
