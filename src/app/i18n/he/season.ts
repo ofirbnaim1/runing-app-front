@@ -78,7 +78,6 @@ export const seasonHe: Dictionary = {
   'Ladder step {step}: the long session, {minutes}': 'שלב {step} בסולם: האימון הארוך, {minutes}',
   'Pyramid {segments}': 'פירמידה {segments}',
   'Long session · {minutes}': 'אימון ארוך · {minutes}',
-  'Easy run {minutes} non-stop': 'ריצה קלה {minutes} ברצף',
   'Long session {minutes} from the season plan': 'אימון ארוך {minutes} מתכנית העונה',
   'Easy run {minutes} non-stop, from the season plan': 'ריצה קלה {minutes} ברצף, מתכנית העונה',
   '{phase}: week {n} of {total} in the season plan': '{phase}: שבוע {n} מתוך {total} בתכנית העונה',

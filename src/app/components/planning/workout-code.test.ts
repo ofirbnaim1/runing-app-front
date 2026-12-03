@@ -405,3 +405,23 @@ test('a repeating run of different sets is counted, plain or with recoveries', (
   // Not a whole number of repeats: written out.
   assert.equal(generateWorkoutCode('fartlek', plain.slice(0, 3) as never), 'FRTK·1K@fast›1K@medium›1K@fast·3.0KM');
 });
+
+// 2026-11-25: Hananel's FRTK drifted its offsets a little each round, so every km was written and the watch cut the name.
+test('rounds whose pace offset drifts are counted, with the bare anchor where the offset changes', () => {
+  const warmup = [paced(km(4, 'warmup'), 'vdot_easy'), repeat(4, [paced(meters(100), 'vdot_repetition'), minutes(1, 'recover')])];
+  const cooldown = paced(km(1, 'cooldown'), 'vdot_easy');
+  const float = () => paced(minutes(5, 'recover'), 'vdot_easy-10s');
+  const offsets = [['', '+5s'], ['', '+5s'], ['-2s', '+4s'], ['-4s', '+4s'], ['-4s', '+4s']];
+  const at = (offset: string) => `vdot_threshold${offset}`;
+  const nov25 = [...warmup, ...offsets.flatMap(([a, b]) => [paced(km(1), at(a)), paced(km(1), at(b)), float()]), cooldown];
+  assert.match(generateWorkoutCode('fartlek', nov25), /^FRTK·5×\(1K@T›1K@T\/5m\)(·|$)/);
+  // 2026-11-27: 1K and 600 with drifting offsets and the float only after the last pair, then a short set.
+  const pairs = [['+5s', '-10s'], ['+3s', '-12s'], ['', '-13s'], ['-2s', '-14s'], ['-2s', '-15s']];
+  const nov27 = [...warmup, ...pairs.flatMap(([a, b]) => [paced(km(1), at(a)), paced(meters(600), at(b))]), float(), repeat(4, [paced(seconds(30), 'vdot_10k'), minutes(1, 'recover')]), cooldown];
+  assert.match(generateWorkoutCode('fartlek', nov27), /^FRTK·5×\(1K@T›600@T\)\/5m›4×\(30s@10K\/1m\)(·|$)/);
+  // An offset every round shares stays.
+  const steady = [...warmup, ...offsets.flatMap(([a]) => [paced(km(1), at(a)), paced(km(1), at('+5s')), float()]), cooldown];
+  assert.match(generateWorkoutCode('fartlek', steady), /^FRTK·5×\(1K@T›1K@T\+5s\/5m\)(·|$)/);
+  // A pace that moves with no recovery between is a progression, not rounds.
+  assert.equal(generateWorkoutCode('tempo', [paced(km(2), at('+10s')), paced(km(2), at('+5s')), paced(km(2), at(''))]).includes('×'), false);
+});

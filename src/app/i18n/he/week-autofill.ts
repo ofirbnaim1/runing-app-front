@@ -3,12 +3,6 @@ import type { Dictionary } from '../i18n.ts';
 // Week autofill (השלמת שבוע אוטומטית) on the coach board: suggestions, approval, weekly targets.
 // Keys are the English source strings.
 export const weekAutofillHe: Dictionary = {
-  // Names of the runs the approval creates
-  'Easy run {km} km': 'ריצה קלה {km} ק"מ',
-  'Long run {km} km': 'ריצה ארוכה {km} ק"מ',
-  'Easy run {km} km · morning': 'ריצה קלה {km} ק"מ · בוקר',
-  'Easy run {km} km · evening': 'ריצה קלה {km} ק"מ · ערב',
-
   // Board header and menu
   'Show suggestions': 'הצגת הצעות',
   'Weekly targets': 'יעדים שבועיים',

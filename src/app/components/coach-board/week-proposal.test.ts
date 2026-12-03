@@ -1089,8 +1089,10 @@ test('the coach\'s own session counts as one, and keeps a rest day from the prop
 test('after the ladder the week is easy runs non-stop and the long session, by the plan minutes', () => {
   const result = proposeLadder({ phase: 'consolidation', ladderStep: null, sessionMinutes: 30, longMinutes: 40 });
   assert.deepEqual(result.suggestions.map((item) => item.workoutType), ['easy', 'easy', 'long']);
-  assert.equal(result.suggestions[0].custom!.name, 'ריצה קלה 30m ברצף');
-  assert.equal(result.suggestions[2].custom!.name, 'אימון ארוך · 40m');
+  // 2026-12-02: an easy or long run is named by its code, never a Hebrew name.
+  for (const item of result.suggestions) assert.equal(item.custom!.name, item.custom!.code);
+  assert.match(result.suggestions[0].custom!.name, /^EASY/);
+  assert.match(result.suggestions[2].custom!.name, /^LONG/);
   assert.equal(proposeLadder({}, { mode: 'break' }).suggestions.length, 0);
 });
 
