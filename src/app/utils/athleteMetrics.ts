@@ -295,8 +295,9 @@ export function buildMetricHistoryLines(entries: readonly AthleteMetricHistoryEn
       metric: metricLabel(entry.metric),
       from: rejected ? null : formatMetricValue(entry.metric, entry.oldValue),
       to: rejected ? null : formatMetricValue(entry.metric, entry.newValue),
-      // A value from another source reached the profile only through the coach's approval.
-      source: rejected || entry.source === 'coach'
+      // A value from another source reached the profile through the coach's approval, unless the server applied it
+      // without the coach (actor "auto": a run's max HR).
+      source: rejected || entry.source === 'coach' || entry.actor === 'auto'
         ? metricSourceLabel(entry.source)
         : t('{source}, approved by the coach', { source: metricSourceLabel(entry.source) }),
       rejected,

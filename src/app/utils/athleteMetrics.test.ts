@@ -129,6 +129,14 @@ test('history lines show approved changes with their source and rejections witho
   assert.equal(lines[0].date, '15/10/2026');
 });
 
+test('a max HR the server applied from a run does not say the coach approved it', () => {
+  const [line] = buildMetricHistoryLines([
+    { at: '2026-12-03T08:00:00Z', metric: 'maxHr', oldValue: 185, newValue: 189, source: 'garmin', actor: 'auto', proposalId: 'p1' },
+  ]);
+  assert.equal(line.source, 'Garmin');
+  assert.equal(line.to, '189 bpm');
+});
+
 test('profile changes split into proposals for the anchors and a direct save for the rest', () => {
   const split = splitCoreMetricChanges({ phone: '050', lthr: 171, base10kPaceSeconds: 275, restingHr: null });
   assert.deepEqual(split.rest, { phone: '050' });
