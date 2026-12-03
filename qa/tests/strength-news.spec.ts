@@ -26,8 +26,8 @@ test('the strength window shows once on Home, leads to the waiver, and the libra
   await freshWindowAndWaiver(page);
   await page.goto('/');
   await expect(page.getByTestId('home-layout')).toBeVisible();
-  // While the module is open only to the owner's account (strengthAccess.ts), the QA athlete has no way in.
-  test.skip(await page.getByTestId('strength-home-card').count() === 0, 'strength is open only to the owner for now');
+  // 2026-12-03: open to every athlete, so the QA athlete gets the card and the window.
+  await expect(page.getByTestId('strength-home-card')).toBeVisible();
   const news = page.getByTestId('strength-news');
   await expect(news).toBeVisible();
   await expect(news).toContainText('אימוני כוח');
