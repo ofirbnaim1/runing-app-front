@@ -17,7 +17,8 @@ import {
   markCoachWorkoutSeen,
 } from '../api/coach';
 import { toApiError } from '../api/client';
-import type { AssignedWorkout, Athlete, AthleteGroup, AthletePlannedWorkoutsQuery, AthleteWeeklySummaryResponse } from '../api/planning-contracts';
+import type { AssignedWorkout, Athlete, AthleteGroup, AthletePlannedWorkoutsQuery, AthleteWeeklySummaryResponse, WeeklySummaryActivityItem } from '../api/planning-contracts';
+import { resolveOwnRunName } from '../utils/activityHeading';
 import { fetchWorkouts } from '../api/runcompare';
 import { fetchUnreadWorkoutThreads } from '../api/workout-threads';
 import { DateRangeFields } from '../components/DateRangeFields';
@@ -779,6 +780,29 @@ function AthleteViewScreen() {
     });
   };
 
+  // An unplanned run in the week card opens its activity page, like an unplanned row in the history list.
+  const openWeekRun = (run: WeeklySummaryActivityItem) => {
+    openRow({
+      id: run.activityId,
+      title: resolveOwnRunName(run.name) ?? t('Unplanned'),
+      date: run.localDate ?? '',
+      status: 'completed',
+      distanceMeters: typeof run.distanceKm === 'number' ? Math.round(run.distanceKm * 1000) : null,
+      durationSeconds: run.durationSeconds ?? null,
+      avgPace: '',
+      actualRunDistanceKm: run.distanceKm ?? null,
+      actualRunDurationSeconds: null,
+      actualRunAvgPaceSecondsPerKm: null,
+      activityId: run.activityId,
+      assignedWorkoutId: null,
+      plannedWorkoutKey: null,
+      comparisonAvailable: false,
+      origin: 'garmin',
+      plannedDetails: null,
+      code: '',
+    });
+  };
+
   const isAthleteMode = Boolean(selectedAthlete);
   const garminConnected = trainingLoad.status === 'ready' ? trainingLoad.data.garminConnected : undefined;
   const selectedAthleteGroup = selectedAthlete
@@ -822,6 +846,7 @@ function AthleteViewScreen() {
         weekly={weeklySummary}
         todayIso={todayIso}
         onOpen={openWeekRow}
+        onOpenRun={openWeekRun}
         onChanged={() => {
           setWeekReloadKey((value) => value + 1);
           void loadWorkouts();

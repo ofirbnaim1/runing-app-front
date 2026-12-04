@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link2, Unlink } from 'lucide-react';
 import type { AthleteTrainingProfileDto, TrainingLoadResponseDto } from '../../api/contracts';
-import type { AthleteWeeklySummaryResponse } from '../../api/planning-contracts';
+import type { AthleteWeeklySummaryResponse, WeeklySummaryActivityItem } from '../../api/planning-contracts';
 import {
   linkAssignmentActivity,
   resetCoachAthleteHrZones,
@@ -77,6 +77,8 @@ type WeekWorkoutsCardProps = {
   todayIso: string;
   navigator: ReactNode;
   onOpen: (row: WeekWorkoutRow) => void;
+  /** Opens a run not linked to any plan (its activity page). */
+  onOpenRun?: (run: WeeklySummaryActivityItem) => void;
   /** Called after a successful link / unlink so the screen can reload its data. */
   onChanged: () => void;
   /**
@@ -117,7 +119,7 @@ function StepsHit({ row }: { row: WeekWorkoutRow }) {
   return <span className="g-muted">—</span>;
 }
 
-export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChanged, dayList }: WeekWorkoutsCardProps) {
+export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onOpenRun, onChanged, dayList }: WeekWorkoutsCardProps) {
   const data = weekly.status === 'ready' ? weekly.data : null;
   const rows = useMemo(() => buildWeekWorkoutRows(data), [data]);
   const extraRuns = useMemo(() => getUnplannedRuns(data), [data]);
@@ -200,6 +202,8 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
           onOpen={onOpen}
           onUnlink={setUnlinkTarget}
           onLink={setLinkTarget}
+          unplannedRuns={extraRuns}
+          onOpenRun={onOpenRun}
         />
       ) : rows.length === 0 ? (
         <p className="g-small g-muted m-0 py-2">{t('No planned workouts this week.')}</p>
@@ -258,7 +262,7 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
         </>
       )}
 
-      {data && extraRuns.length > 0 ? (
+      {data && !dayList && extraRuns.length > 0 ? (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="g-small g-muted">{t('Extra runs:')}</span>
           {extraRuns.map((run) => (
