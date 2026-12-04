@@ -4,7 +4,8 @@ import { Link2, MoreHorizontal, Plus, Unlink } from 'lucide-react';
 import { t } from '../../../i18n/i18n.ts';
 import { kmVsPlan } from '../../../utils/kmVsPlan';
 import type { CalendarEvent } from '../../../api/range-events-contracts.ts';
-import type { AthleteWeeklySummaryResponse } from '../../../api/planning-contracts';
+import type { AthleteWeeklySummaryResponse, WeeklySummaryActivityItem } from '../../../api/planning-contracts';
+import { resolveOwnRunName } from '../../../utils/activityHeading';
 import { canLinkRun, formatShortDay, groupWeekRowsByDay, type WeekWorkoutRow } from '../../../utils/coachGlass';
 import { ProgressBar } from '../../glass';
 import { WorkoutCodeChip } from '../../planning/WorkoutCodeChip';
@@ -27,6 +28,9 @@ type Props = {
   onOpen: (row: WeekWorkoutRow) => void;
   onUnlink: (row: WeekWorkoutRow) => void;
   onLink: (row: WeekWorkoutRow) => void;
+  /** Runs of the week not linked to any plan: each sits on its day as an "Unplanned" row that opens the run. */
+  unplannedRuns?: ReadonlyArray<WeeklySummaryActivityItem>;
+  onOpenRun?: (run: WeeklySummaryActivityItem) => void;
 };
 
 /** Only "done" / "not done": a future or cancelled workout carries no tag. */
@@ -116,6 +120,36 @@ function WorkoutLine({ row, todayIso, meta, showDay, props, stacked = false }: {
   );
 }
 
+/** An unplanned run on its day: its own name (or the "Unplanned" title), its km, one "Unplanned" tag; opens the run. */
+function UnplannedRunLine({ run, showDay, onOpenRun, stacked = false }: { run: WeeklySummaryActivityItem; showDay: boolean; onOpenRun?: Props['onOpenRun']; stacked?: boolean }) {
+  const own = resolveOwnRunName(run.name);
+  const title = own ?? t('Unplanned');
+  const km = typeof run.distanceKm === 'number' && run.distanceKm > 0 ? `${run.distanceKm.toFixed(1)} ${t('km')}` : '';
+  return (
+    <div className={stacked ? 'flex min-w-0 flex-col gap-1.5' : 'flex min-w-0 items-stretch gap-2.5'} data-testid="athlete-week-unplanned">
+      <span className={stacked ? 'g-mboard-stripe h-1 shrink-0 !w-full' : 'g-mboard-stripe shrink-0'} style={{ '--type': typeColor(undefined) } as CSSProperties} aria-hidden="true" />
+      <button
+        type="button"
+        className="flex min-w-0 flex-1 flex-col gap-0.5 bg-transparent p-0 text-start"
+        onClick={() => onOpenRun?.(run)}
+        disabled={!onOpenRun}
+        aria-label={t('Open {name}', { name: title })}
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          {showDay ? <span className="g-small g-sub g-num w-12 shrink-0 font-semibold lg:hidden">{formatShortDay(run.localDate ?? '')}</span> : <span className="w-12 shrink-0 lg:hidden" aria-hidden="true" />}
+          <FitOneLine minPx={11} dir="auto" className="t-body flex-1 font-medium text-g-text">{title}</FitOneLine>
+        </span>
+        {km ? <span className="g-small g-sub lg:ps-0 ps-14"><span className="g-num" dir="ltr">{km}</span></span> : null}
+      </button>
+      {own ? (
+        <span className={stacked ? 'flex shrink-0 items-center gap-1' : 'flex shrink-0 items-center justify-end gap-1'}>
+          <span className="g-badge g-badge-neutral">{t('Unplanned')}</span>
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 function RestRow({ date, href }: { date: string; href: string }) {
   return (
     <Link
@@ -153,6 +187,7 @@ function MovedTrace({ row, onOpen, stacked = false }: { row: WeekWorkoutRow; onO
 export function AthleteWeekDays(props: Props) {
   const days = groupWeekRowsByDay(props.weekStart, props.rows);
   const movedFrom = (date: string) => props.rows.filter((row) => row.plannedDate === date && row.date !== date);
+  const runsOn = (date: string) => (props.unplannedRuns ?? []).filter((run) => (run.localDate ?? '').slice(0, 10) === date);
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="athlete-week-days">
       <WeekHeaderNumbers data={props.data} />
@@ -162,6 +197,7 @@ export function AthleteWeekDays(props: Props) {
           const isToday = day.date === props.todayIso;
           const dayEvents = eventsOnDate(props.events, day.date);
           const moved = movedFrom(day.date);
+          const runs = runsOn(day.date);
           return (
             <li key={day.date} className="flex min-w-0 flex-col gap-1.5" data-today={isToday ? 'true' : undefined}>
               {dayEvents.map((event) => <CalendarEventChip key={event.eventId} event={event} today={props.todayIso} className="w-fit" />)}
@@ -171,7 +207,7 @@ export function AthleteWeekDays(props: Props) {
                   <div className="flex min-w-0 flex-1 flex-col gap-1">{moved.map((row) => <MovedTrace key={row.assignedWorkoutId} row={row} onOpen={props.onOpen} />)}</div>
                 </div>
               ) : null}
-              {day.rows.length === 0 && moved.length === 0 ? <RestRow date={day.date} href={props.addHref(day.date)} /> : day.rows.map((row, index) => (
+              {day.rows.length === 0 && moved.length === 0 ? (runs.length === 0 ? <RestRow date={day.date} href={props.addHref(day.date)} /> : null) : day.rows.map((row, index) => (
                 <div key={row.assignedWorkoutId} className={`g-tile p-2.5 ${isToday ? 'ring-1 ring-[var(--g-hair-strong,var(--g-hair))]' : ''}`}>
                   <WorkoutLine row={row} todayIso={props.todayIso} meta={props.metaOf?.(row.assignedWorkoutId)} showDay={index === 0} props={props} />
                 </div>
@@ -179,6 +215,11 @@ export function AthleteWeekDays(props: Props) {
               {day.rows.length > 0 && moved.length > 0 ? (
                 <div className="flex min-w-0 flex-col gap-1 ps-14">{moved.map((row) => <MovedTrace key={row.assignedWorkoutId} row={row} onOpen={props.onOpen} />)}</div>
               ) : null}
+              {runs.map((run, index) => (
+                <div key={run.activityId} className={`g-tile p-2.5 ${isToday ? 'ring-1 ring-[var(--g-hair-strong,var(--g-hair))]' : ''}`}>
+                  <UnplannedRunLine run={run} showDay={index === 0 && day.rows.length === 0 && moved.length === 0} onOpenRun={props.onOpenRun} />
+                </div>
+              ))}
             </li>
           );
         })}
@@ -189,11 +230,12 @@ export function AthleteWeekDays(props: Props) {
           const isToday = day.date === props.todayIso;
           const dayEvents = eventsOnDate(props.events, day.date);
           const moved = movedFrom(day.date);
-          const empty = day.rows.length === 0 && moved.length === 0;
+          const runs = runsOn(day.date);
+          const empty = day.rows.length === 0 && moved.length === 0 && runs.length === 0;
           return (
             <li
               key={day.date}
-              className={`group flex min-w-0 flex-col gap-2 rounded-g-md p-2 ${day.rows.length === 0 ? 'border border-dashed border-[var(--g-hair-strong,var(--g-hair))]' : 'g-tile'} ${isToday ? 'ring-1 ring-[var(--g-accent,var(--g-hair-strong))]' : ''}`}
+              className={`group flex min-w-0 flex-col gap-2 rounded-g-md p-2 ${day.rows.length === 0 && runs.length === 0 ?'border border-dashed border-[var(--g-hair-strong,var(--g-hair))]' : 'g-tile'} ${isToday ? 'ring-1 ring-[var(--g-accent,var(--g-hair-strong))]' : ''}`}
               data-today={isToday ? 'true' : undefined}
             >
               <span className={`g-small g-num font-semibold ${isToday ? 'text-g-text' : 'g-sub'}`}>{formatShortDay(day.date)}</span>
@@ -202,6 +244,7 @@ export function AthleteWeekDays(props: Props) {
                 <WorkoutLine key={row.assignedWorkoutId} row={row} todayIso={props.todayIso} meta={props.metaOf?.(row.assignedWorkoutId)} showDay={false} props={props} stacked />
               ))}
               {moved.map((row) => <MovedTrace key={row.assignedWorkoutId} row={row} onOpen={props.onOpen} stacked />)}
+              {runs.map((run) => <UnplannedRunLine key={run.activityId} run={run} showDay={false} onOpenRun={props.onOpenRun} stacked />)}
               <Link
                 to={props.addHref(day.date)}
                 className={`g-small g-muted mt-auto flex items-center justify-center gap-1 no-underline ${empty ? '' : 'opacity-0 transition-opacity group-hover:opacity-100 hover:opacity-100 focus-visible:opacity-100'}`}
