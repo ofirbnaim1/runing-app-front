@@ -31,33 +31,46 @@ test.describe('coach', () => {
     await expect(page.getByText('חסר הקשר של ספורטאי/ת')).toHaveCount(0);
   });
 
-  // 2026-11-06: rejecting a race that beats the record asks whether its time is right. A stopped watch must never
-  // become the record, so only the explicit "correct" answer sends keepRecord.
-  for (const [button, keepRecord] of [['[data-record-wrong]', undefined], ['[data-record-right]', true]] as const) {
-    test(`rejecting a new-record race with ${button} sends keepRecord ${keepRecord}`, async ({ page }) => {
+  // 2026-12-04: a race that beats the record is two separate decisions: the result (record + celebration) and the
+  // paces. Nothing is sent until both are answered; a wrong time answers both and never becomes the record.
+  const cases = [
+    { name: 'right + update', clicks: [['result', 'נכונה'], ['paces', 'עדכון']], endpoint: 'approve', keepRecord: undefined },
+    { name: 'right + keep', clicks: [['result', 'נכונה'], ['paces', 'השארה']], endpoint: 'reject', keepRecord: true },
+    { name: 'wrong', clicks: [['result', 'לא נכונה']], endpoint: 'reject', keepRecord: undefined },
+  ] as const;
+  for (const c of cases) {
+    test(`a new-record race decided ${c.name} calls ${c.endpoint} with keepRecord ${c.keepRecord}`, async ({ page }) => {
       const noa = athlete('noa');
       const proposal = {
-        proposalId: 'qa-pr-reject', athleteId: noa.athleteId, athleteName: noa.name, metric: 'thresholdPaceSeconds', unit: 'sec_per_km',
+        proposalId: 'qa-pr-split', athleteId: noa.athleteId, athleteName: noa.name, metric: 'thresholdPaceSeconds', unit: 'sec_per_km',
         proposedValue: 236, currentValue: 240, source: 'derived', reason: 'race_result', status: 'pending',
         evidence: { origin: 'activity', activityId: RUN_UNPLANNED, athleteEmail: noa.email, date: '2026-11-01', distanceKm: 10, timeSeconds: 2480, vdot: 50, newPersonalRecord: true },
         createdAt: new Date().toISOString(), decidedAt: null, appliedValue: null, rejectReason: null,
       };
       await page.route('**/api/coach/metric-proposals?**', (route) => route.fulfill({ json: { pendingCount: 1, items: [proposal] } }));
-      let body: { keepRecord?: boolean } | null = null;
-      await page.route('**/api/coach/metric-proposals/qa-pr-reject/reject', (route) => {
-        body = route.request().postDataJSON();
-        return route.fulfill({ json: { proposal: { ...proposal, status: 'rejected' }, applied: null, recomputeQueued: false } });
+      const calls: { endpoint: string; body: { keepRecord?: boolean } | null }[] = [];
+      await page.route(/\/api\/coach\/metric-proposals\/qa-pr-split\/(approve|reject)$/, (route) => {
+        const endpoint = route.request().url().endsWith('/approve') ? 'approve' : 'reject';
+        calls.push({ endpoint, body: route.request().postDataJSON() });
+        return route.fulfill({ json: endpoint === 'approve'
+          ? { proposal: { ...proposal, status: 'approved' }, applied: { metric: proposal.metric, value: 236, previousValue: 240 }, recomputeQueued: false }
+          : { proposal: { ...proposal, status: 'rejected' }, applied: null, recomputeQueued: false } });
       });
       await page.goto('/planning');
       const row = page.locator('[data-kind="proposal"]').filter({ has: page.locator('[data-new-record]') }).first();
-      await row.locator('[data-today-reject]').click();
-      const dialog = page.locator('[data-record-reject]');
-      await expect(dialog).toContainText('האם הזמן של המרוץ נכון?');
-      expect(body).toBeNull();
-      await dialog.locator(button).click();
-      await expect(dialog).toHaveCount(0);
-      await expect.poll(() => body).not.toBeNull();
-      expect(body!.keepRecord).toBe(keepRecord);
+      const decision = row.locator('[data-record-decision]');
+      await expect(decision.locator('[data-decision="result"]')).toContainText('תוצאת המרוץ');
+      await expect(decision.locator('[data-decision="paces"]')).toContainText('קצב סף');
+      const save = decision.locator('[data-decision-save]');
+      await expect(save).toBeDisabled();
+      for (const [part, name] of c.clicks) await decision.locator(`[data-decision="${part}"]`).getByRole('radio', { name, exact: true }).click();
+      if (c.name === 'wrong') await expect(decision.locator('[data-decision="paces"]')).toContainText('הקצבים נשארים');
+      await page.screenshot({ path: `test-results/race-split-${c.name.replace(/\W+/g, '-')}-${test.info().project.name}.png`, fullPage: false });
+      expect(calls).toHaveLength(0);
+      await save.click();
+      await expect.poll(() => calls.length).toBe(1);
+      expect(calls[0].endpoint).toBe(c.endpoint);
+      expect(calls[0].body?.keepRecord).toBe(c.keepRecord);
     });
   }
 });

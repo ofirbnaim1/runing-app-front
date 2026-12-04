@@ -344,7 +344,8 @@ export function splitCoreMetricChanges<T extends Partial<Record<CoreProfileField
 
 export type MetricProposalDecision =
   | { kind: 'approved'; proposal: MetricProposalDto; result: ApproveMetricProposalResponseDto }
-  | { kind: 'rejected'; proposal: MetricProposalDto };
+  /** recordKept: a race whose result was saved as the record while its paces were kept. */
+  | { kind: 'rejected'; proposal: MetricProposalDto; recordKept?: boolean };
 
 /** The status line after the coach decides, e.g. "Approved: Dana's resting HR is now 52 bpm." */
 export function describeDecision(decision: MetricProposalDecision, options: { withAthlete?: boolean } = {}): string {
@@ -354,6 +355,11 @@ export function describeDecision(decision: MetricProposalDecision, options: { wi
   const named = Boolean(options.withAthlete && name);
   if (decision.kind === 'rejected') {
     const value = formatMetricValue(proposal.metric, proposal.currentValue);
+    if (decision.recordKept) {
+      return named
+        ? t('Record saved. {name}: {metric} stays {value}.', { name, metric, value })
+        : t('Record saved. {metric} stays {value}.', { metric, value });
+    }
     return named
       ? t('Rejected. {name}: {metric} stays {value}.', { name, metric, value })
       : t('Rejected. {metric} stays {value}.', { metric, value });
