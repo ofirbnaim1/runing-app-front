@@ -208,6 +208,43 @@ test('away days and races show on their own days of the athlete week, like the b
   assert.match(screen, /summaryWeekStart < todayIso \? summaryWeekStart : todayIso/);
 });
 
+test('an unplanned run sits on its day of the athlete week and opens the run (owner 2026-12-04)', async () => {
+  await withServer(async (server) => {
+    const ui = await server.ssrLoadModule('/src/app/components/coach/CoachAthleteInsights.tsx');
+    const { MemoryRouter } = await server.ssrLoadModule('react-router');
+    const weekly = {
+      status: 'ready',
+      data: {
+        weekStart: '2026-10-18',
+        days: [
+          { date: '2026-10-19', planned: [], activities: [{ activityId: 'r1', name: 'Running', localDate: '2026-10-19', distanceKm: 7.4, executionStatus: 'unplanned' }] },
+          { date: '2026-10-20', planned: [], activities: [{ activityId: 'r2', name: 'Morning shakeout', localDate: '2026-10-20', distanceKm: 5, executionStatus: 'unplanned' }] },
+        ],
+      },
+    };
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(ui.WeekWorkoutsCard as never, {
+      weekly,
+      todayIso: '2026-10-21',
+      navigator: null,
+      onOpen: () => undefined,
+      onOpenRun: () => undefined,
+      onChanged: () => undefined,
+      dayList: { weekStart: '2026-10-18', addHref: (date: string) => buildAssignWorkoutPath('a1', date) },
+    } as never)));
+    // Phone list + computer columns: each run is a row of its own, a button that opens it.
+    assert.equal((html.match(/data-testid="athlete-week-unplanned"/g) ?? []).length, 4);
+    assert.match(html, /aria-label="Open Unplanned"/, 'a generic Garmin name becomes the one "Unplanned" title');
+    assert.match(html, /aria-label="Open Morning shakeout"/);
+    assert.match(html, /7\.4 km/);
+    // The days with a run are not rest days, and the run is not a dead chip under the week.
+    assert.equal((html.match(/Rest day/g) ?? []).length, 10);
+    assert.doesNotMatch(html, /Extra runs:/);
+  });
+  const screen = read('src/app/screens/PlanningAthleteView.tsx');
+  assert.match(screen, /onOpenRun=\{openWeekRun\}/);
+  assert.match(screen, /const openWeekRun[\s\S]{0,1200}origin: 'garmin'/);
+});
+
 // ---------------------------------------------------------------------------------------------
 // Performance and profile tabs (approved redesign): one place for each fact.
 
