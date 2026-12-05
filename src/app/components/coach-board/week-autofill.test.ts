@@ -300,6 +300,30 @@ test('R10: a split edit gives a locked morning and evening pair; a stale lock on
   assert.ok(!taken.suggestions.some((item) => item.locked));
 });
 
+test('only the easy run changed now stays: easy runs changed before rebalance again to meet the target', () => {
+  const target = { mode: 'pace', paceSeconds: 330 } as const;
+  const edit = (locks: typeof EMPTY_LOCKS, index: number, km: number) => applySuggestionEdit(locks, {
+    fromDate: day(index), toDate: day(index), kind: 'easy', split: 'single', km, eveningKm: 0, target,
+  });
+  const first = run({ athlete: { targetKm: 60 } });
+  const easyDays = first.suggestions.filter((item) => item.kind === 'easy').map((item) => item.date);
+  assert.ok(easyDays.length >= 3);
+  // Every easy run edited one after another: the week still adds up, and only the last edit is locked.
+  let locks = EMPTY_LOCKS;
+  easyDays.forEach((date) => { locks = edit(locks, dayIndex(date), 7); });
+  const after = run({ athlete: { targetKm: 60 }, locks });
+  assert.equal(total(after), 60);
+  const lockedEasy = after.suggestions.filter((item) => item.kind === 'easy' && item.locked);
+  assert.deepEqual(lockedEasy.map((item) => [item.date, item.km]), [[easyDays[easyDays.length - 1], 7]]);
+  // A drag after an edit: the dragged day stays, the edited one goes back to the pool.
+  const shown = run({ athlete: { targetKm: 60 }, locks: edit(EMPTY_LOCKS, dayIndex(easyDays[0]), 7) }).suggestions;
+  const free = [0, 1, 2, 3, 4, 5, 6].map(day).find((date) => !shown.some((item) => item.date === date));
+  if (free) {
+    const moved = moveSuggestionDay(edit(EMPTY_LOCKS, dayIndex(easyDays[0]), 7), shown, easyDays[1], free);
+    assert.ok(!moved.runs.some((item) => item.date === easyDays[0]));
+  }
+});
+
 test('deleting a day keeps it empty; moving a day locks it on the new day', () => {
   const first = run({ athlete: { targetKm: 60 } });
   const removed = run({ athlete: { targetKm: 60 }, locks: removeSuggestionDay(EMPTY_LOCKS, day(0)) });
