@@ -24,6 +24,14 @@ test('scheduled and completed coach rows retain assignments for inline steps and
   assert.match(source, /Could not load workout details\. Please try again\./);
 });
 
+test('expanded coach row shows the workout page structure (strip + step timeline), not boxed step cards', () => {
+  const presentation = read('src/app/components/planning/AssignedWorkoutPresentation.tsx');
+  const inline = presentation.slice(presentation.indexOf('export function AssignedWorkoutInlineDetails'), presentation.indexOf('export function AssignedWorkoutPlanView'));
+  assert.match(inline, /<StructureStrip steps=\{steps\}/);
+  assert.match(inline, /<ScheduledStepList steps=\{steps\}/);
+  assert.doesNotMatch(inline, /AthleteWorkoutStepCard/);
+});
+
 test('Garmin-only coach rows keep their status label and explanatory expansion', () => {
   // An unplanned run is tagged by the by-week history rows.
   assert.match(read('src/app/components/coach/athlete-view/AthleteHistoryWeeks.tsx'), /origin === 'garmin'\) return \{ label: t\('Unplanned'\)/);
