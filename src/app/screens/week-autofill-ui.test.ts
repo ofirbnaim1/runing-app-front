@@ -56,8 +56,14 @@ test('a ghost opens an editor for distance, target and split, with day move and 
 
 test('a ghost chip drags to another day of the same athlete and locks there', () => {
   assert.match(board, /begin\(\{ kind: 'ghost', athleteId: cell\.athleteId, fromDate: cell\.date/);
-  assert.match(board, /autofill\.moveSuggestion\(result\.athleteId, result\.fromDate, result\.toDate\)/);
+  assert.match(board, /autofill\.moveSuggestion\(result\.athleteId, result\.fromDate, result\.toDate, result\.intoId\)/);
   assert.match(read('src/app/components/coach-board/board-drop.ts'), /kind: 'ghost'/);
+});
+
+test('a ghost dropped on a day with a run is never refused, and a ghost carries its id for a merge (2026-12-05)', () => {
+  assert.doesNotMatch(board, /That day is not free for a run/);
+  assert.match(board, /data-board-ghost=\{item\.id\}/);
+  assert.match(read('src/app/components/coach-board/useBoardDrag.ts'), /closest\('\[data-board-ghost\]'\)/);
 });
 
 test('approval: per row, per card or the selected cards, one call, a toast with Undo through the batch cancel', () => {

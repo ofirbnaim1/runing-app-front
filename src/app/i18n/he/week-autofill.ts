@@ -63,7 +63,6 @@ export const weekAutofillHe: Dictionary = {
   'Cancel rest day on {day}': 'ביטול יום מנוחה ב-{day}',
   'Added a rest day on {day}.': 'נוסף יום מנוחה ב-{day}.',
   'Cancelled the rest day on {day}.': 'יום המנוחה ב-{day} בוטל.',
-  'That day is not free for a run.': 'היום הזה לא פנוי לריצה.',
 
   // Suggestion editor
   'Edit the suggested run': 'עריכת הריצה המוצעת',

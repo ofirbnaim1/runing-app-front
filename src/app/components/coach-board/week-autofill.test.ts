@@ -336,6 +336,32 @@ test('deleting a day keeps it empty; moving a day locks it on the new day', () =
   assert.equal(total(afterMove), 60);
 });
 
+test('a ghost dropped on a day with another suggestion is added beside it, or merged when dropped right on it (2026-12-05)', () => {
+  const first = run({ athlete: { targetKm: 60 } });
+  const [a, b] = first.suggestions.filter((item) => item.kind === 'easy');
+  // Added: the two runs of the day become morning and evening, nothing is refused and the week stays at its target.
+  const added = run({ athlete: { targetKm: 60 }, locks: moveSuggestionDay(EMPTY_LOCKS, first.suggestions, a.date, b.date) });
+  assert.deepEqual(byDate(added, b.date).map((item) => [item.slot, item.km]), [['morning', b.km], ['evening', a.km]]);
+  assert.equal(byDate(added, a.date).length, 0);
+  assert.equal(total(added), 60);
+  // Merged: one run on that day, the km added up.
+  const merged = run({ athlete: { targetKm: 60 }, locks: moveSuggestionDay(EMPTY_LOCKS, first.suggestions, a.date, b.date, b.id) });
+  assert.deepEqual(byDate(merged, b.date).map((item) => [item.slot, item.km, item.locked]), [['single', a.km + b.km, true]]);
+  assert.equal(byDate(merged, a.date).length, 0);
+});
+
+test('a ghost dropped on a day that holds a scheduled workout stays there and is approved beside it (2026-12-05)', () => {
+  const assignments = [quality(2, 10)];
+  const first = run({ athlete: { targetKm: 60 }, assignments });
+  const from = first.suggestions.find((item) => item.kind === 'easy')!;
+  const locks = moveSuggestionDay(EMPTY_LOCKS, first.suggestions, from.date, day(2));
+  const after = run({ athlete: { targetKm: 60 }, assignments, locks });
+  const dropped = byDate(after, day(2));
+  assert.deepEqual(dropped.map((item) => [item.km, item.pinned]), [[from.km, true]]);
+  assert.equal(toApplyRun(dropped[0]).addToDay, true);
+  assert.equal(toApplyRun(first.suggestions[0]).addToDay, undefined);
+});
+
 test('after approval: unbalanced only with replaceable autofill runs, and rebalance frees their days', () => {
   const approved = (index: number, km: number, delivery = 'not_sent'): AutofillAssignment =>
     quality(index, km, { origin: 'week_autofill', deliveryStatus: delivery, workoutType: 'easy' });

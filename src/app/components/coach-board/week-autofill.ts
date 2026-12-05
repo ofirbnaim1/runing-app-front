@@ -47,6 +47,11 @@ export type AutofillSuggestion = {
   target: AutofillTarget;
   /** The coach edited or dragged it: it stays and the rest rebalance around it (R10). */
   locked: boolean;
+  /**
+   * The coach dropped it on a day (drag): it stays on that day even when the day already holds a run, and is approved
+   * next to it (owner 2026-11-28 and 2026-12-05: a drop on a day with a run adds, never refuses).
+   */
+  pinned?: boolean;
   /** A quality session the week proposal picked: its code and type (easy and long runs have none). */
   code?: string;
   workoutType?: string;
@@ -427,9 +432,10 @@ export function computeWeekAutofill(input: AutofillInput): AutofillResult {
   const skip = new Set(locks.skipDates);
 
   // Locked suggestions that are still valid (a free day, no duplicate slot) stay as the coach left them (R10).
+  // One the coach dropped on a day stays on it even when the day holds a run (pinned).
   const seenSlots = new Set<string>();
   const locked = locks.runs
-    .filter((run) => eligibleSet.has(run.date) && run.km > 0 && !rejected.has(run.date))
+    .filter((run) => (eligibleSet.has(run.date) || (run.pinned && days.has(run.date) && run.date >= today)) && run.km > 0 && !rejected.has(run.date))
     .filter((run) => {
       const key = `${run.date}:${run.slot}`;
       if (seenSlots.has(key)) return false;
@@ -773,19 +779,56 @@ export function removeSuggestionDay(locks: AthleteLocks, date: string): AthleteL
   };
 }
 
-/** Moves a whole day of suggestions (drag): the runs keep their km and target and become locked. */
-export function moveSuggestionDay(locks: AthleteLocks, shown: readonly AutofillSuggestion[], fromDate: string, toDate: string): AthleteLocks {
-  const moving = shown.filter((item) => item.date === fromDate);
+/** A suggestion placed again on `date` in `slot`, locked and pinned; a long run edited in the builder keeps its workout. */
+function placeRun(item: AutofillSuggestion, date: string, slot: AutofillSlot, km = item.km, kind: AutofillKind = item.kind): AutofillSuggestion {
+  const run = { ...makeSuggestion(date, km, kind, slot, item.target, true), pinned: true };
+  return item.custom && km === item.km && kind === item.kind
+    ? { ...run, custom: item.custom, templateId: item.templateId, code: item.code, name: item.name, workoutType: item.workoutType, why: item.why }
+    : run;
+}
+
+/** Two or more runs of one day: morning and evening; a third and more join the evening run (the km add up). */
+function slotRuns(runs: readonly AutofillSuggestion[], date: string): AutofillSuggestion[] {
+  if (runs.length === 1) return [placeRun(runs[0], date, 'single')];
+  const [first, ...rest] = runs;
+  const evening = rest.length === 1
+    ? placeRun(rest[0], date, 'evening')
+    : placeRun(rest[0], date, 'evening', rest.reduce((sum, item) => sum + item.km, 0), rest.some((item) => item.kind === 'long') ? 'long' : 'easy');
+  return [placeRun(first, date, 'morning'), evening];
+}
+
+/**
+ * Moves a whole day of suggestions (drag): the runs keep their km and target, become locked, and stay on the new day
+ * whatever it holds (owner 2026-11-28 and 2026-12-05: a drop on a day with a run adds, never refuses). The day's
+ * suggestions stay beside them. `intoId`: dropped right on another easy or long suggestion, the two become one run,
+ * their km added up.
+ */
+export function moveSuggestionDay(
+  locks: AthleteLocks,
+  shown: readonly AutofillSuggestion[],
+  fromDate: string,
+  toDate: string,
+  intoId?: string | null,
+): AthleteLocks {
+  const moving = shown.filter((item) => item.date === fromDate && item.kind !== 'quality');
   if (moving.length === 0 || fromDate === toDate) return locks;
   const keep = releaseEasyLocks(locks.runs).filter((run) => run.date !== fromDate && run.date !== toDate);
-  // A long run the coach edited in the builder keeps its workout when it moves.
-  const moved = moving.map((item) => {
-    const run = makeSuggestion(toDate, item.km, item.kind, item.slot, item.target, true);
-    return item.custom ? { ...run, custom: item.custom, templateId: item.templateId, code: item.code, name: item.name, workoutType: item.workoutType, why: item.why } : run;
-  });
+  const staying = shown.filter((item) => item.date === toDate && item.kind !== 'quality');
+  const into = intoId ? staying.find((item) => item.id === intoId) : undefined;
+  let placed: AutofillSuggestion[];
+  if (into) {
+    const km = into.km + moving.reduce((sum, item) => sum + item.km, 0);
+    const kind: AutofillKind = into.kind === 'long' || moving.some((item) => item.kind === 'long') ? 'long' : 'easy';
+    const others = staying.filter((item) => item !== into);
+    placed = others.length === 0
+      ? [placeRun(into, toDate, 'single', km, kind)]
+      : slotRuns([{ ...into, km, kind, custom: undefined }, ...others], toDate);
+  } else {
+    placed = slotRuns([...staying, ...moving], toDate);
+  }
   return {
     ...locks,
-    runs: [...keep, ...moved],
+    runs: [...keep, ...placed],
     skipDates: locks.skipDates.filter((date) => date !== toDate).concat(locks.skipDates.includes(fromDate) ? [] : [fromDate]),
   };
 }
@@ -815,6 +858,8 @@ export function toApplyRun(item: AutofillSuggestion): WeekAutofillApplyRun {
     name: describeRunName(item.kind, item.slot, item.km),
     code: describeRunCode(item.kind, item.km),
     target: item.target,
+    // Dropped by the coach on a day: approved even beside an approved run there.
+    ...(item.pinned ? { addToDay: true } : {}),
   };
 }
 
