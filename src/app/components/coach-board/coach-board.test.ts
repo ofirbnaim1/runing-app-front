@@ -102,6 +102,17 @@ test('the week range and cell keys', () => {
 
 const chipPayload: DragPayload = { kind: 'chip', assignmentId: '1', athleteId: 'a', fromDate: '2026-10-11', name: 'Run 1', plannedWorkoutId: 'p1' };
 
+test('a proposal ghost moves to any day, and right on another suggestion it merges into it (2026-12-05)', () => {
+  const ghost: DragPayload = { kind: 'ghost', athleteId: 'a', fromDate: '2026-10-11', name: 'EASY·8K' };
+  assert.deepEqual(resolveBoardDrop(ghost, { athleteId: 'a', date: '2026-10-14', chipId: '9' }), {
+    kind: 'ghost', athleteId: 'a', fromDate: '2026-10-11', toDate: '2026-10-14',
+  });
+  const merge = resolveBoardDrop(ghost, { athleteId: 'a', date: '2026-10-14', ghostId: 'sg:2026-10-14:easy:single' });
+  assert.deepEqual(merge, { kind: 'ghost', athleteId: 'a', fromDate: '2026-10-11', toDate: '2026-10-14', intoId: 'sg:2026-10-14:easy:single' });
+  assert.deepEqual(describeDropPreview(merge), describeDropPreview({ kind: 'merge', assignmentId: '1', intoId: '9', fromDate: '2026-10-11', toDate: '2026-10-14' }));
+  assert.deepEqual(resolveBoardDrop(ghost, { athleteId: 'a', date: '2026-10-11', ghostId: 'sg:2026-10-11:easy:evening' }), { kind: 'none' });
+});
+
 test('a chip moves to another day of the same athlete only', () => {
   assert.deepEqual(resolveBoardDrop(chipPayload, { athleteId: 'a', date: '2026-10-14' }), {
     kind: 'move', assignmentId: '1', fromDate: '2026-10-11', toDate: '2026-10-14',

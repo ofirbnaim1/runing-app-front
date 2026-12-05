@@ -530,30 +530,24 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     setLocks((current) => ({ ...current, [athleteId]: removeSuggestionDay(current[athleteId] ?? EMPTY_LOCKS, date) }));
   }, []);
 
-  /** A drag of a ghost to another free day. Returns false when the day is not free. */
-  const moveSuggestion = useCallback((athleteId: string, fromDate: string, toDate: string): boolean => {
+  /**
+   * A drag of a ghost to another day of the week. A day that already holds a run takes it too, and a drop right on
+   * another easy or long suggestion (`intoId`) makes the two one run (owner 2026-11-28 and 2026-12-05: never refuses).
+   * Returns false only for a past day or one outside the week.
+   */
+  const moveSuggestion = useCallback((athleteId: string, fromDate: string, toDate: string, intoId?: string | null): boolean => {
     const result = results.get(athleteId);
-    const athlete = contextByAthlete.get(athleteId);
-    if (!result || !athlete) return false;
-    const free = eligibleDates({
-      athlete,
-      assignments: assignments.filter((item) => item.athleteId === athleteId),
-      weekStart,
-      today: effectiveToday,
-      ignore: new Set(rebalance[athleteId] ?? []),
-    });
-    const occupied = result.suggestions.some((item) => item.date === toDate);
-    if (!free.includes(toDate) || occupied) return false;
+    if (!result || toDate < effectiveToday || !weekDates(weekStart).includes(toDate)) return false;
     // A quality session keeps its Library workout when it moves.
     const pick = result.suggestions.some((item) => item.date === fromDate && item.kind === 'quality' && item.templateId);
     setLocks((current) => ({
       ...current,
       [athleteId]: pick
         ? editQualityLock(current[athleteId] ?? EMPTY_LOCKS, result.suggestions, fromDate, { date: toDate })
-        : moveSuggestionDay(current[athleteId] ?? EMPTY_LOCKS, result.suggestions, fromDate, toDate),
+        : moveSuggestionDay(current[athleteId] ?? EMPTY_LOCKS, result.suggestions, fromDate, toDate, intoId),
     }));
     return true;
-  }, [assignments, contextByAthlete, effectiveToday, rebalance, results, weekStart]);
+  }, [effectiveToday, results, weekStart]);
 
   /** The week proposal's edit sheet: another Library workout or day for a quality session, or null to delete it. */
   const editQuality = useCallback((athleteId: string, fromDate: string, change: { date?: string; templateId?: string; custom?: QualityCustom } | null) => {

@@ -12,8 +12,11 @@ export type DragPayload =
   // A week-autofill ghost chip: not saved yet, moves to another free day of the same athlete.
   | { kind: 'ghost'; athleteId: string; fromDate: string; name: string };
 
-/** `chipId`: the workout the pointer is right on, when there is one (a drop on it merges two easy runs). */
-export type DropTarget = { athleteId: string; date: string; chipId?: string | null };
+/**
+ * `chipId`: the workout the pointer is right on, when there is one (a drop on it merges two easy runs).
+ * `ghostId`: the week-proposal suggestion it is right on (a ghost dropped on it merges the two suggestions).
+ */
+export type DropTarget = { athleteId: string; date: string; chipId?: string | null; ghostId?: string | null };
 
 export type BoardDropAssignment = MergeableRun & {
   scheduledDate: string;
@@ -24,7 +27,8 @@ export type BoardDropResult =
   | { kind: 'move'; assignmentId: string; fromDate: string; toDate: string }
   // The dragged easy run joins the easy run it was dropped on: one run, the two lengths added up.
   | { kind: 'merge'; assignmentId: string; intoId: string; fromDate: string; toDate: string }
-  | { kind: 'ghost'; athleteId: string; fromDate: string; toDate: string }
+  // A ghost moves to the day, next to whatever it holds; `intoId`: right on another suggestion, the two become one run.
+  | { kind: 'ghost'; athleteId: string; fromDate: string; toDate: string; intoId?: string }
   | { kind: 'none' }
   | { kind: 'invalid'; reason: string };
 
@@ -50,7 +54,11 @@ export function resolveBoardDrop(
     }
   }
   if (target.date === payload.fromDate) return { kind: 'none' };
-  if (payload.kind === 'ghost') return { kind: 'ghost', athleteId: payload.athleteId, fromDate: payload.fromDate, toDate: target.date };
+  if (payload.kind === 'ghost') {
+    return target.ghostId
+      ? { kind: 'ghost', athleteId: payload.athleteId, fromDate: payload.fromDate, toDate: target.date, intoId: target.ghostId }
+      : { kind: 'ghost', athleteId: payload.athleteId, fromDate: payload.fromDate, toDate: target.date };
+  }
   return { kind: 'move', assignmentId: payload.assignmentId, fromDate: payload.fromDate, toDate: target.date };
 }
 
@@ -62,7 +70,9 @@ export function describeDropPreview(result: BoardDropResult): { valid: boolean; 
     case 'merge':
       return { valid: true, label: t('Merge into one run') };
     case 'ghost':
-      return { valid: true, label: t('Move to {day}', { day: formatDayLabel(result.toDate) }) };
+      return result.intoId
+        ? { valid: true, label: t('Merge into one run') }
+        : { valid: true, label: t('Move to {day}', { day: formatDayLabel(result.toDate) }) };
     case 'invalid':
       return { valid: false, label: t(result.reason) };
     default:

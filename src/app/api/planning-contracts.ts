@@ -1545,6 +1545,8 @@ export interface WeekAutofillApplyRun {
   stridesCount?: number;
   /** The week proposal's own suggestion this run came from, before the coach's edits (kept for comparison). */
   proposal?: AssignmentProposalSnapshot;
+  /** The coach dropped this run on a day that already holds a run: added there even beside an approved run. */
+  addToDay?: boolean;
 }
 
 /**
