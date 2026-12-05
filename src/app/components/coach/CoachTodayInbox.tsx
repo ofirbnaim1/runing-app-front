@@ -23,7 +23,7 @@ import {
 import { countCards, groupMorningInbox, type MorningCard, type MorningGroups, type MorningItem, type Severity } from '../../utils/coachMorning';
 import { describeDecision, describeProposalReason, formatMetricValue, metricLabel, newRecordTag, type MetricProposalDecision } from '../../utils/athleteMetrics';
 import { getAttentionShortAction } from '../../utils/needsAttention';
-import { RaceRecordRejectDialog } from '../metrics/RaceRecordRejectDialog';
+import { RaceRecordDecision } from '../metrics/RaceRecordDecision';
 import { getProposalKind } from '../../utils/todayList';
 import { markSwipePeekSeen, swipeCloses, swipeOffset, swipePeekSeen, SWIPE_PEEK_PX, type SwipeTone } from '../../utils/todaySwipe';
 import { GlassAvatar, GlassCard, ToneBadge } from '../glass';
@@ -260,7 +260,6 @@ export function CoachTodayInbox({
   const cardCount = countCards(groups) + (drafts ? 1 : 0);
   useEffect(() => { onCountChange?.(cardCount); }, [cardCount, onCountChange]);
   useEffect(() => { onGroupsChange?.(groups); }, [groups, onGroupsChange]);
-  const [recordReject, setRecordReject] = useState<MetricProposalDto | null>(null);
   const [busyProposal, setBusyProposal] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -377,7 +376,7 @@ export function CoachTodayInbox({
     setRowError(`proposal::${proposal.proposalId}`, '');
     try {
       const result = await rejectMetricProposal(proposal.proposalId, undefined, keepRecord);
-      const decision: MetricProposalDecision = { kind: 'rejected', proposal: result.proposal ?? proposal };
+      const decision: MetricProposalDecision = { kind: 'rejected', proposal: result.proposal ?? proposal, recordKept: keepRecord };
       setNotice('');
       setApprovedNotice(describeDecision(decision, { withAthlete: true }));
       onProposalDecided?.(decision);
@@ -420,13 +419,35 @@ export function CoachTodayInbox({
     const reasonText = describeProposalReason(proposal);
     const recordTag = newRecordTag(proposal);
     const runId = proposal.reason === 'race_result' ? proposal.evidence?.activityId?.trim() : '';
+    const runLink = runId ? (
+      <Link
+        className="g-btn g-btn-sm"
+        data-today-run
+        to={`/workout/${encodeURIComponent(runId)}`}
+        state={withBackNavigation({ athleteEmail: email || undefined, source: 'coach-inbox' }, back)}
+        aria-label={t('Open the race of {name}', { name: proposal.athleteName ?? '' })}
+      >
+        {t('To the run')}
+      </Link>
+    ) : null;
+    // A race that beats the record: the result and the paces are two separate decisions (2026-12-04).
+    if (recordTag) {
+      return (
+        <div key={item.key} className="flex min-w-0" data-kind="proposal" aria-busy={busy || undefined}>
+          <RaceRecordDecision
+            proposal={proposal}
+            busy={busy}
+            extra={runLink}
+            onDecide={(choice) => void (choice === 'approve' ? approveProposal(proposal) : rejectProposal(proposal, choice === 'keepPaces'))}
+          />
+        </div>
+      );
+    }
     return (
       <div key={item.key} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-kind="proposal" aria-busy={busy || undefined}>
         <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-1">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            {recordTag
-              ? <ToneBadge tone="brand" plain><span data-new-record>🏆 {recordTag}</span></ToneBadge>
-              : <ToneBadge tone="partial" plain>{getProposalKind(proposal) === 'race' ? t('Race to approve') : getProposalKind(proposal) === 'easy' ? t('Pace to approve') : t('Metric to approve')}</ToneBadge>}
+            <ToneBadge tone="partial" plain>{getProposalKind(proposal) === 'race' ? t('Race to approve') : getProposalKind(proposal) === 'easy' ? t('Pace to approve') : t('Metric to approve')}</ToneBadge>
             <span className="g-small g-sub flex min-w-0 items-center gap-1.5">
               <span>{metricLabel(proposal.metric)}</span>
               <span className="g-num" dir="auto">{formatMetricValue(proposal.metric, proposal.currentValue)}</span>
@@ -452,22 +473,12 @@ export function CoachTodayInbox({
             className="g-btn g-btn-sm"
             data-today-reject
             disabled={busy}
-            onClick={() => (recordTag ? setRecordReject(proposal) : void rejectProposal(proposal))}
+            onClick={() => void rejectProposal(proposal)}
             aria-label={t('Reject {metric} {value}', { metric: metricLabel(proposal.metric), value: formatMetricValue(proposal.metric, proposal.proposedValue) })}
           >
             {getProposalKind(proposal) === 'easy' ? t('Not now') : t('Reject')}
           </button>
-          {runId ? (
-            <Link
-              className="g-btn g-btn-sm"
-              data-today-run
-              to={`/workout/${encodeURIComponent(runId)}`}
-              state={withBackNavigation({ athleteEmail: email || undefined, source: 'coach-inbox' }, back)}
-              aria-label={t('Open the race of {name}', { name: proposal.athleteName ?? '' })}
-            >
-              {t('To the run')}
-            </Link>
-          ) : null}
+          {runLink}
         </div>
       </div>
     );
@@ -724,14 +735,6 @@ export function CoachTodayInbox({
       />
 
       {/* Portal: a fixed toast inside the blurred card would be positioned against the card. */}
-      <RaceRecordRejectDialog
-        proposal={recordReject}
-        onClose={() => setRecordReject(null)}
-        onChoose={(proposal, keepRecord) => {
-          setRecordReject(null);
-          void rejectProposal(proposal, keepRecord);
-        }}
-      />
       {toast ? createPortal(
         <div
           ref={toastRef}

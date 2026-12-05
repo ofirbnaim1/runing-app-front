@@ -156,6 +156,7 @@ export function MeRunnerCard({
               {tile.time ? (
                 <span className="g-small g-muted col-span-2 flex min-w-0 flex-wrap items-center gap-2">
                   <span className="g-num">{tile.date || t('No date')}</span>
+                  {tile.place ? <span className="min-w-0 break-words" data-record-place>· {tile.place}</span> : null}
                   {tile.status ? <ToneBadge tone={tile.status === 'rejected' ? 'missed' : 'partial'} plain>{personalRecordApprovalLabel(tile.status)}</ToneBadge> : null}
                 </span>
               ) : null}
