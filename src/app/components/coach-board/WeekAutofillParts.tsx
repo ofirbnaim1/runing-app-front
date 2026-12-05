@@ -1,33 +1,24 @@
-import { useMemo, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import * as HoverCard from '@radix-ui/react-hover-card';
-import { AlertTriangle, Check, Flag, Minus, Plus, Scale, X } from 'lucide-react';
+import { AlertTriangle, Check, Flag, Scale, X } from 'lucide-react';
 import type { WeekAutofillAthleteContext } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
-import { AppSelect, SegmentedControl } from '../glass';
 import { formatDayLabel } from '../planning/schedule-weeks';
-import {
-  formatPaceInput,
-  parsePaceInput,
-  type AutofillResult,
-  type AutofillSuggestion,
-  type AutofillTarget,
-  type SuggestionEdit,
-} from './week-autofill.ts';
+import type { AutofillResult, AutofillSuggestion } from './week-autofill.ts';
 import {
   approvableKm,
   ghostDetail,
   ghostLabel,
   hasApprovable,
-  parseHrInput,
-  parseKmInput,
   warningText,
 } from './week-autofill-view.ts';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import { scheduledKm, weekOverTargetKm } from './mobile-board.ts';
 
 // Pieces of the board's week autofill: ghost chips, the athlete's week summary (target, meter,
-// approve), the suggestion editor, the rest-day block and the sticky approval bar.
+// approve), the rest-day block and the sticky approval bar. Every suggested run edits in the workout builder
+// (BoardProposalCard); there is no kilometres form.
 
 const ltrIsolate = { unicodeBidi: 'isolate' as const };
 
@@ -297,148 +288,5 @@ export function AthleteWeekFlags({ result, active, rebalancing, onToggleRebalanc
         </button>
       ) : null}
     </span>
-  );
-}
-
-// ---- the suggestion editor -------------------------------------------------------------------------
-
-function KmStepper({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  const bump = (delta: number) => {
-    const current = parseKmInput(value) ?? 0;
-    onChange(String(Math.max(1, Math.round(current) + delta)));
-  };
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <span className="g-field-label">{label}</span>
-      <div className="flex min-w-0 items-center gap-1.5">
-        <button type="button" className="g-icon-btn shrink-0" aria-label={t('Decrease distance')} onClick={() => bump(-1)}><Minus aria-hidden="true" /></button>
-        <input className="g-input g-num min-w-0 text-center text-[16px]" inputMode="decimal" value={value} onChange={(event) => onChange(event.target.value)} aria-label={label} />
-        <button type="button" className="g-icon-btn shrink-0" aria-label={t('Increase distance')} onClick={() => bump(1)}><Plus aria-hidden="true" /></button>
-      </div>
-    </div>
-  );
-}
-
-export type SuggestionEditorProps = {
-  athleteName: string;
-  /** Inside a bottom sheet, whose header already carries the title. */
-  inSheet?: boolean;
-  targetKm: number | null;
-  date: string;
-  /** The suggestions of that athlete on that day (one run, or morning + evening). */
-  group: ReadonlyArray<AutofillSuggestion>;
-  /** Days the suggestion can move to, its own day included. */
-  days: ReadonlyArray<string>;
-  onSave: (edit: SuggestionEdit) => void;
-  onDelete: () => void;
-  /** The athlete's own easy heart-rate band (70% of max HR), where a run switched to heart rate starts. */
-  easyHr?: { low: number; high: number };
-};
-
-export function SuggestionEditor({ athleteName, inSheet = false, targetKm, date, group, days, onSave, onDelete, easyHr }: SuggestionEditorProps) {
-  const first = group[0];
-  const evening = group.find((item) => item.slot === 'evening');
-  const main = group.find((item) => item.slot !== 'evening') ?? first;
-  const kind = first?.kind ?? 'easy';
-  const [toDate, setToDate] = useState(date);
-  const [split, setSplit] = useState<'single' | 'double'>(group.length > 1 ? 'double' : 'single');
-  const [km, setKm] = useState(String(main?.km ?? 8));
-  const [eveningKm, setEveningKm] = useState(String(evening?.km ?? 6));
-  const initialTarget = first?.target ?? { mode: 'none' as const };
-  const [mode, setMode] = useState<'none' | 'pace' | 'hr'>(initialTarget.mode);
-  const [pace, setPace] = useState(initialTarget.mode === 'pace' ? formatPaceInput(initialTarget.paceSeconds) : '');
-  const [hrLow, setHrLow] = useState(String(initialTarget.mode === 'hr' ? initialTarget.hrLow : (easyHr?.low ?? 150)));
-  const [hrHigh, setHrHigh] = useState(String(initialTarget.mode === 'hr' ? initialTarget.hrHigh : (easyHr?.high ?? 155)));
-  const [error, setError] = useState('');
-
-  const dayOptions = useMemo(() => days.map((value) => ({ value, label: formatDayLabel(value) })), [days]);
-
-  const save = () => {
-    const mainKm = parseKmInput(km, 60);
-    if (mainKm == null) { setError(t('Enter a distance in km')); return; }
-    const eveningValue = split === 'double' ? parseKmInput(eveningKm, 60) : 0;
-    if (eveningValue == null) { setError(t('Enter a distance in km')); return; }
-    let target: AutofillTarget = { mode: 'none' };
-    if (mode === 'none') {
-      target = { mode: 'none' };
-    } else if (mode === 'pace') {
-      if (pace.trim()) {
-        const seconds = parsePaceInput(pace);
-        if (seconds == null) { setError(t('Enter a pace such as 5:35')); return; }
-        target = { mode: 'pace', paceSeconds: seconds };
-      }
-    } else {
-      const low = parseHrInput(hrLow);
-      const high = parseHrInput(hrHigh);
-      if (low == null || high == null || low > high) { setError(t('Enter a heart-rate range such as 150-155')); return; }
-      target = { mode: 'hr', hrLow: low, hrHigh: high };
-    }
-    setError('');
-    onSave({ fromDate: date, toDate, kind, split: kind === 'long' ? 'single' : split, km: mainKm, eveningKm: eveningValue, target });
-  };
-
-  return (
-    <div className="flex min-w-0 flex-col gap-3" data-testid="suggestion-editor">
-      <div className="flex min-w-0 flex-col gap-0.5">
-        {inSheet ? null : <span className="g-h3 break-words">{kind === 'long' ? t('Edit the long run') : t('Edit the suggested run')}</span>}
-        <span className="g-small g-muted break-words">{athleteName} · {formatDayLabel(date)}</span>
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-1">
-        <span className="g-field-label">{t('Day')}</span>
-        <AppSelect value={toDate} onChange={setToDate} options={dayOptions} aria-label={t('Day')} searchable={false} data-testid="suggestion-day" />
-      </div>
-
-      {kind === 'easy' ? (
-        <div className="flex min-w-0 flex-col gap-1">
-          <span className="g-field-label">{t('Run split')}</span>
-          <SegmentedControl
-            ariaLabel={t('Run split')}
-            value={split}
-            onChange={setSplit}
-            options={[
-              { value: 'single', label: t('One run') },
-              { value: 'double', label: t('Morning + evening') },
-            ]}
-          />
-        </div>
-      ) : null}
-
-      <div className={`grid min-w-0 gap-2 ${split === 'double' && kind === 'easy' ? 'grid-cols-2' : 'grid-cols-1'}`}>
-        <KmStepper label={split === 'double' && kind === 'easy' ? t('Morning (km)') : t('Distance (km)')} value={km} onChange={setKm} />
-        {split === 'double' && kind === 'easy' ? <KmStepper label={t('Evening (km)')} value={eveningKm} onChange={setEveningKm} /> : null}
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <span className="g-field-label">{t('Target')}</span>
-        <SegmentedControl
-          ariaLabel={t('Target')}
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: 'none', label: t('No target') },
-            { value: 'pace', label: t('Pace') },
-            { value: 'hr', label: t('Heart rate') },
-          ]}
-        />
-        {mode === 'none' ? null : mode === 'pace' ? (
-          <input className="g-input g-num text-[16px]" dir="ltr" inputMode="numeric" placeholder="5:35" value={pace} onChange={(event) => setPace(event.target.value)} aria-label={t('Pace per km')} data-testid="suggestion-pace" />
-        ) : (
-          <div className="flex min-w-0 items-center gap-2" dir="ltr">
-            <input className="g-input g-num min-w-0 text-center text-[16px]" inputMode="numeric" value={hrLow} onChange={(event) => setHrLow(event.target.value)} aria-label={t('Heart rate from')} />
-            <span aria-hidden="true">-</span>
-            <input className="g-input g-num min-w-0 text-center text-[16px]" inputMode="numeric" value={hrHigh} onChange={(event) => setHrHigh(event.target.value)} aria-label={t('Heart rate to')} />
-          </div>
-        )}
-      </div>
-
-      {error ? <p className="g-small m-0 text-missed" role="alert">{error}</p> : null}
-      {targetKm != null ? <p className="g-small g-muted m-0">{t('The other runs of {name} will adjust to {target}', { name: athleteName, target: targetKm })}</p> : null}
-
-      <div className="flex min-w-0 items-center justify-between gap-2">
-        <button type="button" className="g-btn g-btn-sm g-btn-danger" onClick={onDelete}>{t('Delete')}</button>
-        <button type="button" className="g-btn g-btn-sm g-btn-accent" onClick={save} data-testid="suggestion-save">{t('Save')}</button>
-      </div>
-    </div>
   );
 }

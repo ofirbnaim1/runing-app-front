@@ -796,8 +796,28 @@ export function describeRunCode(kind: AutofillKind, km: number): string {
   return `${kind === 'long' ? 'LONG' : 'EASY'}·${Math.round(km)}K`;
 }
 
+/**
+ * An easy or long run suggested by kilometres, as the workout builder opens it: one run step of its km with the
+ * target's note, the very step the server writes for it on approve.
+ */
+export function plainRunSteps(item: AutofillSuggestion): WorkoutStep[] {
+  const target = item.target;
+  const note = target.mode === 'pace' ? formatTargetLine(target) : target.mode === 'hr' ? `hr ${target.hrLow}-${target.hrHigh} bpm` : 'easy';
+  return [{
+    stepKey: `${item.id}:run`,
+    stepType: 'run',
+    advancementType: 'automatic',
+    durationKind: 'distance',
+    durationValue: Math.max(1, Math.round(item.km)),
+    durationUnit: 'km',
+    plannedNotes: note,
+    repeatCount: null,
+    children: [],
+  }];
+}
+
 export function toApplyRun(item: AutofillSuggestion): WeekAutofillApplyRun {
-  return {
+  const run: WeekAutofillApplyRun = {
     date: item.date,
     distanceKm: Math.round(item.km),
     kind: item.kind,
@@ -805,6 +825,17 @@ export function toApplyRun(item: AutofillSuggestion): WeekAutofillApplyRun {
     name: describeRunName(item.kind, item.slot, item.km),
     code: describeRunCode(item.kind, item.km),
     target: item.target,
+  };
+  // The coach's version from the builder goes out as it is, with one push (not an update after the apply).
+  const custom = item.custom;
+  if (!custom || custom.steps.length === 0) return run;
+  return {
+    ...run,
+    name: custom.name || custom.code || run.name,
+    code: custom.code || run.code,
+    steps: custom.steps,
+    description: describeSteps(item.kind, custom.steps),
+    ...(custom.notes !== undefined ? { notes: custom.notes } : {}),
   };
 }
 

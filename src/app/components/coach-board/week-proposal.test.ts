@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { WeekAutofillAthleteContext, WeekProposalHistory, WeekProposalSeason, WorkoutStep } from '../../api/planning-contracts.ts';
 import { setLang } from '../../i18n/i18n.ts';
-import { addDays, dayIndex, EMPTY_LOCKS, moveSuggestionDay, type AthleteLocks, type AutofillAssignment } from './week-autofill.ts';
+import { addDays, dayIndex, EMPTY_LOCKS, moveSuggestionDay, plainRunSteps, toApplyRun, type AthleteLocks, type AutofillAssignment } from './week-autofill.ts';
 import { allCatalogCandidates, longEasyCandidates, proposalLongEasies, proposalPool } from './week-proposal-catalog.ts';
 import { seasonLongChoice, seasonPick, seasonSessions } from './season-proposal.ts';
 import { ladderDates, ladderLong, ladderRegular, ladderVariety, ladderWeekSessions, LADDER_PYRAMIDS } from './ladder-proposal.ts';
 import {
   computeWeekProposal,
   firstWeekAutofill,
-  editLongLock,
+  editRunLock,
   editQualityLock,
   isDeloadWeek,
   isProposalReady,
@@ -397,12 +397,35 @@ test('the long run edits in the builder like a quality session: its version stay
   const long = first.suggestions.find((item) => item.kind === 'long')!;
   const steps = [{ stepKey: 'k', stepType: 'run', advancementType: 'automatic', durationKind: 'distance', durationValue: 19, durationUnit: 'km', plannedNotes: 'easy', repeatCount: null, children: [] }] as never[];
   const custom = { name: 'My long', code: 'LR · 19K', steps };
-  const edited = editLongLock(EMPTY_LOCKS, first.suggestions, long.date, custom);
+  const edited = editRunLock(EMPTY_LOCKS, first.suggestions, long.date, long.slot, custom);
   const own = propose({ locks: edited }).suggestions.find((item) => item.kind === 'long')!;
   assert.deepEqual([own.date, own.km, own.custom?.steps, own.locked], [long.date, 19, steps, true]);
   const to = long.date === day(5) ? day(4) : day(5);
   const moved = moveSuggestionDay(edited, [own], long.date, to);
   assert.equal(moved.runs.find((item) => item.date === to)?.custom?.steps, steps);
+});
+
+test('an easy run edits in the builder too and is approved with its steps, in one apply (2026-12-05)', () => {
+  // The owner: "כל הריצות פותחות את הבנאי". An easy suggestion opened the old km form; its builder version must be
+  // kept until approve and sent with the apply itself (one push), not as a plain run of its km.
+  const first = propose();
+  const easy = first.suggestions.find((item) => item.kind === 'easy')!;
+  const opened = plainRunSteps(easy);
+  assert.deepEqual(opened.map((step) => [step.stepType, step.durationKind, step.durationValue, step.durationUnit]), [['run', 'distance', Math.round(easy.km), 'km']]);
+  const strides = { stepKey: 's', stepType: 'repeat', advancementType: 'automatic', durationKind: '', durationValue: null, durationUnit: '', plannedNotes: '', repeatCount: 4, children: [
+    { stepKey: 's1', stepType: 'run', advancementType: 'automatic', durationKind: 'distance', durationValue: 100, durationUnit: 'm', plannedNotes: 'fast', repeatCount: null, children: [] },
+    { stepKey: 's2', stepType: 'recover', advancementType: 'automatic', durationKind: 'time', durationValue: 60, durationUnit: 'seconds', plannedNotes: '', repeatCount: null, children: [] },
+  ] };
+  const steps = [...opened, strides] as never[];
+  const custom = { name: 'EASY·8K+4 strides', code: 'EASY·8K+4 strides', steps, notes: 'Relaxed' };
+  const edited = editRunLock(EMPTY_LOCKS, first.suggestions, easy.date, easy.slot, custom);
+  const own = propose({ locks: edited }).suggestions.find((item) => item.date === easy.date && item.slot === easy.slot)!;
+  assert.deepEqual([own.kind, own.custom?.steps, own.locked], ['easy', steps, true]);
+  const sent = toApplyRun(own);
+  assert.deepEqual([sent.kind, sent.code, sent.steps, sent.notes], ['easy', 'EASY·8K+4 strides', steps, 'Relaxed']);
+  assert.ok(sent.description && sent.description.length > 0);
+  // Not edited: the plain run of its km, as before.
+  assert.equal(toApplyRun(easy).steps, undefined);
 });
 
 test('a hill version saved in the draft with ↓ on the jog between blocks comes back with the fixed code (2026-11-21)', () => {

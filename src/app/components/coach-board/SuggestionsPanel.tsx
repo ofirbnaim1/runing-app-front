@@ -8,8 +8,7 @@ import type { AssignedWorkout } from '../../api/planning-contracts';
 import type { WeekAutofillApi } from './useWeekAutofill';
 import { ProposalPreviewSheet } from './ProposalPreviewSheet';
 import type { ProposalMode } from './week-autofill.ts';
-import { SuggestionEditor, WeekMeter } from './WeekAutofillParts';
-import { easyHrOf } from './weekly-targets.ts';
+import { WeekMeter } from './WeekAutofillParts';
 import { RaceDayEditor, RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { ghostDetail, ghostLabel, warningText } from './week-autofill-view.ts';
 import { PROPOSAL_MODES, PROPOSAL_MODE_LABELS } from './week-proposal.ts';
@@ -220,7 +219,6 @@ function SuggestionCard({
   onRaceEvent?: (eventId: string) => void;
 }) {
   const ref = useRef<HTMLLIElement | null>(null);
-  const [editDate, setEditDate] = useState<string | null>(null);
   const [whyDate, setWhyDate] = useState<string | null>(null);
   const { result } = card;
   const busy = autofill.busyIds.includes(card.athleteId);
@@ -234,7 +232,6 @@ function SuggestionCard({
   useEffect(() => {
     if (highlighted) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [highlighted]);
-  useEffect(() => { if (!editing) setEditDate(null); }, [editing]);
 
   return (
     <li
@@ -364,9 +361,8 @@ function SuggestionCard({
         <ul className="m-0 flex min-w-0 list-none flex-col gap-1 p-0">
           {dates.map((date) => {
             const group = result.suggestions.filter((item) => item.date === date);
-            // A key session opens the board's workout card, without the ✎ edit mode: its paces are what the coach checks.
-            const pick = Boolean(onOpenPick) && group.some((item) => (item.kind === 'quality' || item.kind === 'long') && Boolean(item.templateId));
-            const open = editing && !pick && editDate === date;
+            // Every suggested day opens the board's workout card (the builder), without the ✎ edit mode.
+            const pick = Boolean(onOpenPick) && group.length > 0;
             // "למה האימון הזה": the engine's reason for each run of the day, opened only when asked.
             const whys = group.filter((item) => Boolean(item.why));
             const whyOpen = whyDate === date && whys.length > 0;
@@ -376,9 +372,8 @@ function SuggestionCard({
                   <button
                     type="button"
                     className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-2 text-start disabled:cursor-default"
-                    disabled={!editing && !pick}
-                    onClick={() => (pick ? onOpenPick?.(card.athleteId, date) : setEditDate((current) => (current === date ? null : date)))}
-                    aria-expanded={editing && !pick ? open : undefined}
+                    disabled={!pick}
+                    onClick={() => onOpenPick?.(card.athleteId, date)}
                     aria-haspopup={pick ? 'dialog' : undefined}
                     data-testid={pick ? 'card-quality-pick' : undefined}
                     data-pick-kind={pick ? group[0]?.kind : undefined}
@@ -394,7 +389,7 @@ function SuggestionCard({
                         </span>
                       );
                     })}
-                    {editing || pick ? <Pencil className="h-3 w-3 shrink-0 text-g-muted" aria-hidden="true" /> : null}
+                    {pick ? <Pencil className="h-3 w-3 shrink-0 text-g-muted" aria-hidden="true" /> : null}
                   </button>
                   {whys.length > 0 ? (
                     <button
@@ -429,22 +424,6 @@ function SuggestionCard({
                         {item.why}
                       </span>
                     ))}
-                  </div>
-                ) : null}
-                {open ? (
-                  <div className="rounded-g-sm border border-g-hair-soft p-2.5">
-                    <SuggestionEditor
-                      key={`${date}|${group.map((item) => `${item.slot}${item.km}`).join(',')}`}
-                      athleteName={card.name}
-                      inSheet
-                      targetKm={result.targetKm}
-                      date={date}
-                      group={group}
-                      days={autofill.moveTargets(card.athleteId, date)}
-                      onSave={(edit) => { autofill.editSuggestion(card.athleteId, edit); setEditDate(null); }}
-                      onDelete={() => { void autofill.rejectDay(card.athleteId, date); setEditDate(null); }}
-                      easyHr={easyHrOf(autofill.contextByAthlete.get(card.athleteId))}
-                    />
                   </div>
                 ) : null}
               </li>

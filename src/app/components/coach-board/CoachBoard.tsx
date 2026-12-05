@@ -106,12 +106,11 @@ import {
 import { describeContentSave, isOnAthleteWatch, replaceAssignment as mergeAssignment } from '../planning/assignment-edit';
 import { liveWorkoutCode } from '../planning/workout-code';
 import { useWeekAutofill } from './useWeekAutofill';
-import { AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock, SuggestionEditor } from './WeekAutofillParts';
-import { easyHrOf } from './weekly-targets';
+import { AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
 import { RaceDayEditor, RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { WeeklyTargetsSheet } from './WeeklyTargetsSheet';
 import { ghostLabel } from './week-autofill-view.ts';
-import { addDays, dayIndex, type AutofillSuggestion } from './week-autofill.ts';
+import { addDays, dayIndex, plainRunSteps, type AutofillSuggestion } from './week-autofill.ts';
 import type { ProposalTemplate } from './week-proposal.ts';
 import { proposalPool, proposalWorkoutSteps } from './week-proposal-catalog.ts';
 import {
@@ -198,10 +197,6 @@ const OPEN_CARD_PARAM = 'card';
 /** The open workout card (its assignment id): a reload, back, or the end of החלפת אימון / שכפול opens it again. */
 const OPEN_WORKOUT_PARAM = 'workout';
 
-/** A click on a link leaves the board: the open card stays in the address, so back returns to it. */
-function keepCardOnLeave(event: { target: EventTarget | null; preventDefault: () => void }) {
-  if ((event.target as Element | null)?.closest?.('a[href]')) event.preventDefault();
-}
 export function parseOpenCard(value: string | null): { athleteId: string; date: string } | null {
   const match = /^(\d{4}-\d{2}-\d{2})~(.+)$/.exec(value ?? '');
   return match ? { date: match[1], athleteId: match[2] } : null;
@@ -288,8 +283,8 @@ export function CoachBoard({
   }, [board.rows, cardId]);
   // Week autofill: ghost suggestions, the week summary per athlete, approval. Only the coach's approval saves.
   // The open suggestion card is kept in the address (`?card=date~athlete`): back from a workout page reopens it.
-  // `km`: the card's עריכה on a long run, which opens the small kilometres editor instead of the card.
-  const [editing, setEditing] = useState<{ athleteId: string; date: string; km?: true } | null>(() => parseOpenCard(readAddressParam(OPEN_CARD_PARAM)));
+  // `slot`: which run of a day with a morning and an evening run (left out, the day's first).
+  const [editing, setEditing] = useState<{ athleteId: string; date: string; slot?: AutofillSuggestion['slot'] } | null>(() => parseOpenCard(readAddressParam(OPEN_CARD_PARAM)));
   useEffect(() => { replaceAddressParam(OPEN_CARD_PARAM, editing ? `${editing.date}~${editing.athleteId}` : null); }, [editing]);
   const [raceEditing, setRaceEditing] = useState<{ athleteId: string; date: string } | null>(null);
   // Another week closes what was open: a card or editor of the week left hides with it, and must not reopen by
@@ -1077,8 +1072,10 @@ export function CoachBoard({
 
   const editorGroup = (cell: { athleteId: string; date: string }) =>
     (autofill.results.get(cell.athleteId)?.suggestions ?? []).filter((item) => item.date === cell.date);
-  // A proposed key session's steps: the builder's version, else its Library or catalog workout.
-  const pickSteps = (run: AutofillSuggestion): WorkoutStep[] => run.custom?.steps ?? proposalWorkoutSteps(activeTemplates, run.templateId);
+  // A suggested run's steps: the builder's version, else its Library or catalog workout, else (an easy or long run
+  // by kilometres) the one run step the server writes for it.
+  const pickSteps = (run: AutofillSuggestion): WorkoutStep[] => run.custom?.steps
+    ?? (run.templateId || run.kind === 'quality' ? proposalWorkoutSteps(activeTemplates, run.templateId) : plainRunSteps(run));
   // The athlete's planned paces for it: the very table of the lens and the assign flow.
   const pickTable = (athleteId: string, run: AutofillSuggestion): LensPlanTable => {
     const steps = pickSteps(run);
@@ -1096,37 +1093,20 @@ export function CoachBoard({
       paces: new Map([[athleteId, athleteById.get(athleteId)?.pace]]),
     };
   };
-  // The system's key session, quality or long, opens the one workout card (from its dotted ghost or its row in the panel).
-  const isProposalPick = (item: AutofillSuggestion) => (item.kind === 'quality' || item.kind === 'long') && Boolean(item.templateId);
-  const proposalPick = editing && !editing.km ? editorGroup(editing).find(isProposalPick) : undefined;
-  // Closing the kilometres editor goes back to the card it came from (Back = one step).
-  const closeEditor = () => setEditing((current) => (current?.km ? { athleteId: current.athleteId, date: current.date } : null));
+  // Every suggested run, quality, long or easy, opens the one workout card (from its dotted ghost or its row in the
+  // panel); there is no kilometres form (owner 2026-12-05: "כל הריצות פותחות את הבנאי").
+  const proposalPick = editing
+    ? (() => {
+      const group = editorGroup(editing);
+      return group.find((item) => item.slot === editing.slot) ?? group[0];
+    })()
+    : undefined;
   // אישור ההצעה: this day only; the card then shows the new workout, waiting to be sent.
   const approveProposal = async (athleteId: string, date: string) => {
     const ids = await autofill.approveRun(athleteId, date);
     if (ids.length === 0) return;
     setEditing(null);
     setCardId(ids[0]);
-  };
-
-  // An easy or long run suggested by kilometres: its own small editor.
-  const renderEditor = (athleteId: string, date: string, inSheet = false) => {
-    const group = editorGroup({ athleteId, date });
-    if (group.length === 0 || (!editing?.km && group.some(isProposalPick))) return null;
-    return (
-      <SuggestionEditor
-        key={`${athleteId}|${date}|${group.map((item) => `${item.slot}${item.km}`).join(',')}`}
-        athleteName={athleteName(athleteId)}
-        inSheet={inSheet}
-        targetKm={autofill.results.get(athleteId)?.targetKm ?? null}
-        date={date}
-        group={group}
-        days={autofill.moveTargets(athleteId, date)}
-        onSave={(edit) => { autofill.editSuggestion(athleteId, edit); setEditing(null); }}
-        onDelete={() => { autofill.deleteSuggestionDay(athleteId, date); setEditing(null); }}
-        easyHr={easyHrOf(autofill.contextByAthlete.get(athleteId))}
-      />
-    );
   };
 
   const racePlanAt = (cell: { athleteId: string; date: string }) => autofill.raceGhosts.get(boardCellKey(cell.athleteId, cell.date));
@@ -1490,8 +1470,6 @@ export function CoachBoard({
                               );
                             })()}
                             {cellGhosts.length > 0 ? (
-                              <Popover.Root open={editing?.athleteId === cell.athleteId && editing.date === cell.date && !proposalPick} onOpenChange={(open) => { if (!open) closeEditor(); }}>
-                                <Popover.Anchor asChild>
                                   <div className="flex min-w-0 flex-col gap-1" data-ghost-cell={key}>
                                     {cellGhosts.map((item) => (
                                       <div key={item.id} className="group relative min-w-0">
@@ -1500,7 +1478,7 @@ export function CoachBoard({
                                           athleteName={row.name}
                                           dimmed={ghostDragged}
                                           onPointerDown={(event) => begin({ kind: 'ghost', athleteId: cell.athleteId, fromDate: cell.date, name: ghostLabel(item) }, event)}
-                                          onClick={() => { if (consumeDropClick()) return; pointAtCard(cell.athleteId); setEditing({ athleteId: cell.athleteId, date: cell.date }); }}
+                                          onClick={() => { if (consumeDropClick()) return; pointAtCard(cell.athleteId); setEditing({ athleteId: cell.athleteId, date: cell.date, slot: item.slot }); }}
                                         />
                                         {/* The X on hover rejects this day's run only (it is not moved to another day). */}
                                         <button
@@ -1517,21 +1495,6 @@ export function CoachBoard({
                                       </div>
                                     ))}
                                   </div>
-                                </Popover.Anchor>
-                                <Popover.Portal>
-                                  <Popover.Content
-                                    side="bottom"
-                                    align="center"
-                                    sideOffset={8}
-                                    collisionPadding={12}
-                                    dir="rtl"
-                                    onInteractOutside={keepCardOnLeave}
-                                    className="g-solid z-[65] w-80 max-w-[calc(100vw-1.5rem)] rounded-g-md border border-g-hair p-3 shadow-lg"
-                                  >
-                                    {renderEditor(cell.athleteId, cell.date)}
-                                  </Popover.Content>
-                                </Popover.Portal>
-                              </Popover.Root>
                             ) : null}
                             {selected && ghostTemplate ? (
                               cell.chips.length > 0 ? (
@@ -1737,15 +1700,14 @@ export function CoachBoard({
         onClose={() => setEditing(null)}
         onSaveEdit={(custom) => {
           if (!editing) return;
-          if (proposalPick?.kind === 'long') autofill.editLong(editing.athleteId, editing.date, custom);
-          else autofill.editQuality(editing.athleteId, editing.date, { custom });
+          if (!proposalPick) return;
+          if (proposalPick.kind === 'quality') autofill.editQuality(editing.athleteId, editing.date, { custom });
+          else autofill.editRun(editing.athleteId, editing.date, proposalPick.slot, custom);
         }}
-        // The long run edits in the same workout builder as a quality session; only one without steps falls back to km.
-        onEditRun={proposalPick?.kind === 'long' && pickSteps(proposalPick).length === 0 ? () => { if (editing) setEditing({ ...editing, km: true }); } : undefined}
         onMove={(date) => {
           if (!editing) return;
-          if (proposalPick?.kind === 'long') {
-            if (autofill.moveSuggestion(editing.athleteId, editing.date, date)) setEditing({ athleteId: editing.athleteId, date });
+          if (proposalPick?.kind !== 'quality') {
+            if (autofill.moveSuggestion(editing.athleteId, editing.date, date)) setEditing({ athleteId: editing.athleteId, date, slot: editing.slot });
             return;
           }
           autofill.editQuality(editing.athleteId, editing.date, { date });
@@ -1766,20 +1728,6 @@ export function CoachBoard({
         }}
       />
 
-      {!isDesktop ? (
-        <BottomSheet
-          open={editing !== null && editorGroup(editing).length > 0 && !proposalPick}
-          onOpenChange={(open) => { if (!open) closeEditor(); }}
-          title={(() => {
-            const first = editing ? editorGroup(editing)[0] : undefined;
-            return first?.kind === 'long' ? t('Edit the long run') : t('Edit the suggested run');
-          })()}
-          size="md"
-          data-testid="suggestion-editor-sheet"
-        >
-          {editing ? renderEditor(editing.athleteId, editing.date, true) : null}
-        </BottomSheet>
-      ) : null}
 
       {!isDesktop ? (
         <BottomSheet

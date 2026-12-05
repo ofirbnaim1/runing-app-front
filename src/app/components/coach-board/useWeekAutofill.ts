@@ -23,7 +23,6 @@ import { toRaceApplyRuns, type RaceDayEdit, type RaceDayPlan } from './race-plan
 import { matchOriginals, matchRaceOriginals } from './proposal-origin.ts';
 import {
   EMPTY_LOCKS,
-  applySuggestionEdit,
   computeWeekAutofill,
   moveSuggestionDay,
   removeSuggestionDay,
@@ -38,12 +37,11 @@ import {
   type AutofillSuggestion,
   type ProposalMode,
   type QualityCustom,
-  type SuggestionEdit,
   approvedWeekKm,
 } from './week-autofill.ts';
 import { saveWeekProposalSnapshots, type SaveWeekProposalSnapshotsRequest } from '../../api/proposal-review';
 import { forgetSent, snapshotContext, snapshotKey, snapshotPicks, takeUnsent, weekHasKeySession, withoutWeekKeySessions } from './week-proposal-snapshot.ts';
-import { computeWeekProposal, editLongLock, editQualityLock, firstWeekAutofill, frozenQuality, phaseLabel, type ProposalTemplate } from './week-proposal.ts';
+import { computeWeekProposal, editQualityLock, editRunLock, firstWeekAutofill, frozenQuality, phaseLabel, type ProposalTemplate } from './week-proposal.ts';
 import { firstName, sharedQuality, type SharedQuality } from './shared-quality.ts';
 import { allCatalogCandidates, isCatalogPick } from './week-proposal-catalog.ts';
 import { typeFolderId } from './assign-families';
@@ -513,10 +511,6 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     return saveSettings(athleteId, { restDaysThisWeek: next }, { restDaysThisWeek: next });
   }, [restDaysFor, saveSettings]);
 
-  const editSuggestion = useCallback((athleteId: string, edit: SuggestionEdit) => {
-    setLocks((current) => ({ ...current, [athleteId]: applySuggestionEdit(current[athleteId] ?? EMPTY_LOCKS, edit) }));
-  }, []);
-
   /** A change to a race-day plan (segments, goal, warm-up); undefined puts the plan back to its default. */
   const editRacePlan = useCallback((athleteId: string, date: string, edit: RaceDayEdit | undefined) => {
     setLocks((current) => {
@@ -562,11 +556,11 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     setLocks((current) => ({ ...current, [athleteId]: editQualityLock(current[athleteId] ?? EMPTY_LOCKS, result.suggestions, fromDate, change) }));
   }, [results]);
 
-  /** עריכה of the long run in the workout builder: the coach's version, kept in the suggestion until approval. */
-  const editLong = useCallback((athleteId: string, date: string, custom: QualityCustom) => {
+  /** עריכה of an easy or long run in the workout builder: the coach's version, kept in the suggestion until approval. */
+  const editRun = useCallback((athleteId: string, date: string, slot: AutofillSuggestion['slot'], custom: QualityCustom) => {
     const result = results.get(athleteId);
     if (!result) return;
-    setLocks((current) => ({ ...current, [athleteId]: editLongLock(current[athleteId] ?? EMPTY_LOCKS, result.suggestions, date, custom) }));
+    setLocks((current) => ({ ...current, [athleteId]: editRunLock(current[athleteId] ?? EMPTY_LOCKS, result.suggestions, date, slot, custom) }));
   }, [results]);
 
   /** The days an edited suggestion can move to: free days without another suggestion, plus its own day. */
@@ -946,7 +940,6 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     restDaysFor,
     saveTarget,
     setRestDay,
-    editSuggestion,
     editRacePlan,
     raceEditOf: (athleteId: string, date: string): RaceDayEdit | undefined => locks[athleteId]?.races?.[date],
     deleteSuggestionDay,
@@ -957,7 +950,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     cancelSuggestions,
     approve,
     approveRun,
-    editLong,
+    editRun,
     approveRace,
     setMode,
     modes,

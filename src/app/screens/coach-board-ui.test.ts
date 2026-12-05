@@ -85,17 +85,25 @@ test('Board studio 6: the phone picks a day, then athletes, then "שיבוץ ל�
   assert.match(read('src/app/components/coach-board/BoardLibraryPanel.tsx'), /<LibraryRailBrowser/);
 });
 
-test('Board: a proposed key session opens the one workout card with its planned paces, not the easy-run editor', () => {
+test('Board: every proposed run (quality, long, easy) opens the one workout card with the builder, never a km form', () => {
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
   const card = read('src/app/components/coach-board/BoardWorkoutCard.tsx');
   const autofill = read('src/app/components/coach-board/useWeekAutofill.ts');
-  assert.match(board, /const proposalPick = editing && !editing\.km \? editorGroup\(editing\)\.find\(isProposalPick\) : undefined;/);
-  assert.match(board, /if \(group\.length === 0 \|\| \(!editing\?\.km && group\.some\(isProposalPick\)\)\) return null;/);
-  assert.match(board, /<Popover\.Root open=\{editing\?\.athleteId === cell\.athleteId && editing\.date === cell\.date && !proposalPick\}/);
-  assert.match(board, /else autofill\.editQuality\(editing\.athleteId, editing\.date, \{ custom \}\);/);
-  // 2026-11-28: the long run edits in the same builder; only a long run without steps falls back to the km form.
-  assert.match(board, /if \(proposalPick\?\.kind === 'long'\) autofill\.editLong\(editing\.athleteId, editing\.date, custom\);/);
-  assert.match(board, /onEditRun=\{proposalPick\?\.kind === 'long' && pickSteps\(proposalPick\)\.length === 0 \?/);
+  const parts = read('src/app/components/coach-board/WeekAutofillParts.tsx');
+  const panel = read('src/app/components/coach-board/SuggestionsPanel.tsx');
+  // 2026-12-05: an easy suggestion still opened "עריכת הריצה המוצעת" (day dropdown, km stepper, one run / morning +
+  // evening). The owner: "כל הריצות פותחות את הבנאי". The km form is gone from the board, the phone sheet and the panel.
+  for (const source of [board, parts, panel]) assert.doesNotMatch(source, /SuggestionEditor|suggestion-editor/);
+  assert.doesNotMatch(board, /onEditRun|editing\.km|renderEditor/);
+  assert.doesNotMatch(card, /onEditRun/);
+  assert.match(board, /return group\.find\(\(item\) => item\.slot === editing\.slot\) \?\? group\[0\];/);
+  assert.match(board, /: plainRunSteps\(run\)\);/);
+  assert.match(board, /if \(proposalPick\.kind === 'quality'\) autofill\.editQuality\(editing\.athleteId, editing\.date, \{ custom \}\);/);
+  assert.match(board, /else autofill\.editRun\(editing\.athleteId, editing\.date, proposalPick\.slot, custom\);/);
+  // A morning and an evening run of the same day each open their own card.
+  assert.match(board, /setEditing\(\{ athleteId: cell\.athleteId, date: cell\.date, slot: item\.slot \}\)/);
+  // An easy run has no Library type: the builder codes it from its kind (EASY·…), not as an untyped workout.
+  assert.match(card, /const workoutType = run\.workoutType \?\? \(run\.kind === 'quality' \? '' : run\.kind\);/);
   // 2026-10-31: the wide table spilled out of the popover / was cut in the sheet: one athlete = the cards layout.
   const proposal = card.slice(card.indexOf('export function BoardProposalCard'));
   assert.match(proposal, /<PlanTable table=\{planTable\} cards \/>/);
@@ -108,9 +116,9 @@ test('Board: the suggestions panel opens a key session with the same paces card 
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
   const panel = read('src/app/components/coach-board/SuggestionsPanel.tsx');
   assert.equal((board.match(/onOpenPick=\{\(athleteId, date\) => setEditing\(\{ athleteId, date \}\)\}/g) ?? []).length, 2);
-  assert.match(panel, /const pick = Boolean\(onOpenPick\) && group\.some\(\(item\) => \(item\.kind === 'quality' \|\| item\.kind === 'long'\) && Boolean\(item\.templateId\)\);/);
-  assert.match(panel, /disabled=\{!editing && !pick\}/);
-  assert.match(panel, /onClick=\{\(\) => \(pick \? onOpenPick\?\.\(card\.athleteId, date\) : setEditDate\(/);
+  assert.match(panel, /const pick = Boolean\(onOpenPick\) && group\.length > 0;/);
+  assert.match(panel, /disabled=\{!pick\}/);
+  assert.match(panel, /onClick=\{\(\) => onOpenPick\?\.\(card\.athleteId, date\)\}/);
 });
 
 test('Board: each proposed run with a reason has its own "why this workout" button, outside the disabled row button', () => {
@@ -128,13 +136,11 @@ test('Board: back from a workout page returns to the open card, the same week an
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
   const screen = read('src/app/screens/PlanningAssignments.tsx');
   const autofill = read('src/app/components/coach-board/useWeekAutofill.ts');
-  assert.match(board, /useState<\{ athleteId: string; date: string; km\?: true \} \| null>\(\(\) => parseOpenCard\(readAddressParam\(OPEN_CARD_PARAM\)\)\)/);
+  assert.match(board, /useState<\{ athleteId: string; date: string; slot\?: AutofillSuggestion\['slot'\] \} \| null>\(\(\) => parseOpenCard\(readAddressParam\(OPEN_CARD_PARAM\)\)\)/);
   assert.match(board, /replaceAddressParam\(OPEN_CARD_PARAM, editing \?/);
   assert.match(screen, /replaceAddressParam\('week', weekStart\)/);
   assert.match(autofill, /useState<Record<string, AthleteLocks>>\(\(\) => readWeekDraft\(clubId, weekStart\)\.locks\)/);
   assert.match(autofill, /storeWeekDraft\(draftAt\.current\.clubId, draftAt\.current\.weekStart, \{ locks, modes \}\)/);
-  // A tab-bar link is a click outside the card: it must not close it on the way out.
-  assert.match(board, /onInteractOutside=\{keepCardOnLeave\}/);
   // עריכה is a layer over the card: closing it lands back on the card.
   assert.doesNotMatch(board, /pickBuilder|QualityPickBuilder/);
 });
