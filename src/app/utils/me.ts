@@ -57,6 +57,8 @@ export type PersonalBestTile = {
   date: string;
   /** 'pending' = waiting for the coach, 'rejected' = saved but not counted, '' = confirmed. */
   status: '' | 'pending' | 'rejected';
+  /** The race the record came from ("עמק המעיינות"), or ''. */
+  place: string;
 };
 
 /** One tile per race distance, in distance order. A record's own time wins over the legacy best. */
@@ -68,7 +70,7 @@ export function buildPersonalBestTiles(
     const record = records?.[key];
     const seconds = record?.timeSeconds ?? bests?.[key] ?? null;
     const status = record?.approvalStatus === 'pending' || record?.approvalStatus === 'rejected' ? record.approvalStatus : '';
-    return { key, label: t(label), time: formatRaceTime(seconds), date: formatMonthYear(record?.date), status };
+    return { key, label: t(label), time: formatRaceTime(seconds), date: formatMonthYear(record?.date), status, place: record?.eventLocation?.trim() ?? '' };
   });
 }
 

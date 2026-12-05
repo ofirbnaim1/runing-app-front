@@ -9,7 +9,7 @@ import {
 import { toApiError } from '../../api/client';
 import { t } from '../../i18n/i18n.ts';
 import { withBackNavigation } from '../../navigation/backNavigation';
-import { RaceRecordRejectDialog } from './RaceRecordRejectDialog';
+import { RaceRecordDecision } from './RaceRecordDecision';
 import {
   describeMetricChange,
   describeProposalReason,
@@ -42,14 +42,13 @@ type DialogState =
 
 /**
  * Pending metric proposals with the coach's decision on each: approve as proposed, approve with
- * another value, or reject. Only an approval changes the metric and refreshes future workouts; rejecting a race that
- * beats the record asks whether its time is right, and only then the record is written.
+ * another value, or reject. Only an approval changes the metric and refreshes future workouts. A race that beats the
+ * record asks two separate questions: is the result right (the record) and should the paces change.
  */
 export function MetricProposalList({ items, showAthlete = false, back, onDecided }: MetricProposalListProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [dialog, setDialog] = useState<DialogState | null>(null);
-  const [recordReject, setRecordReject] = useState<MetricProposalDto | null>(null);
   const now = new Date();
 
   const setRowError = (id: string, message: string) => {
@@ -83,7 +82,7 @@ export function MetricProposalList({ items, showAthlete = false, back, onDecided
     try {
       const result = await rejectMetricProposal(proposal.proposalId, reason.trim() || undefined, keepRecord);
       setDialog(null);
-      onDecided({ kind: 'rejected', proposal: result.proposal ?? proposal });
+      onDecided({ kind: 'rejected', proposal: result.proposal ?? proposal, recordKept: keepRecord });
     } catch (error) {
       const message = toApiError(error).message || t('Check your connection and try again.');
       if (dialog?.kind === 'reject') setDialog({ ...dialog, error: t("Couldn't reject. {message}", { message }) });
@@ -111,6 +110,8 @@ export function MetricProposalList({ items, showAthlete = false, back, onDecided
     const time = formatRelativeTime(proposal.createdAt, now);
     const name = proposal.athleteName?.trim() || t('Athlete');
     const error = rowErrors[proposal.proposalId];
+    // A race that beats the record: the result and the paces are two separate decisions (2026-12-04).
+    const recordRace = Boolean(newRecordTag(proposal));
     return (
       <li key={proposal.proposalId} className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start" aria-busy={busy || undefined}>
         <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -130,18 +131,27 @@ export function MetricProposalList({ items, showAthlete = false, back, onDecided
               <MetricSourceBadge source={proposal.source} />
               {time ? <time className="g-small g-muted" dateTime={proposal.createdAt}>{time}</time> : null}
             </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="g-num g-sub text-sm" dir="ltr">{formatMetricValue(proposal.metric, proposal.currentValue)}</span>
-              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-g-text-2 rtl:rotate-180" aria-hidden="true" />
-              <span className="sr-only">{t('to')}</span>
-              <span className="g-num text-base font-semibold text-g-text" dir="ltr">{formatMetricValue(proposal.metric, proposal.proposedValue)}</span>
-              {change ? <ToneBadge tone={change.tone} plain>{change.text}</ToneBadge> : null}
-            </div>
+            {recordRace ? (
+              <RaceRecordDecision
+                proposal={proposal}
+                busy={busy}
+                onDecide={(choice) => void (choice === 'approve' ? approve(proposal) : reject(proposal, '', choice === 'keepPaces'))}
+                onOtherPace={() => setDialog({ kind: 'value', proposal, input: metricInputValue(proposal.metric, proposal.proposedValue), error: '' })}
+              />
+            ) : (
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="g-num g-sub text-sm" dir="ltr">{formatMetricValue(proposal.metric, proposal.currentValue)}</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-g-text-2 rtl:rotate-180" aria-hidden="true" />
+                <span className="sr-only">{t('to')}</span>
+                <span className="g-num text-base font-semibold text-g-text" dir="ltr">{formatMetricValue(proposal.metric, proposal.proposedValue)}</span>
+                {change ? <ToneBadge tone={change.tone} plain>{change.text}</ToneBadge> : null}
+              </div>
+            )}
             {reason ? <p className="g-small g-sub m-0 break-words">{reason}</p> : null}
             {error ? <p className="g-small m-0 break-words text-missed" role="alert">{error}</p> : null}
           </div>
         </div>
-        <div className={`flex min-w-0 flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end ${showAthlete ? 'ps-11 sm:ps-0' : ''}`}>
+        {recordRace ? null : <div className={`flex min-w-0 flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end ${showAthlete ? 'ps-11 sm:ps-0' : ''}`}>
           <button
             type="button"
             className="g-btn g-btn-sm g-btn-accent"
@@ -165,13 +175,13 @@ export function MetricProposalList({ items, showAthlete = false, back, onDecided
             type="button"
             className="g-btn g-btn-sm"
             disabled={busy}
-            onClick={() => (newRecordTag(proposal) ? setRecordReject(proposal) : setDialog({ kind: 'reject', proposal, reason: '', error: '' }))}
+            onClick={() => setDialog({ kind: 'reject', proposal, reason: '', error: '' })}
             aria-label={t('Reject {metric} {value}', { metric: label, value: formatMetricValue(proposal.metric, proposal.proposedValue) })}
           >
             <X aria-hidden="true" />
             {t('Reject')}
           </button>
-        </div>
+        </div>}
       </li>
     );
   };
@@ -260,14 +270,6 @@ export function MetricProposalList({ items, showAthlete = false, back, onDecided
           ) : null}
         </DialogContent>
       </Dialog>
-      <RaceRecordRejectDialog
-        proposal={recordReject}
-        onClose={() => setRecordReject(null)}
-        onChoose={(proposal, keepRecord) => {
-          setRecordReject(null);
-          void reject(proposal, '', keepRecord);
-        }}
-      />
     </>
   );
 }
