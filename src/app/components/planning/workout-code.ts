@@ -362,13 +362,28 @@ function recoveryStyleOf(type: WorkoutTypeValue): RecoveryStyle {
   return 'plus';
 }
 
+/**
+ * A hill's jog back down with no time or distance (open, ended with the lap button). It stays in the code as a bare ↓,
+ * so the repetition keeps its brackets: 9×(45s@fast+↓)+5m, not 9×45s@fast+5m (2026-12-05).
+ */
+function isOpenJogDown(step: WorkoutStep, style: RecoveryStyle): boolean {
+  return style === 'downhill' && isRecovery(step) && !isWalk(step) && (step.stepType || '').toLowerCase() !== 'rest'
+    && stepSeconds(step) <= 0 && stepMeters(step) <= 0;
+}
+
+/** The steps a repetition's code lists: every step with a time or distance, plus a hill's open jog-down. */
+function codedSteps(children: ReadonlyArray<WorkoutStep>, style: RecoveryStyle): WorkoutStep[] {
+  return children.filter((child) => !isRepeat(child) && (stepSeconds(child) > 0 || stepMeters(child) > 0 || isOpenJogDown(child, style)));
+}
+
 function formatRepetition(measured: ReadonlyArray<WorkoutStep>, style: RecoveryStyle, paced = false): string {
   let text = '';
   measured.forEach((step, index) => {
     // A walk or a standing rest is a real rest, written as usual in every style.
     const running = isRecovery(step) && !isWalk(step) && (step.stepType || '').toLowerCase() !== 'rest';
     const joiner = index === 0 ? '' : '+';
-    if (running && style === 'downhill') text += `${joiner}${formatWork(step)}↓`;
+    if (isOpenJogDown(step, style)) text += `${joiner}↓`;
+    else if (running && style === 'downhill') text += `${joiner}${formatWork(step)}↓`;
     else if (running && style === 'float' && index > 0) text += `/${formatWork(step)}${floatTag(step)}`;
     else if (running && floatTag(step)) text += `${joiner}${formatWork(step)}${floatTag(step)}`;
     else text += `${joiner}${formatWork(step)}${paced && paceLabelOf(step.plannedNotes) ? `@${paceLabelOf(step.plannedNotes)}` : ''}`;
@@ -412,7 +427,7 @@ function sequenceBlock(steps: ReadonlyArray<WorkoutStep>, style: RecoveryStyle):
     if (isRepeat(step)) {
       const children = step.children ?? [];
       if (children.some(isRepeat)) return null;
-      const measured = children.filter((child) => stepSeconds(child) > 0 || stepMeters(child) > 0);
+      const measured = codedSteps(children, style);
       if (!measured.some((child) => !isRecovery(child))) continue;
       units.push({ work: `${repeatCountOf(step)}×${formatRepetition(measured, style, true)}`, leaf: null, anchor: null, rest: '' });
       continue;
@@ -537,7 +552,7 @@ function repetitionOfSets(measured: ReadonlyArray<WorkoutStep>, style: RecoveryS
   const inner = sequenceBlock(measured, style);
   if (!inner) return null;
   const last = measured[measured.length - 1];
-  const setRest = measured.length >= 2 && isRecovery(last) && isRecovery(measured[measured.length - 2]) ? `+${formatWork(last)}` : '';
+  const setRest = measured.length >= 2 && isRecovery(last) && isRecovery(measured[measured.length - 2]) && !isOpenJogDown(last, style) ? `+${formatWork(last)}` : '';
   return `${inner.startsWith('(') && inner.endsWith(')') ? inner : `(${inner})`}${setRest}`;
 }
 
@@ -555,7 +570,7 @@ function findMainSet(steps: ReadonlyArray<WorkoutStep>, style: RecoveryStyle, ou
     const count = outerCount * repeatCountOf(step);
     const children = step.children ?? [];
     const nested = findMainSet(children, style, count);
-    const measured = children.filter((child) => !isRepeat(child) && (stepSeconds(child) > 0 || stepMeters(child) > 0));
+    const measured = codedSteps(children, style);
     const workLeaves = measured.filter((child) => !isRecovery(child));
     let candidate: { set: MainSet; weight: number } | null = nested;
     if (!candidate && workLeaves.length > 0) {
