@@ -7,6 +7,9 @@ import { formatAppDate, formatDistance, formatDistanceValue as formatDistanceNum
 import { MetricCard } from '../MetricCard';
 import { getStatusTone } from '../../utils/statusTone';
 import { buildAthleteWorkoutStepItems, type AthleteWorkoutStepItem } from './workout-preview';
+import { useState } from 'react';
+import { StructureStrip } from '../coach-board/StructureStrip';
+import { ScheduledStepList } from './ScheduledStepList';
 
 function normalizeStepText(value: string | null | undefined) {
   const normalized = (value || '').trim().replace(/\s+/g, ' ');
@@ -253,10 +256,13 @@ function AthleteWorkoutStepCard({ item, nested = false }: { item: AthleteWorkout
 export function AssignedWorkoutInlineDetails({ workout }: { workout: AssignedWorkout }) {
   const notes = normalizeBlockText(workout.notes);
   const description = normalizeBlockText(workout.description);
-  const stepItems = buildAthleteWorkoutStepItems(workout.resolvedSteps ?? []);
+  const steps = workout.resolvedSteps ?? [];
+  // Same structure view as the workout page (rules: viewing a workout looks the same everywhere):
+  // the block strip, then the step timeline; tapping a line lights its blocks.
+  const [linkedStep, setLinkedStep] = useState<string | null>(null);
 
   return (
-    <div className="space-y-3">
+    <div className="flex min-w-0 flex-col gap-3" data-testid="inline-workout-details">
       {description ? (
         <div className="g-tile" data-testid="workout-description">
           <p className="mb-1 text-xs font-medium text-g-muted">{t('About this workout')}</p>
@@ -269,12 +275,11 @@ export function AssignedWorkoutInlineDetails({ workout }: { workout: AssignedWor
           <p className="whitespace-pre-line text-sm leading-6 text-g-text-2">{notes}</p>
         </div>
       ) : null}
-      {stepItems.length > 0 ? (
-        <div className="space-y-2" aria-label={t('Planned workout details')}>
-          {stepItems.map((item, index) => (
-            <AthleteWorkoutStepCard key={`${item.stepKey}-${index}`} item={item} />
-          ))}
-        </div>
+      {steps.length > 0 ? (
+        <section className="flex min-w-0 flex-col gap-3" aria-label={t('Planned workout details')}>
+          <StructureStrip steps={steps} />
+          <ScheduledStepList steps={steps} activeKey={linkedStep} onSelect={setLinkedStep} />
+        </section>
       ) : (
         <p className="text-sm text-g-muted">{t('No planned workout steps are available.')}</p>
       )}
