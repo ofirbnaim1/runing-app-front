@@ -1081,11 +1081,12 @@ export function editQualityLock(
 }
 
 /**
- * עריכה of the long run in the workout builder (the same editor as a quality session): the coach's version stays
- * in the suggestion, locked with its km, until it is approved.
+ * עריכה of an easy or long run in the workout builder (the same editor as a quality session; owner 2026-12-05:
+ * "כל הריצות פותחות את הבנאי"): the coach's version stays in the suggestion, locked with its km, until it is
+ * approved. `slot` tells a morning run from the evening one of the same day.
  */
-export function editLongLock(locks: AthleteLocks, shown: readonly AutofillSuggestion[], date: string, custom: QualityCustom): AthleteLocks {
-  const own = shown.find((item) => item.date === date && item.kind === 'long');
+export function editRunLock(locks: AthleteLocks, shown: readonly AutofillSuggestion[], date: string, slot: AutofillSuggestion['slot'], custom: QualityCustom): AthleteLocks {
+  const own = shown.find((item) => item.date === date && item.slot === slot && (item.kind === 'long' || item.kind === 'easy'));
   if (!own) return locks;
   const km = nominalWorkoutKm(custom.steps);
   const run: AutofillSuggestion = {

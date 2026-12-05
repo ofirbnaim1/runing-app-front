@@ -22,7 +22,7 @@ import { ActualTable, PlanTable, type LensPlanTable, type LensTable } from './Bo
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import { libraryItemType } from './library-search';
 import { typeColor } from './mobile-board';
-import type { AutofillSuggestion, QualityCustom } from './week-autofill.ts';
+import { describeRunCode, type AutofillSuggestion, type QualityCustom } from './week-autofill.ts';
 import { breakAtJoints, FitOneLine } from '../brand/FitOneLine';
 
 // The one workout card on the board (approved sketch, 2026-10-31), the same on the phone and on desktop: a click, a
@@ -274,8 +274,6 @@ export type BoardProposalCardProps = {
   onClose: () => void;
   /** עריכה: the coach's version for this athlete, kept in the suggestion until it is approved. */
   onSaveEdit: (custom: QualityCustom) => void;
-  /** עריכה of a run planned by kilometres (the long run): the board opens its small editor instead of the builder. */
-  onEditRun?: () => void;
   onMove: (date: string) => void;
   onApprove: () => void;
   onReject: () => void;
@@ -290,12 +288,12 @@ export type BoardProposalCardProps = {
  * אישור ההצעה makes it a workout waiting to be sent, and דחיית ההצעה rejects this day only (with an undo).
  */
 export function BoardProposalCard({
-  run, athleteName, pace, steps, planTable, days, today, busy, onClose, onSaveEdit, onEditRun, onMove, onApprove, onReject, onReplace, onDuplicate, libraryNotes,
+  run, athleteName, pace, steps, planTable, days, today, busy, onClose, onSaveEdit, onMove, onApprove, onReject, onReplace, onDuplicate, libraryNotes,
 }: BoardProposalCardProps) {
   const [editing, setEditing] = useState(false);
   const [moving, setMoving] = useState(false);
   const [moveDay, setMoveDay] = useState('');
-  const id = run ? `${athleteName}|${run.date}|${run.templateId ?? ''}` : '';
+  const id = run ? `${athleteName}|${run.id}|${run.templateId ?? ''}` : '';
   const [shownId, setShownId] = useState(id);
   if (id !== shownId) {
     setShownId(id);
@@ -306,9 +304,11 @@ export function BoardProposalCard({
   const blocks = useMemo(() => stepsToBlocks(steps), [steps]);
   if (!run) return null;
 
-  const code = run.code || run.name || '';
+  // An easy or long run by kilometres has no Library code or type of its own: its kind and the library's code for it.
+  const workoutType = run.workoutType ?? (run.kind === 'quality' ? '' : run.kind);
+  const code = run.code || run.name || (run.kind === 'quality' ? '' : describeRunCode(run.kind, run.km));
   const day = formatDayLabel(run.date);
-  const type = libraryItemType({ name: run.name ?? code, workoutType: run.workoutType, steps });
+  const type = libraryItemType({ name: run.name ?? code, workoutType, steps });
   const summary = cellSummary({ steps, code, pace, estimatedMeters: run.km * 1000 });
   const canMove = days.some((date) => date !== run.date);
 
@@ -320,7 +320,7 @@ export function BoardProposalCard({
     const notes = (nextNotes ?? '').trim();
     const notesChanged = notes !== shownNotes.trim();
     if (!blocksChanged && !notesChanged) return;
-    const nextCode = blocksChanged ? blocksCode(run.workoutType ?? '', next) : run.custom?.code ?? run.code ?? code;
+    const nextCode = blocksChanged ? blocksCode(workoutType, next) : run.custom?.code ?? run.code ?? code;
     onSaveEdit({
       name: blocksChanged ? nextCode || run.name || code : run.custom?.name ?? run.name ?? code,
       code: nextCode,
@@ -374,8 +374,8 @@ export function BoardProposalCard({
           ) : null}
 
           <div className="g-workout-card-acts">
-            {blocks || onEditRun ? (
-              <button type="button" className="g-btn" onClick={() => { if (onEditRun) onEditRun(); else setEditing(true); }} data-testid="board-proposal-card-edit">
+            {blocks ? (
+              <button type="button" className="g-btn" onClick={() => setEditing(true)} data-testid="board-proposal-card-edit">
                 <Pencil size={16} aria-hidden="true" /> {t('Edit')}
               </button>
             ) : null}
@@ -399,7 +399,7 @@ export function BoardProposalCard({
           open={editing}
           scope={t('The workout of {name} · {day}', { name: athleteName, day })}
           note={t('This is a suggestion. The change is saved in it and sent only after approval.')}
-          workoutType={run.workoutType ?? ''}
+          workoutType={workoutType}
           code={code}
           blocks={blocks}
           notes={shownNotes}

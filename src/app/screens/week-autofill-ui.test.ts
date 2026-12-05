@@ -38,20 +38,11 @@ test('the board loads the week context, shows ghost chips and recomputes on ever
   assert.match(parts, /data-locked=\{item\.locked \? 'true' : 'false'\}/);
 });
 
-test('a ghost opens an editor for distance, target and split, with day move and delete', () => {
-  assert.match(board, /<Popover\.Root open=\{editing\?\.athleteId === cell\.athleteId/);
-  assert.match(board, /className="g-solid z-\[65\] w-80/);
-  assert.match(board, /<BottomSheet[\s\S]*suggestion-editor-sheet/);
-  assert.match(parts, /label=\{split === 'double' && kind === 'easy' \? t\('Morning \(km\)'\) : t\('Distance \(km\)'\)\}/);
-  assert.match(parts, /ariaLabel=\{t\('Run split'\)\}/);
-  assert.match(parts, /label: t\('One run'\)/);
-  assert.match(parts, /label: t\('Morning \+ evening'\)/);
-  assert.match(parts, /label: t\('Pace'\)/);
-  assert.match(parts, /label: t\('Heart rate'\)/);
-  assert.match(parts, /<AppSelect value=\{toDate\}/);
-  assert.match(parts, /onClick=\{onDelete\}/);
-  assert.match(parts, /The other runs of \{name\} will adjust to \{target\}/);
-  assert.doesNotMatch(parts, /<select[\s>]/);
+test('a ghost opens the workout card with the builder (no km form, no day dropdown) — 2026-12-05', () => {
+  // Owner: "כל הריצות פותחות את הבנאי". The km popover / sheet with its day dropdown and morning + evening split is gone.
+  assert.doesNotMatch(board, /suggestion-editor-sheet|SuggestionEditor/);
+  assert.doesNotMatch(parts, /AppSelect|Run split|Morning \+ evening|<select[\s>]/);
+  assert.match(board, /<BoardProposalCard/);
 });
 
 test('a ghost chip drags to another day of the same athlete and locks there', () => {

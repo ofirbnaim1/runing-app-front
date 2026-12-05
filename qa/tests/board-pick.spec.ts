@@ -176,6 +176,36 @@ test('a proposed long run opens the same card, and its עריכה goes back to i
   await expect(card).toBeVisible();
 });
 
+test('a proposed easy run opens the same card and the builder, never the km form (2026-12-05)', async ({ page }, info) => {
+  // Owner: "כל הריצות פותחות את הבנאי". An easy ghost opened "עריכת הריצה המוצעת" with a day dropdown and km stepper.
+  test.setTimeout(180_000);
+  const phone = info.project.name === 'phone';
+  await openWeek(page, phone);
+  const easy = page.locator('[data-ghost-chip*=":easy:"]').first();
+  if (phone) {
+    const days = page.locator('[role="columnheader"] [data-testid="mboard-day"]');
+    for (let i = 0; i < await days.count() && !(await easy.count()); i++) {
+      await days.nth(i).click();
+      await page.waitForTimeout(250);
+    }
+  }
+  await easy.scrollIntoViewIfNeeded();
+  await easy.click();
+  const card = page.getByTestId('board-proposal-card');
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('suggestion-editor')).toHaveCount(0);
+  await expect(card.getByTestId('fit-lens-plan')).toBeVisible();
+  await expect(card.getByTestId('board-proposal-card-approve')).toBeVisible();
+  await page.screenshot({ path: process.env.SHOT_OUT ? `${process.env.SHOT_OUT}/${info.project.name}-easy-card.png` : info.outputPath('easy-card.png') });
+  await card.getByTestId('board-proposal-card-edit').click();
+  const layer = page.getByTestId('assign-edit-layer');
+  await expect(layer).toBeVisible();
+  await page.screenshot({ path: process.env.SHOT_OUT ? `${process.env.SHOT_OUT}/${info.project.name}-easy-edit-builder.png` : info.outputPath('easy-edit-builder.png') });
+  await layer.getByTestId('assign-edit-layer-cancel').click();
+  await expect(layer).toBeHidden();
+  await expect(card).toBeVisible();
+});
+
 test('the suggestions panel opens the same paces card for a key session', async ({ page }, info) => {
   test.setTimeout(180_000);
   const phone = info.project.name === 'phone';
