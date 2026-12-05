@@ -110,8 +110,22 @@ export function recordDistanceLabel(km: number): string {
 /** Coach inbox tag "Personal record · 10 km" when approving the race writes a new personal record; else null. */
 export function newRecordTag(proposal: Pick<MetricProposalDto, 'reason' | 'evidence'>): string | null {
   const km = evidenceNumber(proposal.evidence?.distanceKm);
-  if (proposal.reason !== 'race_result' || proposal.evidence?.newPersonalRecord !== true || km == null) return null;
+  if (proposal.reason !== 'race_result' || km == null) return null;
+  if (proposal.evidence?.newPersonalRecord !== true && !isEnteredRecord(proposal)) return null;
   return `${t('Personal record')} · ${recordDistanceLabel(km)}`;
+}
+
+/** A record the athlete typed in the profile (not a race run): the coach decides only whether it is right. */
+export function isEnteredRecord(proposal: Pick<MetricProposalDto, 'reason' | 'evidence'>): boolean {
+  return proposal.reason === 'race_result' && proposal.evidence?.origin === 'personal_record' && proposal.evidence?.athleteEntered === true;
+}
+
+/** "10 km in 51:58": the record that sets the threshold pace, when it is not the one being decided. */
+export function settingRecordText(evidence: Record<string, unknown> | null | undefined): string {
+  const km = evidenceNumber(evidence?.bestDistanceKm);
+  const seconds = evidenceNumber(evidence?.bestTimeSeconds);
+  if (km == null || seconds == null || seconds <= 0) return '';
+  return t('{distance} in {time}', { distance: recordDistanceLabel(km), time: formatProfileTime(seconds, seconds >= 3600 ? 'h:mm:ss' : 'mm:ss') });
 }
 
 /** "12.10" from "2026-10-12"; empty when the date is missing or malformed. */

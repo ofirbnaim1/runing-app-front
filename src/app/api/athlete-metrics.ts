@@ -42,6 +42,13 @@ export interface MetricProposalEvidenceDto {
   vdotLow?: boolean | null;
   /** race_result from an activity (coach list): approving writes it as the distance's new personal record. */
   newPersonalRecord?: boolean | null;
+  /** race_result from an activity: the record went into the profile when the run synced; a wrong result puts the previous one back. */
+  recordSaved?: boolean | null;
+  /** Athlete-entered record: the record that sets the paces, when it is not the one typed. */
+  bestDistanceKm?: number | null;
+  bestTimeSeconds?: number | null;
+  /** Athlete-entered record: a watch race on the same day (its activityId is set too). */
+  sameDayRaceName?: string | null;
 }
 
 export interface MetricProposalDto {

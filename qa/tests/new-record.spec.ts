@@ -73,6 +73,75 @@ test.describe('coach', () => {
       expect(calls[0].body?.keepRecord).toBe(c.keepRecord);
     });
   }
+
+  // 2026-12-05 (Yuval): a record the watch measured is already in the profile when the card comes. The card says so and
+  // asks only "wrong"; with the paces unchanged the save is still there, or the card never leaves the inbox.
+  const savedCases = [
+    { name: 'paces unchanged', current: 236, click: null, endpoint: 'approve', keepRecord: undefined },
+    { name: 'keep the paces', current: 240, click: ['paces', 'השארה'], endpoint: 'reject', keepRecord: true },
+    { name: 'wrong', current: 236, click: ['wrong', 'לא נכונה'], endpoint: 'reject', keepRecord: undefined },
+  ] as const;
+  for (const c of savedCases) {
+    test(`a record saved on sync, ${c.name}, calls ${c.endpoint} with keepRecord ${c.keepRecord}`, async ({ page }) => {
+      const noa = athlete('noa');
+      const proposal = {
+        proposalId: 'qa-pr-saved', athleteId: noa.athleteId, athleteName: noa.name, metric: 'thresholdPaceSeconds', unit: 'sec_per_km',
+        proposedValue: 236, currentValue: c.current, source: 'derived', reason: 'race_result', status: 'pending',
+        evidence: { origin: 'activity', activityId: RUN_UNPLANNED, athleteEmail: noa.email, date: '2026-11-01', distanceKm: 10, timeSeconds: 2480, vdot: 50, newPersonalRecord: true, recordSaved: true },
+        createdAt: new Date().toISOString(), decidedAt: null, appliedValue: null, rejectReason: null,
+      };
+      await page.route('**/api/coach/metric-proposals?**', (route) => route.fulfill({ json: { pendingCount: 1, items: [proposal] } }));
+      const calls: { endpoint: string; body: { keepRecord?: boolean } | null }[] = [];
+      await page.route(/\/api\/coach\/metric-proposals\/qa-pr-saved\/(approve|reject)$/, (route) => {
+        const endpoint = route.request().url().endsWith('/approve') ? 'approve' : 'reject';
+        calls.push({ endpoint, body: route.request().postDataJSON() });
+        return route.fulfill({ json: { proposal: { ...proposal, status: endpoint === 'approve' ? 'approved' : 'rejected' }, applied: null, recomputeQueued: false } });
+      });
+      await page.goto('/planning');
+      const row = page.locator('[data-kind="proposal"]').filter({ has: page.locator('[data-new-record]') }).first();
+      const decision = row.locator('[data-record-decision]');
+      const result = decision.locator('[data-decision="result"]');
+      await expect(result).toContainText('נכנס לפרופיל');
+      await expect(result.getByRole('radio')).toHaveCount(0);
+      if (c.click?.[0] === 'paces') await decision.locator('[data-decision="paces"]').getByRole('radio', { name: c.click[1], exact: true }).click();
+      if (c.click?.[0] === 'wrong') {
+        await result.getByRole('button', { name: c.click[1], exact: true }).click();
+        await expect(result).not.toContainText('נכנס לפרופיל');
+      }
+      const save = decision.locator('[data-decision-save]');
+      await expect(save).toBeVisible();
+      await expect(save).toBeEnabled();
+      await save.click();
+      await expect.poll(() => calls.length).toBe(1);
+      expect(calls[0].endpoint).toBe(c.endpoint);
+      expect(calls[0].body?.keepRecord).toBe(c.keepRecord);
+    });
+  }
+
+  // 2026-12-05 (Yuval): she typed a 5K the day of her 10K race. The card showed the 10K; it shows the 5K she typed,
+  // the record that sets the paces, the race of that day and the link to it.
+  test('an entered record shows what was typed, the setting record and the same-day race', async ({ page }) => {
+    const noa = athlete('noa');
+    const proposal = {
+      proposalId: 'qa-pr-entered', athleteId: noa.athleteId, athleteName: noa.name, metric: 'thresholdPaceSeconds', unit: 'sec_per_km',
+      proposedValue: 319, currentValue: 319, source: 'athlete', reason: 'race_result', status: 'pending',
+      evidence: { origin: 'personal_record', athleteEntered: true, athleteEmail: noa.email, date: '2026-12-04', distanceKm: 5, timeSeconds: 1527, vdot: 37.6,
+        bestDistanceKm: 10, bestTimeSeconds: 3118, sameDayRaceName: 'עמק המעיינות · 10K', activityId: RUN_UNPLANNED },
+      createdAt: '2026-12-04T19:31:19Z', decidedAt: null, appliedValue: null, rejectReason: null,
+    };
+    await page.route('**/api/coach/metric-proposals?**', (route) => route.fulfill({ json: { pendingCount: 1, items: [proposal] } }));
+    await page.goto('/planning');
+    const row = page.locator('[data-kind="proposal"]').filter({ has: page.locator('[data-new-record]') }).first();
+    const decision = row.locator('[data-record-decision]');
+    await expect(decision.locator('[data-decision="result"]')).toContainText('שיא שהוזן');
+    await expect(decision.locator('[data-new-record]')).toContainText(/5 ק["״]מ/);
+    await expect(decision.locator('[data-decision="result"]')).toContainText('25:27');
+    await expect(decision.locator('[data-decision="context"]')).toContainText('באותו יום: עמק המעיינות · 10K');
+    await expect(decision.locator('[data-setting-record]')).toContainText('נקבע לפי');
+    await expect(decision.locator('[data-setting-record]')).toContainText('51:58');
+    await row.locator('[data-today-run]').click();
+    await expect(page).toHaveURL(new RegExp(`/workout/${RUN_UNPLANNED}`));
+  });
 });
 
 test.describe('athlete', () => {

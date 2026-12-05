@@ -28,6 +28,13 @@ export const metricsHe: Dictionary = {
   "Keep the paces": "השארה",
   "The paces stay": "הקצבים נשארים",
   "Save the decision": "שמירה",
+  // A record the athlete typed, and a race record already saved (2026-12-05 sketch)
+  "The entered record": "שיא שהוזן",
+  "Entered in the profile on {date}": "הוזן בפרופיל ב-{date}",
+  "Same day: {race}": "באותו יום: {race}",
+  "Set by {result}": "נקבע לפי {result}",
+  "Saved in the profile": "נכנס לפרופיל",
+  "To the race": "למירוץ",
   "Record saved. {name}: {metric} stays {value}.": "השיא נשמר. {name}: {metric} נשאר {value}.",
   "Record saved. {metric} stays {value}.": "השיא נשמר. {metric} נשאר {value}.",
   "{metric} stays {value}. Nothing changes in the profile or in workouts.": "{metric} נשאר {value}. שום דבר לא משתנה בפרופיל או באימונים.",
