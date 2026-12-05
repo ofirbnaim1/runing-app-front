@@ -3568,8 +3568,18 @@ input[type='date'] {
   .g-af-card-parts tr.is-main td { color: #f7d184; }
   .g-af-card-parts tr.is-rest td { color: var(--g-muted); font-weight: 500; }
   .g-af-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .g-af-card-total { font-size: 13px; color: var(--g-text-2); font-variant-numeric: tabular-nums; }
-  .g-af-card-total b { color: var(--g-text); }
+  /* The pace and time columns line up with the parts table above (46% · 32% · 22%). */
+  .g-af-card-parts, .g-af-card-sums { table-layout: fixed; }
+  .g-af-card-parts > thead th:nth-child(2), .g-af-card-sums > thead th:nth-child(3) { width: 32%; }
+  .g-af-card-parts > thead th:nth-child(3), .g-af-card-sums > thead th:nth-child(4) { width: 22%; }
+  .g-af-card-sums > thead th:nth-child(1) { width: 26%; }
+  .g-af-card-sums { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; border-top: 1px solid var(--g-hair); }
+  .g-af-card-sums thead th { font-size: 12px; font-weight: 700; color: var(--g-muted); text-align: start; padding: 8px 8px 4px; white-space: nowrap; }
+  .g-af-card-sums th[scope="row"] { text-align: start; font-weight: 600; color: var(--g-text-2); padding: 6px 8px; white-space: nowrap; }
+  .g-af-card-sums td { padding: 6px 8px; color: var(--g-text); font-weight: 600; white-space: nowrap; }
+  .g-af-card-sums tbody tr + tr > * { border-top: 1px solid var(--g-hair); }
+  .g-af-card-sums tr.is-main > * { background: rgba(246, 200, 106, 0.06); }
+  .g-af-card-sums tr.is-main td { color: #f7d184; }
   .g-af-shell.is-phone .g-af-review-head { padding: 12px; }
   .g-af-shell.is-phone .g-af-quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
   .g-af-shell.is-phone .g-af-quick .g-af-pill { flex: none; }

@@ -91,7 +91,13 @@ const mmss = (seconds: number | null | undefined) => {
 /** `time`: a rest's length as m:ss for the card's Time column (its distance when it has no time). */
 type Cell = { top: string; bottom: string; time?: string };
 type SetCells = { work: Cell | null; rest: Cell | null; after: Cell | null };
-type Row = { warmup: Cell | null; strides: Cell | null; sets: SetCells[]; cooldown: Cell | null; total: Cell; meters: number | null };
+/** The card's summary line: km · average pace · time. */
+type Sum = { km: string; pace: string; time: string };
+type Row = {
+  warmup: Cell | null; strides: Cell | null; sets: SetCells[]; cooldown: Cell | null; total: Cell; meters: number | null;
+  /** The main part (the reps only, no rest between them) and the whole workout; main is null when it is the whole run. */
+  sums: { main: Sum | null; whole: Sum };
+};
 
 const isRestKind = (step: WorkoutStep) => ['rest', 'recover', 'recovery'].includes(kindOf(step));
 
@@ -129,7 +135,28 @@ function reviewRow(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext |
     const [feel] = [...words];
     return { top: words.size === 1 && feel ? t(FEEL_LABELS[feel]) : value.avgPace ? formatPace(value.avgPace) : '—', bottom: mmss(value.seconds) };
   };
+  const sets = mainSets(steps);
+  const sumOf = (meters: number | null, seconds: number | null, words: ReadonlyArray<WorkoutStep>, roughly: boolean): Sum => {
+    const feels = new Set(words.map((step) => feelWordOf(step.plannedNotes)));
+    const [feel] = [...feels];
+    return {
+      km: meters ? formatApproxTotal(formatPlannedDistance(meters / 1000), roughly) : '—',
+      pace: feels.size === 1 && feel ? t(FEEL_LABELS[feel]) : meters && seconds ? formatPace(Math.round((seconds / meters) * 1000)) : '—',
+      time: seconds ? formatApproxTotal(mmss(seconds), roughly) : '—',
+    };
+  };
+  // Main part = the reps only: the rest between them is not counted in its km, pace or time.
+  const work = sets.flatMap((set) => (set.work ? [{ step: set.work, reps: set.reps, value: estimateLeaf(set.work, context) }] : []));
+  const mainKnown = work.length > 0 && work.every(({ value }) => value.meters != null && value.seconds != null);
+  const mainMeters = mainKnown ? work.reduce((sum, { value, reps }) => sum + (value.meters ?? 0) * reps, 0) : null;
+  const mainSeconds = mainKnown ? work.reduce((sum, { value, reps }) => sum + (value.seconds ?? 0) * reps, 0) : null;
+  const wholeRun = !parts.warmup.length && !parts.strides.length && !parts.cooldown.length && sets.every((set) => !set.rest && !set.after);
+  const unavailable = estimate.status === 'unavailable';
   return {
+    sums: {
+      main: wholeRun || work.length === 0 ? null : sumOf(mainMeters, mainSeconds, work.map(({ step }) => step), runsByFeel(work.map(({ step }) => step))),
+      whole: sumOf(unavailable ? null : estimate.meters, unavailable ? null : estimate.seconds, [], approx),
+    },
     warmup: paced(estimate.parts.warmup, split.warmup),
     strides: leaf(parts.strides[0]?.children?.find((child) => !isRestKind(child))),
     sets: mainSets(steps).map((set) => ({
@@ -314,7 +341,24 @@ export function AssignPartsTable({
         </tbody>
       </table>
     );
-    const total = <span className="g-af-card-total"><b>{row.total.top}</b> · {row.total.bottom}</span>;
+    // Once each: the main part's km, pace and time, and the whole workout's (its pace the average over everything).
+    const sumRow = (key: string, label: string, sum: Sum) => (
+      <tr key={key} className={cn(key === 'main' && 'is-main')} data-testid={`plan-sum-${key}`}>
+        <th scope="row">{label}</th>
+        <td>{sum.km}</td>
+        <td>{sum.pace}</td>
+        <td>{sum.time}</td>
+      </tr>
+    );
+    const total = (
+      <table className="g-af-card-sums">
+        <thead><tr><th aria-label={t('Workout parts')} /><th>{t('Distance')}</th><th>{t('Average pace')}</th><th>{t('Time')}</th></tr></thead>
+        <tbody>
+          {row.sums.main ? sumRow('main', t('Main part'), row.sums.main) : null}
+          {sumRow('whole', t('Whole workout'), row.sums.whole)}
+        </tbody>
+      </table>
+    );
     if (peek) {
       // The checkbox only checks; the rest of the card opens and closes the athlete's paces.
       return (
@@ -342,10 +386,8 @@ export function AssignPartsTable({
             <div className="g-af-peek" data-testid="assign-flow-peek">
               <b className="g-af-peek-title">{peek.title}</b>
               {parts}
-              <div className="g-af-card-foot">
-                {total}
-                {peek.action}
-              </div>
+              {total}
+              {peek.action ? <div className="g-af-card-foot">{peek.action}</div> : null}
             </div>
           ) : null}
         </article>
@@ -369,7 +411,7 @@ export function AssignPartsTable({
         ) : null}
         {member.chips ? <div className="g-af-card-chips">{member.chips}</div> : null}
         {parts}
-        <footer className="g-af-card-foot">{total}</footer>
+        {total}
       </article>
     );
   };

@@ -66,6 +66,7 @@ export const assignFlowHe: Dictionary = {
   'Main part · set {n}': 'חלק מרכזי · סט {n}',
   'Main part · stage {n}': 'חלק מרכזי · שלב {n}',
   'Workout parts': 'חלקי האימון',
+  'Whole workout': 'כל האימון',
   'set {n}: {change}': 'סט {n}: {change}',
   'More': 'יותר',
   '1 to 50 repeats': 'בין 1 ל־50 חזרות',
