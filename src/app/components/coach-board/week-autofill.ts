@@ -737,9 +737,19 @@ export type SuggestionEdit = {
   target: AutofillTarget;
 };
 
+/**
+ * Only the easy run the coach changes now stays as he left it: an easy run changed earlier (edited or dragged)
+ * goes back to the pool and rebalances with the others, so the week still meets its target. A long run and a run
+ * built in the workout builder keep their lock. 2026-12-05: easy runs edited one after another all stayed locked
+ * and nothing balanced the week.
+ */
+function releaseEasyLocks(runs: readonly AutofillSuggestion[]): AutofillSuggestion[] {
+  return runs.filter((run) => run.kind !== 'easy' || Boolean(run.custom));
+}
+
 /** The locked runs a popover edit produces for the day; they replace any earlier lock on both days. */
 export function applySuggestionEdit(locks: AthleteLocks, edit: SuggestionEdit): AthleteLocks {
-  const keep = locks.runs.filter((run) => run.date !== edit.fromDate && run.date !== edit.toDate);
+  const keep = releaseEasyLocks(locks.runs).filter((run) => run.date !== edit.fromDate && run.date !== edit.toDate);
   const km = Math.max(1, Math.round(edit.km));
   const runs: AutofillSuggestion[] = edit.split === 'double' && edit.kind === 'easy'
     ? [
@@ -767,7 +777,7 @@ export function removeSuggestionDay(locks: AthleteLocks, date: string): AthleteL
 export function moveSuggestionDay(locks: AthleteLocks, shown: readonly AutofillSuggestion[], fromDate: string, toDate: string): AthleteLocks {
   const moving = shown.filter((item) => item.date === fromDate);
   if (moving.length === 0 || fromDate === toDate) return locks;
-  const keep = locks.runs.filter((run) => run.date !== fromDate && run.date !== toDate);
+  const keep = releaseEasyLocks(locks.runs).filter((run) => run.date !== fromDate && run.date !== toDate);
   // A long run the coach edited in the builder keeps its workout when it moves.
   const moved = moving.map((item) => {
     const run = makeSuggestion(toDate, item.km, item.kind, item.slot, item.target, true);
