@@ -5,6 +5,7 @@ import { AlertTriangle, Check, Flag, Minus, Plus, Scale, X } from 'lucide-react'
 import type { WeekAutofillAthleteContext } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
 import { AppSelect, SegmentedControl } from '../glass';
+import type { TipRich } from '../ui/app-tooltip';
 import { formatDayLabel } from '../planning/schedule-weeks';
 import {
   formatPaceInput,
@@ -251,11 +252,13 @@ export function AthleteWeekFlags({ result, active, rebalancing, onToggleRebalanc
   if (warnings.length === 0) return null;
   return (
     <span className="inline-flex shrink-0 items-center gap-1">
-      {/* A tap or click lists the warnings: a title tooltip never opens on a phone. */}
+      {/* Hover shows the warnings in the app's bubble (computer); a tap or click still opens the list,
+          since a phone has no hover (2026-12-05: the coach hovered and saw nothing). */}
       <Popover.Root>
         <Popover.Trigger asChild>
           <button
             type="button"
+            data-tip-rich={JSON.stringify({ title: t('Week warnings'), tone: 'partial', lines: warnings } satisfies TipRich)}
             className="g-badge g-badge-partial relative cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2 [@media(pointer:coarse)]:after:content-['']"
             aria-label={t('Week warnings: {list}', { list: warnings.join('. ') })}
             data-testid="autofill-warnings"

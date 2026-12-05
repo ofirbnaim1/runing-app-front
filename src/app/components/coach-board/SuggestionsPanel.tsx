@@ -176,9 +176,13 @@ export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHover
 function CardStatus({ card }: { card: PanelCard }) {
   const season = card.result.proposal?.season;
   if (!card.hasWork && !season) return null;
+  // Hover over "לבדיקה" names what to review, as the tag beside the name on the board does (2026-12-05).
+  const review = card.warned
+    ? [...card.result.warnings.map((item) => warningText(item.code)), ...(card.result.proposal?.review ?? [])].join(' · ')
+    : undefined;
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-1" data-testid="card-status">
-      {card.hasWork ? <ToneBadge tone={card.warned ? 'partial' : 'good'} className="shrink-0">{card.warned ? t('To review') : t('Ready')}</ToneBadge> : null}
+      {card.hasWork ? <ToneBadge tone={card.warned ? 'partial' : 'good'} className="shrink-0" title={review || undefined}>{card.warned ? t('To review') : t('Ready')}</ToneBadge> : null}
       {season ? <ToneBadge tone="neutral" className="min-w-0">{t('Season plan · week {n} of {total}', { n: season.weekNumber, total: season.totalWeeks })}</ToneBadge> : null}
     </span>
   );
