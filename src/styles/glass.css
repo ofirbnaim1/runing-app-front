@@ -3942,6 +3942,7 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
 .g-tip-rows li.is-off .g-tip-label { color: var(--g-text-2); }
 .g-tip-value { font-size: 0.75rem; font-weight: 600; color: var(--g-positive); }
 .g-tip-rows li.is-off .g-tip-value { color: var(--g-text-2); }
+.g-tip-lines { display: grid; gap: 4px; max-width: 260px; margin: 8px 0 0; padding: 8px 0 0; border-top: 1px solid var(--g-hair-strong); list-style: none; color: var(--g-text); white-space: normal; }
 .g-tip-note { margin-top: 8px; font-size: 0.75rem; color: var(--g-text-2); }
 @media (prefers-reduced-motion: reduce) { .g-tip { transition: none; transform: none; } }
 .g-tile-group { font-size: 0.75rem; color: var(--g-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

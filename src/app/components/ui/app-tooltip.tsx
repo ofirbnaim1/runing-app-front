@@ -8,7 +8,8 @@ import { placeTip } from './app-tooltip-place';
 // with a heading and on/off rows (the coach roster's notifications bell). Computers only: a phone has no hover.
 
 export interface TipRichRow { label: string; on: boolean; value: string }
-export interface TipRich { title: string; rows?: TipRichRow[]; note?: string; tone?: 'on' | 'partial' | 'off' }
+/** `lines`: plain sentences under the heading (the board's week warnings), one per row. */
+export interface TipRich { title: string; rows?: TipRichRow[]; lines?: string[]; note?: string; tone?: 'on' | 'partial' | 'off' }
 
 type Tip = { text: string } | { rich: TipRich };
 
@@ -188,6 +189,11 @@ function RichBody({ rich }: { rich: TipRich }) {
               <span className="g-tip-value">{row.value}</span>
             </li>
           ))}
+        </ul>
+      )}
+      {rich.lines && rich.lines.length > 0 && (
+        <ul className="g-tip-lines">
+          {rich.lines.map((line) => <li key={line}>{line}</li>)}
         </ul>
       )}
       {rich.note && <div className="g-tip-note">{rich.note}</div>}
