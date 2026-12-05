@@ -114,6 +114,8 @@ export function BoardWorkoutCard({
     setMoving(true);
   };
 
+  const showsPlan = Boolean(planTable && planTable.kind !== 'actual' && !chip.pending);
+
   return (
     <>
       <BottomSheet
@@ -134,12 +136,13 @@ export function BoardWorkoutCard({
             </span>
             <GarminChipMark assignment={assignment} />
             <span className="inline-flex" style={{ '--type': typeColor(type) } as CSSProperties}><WorkoutTypeTag workoutType={type} className="g-mboard-type" /></span>
-            {summary.meters != null ? <span className="g-num t-small text-g-text-2">{formatPlannedDistance(summary.meters / 1000)}</span> : null}
-            {summary.mainPace != null ? <span className="g-num t-small text-g-muted">{formatPace(summary.mainPace)}</span> : null}
+            {/* The km and pace sit once, in the paces' summary (main part · whole workout); here only without it. */}
+            {!showsPlan && summary.meters != null ? <span className="g-num t-small text-g-text-2">{formatPlannedDistance(summary.meters / 1000)}</span> : null}
+            {!showsPlan && summary.mainPace != null ? <span className="g-num t-small text-g-muted">{formatPace(summary.mainPace)}</span> : null}
           </div>
 
           {/* A run already done shows its laps against the target, as the computer's lens does. */}
-          {planTable?.kind === 'actual' ? <ActualTable table={planTable} /> : planTable && !chip.pending ? (
+          {planTable?.kind === 'actual' ? <ActualTable table={planTable} /> : showsPlan ? (
             <section className="flex min-w-0 flex-col gap-2" aria-label={t('Paces of {name}', { name: athleteName })}>
               <span className="t-small font-semibold text-g-text">{t('Paces of {name}', { name: athleteName })}</span>
               <PlanTable table={planTable} cards single />
@@ -351,8 +354,8 @@ export function BoardProposalCard({
               {t('System suggestion')}
             </span>
             <span className="inline-flex" style={{ '--type': typeColor(type) } as CSSProperties}><WorkoutTypeTag workoutType={type} className="g-mboard-type" /></span>
-            {summary.meters != null ? <span className="g-num t-small text-g-text-2">{formatPlannedDistance(summary.meters / 1000)}</span> : null}
-            {summary.mainPace != null ? <span className="g-num t-small text-g-muted">{formatPace(summary.mainPace)}</span> : null}
+            {!(planTable && planTable.steps.length > 0) && summary.meters != null ? <span className="g-num t-small text-g-text-2">{formatPlannedDistance(summary.meters / 1000)}</span> : null}
+            {!(planTable && planTable.steps.length > 0) && summary.mainPace != null ? <span className="g-num t-small text-g-muted">{formatPace(summary.mainPace)}</span> : null}
             {run.custom ? <span className="t-small text-g-muted" data-testid="board-proposal-card-custom">{t('Your version for this athlete')}</span> : null}
           </div>
 
