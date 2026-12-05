@@ -42,6 +42,9 @@ function targetAt(x: number, y: number): DropTarget | null {
   if (!target) return null;
   // Right on a workout of that day: its id rides along (a drop on an easy run merges the two).
   const chipId = element instanceof Element ? element.closest('[data-board-chip]')?.getAttribute('data-board-chip') : null;
+  // Right on a week-proposal suggestion: a ghost dropped there merges into it.
+  const ghostId = element instanceof Element ? element.closest('[data-board-ghost]')?.getAttribute('data-board-ghost') : null;
+  if (ghostId) return { ...target, ghostId };
   return chipId ? { ...target, chipId } : target;
 }
 

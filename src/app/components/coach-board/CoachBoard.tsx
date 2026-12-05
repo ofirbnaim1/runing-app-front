@@ -666,9 +666,8 @@ export function CoachBoard({
       return;
     }
     if (result.kind === 'ghost') {
-      if (!autofill.moveSuggestion(result.athleteId, result.fromDate, result.toDate)) {
-        showToast({ message: t('That day is not free for a run.'), tone: 'error' });
-      }
+      // A day with a run takes it too; right on another suggestion the two become one (never refused).
+      autofill.moveSuggestion(result.athleteId, result.fromDate, result.toDate, result.intoId);
       return;
     }
     if (result.kind === 'merge') {
@@ -1494,7 +1493,7 @@ export function CoachBoard({
                                 <Popover.Anchor asChild>
                                   <div className="flex min-w-0 flex-col gap-1" data-ghost-cell={key}>
                                     {cellGhosts.map((item) => (
-                                      <div key={item.id} className="group relative min-w-0">
+                                      <div key={item.id} className="group relative min-w-0" data-board-ghost={item.id}>
                                         <GhostChip
                                           item={item}
                                           athleteName={row.name}
