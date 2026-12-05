@@ -75,6 +75,24 @@ test('the jog between two blocks of hills has no down arrow, only the jog after 
   assert.ok(code.includes('45s+75s↓'), code);
 });
 
+test('an open jog-down (lap button) stays in a hill code as a bare ↓, so the repetition keeps its brackets', () => {
+  // 2026-12-05, Michael's workout: 9×(45s fast + open jog down), 5m, 6×(1m fast + 1m easy). It was named
+  // HILL·9×45s@fast+5m›6×(1m@fast+1m@E), which reads as 5 minutes after every climb.
+  const fast = (value: number) => ({ ...seconds(value), plannedNotes: 'fast' });
+  const openDown = step({ stepType: 'recover', advancementType: 'lap_button_press', durationKind: 'time', durationValue: null, durationUnit: '' });
+  const easyJog = { ...minutes(1), plannedNotes: 'easy' };
+  const steps = [
+    minutes(20, 'warmup'),
+    repeat(9, [fast(45), openDown]),
+    minutes(5, 'recover'),
+    repeat(6, [{ ...minutes(1), plannedNotes: 'fast' }, easyJog]),
+    minutes(10, 'cooldown'),
+  ];
+  assert.equal(generateWorkoutCode('hills', steps).split('·')[1], '9×(45s@fast+↓)+5m›6×(1m@fast+1m@E)');
+  // One block of hills with an open jog-down.
+  assert.equal(generateWorkoutCode('hills', [minutes(20, 'warmup'), repeat(8, [fast(60), openDown])]).split('·')[1], '8×(60s@fast+↓)');
+});
+
 test('reps over a kilometre are written in K and a timed recovery joins the repetition', () => {
   assert.equal(generateWorkoutCode('intervals', [repeat(3, [km(2), minutes(2, 'recover')])]), 'INTV·3×(2K+2m)');
   assert.equal(generateWorkoutCode('intervals', [repeat(3, [meters(1600), minutes(2, 'recover')])]), 'INTV·3×(1.6K+2m)');
