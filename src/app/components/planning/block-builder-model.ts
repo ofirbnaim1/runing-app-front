@@ -30,6 +30,7 @@ import {
   type WorkoutBlock,
   warmupStrideReps,
 } from './workout-blocks.ts';
+import { formatCodeDistance } from './workout-code.ts';
 
 export type BlockKind = WorkoutBlock['kind'];
 
@@ -217,7 +218,31 @@ export function restText(rest: BlockRest): string {
   if (rest.length.kind === 'open') return `${rest.kind === 'pace' ? isolate(targetText(rest.target)) : t(label)} ${t('until lap press')}`;
   // Each length is its own bidi island: otherwise "2m" and "5m" of one line join across a Hebrew word
   // into one left-to-right run and show swapped ("4 × 2m מהיר · 5m בינוני").
-  return `${isolate(lengthText(rest.length))} ${rest.kind === 'pace' ? isolate(targetText(rest.target)) : t(label)}`;
+  return rest.kind === 'pace' ? stepText(rest.length, rest.target) : `${isolate(lengthText(rest.length))} ${t(label)}`;
+}
+
+/**
+ * A length with its target. A pace anchor joins the length as one left-to-right island, written like the
+ * workout code and its name ("4×3m@I", "10×400@I", "5×1.5K@T"); split in two, the Hebrew line put "@I" before
+ * "4 × 3m", and a Hebrew unit inside the island moved its geresh ("'מ"). A Hebrew target (feel, effort) stays a
+ * word of its own after the length.
+ */
+function stepText(length: BlockLength, target: BlockTarget, reps = 1): string {
+  const count = reps > 1 ? `${reps}×` : '';
+  if (target.kind === 'anchor' && length.kind !== 'open') {
+    const extent = length.kind === 'distance' ? formatCodeDistance(length.meters) : lengthText(length);
+    return code(`${count}${extent}${targetText(target)}`);
+  }
+  // "10×400 מ' מהיר": the count and the number left-to-right, the Hebrew unit after them.
+  const text = lengthText(length);
+  const number = /[֐-׿]/.test(text) ? (text.match(/^[\d.:]+/)?.[0] ?? '') : text;
+  const head = reps > 1 ? `${code(`${count}${number}`)}${text.slice(number.length)}` : isolate(text);
+  return `${head} ${isolate(targetText(target))}`.trim();
+}
+
+/** A left-to-right island (LRI … PDI) whatever its first letter. */
+function code(text: string): string {
+  return text ? `⁦${text}⁩` : '';
 }
 
 // ── Blocks ──────────────────────────────────────────────────────────────────────────────────────────
@@ -229,7 +254,7 @@ function isolate(text: string): string {
 
 /** The line of a folded rung of a sequence: "1 ק"מ @T · 1′ ריצה"; no rest part when the rung has none. */
 export function rungSummary(rung: { length: BlockLength; target: BlockTarget; rest: BlockRest }): string {
-  const parts = [`${isolate(lengthText(rung.length))} ${isolate(targetText(rung.target))}`.trim()];
+  const parts = [stepText(rung.length, rung.target)];
   if (rung.rest.kind !== 'none') parts.push(restText(rung.rest));
   return parts.join(' · ');
 }
@@ -246,18 +271,18 @@ export function blockSummary(block: WorkoutBlock): string {
   const parts: string[] = [];
   switch (block.kind) {
     case 'warmup':
-      parts.push(`${isolate(lengthText(block.length))} ${isolate(targetText(block.target))}`.trim());
+      parts.push(stepText(block.length, block.target));
       if (block.strides) parts.push(isolate(t('Strides {count}×100 m', { count: warmupStrideReps(block) })));
       break;
     case 'cooldown':
-      parts.push(`${isolate(lengthText(block.length))} ${isolate(targetText(block.target))}`.trim());
+      parts.push(stepText(block.length, block.target));
       break;
     case 'rest':
       parts.push(restText(block.rest));
       break;
     case 'work':
-      // "4 × 2m" stays one unit, read as written.
-      parts.push(`${isolate(`${block.reps > 1 ? `${block.reps} × ` : ''}${lengthText(block.length)}`)} ${isolate(targetText(block.target))}`.trim());
+      // "4×3m@I" stays one unit, read as written.
+      parts.push(stepText(block.length, block.target, block.reps));
       if (block.reps > 1 || block.rest.kind !== 'none') parts.push(restText(block.rest));
       break;
     case 'ladder':

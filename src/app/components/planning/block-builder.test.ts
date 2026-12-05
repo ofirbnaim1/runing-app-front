@@ -87,7 +87,7 @@ test('a rung of a sequence folds to one line (length, pace, recovery) and its fo
   setLang('en');
   const none = { kind: 'none' as const };
   const strip = (text: string) => text.replace(/[⁦-⁩]/g, '');
-  assert.equal(strip(rungSummary({ length: meters(1000), target: anchorTarget('T', 5), rest: none })), `${lengthText(meters(1000))} ${targetText(anchorTarget('T', 5))}`);
+  assert.equal(strip(rungSummary({ length: meters(1000), target: anchorTarget('T', 5), rest: none })), `1K${targetText(anchorTarget('T', 5))}`);
   const withRest = rungSummary({ length: minutes(2), target: anchorTarget('I'), rest: { kind: 'jog', length: minutes(1) } });
   assert.match(strip(withRest), / · /);
   assert.ok(strip(withRest).endsWith(strip(restText({ kind: 'jog', length: minutes(1) }))));
@@ -104,8 +104,8 @@ test('a rung of a sequence folds to one line (length, pace, recovery) and its fo
 test('the summary line reads the block', () => {
   setLang('en');
   const work = { kind: 'work' as const, reps: 5, length: meters(1000), target: anchorTarget('I', -5), rest: { kind: 'jog' as const, length: minutes(3) }, sets: 2, setRest: { kind: 'jog' as const, length: minutes(4) } };
-  const summary = blockSummary(work).replace(/[\u2068\u2069]/g, '');
-  assert.match(summary, /^2 sets · 5 × /);
+  const summary = blockSummary(work).replace(/[⁦-⁩]/g, '');
+  assert.match(summary, /^2 sets · 5×/);
   assert.match(summary, /@I −5s|@I -5s/);
 });
 
@@ -113,7 +113,23 @@ test('every length in the summary is its own bidi island, so "2m … 5m" never s
   setLang('en');
   const work = { kind: 'work' as const, reps: 4, length: minutes(2), target: { kind: 'effort' as const, effort: 'fast' as const }, rest: { kind: 'pace' as const, length: minutes(5), target: { kind: 'effort' as const, effort: 'medium' as const } }, sets: 1, setRest: { kind: 'none' as const } };
   const summary = blockSummary(work);
-  assert.match(summary, /⁨4 × 2m⁩ ⁨Fast⁩ · ⁨5m⁩ ⁨Medium⁩/);
+  assert.match(summary, /⁦4×2m⁩ ⁨Fast⁩ · ⁨5m⁩ ⁨Medium⁩/);
+});
+
+test('a work block with a pace anchor reads as one code island "4×3m@I", never "@I 4 × 3m" (2026-12-05)', () => {
+  setLang('he');
+  const work = { kind: 'work' as const, reps: 4, length: minutes(3), target: anchorTarget('I'), rest: { kind: 'jog' as const, length: minutes(2) }, sets: 1, setRest: { kind: 'none' as const } };
+  // A left-to-right island (LRI … PDI), distances written like the workout's name: "10×400@I", "5×1.5K@T".
+  assert.equal(blockSummary(work), "⁦4×3m@I⁩ · ⁨2m⁩ ג'וג");
+  assert.equal(blockSummary({ ...work, reps: 10, length: meters(400) }).split(' · ')[0], '⁦10×400@I⁩');
+  assert.equal(blockSummary({ ...work, reps: 5, length: meters(1500), target: anchorTarget('T') }).split(' · ')[0], '⁦5×1.5K@T⁩');
+  // A Hebrew target keeps the unit outside the left-to-right count: "10×400 מ' מהיר".
+  assert.equal(blockSummary({ ...work, reps: 10, length: meters(400), target: { kind: 'effort', effort: 'fast' } }).split(' · ')[0], "⁦10×400⁩ מ' ⁨מהיר⁩");
+  const warmup = { kind: 'warmup' as const, length: minutes(20), target: anchorTarget('E'), strides: false };
+  assert.equal(blockSummary(warmup), '⁦20m@E⁩');
+  const paced = { ...work, rest: { kind: 'pace' as const, length: minutes(5), target: anchorTarget('M') } };
+  assert.match(blockSummary(paced), / · ⁦5m@M⁩$/);
+  setLang('en');
 });
 
 test('the builder renders the blocks, the locked code (no Garmin counter tag) and the add chips', async () => {
