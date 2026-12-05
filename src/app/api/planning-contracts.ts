@@ -1543,6 +1543,11 @@ export interface WeekAutofillApplyRun {
   segments?: Array<{ distanceKm: number; paceSeconds: number }>;
   /** Warm-up only: 100 m Strides (with a 60 s jog) at its end. */
   stridesCount?: number;
+  /** Easy/long only: the run as the coach built it in the workout builder; left out, one step of distanceKm. */
+  steps?: WorkoutStep[];
+  /** With steps: the description written from them, and the coach's notes for the athlete. */
+  description?: string;
+  notes?: string;
   /** The week proposal's own suggestion this run came from, before the coach's edits (kept for comparison). */
   proposal?: AssignmentProposalSnapshot;
   /** The coach dropped this run on a day that already holds a run: added there even beside an approved run. */

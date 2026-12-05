@@ -29,7 +29,7 @@ test('every planned-workout chart is the Library strip, never the motif chart', 
 });
 
 // The caption read "T@ק"מ 5×1.50": the count and the anchor sat in one left-to-right run around a Hebrew unit.
-test('the strip caption reads 5×1.5 ק"מ @T and uses the resolved pace of a scheduled step', async () => {
+test('the strip caption reads 5×1.5K@T and uses the resolved pace of a scheduled step', async () => {
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { StructureStrip, mainCaption } = await server.ssrLoadModule('/src/app/components/coach-board/StructureStrip.tsx');
@@ -44,7 +44,7 @@ test('the strip caption reads 5×1.5 ק"מ @T and uses the resolved pace of a sc
     const caption = mainCaption(steps);
     const plain = caption.label.replace(/[\u2066-\u2069]/g, '');
     assert.doesNotMatch(plain, /1\.50/);
-    assert.match(plain, /^5×1\.5 \S+ @T$/);
+    assert.equal(plain, '5×1.5K@T');
     assert.match(caption.pace, /4:04/);
     const markup = renderToStaticMarkup(createElement(StructureStrip, { steps, still: true }));
     assert.match(markup, /data-testid="structure-strip"/);

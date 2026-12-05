@@ -2,6 +2,7 @@ import { ltr, t } from '../../i18n/i18n.ts';
 import type { WorkoutStep } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
 import { compactExtent } from '../planning/structure-motif';
+import { formatCodeDistance } from '../planning/workout-code';
 import { formatPaceClock } from '../../utils/formatters';
 import { estimateLeaf, estimateStep, FEEL_LABELS, feelWordOf, type AthletePaceContext } from './athlete-estimate';
 import { anchorOf, assignParts, isEasyRun, mainSets, paceTone } from './assign-flow';
@@ -17,6 +18,12 @@ const HEIGHT: Record<Tone, number> = { e: 9, m: 14, t: 17, k: 18, i: 20, r: 22, 
 const kindOf = (step: WorkoutStep) => (step.stepType || '').trim().toLowerCase();
 const isRest = (step: WorkoutStep) => ['rest', 'recover', 'recovery'].includes(kindOf(step));
 const repeatsOf = (step: WorkoutStep) => Math.max(1, Math.round(Number(step.repeatCount) || 1));
+/** The meters of a step measured by distance (0 for time or the lap button). */
+const metersOf = (step: WorkoutStep) => {
+  const value = Number(step.durationValue);
+  if (step.advancementType === 'lap_button_press' || !Number.isFinite(value)) return 0;
+  return step.durationUnit === 'km' ? value * 1000 : step.durationUnit === 'meters' ? value : 0;
+};
 /** "1.5 ק"מ", "400 m", "90s": a distance in km with no trailing zeros (never "1.50"). */
 const extentText = (step: WorkoutStep) => {
   const value = Number(step.durationValue);
@@ -104,8 +111,11 @@ export function mainCaption(steps: ReadonlyArray<WorkoutStep>, pace: AthletePace
   const sets = mainSets(steps);
   const labels = sets.map((set) => {
     const anchor = set.anchor || (isEasyRun(set.work) ? 'E' : '');
-    // The count and the anchor stay left-to-right on their own, so a Hebrew unit between them keeps its place.
-    return [set.work ? countedExtent(set.reps, set.work) : ltr(set.reps > 1 ? `${set.reps}×` : ''), anchor ? ltr(`@${anchor}`) : ''].filter(Boolean).join(' ');
+    // One left-to-right code, "10×400@I", "5×1.5K@T", written like the workout's name: split in islands, the Hebrew
+    // line put "@I" first, and a Hebrew unit inside the island moved its geresh.
+    const meters = set.work ? metersOf(set.work) : 0;
+    const extent = !set.work ? '' : anchor && meters > 0 ? formatCodeDistance(meters) : extentText(set.work);
+    return ltr(`${set.reps > 1 ? `${set.reps}×` : ''}${extent}${anchor ? `@${anchor}` : ''}`.replace(/[⁦-⁩]/g, ''));
   });
   if (sets.length !== 1) return { label: labels.join(' + '), pace: '', rest: '' };
   const [set] = sets;
