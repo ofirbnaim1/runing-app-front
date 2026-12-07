@@ -35,6 +35,15 @@ export function floatName(feel: string): string {
   return FEELS.has(feel) ? t(feel) : `@${feel}`;
 }
 
+/**
+ * A run segment's name: "Easy" when the coach set it at E or easy (owner 2026-12-07: `6×(1m@fast+1m@E)` showed the
+ * easy minute as "Run"), else "Run".
+ */
+export function segmentName(block: Pick<StepBlock, 'targetLabel'>): string {
+  const label = block.targetLabel ?? '';
+  return label === 'easy' || /^E(?![A-Za-z])/.test(label) ? t('Easy') : t('Run');
+}
+
 /** True for the types that list the rests after the segments rather than the segments. */
 export function isRestType(type: SegmentType | null): boolean {
   return type != null && (type === 'recover' || type === 'rest' || type.startsWith('float-'));
