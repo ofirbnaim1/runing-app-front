@@ -23,7 +23,7 @@ import { cn } from '../../ui/utils';
 import { blockName, describePartial } from './ExecutionProfile';
 import { dotPosition, scaleFit, endBlocks, ladderBlocks, ladderItems, ladderSummary, plannedLengthLabel, restAfter, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, stridesRows, targetTip, valueTone, wholeSummary, type ExtraRun, type LadderItem } from './segment-ladder';
 import { CommentImage } from '../WorkoutThread';
-import { effortWord, feelInPlaceOfTarget, floatName, isRestType, segmentTypeOf, typeChips, type SegmentType } from './segment-ladder-filters';
+import { effortWord, feelInPlaceOfTarget, floatName, isRestType, segmentName, segmentTypeOf, typeChips, type SegmentType } from './segment-ladder-filters';
 import { t } from '../../../i18n/i18n.ts';
 
 // ---- insights ------------------------------------------------------------------------------------------
@@ -450,7 +450,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
           data-testid={`review-segment-${block.stepIndex}`}
         >
           <span className="g-ladder-num">{number != null ? <span>{number}</span> : null}</span>
-          <NameCell name={block.kind === 'work' ? t('Run') : blockName(block)} opener={canOpen ? opener(openKey, panelId, blockName(block)) : null} />
+          <NameCell name={block.kind === 'work' ? segmentName(block) : blockName(block)} opener={canOpen ? opener(openKey, panelId, blockName(block)) : null} />
           {/* By feel the word moves from under the time to where the target bar stands, so it is not said twice. */}
           <TimeDistance block={block} note={feel ? null : ran ? effortWord(block) : plannedLengthLabel(block)} />
           {track(block, value, block.key)}

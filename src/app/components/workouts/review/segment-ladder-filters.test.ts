@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { effortWord, feelInPlaceOfTarget, floatName, isRestType, segmentTypeOf, typeChips } from './segment-ladder-filters.ts';
+import { effortWord, feelInPlaceOfTarget, floatName, isRestType, segmentName, segmentTypeOf, typeChips } from './segment-ladder-filters.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 
 const block = (over: Partial<StepBlock>): StepBlock => ({
@@ -25,6 +25,15 @@ test('a step type follows Garmin: warm-up, run, a float by its feel, recovery, r
   assert.equal(segmentTypeOf(recovery(1, { floatFeel: 'Fast' })), 'float-Fast');
   assert.equal(segmentTypeOf(recovery(1)), 'recover');
   assert.equal(segmentTypeOf(recovery(1, { restKind: 'rest' })), 'rest');
+});
+
+test('a run segment set at E or easy is named Easy, not Run (owner 2026-12-07, 6×(1m@fast+1m@E))', () => {
+  assert.match(segmentName({ targetLabel: 'E' }), /^(קל|Easy)$/);
+  assert.match(segmentName({ targetLabel: 'E+10s' }), /^(קל|Easy)$/);
+  assert.match(segmentName({ targetLabel: 'easy' }), /^(קל|Easy)$/);
+  assert.match(segmentName({ targetLabel: 'fast' }), /^(ריצה|Run)$/);
+  assert.match(segmentName({ targetLabel: 'T' }), /^(ריצה|Run)$/);
+  assert.match(segmentName({ targetLabel: null }), /^(ריצה|Run)$/);
 });
 
 test('a step by feel without a target names its feel where the bar stands (owner 2026-11-30)', () => {
@@ -87,6 +96,23 @@ test('the effort word comes from a feel target only', () => {
   assert.match(effortWord({ targetLabel: 'fast' }) ?? '', /^(מהיר|Fast)$/);
   assert.equal(effortWord({ targetLabel: 'T' }), null);
   assert.equal(effortWord({ targetLabel: null }), null);
+});
+
+test('the table names an E segment Easy and a fast one Run (owner 2026-12-07)', async () => {
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { SegmentsTable } = await server.ssrLoadModule('/src/app/components/workouts/review/ReviewCards.tsx');
+    const html = renderToStaticMarkup(createElement(SegmentsTable, { blocks: [
+      block({ stepIndex: 1, key: 'f1', targetLabel: 'fast', targetUnit: null }),
+      block({ stepIndex: 2, key: 'e2', targetLabel: 'E' }),
+    ] }));
+    const nameOf = (index: number) => html.split(`data-testid="review-segment-${index}"`)[1]?.split('g-ladder-time')[0] ?? '';
+    assert.match(nameOf(1), /(ריצה|Run)/);
+    assert.match(nameOf(2), /(קל|Easy)/);
+    assert.doesNotMatch(nameOf(2), /(ריצה|Run)/);
+  } finally {
+    await server.close();
+  }
 });
 
 test('the card offers the type chips and "open all" only when there is something to filter or open', async () => {
