@@ -235,6 +235,16 @@ test('today grid, the group week, the 7-day strip and the quick actions render t
     assert.match(grid, /data-state="unplanned"[\s\S]*?6\.4 km/);
     assert.match(grid, /aria-label="Ben Cohen · Missed · 10 km"/);
 
+    // Owner 2026-12-07: three unplanned runs today, the avatar opened only the first. Two runs or more → the athlete page.
+    const many = { ...report, athletes: [athlete('a-ofir', 'Ofir Ben', 'rest', { plannedKm: 0, unplannedRuns: [
+      { activityId: 'r1', name: 'Run', distanceKm: 4, durationSeconds: 1400 },
+      { activityId: 'r2', name: 'Run', distanceKm: 24, durationSeconds: 7600 },
+      { activityId: 'r3', name: 'Run', distanceKm: 2, durationSeconds: 680 },
+    ] })] };
+    const manyGrid = inRouter(createElement(TodayGridBody as never, { data: many, back, allLink: '/planning?tab=day' } as never));
+    assert.match(manyGrid, /href="\/planning\/athlete-view\?athleteId=a-ofir"/);
+    assert.doesNotMatch(manyGrid, /href="\/workout\/r1"/);
+
     const dashboard = {
       weekStart: '2026-10-25', completedCount: 70, partialCount: 8, missedCount: 9, upcomingCount: 25, distanceKm: 742.4, teamAdherence: 0.9, teamCompliance: 0.82,
       previousWeek: { weekStart: '2026-10-18', doneCount: 60, dueCount: 70, distanceKm: 800, teamAdherence: 0.84, teamCompliance: 0.81 },
