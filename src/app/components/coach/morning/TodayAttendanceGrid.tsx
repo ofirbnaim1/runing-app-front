@@ -29,15 +29,25 @@ const STATE_LABEL: Record<AttendanceState, string> = {
 
 const LEGEND: readonly AttendanceState[] = ['completed', 'missed', 'planned', 'unplanned'];
 
-/** Where an avatar goes: the run, else the planned workout, else the athlete. */
+const athletePage = (athlete: CoachDayAthlete) => `/planning/athlete-view?athleteId=${encodeURIComponent(athlete.athleteId)}`;
+
+/**
+ * Where an avatar goes: the run, else the planned workout, else the athlete. Two runs or more today
+ * (owner 2026-12-07: three runs, the avatar opened only the first) → the athlete page, which lists them all.
+ */
 function athleteTarget(athlete: CoachDayAthlete): string {
+  const runs = new Set([
+    ...athlete.workouts.map((workout) => workout.activityId).filter(Boolean),
+    ...athlete.unplannedRuns.map((run) => run.activityId),
+  ]);
+  if (runs.size > 1) return athletePage(athlete);
   const done = athlete.workouts.find((workout) => workout.activityId);
   if (done?.activityId) return `/workout/${encodeURIComponent(done.activityId)}`;
   const run = athlete.unplannedRuns[0];
   if (run) return `/workout/${encodeURIComponent(run.activityId)}`;
   const planned = athlete.workouts[0];
   if (planned) return `/workouts/scheduled/${encodeURIComponent(planned.assignedWorkoutId)}?athleteEmail=${encodeURIComponent(athlete.email)}`;
-  return `/planning/athlete-view?athleteId=${encodeURIComponent(athlete.athleteId)}`;
+  return athletePage(athlete);
 }
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
