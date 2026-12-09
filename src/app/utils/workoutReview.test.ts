@@ -5,7 +5,6 @@ import type { StepBlock } from './plannedVsActualSummary.ts';
 import type { PlanStepSpan } from './planOverlay.ts';
 import {
   buildInsights,
-  buildRecommendation,
   buildReviewPillars,
   buildReviewSentence,
   defaultSelectedStep,
@@ -131,7 +130,6 @@ test('insights: fast start, fade, reps in range; at most two per side', () => {
   assert.deepEqual(insights.good.map((i) => i.id), ['reps_in_range', 'full_completion']);
   assert.equal(insights.good[0].title, '3/5 reps');
   assert.equal(insights.good[0].text, 'were inside the target range.');
-  assert.match(buildRecommendation(insights, blocks), /^Open rep 1 at 3:58/);
 });
 
 test('insights never invent a finding on a clean run', () => {
@@ -139,7 +137,6 @@ test('insights never invent a finding on a clean run', () => {
   const insights = buildInsights({ blocks, pillars: { pace: 100, completion: 100 } });
   assert.equal(insights.improve.length, 0);
   assert.deepEqual(insights.good.map((i) => i.id), ['negative_split', 'reps_in_range']);
-  assert.equal(buildRecommendation(insights, blocks), 'A clean session. Keep the same progression next week.');
 });
 
 test('segment kms: full kms from the segment start, then the remainder', () => {
@@ -226,4 +223,10 @@ test('segment kms come from the watch km laps when the step has them, as Garmin 
   assert.equal(lapSegmentKms([lap(0, 2, 600, '5:00'), lap(1, 2, 600, '5:00')]), null);
   assert.equal(lapSegmentKms([lap(0, 20, 7443, '6:12')]), null);
   assert.equal(lapSegmentKms(undefined), null);
+});
+
+test('the coach run page has no automatic recommendation card (removed 2026-12-09)', () => {
+  const layout = readFileSync(new URL('../components/workouts/review/WorkoutReviewLayout.tsx', import.meta.url), 'utf8');
+  const cards = readFileSync(new URL('../components/workouts/review/ReviewCards.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(layout + cards, /CoachRecommendationCard|Automatic suggestion|Recommendation for the athlete/);
 });

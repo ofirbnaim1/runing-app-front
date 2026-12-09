@@ -55,4 +55,7 @@ test('a treadmill run offers the paces sheet, and the saved paces show over the 
   await page.getByTestId('review-segments').screenshot({ path: `test-results/treadmill-saved-${test.info().project.name}.png` });
   await expect(page.getByTestId('review-summary')).toContainText('97');
   await page.getByTestId('review-summary').screenshot({ path: `test-results/treadmill-summary-${test.info().project.name}.png` });
+  // The chart follows the typed paces too (pace line and distance axis, 2026-12-09).
+  const streams = page.getByTestId('workout-streams');
+  if (await streams.count()) await streams.first().screenshot({ path: `test-results/treadmill-chart-${test.info().project.name}.png` });
 });

@@ -108,20 +108,6 @@ export const workoutReviewHe: Dictionary = {
   'Full completion:': 'השלמה מלאה:',
   'every work segment was run and the distance matches the plan.': 'כל מקטעי העבודה בוצעו והמרחק תואם לתכנון.',
 
-  // coach recommendation
-  'Recommendation for the athlete': 'המלצה לספורטאי',
-  'Automatic suggestion': 'הצעה אוטומטית',
-  'Send to the athlete': 'שליחה לספורטאי',
-  '✓ Sent to the athlete': '✓ נשלח לספורטאי',
-  'Open rep 1 at {pace} and save strength for the last one.': 'לפתוח את חזרה 1 ב-{pace} ולשמור כוח לאחרונה.',
-  'Open the first rep calmer and save strength for the last one.': 'לפתוח את החזרה הראשונה רגוע יותר ולשמור כוח לאחרונה.',
-  'If the last rep gets hard, shorten it rather than slow down.': 'אם החזרה האחרונה נהיית קשה, עדיף לקצר אותה מאשר להאט.',
-  'Keep the easy parts truly easy, even if it feels slow.': 'לשמור על החלקים הקלים קלים באמת, גם אם זה מרגיש איטי.',
-  'Make the recoveries longer or slower, so every rep starts fresh.': 'להאריך או להאט את ההתאוששויות, כדי שכל חזרה תתחיל רעננה.',
-  'Start calmer and drink on the way: the heart-rate drift points to fatigue or heat.': 'לפתוח רגוע יותר ולשתות בדרך: סחיפת הדופק מעידה על עייפות או חום.',
-  'Toward the end, think short and quick steps to hold the cadence.': 'לקראת הסוף, לחשוב על צעדים קצרים ומהירים כדי לשמור על הקדנס.',
-  'A clean session. Keep the same progression next week.': 'אימון נקי. ממשיכים באותה התקדמות בשבוע הבא.',
-
   // athlete: coach note, header marks
   'Note from the coach': 'הערת המאמן',
   'Reviewed by the coach': 'נבדק על ידי המאמן',
