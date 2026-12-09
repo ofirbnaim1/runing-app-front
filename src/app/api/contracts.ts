@@ -784,6 +784,30 @@ export interface WorkoutDetailsDto {
   sessionLoad?: number | null;
   /** When a coach marked the run as reviewed (ISO 8601 UTC), null until then. Older servers omit it. */
   coachReviewedAtUtc?: string | null;
+  /** A treadmill / indoor / virtual run (Garmin activity type): the athlete may type the treadmill's paces. */
+  isTreadmill?: boolean;
+  /** The paces the athlete typed from the treadmill; null when none. The score never uses them. */
+  manualSplits?: ManualSplitsDto | null;
+}
+
+export interface ManualLapSplitDto {
+  lapIndex: number;
+  /** The distance the athlete typed (from the treadmill's speed). */
+  distanceKm: number;
+  /** What the watch measured for the same lap. */
+  watchDistanceKm: number;
+}
+
+export interface ManualSplitsDto {
+  savedAt: string;
+  /** True when the laps, rows and totals of this response show the typed paces (false with ?splits=watch). */
+  applied: boolean;
+  watchTotalDistanceKm: number;
+  laps: ManualLapSplitDto[];
+}
+
+export interface SaveManualSplitsRequestDto {
+  laps: Array<{ lapIndex: number; distanceKm: number }>;
 }
 
 export interface DashboardSyncStateDto {

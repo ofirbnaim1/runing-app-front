@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { ManualSplitsDto, WorkoutLapDto } from '../api/contracts.ts';
+import type { StepBlock } from './plannedVsActualSummary.ts';
+import {
+  gapText, parseSpeed, segmentsRequest, stepSpeed, totalFactor, totalRequest, treadmillGroups, watchKmOver, formatSpeed,
+} from './treadmillSplits.ts';
+
+// Treadmill paces typed by the athlete (owner 2026-12-09, Michael Bondovsky's TMPO on a treadmill was the first case).
+
+const lap = (lapIndex: number, distanceKm: number, timeSeconds: number): WorkoutLapDto => ({
+  lapIndex, distanceKm, time: '', timeSeconds, avgHr: 140, avgPace: '', workoutStepIndex: null, lapTrigger: 'manual', intensity: 'active',
+});
+
+const block = (over: Partial<StepBlock>): StepBlock => ({
+  key: `b${over.stepIndex}`, stepIndex: 0, kind: 'work', repNumber: null, status: 'in_range', splitLabel: '', plannedDistanceKm: null,
+  plannedTimeSeconds: null, actualDistanceKm: null, actualTimeSeconds: null, targetUnit: null, targetFast: null, targetSlow: null,
+  oneSided: false, actualPaceSeconds: null, avgHr: null, deviation: null, widthPercent: 0, completionShare: null, partial: false,
+  endedByLap: false, workLabel: 'rep', ...over,
+});
+
+const title = (count: number) => `${count}×10m@T`;
+
+test('the editor groups follow the workout: warm-up, Strides, main block, recoveries (optional), cool-down', () => {
+  const blocks = [
+    block({ stepIndex: 0, kind: 'warmup', laps: [lap(0, 3, 1200)] }),
+    block({ stepIndex: 1, plannedDistanceKm: 0.1, laps: [lap(1, 0.09, 20)] }),
+    block({ stepIndex: 2, kind: 'recovery', laps: [lap(2, 0.15, 60)] }),
+    block({ stepIndex: 3, repNumber: 1, repeat: { parentStepIndex: 5, iteration: 1, count: 2 }, targetUnit: 'pace', targetFast: 260, targetSlow: 270, laps: [lap(3, 2.1, 600)] }),
+    block({ stepIndex: 4, kind: 'recovery', laps: [lap(4, 0.2, 120)] }),
+    block({ stepIndex: 6, repNumber: 2, repeat: { parentStepIndex: 5, iteration: 2, count: 2 }, laps: [lap(5, 2.1, 600), lap(6, 0.01, 3)] }),
+    block({ stepIndex: 7, kind: 'cooldown', laps: [lap(7, 1.5, 600)] }),
+  ];
+  const groups = treadmillGroups(blocks, [], null, title);
+  assert.deepEqual(groups.map((group) => group.key), ['warmup', 'strides', 'main-5', 'recovery', 'cooldown']);
+  assert.equal(groups[1].title, 'Strides · 1');
+  assert.equal(groups[2].title, '2×10m@T');
+  assert.match(groups[2].segments[0].name, /(חזרה|Rep) 1/);
+  // The jog after a stride stays with the watch; the recovery after rep 1 is listed and optional.
+  assert.equal(groups[3].segments.length, 1);
+  assert.match(groups[3].segments[0].name, /1/);
+  assert.equal(groups[3].optional, true);
+  // A lap under 15 s is never sent.
+  assert.deepEqual(groups[2].segments[1].laps.map((entry) => entry.lapIndex), [5]);
+  assert.deepEqual(groups[2].segments[0].target, { fast: 260, slow: 270 });
+});
+
+test('a run without a plan lists its laps', () => {
+  const groups = treadmillGroups([], [lap(1, 1, 300), lap(0, 1, 290), lap(2, 0.01, 4)], null, title);
+  assert.equal(groups.length, 1);
+  assert.deepEqual(groups[0].segments.map((segment) => segment.laps[0].lapIndex), [0, 1]);
+});
+
+test('typed values parse within the treadmill bounds', () => {
+  assert.equal(parseSpeed('13.4', 'kmh'), 13.4);
+  assert.equal(parseSpeed('13,4', 'kmh'), 13.4);
+  assert.equal(parseSpeed('2.5', 'kmh'), null);
+  assert.equal(parseSpeed('31', 'kmh'), null);
+  assert.equal(parseSpeed('abc', 'kmh'), null);
+  assert.equal(parseSpeed('4:00', 'pace'), 15);
+  assert.equal(parseSpeed('1:59', 'pace'), null);
+  assert.equal(parseSpeed('20:01', 'pace'), null);
+  assert.equal(parseSpeed('4:6', 'pace'), null);
+  assert.equal(formatSpeed(15, 'pace'), '4:00');
+  assert.equal(formatSpeed(13.44, 'kmh'), '13.4');
+});
+
+test('the steppers move 0.1 km/h or 1 s, and an empty row starts at the watch × 1.08', () => {
+  assert.equal(stepSpeed(13.4, 'kmh', 1, 12), 13.5);
+  assert.equal(stepSpeed(13.4, 'kmh', -1, 12), 13.3);
+  assert.equal(stepSpeed(15, 'pace', 1, 12), 3600 / 241);
+  assert.equal(stepSpeed(null, 'kmh', 1, 12.5), 13.5);
+});
+
+test('only a rep gets a judgement, with a 5 s tolerance', () => {
+  const target = { fast: 260, slow: 270 };
+  assert.equal(gapText(272, target)?.tone, 'good');
+  assert.match(gapText(280, target)?.text ?? '', /10/);
+  assert.equal(gapText(280, target)?.tone, 'slow');
+  assert.equal(gapText(250, target)?.tone, 'fast');
+  assert.equal(gapText(250, null), null);
+});
+
+test('a segment speed spreads over its laps by their time', () => {
+  const groups = treadmillGroups([], [lap(0, 1.8, 300), lap(1, 1.8, 600)], null, title);
+  const [first, second] = groups[0].segments;
+  const request = segmentsRequest(groups, { [first.key]: 12, [second.key]: null });
+  assert.deepEqual(request.laps, [{ lapIndex: 0, distanceKm: 1 }]);
+});
+
+test('"total only" scales every editable lap, keeping the short ones', () => {
+  const laps = [lap(0, 2, 600), lap(1, 2, 600), lap(2, 0.02, 5)];
+  const factor = totalFactor(4.42, laps, null);
+  assert.ok(factor != null && Math.abs(factor - 1.1) < 1e-9);
+  assert.deepEqual(totalRequest(factor!, laps, null).laps, [{ lapIndex: 0, distanceKm: 2.2 }, { lapIndex: 1, distanceKm: 2.2 }]);
+  assert.equal(totalFactor(0.01, laps, null), null);
+  assert.equal(totalFactor(100, laps, null), null);
+});
+
+test('the watch distance is read back from the saved splits', () => {
+  const manual: ManualSplitsDto = { savedAt: '', applied: true, watchTotalDistanceKm: 4, laps: [{ lapIndex: 0, distanceKm: 2.2, watchDistanceKm: 2 }] };
+  assert.equal(watchKmOver([{ lapIndex: 0, distanceKm: 2.2 }, { lapIndex: 1, distanceKm: 1 }], manual), 3);
+  assert.equal(watchKmOver([{ lapIndex: 1, distanceKm: 1 }], manual), null);
+  const groups = treadmillGroups([], [lap(0, 2.2, 600)], manual, title);
+  assert.equal(groups[0].segments[0].watchKm, 2);
+  assert.equal(groups[0].segments[0].savedSpeed, 13.2);
+});

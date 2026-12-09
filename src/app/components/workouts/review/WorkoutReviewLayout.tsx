@@ -13,6 +13,7 @@ import { ACTIVITY_SECTION_IDS } from '../activity-anchors';
 import { GlassCard } from '../../glass';
 import { ExecutionProfile } from './ExecutionProfile';
 import { ReviewSummaryCard } from './ReviewSummaryCard';
+import { TreadmillPaces, type TreadmillState } from '../TreadmillPacesEditor';
 import { extraAfterWorkout } from './segment-ladder';
 import { CoachNoteCard, CoachRecommendationCard, InsightsCard, SegmentsTable } from './ReviewCards';
 import { t } from '../../../i18n/i18n.ts';
@@ -33,6 +34,8 @@ type Props = {
   onUnreadChange: (count: number) => void;
   /** A coach sent the recommendation: the run counts as reviewed. */
   onRecommendationSent: () => void;
+  /** A treadmill run: typed paces (athlete) or the treadmill / watch switch (coach). */
+  treadmill?: TreadmillState | null;
 };
 
 function positiveSum(values: Array<number | null | undefined>) {
@@ -40,9 +43,10 @@ function positiveSum(values: Array<number | null | undefined>) {
   return total > 0 ? total : null;
 }
 
-export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpans, streamState, onRetryStream, athleteEmail, isAthlete, progression, onEditFeedback, threadReloadKey, onUnreadChange, onRecommendationSent }: Props) {
+export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpans, streamState, onRetryStream, athleteEmail, isAthlete, progression, onEditFeedback, threadReloadKey, onUnreadChange, onRecommendationSent, treadmill }: Props) {
   const stream = streamState.status === 'ready' ? streamState.stream : null;
   const blocks = useMemo(() => buildStepBlocks(groups, complianceSteps), [groups, complianceSteps]);
+  const treadmillApplied = Boolean(treadmill && workout.manualSplits?.applied && workout.manualSplits.laps.length > 0);
   const extra = useMemo(() => extraAfterWorkout(workout.plannedVsActual), [workout.plannedVsActual]);
   const progressionRun = useMemo(() => isProgressionRun(blocks, progression), [blocks, progression]);
   const pillars = useMemo(() => buildReviewPillars(workout.compliance, blocks, progressionRun), [workout.compliance, blocks, progressionRun]);
@@ -79,6 +83,7 @@ export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpan
             avgHr={workout.avgHr > 0 ? workout.avgHr : null}
             maxHr={runStats.maxHr}
             avgPaceSeconds={avgPaceSeconds}
+            treadmill={treadmillApplied}
           />
           {isAthlete ? <CoachNoteCard key={threadVersion} activityId={workout.activityId} athleteEmail={athleteEmail} /> : (
             <CoachRecommendationCard
@@ -101,7 +106,15 @@ export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpan
         </GlassCard>
         <InsightsCard insights={insights} />
         {/* No cadence/climb tiles (owner 2026-11-30): both already show in the charts and the segments table. */}
-        <SegmentsTable blocks={blocks} spans={planSpans} stream={stream} sectionId={ACTIVITY_SECTION_IDS.segments} extra={extra} />
+        <SegmentsTable
+          blocks={blocks}
+          spans={planSpans}
+          stream={stream}
+          sectionId={ACTIVITY_SECTION_IDS.segments}
+          extra={extra}
+          headerExtra={treadmill ? <TreadmillPaces state={treadmill} blocks={blocks} /> : null}
+          manualSplits={treadmillApplied ? workout.manualSplits : null}
+        />
         {/* The athlete reads the run from the plan-vs-execution card; the map and the five-series chart stay for the coach. */}
         <WorkoutStreamsSection state={streamState} onRetry={onRetryStream} plan={planSpans} progression={progression} hideSplits />
       </div>

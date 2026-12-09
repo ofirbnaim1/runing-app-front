@@ -31,6 +31,8 @@ import type {
   AthleteWorkoutListResponseDto,
   WorkoutComparisonResponseDto,
   WorkoutDetailsDto,
+  ManualSplitsDto,
+  SaveManualSplitsRequestDto,
   WorkoutStreamDto,
   SimilarWorkoutsResponseDto,
   WorkoutSearchParams,
@@ -91,12 +93,27 @@ export async function fetchSimilarWorkouts(athleteEmail: string, activityId: str
 }
 
 
-export async function fetchWorkoutDetails(athleteEmail: string, activityId: string) {
+/** `watchSplits` returns the watch's own laps on a run where the athlete typed treadmill paces. */
+export async function fetchWorkoutDetails(athleteEmail: string, activityId: string, options?: { watchSplits?: boolean }) {
   const response = await cachedGet<WorkoutDetailsDto>(`/api/workouts/${activityId}`, {
-    params: { athleteEmail },
+    params: { athleteEmail, splits: options?.watchSplits ? 'watch' : undefined },
   });
 
   return response.data;
+}
+
+// The signed-in athlete's treadmill paces on their own treadmill run: per lap distances, replacing any saved before.
+export async function saveMyManualSplits(activityId: string, payload: SaveManualSplitsRequestDto) {
+  const response = await apiClient.put<ManualSplitsDto>(
+    `/api/workouts/${encodeURIComponent(activityId)}/manual-splits`,
+    payload,
+  );
+  return response.data;
+}
+
+/** Back to the watch's numbers. */
+export async function clearMyManualSplits(activityId: string) {
+  await apiClient.delete(`/api/workouts/${encodeURIComponent(activityId)}/manual-splits`);
 }
 
 // B14-lite: the signed-in athlete saves how their own run felt. The athlete comes from the session.
