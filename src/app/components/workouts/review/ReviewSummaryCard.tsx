@@ -31,9 +31,11 @@ type Props = {
   avgHr: number | null;
   maxHr: number | null;
   avgPaceSeconds: number | null;
+  /** The distance is the treadmill's, typed by the athlete (the score stays the watch's). */
+  treadmill?: boolean;
 };
 
-export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm, planned, actualSeconds, avgHr, maxHr, avgPaceSeconds }: Props) {
+export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm, planned, actualSeconds, avgHr, maxHr, avgPaceSeconds, treadmill = false }: Props) {
   const [scoreInfoOpen, setScoreInfoOpen] = useState(false);
   const scoreInfoId = useId();
   const grade = reviewGrade(score);
@@ -46,7 +48,7 @@ export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm,
   // Timed steps (warm-up, jogs) are counted at an estimated pace, so the planned total is approximate.
   const plannedKmApproximate = blocks.some((block) => block.plannedTimeSeconds != null && block.plannedDistanceKm == null);
   const facts: Array<{ key: string; label: string; actual: string; sub: ReactNode }> = [
-    { key: 'distance', label: t('Distance (km)'), actual: formatDistanceValue(actualKm), sub: plannedKm ? ofPlan(`${plannedKmApproximate ? '~' : ''}${formatDistanceValue(plannedKm)}`, actualKm > plannedKm) : null },
+    { key: 'distance', label: t('Distance (km)'), actual: formatDistanceValue(actualKm), sub: treadmill ? t('By the treadmill') : plannedKm ?ofPlan(`${plannedKmApproximate ? '~' : ''}${formatDistanceValue(plannedKm)}`, actualKm > plannedKm) : null },
     { key: 'duration', label: t('Duration'), actual: formatDuration(actualSeconds), sub: planned ? ofPlan(`${planned.approximate ? '~' : ''}${formatDuration(planned.seconds)}`, actualSeconds > planned.seconds) : null },
   ];
   if (avgHr) facts.push({ key: 'hr', label: t('Avg HR'), actual: String(Math.round(avgHr)), sub: maxHr ? t('max {value}', { value: Math.round(maxHr) }) : null });
@@ -71,6 +73,7 @@ export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm,
           <div className="flex flex-wrap items-center gap-1.5">
             {grade ? <ToneBadge tone={grade.tone}>{grade.word}</ToneBadge> : null}
             {badge ? <ToneBadge tone="neutral"><bdi>{badge}</bdi></ToneBadge> : null}
+            {treadmill ? <ToneBadge tone="brand" plain>{t('From the treadmill')}</ToneBadge> : null}
             {rounded != null ? (
               <InfoButton name={t('Workout score')} open={scoreInfoOpen} controls={scoreInfoId} onToggle={() => setScoreInfoOpen((current) => !current)} testId="score-info" />
             ) : null}

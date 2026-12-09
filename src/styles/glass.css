@@ -5046,3 +5046,47 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
      the rest of the chosen athlete, and every column returns when it closes. */
   :root[data-side-sheet] .g-roster-table [data-col]:not([data-col="week"]) { display: none; }
 }
+
+/* Treadmill paces (owner 2026-12-09): the run-page controls and the editor sheet (TreadmillPacesEditor). */
+@layer components {
+  .g-tm-controls { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .g-tm-controls:empty { display: none; }
+  .g-tm-links { display: inline-flex; align-items: center; gap: 6px; color: var(--g-muted); font-size: 13px; }
+  .g-tm-links .g-link { font-size: 13px; }
+  .g-tm-open { white-space: nowrap; }
+  .g-tm-toast { position: fixed; inset-inline-start: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); z-index: 90; transform: translateX(-50%); border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+  [dir='rtl'] .g-tm-toast { transform: translateX(50%); }
+  .g-tm-choices { display: flex; min-width: 0; flex-wrap: wrap; gap: 10px 14px; }
+  .g-tm-group { display: flex; min-width: 0; flex-direction: column; gap: 7px; }
+  .g-tm-group-head { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; padding-inline: 6px; }
+  .g-tm-group-title { margin: 0; color: var(--g-text); font-size: 14px; font-weight: 700; }
+  .g-tm-fold { border: 0; background: none; padding: 0; color: var(--g-text); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .g-tm-optional { color: var(--g-muted); font-size: 12.5px; }
+  .g-tm-chip { border: 1px solid var(--g-hair); border-radius: 999px; background: rgba(255, 255, 255, 0.05); padding: 4px 11px; color: var(--g-text-2); font: inherit; font-size: 12.5px; cursor: pointer; }
+  .g-tm-chip:hover { color: var(--g-text); }
+  .g-tm-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 10px 12px; }
+  .g-tm-row + .g-tm-row { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+  .g-tm-name { color: var(--g-text); font-size: 15px; font-weight: 700; }
+  .g-tm-meta { color: var(--g-muted); font-size: 12px; white-space: nowrap; }
+  .g-tm-result { color: var(--g-text-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .g-tm-watch { color: var(--g-muted); }
+  .g-tm-gap-good { color: var(--g-good-soft); }
+  .g-tm-gap-slow { color: var(--g-warning); }
+  .g-tm-gap-fast { color: #a9b8ff; }
+  .g-tm-error { color: var(--g-negative); font-size: 13px; }
+  .g-tm-stepper { display: inline-flex; align-items: center; gap: 6px; }
+  .g-tm-step { display: inline-grid; width: 34px; height: 34px; flex: none; place-items: center; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; background: rgba(255, 255, 255, 0.05); color: var(--g-text); cursor: pointer; }
+  .g-tm-step:hover { background: rgba(255, 255, 255, 0.1); }
+  .g-tm-step svg { width: 16px; height: 16px; }
+  .g-tm-step:focus-visible, .g-tm-chip:focus-visible, .g-tm-fold:focus-visible { outline: 2px solid var(--g-accent-soft); outline-offset: 2px; }
+  .g-glist-input.g-tm-input { width: 4.6rem; padding: 0 8px; text-align: center; }
+  .g-glist-input.g-tm-input-bad { border-color: rgba(255, 122, 92, 0.6); }
+  .g-tm-total-notes { display: flex; flex-direction: column; gap: 6px; padding: 0 12px 12px; color: var(--g-muted); font-size: 13px; }
+  .g-tm-preview { color: var(--g-text-2); }
+  .g-tm-revert { align-self: center; font-size: 14px; }
+  .g-tm-was { color: var(--g-muted); font-size: 12px; font-weight: 400; text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.35); }
+  @media (max-width: 380px) {
+    .g-tm-row { grid-template-columns: minmax(0, 1fr); }
+    .g-tm-stepper { justify-self: end; }
+  }
+}

@@ -1,8 +1,9 @@
 // Cards of the completed-workout review (approved sketch, sections 03-07): insights, the coach's suggested
 // recommendation, the athlete's coach note, the data tiles and the segments ladder (sketch E4).
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ChevronDown, ChevronsUpDown, Zap } from 'lucide-react';
-import type { WorkoutCommentDto, WorkoutStreamDto } from '../../../api/contracts';
+import type { ManualSplitsDto, WorkoutCommentDto, WorkoutStreamDto } from '../../../api/contracts';
+import { watchKmOver } from '../../../utils/treadmillSplits';
 import { fetchWorkoutThread, postWorkoutComment } from '../../../api/workout-threads';
 import { toApiError } from '../../../api/client';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary';
@@ -201,7 +202,14 @@ type SegmentsProps = {
   sectionId?: string;
   /** Running after the workout ended, shown under the cool-down. */
   extra?: ExtraRun | null;
+  /** Under the heading: the treadmill paces button, or the treadmill / watch switch. */
+  headerExtra?: ReactNode;
+  /** Treadmill distances the athlete typed, applied: each changed row shows the watch's km struck through under it. */
+  manualSplits?: ManualSplitsDto | null;
 };
+
+// The typed treadmill splits, read by every distance cell of the table without threading them through each row.
+const WatchSplitsContext = createContext<ManualSplitsDto | null>(null);
 
 const DOT_FILL = { good: 'var(--g-good)', fast: 'var(--g-fast)', slow: 'var(--g-slow)' } as const;
 const PACE_TONE = { good: 'text-g-text', fast: 'g-tone-fast', slow: 'g-tone-slow' } as const;
@@ -262,6 +270,10 @@ function TimeDistance(props: {
     : block && block.plannedTimeSeconds != null && block.plannedTimeSeconds > 0 ? 'time'
     : null;
   const noteUnder = note ? <span className="g-ladder-cell-note"><bdi>{note}</bdi></span> : null;
+  // A treadmill row whose distance the athlete changed keeps the watch's km under it, struck through.
+  const manual = useContext(WatchSplitsContext);
+  const watchKm = block && ran && km != null ? watchKmOver(block.laps, manual) : null;
+  const was = watchKm != null && Math.abs(watchKm - km!) >= 0.005 ? watchKm.toFixed(2) : null;
   return (
     <>
       {/* An hour-long time ("1:20:19") widens the whole column (glass.css); shorter ones keep it narrow. */}
@@ -271,6 +283,7 @@ function TimeDistance(props: {
       </span>
       <span className={cn('g-ladder-dist', lead === 'distance' && 'is-lead')} data-testid={distanceTestId}>
         <bdi dir="ltr">{km != null && Number.isFinite(km) && km > 0 ? km.toFixed(2) : '—'}{plannedKm ? <span className="g-ladder-of">/{plannedKm}</span> : null}</bdi>
+        {was ? <bdi dir="ltr" className="g-tm-was" data-testid={`review-watch-km-${block!.stepIndex}`}>{was}</bdi> : null}
         {lead === 'distance' ? noteUnder : null}
       </span>
     </>
@@ -284,7 +297,7 @@ function TimeDistance(props: {
  * of the band. A row without a pace target names its effort there ("Easy"). Only the main reps carry a number. A
  * chevron after the name opens a row: a segment or warm-up to its km, the Strides to each stride and its recovery.
  */
-export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }: SegmentsProps) {
+export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null, headerExtra = null, manualSplits = null }: SegmentsProps) {
   const points = stream?.points ?? [];
   const ladder = useMemo(() => ladderBlocks(blocks), [blocks]);
   const ends = useMemo(() => endBlocks(blocks), [blocks]);
@@ -636,11 +649,13 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
         ];
 
   return (
+    <WatchSplitsContext.Provider value={manualSplits}>
     <GlassCard as="section" id={sectionId} padding="md" className="g-segments-card flex min-w-0 scroll-mt-28 flex-col gap-3" aria-labelledby="review-segments-heading" data-testid="review-segments">
       {/* Always open (user 2026-10-25): the segments are the point of the page, no fold. */}
       <div className="flex min-w-0 flex-col gap-0.5">
         <h2 id="review-segments-heading" className="g-h3 m-0">{isMainPart ? t('Segments, main part') : t('Segments')}</h2>
         <span className="t-caption font-medium text-g-muted" data-testid="review-segments-summary">{summary}</span>
+        {headerExtra}
       </div>
       {typeOptions.length > 0 ? (
         // The type chips on an even grid, equal widths in full rows (owner 2026-11-17: a loose wrap left one chip
@@ -699,6 +714,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }
         </div> : null}
       </div>
     </GlassCard>
+    </WatchSplitsContext.Provider>
   );
 }
 
