@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { ManualSplitsDto, WorkoutLapDto } from '../api/contracts.ts';
 import type { StepBlock } from './plannedVsActualSummary.ts';
 import {
-  gapText, parseSpeed, segmentsRequest, stepSpeed, totalFactor, totalRequest, treadmillGroups, watchKmOver, formatSpeed,
+  gapText, treadmillStream, parseSpeed, segmentsRequest, stepSpeed, totalFactor, totalRequest, treadmillGroups, watchKmOver, formatSpeed,
 } from './treadmillSplits.ts';
 
 // Treadmill paces typed by the athlete (owner 2026-12-09, Michael Bondovsky's TMPO on a treadmill was the first case).
@@ -104,4 +104,22 @@ test('the watch distance is read back from the saved splits', () => {
   const groups = treadmillGroups([], [lap(0, 2.2, 600)], manual, title);
   assert.equal(groups[0].segments[0].watchKm, 2);
   assert.equal(groups[0].segments[0].savedSpeed, 13.2);
+});
+
+test('the stream pace follows the treadmill lap by lap; heart rate stays the watch\'s; the watch view is untouched', () => {
+  const laps = [lap(0, 1, 300), lap(1, 2, 600)];
+  const manual: ManualSplitsDto = {
+    savedAt: '', applied: true, watchTotalDistanceKm: 2.6,
+    laps: [{ lapIndex: 0, distanceKm: 1, watchDistanceKm: 0.8 }, { lapIndex: 1, distanceKm: 2, watchDistanceKm: 1.8 }],
+  };
+  const stream = {
+    activityId: 'a', hasStream: true, hasGps: false, sampleIntervalSeconds: 1, splits: [],
+    points: [{ t: 100, pace: 375, hr: 150 }, { t: 400, pace: 333, hr: 160 }, { t: 500, pace: null, hr: 161 }],
+  };
+  const scaled = treadmillStream(stream, laps, manual);
+  assert.equal(scaled.points[0].pace, 300);
+  assert.equal(Math.round(scaled.points[1].pace!), 300);
+  assert.equal(scaled.points[1].hr, 160);
+  assert.equal(scaled.points[2].pace, null);
+  assert.equal(treadmillStream(stream, laps, { ...manual, applied: false }), stream);
 });

@@ -31,7 +31,7 @@ type Props = {
   avgHr: number | null;
   maxHr: number | null;
   avgPaceSeconds: number | null;
-  /** The distance is the treadmill's, typed by the athlete (the score stays the watch's). */
+  /** The distance is the treadmill's, typed by the athlete (the score follows it too). */
   treadmill?: boolean;
 };
 

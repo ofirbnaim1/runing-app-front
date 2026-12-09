@@ -1,7 +1,7 @@
 // Treadmill paces typed by the athlete (owner 2026-12-09, sketch v2 approved; Michael Bondovsky was the first case).
 // A wrist watch misreads distance on a treadmill, so on a treadmill run the athlete can type what the treadmill showed:
 // a speed per segment, or only the total. The coach sees the tag and the treadmill / watch switch, never the editor.
-// The score stays on the watch laps (owner: "the entry does not change the score").
+// The score, weekly km and lists follow the typed paces once saved (owner 2026-12-09, phase 2).
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Minus, Plus } from 'lucide-react';
