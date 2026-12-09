@@ -237,7 +237,8 @@ export function watchKmOver(laps: ReadonlyArray<Pick<WorkoutLapDto, 'lapIndex' |
 
 /**
  * The stream chart on a treadmill run with typed paces (owner 2026-12-09, phase 2): each sample's pace is scaled by its
- * lap's watch/treadmill distance ratio, so the line follows the treadmill. Heart rate, altitude and cadence stay the
+ * lap's watch/treadmill distance ratio and its distance re-accumulated the other way, so the line and the distance
+ * axis follow the treadmill (2026-12-09, after Michael's run). Heart rate, altitude and cadence stay the
  * watch's. Laps are placed on the elapsed timeline by their cumulative time; the input is returned as is when nothing
  * is applied.
  */
@@ -257,10 +258,21 @@ export function treadmillStream(
     return { end, ratio: ratios.get(lap.lapIndex) ?? 1 };
   });
   let at = 0;
+  // Distance is re-accumulated with each lap's treadmill/watch ratio, so the distance axis, the plan bands and the
+  // grade (all placed on the typed laps) end at the treadmill's total instead of the watch's.
+  let lastWatchD: number | null = null;
+  let treadmillD = 0;
   const points = stream.points.map((point) => {
     while (at < bounds.length - 1 && point.t > bounds[at].end) at += 1;
     const ratio = bounds[at]?.ratio ?? 1;
-    return point.pace != null && ratio !== 1 ? { ...point, pace: point.pace * ratio } : point;
+    let d = point.d;
+    if (d != null) {
+      treadmillD += lastWatchD == null ? d : Math.max(0, d - lastWatchD) / ratio;
+      lastWatchD = d;
+      d = treadmillD;
+    }
+    if (ratio === 1 && d === point.d) return point;
+    return { ...point, d, pace: point.pace != null ? point.pace * ratio : point.pace };
   });
   return { ...stream, points };
 }
