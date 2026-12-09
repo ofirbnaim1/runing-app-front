@@ -471,18 +471,16 @@ export function sortAttendance<T extends Pick<CoachDayAthlete, 'status' | 'unpla
 
 const formatKm = (value: number) => (value >= 10 ? Math.round(value).toString() : value.toFixed(1).replace(/\.0$/, ''));
 
-/** The line under an avatar: compliance when done, else the km (planned, or run without a plan). */
-export function describeAttendance(athlete: Pick<CoachDayAthlete, 'status' | 'unplannedRuns' | 'complianceScore' | 'plannedKm' | 'actualKm'>): string {
-  const state = getAttendanceState(athlete);
-  if (state === 'completed' && athlete.complianceScore != null) {
-    return `${Math.round(athlete.complianceScore * 100)}%`;
-  }
-  if (state === 'completed' || state === 'unplanned') {
-    const run = state === 'unplanned' ? athlete.unplannedRuns.reduce((sum, item) => sum + (item.distanceKm ?? 0), 0) : athlete.actualKm;
-    return run > 0 ? t('{km} km', { km: formatKm(run) }) : '';
-  }
-  if (state === 'rest') return t('Rest');
-  return athlete.plannedKm > 0 ? t('{km} km', { km: formatKm(athlete.plannedKm) }) : '';
+/**
+ * The line under an avatar, km only (owner 2026-12-09): the km run today (linked + unplanned) when there is any,
+ * else "~" + the planned km, else Rest. A workout from an earlier day run today sits in the planned km too, so the
+ * planned sum never stands for a day the athlete already ran (Idan: 6.6 + 7 showed "14 km" after a 5 km run).
+ */
+export function describeAttendance(athlete: Pick<CoachDayAthlete, 'status' | 'unplannedRuns' | 'plannedKm' | 'actualKm'>): string {
+  const run = (athlete.actualKm ?? 0) + (athlete.unplannedRuns ?? []).reduce((sum, item) => sum + (item.distanceKm ?? 0), 0);
+  if (run > 0) return t('{km} km', { km: formatKm(run) });
+  if (getAttendanceState(athlete) === 'rest') return t('Rest');
+  return athlete.plannedKm > 0 ? t('~{km} km', { km: formatKm(athlete.plannedKm) }) : '';
 }
 
 // ---------------------------------------------------------------------------------------------

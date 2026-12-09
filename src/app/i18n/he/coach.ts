@@ -564,6 +564,7 @@ export const coachHe: Dictionary = {
   "Still to run": "עוד לא הגיע זמנו",
   "No step result": "אין תוצאה לפי מקטעים",
   "{count} fast": "{count} מהיר",
+  "~{km} km": "~{km} ק\"מ",
   "{count} slow": "{count} איטי",
   "All in range": "הכול בטווח",
   "Team pulse": "דופק הקבוצה",

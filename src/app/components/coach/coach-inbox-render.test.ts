@@ -233,7 +233,10 @@ test('today grid, the group week, the 7-day strip and the quick actions render t
     assert.ok(order.every((index) => index > -1) && order[0] < order[1] && order[1] < order[2], 'avatar order and targets');
     assert.match(grid, /data-attendance="missed"[\s\S]*?data-state="missed"/);
     assert.match(grid, /data-state="unplanned"[\s\S]*?6\.4 km/);
-    assert.match(grid, /aria-label="Ben Cohen · Missed · 10 km"/);
+    assert.match(grid, /aria-label="Ben Cohen · Missed · ~10 km"/);
+    // km only (owner 2026-12-09): a done athlete shows the km run, never the compliance percent.
+    assert.match(grid, /aria-label="Dana Levi · Completed · 10 km"/);
+    assert.doesNotMatch(grid, /g-cm-att-sub[^>]*>\d+%/);
 
     // Owner 2026-12-07: three unplanned runs today, the avatar opened only the first. Two runs or more → the athlete page.
     const many = { ...report, athletes: [athlete('a-ofir', 'Ofir Ben', 'rest', { plannedKm: 0, unplannedRuns: [
