@@ -37,6 +37,8 @@ test('the athlete gets the button; once saved, the tag and the switch; the coach
     const { TreadmillPaces } = await server.ssrLoadModule('/src/app/components/workouts/TreadmillPacesEditor.tsx');
     const athlete = renderToStaticMarkup(createElement(TreadmillPaces, { state: state({}) }));
     assert.match(athlete, /data-testid="treadmill-open"/);
+    // Lilac like "How did it feel?" in the run header, so the athlete notices it (owner, 2026-12-09).
+    assert.match(athlete, /class="g-meta-action g-tm-open"/);
     assert.match(athlete, /(עדכון קצבים מהמסילה|Update paces from the treadmill)/);
 
     const saved = renderToStaticMarkup(createElement(TreadmillPaces, { state: state({ manual }) }));

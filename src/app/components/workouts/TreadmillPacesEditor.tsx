@@ -4,7 +4,7 @@
 // The score, weekly km and lists follow the typed paces once saved (owner 2026-12-09, phase 2).
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Minus, Plus } from 'lucide-react';
+import { Minus, Pencil, Plus } from 'lucide-react';
 import type { ManualSplitsDto, SaveManualSplitsRequestDto, WorkoutLapDto } from '../../api/contracts';
 import { clearMyManualSplits, saveMyManualSplits } from '../../api/runcompare';
 import type { StepBlock } from '../../utils/plannedVsActualSummary';
@@ -93,7 +93,8 @@ export function TreadmillPaces({ state, blocks }: { state: TreadmillState; block
             ) : null}
           </>
         ) : state.canEdit ? (
-          <button type="button" className="g-btn g-btn-sm g-tm-open" onClick={() => setOpen(true)} data-testid="treadmill-open">
+          <button type="button" className="g-meta-action g-tm-open" onClick={() => setOpen(true)} data-testid="treadmill-open">
+            <Pencil aria-hidden="true" className="h-4 w-4" />
             {t('Update paces from the treadmill')}
           </button>
         ) : null}
