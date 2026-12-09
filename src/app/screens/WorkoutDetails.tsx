@@ -375,7 +375,6 @@ export function WorkoutDetails() {
             onEditFeedback={editFeedbackInChat}
             threadReloadKey={threadReload}
             onUnreadChange={setUnreadMessages}
-            onRecommendationSent={() => { if (!reviewedAt) toggleReviewed(true); }}
             treadmill={treadmill}
           />
         ) : (

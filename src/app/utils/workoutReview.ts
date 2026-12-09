@@ -1,5 +1,5 @@
 // Completed-workout review (approved sketch, 2026-10-19): score grade, score pillars, one-line summary,
-// insights, the coach's suggested recommendation and the segments table (planned steps -> km inside each).
+// insights and the segments table (planned steps -> km inside each).
 // No React and no DOM, so everything here runs under `node --test`.
 import type { WorkoutComplianceDto, WorkoutKmSplitDto, WorkoutLapDto, WorkoutStreamPointDto, WorkoutStreamZoneBoundDto } from '../api/contracts.ts';
 import type { StepBlock } from './plannedVsActualSummary.ts';
@@ -367,27 +367,6 @@ export function buildInsights(context: InsightContext): ReviewInsights {
   return { good: good.slice(0, MAX_PER_SIDE), improve: improve.slice(0, MAX_PER_SIDE) };
 }
 
-// ---- coach recommendation ------------------------------------------------------------------------------
-
-/** The suggested note for the next workout, built from the improve findings (the coach edits or dismisses it). */
-export function buildRecommendation(insights: ReviewInsights, blocks: ReadonlyArray<StepBlock>): string {
-  const firstRep = workBlocks(blocks).find((block) => block.targetUnit === 'pace' && finite(block.targetFast) && finite(block.targetSlow));
-  const mid = firstRep ? paceClock(Math.ceil(((firstRep.targetFast as number) + (firstRep.targetSlow as number)) / 2)) : null;
-  const parts: string[] = [];
-  for (const insight of insights.improve) {
-    switch (insight.id) {
-      case 'fast_start': parts.push(mid ? t('Open rep 1 at {pace} and save strength for the last one.', { pace: mid }) : t('Open the first rep calmer and save strength for the last one.')); break;
-      case 'fade': parts.push(t('If the last rep gets hard, shorten it rather than slow down.')); break;
-      case 'easy_too_fast': parts.push(t('Keep the easy parts truly easy, even if it feels slow.')); break;
-      case 'poor_recovery': parts.push(t('Make the recoveries longer or slower, so every rep starts fresh.')); break;
-      case 'hr_drift': parts.push(t('Start calmer and drink on the way: the heart-rate drift points to fatigue or heat.')); break;
-      case 'cadence_drop': parts.push(t('Toward the end, think short and quick steps to hold the cadence.')); break;
-      default: break;
-    }
-  }
-  return parts.length > 0 ? parts.join(' ') : t('A clean session. Keep the same progression next week.');
-}
-
 // ---- segments table ------------------------------------------------------------------------------------
 
 export type SegmentKm = {
@@ -512,17 +491,6 @@ export function defaultSelectedStep(blocks: ReadonlyArray<StepBlock>): number | 
     if (!pick || Math.abs(block.deviation) > Math.abs(pick.deviation as number)) pick = block;
   }
   return (pick ?? blocks.find((block) => block.kind === 'work') ?? blocks[0])?.stepIndex ?? null;
-}
-
-const DISMISS_PREFIX = 'runningapp.review.dismissed.';
-
-/** The coach dismissed the suggestion for this run (per browser; never throws). */
-export function readRecommendationDismissed(activityId: string): boolean {
-  try { return globalThis.localStorage?.getItem(DISMISS_PREFIX + activityId) === '1'; } catch { return false; }
-}
-
-export function writeRecommendationDismissed(activityId: string): void {
-  try { globalThis.localStorage?.setItem(DISMISS_PREFIX + activityId, '1'); } catch { /* storage blocked: the card simply comes back */ }
 }
 
 export type SegmentStreamStats = { avgHr: number | null; maxHr: number | null; cadence: number | null; zone: number | null };

@@ -1,12 +1,12 @@
 // The completed-workout review page body (approved sketch v2, 2026-10-19). Replaces the planned-vs-actual
 // layout of WorkoutDetails for a planned run with steps. Desktop: two columns (1.45fr / 1fr); phone: summary first.
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { WorkoutDetailsDto, WorkoutComplianceStepDto, WorkoutStepGroupDto } from '../../../api/contracts';
 import type { StreamState } from '../useWorkoutStream';
 import { buildStepBlocks } from '../../../utils/plannedVsActualSummary';
 import type { PlanStepSpan } from '../../../utils/planOverlay';
 import { getComplianceScorePercent } from '../../../utils/workoutCompliance';
-import { buildInsights, buildRecommendation, buildReviewPillars, estimatePlannedSeconds, isProgressionRun } from '../../../utils/workoutReview';
+import { buildInsights, buildReviewPillars, estimatePlannedSeconds, isProgressionRun } from '../../../utils/workoutReview';
 import { WorkoutStreamsSection } from '../WorkoutStreamsSection';
 import { WorkoutThreadSection } from '../WorkoutThreadSection';
 import { ACTIVITY_SECTION_IDS } from '../activity-anchors';
@@ -15,7 +15,7 @@ import { ExecutionProfile } from './ExecutionProfile';
 import { ReviewSummaryCard } from './ReviewSummaryCard';
 import { TreadmillPaces, type TreadmillState } from '../TreadmillPacesEditor';
 import { extraAfterWorkout } from './segment-ladder';
-import { CoachNoteCard, CoachRecommendationCard, InsightsCard, SegmentsTable } from './ReviewCards';
+import { CoachNoteCard, InsightsCard, SegmentsTable } from './ReviewCards';
 import { t } from '../../../i18n/i18n.ts';
 
 type Props = {
@@ -32,8 +32,6 @@ type Props = {
   onEditFeedback?: () => void;
   threadReloadKey?: number;
   onUnreadChange: (count: number) => void;
-  /** A coach sent the recommendation: the run counts as reviewed. */
-  onRecommendationSent: () => void;
   /** A treadmill run: typed paces (athlete) or the treadmill / watch switch (coach). */
   treadmill?: TreadmillState | null;
 };
@@ -43,7 +41,7 @@ function positiveSum(values: Array<number | null | undefined>) {
   return total > 0 ? total : null;
 }
 
-export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpans, streamState, onRetryStream, athleteEmail, isAthlete, progression, onEditFeedback, threadReloadKey, onUnreadChange, onRecommendationSent, treadmill }: Props) {
+export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpans, streamState, onRetryStream, athleteEmail, isAthlete, progression, onEditFeedback, threadReloadKey, onUnreadChange, treadmill }: Props) {
   const stream = streamState.status === 'ready' ? streamState.stream : null;
   const blocks = useMemo(() => buildStepBlocks(groups, complianceSteps), [groups, complianceSteps]);
   const treadmillApplied = Boolean(treadmill && workout.manualSplits?.applied && workout.manualSplits.laps.length > 0);
@@ -56,7 +54,6 @@ export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpan
     () => buildInsights({ blocks, spans: planSpans, points: stream?.points, zones: stream?.zones, pillars, plannedKm, actualKm: workout.totalDistanceKm }),
     [blocks, planSpans, stream, pillars, plannedKm, workout.totalDistanceKm],
   );
-  const recommendation = useMemo(() => buildRecommendation(insights, blocks), [insights, blocks]);
   const runStats = useMemo(() => {
     const points = stream?.points ?? [];
     let maxHr = 0;
@@ -65,7 +62,6 @@ export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpan
     }
     return { maxHr: maxHr > 0 ? maxHr : null };
   }, [stream]);
-  const [threadVersion, setThreadVersion] = useState(0);
   const avgPaceSeconds = workout.totalDistanceKm > 0 && workout.totalTimeSeconds > 0 ? workout.totalTimeSeconds / workout.totalDistanceKm : null;
 
   return (
@@ -85,17 +81,10 @@ export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpan
             avgPaceSeconds={avgPaceSeconds}
             treadmill={treadmillApplied}
           />
-          {isAthlete ? <CoachNoteCard key={threadVersion} activityId={workout.activityId} athleteEmail={athleteEmail} /> : (
-            <CoachRecommendationCard
-              activityId={workout.activityId}
-              athleteEmail={athleteEmail}
-              suggestion={recommendation}
-              onSent={() => { setThreadVersion((value) => value + 1); onRecommendationSent(); }}
-            />
-          )}
+          {isAthlete ? <CoachNoteCard activityId={workout.activityId} athleteEmail={athleteEmail} /> : null}
         </section>
         <div className="order-4 min-w-0">
-          <WorkoutThreadSection key={threadVersion} kind="activity" id={workout.activityId} athleteEmail={athleteEmail} onUnreadChange={onUnreadChange} onEditFeedback={onEditFeedback} reloadKey={threadReloadKey} />
+          <WorkoutThreadSection kind="activity" id={workout.activityId} athleteEmail={athleteEmail} onUnreadChange={onUnreadChange} onEditFeedback={onEditFeedback} reloadKey={threadReloadKey} />
         </div>
       </div>
 

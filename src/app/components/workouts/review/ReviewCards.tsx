@@ -1,25 +1,22 @@
-// Cards of the completed-workout review (approved sketch, sections 03-07): insights, the coach's suggested
-// recommendation, the athlete's coach note, the data tiles and the segments ladder (sketch E4).
+// Cards of the completed-workout review (approved sketch, sections 03-07): insights,
+// the athlete's coach note, the data tiles and the segments ladder (sketch E4).
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ChevronDown, ChevronsUpDown, Zap } from 'lucide-react';
+import { ChevronDown, ChevronsUpDown } from 'lucide-react';
 import type { ManualSplitsDto, WorkoutCommentDto, WorkoutStreamDto } from '../../../api/contracts';
 import { watchKmOver } from '../../../utils/treadmillSplits';
-import { fetchWorkoutThread, postWorkoutComment } from '../../../api/workout-threads';
-import { toApiError } from '../../../api/client';
+import { fetchWorkoutThread } from '../../../api/workout-threads';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary';
 import type { PlanStepSpan } from '../../../utils/planOverlay';
 import {
   paceClock,
-  readRecommendationDismissed,
   segmentStreamStats,
   lapSegmentKms,
   splitSegmentKms,
-  writeRecommendationDismissed,
   type ReviewInsight,
   type ReviewInsights,
 } from '../../../utils/workoutReview';
 import { formatAppDate, formatDuration } from '../../../utils/formatters';
-import { GlassCard, ToneBadge } from '../../glass';
+import { GlassCard } from '../../glass';
 import { cn } from '../../ui/utils';
 import { blockName, describePartial } from './ExecutionProfile';
 import { dotPosition, scaleFit, endBlocks, ladderBlocks, ladderItems, ladderSummary, plannedLengthLabel, restAfter, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, stridesRows, targetTip, valueTone, wholeSummary, type ExtraRun, type LadderItem } from './segment-ladder';
@@ -54,73 +51,6 @@ function InsightColumn({ title, tone, items, empty }: { title: string; tone: 'go
         </ul>
       )}
     </div>
-  );
-}
-
-// ---- coach recommendation (coach only) ------------------------------------------------------------------
-
-type RecommendationProps = {
-  activityId: string;
-  athleteEmail: string;
-  suggestion: string;
-  onSent: () => void;
-};
-
-export function CoachRecommendationCard({ activityId, athleteEmail, suggestion, onSent }: RecommendationProps) {
-  const [dismissed, setDismissed] = useState(() => readRecommendationDismissed(activityId));
-  const [text, setText] = useState(suggestion);
-  const [editing, setEditing] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [error, setError] = useState('');
-  useEffect(() => { setText(suggestion); }, [suggestion]);
-  if (dismissed) return null;
-  if (sent) {
-    return (
-      <GlassCard as="section" padding="md" className="min-w-0" data-testid="coach-recommendation-sent">
-        <p className="m-0 text-base g-tone-good">{t('✓ Sent to the athlete')}</p>
-      </GlassCard>
-    );
-  }
-  const send = async () => {
-    const value = text.trim();
-    if (!value) return;
-    setSending(true);
-    setError('');
-    try {
-      await postWorkoutComment('activity', activityId, athleteEmail, value);
-      setSent(true);
-      onSent();
-    } catch (err) {
-      setError(toApiError(err).message);
-    } finally {
-      setSending(false);
-    }
-  };
-  return (
-    <GlassCard as="section" padding="md" className="flex min-w-0 flex-col gap-3" aria-labelledby="coach-recommendation-heading" data-testid="coach-recommendation">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="coach-recommendation-heading" className="g-h3 m-0">{t('Recommendation for the athlete')}</h2>
-        <ToneBadge tone="brand"><Zap aria-hidden="true" className="h-3.5 w-3.5" />{t('Automatic suggestion')}</ToneBadge>
-      </div>
-      {editing ? (
-        <textarea
-          className="g-input min-h-[7rem] w-full resize-y text-base leading-relaxed"
-          value={text}
-          maxLength={2000}
-          onChange={(event) => setText(event.target.value)}
-          aria-label={t('Recommendation for the athlete')}
-        />
-      ) : (
-        <p className="m-0 whitespace-pre-line text-base leading-relaxed text-g-text-2">{text}</p>
-      )}
-      {error ? <p className="m-0 t-small g-tone-bad" role="alert">{error}</p> : null}
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={send} disabled={sending || !text.trim()}>{sending ? t('Sending...') : t('Send to the athlete')}</button>
-        {editing ? null : <button type="button" className="g-btn g-btn-sm" onClick={() => setEditing(true)}>{t('Edit')}</button>}
-        <button type="button" className="g-btn g-btn-sm" onClick={() => { writeRecommendationDismissed(activityId); setDismissed(true); }}>{t('Dismiss')}</button>
-      </div>
-    </GlassCard>
   );
 }
 
