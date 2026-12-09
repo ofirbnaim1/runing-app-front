@@ -1,11 +1,12 @@
-import type { ManualSplitsDto, SaveManualSplitsRequestDto, WorkoutLapDto } from '../api/contracts.ts';
+import type { ManualSplitsDto, SaveManualSplitsRequestDto, WorkoutLapDto, WorkoutStreamDto } from '../api/contracts.ts';
 import { t } from '../i18n/i18n.ts';
 import { lapSeconds } from './lapTime.ts';
 import type { StepBlock } from './plannedVsActualSummary.ts';
 
 // Treadmill paces typed by the athlete (owner 2026-12-09, sketch v2 approved): on a treadmill run the watch guesses the
 // distance from the wrist, so the athlete types what the treadmill showed, per segment or as one total. A segment's
-// speed spreads over its laps (distance = speed × lap time); the score never moves (the server keeps it on the watch).
+// speed spreads over its laps (distance = speed × lap time). Saved paces are the real numbers: the server re-judges the
+// score, weekly km and lists on them (phase 2); "back to the watch data" restores the watch's.
 
 /** The server refuses a lap shorter than this, or slower/faster than the speed bounds below. */
 export const MIN_LAP_SECONDS = 15;
@@ -232,4 +233,34 @@ export function watchKmOver(laps: ReadonlyArray<Pick<WorkoutLapDto, 'lapIndex' |
   if (!laps?.length || !manual?.applied || !manual.laps.length) return null;
   if (!laps.some((lap) => manual.laps.some((entry) => entry.lapIndex === lap.lapIndex))) return null;
   return laps.reduce((sum, lap) => sum + watchKmOf(lap, manual), 0);
+}
+
+/**
+ * The stream chart on a treadmill run with typed paces (owner 2026-12-09, phase 2): each sample's pace is scaled by its
+ * lap's watch/treadmill distance ratio, so the line follows the treadmill. Heart rate, altitude and cadence stay the
+ * watch's. Laps are placed on the elapsed timeline by their cumulative time; the input is returned as is when nothing
+ * is applied.
+ */
+export function treadmillStream(
+  stream: WorkoutStreamDto,
+  laps: ReadonlyArray<Pick<WorkoutLapDto, 'lapIndex' | 'timeSeconds' | 'exactTimeSeconds'>>,
+  manual: ManualSplitsDto | null | undefined,
+): WorkoutStreamDto {
+  if (!manual?.applied || !manual.laps.length || !stream.points.length) return stream;
+  const ratios = new Map(manual.laps
+    .filter((entry) => entry.distanceKm > 0 && entry.watchDistanceKm > 0)
+    .map((entry) => [entry.lapIndex, entry.watchDistanceKm / entry.distanceKm] as const));
+  if (!ratios.size) return stream;
+  let end = 0;
+  const bounds = [...laps].sort((a, b) => a.lapIndex - b.lapIndex).map((lap) => {
+    end += lapSeconds(lap);
+    return { end, ratio: ratios.get(lap.lapIndex) ?? 1 };
+  });
+  let at = 0;
+  const points = stream.points.map((point) => {
+    while (at < bounds.length - 1 && point.t > bounds[at].end) at += 1;
+    const ratio = bounds[at]?.ratio ?? 1;
+    return point.pace != null && ratio !== 1 ? { ...point, pace: point.pace * ratio } : point;
+  });
+  return { ...stream, points };
 }

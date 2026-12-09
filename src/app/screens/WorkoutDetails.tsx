@@ -27,7 +27,8 @@ import { lapsDuplicateKmSplits } from '../utils/lapsDuplicateSplits';
 import { formatLapPace, formatWorkoutLapDuration } from '../utils/lapFormat';
 import { buildActivityHeading } from '../utils/activityHeading';
 import { PlannedVsActualCard } from '../components/workouts/PlannedVsActualCard';
-import { useWorkoutStream } from '../components/workouts/useWorkoutStream';
+import { useWorkoutStream, type StreamState } from '../components/workouts/useWorkoutStream';
+import { treadmillStream } from '../utils/treadmillSplits';
 import { buildAltitudeProfile, formatGrade, lapGrades } from '../utils/streamAnalysis';
 import { buildPlanSpans } from '../utils/planOverlay';
 import { WorkoutThreadSection } from '../components/workouts/WorkoutThreadSection';
@@ -165,7 +166,11 @@ export function WorkoutDetails() {
   const fartlekTitle = routeState?.workoutTitle?.trim() || workout?.displayTitle || workout?.workoutName || '';
   // Fartlek: the chart shows every work and rest segment (10×1′/1′ = 10 + 10).
   const isFartlek = inferWorkoutTypeFromName(fartlekTitle) === 'fartlek' || parseIntervalPattern(fartlekTitle) != null;
-  const { state: streamState, retry: retryStream } = useWorkoutStream(athleteEmail, id);
+  const { state: watchStreamState, retry: retryStream } = useWorkoutStream(athleteEmail, id);
+  // A treadmill run with typed paces: the pace line follows the treadmill lap by lap (HR, altitude, cadence stay the watch's).
+  const streamState = useMemo<StreamState>(() => (watchStreamState.status === 'ready' && workout?.isTreadmill
+    ? { status: 'ready', stream: treadmillStream(watchStreamState.stream, workout.laps, workout.manualSplits) }
+    : watchStreamState), [watchStreamState, workout]);
   // Lap grade % interpolates the stream altitude at the cumulative lap boundaries (empty without a stream).
   const lapGradeMap = useMemo(() => (streamState.status === 'ready' && workout ? lapGrades(workout.laps, buildAltitudeProfile(streamState.stream.points)) : undefined), [streamState, workout]);
   // Planned steps placed on the run by lap boundaries, for the stream chart's plan overlay.

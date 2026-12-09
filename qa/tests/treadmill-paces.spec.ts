@@ -25,6 +25,8 @@ test('a treadmill run offers the paces sheet, and the saved paces show over the 
       watchTotalDistanceKm: body.totalDistanceKm,
       laps: (body.laps ?? []).map((lap: { lapIndex: number; distanceKm: number }) => ({ lapIndex: lap.lapIndex, distanceKm: lap.distanceKm, watchDistanceKm: Math.round(lap.distanceKm / 1.08 * 1000) / 1000 })),
     } : null;
+    // Phase 2: the server re-judges the run on the typed paces; the page reloads it and shows that score.
+    if (saved && !watchView && body.compliance) { body.compliance.scorePercent = 97; body.compliance.score = 0.97; }
     await route.fulfill({ response, json: body });
   });
 
@@ -51,5 +53,6 @@ test('a treadmill run offers the paces sheet, and the saved paces show over the 
   await expect(page.locator('[data-testid^="review-watch-km-"]').first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await page.getByTestId('review-segments').screenshot({ path: `test-results/treadmill-saved-${test.info().project.name}.png` });
+  await expect(page.getByTestId('review-summary')).toContainText('97');
   await page.getByTestId('review-summary').screenshot({ path: `test-results/treadmill-summary-${test.info().project.name}.png` });
 });
