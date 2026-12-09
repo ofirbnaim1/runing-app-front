@@ -219,13 +219,16 @@ test('today grid, the group week, the 7-day strip and the quick actions render t
       summary: { athleteCount: 3, athletesPlanned: 2, completed: 1, partial: 0, missed: 1, pending: 0, rest: 1, restWithRun: 1, workoutsPlanned: 2, workoutsDone: 1,
         unplannedRunCount: 1, flaggedCount: 0, completionRate: 0.5, plannedKm: 20, actualKm: 16.4, unplannedKm: 6, distanceDeviationPercent: null, avgComplianceScore: 0.84 },
       athletes: [
-        athlete('a-dana', 'Dana Levi', 'completed', { complianceScore: 0.84, actualKm: 10, workouts: [{ assignedWorkoutId: 'w1', activityId: 'act-1', name: 'Tempo' }] }),
+        athlete('a-dana', 'Dana Levi', 'completed', { complianceScore: 0.84, actualKm: 10, profileImageUrl: 'https://signed.example.com/dana.png', workouts: [{ assignedWorkoutId: 'w1', activityId: 'act-1', name: 'Tempo' }] }),
         athlete('a-ben', 'Ben Cohen', 'missed', { workouts: [{ assignedWorkoutId: 'w2', activityId: null, name: 'Easy' }] }),
         athlete('a-fay', 'Fay Gal', 'rest', { plannedKm: 0, unplannedRuns: [{ activityId: 'act-9', name: 'Run', distanceKm: 6.4, durationSeconds: 2000 }] }),
       ],
     };
     const grid = inRouter(createElement(TodayGridBody as never, { data: report, back, allLink: '/planning?tab=day' } as never));
     assert.match(grid, /Today[\s\S]*?1\/2[\s\S]*?1 unplanned/);
+    // Reported 2026-12-09: athletes with a photo showed initials. The photo from the day report is the avatar.
+    assert.match(grid, /<img[^>]*src="https:\/\/signed\.example\.com\/dana\.png"/);
+    assert.equal((grid.match(/<img /g) ?? []).length, 1, 'only the athlete with a photo renders an image');
     assert.match(grid, /href="\/planning\?tab=day"[^>]*>All of today&#x27;s workouts</);
     assert.doesNotMatch(grid, /Km today|Avg compliance|g-cm-today-stats/);
     // Missed first; done opens the run, missed opens the planned workout, unplanned opens its run.
