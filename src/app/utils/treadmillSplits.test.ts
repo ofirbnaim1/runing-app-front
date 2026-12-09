@@ -123,3 +123,20 @@ test('the stream pace follows the treadmill lap by lap; heart rate stays the wat
   assert.equal(scaled.points[2].pace, null);
   assert.equal(treadmillStream(stream, laps, { ...manual, applied: false }), stream);
 });
+
+// Reported 2026-12-09: the pace line followed the treadmill but the distance axis still ended at the watch's 13.35 km.
+test('the stream distance axis follows the treadmill: each lap\'s watch metres are stretched to the typed ones', () => {
+  const laps = [lap(0, 1, 300), lap(1, 0.2, 60), lap(2, 2, 600)];
+  const manual: ManualSplitsDto = {
+    savedAt: '', applied: true, watchTotalDistanceKm: 2.8,
+    laps: [{ lapIndex: 0, distanceKm: 1, watchDistanceKm: 0.8 }, { lapIndex: 2, distanceKm: 2, watchDistanceKm: 1.8 }],
+  };
+  const stream = {
+    activityId: 'a', hasStream: true, hasGps: false, sampleIntervalSeconds: 1, splits: [],
+    points: [{ t: 0, d: 0, pace: 375 }, { t: 300, d: 800, pace: 375 }, { t: 360, d: 1000, pace: 300 }, { t: 960, d: 2800, pace: 333 }, { t: 961, d: null, pace: null }],
+  };
+  const scaled = treadmillStream(stream, laps, manual);
+  assert.deepEqual(scaled.points.map((point) => point.d == null ? null : Math.round(point.d)), [0, 1000, 1200, 3200, null]);
+  // The untyped lap in between keeps its own metres and pace.
+  assert.equal(scaled.points[2].pace, 300);
+});
