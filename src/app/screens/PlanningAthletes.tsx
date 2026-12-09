@@ -376,7 +376,15 @@ function RosterWeekCell({ row, ring, todayIso }: { row: RosterRow; ring: RingSta
     // 2026-11-23 desktop redesign: the km and the days side by side, so a row is one line high.
     <div className="flex min-w-0 items-center gap-4" data-testid="roster-week-cell">
       <span className="g-num whitespace-nowrap text-g-text" dir="auto">
-        <b className="font-semibold">{ring.valueText}</b> <span className="g-sub">{ring.target !== null ? ring.targetText : `${ring.unit === 'minutes' ? t('min') : t('km')} · ${t('no goal')}`}</span>
+        {/* "11 / 15" isolated left-to-right, or the Hebrew line flips it to "15 / 11" (2026-12-09). */}
+        {ring.target !== null ? (
+          <>
+            <bdi dir="ltr"><b className="font-semibold">{ring.unit === 'minutes' ? Math.round(ring.done) : ring.valueText}</b><span className="g-sub">{` / ${ring.targetShort.slice(1)}`}</span></bdi>
+            {' '}<span className="g-sub">{ring.unit === 'minutes' ? t('min') : t('km')}</span>
+          </>
+        ) : (
+          <><b className="font-semibold">{ring.valueText}</b> <span className="g-sub">{`${ring.unit === 'minutes' ? t('min') : t('km')} · ${t('no goal')}`}</span></>
+        )}
       </span>
       <RosterWeekStrip row={row} todayIso={todayIso} />
     </div>

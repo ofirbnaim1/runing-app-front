@@ -77,6 +77,8 @@ export interface CoachDayAthlete {
   athleteId: string;
   displayName: string;
   email: string;
+  /** Signed read URL of the athlete's photo; empty when there is none (older servers omit it). */
+  profileImageUrl?: string;
   groupId: string | null;
   groupName: string | null;
   groupIds: string[];
