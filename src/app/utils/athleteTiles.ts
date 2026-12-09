@@ -4,7 +4,7 @@
 // to-date / history / coachStatus / targetUnit / nextRace fields of each athlete).
 
 import type { CoachAthleteStatus, CoachRosterNextRace, CoachSettableStatus, WeeklyTargetUnit } from '../api/planning-contracts';
-import { t, tk, tn } from '../i18n/i18n.ts';
+import { ltr, t, tk, tn } from '../i18n/i18n.ts';
 import { daysBetween, type RosterRow, type TileStats } from './coachGlass.ts';
 
 export type { TileStats };
@@ -54,6 +54,8 @@ export type RingState = {
   /** "34" / "120′" in the middle; `targetText` under it ("/ 40 ק"מ"). */
   valueText: string;
   targetText: string;
+  /** The whole "34 / 40 ק"מ" on one line (the list row, the desktop roster), the numbers isolated LTR; '' without a target. */
+  fractionText: string;
   /** "/40" under the value inside the tile ring; '' without a target. */
   targetShort: string;
   /** "+9%" when over, else ''. */
@@ -116,12 +118,17 @@ export function buildRing(row: TileRow, { weekStart, asOfDate, todayIso }: { wee
   else tone = behind ? 'behind' : 'track';
 
   const valueText = minutes ? `${Math.round(done)}m` : String(roundKm(done));
+  // The "/ 40" and "9.5 / 40" runs are isolated left-to-right: in a Hebrew line the bidi algorithm
+  // otherwise flips them to "40 / 9.5" and the coach reads the target out of the done amount (2026-12-09).
   const targetText = target === null
     ? t('No target')
-    : minutes ? t('/ {target}m', { target: Math.round(target) }) : t('/ {target} km', { target: roundKm(target) });
+    : minutes ? ltr(`/ ${Math.round(target)}m`) : t('{value} km', { value: ltr(`/ ${roundKm(target)}`) });
+  const fractionText = target === null
+    ? ''
+    : minutes ? ltr(`${Math.round(done)} / ${Math.round(target)}m`) : t('{value} km', { value: ltr(`${valueText} / ${roundKm(target)}`) });
   const targetShort = target === null ? '' : `/${minutes ? Math.round(target) : roundKm(target)}`;
   const overPercent = Math.round(over * 100);
-  return { unit: minutes ? 'minutes' : 'km', done, target, progress, over, expected, tone, valueText, targetText, targetShort, overText: overPercent > 0 ? `+${overPercent}%` : '' };
+  return { unit: minutes ? 'minutes' : 'km', done, target, progress, over, expected, tone, valueText, targetText, fractionText, targetShort, overText: overPercent > 0 ? `+${overPercent}%` : '' };
 }
 
 // ---------------------------------------------------------------------------------------------

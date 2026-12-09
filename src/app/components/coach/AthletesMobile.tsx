@@ -275,7 +275,7 @@ function AthleteTile({ item, view, todayIso, selectionMode, selected, onOpen, on
     </span>
   ) : (
     <span className="g-tile-target" dir="auto">
-      {hideValue ? '' : `${ring.unit === 'minutes' ? Math.round(ring.done) : ring.valueText} ${ring.target === null ? `${ring.unit === 'minutes' ? t('min') : t('km')} · ${ring.targetText}` : ring.targetText}`}
+      {hideValue ? '' : ring.target === null ? `${ring.unit === 'minutes' ? Math.round(ring.done) : ring.valueText} ${ring.unit === 'minutes' ? t('min') : t('km')} · ${ring.targetText}` : ring.fractionText}
       {ring.overText ? <span className="g-tile-over" dir="ltr">{ring.overText}</span> : null}
     </span>
   );
