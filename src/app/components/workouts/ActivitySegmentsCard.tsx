@@ -2,9 +2,10 @@
 // Rows are the recorded laps, each opening into its km; when Garmin only auto-lapped every km the rows are the km
 // splits themselves, and a structured workout from the watch shows its steps. Replaces the separate recorded-laps and
 // km-splits cards.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
-import type { WorkoutLapDto, WorkoutStreamDto } from '../../api/contracts';
+import type { ManualSplitsDto, WorkoutLapDto, WorkoutStreamDto } from '../../api/contracts';
+import { watchKmOver } from '../../utils/treadmillSplits.ts';
 import { buildSplitRows } from '../../utils/workoutStreams';
 import { buildAltitudeProfile, formatGrade, splitGrades } from '../../utils/streamAnalysis';
 import { lapsByStep, stepGrades } from '../../utils/lapSteps';
@@ -24,6 +25,10 @@ type Props = {
   lapsRepeatSplits: boolean;
   grades?: ReadonlyMap<number, number | null>;
   sectionId: string;
+  /** Treadmill run: the "update paces" button, or the tag and the treadmill / watch switch. */
+  headerExtra?: ReactNode;
+  /** Typed treadmill distances are shown: each changed lap also shows the watch's value, struck through. */
+  manualSplits?: ManualSplitsDto | null;
 };
 
 const th = 'px-1 py-2 text-center';
@@ -47,12 +52,13 @@ function PhoneExtra({ parts, className }: { parts: ReadonlyArray<readonly [strin
 
 const fastestTag = <span className="inline-block shrink-0 whitespace-nowrap rounded-[6px] bg-[var(--g-good)] px-1.5 align-[1px] t-caption font-extrabold leading-[1.45] text-[#0d2a1c]" data-testid="activity-fastest-km">{t('Fastest km')}</span>;
 
-export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades: lapGrades, sectionId }: Props) {
-  const points = stream?.points ?? [];
+export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades: lapGrades, sectionId, headerExtra, manualSplits }: Props) {
+  // The stream is the watch's: with treadmill distances its km would not match the laps, so they don't open into km.
+  const points = manualSplits ? [] : stream?.points ?? [];
   const steps = useMemo(() => lapsByStep(laps), [laps]);
   const grades = useMemo(() => (steps ? stepGrades(steps, lapGrades) : lapGrades), [steps, lapGrades]);
   const rows = steps ?? laps;
-  const kmMode = !steps && (lapsRepeatSplits || (laps.length === 0 && (stream?.splits.length ?? 0) > 0));
+  const kmMode = !manualSplits && !steps && (lapsRepeatSplits || (laps.length === 0 && (stream?.splits.length ?? 0) > 0));
   const kmRows = useMemo(() => {
     if (!kmMode || !stream) return [];
     const kmGrades = splitGrades(stream.splits, buildAltitudeProfile(stream.points));
@@ -85,6 +91,11 @@ export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades: l
     return next;
   });
 
+  // A lap of a structured run may stand for several laps (lapsByStep merges them): the watch value sums them.
+  const wasOf = (lap: WorkoutLapDto & { laps?: ReadonlyArray<WorkoutLapDto> }) => {
+    const watch = watchKmOver('laps' in lap && lap.laps ? lap.laps : [lap], manualSplits);
+    return watch != null && Math.abs(watch - lap.distanceKm) >= 0.005 ? watch : null;
+  };
   const count = kmMode ? kmRows.length : lapRows.length;
   const summary = [
     count > 0 ? t('{count} segments', { count }) : null,
@@ -104,6 +115,7 @@ export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades: l
           </span>
         </button>
       </h2>
+      {headerExtra}
       {cardOpen ? (
         <div id="activity-detail-body" className="flex min-w-0 flex-col gap-3">
           {count === 0 ? <p className="g-small g-muted m-0">{t('No recorded laps are available for this Garmin run.')}</p> : (
@@ -150,9 +162,15 @@ export function ActivitySegmentsCard({ laps, stream, lapsRepeatSplits, grades: l
                         ) : <span className="block truncate ps-[1.375rem] text-base font-semibold text-g-text">{name}</span>}
                         {showGrade ? <PhoneExtra className="ps-[1.375rem]" parts={[[t('Grade'), formatGrade(grades?.get(lap.lapIndex))]]} /> : null}
                       </th>
-                      <td className={td}><bdi dir="ltr">{formatDistanceValue(lap.distanceKm)}</bdi></td>
+                      <td className={td}>
+                        <bdi dir="ltr">{formatDistanceValue(lap.distanceKm)}</bdi>
+                        {wasOf(lap) != null ? <span className="g-tm-was block" data-testid={`lap-watch-km-${lap.lapIndex}`}><bdi dir="ltr">{formatDistanceValue(wasOf(lap)!)}</bdi></span> : null}
+                      </td>
                       <td className={td}><bdi dir="ltr">{formatWorkoutLapDuration(lap)}</bdi></td>
-                      <td className={cn(td, 'font-semibold !text-g-text')}><bdi dir="ltr">{rowPace(lap)}</bdi></td>
+                      <td className={cn(td, 'font-semibold !text-g-text')}>
+                        <bdi dir="ltr">{rowPace(lap)}</bdi>
+                        {wasOf(lap) ? <span className="g-tm-was block"><bdi dir="ltr">{paceClock(lapSeconds(lap) / wasOf(lap)!)}</bdi></span> : null}
+                      </td>
                       {showGrade ? <td className={cn(td, 'hidden sm:table-cell')} data-testid={`lap-grade-${lap.lapIndex}`}>{ltr(formatGrade(grades?.get(lap.lapIndex)))}</td> : null}
                       <td className={td}>{lap.avgHr > 0 ? lap.avgHr : '—'}</td>
                     </tr>

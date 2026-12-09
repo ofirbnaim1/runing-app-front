@@ -50,6 +50,7 @@ import { weekProposalHe } from './week-proposal.ts';
 import { seasonHe } from './season.ts';
 import { birthdayHe } from './birthday.ts';
 import { proposalReviewHe } from './proposalReview.ts';
+import { treadmillHe } from './treadmill.ts';
 
 // One file per area so parallel work never collides. A key may appear in several files
 // only with the identical translation (dictionary-coverage.test.ts enforces that).
@@ -105,6 +106,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   compare: compareHe,
   athleteTrends: athleteTrendsHe,
   dynamicWarmup: dynamicWarmupHe,
+  treadmill: treadmillHe,
 };
 
 export const heDictionary: Dictionary = Object.assign({}, ...Object.values(dictionaryParts));

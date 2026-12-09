@@ -21,6 +21,7 @@ import { inferWorkoutTypeFromName } from '../components/planning/workout-code';
 import { describeStreamSections, WorkoutStreamsSection } from '../components/workouts/WorkoutStreamsSection';
 import { ActivityAnchorBar, type ActivityAnchor } from '../components/workouts/ActivityAnchorBar';
 import { ActivitySegmentsCard } from '../components/workouts/ActivitySegmentsCard';
+import { TreadmillPaces, type TreadmillState, type TreadmillView } from '../components/workouts/TreadmillPacesEditor';
 import { ACTIVITY_SECTION_IDS } from '../components/workouts/activity-anchors';
 import { lapsDuplicateKmSplits } from '../utils/lapsDuplicateSplits';
 import { formatLapPace, formatWorkoutLapDuration } from '../utils/lapFormat';
@@ -114,9 +115,22 @@ export function WorkoutDetails() {
   const [threadReload, setThreadReload] = useState(0);
   useEffect(() => { setReviewedAt(workout?.coachReviewedAtUtc ?? null); }, [workout?.coachReviewedAtUtc]);
 
+  // A treadmill run with typed paces shows the treadmill distances; the switch reloads the watch ones in place.
+  const [splitsView, setSplitsView] = useState<TreadmillView>('treadmill');
+  const reloadSplits = async (view: TreadmillView) => {
+    if (!athleteEmail || !id) return;
+    try {
+      const next = await fetchWorkoutDetails(athleteEmail, id, { watchSplits: view === 'watch' });
+      setWorkout(next);
+    } catch (err) {
+      setError(toApiError(err).message);
+    }
+  };
+
   useEffect(() => {
     setWorkout(null);
     setError('');
+    setSplitsView('treadmill');
     if (!athleteEmail || !id) { setLoading(false); return; }
     let cancelled = false;
     const load = async () => {
@@ -204,6 +218,22 @@ export function WorkoutDetails() {
     ? null
     : <StatusBadge status={executionStatus} className="self-start" />;
 
+  const treadmill: TreadmillState | null = workout.isTreadmill && workout.activityId ? {
+    activityId: workout.activityId,
+    canEdit: canGiveFeedback,
+    manual: workout.manualSplits ?? null,
+    view: splitsView,
+    onView: (view) => {
+      if (view === splitsView) return;
+      setSplitsView(view);
+      void reloadSplits(view);
+    },
+    onChanged: () => reloadSplits('treadmill'),
+    laps: workout.laps,
+    workoutName: workout.workoutName ?? null,
+  } : null;
+  const treadmillApplied = Boolean(treadmill && workout.manualSplits?.applied && workout.manualSplits.laps.length > 0);
+
   // Garmin auto-laps every 1 km, so unlapped runs have laps identical to the km splits: the card shows the km rows then.
   const lapsRepeatSplits = isActualOnly && streamState.status === 'ready' && lapsDuplicateKmSplits(workout.laps, streamState.stream.splits);
   // An unplanned run: laps and km in one folded "Activity detail" card, like the planned run's segments card.
@@ -214,6 +244,8 @@ export function WorkoutDetails() {
       lapsRepeatSplits={lapsRepeatSplits}
       grades={lapGradeMap}
       sectionId={ACTIVITY_SECTION_IDS.segments}
+      headerExtra={treadmill ? <TreadmillPaces state={treadmill} /> : null}
+      manualSplits={treadmillApplied ? workout.manualSplits : null}
     />
   ) : null;
 
@@ -339,6 +371,7 @@ export function WorkoutDetails() {
             threadReloadKey={threadReload}
             onUnreadChange={setUnreadMessages}
             onRecommendationSent={() => { if (!reviewedAt) toggleReviewed(true); }}
+            treadmill={treadmill}
           />
         ) : (
         <div className="flex min-w-0 flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(340px,30%)] lg:items-start lg:gap-5" data-testid="workout-details-layout">
@@ -347,7 +380,7 @@ export function WorkoutDetails() {
             <section id={ACTIVITY_SECTION_IDS.summary} className="order-1 flex min-w-0 scroll-mt-28 flex-col gap-4" aria-label={t('Summary')} data-testid="workout-summary">
               <GlassCard padding="sm" className="min-w-0">
                 <dl className="m-0 grid grid-cols-4 gap-2" data-testid="workout-summary-metrics">
-                  <SummaryStat label={t('Distance')} value={formatKm(workout.totalDistanceKm)} unit={t('km')} />
+                  <SummaryStat label={t('Distance')} value={formatKm(workout.totalDistanceKm)} unit={treadmillApplied ? `${t('km')} · ${t('By the treadmill')}` : t('km')} />
                   <SummaryStat label={t('Duration')} value={formatDuration(workout.totalTimeSeconds)} />
                   <SummaryStat label={t(AVG_PACE_LABEL)} {...splitPaceText(formatAvgPace(workout.avgPace))} />
                   <SummaryStat label={t('Avg HR')} value={workout.avgHr > 0 ? String(Math.round(workout.avgHr)) : '—'} unit={workout.avgHr > 0 ? t('bpm') : undefined} />
