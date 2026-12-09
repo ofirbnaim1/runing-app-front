@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ManualSplitsDto, WorkoutLapDto } from '../api/contracts.ts';
 import type { StepBlock } from './plannedVsActualSummary.ts';
+import { splitSegmentKms } from './workoutReview.ts';
 import {
   gapText, treadmillStream, parseSpeed, segmentsRequest, stepSpeed, totalFactor, totalRequest, treadmillGroups, watchKmOver, formatSpeed,
 } from './treadmillSplits.ts';
@@ -139,4 +140,18 @@ test('the stream distance axis follows the treadmill: each lap\'s watch metres a
   assert.deepEqual(scaled.points.map((point) => point.d == null ? null : Math.round(point.d)), [0, 1000, 1200, 3200, null]);
   // The untyped lap in between keeps its own metres and pace.
   assert.equal(scaled.points[2].pace, 300);
+});
+
+// Owner 2026-12-09: "תכנון מול ביצוע" splits a rep longer than a km into km columns read from the stream by distance.
+// Michael's 10-min reps (1.22 + 1.06 km typed) stayed at the watch's 5:21 there while the score followed the treadmill.
+test('the plan-vs-execution km columns of a long rep read the typed paces', () => {
+  const laps = [lap(0, 2, 600)];
+  const manual: ManualSplitsDto = {
+    savedAt: '', applied: true, watchTotalDistanceKm: 2,
+    laps: [{ lapIndex: 0, distanceKm: 2.4, watchDistanceKm: 2 }],
+  };
+  const points = Array.from({ length: 601 }, (_, t) => ({ t, d: (t / 600) * 2000, pace: 300 }));
+  const stream = { activityId: 'a', hasStream: true, hasGps: false, sampleIntervalSeconds: 1, splits: [], points };
+  const rows = splitSegmentKms(treadmillStream(stream, laps, manual).points, { startMeters: 0, endMeters: 2400 });
+  assert.deepEqual(rows.map((row) => Math.round(row.paceSeconds)), [250, 250, 250]);
 });
