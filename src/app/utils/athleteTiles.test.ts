@@ -66,6 +66,22 @@ test('ring: minutes target for beginners and run-walk', () => {
   assert.equal(minutes.targetText, '/ 150m');
   assert.equal(minutes.progress, 0.4);
   assert.equal(minutes.tone, 'track');
+  assert.equal(minutes.fractionText, '60 / 150m');
+});
+
+// 2026-12-09: the roster showed "ק"מ 15 / 11" — the Hebrew line flipped "11 / 15" and the coach read 15 out of 11.
+test('ring: Hebrew keeps "done / target" in reading order (LTR isolated)', async () => {
+  const { setLang } = await import('../i18n/i18n.ts');
+  setLang('he');
+  try {
+    const km = ring({ weekDistanceKm: 11, weekTargetKm: 15, plannedWeekKm: 15, plannedToDateKm: 8 });
+    assert.equal(km.fractionText, '⁦11 / 15⁩ ק"מ');
+    assert.equal(km.targetText, '⁦/ 15⁩ ק"מ');
+    const minutes = ring({ weekDistanceKm: 8, weekDurationMinutes: 60, targetUnit: 'minutes', weeklyTargetMinutes: 150, plannedWeekMinutes: 150, plannedToDateMinutes: 60 });
+    assert.equal(minutes.fractionText, '⁦60 / 150m⁩');
+  } finally {
+    setLang('en');
+  }
 });
 
 test('labels: done, pace, last run, race and paused', () => {
