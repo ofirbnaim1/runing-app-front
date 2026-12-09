@@ -225,11 +225,25 @@ test('today grid: problems first, then done, planned, unplanned and rest; the li
   assert.deepEqual(sortAttendance(rows).map((row) => row.displayName), ['Miss Moe', 'Done Dana', 'Part Paz', 'Planned Pat', 'Free Fay', 'Rest Ron']);
   assert.equal(getAttendanceState(rows[1]), 'unplanned');
   assert.equal(getAttendanceState(rows[2]), 'planned');
-  assert.equal(describeAttendance(rows[3]), '84%');
+  // km only (owner 2026-12-09): no compliance percent under the avatar.
+  assert.equal(describeAttendance(rows[3]), '10 km');
   assert.equal(describeAttendance(rows[4]), '4.5 km');
   assert.equal(describeAttendance(rows[1]), '6.2 km');
-  assert.equal(describeAttendance(rows[2]), '12 km');
+  assert.equal(describeAttendance(rows[2]), '~12 km');
+  assert.equal(describeAttendance(rows[5]), '~8 km');
   assert.equal(describeAttendance(rows[0]), 'Rest');
+});
+
+test('today grid: an athlete who ran today shows the km run, not the sum of the planned workouts (Idan, 2026-12-09)', () => {
+  // Monday's fartlek (6.65 km) run today for 5.19 km, and today's hills (6.99 km) still to run: the report's
+  // plannedKm is 13.64, which showed "14 km".
+  const idan = dayAthlete('Idan', 'pending', { plannedKm: 13.64, actualKm: 5.19 });
+  assert.equal(describeAttendance(idan), '5.2 km');
+  const both = dayAthlete('Both', 'completed', {
+    actualKm: 8,
+    unplannedRuns: [{ activityId: 'r2', name: 'Run', distanceKm: 3, durationSeconds: 900, avgPaceSecondsPerKm: null, avgHr: null, feedback: null }],
+  });
+  assert.equal(describeAttendance(both), '11 km');
 });
 
 test('group week: segments skip empty parts; the trend is a sentence on ratios only', () => {
