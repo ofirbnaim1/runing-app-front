@@ -336,10 +336,14 @@ export function GoalAdjuster({ initialSeconds, distanceKm, busy, onApprove, onCa
   const nudge = (delta: number) => setValue(formatDuration(nudgeGoal(seconds ?? initialSeconds, delta)));
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <DurationField label={t('Goal time')} value={value} onChange={setValue} invalid={seconds == null} />
-      {seconds != null && distanceKm > 0 ? (
-        <span className="g-small g-muted g-num" data-testid="goal-adjuster-pace">{t('Pace {pace} per km', { pace: racePace(seconds, distanceKm) })}</span>
-      ) : null}
+      <DurationField
+        label={t('Goal time')}
+        value={value}
+        onChange={setValue}
+        invalid={seconds == null}
+        note={seconds != null && distanceKm > 0 ? t('Pace {pace} per km', { pace: racePace(seconds, distanceKm) }) : ''}
+        // The field shows it under itself, and on the keypad while typing.
+      />
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <button type="button" className="g-btn g-btn-sm" onClick={() => nudge(-GOAL_STEP_SECONDS)} disabled={busy}>
           <span dir="ltr">−15s</span>
