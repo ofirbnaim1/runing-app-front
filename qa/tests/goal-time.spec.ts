@@ -58,6 +58,32 @@ test('computer: typing 14500 reads 1:45:00 and the arrows change the minutes', a
   await page.screenshot({ path: 'test-results/goal-time-keypad-desktop.png' });
 });
 
+// 2026-12-10 (owner request): the docked keypad covers the goal-time row, so its average-pace hint was hidden while
+// typing. The keypad's reserved line now shows the pace live, without moving a key.
+test('the keypad shows the average pace of the goal time as it is typed', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone' && info.project.name !== 'desktop', 'phone and computer');
+  const { sheet, field } = await openGoalTime(page);
+  await sheet.getByTestId('calendar-event-name').getByRole('textbox').fill('מרתון טבריה');
+  if (info.project.name === 'phone') await field.tap();
+  else await sheet.getByRole('button', { name: /^בחירת זמן מטרה/ }).click();
+  const pad = sheet.getByTestId('duration-picker');
+  await expect(pad).toBeVisible();
+  const key1 = pad.getByRole('button', { name: '1', exact: true });
+  const before = await key1.boundingBox();
+  await expect(pad.getByTestId('duration-picker-note')).toHaveCount(0);
+  for (const key of ['2', '3', '4', '0', '0']) await pad.getByRole('button', { name: key, exact: true }).click();
+  await expect(field).toHaveValue('2:34:00');
+  await expect(pad.getByTestId('duration-picker-note')).toContainText('3:39');
+  // Phone: the docked keys sit still while the line fills. Computer: the pad hangs under the row, whose header pace may wrap.
+  if (info.project.name === 'phone') expect((await key1.boundingBox())?.y).toBe(before?.y);
+  await page.screenshot({ path: `test-results/goal-time-pace-${info.project.name}.png` });
+  // The keypad closed, the open row keeps the pace under the field (not in its header, where it broke the time).
+  await pad.getByRole('button', { name: /אישור/ }).click();
+  await expect(sheet.getByTestId('duration-field-note')).toContainText('3:39');
+  await expect(sheet.getByRole('button', { name: /זמן מטרה/ }).first()).not.toContainText('3:39');
+  await page.screenshot({ path: `test-results/goal-time-pace-${info.project.name}-closed.png` });
+});
+
 // 2026-11-04 (recurring owner bug): with the keypad open, a tap on another row "did not respond" or "pressed
 // something else". Closing on pointerdown collapsed the list under the finger before pointerup. A real finger
 // tap has a gap between touchstart and touchend; Playwright's tap() has none, so this test holds the finger.

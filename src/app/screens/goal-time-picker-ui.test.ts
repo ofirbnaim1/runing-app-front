@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { setLang, t } from '../i18n/i18n.ts';
+import { goalPaceHint } from '../utils/editSheets.ts';
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 
@@ -48,7 +49,7 @@ test('2026-11-01: the goal-time wheels are gone; a timer keypad takes their plac
   assert.match(field, /t\('Minutes and seconds go up to 59'\)/);
   // 2026-11-01 (iPhone): the message used to appear above the open keypad and push every key a row down, so ⌫ hit 9.
   assert.match(field, /outOfRange && !open \? <p id=\{errorId\}/);
-  assert.match(field, /className="g-small h-5 text-center text-g-bad"/);
+  assert.match(field, /className=\{`g-small h-5 text-center \$\{outOfRange \? 'text-g-bad' : 'text-g-muted'\}`\}/);
   assert.match(field, /touch-manipulation/);
   // A dir="ltr" input flips its logical paddings away from the timer and Clear overlays.
   assert.doesNotMatch(field, /id=\{inputId\}\s+dir="ltr"/);
@@ -60,6 +61,29 @@ test('2026-11-01: the goal-time wheels are gone; a timer keypad takes their plac
   try {
     assert.equal(t('Minutes and seconds go up to 59'), 'דקות ושניות עד 59');
     assert.equal(t('Delete digit'), 'מחיקת ספרה');
+  } finally {
+    setLang('en');
+  }
+});
+
+test('2026-12-10: the keypad shows the average pace of the goal time live, in its reserved line', () => {
+  const field = read('src/app/components/DurationField.tsx');
+  // On the phone the keypad covers the goal-time row, so the row's pace hint was hidden while typing.
+  assert.match(field, /note\?: string;/);
+  assert.match(field, /outOfRange \? t\('Minutes and seconds go up to 59'\) : note \? <bdi data-testid="duration-picker-note">\{note\}<\/bdi> : ''/);
+  const dialog = read('src/app/components/calendar-events/CalendarEventDialog.tsx');
+  assert.match(dialog, /note=\{goalPaceHint\(form\.distanceKm, form\.goalTime, form\.title\)\}/);
+  // Open, the header drops the pace: on a computer it squeezed the label and broke "2:34:00" in two.
+  assert.match(dialog, /hint=\{openRow === 'goalTime' \? undefined : goalPaceHint\(/);
+  assert.match(field, /note && !outOfRange && !open \? <p className="g-small g-muted m-0" data-testid="duration-field-note">/);
+  assert.match(read('src/app/components/profile/AthleteProfileEditorSections.tsx'), /note=\{goalPaceHint\('', values\.goalTargetTime/);
+  assert.match(read('src/app/components/coach/race-calc/RacePlanFree.tsx'), /note=\{goalPaceHint\(/);
+  const forecast = read('src/app/components/coach/race-forecast/RaceForecastParts.tsx');
+  assert.match(forecast, /note=\{seconds != null && distanceKm > 0/);
+  assert.doesNotMatch(forecast, /goal-adjuster-pace/, 'the pace shows once, from the field');
+  setLang('he');
+  try {
+    assert.match(goalPaceHint('', '2:34:00', 'מרתון טבריה'), /3:39/);
   } finally {
     setLang('en');
   }

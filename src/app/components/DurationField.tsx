@@ -78,6 +78,8 @@ export type DurationFieldProps = {
   invalid?: boolean;
   className?: string;
   'aria-describedby'?: string;
+  /** A live line under the keypad's time (the pace a goal time asks for); the range warning takes its place. */
+  note?: string;
 };
 
 /**
@@ -95,6 +97,7 @@ export function DurationField({
   invalid = false,
   className = '',
   'aria-describedby': describedBy,
+  note = '',
 }: DurationFieldProps) {
   const inputId = useId();
   const panelId = useId();
@@ -282,6 +285,7 @@ export function DurationField({
       </div>
 
       {outOfRange && !open ? <p id={errorId} className="g-small text-g-bad">{t('Minutes and seconds go up to 59')}</p> : null}
+      {note && !outOfRange && !open ? <p className="g-small g-muted m-0" data-testid="duration-field-note"><bdi>{note}</bdi></p> : null}
 
       {open ? renderPanel(
         <div
@@ -297,8 +301,9 @@ export function DurationField({
         >
           <KeypadDisplay digits={digits} />
           {/* Its own reserved line: a message above the keypad moved every key a row down mid-typing (⌫ hit 9 on iPhone). */}
-          <p id={errorId} className="g-small h-5 text-center text-g-bad" aria-live="polite" data-testid="duration-picker-error">
-            {outOfRange ? t('Minutes and seconds go up to 59') : ''}
+          {/* The same line carries the live note (the goal's average pace), so the keys never move. */}
+          <p id={errorId} className={`g-small h-5 text-center ${outOfRange ? 'text-g-bad' : 'text-g-muted'}`} aria-live="polite" data-testid="duration-picker-error">
+            {outOfRange ? t('Minutes and seconds go up to 59') : note ? <bdi data-testid="duration-picker-note">{note}</bdi> : ''}
           </p>
           <div className="grid grid-cols-3 gap-2" dir="ltr">
             {KEYPAD_KEYS.map((key) => (
