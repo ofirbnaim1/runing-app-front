@@ -1409,7 +1409,7 @@ export interface CoachAthletePushStatusDto {
   status: AthletePushStatus;
   /** Registered devices, newest first; empty when off. */
   devices: Array<{ label: string; updatedAt: string }>;
-  /** Athlete switches turned off: workoutChanges, tomorrowReminder, workoutComments, birthdays. */
+  /** Athlete switches turned off: workoutChanges, tomorrowReminder, workoutComments. */
   disabledPreferences: string[];
 }
 
@@ -1423,7 +1423,7 @@ export interface NotificationPreferencesDto {
   tomorrowReminder: boolean;
   /** New comment on a workout thread. On by default; omitted by older backends. */
   workoutComments?: boolean;
-  /** Birthday pushes (coach 07:30, athlete 08:00). On by default; omitted by older backends. */
+  /** The coach's 07:30 birthday alert. On by default; omitted by older backends. The athlete's 08:00 push has no switch. */
   birthdays?: boolean;
 }
 

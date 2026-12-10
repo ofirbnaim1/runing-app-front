@@ -22,7 +22,7 @@ test('coach toggles: finished workouts and messages, no evening report', () => {
 });
 
 test('athlete toggles: plan changes and the evening reminder', () => {
-  assert.deepEqual(pushToggleItems('athlete').map((item) => item.key), ['workoutChanges', 'tomorrowReminder', 'workoutComments', 'birthdays']);
+  assert.deepEqual(pushToggleItems('athlete').map((item) => item.key), ['workoutChanges', 'tomorrowReminder', 'workoutComments']);
 });
 
 test('Hebrew copy of the toggles is natural and complete', () => {

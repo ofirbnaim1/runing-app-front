@@ -60,11 +60,7 @@ export function pushToggleItems(audience: PushAudience): PushToggleItem[] {
         label: t('New comments from your coach'),
         hint: t('When your coach writes on one of your workouts.'),
       },
-      {
-        key: 'birthdays',
-        label: t('Birthday greeting'),
-        hint: t('At 08:00 on your birthday.'),
-      },
+      // No birthday switch: the 08:00 birthday push reaches every athlete by default.
     ];
   }
 

@@ -13,7 +13,6 @@ const PREFERENCE_LABEL: Record<string, string> = {
   workoutChanges: 'Workout changes',
   tomorrowReminder: 'Tomorrow reminder',
   workoutComments: 'My comments',
-  birthdays: 'Birthday greeting',
 };
 
 export function pushStatusLabel(status: AthletePushStatus): string {
