@@ -35,8 +35,6 @@ export const birthdayHe: Dictionary = {
   'WhatsApp': 'וואטסאפ',
   'The greeting was not saved. Try again': 'הברכה לא נשמרה. כדאי לנסות שוב',
   'Birthday today · {age}': 'יום הולדת היום · גיל {age}',
-  'Birthday greeting': 'ברכת יום הולדת',
-  'At 08:00 on your birthday.': 'ב־08:00 ביום ההולדת שלך',
   "An athlete's birthday": 'יום הולדת של ספורטאי',
   'At 07:30, so you can write a greeting before 08:00.': 'ב־07:30, כדי שאפשר יהיה לכתוב ברכה לפני 08:00',
 };

@@ -16,6 +16,7 @@ import {
   type RacePlan,
 } from '../../../utils/raceCalculator.ts';
 import { groupPlanRows, runnerPlanToText, type PlanGroup } from '../../../utils/raceGroup';
+import { goalPaceHint } from '../../../utils/editSheets.ts';
 import { Num, distanceLabel, targetKm, type DistanceChoice, type TargetKey } from './shared';
 import {
   MAX_RACE_SEGMENTS,
@@ -94,7 +95,7 @@ export function RacePlanFree() {
           </div>
           <div className="g-glist-item">
             <div className="g-rplan-pad">
-              <DurationField label={t('Goal time')} value={goalText} onChange={setGoalText} placeholder={choice === '5k' || choice === '10k' ? '45:00' : '1:45:00'} />
+              <DurationField label={t('Goal time')} value={goalText} onChange={setGoalText} placeholder={choice === '5k' || choice === '10k' ? '45:00' : '1:45:00'} note={goalPaceHint(distanceKm ? String(distanceKm) : '', goalText)} />
             </div>
           </div>
         </GroupedSection>

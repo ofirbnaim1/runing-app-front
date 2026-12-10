@@ -11,6 +11,7 @@ import { Label } from '../ui/label';
 import { formatPace } from '../../utils/formatters';
 import { PROFILE_IMAGE_ACCEPT } from '../../utils/profileImage';
 import { t } from '../../i18n/i18n.ts';
+import { goalPaceHint } from '../../utils/editSheets.ts';
 import { AppSelect } from '../ui/app-select';
 
 export type AthleteProfileEditorValues = {
@@ -498,6 +499,7 @@ export function AthleteProfileEditorSections({
                     onChange={(value) => onFieldChange('goalTargetTime', value)}
                     placeholder="1:55:00"
                     invalid={Boolean(fieldErrors?.goalTargetTime)}
+                    note={goalPaceHint('', values.goalTargetTime ?? '', values.goalName ?? '')}
                   />
                   <p className="text-xs text-g-muted">{t('Use h:mm:ss or mm:ss, for example 1:55:00. Leave empty if unknown.')}</p>
                   {errorText('goalTargetTime', fieldErrors?.goalTargetTime)}

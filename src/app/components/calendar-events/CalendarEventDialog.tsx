@@ -366,7 +366,9 @@ export function CalendarEventDialog({
               label={t('Goal time')}
               value={form.goalTime.trim() ? <bdi dir="ltr">{form.goalTime.trim()}</bdi> : ''}
               placeholder={goalTimeRequired ? t('Required') : t('Optional')}
-              hint={goalPaceHint(form.distanceKm, form.goalTime, form.title)}
+              // Open, the field carries the pace itself (keypad line or under the field): in the header it squeezed
+              // the label and broke the time in two on a computer.
+              hint={openRow === 'goalTime' ? undefined : goalPaceHint(form.distanceKm, form.goalTime, form.title)}
               open={openRow === 'goalTime'}
               onToggle={() => toggle('goalTime')}
             >
@@ -374,6 +376,7 @@ export function CalendarEventDialog({
                 label={goalTimeRequired ? t('Goal time') : t('Goal time (optional)')}
                 value={form.goalTime}
                 onChange={(goalTime) => patch({ goalTime })}
+                note={goalPaceHint(form.distanceKm, form.goalTime, form.title)}
               />
             </GroupedRow>
             <GroupedRow

@@ -59,6 +59,9 @@ test('the notifications card renders each support state with the right controls'
     assert.match(athlete, /name="tomorrowReminder"/);
     assert.doesNotMatch(athlete, /name="workoutCompleted"/);
     assert.doesNotMatch(athlete, /כשספורטאי מסיים/);
+    // The birthday push reaches every athlete by default: no switch on the athlete's card.
+    assert.doesNotMatch(athlete, /name="birthdays"/);
+    assert.doesNotMatch(athlete, /יום ההולדת שלך|ברכת יום הולדת/);
     assert.match(render('can-enable', { audience: 'athlete' }), /המאמן משנה את התוכנית/);
     assert.match(athlete, /min-h-12/);
     assert.doesNotMatch(on, /הפעלת התראות/);
