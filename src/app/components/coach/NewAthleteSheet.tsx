@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Check, Copy, Share2 } from 'lucide-react';
-import { t } from '../../i18n/i18n.ts';
+import { t, tFor, type ViewerGender } from '../../i18n/i18n.ts';
 import { cn } from '../ui/utils';
 import { AppSelect, BottomSheet } from '../glass';
 import { buildInviteMessage, splitInviteBold } from '../../utils/athletesScreen.ts';
@@ -11,6 +11,8 @@ export type CreatedAthleteSummary = {
   name: string;
   email: string;
   temporaryPassword: string;
+  /** The gender the coach chose, so the invite reads שלח / שלחי; '' = neutral. */
+  gender?: ViewerGender;
   /** Set when the athlete exists but joining the chosen group failed. */
   groupWarning?: string;
 };
@@ -60,7 +62,7 @@ export function NewAthleteSheet(props: NewAthleteSheetProps) {
   const { open, onOpenChange, step, details, groupOptions, groupId, onGroupChange, saving, error, created, onNext, onBack, onCreate } = props;
   const [copied, setCopied] = useState(false);
   const link = props.signInLink ?? (typeof window !== 'undefined' ? `${window.location.origin}/login` : '');
-  const message = created ? buildInviteMessage({ link, email: created.email, temporaryPassword: created.temporaryPassword, name: created.name }) : '';
+  const message = created ? buildInviteMessage({ link, email: created.email, temporaryPassword: created.temporaryPassword, name: created.name, gender: created.gender }) : '';
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   const copy = async () => {
@@ -100,7 +102,7 @@ export function NewAthleteSheet(props: NewAthleteSheetProps) {
     <BottomSheet
       open={open}
       onOpenChange={(next) => { if (!saving) onOpenChange(next); }}
-      title={step === 2 ? t('Athlete added') : t('New athlete')}
+      title={step === 2 ? tFor(created?.gender, 'Athlete added') : t('New athlete')}
       description={step === 0 ? t("Add the athlete's details. They sign in with this email.") : undefined}
       size="lg"
       className="lg:max-w-[640px]"
@@ -131,7 +133,7 @@ export function NewAthleteSheet(props: NewAthleteSheetProps) {
 
         {step === 2 && created ? (
           <div className="flex min-w-0 flex-col gap-3">
-            <p className="g-body m-0">{t('{name} was added. Send the link so they can sign in.', { name: created.name })}</p>
+            <p className="g-body m-0">{tFor(created.gender, '{name} was added. Send the link so they can sign in.', { name: created.name })}</p>
             <div className="g-tile flex min-w-0 flex-col gap-2 p-3">
               <div className="flex min-w-0 flex-col">
                 <span className="g-caption g-muted">{t('Sign-in link')}</span>

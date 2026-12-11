@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { getLang, setLang, tFor } from '../i18n/i18n.ts';
 import {
   DEFAULT_ROSTER_COLUMNS,
   buildInviteMessage,
@@ -125,6 +126,27 @@ test('invite message explains install on iPhone (Safari or Chrome) and Android, 
   }
   const without = buildInviteMessage({ link: 'https://x.test/login', email: 'a@b.c', temporaryPassword: '' });
   assert.ok(!without.includes('First sign-in') && without.includes('2. First steps') && without.includes('3. What next'));
+});
+
+test('the invite is worded for the gender the coach chose: שלח / שלחי, neutral without one (2026-12-11)', () => {
+  const before = getLang();
+  setLang('he');
+  try {
+    const base = { link: 'https://x.test/login', email: 'a@b.c', temporaryPassword: 'Pw1', name: 'Dana' };
+    const male = buildInviteMessage({ ...base, gender: 'male' });
+    const female = buildInviteMessage({ ...base, gender: 'female' });
+    const neutral = buildInviteMessage(base);
+    assert.ok(male.includes('שלח לי צילום מסך') && male.includes('עליך,'), male);
+    assert.ok(female.includes('שלחי לי צילום מסך') && female.includes('עלייך'), female);
+    assert.ok(neutral.includes('אפשר לשלוח לי צילום מסך'), neutral);
+    // Neutral never falls back to a male-only command.
+    assert.ok(!/שלח לי|עליך/.test(neutral), neutral);
+    assert.equal(tFor('female', 'Athlete added'), 'הספורטאית נוספה');
+    assert.equal(tFor('male', 'Athlete added'), 'הספורטאי נוסף');
+    assert.equal(tFor('', 'Athlete added'), 'הספורטאי/ת נוסף/ה');
+  } finally {
+    setLang(before);
+  }
 });
 
 test('invite preview turns WhatsApp *bold* marks into bold parts', () => {
