@@ -22,8 +22,8 @@ export const SUMMARY_STAT_KEYS: ReadonlyArray<SummaryStatKey> = ['distance', 'ti
 export const SUMMARY_STATS_MAX = 4;
 export type SummaryStyle = 'card' | 'minimal' | 'row' | 'big';
 export const SUMMARY_STYLES: ReadonlyArray<SummaryStyle> = ['card', 'minimal', 'row', 'big'];
-export type SummaryLayer = 'map' | 'card' | 'strip' | 'title' | 'date';
-export const SUMMARY_LAYERS: ReadonlyArray<SummaryLayer> = ['map', 'card', 'strip', 'title', 'date'];
+export type SummaryLayer = 'map' | 'card' | 'strip' | 'title';
+export const SUMMARY_LAYERS: ReadonlyArray<SummaryLayer> = ['map', 'card', 'strip', 'title'];
 
 /** How the sharer laid out the summary image: which layers, which numbers, which style, light or dark text. */
 export interface SummaryLook {
@@ -42,7 +42,7 @@ export interface SummaryLook {
 
 export const DEFAULT_SUMMARY_LOOK: SummaryLook = {
   style: 'card',
-  layers: { map: true, card: true, strip: true, title: true, date: true },
+  layers: { map: true, card: true, strip: true, title: true },
   stats: ['distance', 'time', 'pace', 'hr'],
   ink: 'light',
 };
@@ -133,13 +133,13 @@ function legend(ctx: CanvasRenderingContext2D, items: Array<{ color: string; lab
 }
 
 /**
- * Title and date centred on one axis with the big number, the row and the brand: the workout code is always
- * Latin, so right-aligning it left it hanging off the right edge with the date stuck under its end
- * (owner 2026-12-11).
+ * The summary's title is centred on one axis with the big number, the row and the brand: the workout code is
+ * always Latin, so right-aligning it left it hanging off the right edge (owner 2026-12-11). The summary has no
+ * date line (owner 2026-12-11). The main-part pages keep their right-aligned heading with its subtitle.
  */
-function header(ctx: CanvasRenderingContext2D, data: SummaryCardData, cx: number, y: number, maxWidth: number, k: number) {
-  if (data.title) tx(ctx, data.title, cx, y, { size: Math.round(46 * k), weight: 800, align: 'center', dir: titleDir(data.title), maxWidth });
-  if (data.subtitle) tx(ctx, data.subtitle, cx, y + (data.title ? Math.round(54 * k) : 0), { size: Math.round(32 * k), weight: 600, align: 'center', dir: titleDir(data.subtitle), alpha: 0.78, maxWidth });
+function header(ctx: CanvasRenderingContext2D, data: SummaryCardData, x: number, y: number, maxWidth: number, k: number, align: 'center' | 'right' = 'right') {
+  if (data.title) tx(ctx, data.title, x, y, { size: Math.round(46 * k), weight: 800, align, dir: titleDir(data.title), maxWidth });
+  if (data.subtitle) tx(ctx, data.subtitle, x, y + (data.title ? Math.round(54 * k) : 0), { size: Math.round(30 * k), weight: 500, align, dir: titleDir(data.subtitle), alpha: 0.72, maxWidth });
 }
 
 function hasTrace(data: SummaryCardData) { return data.trace.routeSamples.length >= 2; }
@@ -197,10 +197,9 @@ function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, sol
   const stats = pickedStats(data, look);
   const gap = Math.round(56 * k);
 
-  // What the card holds, top to bottom: title + date, the big number, the row of numbers, the structure strip.
+  // What the card holds, top to bottom: the workout name, the big number, the row of numbers, the structure strip.
   const title = L.title ? data.title : '';
-  const subtitle = L.date ? data.subtitle : '';
-  const headH = (title ? Math.round(46 * k) : 0) + (subtitle ? Math.round(54 * k) : 0);
+  const headH = title ? Math.round(46 * k) : 0;
   const heroStat = look.style === 'row' ? null : stats.find((s) => s.key === 'distance') ?? (look.style === 'big' ? stats[0] ?? null : null);
   const heroBase = Math.round((look.style === 'big' ? 300 : 210) * k);
   const heroSize = heroStat ? rowSize(ctx, [heroStat.value], heroBase, pw - inner * 2 - Math.round(170 * k), 800) : 0;
@@ -237,7 +236,7 @@ function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, sol
 
   let y = top + inner;
   if (headH) {
-    header(ctx, { ...data, title, subtitle }, (left + right) / 2, y + Math.round(40 * k), pw - inner * 2, k);
+    header(ctx, { ...data, title, subtitle: '' }, (left + right) / 2, y + Math.round(40 * k), pw - inner * 2, k, 'center');
     y += headH + gap;
   }
   if (heroStat) {

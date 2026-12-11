@@ -38,7 +38,7 @@ const LOOK_KEY = 'rc-share-look-v1';
 
 const STAT_LABEL: Record<SummaryStatKey, string> = { distance: 'Distance', time: 'Time', pace: 'Avg pace', hr: 'Avg HR', mainPace: 'Main part pace' };
 const STYLE_LABEL: Record<SummaryStyle, string> = { card: 'Card style', minimal: 'Minimal', row: 'Row style', big: 'Big number' };
-const LAYER_LABEL: Record<SummaryLayer, string> = { map: 'Map', card: 'Data card', strip: 'Structure strip', title: 'Workout name', date: 'Date' };
+const LAYER_LABEL: Record<SummaryLayer, string> = { map: 'Map', card: 'Data card', strip: 'Structure strip', title: 'Workout name' };
 
 function loadLook(): SummaryLook {
   try {
@@ -47,7 +47,8 @@ function loadLook(): SummaryLook {
     const stats = (raw.stats ?? []).filter((key): key is SummaryStatKey => SUMMARY_STAT_KEYS.includes(key as SummaryStatKey)).slice(0, SUMMARY_STATS_MAX);
     return {
       style: SUMMARY_STYLES.includes(raw.style as SummaryStyle) ? raw.style as SummaryStyle : DEFAULT_SUMMARY_LOOK.style,
-      layers: { ...DEFAULT_SUMMARY_LOOK.layers, ...(raw.layers ?? {}) },
+      // Only known layers: an older saved look still carries `date`, which the summary no longer has.
+      layers: Object.fromEntries(SUMMARY_LAYERS.map((layer) => [layer, typeof raw.layers?.[layer] === 'boolean' ? raw.layers[layer] : DEFAULT_SUMMARY_LOOK.layers[layer]])) as SummaryLook['layers'],
       stats: stats.length > 0 ? stats : DEFAULT_SUMMARY_LOOK.stats,
       ink: raw.ink === 'dark' ? 'dark' : 'light',
       mapPlace: raw.mapPlace === 'behind' ? 'behind' : 'top',
@@ -450,7 +451,7 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
               <div className={paneClass('layers')} data-testid="share-pane-layers">
                 {paneTitle(t('Layers'))}
                 {SUMMARY_LAYERS.map((layer) => {
-                  const inCard = layer === 'strip' || layer === 'title' || layer === 'date';
+                  const inCard = layer === 'strip' || layer === 'title';
                   const lastOne = (layer === 'map' && !look.layers.card) || (layer === 'card' && !look.layers.map);
                   return (
                     <Fragment key={layer}>

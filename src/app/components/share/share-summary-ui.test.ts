@@ -60,11 +60,11 @@ test('a Latin title is drawn left to right so its closing bracket stays at the e
   assert.match(renderer, /dir: titleDir\(data\.title\)/);
 });
 
-test('title, date and the big number are centred on the brand axis, never pinned right', () => {
-  const head = renderer.slice(renderer.indexOf('function header('), renderer.indexOf('function hasTrace('));
-  assert.equal((head.match(/align: 'center'/g) ?? []).length, 2);
-  assert.doesNotMatch(head, /align: 'right'/);
-  assert.match(renderer, /header\(ctx, \{ \.\.\.data, title, subtitle \}, \(left \+ right\) \/ 2,/);
+test('the summary title and big number are centred on the brand axis; the main-part pages keep their right heading', () => {
+  assert.match(renderer, /header\(ctx, \{ \.\.\.data, title, subtitle: '' \}, \(left \+ right\) \/ 2, y \+ Math\.round\(40 \* k\), pw - inner \* 2, k, 'center'\);/);
+  // Every other header call (main part, chart pages) keeps the right-aligned default.
+  assert.equal((renderer.match(/header\(ctx, [^\n]*'center'\)/g) ?? []).length, 1);
+  assert.match(renderer, /align: 'center' \| 'right' = 'right'/);
   assert.match(renderer, /const numRight = Math\.round\(\(left \+ right\) \/ 2 \+ groupW \/ 2\);/);
   assert.doesNotMatch(renderer, /tx\(ctx, heroStat\.value, right,/);
 });
@@ -82,8 +82,10 @@ test('the map can sit behind the numbers, over the photo or colour, faded, with 
   assert.match(composer, /value: 'behind', label: t\('Map behind the numbers'\)/);
 });
 
-test('map, card, strip, title and date are separate layers; the map and the card are never both off', () => {
-  assert.match(renderer, /SUMMARY_LAYERS: ReadonlyArray<SummaryLayer> = \['map', 'card', 'strip', 'title', 'date'\]/);
+test('map, card, strip and title are separate layers (no date, owner 2026-12-11); the map and the card are never both off', () => {
+  assert.match(renderer, /SUMMARY_LAYERS: ReadonlyArray<SummaryLayer> = \['map', 'card', 'strip', 'title'\]/);
+  assert.doesNotMatch(renderer, /L\.date/);
+  assert.match(composer, /layers: Object\.fromEntries\(SUMMARY_LAYERS\.map/);
   assert.match(composer, /if \(!layers\.map && !layers\.card\) return current;/);
   assert.match(renderer, /L\.map && hasTrace\(data\)/);
 });
