@@ -127,9 +127,14 @@ function legend(ctx: CanvasRenderingContext2D, items: Array<{ color: string; lab
   }
 }
 
-function header(ctx: CanvasRenderingContext2D, data: SummaryCardData, x: number, y: number, maxWidth: number, k: number) {
-  if (data.title) tx(ctx, data.title, x, y, { size: Math.round(46 * k), weight: 800, align: 'right', dir: titleDir(data.title), maxWidth });
-  if (data.subtitle) tx(ctx, data.subtitle, x, y + (data.title ? Math.round(54 * k) : 0), { size: Math.round(30 * k), weight: 500, align: 'right', dir: titleDir(data.subtitle), alpha: 0.72, maxWidth });
+/**
+ * Title and date centred on one axis with the big number, the row and the brand: the workout code is always
+ * Latin, so right-aligning it left it hanging off the right edge with the date stuck under its end
+ * (owner 2026-12-11).
+ */
+function header(ctx: CanvasRenderingContext2D, data: SummaryCardData, cx: number, y: number, maxWidth: number, k: number) {
+  if (data.title) tx(ctx, data.title, cx, y, { size: Math.round(46 * k), weight: 800, align: 'center', dir: titleDir(data.title), maxWidth });
+  if (data.subtitle) tx(ctx, data.subtitle, cx, y + (data.title ? Math.round(54 * k) : 0), { size: Math.round(32 * k), weight: 600, align: 'center', dir: titleDir(data.subtitle), alpha: 0.78, maxWidth });
 }
 
 function hasTrace(data: SummaryCardData) { return data.trace.routeSamples.length >= 2; }
@@ -225,13 +230,19 @@ function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, sol
 
   let y = top + inner;
   if (headH) {
-    header(ctx, { ...data, title, subtitle }, right, y + Math.round(40 * k), pw - inner * 2, k);
+    header(ctx, { ...data, title, subtitle }, (left + right) / 2, y + Math.round(40 * k), pw - inner * 2, k);
     y += headH + gap;
   }
   if (heroStat) {
+    // The number and its unit are one group, centred: in "big" the number was pinned right while the brand sat in the middle.
     const unit = heroStat.key === 'distance' ? data.labels.km : heroStat.label;
-    tx(ctx, heroStat.value, right, y + heroH, { size: heroSize, weight: 800, align: 'right', dir: 'ltr' });
-    tx(ctx, unit, right - measure(ctx, heroStat.value, 800, heroSize) - Math.round(18 * k), y + heroH, { size: Math.round(Math.min(54, heroSize * 0.26) * k), weight: 600, align: 'right', dir: 'rtl', alpha: 0.75 });
+    const unitSize = Math.round(Math.min(54, heroSize * 0.26) * k);
+    const unitGap = Math.round(18 * k);
+    const numW = measure(ctx, heroStat.value, 800, heroSize);
+    const groupW = numW + unitGap + measure(ctx, unit, 600, unitSize);
+    const numRight = Math.round((left + right) / 2 + groupW / 2);
+    tx(ctx, heroStat.value, numRight, y + heroH, { size: heroSize, weight: 800, align: 'right', dir: 'ltr' });
+    tx(ctx, unit, numRight - numW - unitGap, y + heroH, { size: unitSize, weight: 600, align: 'right', dir: 'rtl', alpha: 0.75 });
     y += heroH + gap;
   }
   if (n) {
@@ -245,7 +256,9 @@ function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, sol
     drawStrip(ctx, data.strip, left, y, right - left, stripH);
     const items = [{ color: easyColor(), label: data.labels.warmCool }];
     if (data.strip.some((bar) => bar.kind === 'work')) items.push({ color: workColor(), label: data.main ? `${data.labels.mainPart} · ${data.main.distanceKm.toFixed(1).replace(/\.0$/, '')} ${data.labels.km}` : data.labels.mainPart });
-    legend(ctx, items, right, y + stripH + Math.round(50 * k), Math.round(28 * k));
+    const ls = Math.round(28 * k);
+    const legendW = items.reduce((sum, item) => sum + ls * 0.8 + 12 + measure(ctx, item.label, 500, ls) + ls * 1.4, 0) - ls * 1.4;
+    legend(ctx, items, Math.round((left + right) / 2 + legendW / 2), y + stripH + Math.round(50 * k), ls);
   }
   return bottom;
 }

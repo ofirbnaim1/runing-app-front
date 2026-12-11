@@ -60,6 +60,15 @@ test('a Latin title is drawn left to right so its closing bracket stays at the e
   assert.match(renderer, /dir: titleDir\(data\.title\)/);
 });
 
+test('title, date and the big number are centred on the brand axis, never pinned right', () => {
+  const head = renderer.slice(renderer.indexOf('function header('), renderer.indexOf('function hasTrace('));
+  assert.equal((head.match(/align: 'center'/g) ?? []).length, 2);
+  assert.doesNotMatch(head, /align: 'right'/);
+  assert.match(renderer, /header\(ctx, \{ \.\.\.data, title, subtitle \}, \(left \+ right\) \/ 2,/);
+  assert.match(renderer, /const numRight = Math\.round\(\(left \+ right\) \/ 2 \+ groupW \/ 2\);/);
+  assert.doesNotMatch(renderer, /tx\(ctx, heroStat\.value, right,/);
+});
+
 test('map, card, strip, title and date are separate layers; the map and the card are never both off', () => {
   assert.match(renderer, /SUMMARY_LAYERS: ReadonlyArray<SummaryLayer> = \['map', 'card', 'strip', 'title', 'date'\]/);
   assert.match(composer, /if \(!layers\.map && !layers\.card\) return current;/);
