@@ -46,8 +46,11 @@ export async function fetchAthletePushStatuses() {
   return response.data;
 }
 
-/** Tells the backend this device runs the app from coachofir.com with push on. The backend ignores non-athletes. */
-export async function reportAppMoved() {
-  const response = await apiClient.post<{ movedAt: string | null }>('/api/notifications/app-moved');
+/**
+ * Tells the backend what this device is on coachofir.com: opened there, installed to the home screen, push on.
+ * Installed with push on is the finished state the coach is told about. The backend ignores non-athletes.
+ */
+export async function reportAppState(state: { installed: boolean; pushOn: boolean }) {
+  const response = await apiClient.post<{ movedAt: string | null }>('/api/notifications/app-state', state);
   return response.data;
 }
