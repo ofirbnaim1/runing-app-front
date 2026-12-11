@@ -22,8 +22,8 @@ export const SUMMARY_STAT_KEYS: ReadonlyArray<SummaryStatKey> = ['distance', 'ti
 export const SUMMARY_STATS_MAX = 4;
 export type SummaryStyle = 'card' | 'minimal' | 'row' | 'big';
 export const SUMMARY_STYLES: ReadonlyArray<SummaryStyle> = ['card', 'minimal', 'row', 'big'];
-export type SummaryLayer = 'map' | 'card' | 'strip' | 'title' | 'date';
-export const SUMMARY_LAYERS: ReadonlyArray<SummaryLayer> = ['map', 'card', 'strip', 'title', 'date'];
+export type SummaryLayer = 'map' | 'card' | 'strip' | 'title';
+export const SUMMARY_LAYERS: ReadonlyArray<SummaryLayer> = ['map', 'card', 'strip', 'title'];
 
 /** How the sharer laid out the summary image: which layers, which numbers, which style, light or dark text. */
 export interface SummaryLook {
@@ -31,13 +31,18 @@ export interface SummaryLook {
   layers: Record<SummaryLayer, boolean>;
   stats: SummaryStatKey[];
   ink: 'light' | 'dark';
+  /**
+   * Where the map goes: above the text, or across the whole image behind it with the photo or colour
+   * still under the map (owner 2026-12-11). Missing = above.
+   */
+  mapPlace?: 'top' | 'behind';
   /** A transparent sticker cropped to its content (the caller crops; the drawing leaves out the bottom brand). */
   sticker?: boolean;
 }
 
 export const DEFAULT_SUMMARY_LOOK: SummaryLook = {
   style: 'card',
-  layers: { map: true, card: true, strip: true, title: true, date: true },
+  layers: { map: true, card: true, strip: true, title: true },
   stats: ['distance', 'time', 'pace', 'hr'],
   ink: 'light',
 };
@@ -127,9 +132,14 @@ function legend(ctx: CanvasRenderingContext2D, items: Array<{ color: string; lab
   }
 }
 
-function header(ctx: CanvasRenderingContext2D, data: SummaryCardData, x: number, y: number, maxWidth: number, k: number) {
-  if (data.title) tx(ctx, data.title, x, y, { size: Math.round(46 * k), weight: 800, align: 'right', dir: titleDir(data.title), maxWidth });
-  if (data.subtitle) tx(ctx, data.subtitle, x, y + (data.title ? Math.round(54 * k) : 0), { size: Math.round(30 * k), weight: 500, align: 'right', dir: titleDir(data.subtitle), alpha: 0.72, maxWidth });
+/**
+ * The summary's title is centred on one axis with the big number, the row and the brand: the workout code is
+ * always Latin, so right-aligning it left it hanging off the right edge (owner 2026-12-11). The summary has no
+ * date line (owner 2026-12-11). The main-part pages keep their right-aligned heading with its subtitle.
+ */
+function header(ctx: CanvasRenderingContext2D, data: SummaryCardData, x: number, y: number, maxWidth: number, k: number, align: 'center' | 'right' = 'right') {
+  if (data.title) tx(ctx, data.title, x, y, { size: Math.round(46 * k), weight: 800, align, dir: titleDir(data.title), maxWidth });
+  if (data.subtitle) tx(ctx, data.subtitle, x, y + (data.title ? Math.round(54 * k) : 0), { size: Math.round(30 * k), weight: 500, align, dir: titleDir(data.subtitle), alpha: 0.72, maxWidth });
 }
 
 function hasTrace(data: SummaryCardData) { return data.trace.routeSamples.length >= 2; }
@@ -187,10 +197,9 @@ function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, sol
   const stats = pickedStats(data, look);
   const gap = Math.round(56 * k);
 
-  // What the card holds, top to bottom: title + date, the big number, the row of numbers, the structure strip.
+  // What the card holds, top to bottom: the workout name, the big number, the row of numbers, the structure strip.
   const title = L.title ? data.title : '';
-  const subtitle = L.date ? data.subtitle : '';
-  const headH = (title ? Math.round(46 * k) : 0) + (subtitle ? Math.round(54 * k) : 0);
+  const headH = title ? Math.round(46 * k) : 0;
   const heroStat = look.style === 'row' ? null : stats.find((s) => s.key === 'distance') ?? (look.style === 'big' ? stats[0] ?? null : null);
   const heroBase = Math.round((look.style === 'big' ? 300 : 210) * k);
   const heroSize = heroStat ? rowSize(ctx, [heroStat.value], heroBase, pw - inner * 2 - Math.round(170 * k), 800) : 0;
@@ -210,12 +219,14 @@ function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, sol
   let bottom = size.height - brandRoom;
   let top = cardOn ? bottom - contentH - inner * 2 : bottom;
   const mapTop = story ? 110 : 70;
-  const mapBottom = cardOn ? top - (story ? 70 : 50) : bottom - 40;
+  const behind = look.mapPlace === 'behind' && cardOn;
+  // Behind the text the map spans the whole image, faded so the numbers stay on top of it.
+  const mapBottom = behind ? bottom - 20 : cardOn ? top - (story ? 70 : 50) : bottom - 40;
   const traced = withTrace && L.map && hasTrace(data) && mapBottom - mapTop > 220
-    && drawTrace(ctx, { ...data.trace } as ShareCardData, PAD, mapTop, W - PAD * 2, mapBottom - mapTop, '#d9b8ff', solid || dark);
+    && drawTrace(ctx, { ...data.trace } as ShareCardData, PAD, mapTop, W - PAD * 2, mapBottom - mapTop, '#d9b8ff', solid || dark, behind ? 0.32 : 1);
   if (!cardOn) return traced ? mapBottom : mapTop;
-  if (!traced) {
-    // No map (turned off, or a treadmill run): the card sits in the middle, not under an empty sky.
+  if (!traced || behind) {
+    // No map (turned off, or a treadmill run), or the map behind it: the card sits in the middle, not under an empty sky.
     const height = bottom - top;
     top = Math.round((size.height - height) / 2) - (look.sticker ? 0 : 30);
     bottom = top + height;
@@ -225,13 +236,19 @@ function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, sol
 
   let y = top + inner;
   if (headH) {
-    header(ctx, { ...data, title, subtitle }, right, y + Math.round(40 * k), pw - inner * 2, k);
+    header(ctx, { ...data, title, subtitle: '' }, (left + right) / 2, y + Math.round(40 * k), pw - inner * 2, k, 'center');
     y += headH + gap;
   }
   if (heroStat) {
+    // The number and its unit are one group, centred: in "big" the number was pinned right while the brand sat in the middle.
     const unit = heroStat.key === 'distance' ? data.labels.km : heroStat.label;
-    tx(ctx, heroStat.value, right, y + heroH, { size: heroSize, weight: 800, align: 'right', dir: 'ltr' });
-    tx(ctx, unit, right - measure(ctx, heroStat.value, 800, heroSize) - Math.round(18 * k), y + heroH, { size: Math.round(Math.min(54, heroSize * 0.26) * k), weight: 600, align: 'right', dir: 'rtl', alpha: 0.75 });
+    const unitSize = Math.round(Math.min(54, heroSize * 0.26) * k);
+    const unitGap = Math.round(18 * k);
+    const numW = measure(ctx, heroStat.value, 800, heroSize);
+    const groupW = numW + unitGap + measure(ctx, unit, 600, unitSize);
+    const numRight = Math.round((left + right) / 2 + groupW / 2);
+    tx(ctx, heroStat.value, numRight, y + heroH, { size: heroSize, weight: 800, align: 'right', dir: 'ltr' });
+    tx(ctx, unit, numRight - numW - unitGap, y + heroH, { size: unitSize, weight: 600, align: 'right', dir: 'rtl', alpha: 0.75 });
     y += heroH + gap;
   }
   if (n) {
@@ -245,7 +262,9 @@ function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, sol
     drawStrip(ctx, data.strip, left, y, right - left, stripH);
     const items = [{ color: easyColor(), label: data.labels.warmCool }];
     if (data.strip.some((bar) => bar.kind === 'work')) items.push({ color: workColor(), label: data.main ? `${data.labels.mainPart} · ${data.main.distanceKm.toFixed(1).replace(/\.0$/, '')} ${data.labels.km}` : data.labels.mainPart });
-    legend(ctx, items, right, y + stripH + Math.round(50 * k), Math.round(28 * k));
+    const ls = Math.round(28 * k);
+    const legendW = items.reduce((sum, item) => sum + ls * 0.8 + 12 + measure(ctx, item.label, 500, ls) + ls * 1.4, 0) - ls * 1.4;
+    legend(ctx, items, Math.round((left + right) / 2 + legendW / 2), y + stripH + Math.round(50 * k), ls);
   }
   return bottom;
 }
