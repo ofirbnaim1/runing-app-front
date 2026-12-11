@@ -67,6 +67,48 @@ export async function saveProposalReviewNote(request: { athleteId: string; weekS
   return response.data.notes ?? [];
 }
 
+/** Claude's daily reading of the coach's debrief notes (backend ProposalNotesReport, tools/proposal-notes-daily). */
+export interface ProposalNotesReport {
+  clubId: string;
+  /** UTC, yyyy-MM-ddTHH:mm:ssZ */
+  createdAt: string;
+  notesUntil: string;
+  noteCount: number;
+  summary: string;
+  notes: Array<{
+    athleteId: string;
+    athleteName: string;
+    weekStart: string;
+    itemKey: string;
+    /** What the proposal suggested and what was scheduled. */
+    session: string;
+    /** The coach's own note, as written. */
+    text: string;
+    /** What the note means for the proposal engine. */
+    reading: string;
+  }>;
+  suggestions: Array<{ title: string; detail: string }>;
+  handledAt?: string | null;
+}
+
+/** open = it waits on Today under "לטיפול" (not marked handled). report = null before the first one. */
+export interface ProposalNotesReportResponse {
+  report: ProposalNotesReport | null;
+  open: boolean;
+}
+
+/** GET /api/coach/proposal-review/notes-report */
+export async function getProposalNotesReport() {
+  const response = await apiClient.get<ProposalNotesReportResponse>('/api/coach/proposal-review/notes-report');
+  return response.data;
+}
+
+/** PUT /api/coach/proposal-review/notes-report/handled: "טופל" — the report leaves Today until the next one. */
+export async function markProposalNotesReportHandled() {
+  const response = await apiClient.put<ProposalNotesReportResponse>('/api/coach/proposal-review/notes-report/handled');
+  return response.data;
+}
+
 export async function getProposalReview(from: string, to?: string) {
   const response = await apiClient.get<ProposalReviewResponse>('/api/coach/proposal-review', {
     params: to ? { from, to } : { from },

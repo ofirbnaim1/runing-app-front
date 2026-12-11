@@ -3717,6 +3717,10 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-cm-lead:empty { display: none; }
 .g-cm-lead-row, .g-cm-lead-block { padding: 10px 2px; border-bottom: 1px solid var(--g-hair); text-decoration: none; }
 .g-cm-lead-row:hover { color: var(--g-text); }
+/* Claude's reading of the debrief notes: a button row on Today, two lines of the summary; the sheet's notes split by a hairline. */
+button.g-cm-lead-row { background: none; border-top: 0; border-inline: 0; border-radius: 0; font: inherit; cursor: pointer; }
+.g-notes-report-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.g-notes-report-note + .g-notes-report-note { padding-top: 12px; border-top: 1px solid var(--g-hair); }
 .g-cm-lead-row:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; border-radius: 10px; }
 /* The card's actions sit small on the athlete's name row; the touch area stays 44px. */
 .g-cm-mini { position: relative; height: 26px; min-height: 26px; padding: 0 9px; font-size: 12px; }

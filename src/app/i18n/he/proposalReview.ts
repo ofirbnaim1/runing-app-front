@@ -4,6 +4,18 @@ import type { Dictionary } from '../i18n.ts';
 export const proposalReviewHe: Dictionary = {
   'Proposal review': 'תחקיר הצעות',
   'Proposal review ›': 'תחקיר הצעות ›',
+  // Claude's daily reading of the coach's debrief notes (ProposalNotesReport.tsx, 2026-12-11).
+  'Notes analysis': 'ניתוח ההערות',
+  'Analysis of your review notes': 'ניתוח ההערות שלך בתחקיר',
+  '{count} new notes': { one: 'הערה חדשה אחת', two: 'שתי הערות חדשות', other: '{count} הערות חדשות' },
+  'Written {time}': 'נכתב {time}',
+  'What your notes say': 'מה עולה מההערות',
+  'Suggested engine changes': 'הצעות לשינוי במנוע',
+  'Nothing changes in the engine without your approval': 'שום שינוי במנוע בלי אישור שלך',
+  'Notes by athlete': 'ההערות לפי ספורטאי',
+  'Your note': 'ההערה שלך',
+  'What it means for the engine': 'מה זה אומר על המנוע',
+  'Could not mark it handled. Try again': 'הסימון לא נשמר. כדאי לנסות שוב',
   'Proposal score': 'ציון ההצעות',
   'out of 100': 'מתוך 100',
   'Only quality sessions and long runs are counted; easy runs are not. Every session you schedule is compared with my proposal, from any screen.':
