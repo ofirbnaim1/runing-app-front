@@ -19,7 +19,6 @@ import { ScreenCardsHeading } from '../components/share/ShareScreenCards';
 import { RunSummaryCard } from '../components/share/RunSummaryCard';
 import { buildMainSet, buildStrip } from '../components/share/runSummaryModel';
 import { buildStepBlocks } from '../utils/plannedVsActualSummary';
-import { estimatePlannedSeconds } from '../utils/workoutReview';
 import { extractRouteSamples } from '../utils/streamOverlay';
 import { parseIntervalPattern } from '../utils/intervalPattern';
 import { inferWorkoutTypeFromName } from '../components/planning/workout-code';
@@ -184,23 +183,19 @@ export function WorkoutDetails() {
     const inputs = buildPaceChartInputs(meaningfulStepGroups, complianceSteps, { includeActual: true });
     return buildPlanSpans(workout.laps, meaningfulStepGroups, inputs);
   }, [workout, isActualOnly, isPlannedOnly, isLegacyFallback, meaningfulStepGroups, complianceSteps]);
-  // The run summary card and the share images read one model (owner 2026-12-11): the strip, the main part, the route.
+  // The share images read this model (owner 2026-12-11): the strip, the main part, the route — drawn only in the image.
   const summaryBlocks = useMemo(() => (isActualOnly ? [] : buildStepBlocks(meaningfulStepGroups, complianceSteps)), [isActualOnly, meaningfulStepGroups, complianceSteps]);
   const summary = useMemo(() => {
     const stream = streamState.status === 'ready' ? streamState.stream : null;
     let maxHr = 0;
     for (const point of stream?.points ?? []) if (typeof point.hr === 'number' && point.hr > maxHr) maxHr = point.hr;
-    const plannedKm = workout?.compliance?.plannedDistanceKm ?? meaningfulStepGroups.reduce((sum, group) => sum + (group.plannedDistanceKm > 0 ? group.plannedDistanceKm : 0), 0);
-    const planned = estimatePlannedSeconds(summaryBlocks);
     return {
       strip: buildStrip(summaryBlocks),
       main: buildMainSet(summaryBlocks),
       route: extractRouteSamples(stream, 400),
       maxHr: maxHr > 0 ? maxHr : null,
-      plannedKm: plannedKm && plannedKm > 0 ? { value: plannedKm, approximate: summaryBlocks.some((block) => block.plannedTimeSeconds != null && block.plannedDistanceKm == null) } : null,
-      plannedSeconds: planned ? { value: planned.seconds, approximate: planned.approximate } : null,
     };
-  }, [summaryBlocks, streamState, workout?.compliance, meaningfulStepGroups]);
+  }, [summaryBlocks, streamState]);
   // Coach view only: whose run this is (the athlete list is matched by e-mail; the e-mail itself is the fallback).
   const [coachAthlete, setCoachAthlete] = useState<Athlete | null>(null);
   useEffect(() => {
@@ -388,11 +383,6 @@ export function WorkoutDetails() {
           avgPace={formatAvgPace(workout.avgPace)}
           avgHr={workout.avgHr > 0 ? workout.avgHr : null}
           maxHr={summary.maxHr}
-          plannedKm={reviewMode ? summary.plannedKm : null}
-          plannedSeconds={reviewMode ? summary.plannedSeconds : null}
-          strip={summary.strip}
-          main={summary.main}
-          route={summary.route}
           distanceUnit={treadmillApplied ? `${t('km')} · ${t('By the treadmill')}` : undefined}
         />
 
