@@ -233,7 +233,7 @@ function drawBadge(ctx: CanvasRenderingContext2D, data: ShareCardData, cx: numbe
 }
 
 /** Club logo + name (or just the athlete's name) centred at the bottom edge. */
-export function drawBrand(ctx: CanvasRenderingContext2D, data: ShareCardData, size: ShareSize, pad: number) {
+export function drawBrand(ctx: CanvasRenderingContext2D, data: ShareCardData, size: ShareSize, pad: number, color = '#fff') {
   const { name, logo } = data.brand;
   const baseline = size.height - pad + 16;
   const logoH = 56; const gap = 16; const nameSize = 28;
@@ -250,7 +250,7 @@ export function drawBrand(ctx: CanvasRenderingContext2D, data: ShareCardData, si
     ctx.restore();
     x += (logoW + gap) * scale;
   }
-  if (name) text(ctx, name, x, baseline, { size: nameSize, weight: 600, align: 'left', dir: 'rtl', alpha: 0.78, maxWidth: (W - pad * 2) * 0.8 });
+  if (name) text(ctx, name, x, baseline, { size: nameSize, weight: 600, align: 'left', dir: 'rtl', alpha: 0.78, maxWidth: (W - pad * 2) * 0.8, color });
 }
 
 function statBlock(ctx: CanvasRenderingContext2D, data: ShareCardData, s: ShareStat, cx: number, y: number, o: { value: number; align?: CanvasTextAlign; labelSize?: number }) {

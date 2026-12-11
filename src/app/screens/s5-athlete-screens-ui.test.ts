@@ -41,11 +41,12 @@ test('S5-03 no product name in UI strings; branding comes from the club', () => 
   assert.match(read('src/app/components/me/MeClubSection.tsx'), /<ClubLogoCard plain \/>/);
 });
 
-test('S5-04 the background picker offers the main-set structure', () => {
+// Owner 2026-12-11 (sketch 659upLcN…): the route card and its structure background gave way to layers; the structure
+// of the run is now the "Structure strip" layer of the summary image.
+test('S5-04 the share image can show the run structure (the structure strip layer)', () => {
   const composer = read('src/app/components/share/ShareComposer.tsx');
-  assert.match(composer, /aria-label=\{t\('Structure of the main set'\)\}/);
-  assert.match(composer, /kind: 'structure'/);
-  assert.match(read('src/app/components/share/shareCardRender.ts'), /drawStructureChart/);
+  assert.match(composer, /strip: 'Structure strip'/);
+  assert.match(read('src/app/components/share/summaryCardRender.ts'), /const stripOn = L\.strip/);
 });
 
 test('S5-05 the folded rows of You are collapsible disclosures, all closed by default', () => {

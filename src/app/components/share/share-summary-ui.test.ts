@@ -22,20 +22,67 @@ test('the run summary card on the page has no strip, no route and no planned val
 test('the share sheet opens on the run summary, on the night background, in a story', () => {
   assert.match(composer, /useState<ShareMode>\('summary'\)/);
   assert.match(composer, /useState<BgKind>\('night'\)/);
-  assert.match(composer, /useState<ShareSizeId>\('story'\)/);
+  assert.match(composer, /useState<ShareFormat>\('story'\)/);
 });
 
-test('what to share: summary, the main part, map, carousel, from the screen', () => {
-  for (const label of ["t('Summary')", "t('The main part')", "t('Map')", "t('Carousel')", "t('From the screen')"]) assert.ok(composer.includes(label), label);
+// Owner 2026-12-11 (sketch 659upLcN…): the map is a layer, not a mode; summary / main part / carousel / from the screen.
+test('what to share: summary, the main part, carousel, from the screen; the map is a layer', () => {
+  for (const label of ["t('Summary')", "t('The main part')", "t('Carousel')", "t('From the screen')"]) assert.ok(composer.includes(label), label);
+  assert.doesNotMatch(composer, /value: 'card', label: t\('Map'\)/);
   // The main part and the carousel only for a run with a main part of two reps or more.
   assert.match(composer, /canMain \? \[\{ value: 'main'/);
   assert.match(composer, /canMain \? \[\{ value: 'carousel'/);
 });
 
-test('the formats are a story and a 4:5 post; the 1:1 square is gone; a carousel is always a post', () => {
-  assert.match(composer, /\(\['story', 'post'\] as const\)/);
+test('the formats are a story, a 4:5 post and a sticker (summary only); no square; a carousel is always a post', () => {
+  assert.match(composer, /value: 'story' as const/);
+  assert.match(composer, /value: 'post' as const/);
+  assert.match(composer, /mode === 'summary' \? \[\{ value: 'sticker' as const/);
   assert.doesNotMatch(composer, /Square 1:1|'square'/);
-  assert.match(composer, /mode === 'carousel' \? SHARE_SIZES\.post/);
+  assert.match(composer, /mode === 'carousel' \|\| format === 'post' \? SHARE_SIZES\.post/);
+  // A sticker is cropped to its content, in the preview and in the shared file.
+  assert.match(renderer, /if \(o\.look\?\.sticker\) \{[\s\S]*contentBox\(ctx/);
+});
+
+// Owner 2026-12-11 on the shared summary: no workout score, the X over the chips, the title's bracket jumping to the front.
+test('no workout score on any shared image', () => {
+  assert.doesNotMatch(renderer, /function ring\(|data\.score|labels\.score/);
+  assert.doesNotMatch(composer, /scorePercent|Workout score/);
+});
+
+test('the close button no longer sits on the chips, and the chips are one scrolling row', () => {
+  assert.match(composer, /<DialogTitle className="flex min-h-11 items-center pe-12">/);
+  assert.match(composer, /className="g-share-modes flex-nowrap overflow-x-auto \[&_\.g-choice\]:shrink-0 \[&_\.g-choice\]:whitespace-nowrap"/);
+});
+
+test('a Latin title is drawn left to right so its closing bracket stays at the end', () => {
+  assert.ok(renderer.includes(String.raw`const titleDir = (value: string): 'ltr' | 'rtl' => (/[֐-׿]/.test(value) ? 'rtl' : 'ltr');`));
+  assert.match(renderer, /dir: titleDir\(data\.title\)/);
+});
+
+test('map, card, strip, title and date are separate layers; the map and the card are never both off', () => {
+  assert.match(renderer, /SUMMARY_LAYERS: ReadonlyArray<SummaryLayer> = \['map', 'card', 'strip', 'title', 'date'\]/);
+  assert.match(composer, /if \(!layers\.map && !layers\.card\) return current;/);
+  assert.match(renderer, /L\.map && hasTrace\(data\)/);
+});
+
+test('the numbers to pick: distance, time, avg pace, avg HR, main-part pace — up to four, in one fixed order', () => {
+  assert.match(renderer, /SUMMARY_STAT_KEYS: ReadonlyArray<SummaryStatKey> = \['distance', 'time', 'pace', 'hr', 'mainPace'\]/);
+  assert.match(renderer, /SUMMARY_STATS_MAX = 4/);
+  assert.match(renderer, /SUMMARY_STAT_KEYS\s*\.filter\(\(key\) => look\.stats\.includes\(key\)\)/);
+});
+
+// "The numbers should not climb on each other and should be sized to the numbers" (owner 2026-12-11).
+test('a row of numbers shares one font size that fits its widest value, in equal columns', () => {
+  assert.match(renderer, /function rowSize\(/);
+  assert.match(renderer, /const valueSize = rowSize\(ctx, stats\.map\(\(s\) => s\.value\), base, col - 36, 700\);/);
+  assert.match(renderer, /tx\(ctx, stat\.value, cx, valueY, \{ size: valueSize, weight: 700, align: 'center'/);
+});
+
+test('four styles, light or dark text, and the layout is remembered', () => {
+  assert.match(renderer, /SUMMARY_STYLES: ReadonlyArray<SummaryStyle> = \['card', 'minimal', 'row', 'big'\]/);
+  assert.match(composer, /value: 'light', label: t\('White text'\)[\s\S]*value: 'dark', label: t\('Dark text'\)/);
+  assert.match(composer, /localStorage\.setItem\(LOOK_KEY, JSON\.stringify\(look\)\)/);
 });
 
 test('the shared images name the workout by its short code and read the main part by groups', () => {

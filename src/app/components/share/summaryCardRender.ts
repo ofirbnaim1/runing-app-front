@@ -11,18 +11,44 @@ export type SummaryImageKind =
   | { kind: 'table'; page: number; pages: number; reps: MainRep[]; firstNumber: number };
 
 export interface SummaryLabels {
-  km: string; time: string; pace: string; hr: string; score: string;
+  km: string; time: string; pace: string; hr: string;
   warmCool: string; mainPart: string; reps: string; avg: string; fastest: string;
   target: string; faster: string; slower: string; inRange: string; heightIsPace: string; length: string;
 }
+
+/** The numbers a sharer may pick (owner 2026-12-11: distance, time, avg pace, avg HR, main-part pace), up to four. */
+export type SummaryStatKey = 'distance' | 'time' | 'pace' | 'hr' | 'mainPace';
+export const SUMMARY_STAT_KEYS: ReadonlyArray<SummaryStatKey> = ['distance', 'time', 'pace', 'hr', 'mainPace'];
+export const SUMMARY_STATS_MAX = 4;
+export type SummaryStyle = 'card' | 'minimal' | 'row' | 'big';
+export const SUMMARY_STYLES: ReadonlyArray<SummaryStyle> = ['card', 'minimal', 'row', 'big'];
+export type SummaryLayer = 'map' | 'card' | 'strip' | 'title' | 'date';
+export const SUMMARY_LAYERS: ReadonlyArray<SummaryLayer> = ['map', 'card', 'strip', 'title', 'date'];
+
+/** How the sharer laid out the summary image: which layers, which numbers, which style, light or dark text. */
+export interface SummaryLook {
+  style: SummaryStyle;
+  layers: Record<SummaryLayer, boolean>;
+  stats: SummaryStatKey[];
+  ink: 'light' | 'dark';
+  /** A transparent sticker cropped to its content (the caller crops; the drawing leaves out the bottom brand). */
+  sticker?: boolean;
+}
+
+export const DEFAULT_SUMMARY_LOOK: SummaryLook = {
+  style: 'card',
+  layers: { map: true, card: true, strip: true, title: true, date: true },
+  stats: ['distance', 'time', 'pace', 'hr'],
+  ink: 'light',
+};
 
 export interface SummaryCardData {
   title: string;
   /** "Name · 11/12/2026 · 06:01" */
   subtitle: string;
   distance: string;
-  stats: Array<{ label: string; value: string }>;
-  score: number | null;
+  /** Every number the run has, by key; a missing one (no main part, no HR) is null and is never drawn. */
+  values: Record<SummaryStatKey, { label: string; value: string } | null>;
   strip: ReadonlyArray<StripBar>;
   main: MainSet | null;
   /** "26 km · 3:34 /km · 13 of 21 in range" */
@@ -32,42 +58,40 @@ export interface SummaryCardData {
   labels: SummaryLabels;
 }
 
-export interface SummaryRenderOptions { size: ShareSize; background: ShareBackground; image: SummaryImageKind; data: SummaryCardData }
+export interface SummaryRenderOptions { size: ShareSize; background: ShareBackground; image: SummaryImageKind; data: SummaryCardData; look?: SummaryLook }
 
 const AMBER = '#f2c98a';
-const LILAC = '#cdb4ff';
 const PEACH = '#ffc0a0';
 const BLUE = '#a9c4ff';
-const GOOD = 'rgba(255,255,255,0.62)';
 const PAD = 60;
 
-export const toneColor = (tone: RepTone): string => (tone === 'fast' ? PEACH : tone === 'slow' ? BLUE : GOOD);
+// The text colour of the image being drawn: white, or dark for a light photo (owner 2026-12-11). Set per drawing.
+let dark = false;
+const ink = () => (dark ? '#17141e' : '#ffffff');
+const easyColor = () => (dark ? 'rgba(112,72,188,0.55)' : 'rgba(205,180,255,0.62)');
+const recoveryColor = () => (dark ? 'rgba(23,20,30,0.16)' : 'rgba(255,255,255,0.16)');
+const hair = (alpha: number) => (dark ? `rgba(23,20,30,${alpha})` : `rgba(255,255,255,${alpha})`);
+const workColor = () => (dark ? '#d99a3c' : AMBER);
+type TxOpts = Parameters<typeof text>[4];
+const tx = (ctx: CanvasRenderingContext2D, value: string, x: number, y: number, o: TxOpts) => text(ctx, value, x, y, { color: ink(), ...o });
+
+export const toneColor = (tone: RepTone): string => (tone === 'fast' ? PEACH : tone === 'slow' ? BLUE : dark ? 'rgba(23,20,30,0.5)' : 'rgba(255,255,255,0.62)');
 
 export function paceText(seconds: number): string {
   const s = Math.round(seconds);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** A Latin title ("FRTK · 5×2K › 8×(1.5K+500m)") is set left to right, or its last bracket jumps to the front. */
+const titleDir = (value: string): 'ltr' | 'rtl' => (/[֐-׿]/.test(value) ? 'rtl' : 'ltr');
+
 function panel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, solid: boolean) {
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0)';
-  ctx.fillStyle = solid ? 'rgba(20,17,27,0.78)' : 'rgba(255,255,255,0.075)';
+  ctx.fillStyle = dark ? 'rgba(255,255,255,0.72)' : solid ? 'rgba(20,17,27,0.78)' : 'rgba(255,255,255,0.075)';
   ctx.beginPath(); ctx.roundRect(x, y, w, h, 44); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = dark ? 'rgba(23,20,30,0.1)' : 'rgba(255,255,255,0.16)'; ctx.lineWidth = 2; ctx.stroke();
   ctx.restore();
-}
-
-function ring(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, value: number, caption: string) {
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0)';
-  ctx.lineWidth = r * 0.17; ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = value >= 85 ? '#9fe3c4' : value >= 65 ? AMBER : '#ff9fb6';
-  ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + (Math.max(0, Math.min(100, value)) / 100) * Math.PI * 2); ctx.stroke();
-  ctx.restore();
-  text(ctx, String(Math.round(value)), cx, cy + r * 0.2, { size: Math.round(r * 0.62), weight: 800, align: 'center' });
-  text(ctx, caption, cx, cy + r * 0.62, { size: Math.round(r * 0.24), weight: 500, align: 'center', dir: 'rtl', alpha: 0.7, maxWidth: r * 1.5 });
 }
 
 /** Bars of the run in order, warm-up on the right. */
@@ -82,7 +106,7 @@ function drawStrip(ctx: CanvasRenderingContext2D, strip: ReadonlyArray<StripBar>
   for (const bar of strip) {
     const bw = Math.max(2, (bar.weight / total) * usable);
     const bh = Math.max(6, bar.height * h);
-    ctx.fillStyle = bar.kind === 'easy' ? 'rgba(205,180,255,0.62)' : bar.kind === 'recovery' ? 'rgba(255,255,255,0.16)' : AMBER;
+    ctx.fillStyle = bar.kind === 'easy' ? easyColor() : bar.kind === 'recovery' ? recoveryColor() : workColor();
     ctx.beginPath(); ctx.roundRect(right - bw, y + h - bh, bw, bh, Math.min(8, bw / 2)); ctx.fill();
     right -= bw + gap;
   }
@@ -98,63 +122,132 @@ function legend(ctx: CanvasRenderingContext2D, items: Array<{ color: string; lab
     if (item.round) ctx.arc(x - size * 0.4, y - size * 0.35, size * 0.36, 0, Math.PI * 2); else ctx.roundRect(x - size * 0.8, y - size * 0.75, size * 0.8, size * 0.8, 5);
     ctx.fill(); ctx.restore();
     x -= size * 0.8 + 12;
-    text(ctx, item.label, x, y, { size, weight: 500, align: 'right', dir: 'rtl', alpha: 0.78 });
+    tx(ctx, item.label, x, y, { size, weight: 500, align: 'right', dir: 'rtl', alpha: 0.78 });
     x -= measure(ctx, item.label, 500, size) + size * 1.4;
   }
 }
 
 function header(ctx: CanvasRenderingContext2D, data: SummaryCardData, x: number, y: number, maxWidth: number, k: number) {
-  text(ctx, data.title, x, y, { size: Math.round(46 * k), weight: 800, align: 'right', dir: 'rtl', maxWidth });
-  if (data.subtitle) text(ctx, data.subtitle, x, y + Math.round(54 * k), { size: Math.round(30 * k), weight: 500, align: 'right', dir: 'rtl', alpha: 0.72, maxWidth });
+  if (data.title) tx(ctx, data.title, x, y, { size: Math.round(46 * k), weight: 800, align: 'right', dir: titleDir(data.title), maxWidth });
+  if (data.subtitle) tx(ctx, data.subtitle, x, y + (data.title ? Math.round(54 * k) : 0), { size: Math.round(30 * k), weight: 500, align: 'right', dir: titleDir(data.subtitle), alpha: 0.72, maxWidth });
 }
 
 function hasTrace(data: SummaryCardData) { return data.trace.routeSamples.length >= 2; }
 
 // ---- summary ---------------------------------------------------------------------------------------------
 
-function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, solid: boolean, withTrace = true) {
+/** The picked numbers that this run has, always in one order (distance, time, pace, HR, main-part pace). */
+export function pickedStats(data: SummaryCardData, look: SummaryLook): Array<{ key: SummaryStatKey; label: string; value: string }> {
+  return SUMMARY_STAT_KEYS
+    .filter((key) => look.stats.includes(key))
+    .flatMap((key) => { const v = data.values[key]; return v ? [{ key, ...v }] : []; })
+    .slice(0, SUMMARY_STATS_MAX);
+}
+
+/** One font size for every value of a row, so no number is larger than its neighbour and none spills its column. */
+function rowSize(ctx: CanvasRenderingContext2D, values: string[], base: number, room: number, weight: number): number {
+  const widest = Math.max(1, ...values.map((value) => measure(ctx, value, weight, base)));
+  return Math.max(24, Math.floor(Math.min(base, base * (room / widest))));
+}
+
+/**
+ * Equal columns, each value centred over its label, a hairline between columns: three numbers of different
+ * widths ("2:14:53", "3:51", "150") read as one tidy row (owner 2026-12-11: "the numbers should not climb on each other").
+ */
+function statRow(ctx: CanvasRenderingContext2D, stats: Array<{ label: string; value: string }>, x0: number, x1: number, y: number, k: number): number {
+  if (stats.length === 0) return 0;
+  const n = stats.length;
+  const col = (x1 - x0) / n;
+  const base = Math.round((n <= 2 ? 92 : n === 3 ? 76 : 64) * k);
+  const valueSize = rowSize(ctx, stats.map((s) => s.value), base, col - 36, 700);
+  const labelSize = Math.min(Math.round(28 * k), rowSize(ctx, stats.map((s) => s.label), Math.round(28 * k), col - 36, 500));
+  const valueY = y + valueSize * 0.8;
+  const labelY = valueY + Math.round(labelSize * 1.6);
+  stats.forEach((stat, i) => {
+    const cx = x1 - col * i - col / 2;
+    tx(ctx, stat.value, cx, valueY, { size: valueSize, weight: 700, align: 'center', dir: 'ltr' });
+    tx(ctx, stat.label, cx, labelY, { size: labelSize, weight: 500, align: 'center', dir: 'rtl', alpha: 0.72 });
+  });
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.fillStyle = dark ? 'rgba(23,20,30,0.14)' : 'rgba(255,255,255,0.16)';
+  for (let i = 1; i < n; i += 1) ctx.fillRect(Math.round(x1 - col * i) - 1, y + 6, 2, labelY - y - 4);
+  ctx.restore();
+  return labelY - y + Math.round(12 * k);
+}
+
+function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, solid: boolean, withTrace = true): number {
   const { size, data } = o;
+  const look = o.look ?? DEFAULT_SUMMARY_LOOK;
+  const L = look.layers;
   const story = size.height > STORY_MIN_HEIGHT;
   const k = story ? 1 : 0.86;
-  const inner = 56;
+  const boxed = look.style === 'card';
+  const inner = boxed ? 56 : 8;
   const x0 = PAD; const x1 = W - PAD; const pw = x1 - x0;
-  const stripH = data.strip.length > 0 ? Math.round(150 * k) : 0;
-  const contentH = Math.round((150 + 250 + 150) * k) + (stripH ? stripH + Math.round(90 * k) : 0);
-  let bottom = size.height - (story ? 150 : 120);
-  let top = bottom - contentH - inner * 2;
-  const traced = withTrace && hasTrace(data) && top - 120 > 220
-    && drawTrace(ctx, { ...data.trace } as ShareCardData, PAD, story ? 110 : 70, W - PAD * 2, top - (story ? 150 : 100), '#d9b8ff', solid);
+  const left = x0 + inner; const right = x1 - inner;
+  const stats = pickedStats(data, look);
+  const gap = Math.round(56 * k);
+
+  // What the card holds, top to bottom: title + date, the big number, the row of numbers, the structure strip.
+  const title = L.title ? data.title : '';
+  const subtitle = L.date ? data.subtitle : '';
+  const headH = (title ? Math.round(46 * k) : 0) + (subtitle ? Math.round(54 * k) : 0);
+  const heroStat = look.style === 'row' ? null : stats.find((s) => s.key === 'distance') ?? (look.style === 'big' ? stats[0] ?? null : null);
+  const heroBase = Math.round((look.style === 'big' ? 300 : 210) * k);
+  const heroSize = heroStat ? rowSize(ctx, [heroStat.value], heroBase, pw - inner * 2 - Math.round(170 * k), 800) : 0;
+  const heroH = heroStat ? Math.round(heroSize * 0.74) : 0;
+  const rowStats = look.style === 'big' ? [] : look.style === 'row' ? stats.map((s) => (s.key === 'distance' ? { ...s, label: data.labels.km } : s)) : stats.filter((s) => s !== heroStat);
+  const n = rowStats.length;
+  const rowValue = Math.round((n <= 2 ? 92 : n === 3 ? 76 : 64) * k);
+  const rowH = n ? Math.round(rowValue * 0.8 + 28 * k * 1.6 + 12 * k) : 0;
+  const stripOn = L.strip && look.style !== 'big' && data.strip.length > 0;
+  const stripH = stripOn ? Math.round(130 * k) : 0;
+  const legendH = stripOn ? Math.round(64 * k) : 0;
+  const blocks = [headH, heroH, rowH, stripH ? stripH + legendH : 0].filter((h) => h > 0);
+  const contentH = blocks.reduce((sum, h) => sum + h, 0) + gap * Math.max(0, blocks.length - 1);
+  const cardOn = L.card && blocks.length > 0;
+
+  const brandRoom = story ? 150 : 120;
+  let bottom = size.height - brandRoom;
+  let top = cardOn ? bottom - contentH - inner * 2 : bottom;
+  const mapTop = story ? 110 : 70;
+  const mapBottom = cardOn ? top - (story ? 70 : 50) : bottom - 40;
+  const traced = withTrace && L.map && hasTrace(data) && mapBottom - mapTop > 220
+    && drawTrace(ctx, { ...data.trace } as ShareCardData, PAD, mapTop, W - PAD * 2, mapBottom - mapTop, '#d9b8ff', solid || dark);
+  if (!cardOn) return traced ? mapBottom : mapTop;
   if (!traced) {
-    // No route (a treadmill run): the card sits in the middle, not under an empty sky.
+    // No map (turned off, or a treadmill run): the card sits in the middle, not under an empty sky.
     const height = bottom - top;
-    top = Math.round((size.height - height) / 2) - 30;
+    top = Math.round((size.height - height) / 2) - (look.sticker ? 0 : 30);
     bottom = top + height;
   }
-  panel(ctx, x0, top, pw, bottom - top, solid);
-  const right = x1 - inner;
-  const ringR = data.score != null ? Math.round(78 * k) : 0;
-  header(ctx, data, right, top + inner + Math.round(44 * k), pw - inner * 2 - (ringR ? ringR * 2 + 30 : 0), k);
-  if (data.score != null) ring(ctx, x0 + inner + ringR, top + inner + ringR, ringR, data.score, data.labels.score);
-  // Distance: the number on the right, its unit to its left (read right to left).
-  const distY = top + inner + Math.round(370 * k);
-  const distSize = Math.round(210 * k);
-  text(ctx, data.distance, right, distY, { size: distSize, weight: 800, align: 'right', dir: 'ltr' });
-  text(ctx, data.labels.km, right - measure(ctx, data.distance, 800, distSize) - 18, distY, { size: Math.round(54 * k), weight: 600, align: 'right', dir: 'rtl', alpha: 0.75 });
-  // Time, pace, HR: three columns, the first on the right.
-  const statsY = distY + Math.round(130 * k);
-  const col = (pw - inner * 2) / Math.max(1, data.stats.length);
-  data.stats.forEach((stat, i) => {
-    const cx = right - col * i;
-    text(ctx, stat.value, cx, statsY, { size: Math.round(70 * k), weight: 700, align: 'right', dir: 'ltr', maxWidth: col - 16 });
-    text(ctx, stat.label, cx, statsY + Math.round(46 * k), { size: Math.round(28 * k), weight: 500, align: 'right', dir: 'rtl', alpha: 0.7 });
-  });
-  if (stripH) {
-    const sy = statsY + Math.round(90 * k);
-    drawStrip(ctx, data.strip, x0 + inner, sy, pw - inner * 2, stripH);
-    const items = [{ color: 'rgba(205,180,255,0.62)', label: data.labels.warmCool }];
-    if (data.strip.some((bar) => bar.kind === 'work')) items.push({ color: AMBER, label: data.main ? `${data.labels.mainPart} · ${data.main.distanceKm.toFixed(1).replace(/\.0$/, '')} ${data.labels.km}` : data.labels.mainPart });
-    legend(ctx, items, right, sy + stripH + Math.round(52 * k), Math.round(28 * k));
+  // Minimal, row and big draw no box: the shadow the caller sets keeps the text legible on any ground.
+  if (boxed) panel(ctx, x0, top, pw, bottom - top, solid);
+
+  let y = top + inner;
+  if (headH) {
+    header(ctx, { ...data, title, subtitle }, right, y + Math.round(40 * k), pw - inner * 2, k);
+    y += headH + gap;
   }
+  if (heroStat) {
+    const unit = heroStat.key === 'distance' ? data.labels.km : heroStat.label;
+    tx(ctx, heroStat.value, right, y + heroH, { size: heroSize, weight: 800, align: 'right', dir: 'ltr' });
+    tx(ctx, unit, right - measure(ctx, heroStat.value, 800, heroSize) - Math.round(18 * k), y + heroH, { size: Math.round(Math.min(54, heroSize * 0.26) * k), weight: 600, align: 'right', dir: 'rtl', alpha: 0.75 });
+    y += heroH + gap;
+  }
+  if (n) {
+    if (look.style === 'row') {
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.fillStyle = dark ? 'rgba(23,20,30,0.25)' : 'rgba(255,255,255,0.35)'; ctx.fillRect(left, y - Math.round(gap / 2), right - left, 2); ctx.restore();
+    }
+    statRow(ctx, rowStats, left, right, y, k);
+    y += rowH + gap;
+  }
+  if (stripOn) {
+    drawStrip(ctx, data.strip, left, y, right - left, stripH);
+    const items = [{ color: easyColor(), label: data.labels.warmCool }];
+    if (data.strip.some((bar) => bar.kind === 'work')) items.push({ color: workColor(), label: data.main ? `${data.labels.mainPart} · ${data.main.distanceKm.toFixed(1).replace(/\.0$/, '')} ${data.labels.km}` : data.labels.mainPart });
+    legend(ctx, items, right, y + stripH + Math.round(50 * k), Math.round(28 * k));
+  }
+  return bottom;
 }
 
 // ---- reps chart and grouped table -------------------------------------------------------------------------
@@ -179,7 +272,7 @@ function drawRepsChart(ctx: CanvasRenderingContext2D, main: MainSet, x: number, 
     ctx.fillStyle = grad;
     ctx.beginPath(); ctx.roundRect(bx, y + h - bh, bw, bh, Math.min(8, bw / 2)); ctx.fill();
     if (rep.targetSeconds != null) {
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = ink();
       ctx.fillRect(bx - 3, y + h - share(rep.targetSeconds) * h - 2, bw + 6, 4);
     }
     if (rep.tone) {
@@ -189,7 +282,7 @@ function drawRepsChart(ctx: CanvasRenderingContext2D, main: MainSet, x: number, 
   });
   // Brackets under the chart: one per unit of the structure ("5×2K", "8×(1.5K+500m)").
   const parts = structureParts(reps.map((rep) => rep.length));
-  ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 2;
+  ctx.strokeStyle = hair(0.4); ctx.lineWidth = 2;
   for (const part of parts) {
     const r = xOf(part.start) + bw; const l = xOf(part.start + part.count - 1);
     ctx.beginPath(); ctx.moveTo(l, y + h + 16); ctx.lineTo(r, y + h + 16); ctx.stroke();
@@ -197,17 +290,17 @@ function drawRepsChart(ctx: CanvasRenderingContext2D, main: MainSet, x: number, 
   ctx.restore();
   for (const part of parts) {
     const r = xOf(part.start) + bw; const l = xOf(part.start + part.count - 1);
-    text(ctx, part.label, (l + r) / 2, y + h + 16 + labelSize * 1.35, { size: labelSize, weight: 700, align: 'center', dir: 'ltr', alpha: 0.8, maxWidth: Math.max(40, r - l) });
+    tx(ctx, part.label, (l + r) / 2, y + h + 16 + labelSize * 1.35, { size: labelSize, weight: 700, align: 'center', dir: 'ltr', alpha: 0.8, maxWidth: Math.max(40, r - l) });
   }
 }
 
 function chartLegend(ctx: CanvasRenderingContext2D, data: SummaryCardData, right: number, y: number, size: number) {
   legend(ctx, [
     { color: AMBER, label: data.labels.heightIsPace },
-    { color: '#ffffff', label: data.labels.target },
+    { color: ink(), label: data.labels.target },
     { color: PEACH, label: data.labels.faster, round: true },
     { color: BLUE, label: data.labels.slower, round: true },
-    { color: GOOD, label: data.labels.inRange, round: true },
+    { color: toneColor('good' as RepTone), label: data.labels.inRange, round: true },
   ], right, y, size);
 }
 
@@ -215,14 +308,14 @@ function drawGroupTable(ctx: CanvasRenderingContext2D, data: SummaryCardData, ma
   const w = x1 - x0;
   const cols = [x1, x1 - w * 0.42, x1 - w * 0.64, x1 - w * 0.84];
   const heads = [data.labels.reps, data.labels.avg, data.labels.fastest, data.labels.hr];
-  heads.forEach((head, i) => text(ctx, head, cols[i], y, { size: Math.round(26 * k), weight: 500, align: 'right', dir: 'rtl', alpha: 0.62 }));
-  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x0, y + 18, w, 2); ctx.restore();
+  heads.forEach((head, i) => tx(ctx, head, cols[i], y, { size: Math.round(26 * k), weight: 500, align: 'right', dir: 'rtl', alpha: 0.62 }));
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.fillStyle = hair(0.18); ctx.fillRect(x0, y + 18, w, 2); ctx.restore();
   main.groups.slice(0, 6).forEach((group, i) => {
     const ry = y + 18 + rowH * (i + 1) - rowH * 0.42;
-    text(ctx, `${group.reps.length}×${group.length}`, cols[0], ry, { size: Math.round(40 * k), weight: 800, align: 'right', dir: 'ltr', maxWidth: w * 0.4 });
-    text(ctx, paceText(group.avgPaceSeconds), cols[1], ry, { size: Math.round(40 * k), weight: 700, align: 'right', dir: 'ltr' });
-    text(ctx, paceText(group.bestPaceSeconds), cols[2], ry, { size: Math.round(40 * k), weight: 700, align: 'right', dir: 'ltr' });
-    text(ctx, group.avgHr != null ? String(group.avgHr) : '—', cols[3], ry, { size: Math.round(40 * k), weight: 700, align: 'right', dir: 'ltr' });
+    tx(ctx, `${group.reps.length}×${group.length}`, cols[0], ry, { size: Math.round(40 * k), weight: 800, align: 'right', dir: 'ltr', maxWidth: w * 0.4 });
+    tx(ctx, paceText(group.avgPaceSeconds), cols[1], ry, { size: Math.round(40 * k), weight: 700, align: 'right', dir: 'ltr' });
+    tx(ctx, paceText(group.bestPaceSeconds), cols[2], ry, { size: Math.round(40 * k), weight: 700, align: 'right', dir: 'ltr' });
+    tx(ctx, group.avgHr != null ? String(group.avgHr) : '—', cols[3], ry, { size: Math.round(40 * k), weight: 700, align: 'right', dir: 'ltr' });
     // One dot per rep, in run order from the right.
     ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)';
     const dot = Math.round(9 * k);
@@ -230,7 +323,7 @@ function drawGroupTable(ctx: CanvasRenderingContext2D, data: SummaryCardData, ma
       ctx.fillStyle = toneColor(rep.tone);
       ctx.beginPath(); ctx.arc(cols[0] - dot - j * (dot * 2 + 7), ry + Math.round(30 * k), dot, 0, Math.PI * 2); ctx.fill();
     });
-    ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x0, y + 18 + rowH * (i + 1), w, 2);
+    ctx.fillStyle = hair(0.08); ctx.fillRect(x0, y + 18 + rowH * (i + 1), w, 2);
     ctx.restore();
   });
 }
@@ -247,8 +340,8 @@ function drawMain(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, solid:
   const top = story ? 300 : 210;
   const bottom = size.height - (story ? 150 : 110);
   panel(ctx, x0, top, x1 - x0, bottom - top, solid);
-  text(ctx, data.labels.mainPart, right, top + inner + Math.round(40 * k), { size: Math.round(50 * k), weight: 800, align: 'right', dir: 'rtl' });
-  text(ctx, data.mainSub, right, top + inner + Math.round(92 * k), { size: Math.round(30 * k), weight: 500, align: 'right', dir: 'rtl', alpha: 0.72, maxWidth: x1 - x0 - inner * 2 });
+  tx(ctx, data.labels.mainPart, right, top + inner + Math.round(40 * k), { size: Math.round(50 * k), weight: 800, align: 'right', dir: 'rtl' });
+  tx(ctx, data.mainSub, right, top + inner + Math.round(92 * k), { size: Math.round(30 * k), weight: 500, align: 'right', dir: 'rtl', alpha: 0.72, maxWidth: x1 - x0 - inner * 2 });
   const rows = Math.min(6, main.groups.length);
   const rowH = Math.round(118 * k);
   const tableH = 40 + rowH * rows;
@@ -262,7 +355,7 @@ function drawMain(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, solid:
 // ---- carousel pages -------------------------------------------------------------------------------------
 
 function pageNumber(ctx: CanvasRenderingContext2D, page: number, pages: number) {
-  text(ctx, `${page}/${pages}`, PAD, 90, { size: 30, weight: 700, align: 'left', dir: 'ltr', alpha: 0.6 });
+  tx(ctx, `${page}/${pages}`, PAD, 90, { size: 30, weight: 700, align: 'left', dir: 'ltr', alpha: 0.6 });
 }
 
 function drawChartPage(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, solid: boolean, page: number, pages: number) {
@@ -287,17 +380,17 @@ function drawTablePage(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, s
   const cols = [x1, x1 - w * 0.12, x1 - w * 0.4, x1 - w * 0.62, x1 - w * 0.84];
   const heads = ['#', data.labels.length, data.labels.pace, data.labels.target, data.labels.hr];
   const headY = top + 80;
-  heads.forEach((head, i) => text(ctx, head, cols[i], headY, { size: 28, weight: 500, align: 'right', dir: 'rtl', alpha: 0.62 }));
-  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x0, headY + 22, w, 2); ctx.restore();
+  heads.forEach((head, i) => tx(ctx, head, cols[i], headY, { size: 28, weight: 500, align: 'right', dir: 'rtl', alpha: 0.62 }));
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.fillStyle = hair(0.18); ctx.fillRect(x0, headY + 22, w, 2); ctx.restore();
   const rowH = Math.min(104, (bottom - headY - 60) / 8);
   image.reps.forEach((rep, i) => {
     const ry = headY + 22 + rowH * (i + 1) - rowH * 0.34;
-    text(ctx, String(image.firstNumber + i), cols[0], ry, { size: 38, weight: 700, align: 'right', dir: 'ltr', alpha: 0.6 });
-    text(ctx, rep.length, cols[1], ry, { size: 40, weight: 800, align: 'right', dir: 'ltr' });
-    text(ctx, paceText(rep.paceSeconds), cols[2], ry, { size: 44, weight: 800, align: 'right', dir: 'ltr', color: rep.tone ? toneColor(rep.tone) : '#fff' });
-    text(ctx, rep.targetSeconds != null ? paceText(rep.targetSeconds) : '—', cols[3], ry, { size: 38, weight: 600, align: 'right', dir: 'ltr', alpha: 0.66 });
-    text(ctx, rep.avgHr != null ? String(Math.round(rep.avgHr)) : '—', cols[4], ry, { size: 38, weight: 600, align: 'right', dir: 'ltr', alpha: 0.85 });
-    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x0, headY + 22 + rowH * (i + 1), w, 2); ctx.restore();
+    tx(ctx, String(image.firstNumber + i), cols[0], ry, { size: 38, weight: 700, align: 'right', dir: 'ltr', alpha: 0.6 });
+    tx(ctx, rep.length, cols[1], ry, { size: 40, weight: 800, align: 'right', dir: 'ltr' });
+    tx(ctx, paceText(rep.paceSeconds), cols[2], ry, { size: 44, weight: 800, align: 'right', dir: 'ltr', color: rep.tone ? toneColor(rep.tone) : ink() });
+    tx(ctx, rep.targetSeconds != null ? paceText(rep.targetSeconds) : '—', cols[3], ry, { size: 38, weight: 600, align: 'right', dir: 'ltr', alpha: 0.66 });
+    tx(ctx, rep.avgHr != null ? String(Math.round(rep.avgHr)) : '—', cols[4], ry, { size: 38, weight: 600, align: 'right', dir: 'ltr', alpha: 0.85 });
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.fillStyle = hair(0.08); ctx.fillRect(x0, headY + 22 + rowH * (i + 1), w, 2); ctx.restore();
   });
 }
 
@@ -305,18 +398,39 @@ function drawTablePage(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, s
 export function drawSummaryImage(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions): void {
   ctx.save();
   ctx.clearRect(0, 0, o.size.width, o.size.height);
-  drawBackground(ctx, o.size, o.background);
-  const solid = o.background.kind === 'transparent' || o.background.kind === 'photo';
-  ctx.shadowColor = solid ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.25)';
+  const sticker = Boolean(o.look?.sticker);
+  dark = o.look?.ink === 'dark';
+  drawBackground(ctx, o.size, sticker ? { kind: 'transparent' } : o.background);
+  const solid = sticker || o.background.kind === 'transparent' || o.background.kind === 'photo';
+  // Dark text sits on a light photo: a soft light halo instead of a dark shadow.
+  ctx.shadowColor = dark ? 'rgba(255,255,255,0.35)' : solid ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.25)';
   ctx.shadowBlur = solid ? 12 : 6;
-  ctx.shadowOffsetY = 2;
+  ctx.shadowOffsetY = dark ? 0 : 2;
   const image = o.image;
-  if (image.kind === 'summary') drawSummary(ctx, o, solid);
+  let bottom = o.size.height;
+  if (image.kind === 'summary') bottom = drawSummary(ctx, o, solid);
   else if (image.kind === 'main') drawMain(ctx, o, solid);
   else if (image.kind === 'chart') drawChartPage(ctx, o, solid, image.page, image.pages);
   else drawTablePage(ctx, o, solid, image);
-  drawBrand(ctx, { brand: o.data.brand } as ShareCardData, o.size, 64);
+  // A sticker is cropped to its content: the brand goes right under it, not at the far bottom edge.
+  const brandSize = sticker && image.kind === 'summary' ? { ...o.size, height: Math.min(o.size.height, bottom + 110) } : o.size;
+  drawBrand(ctx, { brand: o.data.brand } as ShareCardData, brandSize, 64, ink());
   ctx.restore();
+  dark = false;
+}
+
+/** The box of everything drawn (alpha above a whisper), padded; the whole canvas when nothing was drawn. */
+export function contentBox(ctx: CanvasRenderingContext2D, width: number, height: number, pad = 36): { x: number; y: number; w: number; h: number } {
+  const { data } = ctx.getImageData(0, 0, width, height);
+  let minX = width; let minY = height; let maxX = -1; let maxY = -1;
+  for (let y = 0; y < height; y += 2) {
+    for (let x = 0; x < width; x += 2) {
+      if (data[(y * width + x) * 4 + 3] > 12) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+    }
+  }
+  if (maxX < 0) return { x: 0, y: 0, w: width, h: height };
+  const x = Math.max(0, minX - pad); const y = Math.max(0, minY - pad);
+  return { x, y, w: Math.min(width, maxX + pad) - x, h: Math.min(height, maxY + pad) - y };
 }
 
 /** The first carousel page is the summary without the route (a post has no room for both). */
@@ -338,5 +452,13 @@ export async function renderSummaryBlob(o: SummaryRenderOptions): Promise<Blob> 
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('canvas-unavailable');
   drawSummaryImage(ctx, o);
-  return new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob-failed'))), 'image/png'));
+  let out = canvas;
+  if (o.look?.sticker) {
+    // A sticker is only its content on a transparent ground, to be placed over a photo in the story.
+    const box = contentBox(ctx, canvas.width, canvas.height);
+    out = document.createElement('canvas');
+    out.width = box.w; out.height = box.h;
+    out.getContext('2d')?.drawImage(canvas, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+  }
+  return new Promise<Blob>((resolve, reject) => out.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob-failed'))), 'image/png'));
 }
