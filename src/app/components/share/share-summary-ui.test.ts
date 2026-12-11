@@ -60,8 +60,32 @@ test('a Latin title is drawn left to right so its closing bracket stays at the e
   assert.match(renderer, /dir: titleDir\(data\.title\)/);
 });
 
-test('map, card, strip, title and date are separate layers; the map and the card are never both off', () => {
-  assert.match(renderer, /SUMMARY_LAYERS: ReadonlyArray<SummaryLayer> = \['map', 'card', 'strip', 'title', 'date'\]/);
+test('the summary title and big number are centred on the brand axis; the main-part pages keep their right heading', () => {
+  assert.match(renderer, /header\(ctx, \{ \.\.\.data, title, subtitle: '' \}, \(left \+ right\) \/ 2, y \+ Math\.round\(40 \* k\), pw - inner \* 2, k, 'center'\);/);
+  // Every other header call (main part, chart pages) keeps the right-aligned default.
+  assert.equal((renderer.match(/header\(ctx, [^\n]*'center'\)/g) ?? []).length, 1);
+  assert.match(renderer, /align: 'center' \| 'right' = 'right'/);
+  assert.match(renderer, /const numRight = Math\.round\(\(left \+ right\) \/ 2 \+ groupW \/ 2\);/);
+  assert.doesNotMatch(renderer, /tx\(ctx, heroStat\.value, right,/);
+});
+
+test('the map can sit behind the numbers, over the photo or colour, faded, with the card centred', () => {
+  assert.match(renderer, /mapPlace\?: 'top' \| 'behind';/);
+  assert.match(renderer, /const behind = look\.mapPlace === 'behind' && cardOn;/);
+  assert.match(renderer, /'#d9b8ff', solid \|\| dark, behind \? 0\.32 : 1\)/);
+  assert.match(renderer, /if \(!traced \|\| behind\) \{/);
+  // The background is drawn before the summary, so a photo or colour stays under the map.
+  const draw = renderer.slice(renderer.indexOf('export function drawSummaryImage('));
+  assert.ok(draw.indexOf('drawBackground(') < draw.indexOf('drawSummary('));
+  assert.match(composer, /mapPlace: raw\.mapPlace === 'behind' \? 'behind' : 'top'/);
+  assert.match(composer, /layer === 'map' && look\.layers\.map && look\.layers\.card \?/);
+  assert.match(composer, /value: 'behind', label: t\('Map behind the numbers'\)/);
+});
+
+test('map, card, strip and title are separate layers (no date, owner 2026-12-11); the map and the card are never both off', () => {
+  assert.match(renderer, /SUMMARY_LAYERS: ReadonlyArray<SummaryLayer> = \['map', 'card', 'strip', 'title'\]/);
+  assert.doesNotMatch(renderer, /L\.date/);
+  assert.match(composer, /layers: Object\.fromEntries\(SUMMARY_LAYERS\.map/);
   assert.match(composer, /if \(!layers\.map && !layers\.card\) return current;/);
   assert.match(renderer, /L\.map && hasTrace\(data\)/);
 });
