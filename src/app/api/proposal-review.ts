@@ -87,8 +87,30 @@ export interface ProposalNotesReport {
     /** What the note means for the proposal engine. */
     reading: string;
   }>;
-  suggestions: Array<{ title: string; detail: string }>;
+  suggestions: Array<{
+    /** "s1", "s2"... */
+    id: string;
+    title: string;
+    detail: string;
+    /** null = not decided yet */
+    decision?: NotesSuggestionDecision | null;
+    decidedAt?: string | null;
+  }>;
   handledAt?: string | null;
+}
+
+export type NotesSuggestionDecision = 'approved' | 'rejected';
+
+/**
+ * PUT /api/coach/proposal-review/notes-report/suggestions/{id}: "אישור" / "דחייה" on one suggestion (null = undecided
+ * again). The decision is kept for good; once every suggestion is decided the report leaves Today.
+ */
+export async function decideNotesSuggestion(id: string, decision: NotesSuggestionDecision | null) {
+  const response = await apiClient.put<ProposalNotesReportResponse>(
+    `/api/coach/proposal-review/notes-report/suggestions/${encodeURIComponent(id)}`,
+    { decision: decision ?? '' },
+  );
+  return response.data;
 }
 
 /** open = it waits on Today under "לטיפול" (not marked handled). report = null before the first one. */

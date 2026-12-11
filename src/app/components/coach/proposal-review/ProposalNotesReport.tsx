@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Check, Sparkles } from 'lucide-react';
+import { Check, Sparkles, X } from 'lucide-react';
 import {
+  decideNotesSuggestion,
   getProposalNotesReport,
   markProposalNotesReportHandled,
+  type NotesSuggestionDecision,
   type ProposalNotesReport,
   type ProposalNotesReportResponse,
 } from '../../../api/proposal-review.ts';
 import { ltr, t, tn } from '../../../i18n/i18n.ts';
 import { BottomSheet, CardChevron } from '../../glass';
 import { PROPOSAL_REVIEW_PATH, weekRangeText } from './proposal-review.ts';
-import { isolateLatin, notesByAthlete, reportTimeText } from './notes-report.ts';
+import { isolateLatin, notesByAthlete, reportTimeText, undecidedCount } from './notes-report.ts';
 
 /**
  * Claude reads the coach's new debrief notes once a day (backend tools/proposal-notes-daily) and writes what they
@@ -34,22 +36,33 @@ export function ProposalNotesReportLead() {
   const [state, setState] = useNotesReport();
   const [open, setOpen] = useState(false);
   const report = state?.report;
-  if (!report || !state?.open) return null;
+  // The sheet stays open after the last decision closes the report; the row goes when it closes.
+  if (!report || (!state?.open && !open)) return null;
+  const waiting = undecidedCount(report);
   return (
     <>
-      <button type="button" className="g-cm-lead-row flex w-full min-w-0 items-start gap-3 text-start text-g-text" onClick={() => setOpen(true)} data-section="proposal-notes-report">
-        <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="t-body font-semibold">{t('Analysis of your review notes')}</span>
-          <span className="g-small g-muted">{tn(report.noteCount, '{count} new note', '{count} new notes')} · {reportTimeText(report.createdAt)}</span>
-          <span className="g-small text-g-text-2 g-notes-report-clamp">{isolateLatin(report.summary)}</span>
-        </span>
-        <CardChevron className="mt-0.5" />
-      </button>
+      {state?.open ? (
+        <button type="button" className="g-cm-lead-row flex w-full min-w-0 items-start gap-3 text-start text-g-text" onClick={() => setOpen(true)} data-section="proposal-notes-report">
+          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="t-body font-semibold">{t('Analysis of your review notes')}</span>
+            <span className="g-small g-muted">
+              {[
+                tn(report.noteCount, '{count} new note', '{count} new notes'),
+                waiting ? tn(waiting, '{count} suggestions to decide', '{count} suggestions to decide') : '',
+                reportTimeText(report.createdAt),
+              ].filter(Boolean).join(' · ')}
+            </span>
+            <span className="g-small text-g-text-2 g-notes-report-clamp">{isolateLatin(report.summary)}</span>
+          </span>
+          <CardChevron className="mt-0.5" />
+        </button>
+      ) : null}
       <ProposalNotesReportSheet
         report={open ? report : null}
-        canMarkHandled
+        canMarkHandled={Boolean(state?.open)}
         onOpenChange={setOpen}
+        onChange={setState}
         onHandled={(response) => { setState(response); setOpen(false); }}
       />
     </>
@@ -72,6 +85,7 @@ export function ProposalNotesReportButton() {
         report={open ? report : null}
         canMarkHandled={state.open}
         onOpenChange={setOpen}
+        onChange={setState}
         onHandled={(response) => { setState(response); setOpen(false); }}
         inReview
       />
@@ -79,16 +93,28 @@ export function ProposalNotesReportButton() {
   );
 }
 
-function ProposalNotesReportSheet({ report, canMarkHandled, onOpenChange, onHandled, inReview = false }: {
+function ProposalNotesReportSheet({ report, canMarkHandled, onOpenChange, onChange, onHandled, inReview = false }: {
   report: ProposalNotesReport | null;
   canMarkHandled: boolean;
   onOpenChange: (open: boolean) => void;
+  onChange: (response: ProposalNotesReportResponse) => void;
   onHandled: (response: ProposalNotesReportResponse) => void;
   inReview?: boolean;
 }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
+  const [deciding, setDeciding] = useState<string | null>(null);
   const [error, setError] = useState('');
+
+  // The same button again undoes the decision.
+  const decide = useCallback((id: string, current: NotesSuggestionDecision | null | undefined, next: NotesSuggestionDecision) => {
+    setDeciding(id);
+    setError('');
+    decideNotesSuggestion(id, current === next ? null : next)
+      .then(onChange)
+      .catch(() => setError(t('The decision was not saved. Try again')))
+      .finally(() => setDeciding(null));
+  }, [onChange]);
 
   const markHandled = useCallback(() => {
     setBusy(true);
@@ -139,9 +165,21 @@ function ProposalNotesReportSheet({ report, canMarkHandled, onOpenChange, onHand
               <p className="g-small g-muted m-0">{t('Nothing changes in the engine without your approval')}</p>
               <ol className="m-0 flex min-w-0 list-none flex-col gap-2 p-0">
                 {report.suggestions.map((item, index) => (
-                  <li key={index} className="g-glass g-card flex min-w-0 flex-col gap-1" style={{ padding: 12 }}>
+                  <li key={item.id || index} className="g-glass g-card flex min-w-0 flex-col gap-2" style={{ padding: 12 }} data-testid={`notes-suggestion-${item.id}`} data-decision={item.decision ?? 'none'}>
                     <span className="t-body font-semibold text-g-text">{isolateLatin(item.title)}</span>
                     {item.detail ? <span className="g-small text-g-text-2">{isolateLatin(item.detail)}</span> : null}
+                    {item.id ? (
+                      <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label={t('Decision')}>
+                        <button type="button" className="g-chip g-chip-sm g-glass g-notes-decision" data-tone="approved" aria-pressed={item.decision === 'approved'}
+                          disabled={deciding === item.id} onClick={() => decide(item.id, item.decision, 'approved')}>
+                          <Check aria-hidden="true" />{t('Approve')}
+                        </button>
+                        <button type="button" className="g-chip g-chip-sm g-glass g-notes-decision" data-tone="rejected" aria-pressed={item.decision === 'rejected'}
+                          disabled={deciding === item.id} onClick={() => decide(item.id, item.decision, 'rejected')}>
+                          <X aria-hidden="true" />{t('Reject')}
+                        </button>
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ol>

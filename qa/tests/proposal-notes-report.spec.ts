@@ -24,8 +24,52 @@ const fixture = {
 function report() {
   const file = process.env.QA_NOTES_REPORT_FILE;
   const body = file ? JSON.parse(readFileSync(file, 'utf8')) : fixture;
-  return { clubId: 'qa', createdAt: '2026-12-11T04:03:00Z', notesUntil: '2026-12-11T03:00:00Z', noteCount: body.notes.length, handledAt: null, ...body };
+  const suggestions = body.suggestions.map((item: { title: string; detail: string }, index: number) => ({ id: `s${index + 1}`, decision: null, ...item }));
+  return { clubId: 'qa', createdAt: '2026-12-11T04:03:00Z', notesUntil: '2026-12-11T03:00:00Z', noteCount: body.notes.length, handledAt: null, ...body, suggestions };
 }
+
+test('every suggestion is approved or rejected; the last decision closes the report on Today', async ({ page }, info) => {
+  test.setTimeout(90_000);
+  const state = report();
+  const sent: string[] = [];
+  await page.route('**/api/coach/proposal-review/notes-report/suggestions/*', async (route) => {
+    const id = route.request().url().split('/').pop()!;
+    const decision = (route.request().postDataJSON() as { decision: string }).decision || null;
+    sent.push(`${id}:${decision ?? ''}`);
+    state.suggestions = state.suggestions.map((item: { id: string }) => (item.id === id ? { ...item, decision } : item));
+    const open = state.suggestions.some((item: { decision: string | null }) => !item.decision);
+    await route.fulfill({ json: { report: { ...state, handledAt: open ? null : '2026-12-11T05:00:00Z' }, open } });
+  });
+  await page.route('**/api/coach/proposal-review/notes-report', (route) => route.fulfill({ json: { report: state, open: true } }));
+  await page.goto('/planning');
+  const row = page.locator('[data-section="proposal-notes-report"]');
+  await expect(row).toContainText('להחלטה', { timeout: 30_000 });
+  await row.click();
+
+  const ids = state.suggestions.map((item: { id: string }) => item.id);
+  const first = page.getByTestId(`notes-suggestion-${ids[0]}`);
+  await first.getByRole('button', { name: 'אישור' }).click();
+  await expect(first).toHaveAttribute('data-decision', 'approved');
+  await expect(first.getByRole('button', { name: 'אישור' })).toHaveAttribute('aria-pressed', 'true');
+  // The same button again undoes it.
+  await first.getByRole('button', { name: 'אישור' }).click();
+  await expect(first).toHaveAttribute('data-decision', 'none');
+  await first.getByRole('button', { name: 'אישור' }).click();
+  for (const id of ids.slice(1)) {
+    await page.getByTestId(`notes-suggestion-${id}`).getByRole('button', { name: 'דחייה' }).click();
+    await expect(page.getByTestId(`notes-suggestion-${id}`)).toHaveAttribute('data-decision', 'rejected');
+  }
+  await page.getByTestId('proposal-notes-report').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath(`decisions-${info.project.name}.png`) });
+  expect(sent[0]).toBe(`${ids[0]}:approved`);
+  expect(sent[1]).toBe(`${ids[0]}:`);
+
+  // Every suggestion decided: the sheet stays until closed, then the row is gone.
+  await expect(page.getByTestId('proposal-notes-report-handled')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('proposal-notes-report')).toHaveCount(0);
+  await expect(row).toHaveCount(0);
+});
 
 async function answer(page: Page, open: boolean) {
   let handled = false;

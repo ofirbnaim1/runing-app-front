@@ -16,6 +16,9 @@ export const proposalReviewHe: Dictionary = {
   'Your note': 'ההערה שלך',
   'What it means for the engine': 'מה זה אומר על המנוע',
   'Could not mark it handled. Try again': 'הסימון לא נשמר. כדאי לנסות שוב',
+  'The decision was not saved. Try again': 'ההחלטה לא נשמרה. כדאי לנסות שוב',
+  Decision: 'החלטה',
+  '{count} suggestions to decide': { one: 'הצעה אחת להחלטה', two: 'שתי הצעות להחלטה', other: '{count} הצעות להחלטה' },
   'Proposal score': 'ציון ההצעות',
   'out of 100': 'מתוך 100',
   'Only quality sessions and long runs are counted; easy runs are not. Every session you schedule is compared with my proposal, from any screen.':

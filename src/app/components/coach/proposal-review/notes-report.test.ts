@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { isolateLatin, notesByAthlete, reportTimeText } from './notes-report.ts';
+import { isolateLatin, notesByAthlete, reportTimeText, undecidedCount } from './notes-report.ts';
 
 // Claude's daily reading of the coach's debrief notes (2026-12-11): a row on Today under "לטיפול" while it waits,
 // the report in a sheet, "סימון כטופל" closes it; the proposal review screen opens the latest one at any time.
@@ -28,6 +28,14 @@ test('notes are grouped by athlete in report order', () => {
   assert.deepEqual(groups.map((group) => [group.name, group.notes.map((item) => item.itemKey)]), [['אביב', ['1', '3']], ['חן', ['2']]]);
 });
 
+test('undecided suggestions are counted', () => {
+  assert.equal(undecidedCount({ suggestions: [
+    { id: 's1', title: 'a', detail: '', decision: 'approved' },
+    { id: 's2', title: 'b', detail: '', decision: null },
+    { id: 's3', title: 'c', detail: '' },
+  ] }), 2);
+});
+
 test('report time reads day.month · hh:mm', () => {
   assert.match(reportTimeText('2026-12-11T04:03:00Z'), /^\d{1,2}\.12 · \d{2}:03$/);
   assert.equal(reportTimeText('bad'), '');
@@ -43,6 +51,10 @@ test('Today shows the report inside "לטיפול"; the review screen keeps it r
   assert.match(api, /apiClient\.put<ProposalNotesReportResponse>\('\/api\/coach\/proposal-review\/notes-report\/handled'\)/);
   const sheet = readFileSync('src/app/components/coach/proposal-review/ProposalNotesReport.tsx', 'utf8');
   // The row shows only while the report waits; the whole row opens it.
-  assert.match(sheet, /if \(!report \|\| !state\?\.open\) return null;/);
+  assert.match(sheet, /if \(!report \|\| \(!state\?\.open && !open\)\) return null;/);
+  assert.match(sheet, /\{state\?\.open \? \(\s*<button type="button" className="g-cm-lead-row/);
+  // Every suggestion: "אישור" / "דחייה"; the same button again undoes it.
+  assert.match(sheet, /decideNotesSuggestion\(id, current === next \? null : next\)/);
+  assert.match(api, /`\/api\/coach\/proposal-review\/notes-report\/suggestions\/\$\{encodeURIComponent\(id\)\}`/);
   assert.match(sheet, /className="g-cm-lead-row[^"]*" onClick=\{\(\) => setOpen\(true\)\}/);
 });

@@ -22,6 +22,11 @@ export function isolateLatin(text: string): string {
 
 const count = (text: string, char: string) => text.split(char).length - 1;
 
+/** Suggestions the coach has not approved or rejected yet. */
+export function undecidedCount(report: Pick<ProposalNotesReport, 'suggestions'>): number {
+  return report.suggestions.filter((item) => !item.decision).length;
+}
+
 export type ReportNote = ProposalNotesReport['notes'][number];
 
 /** The report's notes by athlete, in the order the report lists them. */
