@@ -157,6 +157,33 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(folded, /data-main="true"[^>]*><span class="g-ruler-name">6\s×\s1\.00\skm</);
     assert.doesNotMatch(folded, /g-ruler-detail|g-step-pace/, 'one row of names, no lengths or paces');
 
+    // A main part of single steps without a set (2K@3:50 › 500@3:22 › 1.5K@3:35): each block is as tall as its pace,
+    // the fastest the tallest, like the chart. Before the fix every block was drawn full height.
+    const progression = buildStructureSegments([
+      stepOf('wu', { stepType: 'warmup', advancementType: 'lap_button_press', durationValue: null, durationUnit: '' }),
+      stepOf('a', { durationKind: 'distance', durationValue: 2, durationUnit: 'km', plannedNotes: '3:50' }),
+      stepOf('b', { durationKind: 'distance', durationValue: 0.5, durationUnit: 'km', plannedNotes: '3:22' }),
+      stepOf('c', { durationKind: 'distance', durationValue: 1.5, durationUnit: 'km', plannedNotes: '3:35' }),
+      stepOf('cd', { stepType: 'cooldown', advancementType: 'lap_button_press', durationValue: null, durationUnit: '' }),
+    ]);
+    const paced = render(buildTodayOverview({ workouts: [plan('evening', 'planned')], runs: [], todayKey: TODAY, today: { date: TODAY, runs: [] } }), {
+      stepSegments: segments,
+      stepStructure: progression,
+    });
+    const heights = [...paced.matchAll(/class="g-step-fill"[^>]*style="[^"]*height:(\d+)%/g)].map((match) => Number(match[1]));
+    assert.equal(heights.length, 3, 'the three paced steps carry a height');
+    assert.ok(heights[1] > heights[2] && heights[2] > heights[0], `faster is taller (3:22 > 3:35 > 3:50): ${heights.join(', ')}`);
+
+    // 2026-12-11: an open warm-up beside a 21-step main part got a few px and showed one clipped letter. A side
+    // sliver too narrow even for the short name stays unnamed; the main part and a strides sliver keep theirs.
+    const { rulerNameOf } = await server.ssrLoadModule('/src/app/components/home/TodayCard.tsx');
+    assert.deepEqual(rulerNameOf('Warmup', null, false), { name: 'Warmup', spill: false }, 'before the width is known, the full name');
+    assert.deepEqual(rulerNameOf('Warmup', 120, false), { name: 'Warmup', spill: false });
+    assert.deepEqual(rulerNameOf('Warmup', 40, false), { name: 'War.', spill: false }, 'room for the short name');
+    assert.deepEqual(rulerNameOf('Warmup', 6, false), { name: null, spill: false }, 'a sliver: no clipped letter');
+    assert.deepEqual(rulerNameOf('4 × 100 m strides', 6, false), { name: 'Strides', spill: true });
+    assert.equal(rulerNameOf('Main part · 21 segments', 6, true).name, 'Main part · 21 segments', 'the main part keeps its name');
+
     // Rest day: a calm empty state, with what comes next.
     const rest = render(buildTodayOverview({
       workouts: [plan('fri', 'planned', { scheduledDate: '2026-10-16', title: 'Tempo' })],

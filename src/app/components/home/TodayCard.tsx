@@ -88,6 +88,21 @@ function TodayBlocks({ segments, structure, played = false }: { segments: StepBa
 const NAME_CHAR_PX = 6.6;
 
 /**
+ * The name under one chapter, given its room in px (null before the width is measured): the full name when it fits,
+ * else the short one. A strides sliver keeps "Strides" spilling over its neighbours. A side sliver (an open warm-up
+ * beside a long main part) too narrow even for the short name stays unnamed, since a clipped first letter reads as
+ * noise; the main part always keeps its name.
+ */
+export function rulerNameOf(label: string, room: number | null, main: boolean): { name: string | null; spill: boolean } {
+  const fits = (text: string) => room == null || text.length * NAME_CHAR_PX + 8 <= room;
+  if (fits(label)) return { name: label, spill: false };
+  const name = abbreviateChapter(label);
+  if (fits(name) || main) return { name, spill: false };
+  if (name === 'Strides') return { name, spill: true };
+  return { name: null, spill: false };
+}
+
+/**
  * The structure chart's own layout without its text above: a set of three or more repetitions is one motif (one
  * repetition at full size), and a single row under the blocks names each chapter ("Warmup", "4 × (400 m + 1K)").
  * A chapter too narrow for its name shortens it; the full name is in its title.
@@ -100,6 +115,8 @@ function TodayStructure({ segments, label, played }: { segments: StructureSegmen
   const count = items.reduce((total, item) => total + (item.kind === 'motif' ? item.steps.length : 1), 0);
   const dense = count > 24 ? 'true' : undefined;
   const chapterTotal = chapters.reduce((total, chapter) => total + Math.max(chapter.weight, 1), 0) || 1;
+  // A main part without a set (a progression of single steps) is drawn by pace too: faster = taller, as in the chart.
+  const runHeights: Record<string, number> = Object.assign({}, ...chapters.map((chapter) => chapter.heights ?? {}));
   let index = 0;
   const block = (segment: StructureSegment, heightPercent?: number) => {
     const delay = blockRiseDelay(index, count);
@@ -115,7 +132,7 @@ function TodayStructure({ segments, label, played }: { segments: StructureSegmen
       <div className="g-today-blocks" data-dense={dense} data-played={played ? 'true' : undefined} role="img" aria-label={label} data-testid="today-step-bar">
         {items.map((item) =>
           item.kind === 'step' ? (
-            block(item.segment)
+            block(item.segment, runHeights[item.segment.key])
           ) : (
             <div key={item.key} className="g-motif" data-compact="true" style={{ flexGrow: Math.max(item.weight, 1), flexBasis: 0 }}>
               {item.steps.map((step) => block(step.segment, step.heightPercent))}
@@ -126,14 +143,11 @@ function TodayStructure({ segments, label, played }: { segments: StructureSegmen
       {chapters.length > 0 ? (
         <div className="g-structure-ruler g-today-names mt-1.5 flex w-full min-w-0" data-dense={dense} data-played={played ? 'true' : undefined} aria-hidden="true" data-testid="today-step-names">
           {chapters.map((chapter) => {
-            const room = (Math.max(chapter.weight, 1) / chapterTotal) * width;
-            const narrow = width > 0 && chapter.label.length * NAME_CHAR_PX + 8 > room;
-            const name = narrow ? abbreviateChapter(chapter.label) : chapter.label;
-            // A strides sliver is narrower than its word: "Strides" sits centred over it and its neighbours' edges.
-            const spill = narrow && name === 'Strides' && name.length * NAME_CHAR_PX + 8 > room;
+            const room = width > 0 ? (Math.max(chapter.weight, 1) / chapterTotal) * width : null;
+            const { name, spill } = rulerNameOf(chapter.label, room, chapter.main);
             return (
               <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} data-spill={spill ? 'true' : undefined} style={{ flexGrow: Math.max(chapter.weight, 1), flexBasis: 0 }}>
-                <span className="g-ruler-name">{name}</span>
+                {name ? <span className="g-ruler-name">{name}</span> : null}
               </span>
             );
           })}
@@ -186,7 +200,9 @@ function Header({ chip }: { chip?: ReactNode }) {
 /** "15.00 km · 1:20:00 · 5:20 /km · 142 ♥" on one line under the title; the heart rate only when the watch had one. */
 function Totals({ overview }: { overview: HomeTodayOverview }) {
   const { totals } = overview;
+  // The clip hides the dot of a number that wraps to the start of a line, so no line starts or ends with a dot.
   return (
+    <div className="g-today-nums-clip">
     <dl className="g-today-nums" data-testid="today-totals">
       <div><dt className="sr-only">{t('Distance')}</dt><dd><Ltr>{formatDistanceValue(totals.distanceKm)}</Ltr><span className="g-today-big-unit">{t('km')}</span></dd></div>
       <div><dt className="sr-only">{t('Time')}</dt><dd><Ltr>{formatDuration(totals.movingSeconds)}</Ltr></dd></div>
@@ -195,6 +211,7 @@ function Totals({ overview }: { overview: HomeTodayOverview }) {
         <div data-testid="today-totals-hr"><dt className="sr-only">{t('Avg HR')}</dt><dd><Ltr>{String(totals.avgHr)}</Ltr><Heart aria-hidden="true" className="g-today-hr-icon" /><span className="sr-only">{t('bpm')}</span></dd></div>
       ) : null}
     </dl>
+    </div>
   );
 }
 
