@@ -33,9 +33,11 @@ type Props = {
   avgPaceSeconds: number | null;
   /** The distance is the treadmill's, typed by the athlete (the score follows it too). */
   treadmill?: boolean;
+  /** The distance / time / HR / pace row; off on the run page, where the run summary card above shows them (2026-12-11). */
+  showFacts?: boolean;
 };
 
-export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm, planned, actualSeconds, avgHr, maxHr, avgPaceSeconds, treadmill = false }: Props) {
+export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm, planned, actualSeconds, avgHr, maxHr, avgPaceSeconds, treadmill = false, showFacts = true }: Props) {
   const [scoreInfoOpen, setScoreInfoOpen] = useState(false);
   const scoreInfoId = useId();
   const grade = reviewGrade(score);
@@ -88,6 +90,7 @@ export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm,
       </div>
       {/* Each fact is as wide as its own text and the row spreads them edge to edge, so four fit a 360px phone
           without crowding; a row that still runs out of room wraps instead of overlapping. */}
+      {showFacts ? (
       <dl className="m-0 flex flex-wrap items-start justify-between gap-x-3 gap-y-3" data-testid="review-facts">
         {facts.map((fact) => (
           <div key={fact.key} className="flex min-w-0 flex-col items-start gap-1 text-start" data-testid={`review-fact-${fact.key}`}>
@@ -99,6 +102,7 @@ export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm,
           </div>
         ))}
       </dl>
+      ) : null}
       <div className="flex flex-col gap-2.5" data-testid="review-pillars">
         <Pillar label={t('Pace accuracy')} value={pillars.pace} info={t('How close you ran to the target pace in each segment. Inside the range is full marks; the further off, the lower.')} />
         <Pillar label={t('Completion')} value={pillars.completion} info={t('How much of the planned segments you ran, by their time or distance.')} />

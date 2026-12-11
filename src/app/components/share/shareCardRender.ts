@@ -7,7 +7,9 @@ export type ShareBackground =
   | { kind: 'photo'; image: ShareImage; framing: PhotoFraming }
   | { kind: 'gradient'; index: number }
   | { kind: 'structure'; index: number; bars: ReadonlyArray<StructureBarInput> }
-  | { kind: 'transparent' };
+  | { kind: 'transparent' }
+  /** The app's own night (owner 2026-12-11): deep violet-black with a lilac and an amber glow. The default. */
+  | { kind: 'night' };
 
 export interface ShareGradient { id: string; stops: [string, string, string]; angle: number; glow: string }
 
@@ -54,9 +56,11 @@ export interface ShareRenderOptions {
 }
 
 const FONT = "'Geist','Heebo',system-ui,-apple-system,'Segoe UI',sans-serif";
-const W = 1080;
+export const W = 1080;
+/** A story is 1920 tall; the 4:5 post (1350) keeps the shorter layout. */
+export const STORY_MIN_HEIGHT = 1600;
 
-function font(weight: number, px: number) { return `${weight} ${px}px ${FONT}`; }
+export function font(weight: number, px: number) { return `${weight} ${px}px ${FONT}`; }
 
 /** Resolves once the card fonts are ready, so the first export never falls back to a system face. */
 export async function ensureShareFonts(): Promise<void> {
@@ -75,9 +79,23 @@ function gradientAt(index: number): ShareGradient {
   return SHARE_GRADIENTS[((index % SHARE_GRADIENTS.length) + SHARE_GRADIENTS.length) % SHARE_GRADIENTS.length];
 }
 
-function drawBackground(ctx: CanvasRenderingContext2D, size: ShareSize, bg: ShareBackground) {
+/** The night background: the app's dark ground, lilac light from the top corner and amber from the bottom one. */
+function paintNight(ctx: CanvasRenderingContext2D, size: ShareSize) {
+  const { width, height } = size;
+  ctx.fillStyle = '#14111b';
+  ctx.fillRect(0, 0, width, height);
+  const lilac = ctx.createRadialGradient(width * 0.95, 0, 0, width * 0.95, 0, height * 0.75);
+  lilac.addColorStop(0, 'rgba(185,148,245,0.42)'); lilac.addColorStop(1, 'rgba(185,148,245,0)');
+  ctx.fillStyle = lilac; ctx.fillRect(0, 0, width, height);
+  const amber = ctx.createRadialGradient(0, height, 0, 0, height, height * 0.6);
+  amber.addColorStop(0, 'rgba(242,201,138,0.26)'); amber.addColorStop(1, 'rgba(242,201,138,0)');
+  ctx.fillStyle = amber; ctx.fillRect(0, 0, width, height);
+}
+
+export function drawBackground(ctx: CanvasRenderingContext2D, size: ShareSize, bg: ShareBackground) {
   const { width, height } = size;
   if (bg.kind === 'transparent') return;
+  if (bg.kind === 'night') { paintNight(ctx, size); return; }
   if (bg.kind === 'photo') {
     ctx.fillStyle = '#111';
     ctx.fillRect(0, 0, width, height);
@@ -118,7 +136,7 @@ function paintGradient(ctx: CanvasRenderingContext2D, size: ShareSize, g: ShareG
 
 /** The main set drawn large and faint behind the stats: bar width = time, bar height = intensity. */
 function drawStructureChart(ctx: CanvasRenderingContext2D, size: ShareSize, input: ReadonlyArray<StructureBarInput>, glow: string) {
-  const area = { x: 48, w: size.width - 96, h: Math.round(size.height * 0.34), y: Math.round(size.height * (size.height > 1300 ? 0.2 : 0.17)) };
+  const area = { x: 48, w: size.width - 96, h: Math.round(size.height * 0.34), y: Math.round(size.height * (size.height > STORY_MIN_HEIGHT ? 0.2 : 0.17)) };
   const bars = buildStructureBars(input, 1, 0.016);
   if (bars.length === 0) return;
   ctx.save();
@@ -143,13 +161,13 @@ function drawStructureChart(ctx: CanvasRenderingContext2D, size: ShareSize, inpu
 
 interface TextOpts { size: number; weight: number; align: CanvasTextAlign; dir?: 'ltr' | 'rtl'; alpha?: number; spacing?: number; maxWidth?: number }
 
-function text(ctx: CanvasRenderingContext2D, value: string, x: number, y: number, o: TextOpts) {
+export function text(ctx: CanvasRenderingContext2D, value: string, x: number, y: number, o: TextOpts & { color?: string }) {
   ctx.save();
   ctx.font = font(o.weight, o.size);
   ctx.textAlign = o.align;
   ctx.textBaseline = 'alphabetic';
   ctx.direction = o.dir ?? 'ltr';
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = o.color ?? '#fff';
   ctx.globalAlpha = o.alpha ?? 1;
   try { (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${o.spacing ?? 0}px`; } catch { /* unsupported */ }
   const natural = ctx.measureText(value).width;
@@ -158,7 +176,7 @@ function text(ctx: CanvasRenderingContext2D, value: string, x: number, y: number
   ctx.restore();
 }
 
-function measure(ctx: CanvasRenderingContext2D, value: string, weight: number, px: number) {
+export function measure(ctx: CanvasRenderingContext2D, value: string, weight: number, px: number) {
   ctx.save(); ctx.font = font(weight, px); const w = ctx.measureText(value).width; ctx.restore(); return w;
 }
 
@@ -169,7 +187,7 @@ function unitOf(data: ShareCardData, s: ShareStat) {
 
 function hasTrace(data: ShareCardData) { return data.routeSamples.length >= 2 || data.series.length >= 2; }
 
-function drawTrace(ctx: CanvasRenderingContext2D, data: ShareCardData, x: number, y: number, w: number, h: number, glow: string, strong: boolean): boolean {
+export function drawTrace(ctx: CanvasRenderingContext2D, data: ShareCardData, x: number, y: number, w: number, h: number, glow: string, strong: boolean): boolean {
   const gps = data.routeSamples.length >= 2;
   const pts: XY[] = gps ? projectRoute(data.routeSamples, w, h, 24) : projectSeries(data.series, w, h, 24);
   if (pts.length < 2) return false;
@@ -215,7 +233,7 @@ function drawBadge(ctx: CanvasRenderingContext2D, data: ShareCardData, cx: numbe
 }
 
 /** Club logo + name (or just the athlete's name) centred at the bottom edge. */
-function drawBrand(ctx: CanvasRenderingContext2D, data: ShareCardData, size: ShareSize, pad: number) {
+export function drawBrand(ctx: CanvasRenderingContext2D, data: ShareCardData, size: ShareSize, pad: number) {
   const { name, logo } = data.brand;
   const baseline = size.height - pad + 16;
   const logoH = 56; const gap = 16; const nameSize = 28;
@@ -253,7 +271,7 @@ function statBlock(ctx: CanvasRenderingContext2D, data: ShareCardData, s: ShareS
 function find(data: ShareCardData, id: ShareStat['id']) { return data.stats.find((s) => s.id === id); }
 
 function templateHero(ctx: CanvasRenderingContext2D, o: ShareRenderOptions, strong: boolean, glow: string) {
-  const { size, data } = o; const pad = 72; const story = size.height > 1300;
+  const { size, data } = o; const pad = 72; const story = size.height > STORY_MIN_HEIGHT;
   drawHeader(ctx, data, pad + (story ? 40 : 0), pad, 'center');
   if (hasTrace(data)) drawTrace(ctx, data, pad, story ? 300 : 190, W - pad * 2, story ? 640 : 300, glow, strong);
   const base = story ? 1130 : 640;
@@ -267,7 +285,7 @@ function templateHero(ctx: CanvasRenderingContext2D, o: ShareRenderOptions, stro
 }
 
 function templateRoute(ctx: CanvasRenderingContext2D, o: ShareRenderOptions, strong: boolean, glow: string) {
-  const { size, data } = o; const pad = 72; const H = size.height; const story = H > 1300;
+  const { size, data } = o; const pad = 72; const H = size.height; const story = H > STORY_MIN_HEIGHT;
   drawHeader(ctx, data, pad + (story ? 40 : 0), pad, 'center');
   const top = story ? 260 : 170; const traceH = H - top - (story ? 560 : 330);
   const drawn = hasTrace(data) && drawTrace(ctx, data, pad, top, W - pad * 2, traceH, glow, strong);
@@ -281,7 +299,7 @@ function templateRoute(ctx: CanvasRenderingContext2D, o: ShareRenderOptions, str
 }
 
 function templateStack(ctx: CanvasRenderingContext2D, o: ShareRenderOptions, strong: boolean, glow: string) {
-  const { size, data } = o; const pad = 84; const H = size.height; const story = H > 1300;
+  const { size, data } = o; const pad = 84; const H = size.height; const story = H > STORY_MIN_HEIGHT;
   drawHeader(ctx, data, pad + (story ? 20 : -20), pad, 'right');
   const stats = data.stats.slice(0, story ? 4 : 3);
   const step = story ? 250 : 215;
@@ -299,7 +317,7 @@ export function drawShareCard(ctx: CanvasRenderingContext2D, o: ShareRenderOptio
   ctx.clearRect(0, 0, size.width, size.height);
   drawBackground(ctx, size, o.background);
   const strong = o.background.kind === 'transparent';
-  const glow = o.background.kind === 'gradient' || o.background.kind === 'structure' ? gradientAt(o.background.index).glow : '#ffffff';
+  const glow = o.background.kind === 'gradient' || o.background.kind === 'structure' ? gradientAt(o.background.index).glow : o.background.kind === 'night' ? '#d9b8ff' : '#ffffff';
   ctx.shadowColor = strong ? 'rgba(0,0,0,0.6)' : 'rgba(0,0,0,0.32)';
   ctx.shadowBlur = strong ? 18 : 10;
   ctx.shadowOffsetY = 2;

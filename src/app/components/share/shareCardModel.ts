@@ -1,16 +1,17 @@
 // Pure helpers for the run share card (no DOM, no React): size presets, text formatting, route projection.
 import type { RouteSample } from '../../utils/streamOverlay.ts';
 
-export type ShareSizeId = 'story' | 'square';
+/** Story 9:16, and a 4:5 feed post (owner 2026-12-11: it replaced the 1:1 square, it fills more of the feed). */
+export type ShareSizeId = 'story' | 'post';
 export interface ShareSize { id: ShareSizeId; width: number; height: number }
 
 export const SHARE_SIZES: Readonly<Record<ShareSizeId, ShareSize>> = {
   story: { id: 'story', width: 1080, height: 1920 },
-  square: { id: 'square', width: 1080, height: 1080 },
+  post: { id: 'post', width: 1080, height: 1350 },
 };
 
 export function resolveShareSize(id: string | null | undefined): ShareSize {
-  return id === 'square' ? SHARE_SIZES.square : SHARE_SIZES.story;
+  return id === 'post' || id === 'square' ? SHARE_SIZES.post : SHARE_SIZES.story;
 }
 
 /** On-screen preview size that fits a box while keeping the card's aspect ratio. */
