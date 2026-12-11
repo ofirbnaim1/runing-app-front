@@ -31,6 +31,11 @@ export interface SummaryLook {
   layers: Record<SummaryLayer, boolean>;
   stats: SummaryStatKey[];
   ink: 'light' | 'dark';
+  /**
+   * Where the map goes: above the text, or across the whole image behind it with the photo or colour
+   * still under the map (owner 2026-12-11). Missing = above.
+   */
+  mapPlace?: 'top' | 'behind';
   /** A transparent sticker cropped to its content (the caller crops; the drawing leaves out the bottom brand). */
   sticker?: boolean;
 }
@@ -215,12 +220,14 @@ function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, sol
   let bottom = size.height - brandRoom;
   let top = cardOn ? bottom - contentH - inner * 2 : bottom;
   const mapTop = story ? 110 : 70;
-  const mapBottom = cardOn ? top - (story ? 70 : 50) : bottom - 40;
+  const behind = look.mapPlace === 'behind' && cardOn;
+  // Behind the text the map spans the whole image, faded so the numbers stay on top of it.
+  const mapBottom = behind ? bottom - 20 : cardOn ? top - (story ? 70 : 50) : bottom - 40;
   const traced = withTrace && L.map && hasTrace(data) && mapBottom - mapTop > 220
-    && drawTrace(ctx, { ...data.trace } as ShareCardData, PAD, mapTop, W - PAD * 2, mapBottom - mapTop, '#d9b8ff', solid || dark);
+    && drawTrace(ctx, { ...data.trace } as ShareCardData, PAD, mapTop, W - PAD * 2, mapBottom - mapTop, '#d9b8ff', solid || dark, behind ? 0.32 : 1);
   if (!cardOn) return traced ? mapBottom : mapTop;
-  if (!traced) {
-    // No map (turned off, or a treadmill run): the card sits in the middle, not under an empty sky.
+  if (!traced || behind) {
+    // No map (turned off, or a treadmill run), or the map behind it: the card sits in the middle, not under an empty sky.
     const height = bottom - top;
     top = Math.round((size.height - height) / 2) - (look.sticker ? 0 : 30);
     bottom = top + height;

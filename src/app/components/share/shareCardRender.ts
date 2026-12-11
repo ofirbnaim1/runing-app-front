@@ -187,7 +187,8 @@ function unitOf(data: ShareCardData, s: ShareStat) {
 
 function hasTrace(data: ShareCardData) { return data.routeSamples.length >= 2 || data.series.length >= 2; }
 
-export function drawTrace(ctx: CanvasRenderingContext2D, data: ShareCardData, x: number, y: number, w: number, h: number, glow: string, strong: boolean): boolean {
+/** `fade` (0..1) dims every pass, for a map laid behind the text of a summary image. */
+export function drawTrace(ctx: CanvasRenderingContext2D, data: ShareCardData, x: number, y: number, w: number, h: number, glow: string, strong: boolean, fade = 1): boolean {
   const gps = data.routeSamples.length >= 2;
   const pts: XY[] = gps ? projectRoute(data.routeSamples, w, h, 24) : projectSeries(data.series, w, h, 24);
   if (pts.length < 2) return false;
@@ -198,13 +199,13 @@ export function drawTrace(ctx: CanvasRenderingContext2D, data: ShareCardData, x:
   if (!gps) {
     const area = ctx.createLinearGradient(0, 0, 0, h);
     area.addColorStop(0, 'rgba(255,255,255,0.28)'); area.addColorStop(1, 'rgba(255,255,255,0)');
-    path(); ctx.lineTo(pts[pts.length - 1].x, h); ctx.lineTo(pts[0].x, h); ctx.closePath(); ctx.fillStyle = area; ctx.fill();
+    ctx.globalAlpha = fade; path(); ctx.lineTo(pts[pts.length - 1].x, h); ctx.lineTo(pts[0].x, h); ctx.closePath(); ctx.fillStyle = area; ctx.fill();
   }
   // Glow pass, optional dark under-stroke (sticker legibility on unknown backgrounds), then the crisp line.
-  ctx.shadowColor = glow; ctx.shadowBlur = 36; ctx.strokeStyle = glow; ctx.globalAlpha = 0.55; ctx.lineWidth = gps ? 16 : 10; path(); ctx.stroke();
+  ctx.shadowColor = glow; ctx.shadowBlur = 36; ctx.strokeStyle = glow; ctx.globalAlpha = 0.55 * fade; ctx.lineWidth = gps ? 16 : 10; path(); ctx.stroke();
   ctx.shadowBlur = 0;
-  if (strong) { ctx.globalAlpha = 0.5; ctx.strokeStyle = '#000'; ctx.lineWidth = gps ? 14 : 9; path(); ctx.stroke(); }
-  ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = gps ? 9 : 6; path(); ctx.stroke();
+  if (strong) { ctx.globalAlpha = 0.5 * fade; ctx.strokeStyle = '#000'; ctx.lineWidth = gps ? 14 : 9; path(); ctx.stroke(); }
+  ctx.globalAlpha = fade; ctx.strokeStyle = '#fff'; ctx.lineWidth = gps ? 9 : 6; path(); ctx.stroke();
   if (gps) {
     const dot = (p: XY, fill: string) => { ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.stroke(); };
     dot(pts[0], '#3ddc84'); dot(pts[pts.length - 1], '#ff5a5f');

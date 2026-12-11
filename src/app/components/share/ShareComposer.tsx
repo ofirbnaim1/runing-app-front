@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { ChevronLeft, ChevronRight, Copy, Download, ImagePlus, Share2 } from 'lucide-react';
 import type { WorkoutDetailsDto, WorkoutStreamDto } from '../../api/contracts';
@@ -50,6 +50,7 @@ function loadLook(): SummaryLook {
       layers: { ...DEFAULT_SUMMARY_LOOK.layers, ...(raw.layers ?? {}) },
       stats: stats.length > 0 ? stats : DEFAULT_SUMMARY_LOOK.stats,
       ink: raw.ink === 'dark' ? 'dark' : 'light',
+      mapPlace: raw.mapPlace === 'behind' ? 'behind' : 'top',
     };
   } catch { return DEFAULT_SUMMARY_LOOK; }
 }
@@ -452,8 +453,16 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
                   const inCard = layer === 'strip' || layer === 'title' || layer === 'date';
                   const lastOne = (layer === 'map' && !look.layers.card) || (layer === 'card' && !look.layers.map);
                   return (
-                    <LayerToggle key={layer} label={t(LAYER_LABEL[layer])} on={look.layers[layer]} testId={`share-layer-${layer}`}
-                      disabled={(inCard && !look.layers.card) || (lastOne && look.layers[layer])} onToggle={() => toggleLayer(layer)} />
+                    <Fragment key={layer}>
+                      <LayerToggle label={t(LAYER_LABEL[layer])} on={look.layers[layer]} testId={`share-layer-${layer}`}
+                        disabled={(inCard && !look.layers.card) || (lastOne && look.layers[layer])} onToggle={() => toggleLayer(layer)} />
+                      {/* The map above the numbers, or across the whole image behind them (owner 2026-12-11). */}
+                      {layer === 'map' && look.layers.map && look.layers.card ? (
+                        <ChoiceChips ariaLabel={t('Map position')} value={look.mapPlace ?? 'top'} onChange={(mapPlace) => setLook((current) => ({ ...current, mapPlace }))}
+                          options={[{ value: 'top', label: t('Map above the numbers') }, { value: 'behind', label: t('Map behind the numbers') }]}
+                          className="flex-nowrap [&_.g-choice]:shrink-0 [&_.g-choice]:whitespace-nowrap" />
+                      ) : null}
+                    </Fragment>
                   );
                 })}
               </div>

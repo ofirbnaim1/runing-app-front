@@ -69,6 +69,19 @@ test('title, date and the big number are centred on the brand axis, never pinned
   assert.doesNotMatch(renderer, /tx\(ctx, heroStat\.value, right,/);
 });
 
+test('the map can sit behind the numbers, over the photo or colour, faded, with the card centred', () => {
+  assert.match(renderer, /mapPlace\?: 'top' \| 'behind';/);
+  assert.match(renderer, /const behind = look\.mapPlace === 'behind' && cardOn;/);
+  assert.match(renderer, /'#d9b8ff', solid \|\| dark, behind \? 0\.32 : 1\)/);
+  assert.match(renderer, /if \(!traced \|\| behind\) \{/);
+  // The background is drawn before the summary, so a photo or colour stays under the map.
+  const draw = renderer.slice(renderer.indexOf('export function drawSummaryImage('));
+  assert.ok(draw.indexOf('drawBackground(') < draw.indexOf('drawSummary('));
+  assert.match(composer, /mapPlace: raw\.mapPlace === 'behind' \? 'behind' : 'top'/);
+  assert.match(composer, /layer === 'map' && look\.layers\.map && look\.layers\.card \?/);
+  assert.match(composer, /value: 'behind', label: t\('Map behind the numbers'\)/);
+});
+
 test('map, card, strip, title and date are separate layers; the map and the card are never both off', () => {
   assert.match(renderer, /SUMMARY_LAYERS: ReadonlyArray<SummaryLayer> = \['map', 'card', 'strip', 'title', 'date'\]/);
   assert.match(composer, /if \(!layers\.map && !layers\.card\) return current;/);
