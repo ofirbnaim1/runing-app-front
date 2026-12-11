@@ -1102,7 +1102,7 @@ export function PlanningAthletes() {
             groupWarning = t('The athlete was added, but joining the group failed. {message}', { message: toApiError(groupErr).message });
           }
         }
-        setCreatedAthlete({ name: displayName, email, temporaryPassword: createdAthlete.temporaryPassword?.trim() ?? '', groupWarning });
+        setCreatedAthlete({ name: displayName, email, temporaryPassword: createdAthlete.temporaryPassword?.trim() ?? '', gender: form.gender, groupWarning });
         setCreateStep(2);
         void loadAthletes({ surfaceError: false, showLoading: false, clearDataOnError: false });
         void loadRoster();

@@ -154,6 +154,19 @@ export function t(key: string, params?: TParams): string {
 }
 
 /**
+ * Translate for a named person instead of the viewer: a gendered entry takes that person's form
+ * (the coach writing to a new athlete). No gender = the neutral form.
+ */
+export function tFor(gender: ViewerGender | null | undefined, key: string, params?: TParams): string {
+  const value = lookup(key);
+  if (isGenderForms(value)) {
+    const form = gender === 'male' ? value.male : gender === 'female' ? value.female : value.other;
+    return interpolate(form, params);
+  }
+  return interpolate(typeof value === 'string' ? value : key, params);
+}
+
+/**
  * Plural-aware translation. `other` is the English plural source and the dictionary key;
  * `one` is the English singular. {count} is always available for interpolation.
  */

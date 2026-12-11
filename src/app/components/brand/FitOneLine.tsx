@@ -70,9 +70,10 @@ export function FitOneLine({ className, children, lines = 1, minPx, ...rest }: H
 }
 
 /**
- * A workout code may wrap before its joints (+, @, ›, ·, /, →), never inside a word or a number: "3×(10m+2m)@T".
+ * A workout code may wrap before its joints (+, ›, ·, /, →), never inside a word or a number: "3×(10m+2m)@T".
+ * A step and its pace stay together: "1.5K@3:35" never splits before the @ (owner 2026-12-11, home card).
  * A minus ("T-10s") is shown as a non-breaking hyphen, so the browser never breaks a pace offset in two.
  */
 export function breakAtJoints(code: string): string {
-  return code.replace(/-/g, '‑').replace(/([+@›·/→])/g, '​$1');
+  return code.replace(/-/g, '‑').replace(/([+›·/→])/g,'​$1');
 }

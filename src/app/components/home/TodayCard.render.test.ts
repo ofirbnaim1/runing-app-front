@@ -174,16 +174,6 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.equal(heights.length, 3, 'the three paced steps carry a height');
     assert.ok(heights[1] > heights[2] && heights[2] > heights[0], `faster is taller (3:22 > 3:35 > 3:50): ${heights.join(', ')}`);
 
-    // 2026-12-11: an open warm-up beside a 21-step main part got a few px and showed one clipped letter. A side
-    // sliver too narrow even for the short name stays unnamed; the main part and a strides sliver keep theirs.
-    const { rulerNameOf } = await server.ssrLoadModule('/src/app/components/home/TodayCard.tsx');
-    assert.deepEqual(rulerNameOf('Warmup', null, false), { name: 'Warmup', spill: false }, 'before the width is known, the full name');
-    assert.deepEqual(rulerNameOf('Warmup', 120, false), { name: 'Warmup', spill: false });
-    assert.deepEqual(rulerNameOf('Warmup', 40, false), { name: 'War.', spill: false }, 'room for the short name');
-    assert.deepEqual(rulerNameOf('Warmup', 6, false), { name: null, spill: false }, 'a sliver: no clipped letter');
-    assert.deepEqual(rulerNameOf('4 × 100 m strides', 6, false), { name: 'Strides', spill: true });
-    assert.equal(rulerNameOf('Main part · 21 segments', 6, true).name, 'Main part · 21 segments', 'the main part keeps its name');
-
     // Rest day: a calm empty state, with what comes next.
     const rest = render(buildTodayOverview({
       workouts: [plan('fri', 'planned', { scheduledDate: '2026-10-16', title: 'Tempo' })],

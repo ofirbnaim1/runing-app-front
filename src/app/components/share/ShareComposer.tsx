@@ -1,39 +1,58 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { BarChart3, ChevronLeft, ChevronRight, Copy, Download, ImagePlus, Share2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Download, ImagePlus, Share2 } from 'lucide-react';
 import type { WorkoutDetailsDto, WorkoutStreamDto } from '../../api/contracts';
 import { fetchClubBranding, fetchWorkoutStreams } from '../../api/runcompare';
-import { getAthletePlannedWorkoutDetail } from '../../api/coach';
 import { useSession } from '../../session-provider';
-import { buildWorkoutStructureSegments, condenseStructureSegments } from '../planning/workout-structure';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import { extractRouteSamples } from '../../utils/streamOverlay';
 import { t } from '../../i18n/i18n.ts';
 import { ChoiceChips } from '../glass';
 import { ShareScreenCards } from './ShareScreenCards';
-import {
-  buildShareStats, DEFAULT_FRAMING, elevationGain, mainSetOf, resolveShareSize, SHARE_SIZES,
-  type PhotoFraming, type ShareSizeId,
-} from './shareCardModel';
-import {
-  drawShareCard, ensureShareFonts, loadShareImage, renderShareBlob, SHARE_GRADIENTS, SHARE_TEMPLATE_COUNT,
-  type ShareBackground, type ShareCardData, type ShareImage,
-} from './shareCardRender';
+import { DEFAULT_FRAMING, SHARE_SIZES, type PhotoFraming } from './shareCardModel';
+import { ensureShareFonts, loadShareImage, SHARE_GRADIENTS, type ShareBackground, type ShareImage } from './shareCardRender';
 import { hasMainCard, shareTitle, type MainSet, type StripBar } from './runSummaryModel';
-import { carouselImages, drawSummaryImage, paceText, renderSummaryBlob, type SummaryCardData, type SummaryImageKind } from './summaryCardRender';
+import {
+  carouselImages, contentBox, DEFAULT_SUMMARY_LOOK, drawSummaryImage, paceText, renderSummaryBlob,
+  SUMMARY_LAYERS, SUMMARY_STAT_KEYS, SUMMARY_STATS_MAX, SUMMARY_STYLES,
+  type SummaryCardData, type SummaryImageKind, type SummaryLayer, type SummaryLook, type SummaryStatKey, type SummaryStyle,
+} from './summaryCardRender';
 import { formatShareDistance as shareKm, formatShareDuration, formatSharePace } from './shareCardModel';
 
-type BgKind = 'night' | 'photo' | 'gradient' | 'structure' | 'transparent';
+type BgKind = 'night' | 'photo' | 'gradient' | 'transparent';
 /**
- * What to share (owner 2026-12-11): the run summary, the main part, the route card, a 4:5 carousel, or cards of
- * the run page itself as they look on screen ("from the screen").
+ * What to share (owner 2026-12-11): the run summary, the main part, a 4:5 carousel, or cards of the run page itself
+ * ("from the screen"). The map is a layer of the summary, not a mode of its own (sketch 659upLcN…).
  */
-type ShareMode = 'summary' | 'main' | 'card' | 'carousel' | 'screen';
+type ShareMode = 'summary' | 'main' | 'carousel' | 'screen';
+/** Story 9:16, post 4:5, or a transparent sticker cropped to its content (summary only). */
+type ShareFormat = 'story' | 'post' | 'sticker';
+type ShareTab = 'bg' | 'layers' | 'stats' | 'style';
 
 /** The run summary card's model, from the run page (one source for the page and the images). */
 export type ShareSummary = { strip: ReadonlyArray<StripBar>; main: MainSet | null; route: ReadonlyArray<{ lat: number; lon: number }> };
 
 const BRANDING_REFETCH_MS = 8 * 60 * 1000; // the logo URL is presigned for about 10 minutes
+/** The sharer's last layout, so the next run opens the way they shared the last one. One browser only. */
+const LOOK_KEY = 'rc-share-look-v1';
+
+const STAT_LABEL: Record<SummaryStatKey, string> = { distance: 'Distance', time: 'Time', pace: 'Avg pace', hr: 'Avg HR', mainPace: 'Main part pace' };
+const STYLE_LABEL: Record<SummaryStyle, string> = { card: 'Card style', minimal: 'Minimal', row: 'Row style', big: 'Big number' };
+const LAYER_LABEL: Record<SummaryLayer, string> = { map: 'Map', card: 'Data card', strip: 'Structure strip', title: 'Workout name', date: 'Date' };
+
+function loadLook(): SummaryLook {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LOOK_KEY) || 'null') as Partial<SummaryLook> | null;
+    if (!raw) return DEFAULT_SUMMARY_LOOK;
+    const stats = (raw.stats ?? []).filter((key): key is SummaryStatKey => SUMMARY_STAT_KEYS.includes(key as SummaryStatKey)).slice(0, SUMMARY_STATS_MAX);
+    return {
+      style: SUMMARY_STYLES.includes(raw.style as SummaryStyle) ? raw.style as SummaryStyle : DEFAULT_SUMMARY_LOOK.style,
+      layers: { ...DEFAULT_SUMMARY_LOOK.layers, ...(raw.layers ?? {}) },
+      stats: stats.length > 0 ? stats : DEFAULT_SUMMARY_LOOK.stats,
+      ink: raw.ink === 'dark' ? 'dark' : 'light',
+    };
+  } catch { return DEFAULT_SUMMARY_LOOK; }
+}
 
 interface ShareComposerProps {
   workout: WorkoutDetailsDto;
@@ -65,38 +84,51 @@ function saveBlob(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+/** An on/off row of the Layers tab. */
+function LayerToggle({ label, on, disabled, onToggle, testId }: { label: string; on: boolean; disabled?: boolean; onToggle: () => void; testId: string }) {
+  return (
+    <button type="button" aria-pressed={on} disabled={disabled} onClick={onToggle} data-testid={testId}
+      className="g-share-toggle flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-[var(--g-hair)] bg-[var(--g-glass-1,rgba(255,255,255,0.05))] px-3 text-start text-sm disabled:opacity-60">
+      <span>{label}</span>
+      <span aria-hidden="true" className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${on ? 'bg-[var(--g-accent-strong)]' : 'bg-[var(--g-hair)]'}`}>
+        <span className={`absolute top-[3px] h-[18px] w-[18px] rounded-full bg-white transition-all ${on ? 'end-[3px]' : 'start-[3px]'}`} />
+      </span>
+    </button>
+  );
+}
+
 function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, onOpenChange }: ShareComposerProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [mode, setMode] = useState<ShareMode>('summary');
-  const [sizeId, setSizeId] = useState<ShareSizeId>('story');
-  const [template, setTemplate] = useState(0);
+  const [format, setFormat] = useState<ShareFormat>('story');
+  const [look, setLook] = useState<SummaryLook>(loadLook);
+  const [tab, setTab] = useState<ShareTab>('bg');
+  const [page, setPage] = useState(0);
   const [bgKind, setBgKind] = useState<BgKind>('night');
   const [blobs, setBlobs] = useState<Blob[]>([]);
   const [gradient, setGradient] = useState(0);
   const [image, setImage] = useState<ShareImage | null>(null);
   const [framing, setFraming] = useState<PhotoFraming>(DEFAULT_FRAMING);
   const [stream, setStream] = useState<WorkoutStreamDto | null>(null);
-  const [blob, setBlob] = useState<Blob | null>(null);
   const [fontsReady, setFontsReady] = useState(false);
+  const [stickerAspect, setStickerAspect] = useState(0.75);
   const { authContext } = useSession();
-  const clubId = authContext?.activeClub?.clubId?.trim() || authContext?.club?.clubId?.trim() || '';
   const sharerName = authContext?.user?.fullName?.trim() || authContext?.user?.displayName?.trim() || '';
   const [brandName, setBrandName] = useState('');
   const [logo, setLogo] = useState<ShareImage | null>(null);
   const [logoFailed, setLogoFailed] = useState(false);
-  const [structureBars, setStructureBars] = useState<Array<{ kind: 'easy' | 'work' | 'recovery'; weight: number }>>([]);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const dragRef = useRef<{ x: number; y: number; pan: PhotoFraming; moved: boolean } | null>(null);
+  const dragRef = useRef<{ x: number; y: number; pan: PhotoFraming } | null>(null);
   const swipeRef = useRef<number | null>(null);
-  const size = SHARE_SIZES[sizeId];
 
   useEffect(() => { let alive = true; void ensureShareFonts().then(() => alive && setFontsReady(true)); return () => { alive = false; }; }, []);
+  useEffect(() => { try { localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch { /* storage blocked: the look is just not remembered */ } }, [look]);
 
   useEffect(() => {
     if (!athleteEmail || !workout.activityId) return undefined;
     let cancelled = false;
-    fetchWorkoutStreams(athleteEmail, workout.activityId).then((next) => { if (!cancelled) setStream(next); }).catch(() => { /* the card still works without a trace */ });
+    fetchWorkoutStreams(athleteEmail, workout.activityId).then((next) => { if (!cancelled) setStream(next); }).catch(() => { /* the image still works without a route */ });
     return () => { cancelled = true; };
   }, [athleteEmail, workout.activityId]);
 
@@ -125,73 +157,26 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [open]);
 
-  // The planned structure of the workout this run was linked to (for the structure background).
-  useEffect(() => {
-    const assignedId = workout.assignedWorkoutId?.trim();
-    if (!assignedId || !athleteEmail || !clubId) return undefined;
-    let cancelled = false;
-    getAthletePlannedWorkoutDetail(assignedId, { clubId, athleteEmail })
-      .then((planned) => {
-        if (cancelled) return;
-        const segments = mainSetOf(condenseStructureSegments(buildWorkoutStructureSegments(planned.resolvedSteps ?? [])));
-        setStructureBars(segments.map((s) => ({ kind: s.kind, weight: s.weight })));
-      })
-      .catch(() => { /* the structure background just stays unavailable */ });
-    return () => { cancelled = true; };
-  }, [workout.assignedWorkoutId, athleteEmail, clubId]);
-
-  const data = useMemo<ShareCardData>(() => {
-    const points = stream?.points ?? [];
-    const alts = points.map((p) => p.alt);
-    const gain = elevationGain(alts);
-    const routeSamples = extractRouteSamples(stream, 400);
-    let series: number[] = [];
-    if (routeSamples.length < 2) {
-      const altValues = alts.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
-      if (altValues.length >= 2 && Math.max(...altValues) - Math.min(...altValues) >= 3) series = altValues;
-      else series = points.filter((p) => typeof p.pace === 'number' && p.pace > 0).map((p) => -(p.pace as number));
-      if (series.length > 240) { const step = series.length / 240; series = Array.from({ length: 240 }, (_, i) => series[Math.floor(i * step)]); }
-    }
-    const percent = workout.compliance?.scorePercent;
-    return {
-      stats: buildShareStats({ distanceKm: workout.totalDistanceKm, timeSeconds: workout.totalTimeSeconds, avgPace: workout.avgPace, avgHr: workout.avgHr, elevationM: gain }),
-      title,
-      dateText,
-      badge: typeof percent === 'number' && Number.isFinite(percent) && percent > 0 ? t('{percent}% of plan', { percent: Math.round(percent) }) : '',
-      routeSamples,
-      series,
-      labels: {
-        distance: t('Distance'), time: t('Time'), pace: t('Avg pace'), hr: t('Avg HR'), elevation: t('Elevation'),
-        km: t('km'), perKm: t('/km'), bpm: t('bpm (short)'), meters: t('m (meters)'),
-      },
-      // A club shows its name and logo; an athlete without a club shows only their own name.
-      brand: { name: brandName || sharerName, logo: logoFailed ? null : logo },
-    };
-  }, [stream, workout, title, dateText, brandName, sharerName, logo, logoFailed]);
-
   const background = useMemo<ShareBackground>(() => {
     if (bgKind === 'photo' && image) return { kind: 'photo', image, framing };
     if (bgKind === 'transparent') return { kind: 'transparent' };
     if (bgKind === 'night') return { kind: 'night' };
-    // The faint structure background belongs to the route card; the summary images draw the structure themselves.
-    if (bgKind === 'structure' && structureBars.length > 0 && mode === 'card') return { kind: 'structure', index: gradient, bars: structureBars };
     return { kind: 'gradient', index: gradient };
-  }, [bgKind, image, framing, gradient, structureBars, mode]);
+  }, [bgKind, image, framing, gradient]);
 
-  // The summary images (summary, main part, carousel) are drawn from the run page's own model.
   const main = summary?.main ?? null;
   const canMain = hasMainCard(main);
-  const summaryMode = mode === 'summary' || mode === 'main' || mode === 'carousel';
   const images = useMemo<SummaryImageKind[]>(() => (
     mode === 'main' ? [{ kind: 'main' }] : mode === 'carousel' ? carouselImages(main) : [{ kind: 'summary' }]
   ), [mode, main]);
-  // A carousel is a feed post: always 4:5.
-  const imageSize = mode === 'carousel' ? SHARE_SIZES.post : size;
-  const page = summaryMode ? Math.min(template, images.length - 1) : 0;
+  // A sticker is the summary only; a carousel is a feed post, always 4:5.
+  const sticker = mode === 'summary' && format === 'sticker';
+  const imageSize = mode === 'carousel' || format === 'post' ? SHARE_SIZES.post : SHARE_SIZES.story;
+  const shownPage = Math.min(page, images.length - 1);
+  const activeLook = useMemo<SummaryLook>(() => ({ ...look, sticker }), [look, sticker]);
+
   const summaryData = useMemo<SummaryCardData>(() => {
-    const percent = workout.compliance?.scorePercent;
-    const timeText = formatShareDuration(workout.totalTimeSeconds) || '—';
-    // The whole-run pace as Garmin gives it (avgPace), like the run page; never time / distance.
+    const routeSamples = summary?.route?.length ? summary.route : extractRouteSamples(stream, 400);
     const paceValue = formatSharePace(workout.avgPace);
     const mainSub = main
       ? [
@@ -200,56 +185,71 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
         ...(main.withTarget > 0 ? [t('{count} of {total} in range', { count: main.inRange, total: main.withTarget })] : []),
       ].join(' · ')
       : '';
+    const distance = shareKm(workout.totalDistanceKm);
+    const time = formatShareDuration(workout.totalTimeSeconds);
     return {
       title: shareTitle(title, main),
       subtitle: dateText,
-      distance: shareKm(workout.totalDistanceKm) || '—',
-      stats: [
-        { label: t('Time'), value: timeText },
-        { label: t('Avg pace'), value: paceValue || '—' },
-        { label: t('Avg HR'), value: workout.avgHr > 0 ? String(Math.round(workout.avgHr)) : '—' },
-      ],
-      score: typeof percent === 'number' && Number.isFinite(percent) && percent > 0 ? Math.round(percent) : null,
+      distance: distance || '—',
+      values: {
+        distance: distance ? { label: t('Distance'), value: distance } : null,
+        time: time ? { label: t('Time'), value: time } : null,
+        // The whole-run pace as Garmin gives it (avgPace), like the run page; never time / distance.
+        pace: paceValue ? { label: t('Avg pace'), value: paceValue } : null,
+        hr: workout.avgHr > 0 ? { label: t('Avg HR'), value: String(Math.round(workout.avgHr)) } : null,
+        mainPace: main && main.avgPaceSeconds > 0 ? { label: t('Main part pace'), value: paceText(main.avgPaceSeconds) } : null,
+      },
       strip: summary?.strip ?? [],
       main,
       mainSub,
-      trace: { routeSamples: summary?.route ?? data.routeSamples, series: [] },
-      brand: data.brand,
+      trace: { routeSamples, series: [] },
+      brand: { name: brandName || sharerName, logo: logoFailed ? null : logo },
       labels: {
-        km: t('km'), time: t('Time'), pace: t('Pace'), hr: t('Heart rate (short)'), score: t('Workout score'),
+        km: t('km'), time: t('Time'), pace: t('Pace'), hr: t('Heart rate (short)'),
         warmCool: t('Warm-up and cool-down'), mainPart: t('The main part'), reps: t('Reps (count)'), avg: t('Average'), fastest: t('Fastest rep'),
         target: t('Target'), faster: t('faster than target'), slower: t('slower than target'), inRange: t('In target'), heightIsPace: t('Height = pace'), length: t('Length'),
       },
     };
-  }, [workout, title, dateText, main, summary, data]);
+  }, [workout, title, dateText, main, summary, stream, brandName, sharerName, logo, logoFailed]);
+  const available = SUMMARY_STAT_KEYS.filter((key) => summaryData.values[key] != null);
 
-  // Live preview (cheap, synchronous).
+  // Live preview (cheap, synchronous). A sticker is drawn full size off screen and shown cropped, as it is shared.
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !fontsReady) return;
+    if (!canvas || !fontsReady || mode === 'screen') return;
+    const options = { size: imageSize, background, image: images[shownPage], data: summaryData, look: activeLook };
     const cssWidth = canvas.clientWidth || 300;
-    const ratio = Math.min(1, (cssWidth * Math.min(window.devicePixelRatio || 1, 3)) / imageSize.width);
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    if (sticker) {
+      const full = document.createElement('canvas');
+      full.width = imageSize.width; full.height = imageSize.height;
+      const fctx = full.getContext('2d');
+      if (!fctx) return;
+      drawSummaryImage(fctx, options);
+      const box = contentBox(fctx, full.width, full.height);
+      const ratio = Math.min(1, (cssWidth * dpr) / box.w);
+      canvas.width = Math.round(box.w * ratio); canvas.height = Math.round(box.h * ratio);
+      canvas.getContext('2d')?.drawImage(full, box.x, box.y, box.w, box.h, 0, 0, canvas.width, canvas.height);
+      setStickerAspect(box.w / box.h);
+      return;
+    }
+    const ratio = Math.min(1, (cssWidth * dpr) / imageSize.width);
     canvas.width = Math.round(imageSize.width * ratio);
     canvas.height = Math.round(imageSize.height * ratio);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    if (summaryMode) drawSummaryImage(ctx, { size: imageSize, background, image: images[page], data: summaryData });
-    else drawShareCard(ctx, { size: imageSize, background, template, data });
-  }, [imageSize, background, template, data, fontsReady, open, summaryMode, images, page, summaryData]);
+    drawSummaryImage(ctx, options);
+  }, [imageSize, background, fontsReady, open, images, shownPage, summaryData, activeLook, sticker, mode]);
 
   // Pre-render the PNGs so the Share tap can call navigator.share synchronously (iOS needs the user gesture).
   useEffect(() => {
     if (!fontsReady || mode === 'screen') return undefined;
-    setBlob(null);
     setBlobs([]);
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      const work = summaryMode
-        ? Promise.all(images.map((kind) => renderSummaryBlob({ size: imageSize, background, image: kind, data: summaryData })))
-        : renderShareBlob({ size: imageSize, background, template, data }).then((one) => [one]);
-      work
-        .then((next) => { if (!cancelled) { setBlobs(next); setBlob(next[0] ?? null); } })
+      Promise.all(images.map((kind) => renderSummaryBlob({ size: imageSize, background, image: kind, data: summaryData, look: activeLook })))
+        .then((next) => { if (!cancelled) setBlobs(next); })
         .catch(() => {
           if (cancelled) return;
           // A logo from another origin without CORS taints the canvas and the export throws: retry with the club name only.
@@ -258,11 +258,12 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
         });
     }, 220);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [imageSize, background, template, data, fontsReady, logo, logoFailed, mode, summaryMode, images, summaryData]);
+  }, [imageSize, background, fontsReady, logo, logoFailed, mode, images, summaryData, activeLook]);
 
   const fileName = `run-${(workout.localDate || workout.activityDate || workout.date || 'run').slice(0, 10)}.png`;
   const files = useMemo(() => blobs.map((one, i) => new File([one], blobs.length > 1 ? fileName.replace(/\.png$/, `-${i + 1}.png`) : fileName, { type: 'image/png' })), [blobs, fileName]);
   const file = files[0] ?? null;
+  const blob = blobs[0] ?? null;
   const canNativeShare = Boolean(files.length > 0 && typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && navigator.canShare({ files }));
   const canCopy = blobs.length === 1 && typeof ClipboardItem !== 'undefined' && typeof navigator !== 'undefined' && Boolean(navigator.clipboard?.write);
   const savedText = () => (files.length > 1 ? t('{count} images saved', { count: files.length }) : t('Image saved'));
@@ -294,63 +295,82 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
     if (!picked) return;
     if (!picked.type.startsWith('image/')) { setMessage({ kind: 'error', text: t('Choose an image file.') }); return; }
     try {
+      // The photo is drawn on the device only; it is never uploaded.
       const next = await loadShareImage(picked);
       setImage(next); setFraming(DEFAULT_FRAMING); setBgKind('photo'); setMessage(null);
+      if (format === 'sticker') setFormat('story');
     } catch {
       setMessage({ kind: 'error', text: t('Could not open this photo.') });
     }
   };
 
-  // The arrows page through the route card's layouts, or through the carousel's images.
-  const pageCount = mode === 'carousel' ? images.length : mode === 'card' ? SHARE_TEMPLATE_COUNT : 1;
-  const step = useCallback((delta: number) => setTemplate((v) => (v + delta + pageCount) % pageCount), [pageCount]);
-  const chooseMode = (next: ShareMode) => { setMode(next); setTemplate(0); setMessage(null); };
+  const pageCount = mode === 'carousel' ? images.length : 1;
+  const step = useCallback((delta: number) => setPage((v) => (v + delta + pageCount) % pageCount), [pageCount]);
+  const chooseMode = (next: ShareMode) => {
+    setMode(next); setPage(0); setMessage(null);
+    if (next !== 'summary' && format === 'sticker') setFormat('story');
+    if (next !== 'summary' && (tab === 'layers' || tab === 'stats')) setTab('bg');
+  };
+  const toggleLayer = (layer: SummaryLayer) => setLook((current) => {
+    const layers = { ...current.layers, [layer]: !current.layers[layer] };
+    // The image always holds something: the map and the card are never both off.
+    if (!layers.map && !layers.card) return current;
+    return { ...current, layers };
+  });
+  const toggleStat = (key: SummaryStatKey) => setLook((current) => {
+    if (current.stats.includes(key)) return current.stats.length > 1 ? { ...current, stats: current.stats.filter((one) => one !== key) } : current;
+    return current.stats.length >= SUMMARY_STATS_MAX ? current : { ...current, stats: [...current.stats, key] };
+  });
 
-  // Photo: drag pans. Other backgrounds: horizontal swipe changes the layout.
+  // Photo: drag pans. Carousel: a horizontal swipe changes the image.
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    if (bgKind === 'photo') dragRef.current = { x: e.clientX, y: e.clientY, pan: framing, moved: false };
+    if (bgKind === 'photo' && !sticker) dragRef.current = { x: e.clientX, y: e.clientY, pan: framing };
     else swipeRef.current = e.clientX;
   };
   const onPointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const drag = dragRef.current;
     if (!drag || bgKind !== 'photo' || !image) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const full = Math.max(size.width / rect.width, 1);
-    const overflowX = Math.max(image.width * Math.max(size.width / image.width, size.height / image.height) * framing.zoom - size.width, 1);
-    const overflowY = Math.max(image.height * Math.max(size.width / image.width, size.height / image.height) * framing.zoom - size.height, 1);
+    const full = Math.max(imageSize.width / rect.width, 1);
+    const cover = Math.max(imageSize.width / image.width, imageSize.height / image.height) * framing.zoom;
+    const overflowX = Math.max(image.width * cover - imageSize.width, 1);
+    const overflowY = Math.max(image.height * cover - imageSize.height, 1);
     const dx = (e.clientX - drag.x) * full; const dy = (e.clientY - drag.y) * full;
     setFraming({ ...drag.pan, panX: Math.max(-1, Math.min(1, drag.pan.panX + (dx / overflowX) * 2)), panY: Math.max(-1, Math.min(1, drag.pan.panY + (dy / overflowY) * 2)) });
   };
   const onPointerUp = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     dragRef.current = null;
     const start = swipeRef.current; swipeRef.current = null;
-    if (start !== null && Math.abs(e.clientX - start) > 40) step(e.clientX < start ? 1 : -1);
+    if (start !== null && pageCount > 1 && Math.abs(e.clientX - start) > 40) step(e.clientX < start ? 1 : -1);
   };
 
-  const shown = mode === 'carousel' ? SHARE_SIZES.post : resolveShareSize(sizeId);
-  const aspect = shown.width / shown.height;
+  const aspect = sticker ? stickerAspect : imageSize.width / imageSize.height;
   const modeOptions: Array<{ value: ShareMode; label: string }> = [
     { value: 'summary', label: t('Summary') },
     ...(canMain ? [{ value: 'main' as const, label: t('The main part') }] : []),
-    { value: 'card', label: t('Map') },
     ...(canMain ? [{ value: 'carousel' as const, label: t('Carousel') }] : []),
     { value: 'screen', label: t('From the screen') },
   ];
+  const tabs: Array<{ value: ShareTab; label: string }> = [
+    { value: 'bg', label: t('Background') },
+    ...(mode === 'summary' ? [{ value: 'layers' as const, label: t('Layers') }, { value: 'stats' as const, label: t('Numbers') }] : []),
+    { value: 'style', label: t('Style') },
+  ];
   const swatch = 'h-11 w-11 shrink-0 rounded-full border-2 transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2';
+  // Phone: one tab at a time under the preview. Desktop: every group open in the side column.
+  const paneClass = (value: ShareTab) => `${tab === value ? 'flex' : 'hidden'} lg:flex min-w-0 flex-col gap-2`;
+  const paneTitle = (label: string) => <h3 className="m-0 hidden t-small font-semibold text-g-muted lg:block">{label}</h3>;
+  const transparentBg = sticker || bgKind === 'transparent';
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-1rem)] gap-3 p-4 sm:max-w-md" data-testid="share-composer">
-        <DialogTitle>{t('Share run')}</DialogTitle>
+      <DialogContent className="max-h-[calc(100dvh-1rem)] gap-3 overflow-y-auto p-4 sm:max-w-md lg:max-w-4xl" data-testid="share-composer">
+        {/* The close button sits in the title row (it overlapped the first chip row, owner 2026-12-11). */}
+        <DialogTitle className="flex min-h-11 items-center pe-12">{t('Share run')}</DialogTitle>
         <DialogDescription className="sr-only">{t('Create an image of your run to share')}</DialogDescription>
 
-        <ChoiceChips
-          ariaLabel={t('What to share')}
-          value={mode}
-          onChange={chooseMode}
-          options={modeOptions}
-        />
+        <ChoiceChips ariaLabel={t('What to share')} value={mode} onChange={chooseMode} options={modeOptions} className="g-share-modes flex-nowrap overflow-x-auto [&_.g-choice]:shrink-0 [&_.g-choice]:whitespace-nowrap" />
 
         {mode === 'screen' ? (
           <ShareScreenCards
@@ -360,73 +380,133 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
             onSaved={(text) => setMessage({ kind: 'ok', text })}
             onError={(text) => setMessage({ kind: 'error', text })}
           />
-        ) : (<>
-        <div className="flex items-center justify-center gap-2">
-          {pageCount > 1 ? <button type="button" className="g-btn g-btn-sm" aria-label={mode === 'carousel' ? t('Previous image') : t('Previous layout')} onClick={() => step(-1)}><ChevronRight aria-hidden="true" /></button> : null}
-          <div className="relative min-w-0 flex-1" style={{ maxWidth: `min(100%, calc(46dvh * ${aspect}))` }}>
-            <canvas
-              ref={canvasRef}
-              role="img"
-              aria-label={t('Share preview')}
-              className="block w-full touch-pan-y rounded-xl"
-              style={{ aspectRatio: `${shown.width} / ${shown.height}`, touchAction: bgKind === 'photo' ? 'none' : 'pan-y', backgroundImage: bgKind === 'transparent' ? 'repeating-conic-gradient(#8884 0% 25%, #fff2 0% 50%)' : undefined, backgroundSize: '20px 20px', backgroundColor: bgKind === 'transparent' ? '#444' : '#111' }}
-              onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
-            />
-          </div>
-          {pageCount > 1 ? <button type="button" className="g-btn g-btn-sm" aria-label={mode === 'carousel' ? t('Next image') : t('Next layout')} onClick={() => step(1)}><ChevronLeft aria-hidden="true" /></button> : null}
-        </div>
-        {pageCount > 1 ? (
-        <div className="flex justify-center gap-1.5" role="group" aria-label={mode === 'carousel' ? t('Images') : t('Layout')} data-testid="share-pages">
-          {Array.from({ length: pageCount }, (_, i) => (
-            <button key={i} type="button" aria-label={mode === 'carousel' ? t('Image {n} of {total}', { n: i + 1, total: pageCount }) : t('Layout {n} of {total}', { n: i + 1, total: pageCount })} aria-pressed={template === i} onClick={() => setTemplate(i)} className="flex h-6 w-6 items-center justify-center">
-              <span className={`block h-2 rounded-full transition-all ${template === i ? 'w-5 bg-[var(--g-accent-strong)]' : 'w-2 bg-[var(--g-hair)]'}`} />
-            </button>
-          ))}
-        </div>
-        ) : null}
-
-        {bgKind === 'photo' && image ? (
-          <label className="flex items-center gap-3 text-sm">
-            <span className="shrink-0">{t('Zoom')}</span>
-            <input type="range" min={1} max={3} step={0.05} value={framing.zoom} onChange={(e) => setFraming((f) => ({ ...f, zoom: Number(e.target.value) }))} className="min-w-0 flex-1" aria-describedby="share-drag-hint" />
-          </label>
-        ) : null}
-        {bgKind === 'photo' && image ? <p id="share-drag-hint" className="m-0 text-center text-xs text-g-muted">{t('Drag the photo to reposition it')}</p> : null}
-
-        <div role="group" aria-label={t('Background')} className="flex items-center gap-2 overflow-x-auto py-1">
-          <button type="button" className={`${swatch} flex items-center justify-center border-[var(--g-hair)] ${bgKind === 'photo' ? 'ring-2 ring-[var(--g-accent-strong)]' : ''}`} aria-label={image ? t('Change photo') : t('Choose a photo')} title={image ? t('Change photo') : t('Choose a photo')} onClick={() => fileRef.current?.click()}>
-            <ImagePlus aria-hidden="true" className="h-5 w-5" />
-          </button>
-          <input ref={fileRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onPickFile} data-testid="share-photo-input" />
-          <button type="button" aria-label={t('Night background')} title={t('Night background')} aria-pressed={bgKind === 'night'} onClick={() => setBgKind('night')} className={`${swatch} ${bgKind === 'night' ? 'border-[var(--g-accent-strong)] scale-110' : 'border-[var(--g-hair)]'}`} style={{ background: 'radial-gradient(circle at 85% 10%, rgba(185,148,245,0.7), transparent 60%), radial-gradient(circle at 10% 95%, rgba(242,201,138,0.5), transparent 55%), #14111b' }} data-testid="share-bg-night" />
-          {SHARE_GRADIENTS.map((g, i) => (
-            <button key={g.id} type="button" aria-label={t('Gradient background {n}', { n: i + 1 })} aria-pressed={bgKind === 'gradient' && gradient === i} onClick={() => { setGradient(i); setBgKind(bgKind === 'structure' ? 'structure' : 'gradient'); }} className={`${swatch} ${(bgKind === 'gradient' || bgKind === 'structure') && gradient === i ? 'border-[var(--g-accent-strong)] scale-110' : 'border-transparent'}`} style={{ background: `linear-gradient(135deg, ${g.stops[0]}, ${g.stops[1]} 50%, ${g.stops[2]})` }} />
-          ))}
-          {mode !== 'card' ? null : <button type="button" aria-label={t('Structure of the main set')} title={structureBars.length > 0 ? t('Structure of the main set') : t('No planned workout structure for this run')} aria-pressed={bgKind === 'structure'} disabled={structureBars.length === 0} onClick={() => setBgKind('structure')} className={`${swatch} flex items-center justify-center disabled:opacity-40 ${bgKind === 'structure' ? 'border-[var(--g-accent-strong)] scale-110' : 'border-[var(--g-hair)]'}`}>
-            <BarChart3 aria-hidden="true" className="h-5 w-5" />
-          </button>}
-          <button type="button" aria-label={t('Transparent sticker for stories')} title={t('Transparent sticker')} aria-pressed={bgKind === 'transparent'} onClick={() => setBgKind('transparent')} className={`${swatch} ${bgKind === 'transparent' ? 'border-[var(--g-accent-strong)] scale-110' : 'border-[var(--g-hair)]'}`} style={{ backgroundImage: 'repeating-conic-gradient(#999 0% 25%, #eee 0% 50%)', backgroundSize: '12px 12px' }} />
-        </div>
-
-        {mode === 'carousel' ? (
-          <p className="m-0 text-center t-small text-g-muted" data-testid="share-carousel-note">{t('{count} images · post 4:5', { count: images.length })}</p>
         ) : (
-        <div role="group" aria-label={t('Format')} className="grid grid-cols-2 gap-2">
-          {(['story', 'post'] as const).map((id) => (
-            <button key={id} type="button" aria-pressed={sizeId === id} onClick={() => setSizeId(id)} className={`g-btn g-btn-sm ${sizeId === id ? 'g-btn-accent' : ''}`} data-testid={`share-size-${id}`}>{id === 'story' ? t('Story 9:16') : t('Post 4:5')}</button>
-          ))}
+        <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start lg:gap-6">
+          <div className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-0 lg:order-2" data-testid="share-preview-column">
+            <div className="flex items-center justify-center gap-2">
+              {pageCount > 1 ? <button type="button" className="g-btn g-btn-sm" aria-label={t('Previous image')} onClick={() => step(-1)}><ChevronRight aria-hidden="true" /></button> : null}
+              <div className="relative min-w-0 flex-1" style={{ maxWidth: `min(100%, calc(42dvh * ${aspect}))` }}>
+                <canvas
+                  ref={canvasRef}
+                  role="img"
+                  aria-label={t('Share preview')}
+                  className="block w-full rounded-xl"
+                  style={{ aspectRatio: String(aspect), touchAction: bgKind === 'photo' && !sticker ? 'none' : 'pan-y', backgroundImage: transparentBg ? 'repeating-conic-gradient(#8884 0% 25%, #fff2 0% 50%)' : undefined, backgroundSize: '20px 20px', backgroundColor: transparentBg ? '#444' : '#111' }}
+                  onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
+                  data-testid="share-canvas"
+                />
+              </div>
+              {pageCount > 1 ? <button type="button" className="g-btn g-btn-sm" aria-label={t('Next image')} onClick={() => step(1)}><ChevronLeft aria-hidden="true" /></button> : null}
+            </div>
+            {pageCount > 1 ? (
+              <div className="flex justify-center gap-1.5" role="group" aria-label={t('Images')} data-testid="share-pages">
+                {Array.from({ length: pageCount }, (_, i) => (
+                  <button key={i} type="button" aria-label={t('Image {n} of {total}', { n: i + 1, total: pageCount })} aria-pressed={shownPage === i} onClick={() => setPage(i)} className="flex h-6 w-6 items-center justify-center">
+                    <span className={`block h-2 rounded-full transition-all ${shownPage === i ? 'w-5 bg-[var(--g-accent-strong)]' : 'w-2 bg-[var(--g-hair)]'}`} />
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {bgKind === 'photo' && image && !sticker ? (
+              <>
+                <label className="flex items-center gap-3 text-sm">
+                  <span className="shrink-0">{t('Zoom')}</span>
+                  <input type="range" min={1} max={3} step={0.05} value={framing.zoom} onChange={(e) => setFraming((f) => ({ ...f, zoom: Number(e.target.value) }))} className="min-w-0 flex-1" aria-describedby="share-drag-hint" />
+                </label>
+                <p id="share-drag-hint" className="m-0 text-center text-xs text-g-muted">{t('Drag the photo to reposition it')}</p>
+              </>
+            ) : null}
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-3 lg:order-1" data-testid="share-controls">
+            <div role="tablist" aria-label={t('Share options')} className="flex gap-1 rounded-xl border border-[var(--g-hair)] p-1 lg:hidden" data-testid="share-tabs">
+              {tabs.map((one) => (
+                <button key={one.value} type="button" role="tab" aria-selected={tab === one.value} onClick={() => setTab(one.value)}
+                  className={`min-h-10 flex-1 rounded-lg text-sm ${tab === one.value ? 'bg-[var(--g-hair)] text-g-text' : 'text-g-muted'}`} data-testid={`share-tab-${one.value}`}>{one.label}</button>
+              ))}
+            </div>
+
+            <div className={paneClass('bg')} data-testid="share-pane-bg">
+              {paneTitle(t('Background'))}
+              {sticker ? <p className="m-0 t-small text-g-muted" data-testid="share-sticker-note">{t('Sticker: transparent, cropped to its content')}</p> : (
+                <div role="group" aria-label={t('Background')} className="flex items-center gap-2 overflow-x-auto py-1">
+                  <button type="button" className={`${swatch} flex items-center justify-center border-[var(--g-hair)] ${bgKind === 'photo' ? 'ring-2 ring-[var(--g-accent-strong)]' : ''}`} aria-label={image ? t('Change photo') : t('Choose a photo')} title={image ? t('Change photo') : t('Choose a photo')} onClick={() => fileRef.current?.click()} data-testid="share-bg-photo">
+                    <ImagePlus aria-hidden="true" className="h-5 w-5" />
+                  </button>
+                  <input ref={fileRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onPickFile} data-testid="share-photo-input" />
+                  <button type="button" aria-label={t('Night background')} title={t('Night background')} aria-pressed={bgKind === 'night'} onClick={() => setBgKind('night')} className={`${swatch} ${bgKind === 'night' ? 'border-[var(--g-accent-strong)] scale-110' : 'border-[var(--g-hair)]'}`} style={{ background: 'radial-gradient(circle at 85% 10%, rgba(185,148,245,0.7), transparent 60%), radial-gradient(circle at 10% 95%, rgba(242,201,138,0.5), transparent 55%), #14111b' }} data-testid="share-bg-night" />
+                  {SHARE_GRADIENTS.map((g, i) => (
+                    <button key={g.id} type="button" aria-label={t('Gradient background {n}', { n: i + 1 })} aria-pressed={bgKind === 'gradient' && gradient === i} onClick={() => { setGradient(i); setBgKind('gradient'); }} className={`${swatch} ${bgKind === 'gradient' && gradient === i ? 'border-[var(--g-accent-strong)] scale-110' : 'border-transparent'}`} style={{ background: `linear-gradient(135deg, ${g.stops[0]}, ${g.stops[1]} 50%, ${g.stops[2]})` }} />
+                  ))}
+                  <button type="button" aria-label={t('Transparent sticker for stories')} title={t('Transparent sticker')} aria-pressed={bgKind === 'transparent'} onClick={() => setBgKind('transparent')} className={`${swatch} ${bgKind === 'transparent' ? 'border-[var(--g-accent-strong)] scale-110' : 'border-[var(--g-hair)]'}`} style={{ backgroundImage: 'repeating-conic-gradient(#999 0% 25%, #eee 0% 50%)', backgroundSize: '12px 12px' }} />
+                </div>
+              )}
+              <ChoiceChips ariaLabel={t('Text color')} value={look.ink} onChange={(ink) => setLook((current) => ({ ...current, ink }))}
+                options={[{ value: 'light', label: t('White text') }, { value: 'dark', label: t('Dark text') }]} />
+            </div>
+
+            {mode === 'summary' ? (
+              <div className={paneClass('layers')} data-testid="share-pane-layers">
+                {paneTitle(t('Layers'))}
+                {SUMMARY_LAYERS.map((layer) => {
+                  const inCard = layer === 'strip' || layer === 'title' || layer === 'date';
+                  const lastOne = (layer === 'map' && !look.layers.card) || (layer === 'card' && !look.layers.map);
+                  return (
+                    <LayerToggle key={layer} label={t(LAYER_LABEL[layer])} on={look.layers[layer]} testId={`share-layer-${layer}`}
+                      disabled={(inCard && !look.layers.card) || (lastOne && look.layers[layer])} onToggle={() => toggleLayer(layer)} />
+                  );
+                })}
+              </div>
+            ) : null}
+
+            {mode === 'summary' ? (
+              <div className={paneClass('stats')} data-testid="share-pane-stats">
+                {paneTitle(t('Numbers'))}
+                <p className="m-0 t-small text-g-muted">{t('Up to {count} numbers', { count: SUMMARY_STATS_MAX })}</p>
+                <div role="group" aria-label={t('Numbers')} className="flex flex-wrap gap-2">
+                  {available.map((key) => {
+                    const on = look.stats.includes(key);
+                    return (
+                      <button key={key} type="button" aria-pressed={on} onClick={() => toggleStat(key)} disabled={!on && look.stats.length >= SUMMARY_STATS_MAX}
+                        className={`g-btn g-btn-sm ${on ? 'g-btn-accent' : ''}`} data-testid={`share-stat-${key}`}>{t(STAT_LABEL[key])}</button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
+            <div className={paneClass('style')} data-testid="share-pane-style">
+              {mode === 'summary' ? (
+                <>
+                  {paneTitle(t('Style'))}
+                  <ChoiceChips ariaLabel={t('Style')} value={look.style} onChange={(style) => setLook((current) => ({ ...current, style }))}
+                    options={SUMMARY_STYLES.map((style) => ({ value: style, label: t(STYLE_LABEL[style]) }))} />
+                </>
+              ) : null}
+              {paneTitle(t('Format'))}
+              {mode === 'carousel' ? (
+                <p className="m-0 t-small text-g-muted" data-testid="share-carousel-note">{t('{count} images · post 4:5', { count: images.length })}</p>
+              ) : (
+                <ChoiceChips ariaLabel={t('Format')} value={format} onChange={setFormat}
+                  options={[
+                    { value: 'story' as const, label: t('Story 9:16') },
+                    { value: 'post' as const, label: t('Post 4:5') },
+                    ...(mode === 'summary' ? [{ value: 'sticker' as const, label: t('Sticker') }] : []),
+                  ]} />
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2 border-t border-[var(--g-hair)] pt-3">
+              <button type="button" className="g-btn g-btn-accent min-w-0 flex-1" disabled={!file} onClick={onShare} data-testid="share-submit">
+                <Share2 aria-hidden="true" />
+                {file ? t('Share') : t('Preparing image...')}
+              </button>
+              <button type="button" className="g-btn" disabled={!file} onClick={onSave} aria-label={t('Save image')} title={t('Save image')}><Download aria-hidden="true" /></button>
+              {canCopy ? <button type="button" className="g-btn" disabled={!blob} onClick={onCopy} aria-label={t('Copy image')} title={t('Copy image')}><Copy aria-hidden="true" /></button> : null}
+            </div>
+          </div>
         </div>
         )}
-
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="g-btn g-btn-accent min-w-0 flex-1" disabled={!file} onClick={onShare} data-testid="share-submit">
-            <Share2 aria-hidden="true" />
-            {file ? t('Share') : t('Preparing image...')}
-          </button>
-          <button type="button" className="g-btn" disabled={!file} onClick={onSave} aria-label={t('Save image')} title={t('Save image')}><Download aria-hidden="true" /></button>
-          {canCopy ? <button type="button" className="g-btn" disabled={!blob} onClick={onCopy} aria-label={t('Copy image')} title={t('Copy image')}><Copy aria-hidden="true" /></button> : null}
-        </div>
-        </>)}
         <p role="status" aria-live="polite" className={`m-0 min-h-5 text-center text-sm ${message?.kind === 'error' ? 'text-red-500' : 'text-g-muted'}`}>{message?.text ?? ''}</p>
       </DialogContent>
     </Dialog>
