@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
-import { reportAppMoved } from '../api/notifications';
+import { reportAppState } from '../api/notifications';
 import { useSession } from '../session-provider';
-import { maybeReportAppMoved } from '../utils/appMoveReport';
+import { maybeReportAppState } from '../utils/appMoveReport';
 
-/** Reports once per device that the installed app on coachofir.com has push on. Renders nothing. */
+/** Reports what this device is on coachofir.com (installed? notifications on?), once per state. Renders nothing. */
 export function AppMovedReporter() {
   const { authenticated } = useSession();
   useEffect(() => {
-    if (authenticated) void maybeReportAppMoved(reportAppMoved);
+    if (authenticated) void maybeReportAppState(reportAppState);
   }, [authenticated]);
   return null;
 }

@@ -39,10 +39,17 @@ test('every backend reason has a human label and a short action', () => {
     'garmin_reconnect',
     'garmin_move_pending',
     'app_not_moved',
+    'app_not_installed',
+    'push_off',
     'no_recent_run',
     'garmin_moved',
     'app_moved',
+    'app_installed',
   ]);
+  // Reported 2026-12-11: the row is named by what is missing, and a new athlete "installed", never "moved".
+  assert.deepEqual(getAttentionReasonInfo('app_not_installed'), { reason: 'app_not_installed', label: 'App not installed', action: 'Ask them to add the app to the home screen', tone: 'partial' });
+  assert.deepEqual(getAttentionReasonInfo('push_off'), { reason: 'push_off', label: 'Notifications off', action: 'Ask them to turn on notifications', tone: 'partial' });
+  assert.deepEqual(getAttentionReasonInfo('app_installed'), { reason: 'app_installed', label: 'Installed the app', action: 'Nothing to do', tone: 'neutral' });
   // The move to the club's own Garmin app: waiting is a to-do, moved is information.
   // Not on coachofir.com yet: a standing to-do until the installed app reports from there.
   assert.deepEqual(getAttentionReasonInfo('app_not_moved'), { reason: 'app_not_moved', label: 'Not on the new address yet', action: 'Ask them to install the app from coachofir.com', tone: 'partial' });

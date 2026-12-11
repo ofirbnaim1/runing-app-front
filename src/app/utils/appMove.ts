@@ -5,7 +5,6 @@
 export const OLD_APP_HOST = 'running-app1.pages.dev';
 export const NEW_APP_URL = 'https://coachofir.com';
 export const OLD_DOMAIN_NOTICE_KEY = 'rc.oldDomainNotice.dismissed';
-export const APP_MOVED_REPORTED_KEY = 'rc.appMoved.reported';
 
 export function isOldAppHost(hostname: string): boolean {
   return hostname.trim().toLowerCase() === OLD_APP_HOST;
@@ -44,7 +43,18 @@ export function shouldShowOldDomainNotice(env: { hostname: string; installed: bo
   return isOldAppHost(env.hostname) && env.installed && !env.dismissed;
 }
 
-/** The move is reported once per device, from the installed app on the new origin with push fully on. */
-export function shouldReportAppMoved(env: { hostname: string; installed: boolean; permission: string; subscribed: boolean; alreadyReported: boolean }): boolean {
-  return isNewAppHost(env.hostname) && env.installed && env.permission === 'granted' && env.subscribed && !env.alreadyReported;
+export const APP_STATE_REPORTED_KEY = 'rc.appState.reported';
+
+export type AppState = { installed: boolean; pushOn: boolean };
+
+/**
+ * What this device tells the backend from the new origin, so the coach sees the one step that is missing
+ * (not installed / notifications off). Null on any other host, and when this exact state was already reported.
+ * Push counts only with a granted permission and a live subscription.
+ */
+export function appStateToReport(env: { hostname: string; installed: boolean; permission: string; subscribed: boolean; lastReported: string | null }): (AppState & { key: string }) | null {
+  if (!isNewAppHost(env.hostname)) return null;
+  const pushOn = env.permission === 'granted' && env.subscribed;
+  const key = `${env.installed ? 1 : 0}${pushOn ? 1 : 0}`;
+  return key === env.lastReported ? null : { installed: env.installed, pushOn, key };
 }
