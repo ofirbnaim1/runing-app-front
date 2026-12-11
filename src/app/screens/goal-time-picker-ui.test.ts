@@ -89,6 +89,20 @@ test('2026-12-10: the keypad shows the average pace of the goal time live, in it
   }
 });
 
+test('2026-12-11: the race calculator reference time is the app time field, not a bare text input', () => {
+  const card = read('src/app/components/coach/race-calc/WhoCard.tsx');
+  // The colon had to be typed by hand, under a format hint ("דד:שש או ש:דד:שש"), and the phone opened the system keyboard.
+  assert.match(card, /<DurationField label=\{t\('Time'\)\} value=\{props\.refTime\} onChange=\{props\.onRefTimeChange\}/);
+  assert.doesNotMatch(card, /id="rc-time"/);
+  assert.doesNotMatch(card, /mm:ss or h:mm:ss/);
+  // Side by side on a computer the select is as tall as the time field.
+  assert.match(card, /id="rc-distance"[\s\S]{0,160}className="\[@media\(pointer:fine\)\]:h-11"/);
+  // Digits fill from the right, so 4400 passes through 0:00:44: no forecast request for an impossible pace.
+  assert.match(read('src/app/screens/PlanningRaceCalculator.tsx'), /if \(seconds \/ km < 100\) return null;/);
+  // On a page (not a sheet) the keypad scrolls clear of the phone's floating tab bar, so Confirm is reachable.
+  assert.match(read('src/app/components/DurationField.tsx'), /max-lg:scroll-mb-28/);
+});
+
 test('2026-11-04: a tap outside the keypad closes it only once the tap is complete, and on the phone it docks in the sheet tray', () => {
   const field = read('src/app/components/DurationField.tsx');
   // Closing on pointerdown collapsed the list under the finger (rows moved 160–240px before pointerup), so the

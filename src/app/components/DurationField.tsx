@@ -296,7 +296,7 @@ export function DurationField({
           // A drag that starts on the keypad must not move the sheet.
           data-vaul-no-drag=""
           data-docked={tray ? 'true' : undefined}
-          className={`g-duration-pad flex w-full min-w-0 flex-col gap-3 ${tray ? 'g-duration-pad-docked' : 'g-glass rounded-g-lg p-3 md:max-w-[18rem]'}`}
+          className={`g-duration-pad flex w-full min-w-0 flex-col gap-3 ${tray ? 'g-duration-pad-docked' : 'g-glass rounded-g-lg p-3 max-lg:scroll-mb-28 md:max-w-[18rem]'}`}
           data-testid="duration-picker"
         >
           <KeypadDisplay digits={digits} />
