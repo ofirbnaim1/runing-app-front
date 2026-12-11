@@ -46,7 +46,9 @@ test('Home and the Workouts list show the same pace field: the whole-run Avg pac
 
 test('Details shows the whole-run pace as Avg pace', () => {
   const details = read('src/app/screens/WorkoutDetails.tsx');
-  assert.match(details, /label=\{t\(AVG_PACE_LABEL\)\} \{\.\.\.splitPaceText\(formatAvgPace\(workout\.avgPace\)\)\}/);
+  // The run summary card at the top shows it (2026-12-11): Garmin's avgPace, under the shared label.
+  assert.match(details, /avgPace=\{formatAvgPace\(workout\.avgPace\)\}/);
+  assert.match(read('src/app/components/share/RunSummaryCard.tsx'), /label: t\(AVG_PACE_LABEL\)/);
 });
 
 test('the shared pace module defines one label per field', () => {

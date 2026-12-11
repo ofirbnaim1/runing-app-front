@@ -16,6 +16,11 @@ import { COACH_CONVERSATIONS_ORIGIN, COACH_ROSTER_ORIGIN, COACH_TODAY_ORIGIN, co
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { ShareRunButton } from '../components/share/ShareComposer';
 import { ScreenCardsHeading } from '../components/share/ShareScreenCards';
+import { RunSummaryCard } from '../components/share/RunSummaryCard';
+import { buildMainSet, buildStrip } from '../components/share/runSummaryModel';
+import { buildStepBlocks } from '../utils/plannedVsActualSummary';
+import { estimatePlannedSeconds } from '../utils/workoutReview';
+import { extractRouteSamples } from '../utils/streamOverlay';
 import { parseIntervalPattern } from '../utils/intervalPattern';
 import { inferWorkoutTypeFromName } from '../components/planning/workout-code';
 import { describeStreamSections, WorkoutStreamsSection } from '../components/workouts/WorkoutStreamsSection';
@@ -35,8 +40,8 @@ import { WorkoutThreadSection } from '../components/workouts/WorkoutThreadSectio
 import { RaceForecastResultCard } from '../components/coach/race-forecast/RaceForecastResultCard';
 import { AthleteFeedbackChip, FEEDBACK_CARD_ID, PainFlag } from '../components/workouts/AthleteFeedback';
 import { useSession } from '../session-provider';
-import { formatAppDate, formatDistance, formatDistanceValue as formatKm, formatDuration, formatPace } from '../utils/formatters';
-import { AVG_PACE_LABEL, formatAvgPace } from '../utils/paceMetrics';
+import { formatAppDate, formatDistance, formatDuration, formatPace } from '../utils/formatters';
+import { formatAvgPace } from '../utils/paceMetrics';
 
 import { canEditFeedback, describeRpe, formatRpeLabel, isValidRpe } from '../utils/athleteFeedback';
 import {
@@ -179,6 +184,23 @@ export function WorkoutDetails() {
     const inputs = buildPaceChartInputs(meaningfulStepGroups, complianceSteps, { includeActual: true });
     return buildPlanSpans(workout.laps, meaningfulStepGroups, inputs);
   }, [workout, isActualOnly, isPlannedOnly, isLegacyFallback, meaningfulStepGroups, complianceSteps]);
+  // The run summary card and the share images read one model (owner 2026-12-11): the strip, the main part, the route.
+  const summaryBlocks = useMemo(() => (isActualOnly ? [] : buildStepBlocks(meaningfulStepGroups, complianceSteps)), [isActualOnly, meaningfulStepGroups, complianceSteps]);
+  const summary = useMemo(() => {
+    const stream = streamState.status === 'ready' ? streamState.stream : null;
+    let maxHr = 0;
+    for (const point of stream?.points ?? []) if (typeof point.hr === 'number' && point.hr > maxHr) maxHr = point.hr;
+    const plannedKm = workout?.compliance?.plannedDistanceKm ?? meaningfulStepGroups.reduce((sum, group) => sum + (group.plannedDistanceKm > 0 ? group.plannedDistanceKm : 0), 0);
+    const planned = estimatePlannedSeconds(summaryBlocks);
+    return {
+      strip: buildStrip(summaryBlocks),
+      main: buildMainSet(summaryBlocks),
+      route: extractRouteSamples(stream, 400),
+      maxHr: maxHr > 0 ? maxHr : null,
+      plannedKm: plannedKm && plannedKm > 0 ? { value: plannedKm, approximate: summaryBlocks.some((block) => block.plannedTimeSeconds != null && block.plannedDistanceKm == null) } : null,
+      plannedSeconds: planned ? { value: planned.seconds, approximate: planned.approximate } : null,
+    };
+  }, [summaryBlocks, streamState, workout?.compliance, meaningfulStepGroups]);
   // Coach view only: whose run this is (the athlete list is matched by e-mail; the e-mail itself is the fallback).
   const [coachAthlete, setCoachAthlete] = useState<Athlete | null>(null);
   useEffect(() => {
@@ -307,7 +329,7 @@ export function WorkoutDetails() {
           setThreadReload((value) => value + 1);
         }}
       />
-      <ShareRunButton variant="link" workout={workout} athleteEmail={athleteEmail} title={heading.title} dateText={dateText} />
+      <ShareRunButton variant="link" workout={workout} athleteEmail={athleteEmail} title={heading.title} dateText={dateText} summary={summary} />
       {workout.activityId ? <CompareWithPastLink athleteEmail={athleteEmail} activityId={workout.activityId} /> : null}
     </span>
   ) : null;
@@ -352,12 +374,27 @@ export function WorkoutDetails() {
                   {reviewedAt ? <><CheckCircle2 aria-hidden="true" />{t('✓ Reviewed')}</> : t('Mark as reviewed')}
                 </button>
               ) : null}
-              <ShareRunButton workout={workout} athleteEmail={athleteEmail} title={heading.title} dateText={dateText} />
+              <ShareRunButton workout={workout} athleteEmail={athleteEmail} title={heading.title} dateText={dateText} summary={summary} />
             </>
           )}
         />
 
         <ActivityAnchorBar anchors={anchors} />
+
+        <RunSummaryCard
+          id={ACTIVITY_SECTION_IDS.summary}
+          distanceKm={workout.totalDistanceKm}
+          timeSeconds={workout.totalTimeSeconds}
+          avgPace={formatAvgPace(workout.avgPace)}
+          avgHr={workout.avgHr > 0 ? workout.avgHr : null}
+          maxHr={summary.maxHr}
+          plannedKm={reviewMode ? summary.plannedKm : null}
+          plannedSeconds={reviewMode ? summary.plannedSeconds : null}
+          strip={summary.strip}
+          main={summary.main}
+          route={summary.route}
+          distanceUnit={treadmillApplied ? `${t('km')} · ${t('By the treadmill')}` : undefined}
+        />
 
         {!isAthlete ? <RaceForecastResultCard activityId={workout.activityId} distanceKm={workout.totalDistanceKm} /> : null}
 
@@ -381,16 +418,8 @@ export function WorkoutDetails() {
         <div className="flex min-w-0 flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(340px,30%)] lg:items-start lg:gap-5" data-testid="workout-details-layout">
           {/* Summary and conversation: one column on a phone (summary first, conversation last); from 1024px a sticky side column. */}
           <div className="contents lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:flex lg:max-h-[calc(100dvh-2rem)] lg:min-w-0 lg:flex-col lg:gap-4 lg:overflow-y-auto" data-testid="workout-details-side">
-            <section id={ACTIVITY_SECTION_IDS.summary} className="order-1 flex min-w-0 scroll-mt-28 flex-col gap-4" aria-label={t('Summary')} data-testid="workout-summary">
-              <GlassCard padding="sm" className="min-w-0">
-                <dl className="m-0 grid grid-cols-4 gap-2" data-testid="workout-summary-metrics">
-                  <SummaryStat label={t('Distance')} value={formatKm(workout.totalDistanceKm)} unit={treadmillApplied ? `${t('km')} · ${t('By the treadmill')}` : t('km')} />
-                  <SummaryStat label={t('Duration')} value={formatDuration(workout.totalTimeSeconds)} />
-                  <SummaryStat label={t(AVG_PACE_LABEL)} {...splitPaceText(formatAvgPace(workout.avgPace))} />
-                  <SummaryStat label={t('Avg HR')} value={workout.avgHr > 0 ? String(Math.round(workout.avgHr)) : '—'} unit={workout.avgHr > 0 ? t('bpm') : undefined} />
-                </dl>
-              </GlassCard>
-
+            <section className="order-1 flex min-w-0 scroll-mt-28 flex-col gap-4 empty:hidden" aria-label={t('Plan vs execution')} data-testid="workout-summary">
+              {/* The four numbers moved into the run summary card at the top (owner 2026-12-11). */}
               {isActualOnly ? null : meaningfulStepGroups.length > 0 ? (
                 <PlannedVsActualCard
                   sectionRef={plannedVsActualRef}
@@ -454,20 +483,4 @@ function AthleteIdentity({ athlete, email }: { athlete: Athlete | null; email: s
   return athlete?.athleteId
     ? <Link to={`/planning/athlete-view?athleteId=${encodeURIComponent(athlete.athleteId)}`} state={withBackNavigation({}, { to: `${location.pathname}${location.search}`, label: t('Workout') })} className={cls} data-testid="coach-athlete-identity">{inner}</Link>
     : <span className={cls} data-testid="coach-athlete-identity">{inner}</span>;
-}
-
-/** "4:22 דק'/ק"מ" -> the number and its unit, so the unit can sit small under the number. */
-function splitPaceText(text: string): { value: string; unit?: string } {
-  const match = /^(\S+)\s+(.+)$/.exec(text);
-  return match ? { value: match[1], unit: match[2] } : { value: text };
-}
-
-function SummaryStat({ label, value, unit }: { label: string; value: string; unit?: string }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="t-caption g-label">{label}</dt>
-      <dd className="m-0 g-num whitespace-nowrap text-lg font-semibold leading-tight lg:text-xl">{value}</dd>
-      <dd className="t-caption g-muted m-0 min-h-[1.1em] whitespace-nowrap leading-tight">{unit ?? ''}</dd>
-    </div>
-  );
 }

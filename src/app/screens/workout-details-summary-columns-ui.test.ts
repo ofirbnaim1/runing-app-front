@@ -18,9 +18,10 @@ test('production Workout Details owns the approved V2 analysis surface', () => {
   assert.doesNotMatch(source, /WorkoutDetailsV2Poc/);
 });
 
-test('the summary comes first: four numbers, then the one planned-vs-actual card, in the side column', () => {
+test('the summary comes first: the run summary card, then the one planned-vs-actual card, in the side column', () => {
   assert.ok(source.indexOf('<PlannedVsActualCard') > source.indexOf('<PageHeader'));
-  assert.ok(source.indexOf('<PlannedVsActualCard') > source.indexOf('data-testid="workout-summary-metrics"'));
+  assert.ok(source.indexOf('<PlannedVsActualCard') > source.indexOf('<RunSummaryCard'));
+  assert.ok(source.indexOf('<RunSummaryCard') > 0);
   assert.match(source, /<PlannedVsActualCard[\s\S]*?hideTiles/);
   assert.doesNotMatch(source, /MainSetStepCards|main-set-summary|main-set-step-cards|summarizeMainSetPaces|mainSetTitle|PaceTargetLegend/);
   assert.match(source, /sectionRef=\{plannedVsActualRef\}/);
@@ -106,13 +107,13 @@ test('the Actual cell contains pace only while lap detail metrics remain availab
   assert.match(source, /lap\.avgHr/);
 });
 
-test('header summary remains one row and omits the planned origin subtitle', () => {
-  assert.match(source, /data-testid="workout-summary-metrics"/);
-  for (const label of ['Distance', 'Duration']) {
-    assert.match(source, new RegExp(`\\{t\\('${label}'\\)\\}<`));
-  }
-  // The header pace is the whole-run Avg pace, under the shared label (utils/paceMetrics).
-  assert.match(source, /label=\{t\(AVG_PACE_LABEL\)\} \{\.\.\.splitPaceText\(formatAvgPace\(workout\.avgPace\)\)\}/);
+test('the run summary card leads the page and the subtitle omits the planned origin', () => {
+  // Owner 2026-12-11: the numbers live in the run summary card, first under the anchors, for every run.
+  assert.ok(source.indexOf('<RunSummaryCard') > source.indexOf('<ActivityAnchorBar'));
+  assert.ok(source.indexOf('<RunSummaryCard') < source.indexOf('<WorkoutReviewLayout'));
+  assert.match(source, /<RunSummaryCard\s+id=\{ACTIVITY_SECTION_IDS\.summary\}/);
+  // The pace is the whole-run Avg pace, under the shared label (utils/paceMetrics).
+  assert.match(source, /avgPace=\{formatAvgPace\(workout\.avgPace\)\}/);
   assert.doesNotMatch(source, /Run Avg Pace/);
   // The sport word already says "Run"; the subtitle never repeats the origin after it.
   assert.doesNotMatch(source, /getRunOriginLabel/);

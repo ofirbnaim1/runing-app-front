@@ -2,16 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildStructureBars, mainSetOf, coverRect, buildShareStats, elevationGain, fitPreview, formatShareDuration, formatSharePace, projectRoute, projectSeries, resolveShareSize, SHARE_SIZES } from './shareCardModel.ts';
 
-test('size presets are story 1080x1920 and square 1080x1080', () => {
+test('size presets are story 1080x1920 and a 4:5 post 1080x1350 (the square is gone)', () => {
   assert.deepEqual([SHARE_SIZES.story.width, SHARE_SIZES.story.height], [1080, 1920]);
-  assert.deepEqual([SHARE_SIZES.square.width, SHARE_SIZES.square.height], [1080, 1080]);
-  assert.equal(resolveShareSize('square').id, 'square');
+  assert.deepEqual([SHARE_SIZES.post.width, SHARE_SIZES.post.height], [1080, 1350]);
+  assert.equal(resolveShareSize('post').id, 'post');
+  assert.equal(resolveShareSize('square').id, 'post');
   assert.equal(resolveShareSize('nonsense').id, 'story');
 });
 
 test('fitPreview keeps aspect ratio inside the box', () => {
   assert.deepEqual(fitPreview(SHARE_SIZES.story, 300, 400), { width: 225, height: 400 });
-  assert.deepEqual(fitPreview(SHARE_SIZES.square, 300, 400), { width: 300, height: 300 });
+  assert.deepEqual(fitPreview(SHARE_SIZES.post, 300, 400), { width: 300, height: 375 });
 });
 
 test('text formatting', () => {
