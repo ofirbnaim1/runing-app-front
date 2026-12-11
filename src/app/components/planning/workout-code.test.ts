@@ -443,3 +443,19 @@ test('rounds whose pace offset drifts are counted, with the bare anchor where th
   // A pace that moves with no recovery between is a progression, not rounds.
   assert.equal(generateWorkoutCode('tempo', [paced(km(2), at('+10s')), paced(km(2), at('+5s')), paced(km(2), at(''))]).includes('×'), false);
 });
+
+// 2026-12-11, owner's option ב: his 35 km FRTK of 21 typed paces was written pace by pace (196 characters, four lines
+// on the Today card). Typed paces that change read as the shape and the pace range; every pace stays in the steps.
+test('typed paces that change along the main part read as the counted shape and the pace range', () => {
+  const open = (stepType: string) => step({ stepType, advancementType: 'lap_button_press', durationKind: 'time', durationValue: null, durationUnit: '' });
+  const twoK = ['3:50', '3:48', '3:45', '3:42', '3:40'].map((pace) => paced(km(2), pace));
+  const pairs = [['3:35', '3:22'], ['3:34', '3:21'], ['3:32', '3:21'], ['3:31', '3:20'], ['3:29', '3:20'], ['3:28', '3:19'], ['3:26', '3:19'], ['3:25', '3:18']]
+    .flatMap(([long, short]) => [paced(km(1.5), long), paced(km(0.5), short)]);
+  const dec11 = [open('warmup'), ...twoK, ...pairs, open('cooldown')];
+  assert.equal(generateWorkoutCode('fartlek', dec11), 'FRTK·5×2K›8×(1.5K›500)@3:50→3:18·26.0KM');
+  // Rounds that repeat their typed paces exactly are already short: kept as they were.
+  const rounds = Array.from({ length: 4 }, () => [paced(km(1), '3:30'), paced(km(1), '4:30')]).flat();
+  assert.equal(generateWorkoutCode('fartlek', rounds), 'FRTK·4×(1K@3:30›1K@4:30)·8.0KM');
+  // Three typed paces or fewer stay written in full.
+  assert.match(generateWorkoutCode('tempo', [paced(km(3), '4:00'), paced(km(3), '3:50'), paced(km(3), '3:40')]), /^TMPO·3K@4:00›3K@3:50›3K@3:40/);
+});

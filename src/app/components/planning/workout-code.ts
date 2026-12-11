@@ -621,6 +621,53 @@ function sizeOf(steps: ReadonlyArray<WorkoutStep>): BlockSize | null {
 // (12K[3]:4K@E›4K@M›4K@T), so two splits of the same distance never share a name (owner 2026-11-02).
 const RANGE_MIN_SEGMENTS = 4;
 
+const TYPED_PACE = /^\d{1,2}:\d{2}$/;
+
+/**
+ * Step sizes in a row, with repeats counted: 2K›2K›2K›1.5K›500›1.5K›500 reads 3×2K›2×(1.5K›500). At each point the
+ * longest repeated run of one, two or three sizes wins; a size that does not repeat is written as is.
+ */
+export function countedShape(sizes: ReadonlyArray<string>): string {
+  const out: string[] = [];
+  let index = 0;
+  while (index < sizes.length) {
+    let best = { period: 1, rounds: 1 };
+    for (let period = 1; period <= 3; period += 1) {
+      const head = sizes.slice(index, index + period);
+      if (head.length < period) break;
+      let rounds = 1;
+      while (head.every((size, i) => sizes[index + rounds * period + i] === size)) rounds += 1;
+      if (rounds > 1 && period * rounds > best.period * best.rounds) best = { period, rounds };
+    }
+    const head = sizes.slice(index, index + best.period);
+    if (best.rounds === 1) out.push(head[0]);
+    else out.push(`${best.rounds}×${best.period === 1 ? head[0] : `(${head.join('›')})`}`);
+    index += best.period * best.rounds;
+  }
+  return out.join('›');
+}
+
+/**
+ * A main part of typed paces (3:50, 3:48…) that change along the way reads as its shape and its pace range, not
+ * every pace: FRTK·5×2K›8×(1.5K›500)@3:50→3:18 (owner 2026-12-11, option ב: written in full the owner's 35 km
+ * fartlek was 196 characters, four lines on the Today card). Every pace stays in the step list and on the watch.
+ * Null when a pace is not typed, the chain is short, repeats itself already (4×(1K@3:30›1K@4:30)) or ends where it began.
+ */
+function typedPaceRange(
+  used: ReadonlyArray<WorkoutStep>,
+  segments: ReadonlyArray<{ anchor: string | null; steps: WorkoutStep[] }>,
+  chained: string,
+): string | null {
+  if (segments.length < RANGE_MIN_SEGMENTS || !segments.every((segment) => segment.anchor && TYPED_PACE.test(segment.anchor))) return null;
+  if (chained.includes('×(')) return null;
+  const first = segments[0].anchor as string;
+  const last = segments[segments.length - 1].anchor as string;
+  if (first === last) return null;
+  const sizes = used.map((step) => sizeOf([step])?.text ?? '');
+  if (sizes.some((size) => !size)) return null;
+  return `${countedShape(sizes)}@${first}→${last}`;
+}
+
 // Without a repeat block the main block is the running between the warm-up and the cool-down (all of it when
 // there is nothing else), shown as its total distance, or its total time when most of it is timed. Segments at
 // different paces are chained with ›: easy stays bare (18K›6K@M); a progression reads first pace→last (11K@E→10K).
@@ -659,6 +706,8 @@ function mainBlockOfPlainRun(steps: ReadonlyArray<WorkoutStep>, type: WorkoutTyp
       if (!anchor || (anchor === 'E' && !named)) return size;
       return `${size}@${anchor}`;
     }));
+  const typedRange = typedPaceRange(used, segments, text);
+  if (typedRange) return { ...whole, text: typedRange, chained: true };
   // Every progression shows how many paces it has (owner 2026-11-02).
   if (type === 'progression') return { ...whole, text: `${whole.text}[${segments.length}]:${text}`, chained: true };
   return { ...whole, text, chained: true };
