@@ -73,6 +73,8 @@ export function PlanningRaceCalculator() {
     const seconds = parseClock(refTime);
     const km = refDistance === 'custom' ? parseDistanceKm(refCustomKm) : (RACE_DISTANCES.find((item) => item.key === refDistance)?.meters ?? 0) / 1000;
     if (!seconds || !km) return null;
+    // The time field fills from the right, so 4 4 0 0 passes through 0:00:44: no request until the pace is humanly possible.
+    if (seconds / km < 100) return null;
     return { distanceMeters: Math.round(km * 1000), timeSeconds: seconds };
   }, [refTime, refDistance, refCustomKm]);
   const refInvalid = source === 'result' && refTime.trim() !== '' && !parseClock(refTime);

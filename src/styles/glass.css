@@ -2964,10 +2964,13 @@ input[type='date'] {
   .g-today-big { display: inline-flex; flex-shrink: 0; align-items: baseline; gap: 3px; }
   .g-today-big > bdi { font-size: 36px; font-weight: 300; line-height: 0.9; letter-spacing: -0.03em; }
   .g-today-big-unit { color: var(--g-muted); font-size: 12px; margin-inline-start: 3px; }
-  .g-today-nums { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 0; margin: 0; }
+  /* A small dot between the numbers, so four of them still read apart. Every number carries its dot before it
+     (3px + 10px each side = 23px) and the list starts 23px outside the clip, so the dot of a number that wraps to
+     the start of a line is cut away: no line starts with a stray dot. */
+  .g-today-nums-clip { overflow: hidden; min-width: min-content; }
+  .g-today-nums { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 0; margin: 0; margin-inline-start: -23px; }
   .g-today-nums > div { display: inline-flex; align-items: baseline; }
-  /* A small dot between the numbers, so four of them still read apart. */
-  .g-today-nums > div + div::before { content: ''; align-self: center; width: 3px; height: 3px; margin: 0 10px; border-radius: 50%; background: var(--g-muted); opacity: 0.7; }
+  .g-today-nums > div::before { content: ''; align-self: center; flex: none; width: 3px; height: 3px; margin: 0 10px; border-radius: 50%; background: var(--g-muted); opacity: 0.7; }
   .g-today-nums dd { display: inline-flex; align-items: baseline; margin: 0; font-size: 16px; }
   /* Same pink heart as the calendar list (.g-ag-hr), in the unit spot after the number like km and /km. */
   .g-today-hr-icon { align-self: center; width: 14px; height: 14px; margin-inline-start: 4px; color: #f4a7c4; opacity: 0.8; }

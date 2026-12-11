@@ -2,6 +2,7 @@ import { t } from '../../../i18n/i18n.ts';
 import type { Athlete, AthleteGroup } from '../../../api/planning-contracts';
 import { AppSelect, GlassCard, GlassLoadingState, SegmentedControl } from '../../glass';
 import { RACE_DISTANCES, type RaceDistanceKey } from '../../../utils/raceCalculator.ts';
+import { DurationField } from '../../DurationField';
 import { RunnerPicker } from './RunnerPicker';
 import { Field } from './shared';
 
@@ -56,6 +57,8 @@ export function WhoCard(props: Props) {
           <Field id="rc-distance" label={t('Reference race')}>
             <AppSelect
               id="rc-distance"
+              // Beside the time field on a computer: the same 44px, not the select's compact 40px.
+              className="[@media(pointer:fine)]:h-11"
               value={props.refDistance}
               onChange={(value) => props.onRefDistanceChange(value as RaceDistanceKey | 'custom')}
               options={[
@@ -69,22 +72,11 @@ export function WhoCard(props: Props) {
               <input id="rc-custom-km" dir="ltr" inputMode="decimal" placeholder="8" value={props.refCustomKm} onChange={(event) => props.onRefCustomKmChange(event.target.value)} />
             </Field>
           ) : null}
-          <Field id="rc-time" label={t('Time')} hint={t('mm:ss or h:mm:ss')}>
-            <input
-              id="rc-time"
-              dir="ltr"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="19:57"
-              value={props.refTime}
-              aria-invalid={props.refInvalid}
-              onChange={(event) => props.onRefTimeChange(event.target.value)}
-            />
-          </Field>
+          {/* The app's own time field (digits fill from the right, keypad on a phone): no colon to type, no format hint. */}
+          <DurationField label={t('Time')} value={props.refTime} onChange={props.onRefTimeChange} placeholder="19:57" invalid={props.refInvalid} />
         </div>
       )}
       {props.loadError ? <p className="g-small text-missed m-0" role="alert">{props.loadError}</p> : null}
-      {props.refInvalid ? <p className="g-small text-missed m-0" role="alert">{t('Enter the time as mm:ss or h:mm:ss.')}</p> : null}
       {props.refError ? <p className="g-small text-missed m-0" role="alert">{props.refError}</p> : null}
     </GlassCard>
   );

@@ -123,6 +123,8 @@ function TodayStructure({ segments, label, played }: { segments: StructureSegmen
   }
   const weightOf = (key: string, weight: number) => floors.get(key) ?? Math.max(weight, 1);
   const chapterTotal = chapters.reduce((total, chapter) => total + weightOf(chapter.key, chapter.weight), 0) || 1;
+  // A main part without a set (a progression of single steps) is drawn by pace too: faster = taller, as in the chart.
+  const runHeights: Record<string, number> = Object.assign({}, ...chapters.map((chapter) => chapter.heights ?? {}));
   let index = 0;
   const block = (segment: StructureSegment, heightPercent?: number) => {
     const delay = blockRiseDelay(index, count);
@@ -138,7 +140,7 @@ function TodayStructure({ segments, label, played }: { segments: StructureSegmen
       <div className="g-today-blocks" data-dense={dense} data-played={played ? 'true' : undefined} role="img" aria-label={label} data-testid="today-step-bar">
         {items.map((item) =>
           item.kind === 'step' ? (
-            block(item.segment)
+            block(item.segment, runHeights[item.segment.key])
           ) : (
             <div key={item.key} className="g-motif" data-compact="true" style={{ flexGrow: Math.max(item.weight, 1), flexBasis: 0 }}>
               {item.steps.map((step) => block(step.segment, step.heightPercent))}
@@ -209,7 +211,9 @@ function Header({ chip }: { chip?: ReactNode }) {
 /** "15.00 km · 1:20:00 · 5:20 /km · 142 ♥" on one line under the title; the heart rate only when the watch had one. */
 function Totals({ overview }: { overview: HomeTodayOverview }) {
   const { totals } = overview;
+  // The clip hides the dot of a number that wraps to the start of a line, so no line starts or ends with a dot.
   return (
+    <div className="g-today-nums-clip">
     <dl className="g-today-nums" data-testid="today-totals">
       <div><dt className="sr-only">{t('Distance')}</dt><dd><Ltr>{formatDistanceValue(totals.distanceKm)}</Ltr><span className="g-today-big-unit">{t('km')}</span></dd></div>
       <div><dt className="sr-only">{t('Time')}</dt><dd><Ltr>{formatDuration(totals.movingSeconds)}</Ltr></dd></div>
@@ -218,6 +222,7 @@ function Totals({ overview }: { overview: HomeTodayOverview }) {
         <div data-testid="today-totals-hr"><dt className="sr-only">{t('Avg HR')}</dt><dd><Ltr>{String(totals.avgHr)}</Ltr><Heart aria-hidden="true" className="g-today-hr-icon" /><span className="sr-only">{t('bpm')}</span></dd></div>
       ) : null}
     </dl>
+    </div>
   );
 }
 
