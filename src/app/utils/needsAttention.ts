@@ -33,13 +33,18 @@ export const ATTENTION_REASON_ORDER = [
   'garmin_reconnect',
   // Still connected through the previous Garmin app: has to approve the club's own one (the Home card).
   'garmin_move_pending',
-  // Has an account but never opened the installed app from coachofir.com: stays until they do.
+  // Has an account but the app is not set up yet: one of the three, by what is missing, until it is installed
+  // with notifications on. "Not moved" is only for an athlete who was on the old address.
   'app_not_moved',
+  'app_not_installed',
+  'push_off',
   'no_recent_run',
   // Info only: the athlete approved the club's own Garmin app in the last 7 days.
   'garmin_moved',
-  // Info only: the athlete installed the app from coachofir.com with notifications on.
+  // Info only: the athlete installed the app from coachofir.com with notifications on
+  // ("installed" for an athlete who joined after the move and never had another address).
   'app_moved',
+  'app_installed',
 ] as const;
 
 export type AttentionTone = 'missed' | 'partial' | 'planned' | 'neutral';
@@ -79,7 +84,10 @@ const REASON_INFO: Record<string, Omit<AttentionReasonInfo, 'reason'>> = {
   no_recent_run: { label: tk('No run in 7 days'), action: tk('Check in'), tone: 'neutral' },
   garmin_moved: { label: tk('Moved to the new Garmin connection'), action: tk('Nothing to do'), tone: 'neutral' },
   app_not_moved: { label: tk('Not on the new address yet'), action: tk('Ask them to install the app from coachofir.com'), tone: 'partial' },
+  app_not_installed: { label: tk('App not installed'), action: tk('Ask them to add the app to the home screen'), tone: 'partial' },
+  push_off: { label: tk('Notifications off'), action: tk('Ask them to turn on notifications'), tone: 'partial' },
   app_moved: { label: tk('Moved to the new address'), action: tk('Nothing to do'), tone: 'neutral' },
+  app_installed: { label: tk('Installed the app'), action: tk('Nothing to do'), tone: 'neutral' },
 };
 
 function normalize(reason: string | null | undefined): string {
@@ -197,8 +205,11 @@ export function getAttentionShortAction(reason: string | null | undefined): stri
     case 'away_conflict': return t('Move');
     case 'race_soon': return t('Race-day plan');
     case 'no_recent_run':
-    case 'app_not_moved': return t('Message');
-    case 'app_moved': return t('Open');
+    case 'app_not_moved':
+    case 'app_not_installed':
+    case 'push_off': return t('Message');
+    case 'app_moved':
+    case 'app_installed': return t('Open');
     // Its own key: "Check" is the payment method (צ'ק) in Hebrew.
     case 'load_spike':
     case 'low_adherence':

@@ -1,5 +1,5 @@
-import { reportAppMoved, savePushSubscription } from '../api/notifications';
-import { maybeReportAppMoved } from './appMoveReport';
+import { reportAppState, savePushSubscription } from '../api/notifications';
+import { maybeReportAppState } from './appMoveReport';
 import { t } from '../i18n/i18n.ts';
 import { describeDevice, isIosDevice, urlBase64ToUint8Array } from './pushSupport';
 
@@ -104,6 +104,6 @@ export async function subscribeThisDevice(publicKey: string): Promise<void> {
     replacesEndpoint: endpointToReplace(readSavedEndpoint(), json.endpoint),
   });
   rememberSavedEndpoint(json.endpoint);
-  // On coachofir.com, an installed app with push on tells the coach the athlete moved over (once per device).
-  void maybeReportAppMoved(reportAppMoved);
+  // On coachofir.com the device reports its new state: installed with push on is what the coach is told about.
+  void maybeReportAppState(reportAppState);
 }

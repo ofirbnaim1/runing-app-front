@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   ArrowRightLeft,
+  BellOff,
   CalendarMinus,
   CalendarPlus,
   CalendarX,
@@ -13,6 +14,7 @@ import {
   HeartPulse,
   MessageCircle,
   MessageSquareText,
+  Smartphone,
   StarOff,
   Target,
   TrendingUp,
@@ -46,6 +48,9 @@ const REASON_ICONS: Record<string, LucideIcon> = {
   app_moved: ArrowRightLeft,
   garmin_move_pending: Watch,
   app_not_moved: ArrowRightLeft,
+  app_not_installed: Smartphone,
+  push_off: BellOff,
+  app_installed: Smartphone,
   garmin_moved: ArrowRightLeft,
 };
 
