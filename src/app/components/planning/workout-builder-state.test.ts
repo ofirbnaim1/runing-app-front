@@ -144,10 +144,13 @@ test('an empty name is suggested from the type and the main block, never from wa
 test('a code longer than a name offers TYPE·total, and a typed code is the name', () => {
   const steps: WorkoutStep[] = Array.from({ length: 16 }, (_, index) => ({
     stepKey: `k${index}`, stepType: 'run', advancementType: 'automatic', durationKind: 'distance', durationValue: 1, durationUnit: 'km',
-    plannedNotes: `4:${String(10 + index * 3).padStart(2, '0')}`, repeatCount: null, children: [],
+    plannedNotes: `vdot_threshold+${(index + 1) * 3}s`, repeatCount: null, children: [],
   }));
   const value = { ...emptyBuilderValue(), workoutType: 'fartlek', steps };
   assert.ok(resolveBuilderCode(value).length > 120);
+  // Typed paces that change read as the shape and the range since 2026-12-11, so they are never this long.
+  const typedPaces = steps.map((item, index) => ({ ...item, plannedNotes: `4:${String(10 + index * 3).padStart(2, '0')}` }));
+  assert.equal(resolveBuilderCode({ ...value, steps: typedPaces }), 'FRTK·16×1K@4:10→4:55·16.0KM');
   assert.equal(suggestWorkoutName(value), 'FRTK·16.0KM');
   assert.equal(validateBuilderValue(value), null);
 
