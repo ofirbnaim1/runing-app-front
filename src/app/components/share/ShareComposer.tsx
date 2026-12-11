@@ -19,10 +19,19 @@ import {
   drawShareCard, ensureShareFonts, loadShareImage, renderShareBlob, SHARE_GRADIENTS, SHARE_TEMPLATE_COUNT,
   type ShareBackground, type ShareCardData, type ShareImage,
 } from './shareCardRender';
+import { hasMainCard, shareTitle, type MainSet, type StripBar } from './runSummaryModel';
+import { carouselImages, drawSummaryImage, paceText, renderSummaryBlob, type SummaryCardData, type SummaryImageKind } from './summaryCardRender';
+import { formatShareDistance as shareKm, formatShareDuration, formatSharePace } from './shareCardModel';
 
-type BgKind = 'photo' | 'gradient' | 'structure' | 'transparent';
-/** card: the designed run card. screen: cards of the run page itself, as they look on screen. */
-type ShareMode = 'card' | 'screen';
+type BgKind = 'night' | 'photo' | 'gradient' | 'structure' | 'transparent';
+/**
+ * What to share (owner 2026-12-11): the run summary, the main part, the route card, a 4:5 carousel, or cards of
+ * the run page itself as they look on screen ("from the screen").
+ */
+type ShareMode = 'summary' | 'main' | 'card' | 'carousel' | 'screen';
+
+/** The run summary card's model, from the run page (one source for the page and the images). */
+export type ShareSummary = { strip: ReadonlyArray<StripBar>; main: MainSet | null; route: ReadonlyArray<{ lat: number; lon: number }> };
 
 const BRANDING_REFETCH_MS = 8 * 60 * 1000; // the logo URL is presigned for about 10 minutes
 
@@ -31,6 +40,7 @@ interface ShareComposerProps {
   athleteEmail: string | null | undefined;
   title: string;
   dateText: string;
+  summary?: ShareSummary;
 }
 
 /** Header action: opens the share composer sheet. */
@@ -55,11 +65,12 @@ function saveBlob(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-function ShareComposer({ workout, athleteEmail, title, dateText, open, onOpenChange }: ShareComposerProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const [mode, setMode] = useState<ShareMode>('card');
+function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, onOpenChange }: ShareComposerProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const [mode, setMode] = useState<ShareMode>('summary');
   const [sizeId, setSizeId] = useState<ShareSizeId>('story');
   const [template, setTemplate] = useState(0);
-  const [bgKind, setBgKind] = useState<BgKind>('gradient');
+  const [bgKind, setBgKind] = useState<BgKind>('night');
+  const [blobs, setBlobs] = useState<Blob[]>([]);
   const [gradient, setGradient] = useState(0);
   const [image, setImage] = useState<ShareImage | null>(null);
   const [framing, setFraming] = useState<PhotoFraming>(DEFAULT_FRAMING);
@@ -161,32 +172,84 @@ function ShareComposer({ workout, athleteEmail, title, dateText, open, onOpenCha
   const background = useMemo<ShareBackground>(() => {
     if (bgKind === 'photo' && image) return { kind: 'photo', image, framing };
     if (bgKind === 'transparent') return { kind: 'transparent' };
-    if (bgKind === 'structure' && structureBars.length > 0) return { kind: 'structure', index: gradient, bars: structureBars };
+    if (bgKind === 'night') return { kind: 'night' };
+    // The faint structure background belongs to the route card; the summary images draw the structure themselves.
+    if (bgKind === 'structure' && structureBars.length > 0 && mode === 'card') return { kind: 'structure', index: gradient, bars: structureBars };
     return { kind: 'gradient', index: gradient };
-  }, [bgKind, image, framing, gradient, structureBars]);
+  }, [bgKind, image, framing, gradient, structureBars, mode]);
+
+  // The summary images (summary, main part, carousel) are drawn from the run page's own model.
+  const main = summary?.main ?? null;
+  const canMain = hasMainCard(main);
+  const summaryMode = mode === 'summary' || mode === 'main' || mode === 'carousel';
+  const images = useMemo<SummaryImageKind[]>(() => (
+    mode === 'main' ? [{ kind: 'main' }] : mode === 'carousel' ? carouselImages(main) : [{ kind: 'summary' }]
+  ), [mode, main]);
+  // A carousel is a feed post: always 4:5.
+  const imageSize = mode === 'carousel' ? SHARE_SIZES.post : size;
+  const page = summaryMode ? Math.min(template, images.length - 1) : 0;
+  const summaryData = useMemo<SummaryCardData>(() => {
+    const percent = workout.compliance?.scorePercent;
+    const timeText = formatShareDuration(workout.totalTimeSeconds) || '—';
+    // The whole-run pace as Garmin gives it (avgPace), like the run page; never time / distance.
+    const paceValue = formatSharePace(workout.avgPace);
+    const mainSub = main
+      ? [
+        `${shareKm(main.distanceKm).replace(/\.?0+$/, '')} ${t('km')}`,
+        `${paceText(main.avgPaceSeconds)} ${t('/km')}`,
+        ...(main.withTarget > 0 ? [t('{count} of {total} in range', { count: main.inRange, total: main.withTarget })] : []),
+      ].join(' · ')
+      : '';
+    return {
+      title: shareTitle(title, main),
+      subtitle: dateText,
+      distance: shareKm(workout.totalDistanceKm) || '—',
+      stats: [
+        { label: t('Time'), value: timeText },
+        { label: t('Avg pace'), value: paceValue || '—' },
+        { label: t('Avg HR'), value: workout.avgHr > 0 ? String(Math.round(workout.avgHr)) : '—' },
+      ],
+      score: typeof percent === 'number' && Number.isFinite(percent) && percent > 0 ? Math.round(percent) : null,
+      strip: summary?.strip ?? [],
+      main,
+      mainSub,
+      trace: { routeSamples: summary?.route ?? data.routeSamples, series: [] },
+      brand: data.brand,
+      labels: {
+        km: t('km'), time: t('Time'), pace: t('Pace'), hr: t('Heart rate (short)'), score: t('Workout score'),
+        warmCool: t('Warm-up and cool-down'), mainPart: t('The main part'), reps: t('Reps (count)'), avg: t('Average'), fastest: t('Fastest rep'),
+        target: t('Target'), faster: t('faster than target'), slower: t('slower than target'), inRange: t('In target'), heightIsPace: t('Height = pace'), length: t('Length'),
+      },
+    };
+  }, [workout, title, dateText, main, summary, data]);
 
   // Live preview (cheap, synchronous).
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !fontsReady) return;
     const cssWidth = canvas.clientWidth || 300;
-    const ratio = Math.min(1, (cssWidth * Math.min(window.devicePixelRatio || 1, 3)) / size.width);
-    canvas.width = Math.round(size.width * ratio);
-    canvas.height = Math.round(size.height * ratio);
+    const ratio = Math.min(1, (cssWidth * Math.min(window.devicePixelRatio || 1, 3)) / imageSize.width);
+    canvas.width = Math.round(imageSize.width * ratio);
+    canvas.height = Math.round(imageSize.height * ratio);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    drawShareCard(ctx, { size, background, template, data });
-  }, [size, background, template, data, fontsReady, open]);
+    if (summaryMode) drawSummaryImage(ctx, { size: imageSize, background, image: images[page], data: summaryData });
+    else drawShareCard(ctx, { size: imageSize, background, template, data });
+  }, [imageSize, background, template, data, fontsReady, open, summaryMode, images, page, summaryData]);
 
-  // Pre-render the PNG so the Share tap can call navigator.share synchronously (iOS needs the user gesture).
+  // Pre-render the PNGs so the Share tap can call navigator.share synchronously (iOS needs the user gesture).
   useEffect(() => {
-    if (!fontsReady) return undefined;
+    if (!fontsReady || mode === 'screen') return undefined;
     setBlob(null);
+    setBlobs([]);
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      renderShareBlob({ size, background, template, data })
-        .then((next) => { if (!cancelled) setBlob(next); })
+      const work = summaryMode
+        ? Promise.all(images.map((kind) => renderSummaryBlob({ size: imageSize, background, image: kind, data: summaryData })))
+        : renderShareBlob({ size: imageSize, background, template, data }).then((one) => [one]);
+      work
+        .then((next) => { if (!cancelled) { setBlobs(next); setBlob(next[0] ?? null); } })
         .catch(() => {
           if (cancelled) return;
           // A logo from another origin without CORS taints the canvas and the export throws: retry with the club name only.
@@ -195,27 +258,29 @@ function ShareComposer({ workout, athleteEmail, title, dateText, open, onOpenCha
         });
     }, 220);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [size, background, template, data, fontsReady, logo, logoFailed]);
+  }, [imageSize, background, template, data, fontsReady, logo, logoFailed, mode, summaryMode, images, summaryData]);
 
   const fileName = `run-${(workout.localDate || workout.activityDate || workout.date || 'run').slice(0, 10)}.png`;
-  const file = useMemo(() => (blob ? new File([blob], fileName, { type: 'image/png' }) : null), [blob, fileName]);
-  const canNativeShare = Boolean(file && typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] }));
-  const canCopy = typeof ClipboardItem !== 'undefined' && typeof navigator !== 'undefined' && Boolean(navigator.clipboard?.write);
+  const files = useMemo(() => blobs.map((one, i) => new File([one], blobs.length > 1 ? fileName.replace(/\.png$/, `-${i + 1}.png`) : fileName, { type: 'image/png' })), [blobs, fileName]);
+  const file = files[0] ?? null;
+  const canNativeShare = Boolean(files.length > 0 && typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && navigator.canShare({ files }));
+  const canCopy = blobs.length === 1 && typeof ClipboardItem !== 'undefined' && typeof navigator !== 'undefined' && Boolean(navigator.clipboard?.write);
+  const savedText = () => (files.length > 1 ? t('{count} images saved', { count: files.length }) : t('Image saved'));
 
   const onShare = () => {
     if (!file) return;
     setMessage(null);
     if (canNativeShare) {
-      navigator.share({ files: [file], title }).catch((err: unknown) => {
+      navigator.share({ files, title }).catch((err: unknown) => {
         if ((err as { name?: string })?.name === 'AbortError') return;
         setMessage({ kind: 'error', text: t('Could not share the image. Try saving it instead.') });
       });
       return;
     }
-    saveBlob(file, fileName);
-    setMessage({ kind: 'ok', text: t('Image saved') });
+    files.forEach((one) => saveBlob(one, one.name));
+    setMessage({ kind: 'ok', text: savedText() });
   };
-  const onSave = () => { if (!file) return; saveBlob(file, fileName); setMessage({ kind: 'ok', text: t('Image saved') }); };
+  const onSave = () => { if (!file) return; files.forEach((one) => saveBlob(one, one.name)); setMessage({ kind: 'ok', text: savedText() }); };
   const onCopy = () => {
     if (!blob) return;
     navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
@@ -236,7 +301,10 @@ function ShareComposer({ workout, athleteEmail, title, dateText, open, onOpenCha
     }
   };
 
-  const step = useCallback((delta: number) => setTemplate((v) => (v + delta + SHARE_TEMPLATE_COUNT) % SHARE_TEMPLATE_COUNT), []);
+  // The arrows page through the route card's layouts, or through the carousel's images.
+  const pageCount = mode === 'carousel' ? images.length : mode === 'card' ? SHARE_TEMPLATE_COUNT : 1;
+  const step = useCallback((delta: number) => setTemplate((v) => (v + delta + pageCount) % pageCount), [pageCount]);
+  const chooseMode = (next: ShareMode) => { setMode(next); setTemplate(0); setMessage(null); };
 
   // Photo: drag pans. Other backgrounds: horizontal swipe changes the layout.
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -260,8 +328,15 @@ function ShareComposer({ workout, athleteEmail, title, dateText, open, onOpenCha
     if (start !== null && Math.abs(e.clientX - start) > 40) step(e.clientX < start ? 1 : -1);
   };
 
-  const shown = resolveShareSize(sizeId);
+  const shown = mode === 'carousel' ? SHARE_SIZES.post : resolveShareSize(sizeId);
   const aspect = shown.width / shown.height;
+  const modeOptions: Array<{ value: ShareMode; label: string }> = [
+    { value: 'summary', label: t('Summary') },
+    ...(canMain ? [{ value: 'main' as const, label: t('The main part') }] : []),
+    { value: 'card', label: t('Map') },
+    ...(canMain ? [{ value: 'carousel' as const, label: t('Carousel') }] : []),
+    { value: 'screen', label: t('From the screen') },
+  ];
   const swatch = 'h-11 w-11 shrink-0 rounded-full border-2 transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2';
 
   return (
@@ -273,8 +348,8 @@ function ShareComposer({ workout, athleteEmail, title, dateText, open, onOpenCha
         <ChoiceChips
           ariaLabel={t('What to share')}
           value={mode}
-          onChange={(next) => { setMode(next); setMessage(null); }}
-          options={[{ value: 'card', label: t('Run card') }, { value: 'screen', label: t('Cards from the screen') }]}
+          onChange={chooseMode}
+          options={modeOptions}
         />
 
         {mode === 'screen' ? (
@@ -287,7 +362,7 @@ function ShareComposer({ workout, athleteEmail, title, dateText, open, onOpenCha
           />
         ) : (<>
         <div className="flex items-center justify-center gap-2">
-          <button type="button" className="g-btn g-btn-sm" aria-label={t('Previous layout')} onClick={() => step(-1)}><ChevronRight aria-hidden="true" /></button>
+          {pageCount > 1 ? <button type="button" className="g-btn g-btn-sm" aria-label={mode === 'carousel' ? t('Previous image') : t('Previous layout')} onClick={() => step(-1)}><ChevronRight aria-hidden="true" /></button> : null}
           <div className="relative min-w-0 flex-1" style={{ maxWidth: `min(100%, calc(46dvh * ${aspect}))` }}>
             <canvas
               ref={canvasRef}
@@ -298,15 +373,17 @@ function ShareComposer({ workout, athleteEmail, title, dateText, open, onOpenCha
               onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
             />
           </div>
-          <button type="button" className="g-btn g-btn-sm" aria-label={t('Next layout')} onClick={() => step(1)}><ChevronLeft aria-hidden="true" /></button>
+          {pageCount > 1 ? <button type="button" className="g-btn g-btn-sm" aria-label={mode === 'carousel' ? t('Next image') : t('Next layout')} onClick={() => step(1)}><ChevronLeft aria-hidden="true" /></button> : null}
         </div>
-        <div className="flex justify-center gap-1.5" role="group" aria-label={t('Layout')}>
-          {Array.from({ length: SHARE_TEMPLATE_COUNT }, (_, i) => (
-            <button key={i} type="button" aria-label={t('Layout {n} of {total}', { n: i + 1, total: SHARE_TEMPLATE_COUNT })} aria-pressed={template === i} onClick={() => setTemplate(i)} className="flex h-6 w-6 items-center justify-center">
+        {pageCount > 1 ? (
+        <div className="flex justify-center gap-1.5" role="group" aria-label={mode === 'carousel' ? t('Images') : t('Layout')} data-testid="share-pages">
+          {Array.from({ length: pageCount }, (_, i) => (
+            <button key={i} type="button" aria-label={mode === 'carousel' ? t('Image {n} of {total}', { n: i + 1, total: pageCount }) : t('Layout {n} of {total}', { n: i + 1, total: pageCount })} aria-pressed={template === i} onClick={() => setTemplate(i)} className="flex h-6 w-6 items-center justify-center">
               <span className={`block h-2 rounded-full transition-all ${template === i ? 'w-5 bg-[var(--g-accent-strong)]' : 'w-2 bg-[var(--g-hair)]'}`} />
             </button>
           ))}
         </div>
+        ) : null}
 
         {bgKind === 'photo' && image ? (
           <label className="flex items-center gap-3 text-sm">
@@ -321,20 +398,25 @@ function ShareComposer({ workout, athleteEmail, title, dateText, open, onOpenCha
             <ImagePlus aria-hidden="true" className="h-5 w-5" />
           </button>
           <input ref={fileRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onPickFile} data-testid="share-photo-input" />
+          <button type="button" aria-label={t('Night background')} title={t('Night background')} aria-pressed={bgKind === 'night'} onClick={() => setBgKind('night')} className={`${swatch} ${bgKind === 'night' ? 'border-[var(--g-accent-strong)] scale-110' : 'border-[var(--g-hair)]'}`} style={{ background: 'radial-gradient(circle at 85% 10%, rgba(185,148,245,0.7), transparent 60%), radial-gradient(circle at 10% 95%, rgba(242,201,138,0.5), transparent 55%), #14111b' }} data-testid="share-bg-night" />
           {SHARE_GRADIENTS.map((g, i) => (
             <button key={g.id} type="button" aria-label={t('Gradient background {n}', { n: i + 1 })} aria-pressed={bgKind === 'gradient' && gradient === i} onClick={() => { setGradient(i); setBgKind(bgKind === 'structure' ? 'structure' : 'gradient'); }} className={`${swatch} ${(bgKind === 'gradient' || bgKind === 'structure') && gradient === i ? 'border-[var(--g-accent-strong)] scale-110' : 'border-transparent'}`} style={{ background: `linear-gradient(135deg, ${g.stops[0]}, ${g.stops[1]} 50%, ${g.stops[2]})` }} />
           ))}
-          <button type="button" aria-label={t('Structure of the main set')} title={structureBars.length > 0 ? t('Structure of the main set') : t('No planned workout structure for this run')} aria-pressed={bgKind === 'structure'} disabled={structureBars.length === 0} onClick={() => setBgKind('structure')} className={`${swatch} flex items-center justify-center disabled:opacity-40 ${bgKind === 'structure' ? 'border-[var(--g-accent-strong)] scale-110' : 'border-[var(--g-hair)]'}`}>
+          {mode !== 'card' ? null : <button type="button" aria-label={t('Structure of the main set')} title={structureBars.length > 0 ? t('Structure of the main set') : t('No planned workout structure for this run')} aria-pressed={bgKind === 'structure'} disabled={structureBars.length === 0} onClick={() => setBgKind('structure')} className={`${swatch} flex items-center justify-center disabled:opacity-40 ${bgKind === 'structure' ? 'border-[var(--g-accent-strong)] scale-110' : 'border-[var(--g-hair)]'}`}>
             <BarChart3 aria-hidden="true" className="h-5 w-5" />
-          </button>
+          </button>}
           <button type="button" aria-label={t('Transparent sticker for stories')} title={t('Transparent sticker')} aria-pressed={bgKind === 'transparent'} onClick={() => setBgKind('transparent')} className={`${swatch} ${bgKind === 'transparent' ? 'border-[var(--g-accent-strong)] scale-110' : 'border-[var(--g-hair)]'}`} style={{ backgroundImage: 'repeating-conic-gradient(#999 0% 25%, #eee 0% 50%)', backgroundSize: '12px 12px' }} />
         </div>
 
+        {mode === 'carousel' ? (
+          <p className="m-0 text-center t-small text-g-muted" data-testid="share-carousel-note">{t('{count} images · post 4:5', { count: images.length })}</p>
+        ) : (
         <div role="group" aria-label={t('Format')} className="grid grid-cols-2 gap-2">
-          {(['story', 'square'] as const).map((id) => (
-            <button key={id} type="button" aria-pressed={sizeId === id} onClick={() => setSizeId(id)} className={`g-btn g-btn-sm ${sizeId === id ? 'g-btn-accent' : ''}`}>{id === 'story' ? t('Story 9:16') : t('Square 1:1')}</button>
+          {(['story', 'post'] as const).map((id) => (
+            <button key={id} type="button" aria-pressed={sizeId === id} onClick={() => setSizeId(id)} className={`g-btn g-btn-sm ${sizeId === id ? 'g-btn-accent' : ''}`} data-testid={`share-size-${id}`}>{id === 'story' ? t('Story 9:16') : t('Post 4:5')}</button>
           ))}
         </div>
+        )}
 
         <div className="flex flex-wrap gap-2">
           <button type="button" className="g-btn g-btn-accent min-w-0 flex-1" disabled={!file} onClick={onShare} data-testid="share-submit">

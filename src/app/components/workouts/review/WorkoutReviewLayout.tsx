@@ -67,8 +67,10 @@ export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpan
   return (
     <div className="flex min-w-0 flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start lg:gap-5" data-testid="workout-review-layout">
       <div className="contents lg:col-start-2 lg:row-start-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-4" data-testid="workout-review-side">
-        <section id={ACTIVITY_SECTION_IDS.summary} className="order-1 flex min-w-0 scroll-mt-28 flex-col gap-4" aria-label={t('Summary')} data-testid="workout-summary">
+        {/* The "Summary" anchor is the run summary card above the layout (owner 2026-12-11); its numbers left this card. */}
+        <section className="order-1 flex min-w-0 scroll-mt-28 flex-col gap-4" aria-label={t('Workout score')} data-testid="workout-summary">
           <ReviewSummaryCard
+            showFacts={false}
             score={getComplianceScorePercent(workout.compliance)}
             blocks={blocks}
             pillars={pillars}
