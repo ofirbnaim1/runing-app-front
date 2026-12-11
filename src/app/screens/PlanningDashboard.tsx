@@ -9,6 +9,7 @@ import type { CoachDashboardResponse } from '../api/planning-contracts';
 import { CoachTodayInbox } from '../components/coach/CoachTodayInbox';
 import { RaceGoalSuggestions } from '../components/coach/race-forecast/RaceGoalSuggestions';
 import { WeekProposalCard } from '../components/coach-board/WeekProposalCard';
+import { ProposalNotesReportLead } from '../components/coach/proposal-review/ProposalNotesReport';
 import { DayReportPanel } from '../components/coach/DayReportPanel';
 import { CoachQuickActions, CoachTodayActions } from '../components/coach/morning/CoachQuickActions';
 import { TeamWeekCard } from '../components/coach/morning/TeamWeekCard';
@@ -142,7 +143,7 @@ export function PlanningDashboard() {
       ranToday={ranToday}
       canMarkHandled={data.isCurrentWeek !== false}
       back={hubBack()}
-      lead={<><WeekProposalCard /><RaceGoalSuggestions embedded /></>}
+      lead={<><WeekProposalCard /><ProposalNotesReportLead /><RaceGoalSuggestions embedded /></>}
     />
   ) : null;
 

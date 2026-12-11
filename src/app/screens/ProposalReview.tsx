@@ -8,6 +8,7 @@ import { GlassCard, GlassEmptyState, GlassErrorState, GlassLoadingState, PageHea
 import { useIsDesktopDialog } from '../components/ui/bottom-sheet';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { ReadinessOverview } from '../components/coach/proposal-review/ReadinessOverview';
+import { ProposalNotesReportButton } from '../components/coach/proposal-review/ProposalNotesReport';
 import { ProposalDebrief, debriefStatusLabel, type SaveDebriefNote } from '../components/coach/proposal-review/ProposalDebrief';
 import {
   MEASURE_FROM,
@@ -151,6 +152,7 @@ export function ProposalReview() {
         leading={<PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} allowedOrigins={[{ to: '/planning/assignments', label: t('Proposed week') }]} />}
         title={t('Proposal review')}
         subtitle={t('Quality sessions and long runs: how many you approved as proposed')}
+        actions={<ProposalNotesReportButton />}
       />
 
       {state.status === 'loading' ? (
