@@ -7,6 +7,8 @@ export type ReadinessGapCode =
   | 'no_level'
   | 'threshold_no_date'
   | 'threshold_old'
+  /** The paces hold on a personal record older than six months (nothing newer replaced it); date = the race. */
+  | 'record_old'
   | 'record_no_date'
   | 'race_no_season_plan'
   | 'no_season_plan'

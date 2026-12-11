@@ -1,7 +1,7 @@
 // Pure helpers of the coach "Athletes" screen (C3): tabs, payment dot, desktop column choice,
 // nearest-goal text, reason chip and the invite message. No React, so they run under `node --test`.
 
-import { t, tn } from '../i18n/i18n.ts';
+import { t, tFor, tn, type TParams, type ViewerGender } from '../i18n/i18n.ts';
 import { getAttentionReasonInfo, sortReasonsByUrgency } from './needsAttention.ts';
 import { threadWorkoutType } from './athlete-conversations.ts';
 import { workoutTypeLabel } from './athleteWeek.ts';
@@ -166,9 +166,11 @@ export function reasonChipText(chip: ReasonChip): string {
  * The invitation the coach copies or shares: sign-in details, then how to install the app (iPhone in
  * Safari or Chrome, Android in Chrome), first sign-in, the first steps and what comes next.
  * *Bold* uses WhatsApp's own marks; the sheet preview renders them as bold.
+ * Worded for the athlete's gender when the coach chose one, otherwise neutral.
  */
-export function buildInviteMessage(input: { link: string; email: string; temporaryPassword?: string | null; name?: string }): string {
+export function buildInviteMessage(input: { link: string; email: string; temporaryPassword?: string | null; name?: string; gender?: ViewerGender | null }): string {
   const password = input.temporaryPassword?.trim() ?? '';
+  const t = (key: string, params?: TParams) => tFor(input.gender, key, params);
   const blocks: string[][] = [
     [input.name ? t('Hi {name} 👋', { name: input.name }) : t('Hi 👋'), t('I added you to my training app 🏃')],
     [

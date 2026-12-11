@@ -1,4 +1,5 @@
 import type { Dictionary } from '../i18n.ts';
+import { gendered } from './gendered.ts';
 
 // Hebrew strings of the coach Athletes screen (C3). Keys are the English source strings.
 export const athletesScreenHe: Dictionary = {
@@ -28,9 +29,13 @@ export const athletesScreenHe: Dictionary = {
   "Back": "חזרה",
   "Finish": "סיום",
   "No group": "ללא קבוצה",
-  "Athlete added": "הספורטאי/ת נוסף/ה",
+  "Athlete added": gendered('הספורטאי נוסף', 'הספורטאית נוספה', 'הספורטאי/ת נוסף/ה'),
   "Optional. An athlete is in one active group at a time. You can change it later.": "לא חובה. ספורטאי/ת שייך/ת לקבוצה פעילה אחת בכל רגע. אפשר לשנות אחר כך.",
-  "{name} was added. Send the link so they can sign in.": "{name} נוסף/ה. אפשר לשלוח את הקישור כדי שיוכלו להתחבר.",
+  "{name} was added. Send the link so they can sign in.": gendered(
+    '{name} נוסף. אפשר לשלוח את הקישור כדי שיוכל להתחבר.',
+    '{name} נוספה. אפשר לשלוח את הקישור כדי שתוכל להתחבר.',
+    '{name} נוסף/ה. אפשר לשלוח את הקישור כדי להתחבר.',
+  ),
   "Sign-in link": "קישור להתחברות",
   "Email": "אימייל",
   "Temporary password": "סיסמה זמנית",
@@ -61,12 +66,20 @@ export const athletesScreenHe: Dictionary = {
   "2. First steps": "2. שלבי הפתיחה",
   "3. First steps": "3. שלבי הפתיחה",
   "Garmin: sign in to your Garmin account and approve *all* permissions, including sending workouts to the watch": "חיבור Garmin: מתחברים לחשבון Garmin ומאשרים את *כל* ההרשאות, כולל שליחת אימונים לשעון",
-  "Intake: a few short questions about you, your running and your goal (about 4 minutes)": "היכרות: כמה שאלות קצרות עליך, על הריצה ועל היעד (כ-4 דקות)",
+  "Intake: a few short questions about you, your running and your goal (about 4 minutes)": gendered(
+    'היכרות: כמה שאלות קצרות עליך, על הריצה ועל היעד (כ-4 דקות)',
+    'היכרות: כמה שאלות קצרות עלייך, על הריצה ועל היעד (כ-4 דקות)',
+    'היכרות: כמה שאלות קצרות על הריצה ועל היעד (כ-4 דקות)',
+  ),
   "Notifications: allow them, to know when next week is ready and to get my messages": "התראות: מאשרים, כדי לדעת כשהשבוע הבא מוכן ולקבל הודעות ממני",
   "3. What next": "3. מה הלאה",
   "4. What next": "4. מה הלאה",
   "Run with your Garmin watch every time, and let it sync to Garmin Connect on the phone. The workouts I send appear in the app and on the watch.": "רצים עם שעון ה־Garmin בכל ריצה, והוא מסתנכרן ל־Garmin Connect בטלפון. האימונים שאשלח יופיעו באפליקציה ובשעון.",
-  "Something not working? Send me a screenshot 🙂": "משהו לא עובד? שלח לי צילום מסך 🙂",
+  "Something not working? Send me a screenshot 🙂": gendered(
+    'משהו לא עובד? שלח לי צילום מסך 🙂',
+    'משהו לא עובד? שלחי לי צילום מסך 🙂',
+    'משהו לא עובד? אפשר לשלוח לי צילום מסך 🙂',
+  ),
   "The message that will be sent": "ההודעה שתישלח",
   "{value} this week, no target": "{value} השבוע, ללא יעד",
   "{done} of {target} minutes this week": "{done} מתוך {target} דקות השבוע",

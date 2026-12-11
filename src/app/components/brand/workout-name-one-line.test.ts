@@ -38,7 +38,9 @@ test('a workout name shrinks to one line down to a readable floor, never "…"',
   assert.doesNotMatch(read('src/app/components/coach-board/MobileWeekBoard.tsx'), /line-clamp-2[^"]*" data-testid="mboard-code"/);
 });
 
-test('a code wraps only before its joints, never inside "T-10s"', async () => {
+// Owner 2026-12-11: the home card broke "1.5K" from "@3:35" at the end of a line; a step keeps its pace.
+test('a code wraps only before its joints, never inside "T-10s" or between a step and its @pace', async () => {
   const source = read('src/app/components/brand/FitOneLine.tsx');
-  assert.ok(source.includes(String.raw`code.replace(/-/g, '‑').replace(/([+@›·/→])/g, '​$1')`));
+  assert.doesNotMatch(source, /\.replace\(\/\(\[[^\]]*@[^\]]*\]\)\/g/);
+  assert.ok(source.includes(String.raw`code.replace(/-/g, '‑').replace(/([+›·/→])/g,'​$1')`));
 });
