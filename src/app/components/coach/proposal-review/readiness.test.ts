@@ -6,7 +6,7 @@ import { levelText, levelTone, readinessLine, readinessLines } from './readiness
 setLang('he');
 
 test('every known gap has Hebrew words and an effect', () => {
-  const codes = ['no_level', 'threshold_no_date', 'threshold_old', 'record_no_date', 'race_no_season_plan', 'no_season_plan', 'season_week_no_km', 'race_no_priority', 'no_rest_days', 'no_weekly_target'];
+  const codes = ['no_level', 'threshold_no_date', 'threshold_old', 'record_old', 'record_no_date', 'race_no_season_plan', 'no_season_plan', 'season_week_no_km', 'race_no_priority', 'no_rest_days', 'no_weekly_target'];
   for (const code of codes) {
     const line = readinessLine({ code, count: 2, date: '2027-02-21' });
     assert.ok(line, code);
@@ -30,6 +30,9 @@ test('only the threshold gaps offer "the pace is still right"', () => {
 test('dates and counts read as Hebrew', () => {
   assert.equal(readinessLine({ code: 'race_no_season_plan', date: '2027-02-21' })?.text, 'מירוץ ב-21.2 ואין תכנית עונה מאושרת');
   assert.equal(readinessLine({ code: 'record_no_date', count: 1 })?.text, 'לשיא אישי אחד אין תאריך');
+  // 2026-12-10: a record older than six months holds the paces; the coach is told, with the race date.
+  assert.equal(readinessLine({ code: 'record_old', date: '2026-03-01' })?.text, 'הקצבים מבוססים על מירוץ מ-1.3');
+  assert.equal(readinessLine({ code: 'record_old', date: '2026-03-01' })?.canConfirmThreshold, false);
   assert.equal(readinessLine({ code: 'record_no_date', count: 3 })?.text, 'ל-3 שיאים אישיים אין תאריך');
 });
 

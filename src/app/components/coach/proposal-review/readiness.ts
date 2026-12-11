@@ -21,6 +21,8 @@ export function readinessLine(gap: ReadinessGap): ReadinessLine | null {
       return line(t('The threshold pace has no date'), t('The level stays provisional, and an old record may outrank the pace.'), true);
     case 'threshold_old':
       return line(t('The threshold pace is from {date}', { date: shortDate(gap.date) }), t('More than 16 weeks: the paces may no longer fit.'), true);
+    case 'record_old':
+      return line(t('The paces are from a race on {date}', { date: shortDate(gap.date) }), t('More than 6 months: the paces may no longer fit. Enter a new threshold pace or plan a test.'));
     case 'record_no_date':
       return line(tn(count, 'One personal record has no date', '{count} personal records have no date'), t('A record without a date does not count toward the level.'));
     case 'race_no_season_plan':

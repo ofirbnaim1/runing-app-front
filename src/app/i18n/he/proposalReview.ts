@@ -93,6 +93,8 @@ export const proposalReviewHe: Dictionary = {
   'The level stays provisional, and an old record may outrank the pace.': 'הרמה נשארת זמנית, ושיא ישן עלול לגבור על הקצב.',
   'The threshold pace is from {date}': 'קצב הסף הוא מ-{date}',
   'More than 16 weeks: the paces may no longer fit.': 'עברו יותר מ-16 שבועות: ייתכן שהקצבים כבר לא מתאימים.',
+  'The paces are from a race on {date}': 'הקצבים מבוססים על מירוץ מ-{date}',
+  'More than 6 months: the paces may no longer fit. Enter a new threshold pace or plan a test.': 'עברו יותר מ-6 חודשים: ייתכן שהקצבים כבר לא מתאימים. אפשר להזין קצב סף חדש או לתכנן מבחן.',
   '{count} personal records have no date': { one: 'לשיא אישי אחד אין תאריך', other: 'ל-{count} שיאים אישיים אין תאריך' },
   'A record without a date does not count toward the level.': 'שיא בלי תאריך לא נספר ברמה.',
   'A race on {date} and no approved season plan': 'מירוץ ב-{date} ואין תכנית עונה מאושרת',
