@@ -99,13 +99,36 @@ function TodayStructure({ segments, label, played }: { segments: StructureSegmen
   const chapters = buildStructureChapters(segments);
   const count = items.reduce((total, item) => total + (item.kind === 'motif' ? item.steps.length : 1), 0);
   const dense = count > 24 ? 'true' : undefined;
-  const chapterTotal = chapters.reduce((total, chapter) => total + Math.max(chapter.weight, 1), 0) || 1;
+  const rawTotal = chapters.reduce((total, chapter) => total + Math.max(chapter.weight, 1), 0) || 1;
+  // A one-step chapter outside the main part (an open warm-up or cool-down, weighed as one minute in a two-hour
+  // session) still gets room for its own name, so "Warm-up" is not cut to one letter at the card's edge
+  // (owner 2026-12-11). Its block grows with it, so blocks and names stay aligned.
+  const floors = new Map<string, number>();
+  if (width > 0) {
+    // A one-step chapter carries its step's key; a set's chapter carries the set's group key.
+    const stepKeys = new Set(segments.filter((segment) => !segment.groupKey).map((segment) => segment.key));
+    // Each such chapter needs a share s of the width; with the others weighing O, the total becomes O / (1 − Σs).
+    const shares = new Map<string, number>();
+    for (const chapter of chapters) {
+      if (chapter.main || !stepKeys.has(chapter.key)) continue;
+      const share = (chapter.label.length * NAME_CHAR_PX + 20) / width;
+      if (Math.max(chapter.weight, 1) / rawTotal < share) shares.set(chapter.key, share);
+    }
+    const shareSum = [...shares.values()].reduce((total, value) => total + value, 0);
+    if (shares.size > 0 && shareSum <= 0.35) {
+      const others = chapters.reduce((total, chapter) => total + (shares.has(chapter.key) ? 0 : Math.max(chapter.weight, 1)), 0);
+      const total = others / (1 - shareSum);
+      for (const [key, share] of shares) floors.set(key, share * total);
+    }
+  }
+  const weightOf = (key: string, weight: number) => floors.get(key) ?? Math.max(weight, 1);
+  const chapterTotal = chapters.reduce((total, chapter) => total + weightOf(chapter.key, chapter.weight), 0) || 1;
   let index = 0;
   const block = (segment: StructureSegment, heightPercent?: number) => {
     const delay = blockRiseDelay(index, count);
     index += 1;
     return (
-      <span key={segment.key} style={{ flexGrow: Math.max(segment.weight, 1) }}>
+      <span key={segment.key} style={{ flexGrow: weightOf(segment.key, segment.weight) }}>
         <span className="g-step-fill" data-intensity={segment.intensity} style={{ '--d': `${delay}ms`, ...(heightPercent ? { height: `${heightPercent}%` } : {}) } as CSSProperties} />
       </span>
     );
@@ -126,13 +149,13 @@ function TodayStructure({ segments, label, played }: { segments: StructureSegmen
       {chapters.length > 0 ? (
         <div className="g-structure-ruler g-today-names mt-1.5 flex w-full min-w-0" data-dense={dense} data-played={played ? 'true' : undefined} aria-hidden="true" data-testid="today-step-names">
           {chapters.map((chapter) => {
-            const room = (Math.max(chapter.weight, 1) / chapterTotal) * width;
+            const room = (weightOf(chapter.key, chapter.weight) / chapterTotal) * width;
             const narrow = width > 0 && chapter.label.length * NAME_CHAR_PX + 8 > room;
             const name = narrow ? abbreviateChapter(chapter.label) : chapter.label;
             // A strides sliver is narrower than its word: "Strides" sits centred over it and its neighbours' edges.
             const spill = narrow && name === 'Strides' && name.length * NAME_CHAR_PX + 8 > room;
             return (
-              <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} data-spill={spill ? 'true' : undefined} style={{ flexGrow: Math.max(chapter.weight, 1), flexBasis: 0 }}>
+              <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} data-spill={spill ? 'true' : undefined} style={{ flexGrow: weightOf(chapter.key, chapter.weight), flexBasis: 0 }}>
                 <span className="g-ruler-name">{name}</span>
               </span>
             );

@@ -9,6 +9,16 @@ const renderer = read('src/app/components/share/summaryCardRender.ts');
 
 // Owner 2026-12-11 (sketch 7oCaH2gF…): the share card's title of a 196-character code shrank to a hairline, and the
 // main part of 21 reps came out as a 1744×2672 screenshot of the table, unreadable in a story.
+// Owner 2026-12-11 after release #614: the structure strip and the route belong only in the shared image, and the
+// "planned 26.00" under the distance is not relevant. The page card keeps distance, time, pace and HR.
+test('the run summary card on the page has no strip, no route and no planned value', () => {
+  const card = read('src/app/components/share/RunSummaryCard.tsx');
+  assert.doesNotMatch(card, /run-summary-strip|run-summary-route|projectRoute|<svg/);
+  assert.doesNotMatch(card, /planned(Km|Seconds)|t\('planned value'\)|t\('of'\)/);
+  for (const key of ['time', 'pace', 'hr']) assert.match(card, new RegExp(`key: '${key}'`));
+  assert.doesNotMatch(read('src/app/screens/WorkoutDetails.tsx'), /<RunSummaryCard[^>]*\b(strip|route|plannedKm)=/);
+});
+
 test('the share sheet opens on the run summary, on the night background, in a story', () => {
   assert.match(composer, /useState<ShareMode>\('summary'\)/);
   assert.match(composer, /useState<BgKind>\('night'\)/);
