@@ -106,7 +106,7 @@ export function TreadmillPaces({ state, blocks }: { state: TreadmillState; block
         ) : state.canEdit ? (
           <button type="button" className="g-meta-action g-tm-open" onClick={() => setOpen(true)} data-testid="treadmill-open">
             <Pencil aria-hidden="true" className="h-4 w-4" />
-            {t('Update paces from the treadmill')}
+            {t('Treadmill pace calibration')}
           </button>
         ) : null}
       </div>
