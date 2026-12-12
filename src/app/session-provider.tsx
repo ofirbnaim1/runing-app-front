@@ -13,6 +13,7 @@ import { clearPlanningSession, setPlanningSession } from './planning-session';
 import { deviceAllowsSwitching, dropSavedToken, findSavedAccount, forgetAccount, listSavedAccounts, rememberAccount, savedAccountRole } from './saved-accounts';
 import { isUnauthorizedResponse, SESSION_ENDED_MESSAGE } from './utils/sessionExpiry';
 import { t } from './i18n/i18n.ts';
+import { noteSealAccount } from './components/brand/sealAudience.ts';
 
 function clearStoredSession() {
   applyViewerSession(null);
@@ -224,6 +225,7 @@ function mergeAuthWithProfile(auth: AuthMeDto, profile: MyProfileDto): AuthMeDto
 async function enrichAuthContext(auth: AuthMeDto, included: MyProfileDto | null) {
   // Neutral wording until the athlete's own profile (and its gender) is read below.
   applyViewerSession(auth.isAuthenticated ? auth.role : null);
+  if (auth.isAuthenticated) noteSealAccount({ email: auth.user?.email || auth.athleteEmail, isGlobalOwner: auth.isGlobalOwner });
   // While a password change or a health declaration is required the server rejects every other call.
   if (!auth.isAuthenticated || auth.mustChangePassword || isHealthDeclarationRequired(auth)) {
     return normalizeAuthProfileImageUrl(auth);
