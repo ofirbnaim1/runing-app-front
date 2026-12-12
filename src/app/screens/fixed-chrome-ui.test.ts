@@ -138,10 +138,11 @@ test('in the installed phone app the page scrolls inside the shell, not the docu
 // showed under the legal links.
 test('the sign-in screen starts under the status bar and fills the installed phone app', () => {
   const login = read('src/app/screens/Login.tsx');
-  // The top is for everyone; the standalone cure is still owner-first (it can only be confirmed on a real iPhone).
-  assert.match(login, /app-screen pt-safe flex flex-col text-g-text\$\{ownerFirst \? ' app-screen--still' : ''\}/);
+  // For everyone since the owner's approval on 2026-12-12.
+  assert.match(login, /className="app-screen app-screen--still pt-safe flex flex-col text-g-text"/);
+  assert.doesNotMatch(login, /ownerFirst|sealAudience/);
   assert.doesNotMatch(login, /pb-6 pt-6/);
-  assert.match(read('src/app/screens/Welcome.tsx'), /app-screen pt-safe flex flex-col text-g-text\$\{ownerFirst \? ' app-screen--still' : ''\}/);
+  assert.match(read('src/app/screens/Welcome.tsx'), /className="app-screen app-screen--still pt-safe flex flex-col text-g-text"/);
   const css = read('src/styles/glass.css');
   assert.match(css, /@media \(display-mode: standalone\) and \(max-width: 1023\.98px\) \{\s*html:has\(\.app-screen--still\) \{\s*height: 100%;\s*overflow: hidden;/);
   assert.match(css, /html:has\(\.app-screen--still\) body \{\s*height: calc\(100% \+ env\(safe-area-inset-top, 0px\) \+ 1px\);/);
