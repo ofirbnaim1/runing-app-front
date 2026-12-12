@@ -1,7 +1,7 @@
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
 import { a, catalogCell, d, formMatrix, n, tokenNumber, withDefaults, type CatalogAnchor, type CatalogCell } from '../planning/workout-catalog.ts';
 import { catalogForm, formsOfType } from '../planning/workout-catalog-forms.ts';
-import { SHARPENER_FORM_ID } from '../planning/workout-catalog-quality.ts';
+import { SHARPENER_FORM_ID, shortestRunSeconds } from '../planning/workout-catalog-quality.ts';
 import { normalizeWorkoutType, type OfferedWorkoutType } from '../planning/workout-code.ts';
 import { toProposalTemplates, type ProposalTemplate } from './week-proposal.ts';
 import { builtLongShapes } from './season-long-shapes.ts';
@@ -22,6 +22,17 @@ const STEP_RATIO = 1.1;
 
 const band = (volume: number) => Math.round(Math.log(Math.max(1, volume)) / Math.log(STEP_RATIO));
 
+/**
+ * Coach decision 2026-12-11 (proposal debrief s2): a proposed fartlek, and the over / under tempo, has no fast
+ * segment under 2m (TMPO·3×(90s@10K+2m@HM) and a 1m/1m fartlek were rejected). Free fartlek and easy-run surges
+ * are left as they are; the Library and the builder still offer every form.
+ */
+export const MIN_SEGMENT_SECONDS = 120;
+const SEGMENT_FORMS = new Set(['tmp-over-under']);
+const hasSegments = (form: CatalogCell['form']) => SEGMENT_FORMS.has(form.id) || (form.type === 'fartlek' && form.group !== 'free');
+export const segmentTooShort = (cell: CatalogCell) =>
+  hasSegments(cell.form) && shortestRunSeconds(cell.form.main(cell.params)) < MIN_SEGMENT_SECONDS - 1;
+
 let candidates: CatalogCandidate[] | null = null;
 
 /**
@@ -36,7 +47,7 @@ export function catalogCandidates(): CatalogCandidate[] {
     formsOfType(type).filter((form) => form.id !== SHARPENER_FORM_ID).forEach((form) => {
       const params = withDefaults(form);
       [catalogCell(form, params), ...formMatrix(form, params).flat()].forEach((cell) => {
-        if (cell.cap || cell.mainKm <= 0 || cell.km <= 0) return;
+        if (cell.cap || cell.mainKm <= 0 || cell.km <= 0 || segmentTooShort(cell)) return;
         const key = band(cell.mainKm * 1000);
         if (!steps.has(key)) steps.set(key, cell);
       });
