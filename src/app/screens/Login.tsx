@@ -14,7 +14,6 @@ import { GlassCard } from '../components/glass';
 import { LanguageToggle } from '../i18n/LanguageToggle';
 import { SavedAccountsList } from '../components/me/SavedAccountsList';
 import { listSavedAccounts } from '../saved-accounts';
-import { isSealDevice } from '../components/brand/sealAudience';
 import { InstallAppPrompt } from '../components/InstallAppPrompt';
 
 // Self-service reset is disabled on the server until an emailed reset link exists.
@@ -71,12 +70,8 @@ export function Login() {
     }
   };
 
-  // The installed-app cure below (app-screen--still) is still tried on the owner's devices first (sealAudience.ts):
-  // it can only be confirmed on a real iPhone.
-  const ownerFirst = isSealDevice();
-
   return (
-    <div className={`app-screen pt-safe flex flex-col text-g-text${ownerFirst ? ' app-screen--still' : ''}`}>
+    <div className="app-screen app-screen--still pt-safe flex flex-col text-g-text">
       {/* One layout on every screen size: a small brand row, then the form, then the legal footer. */}
       {/* The brand row starts under the phone's status bar, never behind it: pt-safe on the screen root. */}
       <div className={`mx-auto flex w-full max-w-[440px] flex-1 flex-col gap-5 px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] sm:px-6 lg:py-12`}>
