@@ -13,7 +13,12 @@
       // The club seal is tried on the owner's devices first (components/brand/sealAudience.ts): a marked device
       // gets the seal as its tab and home-screen icon.
       (function () {
-        try { if (localStorage.getItem("rc.seal.v1") !== "1") return; } catch (e) { return; }
+        // "?seal=1" marks a device before any sign-in: a new browser, or the app just added to the home screen
+        // (seal.webmanifest starts there, since Safari and the installed app do not share storage).
+        try {
+          if (/[?&]seal=1(&|$)/.test(location.search)) localStorage.setItem("rc.seal.v1", "1");
+          if (localStorage.getItem("rc.seal.v1") !== "1") return;
+        } catch (e) { return; }
         function swap() {
           var links = document.querySelectorAll('link[rel="manifest"]');
           for (var i = 0; i < links.length; i++) links[i].setAttribute("href", "/seal.webmanifest");

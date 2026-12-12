@@ -6,6 +6,7 @@ import { t } from '../i18n/i18n.ts';
 import { LanguageToggle } from '../i18n/LanguageToggle';
 import { FitOneLine } from '../components/brand/FitOneLine';
 import { isSealDevice } from '../components/brand/sealAudience';
+import { InstallAppPrompt } from '../components/InstallAppPrompt';
 
 /** Landing page for signed-out visitors: the club mark, a welcome, the club name and one way in. Linked from the Login logo. */
 export function Welcome() {
@@ -33,6 +34,7 @@ export function Welcome() {
           <Link to="/login" className="g-btn g-btn-accent g-btn-block h-[52px] max-w-[360px] text-[15px]">{t('Sign in')}</Link>
         </main>
 
+        {ownerFirst ? <InstallAppPrompt inline /> : null}
         <AuthFooterLinks />
       </div>
     </div>
