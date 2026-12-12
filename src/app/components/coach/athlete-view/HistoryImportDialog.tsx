@@ -1,0 +1,270 @@
+import { useRef, useState } from 'react';
+import { toApiError } from '../../../api/client';
+import { importHistoryFiles, undoHistoryImport, type HistoryImportFileResult } from '../../../api/history-import';
+import { t } from '../../../i18n/i18n.ts';
+import { batchFiles, collectActivityFiles, toBase64, type ExportActivityFile } from '../../../utils/garminExport';
+import {
+  HISTORY_IMPORT_BATCH_BYTES,
+  HISTORY_IMPORT_BATCH_FILES,
+  HISTORY_IMPORT_MAX_FILE_BYTES,
+  countHistoryImportOutcomes,
+  emptyHistoryImportCounts,
+  historyImportNotBefore,
+  looksLikeAnotherAthlete,
+  newHistoryImportId,
+  type HistoryImportCounts,
+} from '../../../utils/historyImport';
+import { KeyValueRow, ProgressBar } from '../../glass';
+import { Button } from '../../ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog';
+
+type Props = {
+  athleteId: string;
+  open: boolean;
+  onClose: () => void;
+  /** Called after runs were added or removed, so the page behind can reload. */
+  onChanged?: () => void;
+};
+
+type Phase =
+  | { kind: 'pick'; error?: string }
+  | { kind: 'busy'; label: string; done: number; total: number }
+  | { kind: 'preview'; counts: HistoryImportCounts; found: number; runsAlreadyInWindow: number }
+  | { kind: 'done'; counts: HistoryImportCounts; found: number; undone?: boolean; error?: string };
+
+/** The files kept from the last picked export, and what the preview said about each. */
+type Loaded = { importId: string; files: ExportActivityFile[]; results: Map<ExportActivityFile, HistoryImportFileResult>; tooBig: number; olderLocally: number };
+
+function isNotConnected(err: unknown): boolean {
+  const response = (err as { response?: { status?: number; data?: { code?: string } } } | null)?.response;
+  return response?.status === 409 && response.data?.code === 'ATHLETE_NOT_CONNECTED';
+}
+
+/**
+ * Coach side: brings an athlete's past runs in from the file Garmin emails after a data export request.
+ * The browser opens the file and sends only the recent activity files; the first pass is a preview that
+ * writes nothing, and the coach confirms before anything is added. The dialog stays open while it works.
+ */
+export function HistoryImportDialog({ athleteId, open, onClose, onChanged }: Props) {
+  const [phase, setPhase] = useState<Phase>({ kind: 'pick' });
+  const loaded = useRef<Loaded | null>(null);
+  const input = useRef<HTMLInputElement | null>(null);
+  const busy = phase.kind === 'busy';
+
+  const close = () => {
+    if (busy) return;
+    loaded.current = null;
+    setPhase({ kind: 'pick' });
+    onClose();
+  };
+
+  /** Sends the files in batches and returns the outcome of each, in order. */
+  const send = async (importId: string, files: ExportActivityFile[], apply: boolean, label: string) => {
+    const results = new Map<ExportActivityFile, HistoryImportFileResult>();
+    let runsAlreadyInWindow = 0;
+    let done = 0;
+    setPhase({ kind: 'busy', label, done, total: files.length });
+    for (const batch of batchFiles(files, HISTORY_IMPORT_BATCH_FILES, HISTORY_IMPORT_BATCH_BYTES)) {
+      const response = await importHistoryFiles(
+        athleteId,
+        importId,
+        apply,
+        batch.map((file) => ({ name: file.name, contentBase64: toBase64(file.bytes) })),
+      );
+      runsAlreadyInWindow = Math.max(runsAlreadyInWindow, response.runsAlreadyInWindow);
+      batch.forEach((file, index) => {
+        const result = response.files[index];
+        if (result) results.set(file, result);
+      });
+      done += batch.length;
+      setPhase({ kind: 'busy', label, done, total: files.length });
+    }
+    return { results, runsAlreadyInWindow };
+  };
+
+  const countAll = (state: Loaded, results: Iterable<HistoryImportFileResult>): HistoryImportCounts => {
+    const counts = countHistoryImportOutcomes([...results]);
+    counts.invalid += state.tooBig;
+    counts.too_old += state.olderLocally;
+    return counts;
+  };
+
+  const onPicked = async (picked: File[]) => {
+    if (picked.length === 0) return;
+    try {
+      setPhase({ kind: 'busy', label: t('Reading the file…'), done: 0, total: 0 });
+      let scan;
+      try {
+        scan = await collectActivityFiles(picked, {
+          notBefore: historyImportNotBefore(new Date()),
+          onProgress: (seen, kept) => setPhase({ kind: 'busy', label: t('Reading the file…'), done: kept, total: seen }),
+        });
+      } catch {
+        setPhase({ kind: 'pick', error: t('This is not the file from Garmin. The right file arrives by email after the data export request.') });
+        return;
+      }
+
+      const files = scan.files.filter((file) => file.bytes.byteLength <= HISTORY_IMPORT_MAX_FILE_BYTES);
+      if (files.length === 0) {
+        setPhase({ kind: 'pick', error: t('No activity files from the last 3 months were found in this file') });
+        return;
+      }
+
+      const state: Loaded = {
+        importId: newHistoryImportId(),
+        files,
+        results: new Map(),
+        tooBig: scan.files.length - files.length,
+        olderLocally: scan.olderThanWindow,
+      };
+      const preview = await send(state.importId, files, false, t('Checking the runs…'));
+      state.results = preview.results;
+      loaded.current = state;
+      setPhase({
+        kind: 'preview',
+        counts: countAll(state, preview.results.values()),
+        found: scan.files.length + scan.olderThanWindow,
+        runsAlreadyInWindow: preview.runsAlreadyInWindow,
+      });
+    } catch (err) {
+      loaded.current = null;
+      setPhase({
+        kind: 'pick',
+        error: isNotConnected(err)
+          ? t("The athlete's watch is not connected, so the runs have nowhere to go")
+          : toApiError(err).message || t('The import failed. Nothing was changed, you can try again.'),
+      });
+    }
+  };
+
+  const apply = async () => {
+    const state = loaded.current;
+    if (!state || phase.kind !== 'preview') return;
+    const found = phase.found;
+    // Only the files the preview would add travel again; the rest keep the outcome it gave them.
+    const toAdd = state.files.filter((file) => state.results.get(file)?.outcome === 'added');
+    try {
+      const applied = await send(state.importId, toAdd, true, t('Importing the runs…'));
+      const merged = new Map(state.results);
+      applied.results.forEach((result, file) => merged.set(file, result));
+      state.results = merged;
+      setPhase({ kind: 'done', counts: countAll(state, merged.values()), found });
+      onChanged?.();
+    } catch {
+      // Some batches may already be saved. They are duplicates on the next try, so picking the file again finishes the job.
+      setPhase({ kind: 'done', counts: emptyHistoryImportCounts(), found, error: t('The import stopped in the middle. Choose the same file again to finish it.') });
+      onChanged?.();
+    }
+  };
+
+  const undo = async () => {
+    const state = loaded.current;
+    if (!state || phase.kind !== 'done') return;
+    const { counts, found } = phase;
+    try {
+      setPhase({ kind: 'busy', label: t('Undo import'), done: 0, total: 0 });
+      await undoHistoryImport(athleteId, state.importId);
+      setPhase({ kind: 'done', counts, found, undone: true });
+      onChanged?.();
+    } catch (err) {
+      setPhase({ kind: 'done', counts, found, error: toApiError(err).message || t('The import failed. Nothing was changed, you can try again.') });
+    }
+  };
+
+  const rows = (counts: HistoryImportCounts, found: number, addedLabel: string) => (
+    <div className="flex flex-col gap-2" data-testid="history-import-counts">
+      <KeyValueRow label={t('Activity files found')} value={found} />
+      <KeyValueRow label={addedLabel} value={counts.added} tone={counts.added > 0 ? 'good' : 'muted'} />
+      <KeyValueRow label={t('Already in the app')} value={counts.duplicate} />
+      {counts.too_old > 0 ? <KeyValueRow label={t('Older than 3 months')} value={counts.too_old} tone="muted" /> : null}
+      {counts.not_run > 0 ? <KeyValueRow label={t('Not a run')} value={counts.not_run} tone="muted" /> : null}
+      {counts.invalid > 0 ? <KeyValueRow label={t('Could not be read')} value={counts.invalid} tone="partial" /> : null}
+    </div>
+  );
+
+  const doneTitle = (counts: HistoryImportCounts) => (counts.added === 1 ? t('One run was added') : t('{count} runs were added', { count: counts.added }));
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => (!next ? close() : undefined)}>
+      <DialogContent className="sm:max-w-md" data-testid="history-import-dialog">
+        <DialogHeader>
+          <DialogTitle>{t('Import past runs')}</DialogTitle>
+          <DialogDescription className="text-g-text-2">
+            {t('Choose the file Garmin emailed the athlete after a data export request, or single activity files. Only runs from the last 3 months are imported.')}
+          </DialogDescription>
+        </DialogHeader>
+
+        <input
+          ref={input}
+          type="file"
+          accept=".zip,.fit,application/zip"
+          multiple
+          className="hidden"
+          data-testid="history-import-input"
+          onChange={(event) => {
+            const picked = Array.from(event.target.files ?? []);
+            event.target.value = '';
+            void onPicked(picked);
+          }}
+        />
+
+        {phase.kind === 'pick' && phase.error ? <p className="g-small g-warn m-0" role="alert">{phase.error}</p> : null}
+
+        {phase.kind === 'busy' ? (
+          <ProgressBar
+            label={phase.label}
+            value={phase.total > 0 ? phase.done : null}
+            max={phase.total > 0 ? phase.total : 100}
+            valueLabel={phase.total > 0 ? <bdi dir="ltr">{`${phase.done} / ${phase.total}`}</bdi> : undefined}
+          />
+        ) : null}
+
+        {phase.kind === 'preview' ? (
+          <>
+            {rows(phase.counts, phase.found, t('To be added'))}
+            {looksLikeAnotherAthlete(phase.counts, phase.runsAlreadyInWindow) ? (
+              <p className="g-small g-warn m-0" role="alert" data-testid="history-import-other-athlete">
+                {t('None of the runs in this file matches a run already in the app. It may be the file of another athlete.')}
+              </p>
+            ) : null}
+            {phase.counts.added === 0 ? <p className="g-small g-muted m-0">{t('No new runs to add')}</p> : null}
+          </>
+        ) : null}
+
+        {phase.kind === 'done' ? (
+          <>
+            {phase.error ? (
+              <p className="g-small g-warn m-0" role="alert">{phase.error}</p>
+            ) : (
+              <p className="t-body m-0" data-testid="history-import-done">{phase.undone ? t('The import was undone') : doneTitle(phase.counts)}</p>
+            )}
+            {!phase.error && !phase.undone ? rows(phase.counts, phase.found, t('Added')) : null}
+          </>
+        ) : null}
+
+        <DialogFooter>
+          {phase.kind === 'pick' ? (
+            <>
+              <Button type="button" variant="outline" className="border-g-hair" onClick={close}>{t('Cancel')}</Button>
+              <Button type="button" onClick={() => input.current?.click()} data-testid="history-import-choose">{t('Choose file')}</Button>
+            </>
+          ) : null}
+          {phase.kind === 'preview' ? (
+            <>
+              <Button type="button" variant="outline" className="border-g-hair" onClick={close}>{t('Cancel')}</Button>
+              <Button type="button" onClick={() => void apply()} disabled={phase.counts.added === 0} data-testid="history-import-apply">{t('Import')}</Button>
+            </>
+          ) : null}
+          {phase.kind === 'done' ? (
+            <>
+              {!phase.undone && !phase.error && phase.counts.added > 0 ? (
+                <Button type="button" variant="outline" className="border-g-hair" onClick={() => void undo()} data-testid="history-import-undo">{t('Undo import')}</Button>
+              ) : null}
+              <Button type="button" onClick={close}>{t('Close')}</Button>
+            </>
+          ) : null}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

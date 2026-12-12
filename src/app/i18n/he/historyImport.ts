@@ -1,0 +1,30 @@
+import type { Dictionary } from '../i18n.ts';
+
+// Hebrew strings for the coach's "import past runs" dialog (the athlete's Garmin account export).
+export const historyImportHe: Dictionary = {
+  "Import past runs": "ייבוא ריצות עבר",
+  "Choose the file Garmin emailed the athlete after a data export request, or single activity files. Only runs from the last 3 months are imported.": "בוחרים את הקובץ ש-Garmin שלח לספורטאי במייל אחרי בקשת ייצוא הנתונים, או קובצי פעילות בודדים. מיובאות רק ריצות מ-3 החודשים האחרונים",
+  "Choose file": "בחירת קובץ",
+  "Reading the file…": "קורא את הקובץ…",
+  "Checking the runs…": "בודק את הריצות…",
+  "Importing the runs…": "מייבא את הריצות…",
+  "Activity files found": "קובצי פעילות שנמצאו",
+  "Already in the app": "כבר באפליקציה",
+  "To be added": "להוספה",
+  "Added": "נוספו",
+  "Older than 3 months": "ישנות מ-3 חודשים",
+  "Not a run": "לא ריצה",
+  "Could not be read": "לא נקראו",
+  "Import": "ייבוא",
+  "Undo import": "ביטול הייבוא",
+  "The import was undone": "הייבוא בוטל",
+  "No new runs to add": "אין ריצות חדשות להוספה",
+  "One run was added": "ריצה אחת נוספה",
+  "{count} runs were added": "{count} ריצות נוספו",
+  "None of the runs in this file matches a run already in the app. It may be the file of another athlete.": "אף ריצה בקובץ לא תואמת לריצה שכבר באפליקציה. ייתכן שזה קובץ של ספורטאי אחר",
+  "No activity files from the last 3 months were found in this file": "לא נמצאו בקובץ קובצי פעילות מ-3 החודשים האחרונים",
+  "This is not the file from Garmin. The right file arrives by email after the data export request.": "זה לא הקובץ מ-Garmin. הקובץ הנכון מגיע במייל אחרי בקשת ייצוא הנתונים",
+  "The athlete's watch is not connected, so the runs have nowhere to go": "השעון של הספורטאי לא מחובר, ולכן אין לאן לייבא את הריצות",
+  "The import failed. Nothing was changed, you can try again.": "הייבוא נכשל. שום דבר לא השתנה, אפשר לנסות שוב",
+  "The import stopped in the middle. Choose the same file again to finish it.": "הייבוא נעצר באמצע. בחירה חוזרת של אותו קובץ תשלים אותו",
+};

@@ -38,6 +38,7 @@ import { weekAutofillHe } from './week-autofill.ts';
 import { libraryGuideHe } from './library-guide.ts';
 import { progressHe } from './progress.ts';
 import { garminHistoryHe } from './garminHistory.ts';
+import { historyImportHe } from './historyImport.ts';
 import { onboardingHe } from './onboarding.ts';
 import { intakeHe } from './intake.ts';
 import { boardStudioHe } from './board-studio.ts';
@@ -90,6 +91,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   libraryGuide: libraryGuideHe,
   progress: progressHe,
   garminHistory: garminHistoryHe,
+  historyImport: historyImportHe,
   onboarding: onboardingHe,
   intake: intakeHe,
   boardStudio: boardStudioHe,
