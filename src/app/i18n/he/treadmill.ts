@@ -3,6 +3,8 @@ import type { Dictionary } from '../i18n.ts';
 // Treadmill paces typed by the athlete (owner 2026-12-09, sketch v2 approved).
 export const treadmillHe: Dictionary = {
   'Update paces from the treadmill': 'עדכון קצבים מהמסילה',
+  // Home's Today card, next to "How was it?" (owner's wording, 2026-12-12).
+  'Treadmill pace calibration': 'כיול קצב במסילה',
   'Treadmill paces': 'קצבים מהמסילה',
   'From the treadmill': 'מהמסילה',
   'By the treadmill': 'לפי המסילה',

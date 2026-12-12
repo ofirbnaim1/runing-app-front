@@ -108,6 +108,12 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(unplannedHtml, /class="g-stretch"[^>]*aria-label="Workout details"/, 'the whole card opens the run');
     assert.doesNotMatch(unplannedHtml, /g-btn[^"]*"[^>]*>Workout details/, 'no pill button');
     assert.doesNotMatch(render(unplanned), /How was it\?/, 'no prompt unless the run is the one to rate');
+    // A treadmill run of today (owner 2026-12-12): the calibration button sits with "How was it?", in addition to the run page's own.
+    const treadmillHtml = render(unplanned, { feedbackActivityId: 'solo', onRate: noop, treadmillActivityId: 'solo', onTreadmill: noop });
+    assert.match(treadmillHtml, /data-testid="today-actions">.*How was it\?.*data-testid="today-treadmill">Treadmill pace calibration</, 'both buttons, the rating first');
+    assert.match(render(unplanned, { treadmillActivityId: 'solo', onTreadmill: noop }), /data-testid="today-treadmill"/, 'the calibration stays after the run was rated');
+    assert.doesNotMatch(unplannedHtml, /today-treadmill/, 'a run that is not a treadmill run has no calibration button');
+    assert.doesNotMatch(render(unplanned, { treadmillActivityId: 'other', onTreadmill: noop }), /today-treadmill/, 'only for a run of today');
 
     // Planned only: the workout, no totals, no run list.
     const planned = render(buildTodayOverview({ workouts: [plan('evening', 'planned')], runs: [], todayKey: TODAY, today: { date: TODAY, runs: [] } }));
@@ -207,6 +213,7 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
       const heUnplanned = render(unplanned, { feedbackActivityId: 'solo', onRate: noop });
       assert.match(heUnplanned, /לא מתוכנן/);
       assert.match(heUnplanned, /איך היה\?/);
+      assert.match(render(unplanned, { treadmillActivityId: 'solo', onTreadmill: noop }), /כיול קצב במסילה/);
     } finally {
       i18n.setLang('en');
     }

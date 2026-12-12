@@ -30,6 +30,9 @@ export type TreadmillState = {
   onChanged: () => Promise<void> | void;
   laps: ReadonlyArray<WorkoutLapDto>;
   workoutName: string | null;
+  /** Home's "treadmill pace calibration" opens the run with the sheet already open (once). */
+  autoOpen?: boolean;
+  onAutoOpened?: () => void;
 };
 
 type Method = 'segments' | 'total';
@@ -57,6 +60,14 @@ export function TreadmillPaces({ state, blocks }: { state: TreadmillState; block
   const [open, setOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const saved = state.manual != null && state.manual.laps.length > 0;
+
+  // Opened from Home: the sheet is up as the run loads, only for the athlete and only while nothing was typed.
+  useEffect(() => {
+    if (!state.autoOpen || !state.canEdit || saved) return;
+    setOpen(true);
+    state.onAutoOpened?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.autoOpen]);
 
   useEffect(() => {
     if (!toast) return undefined;
