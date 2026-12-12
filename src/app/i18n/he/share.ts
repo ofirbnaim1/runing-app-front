@@ -44,7 +44,7 @@ export const shareHe: Dictionary = {
   'Could not upload the logo. Try again.': 'לא הצלחנו להעלות את הלוגו. אפשר לנסות שוב.',
   'Club logo': 'לוגו המועדון',
   'App name': 'שם האפליקציה',
-  'Everyone in the club sees this name: it appears under the stopwatch on the opening screen, and it is the title of the app.': 'כל חברי המועדון רואים את השם הזה: הוא מופיע מתחת לשעון במסך הפתיחה, והוא גם הכותרת של האפליקציה.',
+  'Everyone in the club sees this name: it appears under the logo on the opening screen, and it is the title of the app.': 'כל חברי המועדון רואים את השם הזה: הוא מופיע מתחת ללוגו במסך הפתיחה, והוא גם הכותרת של האפליקציה.',
   'Name': 'שם',
   'Up to {count} characters. Leave empty to use {name}.': 'עד {count} תווים. אם משאירים ריק, יופיע {name}.',
   'Save name': 'שמירת השם',

@@ -138,10 +138,10 @@ test('in the installed phone app the page scrolls inside the shell, not the docu
 // showed under the legal links.
 test('the sign-in screen starts under the status bar and fills the installed phone app', () => {
   const login = read('src/app/screens/Login.tsx');
-  // Owner's devices first: the new top and the standalone cure are on only where the club seal is.
-  assert.match(login, /\$\{ownerFirst \? ' app-screen--still pt-safe' : ''\}/);
-  assert.match(login, /ownerFirst \? 'pb-\[calc\(env\(safe-area-inset-bottom\)\+1\.5rem\)\]' : 'pb-6 pt-6'/);
-  assert.match(read('src/app/screens/Welcome.tsx'), /\$\{ownerFirst \? ' app-screen--still pt-safe' : ''\}/);
+  // The top is for everyone; the standalone cure is still owner-first (it can only be confirmed on a real iPhone).
+  assert.match(login, /app-screen pt-safe flex flex-col text-g-text\$\{ownerFirst \? ' app-screen--still' : ''\}/);
+  assert.doesNotMatch(login, /pb-6 pt-6/);
+  assert.match(read('src/app/screens/Welcome.tsx'), /app-screen pt-safe flex flex-col text-g-text\$\{ownerFirst \? ' app-screen--still' : ''\}/);
   const css = read('src/styles/glass.css');
   assert.match(css, /@media \(display-mode: standalone\) and \(max-width: 1023\.98px\) \{\s*html:has\(\.app-screen--still\) \{\s*height: 100%;\s*overflow: hidden;/);
   assert.match(css, /html:has\(\.app-screen--still\) body \{\s*height: calc\(100% \+ env\(safe-area-inset-top, 0px\) \+ 1px\);/);
@@ -151,7 +151,7 @@ test('the sign-in screen starts under the status bar and fills the installed pho
 // 2026-12-12, owner's iPhone: the floating install hint covered the sign-in button.
 test('on sign-in and welcome the install hint is part of the page, and the floating one steps aside', () => {
   for (const file of ['src/app/screens/Login.tsx', 'src/app/screens/Welcome.tsx']) {
-    assert.match(read(file), /\{ownerFirst \? <InstallAppPrompt inline \/> : null\}\s*<AuthFooterLinks/, file);
+    assert.match(read(file), /<InstallAppPrompt inline \/>\s*<AuthFooterLinks/, file);
   }
   assert.match(read('src/styles/index.css'), /body:has\(\.rc-install-inline\) \.rc-install-float \{ display: none; \}/);
   assert.match(read('src/app/components/InstallAppPrompt.tsx'), /inline \? 'rc-install-inline' : 'rc-install-float pointer-events-none fixed/);

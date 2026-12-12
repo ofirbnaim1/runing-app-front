@@ -10,7 +10,7 @@ import { useFitOneLine } from '../brand/FitOneLine';
 export function AuthBrand({ to, className, compact = false }: { to?: string; className?: string; compact?: boolean }) {
   const name = useAppName();
   const rowRef = useRef<HTMLSpanElement | null>(null);
-  // The club name is always whole and on one line. When it does not fit, the whole row shrinks: the stopwatch is
+  // The club name is always whole and on one line. When it does not fit, the whole row shrinks: the logo is
   // sized in em, so it keeps its proportion to the name instead of towering over a shrunken name.
   useFitOneLine(rowRef, name);
   const content = (

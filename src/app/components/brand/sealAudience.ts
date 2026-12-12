@@ -1,8 +1,8 @@
-// Who sees the new club seal in place of the glass stopwatch. Pure, no React.
+// The owner's devices: what is tried on them before it opens to everyone. Pure, no React.
 //
-// The owner tries the seal on his own devices before it opens to everyone (owner 2026-12-12). A sign-in of his
-// account marks the device, and the mark stays after sign-out, so the splash, the welcome and the login screens
-// of that device show the seal too. The same key is read by the inline script of index.html (home-screen icon).
+// The club seal itself is for everyone since 2026-12-12. What is still owner-first is the installed-app cure of
+// the sign-in screens (app-screen--still). A sign-in of his account marks the device, and the mark stays after
+// sign-out, so the signed-out screens of that device are covered too. The key keeps its first name.
 
 export const SEAL_DEVICE_KEY = 'rc.seal.v1';
 
@@ -41,7 +41,7 @@ export function noteSealAccount(account: Parameters<typeof isSealAudience>[0], s
   try {
     store.setItem(SEAL_DEVICE_KEY, '1');
   } catch {
-    // A full or blocked storage only means the stopwatch stays.
+    // A full or blocked storage only means the device stays unmarked.
   }
 }
 

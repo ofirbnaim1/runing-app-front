@@ -9,31 +9,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <script>
-      // The club seal is tried on the owner's devices first (components/brand/sealAudience.ts): a marked device
-      // gets the seal as its tab and home-screen icon.
-      (function () {
-        // "?seal=1" marks a device before any sign-in: a new browser, or the app just added to the home screen
-        // (seal.webmanifest starts there, since Safari and the installed app do not share storage).
-        try {
-          if (/[?&]seal=1(&|$)/.test(location.search)) localStorage.setItem("rc.seal.v1", "1");
-          if (localStorage.getItem("rc.seal.v1") !== "1") return;
-        } catch (e) { return; }
-        function swap() {
-          var links = document.querySelectorAll('link[rel="manifest"]');
-          for (var i = 0; i < links.length; i++) links[i].setAttribute("href", "/seal.webmanifest");
-          var touch = document.querySelector('link[rel="apple-touch-icon"]');
-          if (touch) touch.setAttribute("href", "/icons/seal-apple-touch.png");
-          if (!document.querySelector('link[rel="icon"]')) {
-            var icon = document.createElement("link");
-            icon.rel = "icon"; icon.type = "image/png"; icon.href = "/icons/seal-32.png";
-            document.head.appendChild(icon);
-          }
-        }
-        swap();
-        document.addEventListener("DOMContentLoaded", swap);
-      })();
-    </script>
+    <link rel="icon" type="image/png" href="/icons/seal-32.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Heebo:wght@300;400;500;600;700&display=swap" />
