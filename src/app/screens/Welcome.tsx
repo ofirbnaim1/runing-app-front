@@ -11,8 +11,8 @@ export function Welcome() {
   const name = useAppName();
 
   return (
-    <div className="app-screen flex flex-col text-g-text">
-      <div className="mx-auto flex w-full max-w-[560px] flex-1 flex-col gap-6 px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-[max(env(safe-area-inset-top),16px)] sm:px-6 lg:pt-10">
+    <div className="app-screen app-screen--still flex flex-col text-g-text">
+      <div className="mx-auto flex w-full max-w-[560px] flex-1 flex-col gap-6 px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-6 lg:pt-10">
         <header className="flex justify-end">
           <LanguageToggle />
         </header>

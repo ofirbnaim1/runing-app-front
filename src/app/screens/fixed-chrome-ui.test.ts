@@ -134,6 +134,20 @@ test('in the installed phone app the page scrolls inside the shell, not the docu
   assert.match(read('src/app/routes.tsx'), /function AppShell[\s\S]{0,400}useShellScroll\(\);/);
 });
 
+// 2026-12-12, owner's iPhone, installed app: the sign-in brand row sat behind the status bar and a black strip
+// showed under the legal links.
+test('the sign-in screen starts under the status bar and fills the installed phone app', () => {
+  const login = read('src/app/screens/Login.tsx');
+  assert.match(login, /app-screen app-screen--still/);
+  assert.match(login, /pt-\[calc\(env\(safe-area-inset-top\)\+1\.5rem\)\]/);
+  assert.doesNotMatch(login, /px-4 pb-6 pt-6/);
+  assert.match(read('src/app/screens/Welcome.tsx'), /app-screen app-screen--still/);
+  const css = read('src/styles/glass.css');
+  assert.match(css, /@media \(display-mode: standalone\) and \(max-width: 1023\.98px\) \{\s*html:has\(\.app-screen--still\) \{\s*height: 100%;\s*overflow: hidden;/);
+  assert.match(css, /html:has\(\.app-screen--still\) body \{\s*height: calc\(100% \+ env\(safe-area-inset-top, 0px\) \+ 1px\);/);
+  assert.match(css, /html:has\(\.app-screen--still\) #root \{\s*height: calc\(100% - env\(safe-area-inset-top, 0px\) - 1px\);\s*overflow-y: auto;/);
+});
+
 test('screens move the page through pageScroll, never the window directly', () => {
   for (const file of [
     'src/app/navigation/NavigationMemory.tsx',

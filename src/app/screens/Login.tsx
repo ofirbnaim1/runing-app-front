@@ -70,9 +70,10 @@ export function Login() {
   };
 
   return (
-    <div className="app-screen flex flex-col text-g-text">
+    <div className="app-screen app-screen--still flex flex-col text-g-text">
       {/* One layout on every screen size: a small brand row, then the form, then the legal footer. */}
-      <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col gap-5 px-4 pb-6 pt-6 sm:px-6 lg:py-12">
+      {/* The brand row starts under the phone's status bar, never behind it. */}
+      <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col gap-5 px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-[calc(env(safe-area-inset-top)+1.5rem)] sm:px-6 lg:py-12">
         <div className="flex items-center justify-between gap-3">
           <AuthBrand to="/welcome" />
           <LanguageToggle />
