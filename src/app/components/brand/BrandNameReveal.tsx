@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { cn } from '../ui/utils';
-import { ClubMark, clubMarkHand, clubMarkSlice, clubSealFill } from './ClubMark';
+import { ClubMark, clubSealFill } from './ClubMark';
 import { useFitOneLine } from './FitOneLine';
 
 const isRtlText = (text: string) => /[֐-׿]/.test(text);
@@ -12,8 +12,8 @@ const LOOP_S = 2.92;
 const LOOP_FADE_S = 0.45;
 
 /**
- * The glass stopwatch fills its slice while the app name is revealed under it at the same pace, so half a slice
- * shows half the name. Where the club seal replaces the stopwatch, its letters fill from left to right instead. The name is live text, so any name in any language works; Hebrew names are revealed right
+ * The letters of the club seal fill from left to right while the app name is revealed under it at the same pace,
+ * so half the letters show half the name. The name is live text, so any name in any language works; Hebrew names are revealed right
  * to left.
  * - boot (default): fills once and holds full. When `finishing` turns true it completes within 200ms and calls
  *   onFinished.
@@ -31,8 +31,6 @@ export function BrandNameReveal({ name, loop = false, finishing = false, onFinis
   const markRef = useRef<HTMLDivElement | null>(null);
   const nameRef = useRef<HTMLSpanElement | null>(null);
   useFitOneLine(nameRef, name);
-  const sliceRef = useRef<SVGPathElement | null>(null);
-  const handRef = useRef<SVGLineElement | null>(null);
   const fillRef = useRef<SVGRectElement | null>(null);
   const finishingRef = useRef(finishing);
   finishingRef.current = finishing;
@@ -47,10 +45,6 @@ export function BrandNameReveal({ name, loop = false, finishing = false, onFinis
     let raf = 0;
 
     const apply = (p: number, appear: number, opacity: number) => {
-      sliceRef.current?.setAttribute('d', clubMarkSlice(p));
-      const [x, y] = clubMarkHand(p);
-      handRef.current?.setAttribute('x2', String(x));
-      handRef.current?.setAttribute('y2', String(y));
       fillRef.current?.setAttribute('width', String(clubSealFill(p)));
       if (markRef.current) {
         markRef.current.style.opacity = String(appear);
@@ -92,7 +86,7 @@ export function BrandNameReveal({ name, loop = false, finishing = false, onFinis
   return (
     <div ref={rootRef} className={cn('rc-reveal', className)} role="img" aria-label={name}>
       <div ref={markRef} className="rc-reveal-mark" style={{ opacity: 0 }}>
-        <ClubMark progress={0} sliceRef={sliceRef} handRef={handRef} fillRef={fillRef} />
+        <ClubMark fillRef={fillRef} />
       </div>
       <span ref={nameRef} className="rc-reveal-name" dir={rtl ? 'rtl' : 'ltr'} aria-hidden="true" style={{ clipPath: rtl ? 'inset(0 0 0 100%)' : 'inset(0 100% 0 0)' }}>
         {name}

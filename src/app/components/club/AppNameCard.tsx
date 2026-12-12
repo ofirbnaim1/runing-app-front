@@ -8,7 +8,7 @@ import { CollapsibleCard } from '../glass';
 import { BrandNameReveal } from '../brand/BrandNameReveal';
 import { t } from '../../i18n/i18n.ts';
 
-/** Club owner setting: the app's name, revealed under the stopwatch on the opening screen and shown in the title. */
+/** Club owner setting: the app's name, revealed under the logo on the opening screen and shown in the title. */
 /** `plain`: only the body, for the club branding sheet on "You". */
 export function AppNameCard({ plain = false }: { plain?: boolean } = {}) {
   const current = useAppName();
@@ -51,7 +51,7 @@ export function AppNameCard({ plain = false }: { plain?: boolean } = {}) {
 
   const body = (
     <>
-      <p className="g-small g-sub m-0 leading-relaxed">{t('Everyone in the club sees this name: it appears under the stopwatch on the opening screen, and it is the title of the app.')}</p>
+      <p className="g-small g-sub m-0 leading-relaxed">{t('Everyone in the club sees this name: it appears under the logo on the opening screen, and it is the title of the app.')}</p>
       <div className="flex min-h-24 items-center justify-center rounded-g-md border border-g-hair px-3 py-4" data-testid="app-name-preview">
         <BrandNameReveal name={preview} loop className="w-full max-w-[16rem]" />
       </div>
