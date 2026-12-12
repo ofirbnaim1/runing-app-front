@@ -10,6 +10,7 @@ import { seasonLongChoice, seasonPhase, seasonPick, seasonSessions, seasonWhyLin
 import { shareOptions, withShared, type SharedQuality } from './shared-quality.ts';
 import { proposalMayGive } from './short-hills.ts';
 import { withProposalCheck } from './proposal-check.ts';
+import { isFeelCode } from './feel-code.ts';
 import {
   addDays,
   computeWeekAutofill,
@@ -63,7 +64,26 @@ export type ProposalTemplate = {
   runwalkStep?: number;
   /** The ladder step's longest running without a walk, in seconds: where an athlete's own sessions place them. */
   longestRunSeconds?: number;
+  /** A step of the by-feel ladder: only an athlete the coach marked "by feel" climbs it. */
+  feelOnly?: boolean;
 };
+
+/**
+ * The workouts an athlete's week is built from (the coach's answer, 2026-12-12: he marks the athlete himself). Marked
+ * "by feel" (starting out, or back from a break): quality sessions with no pace to hit, no race-pace sharpener and a
+ * plain long run. Everyone else: everything but the by-feel ladder.
+ */
+export function templatesFor(templates: readonly ProposalTemplate[], byFeel: boolean): readonly ProposalTemplate[] {
+  if (!byFeel) return templates.some((template) => template.feelOnly) ? templates.filter((template) => !template.feelOnly) : templates;
+  return templates.filter((template) => {
+    if (template.longEasy || template.runwalkStep != null) return true;
+    if (template.longFinish || template.sharpener) return false;
+    return !QUALITY_TYPES.has(normalizeWorkoutType(template.workoutType)) || isFeelCode(template.code);
+  });
+}
+
+/** The by-feel types, after the phase's own: every phase has a session an athlete by feel can get. */
+const FEEL_TYPES = ['fartlek', 'hills'];
 
 export type ProposalInput = AutofillInput & {
   templates: readonly ProposalTemplate[];
@@ -1163,7 +1183,9 @@ export function computeWeekProposal(input: ProposalInput): AutofillResult {
   }, result);
 }
 
-function buildWeekProposal(input: ProposalInput): AutofillResult {
+function buildWeekProposal(given: ProposalInput): AutofillResult {
+  const byFeel = given.athlete.qualityByFeel === true;
+  const input: ProposalInput = { ...given, templates: templatesFor(given.templates, byFeel) };
   const { athlete, assignments, weekStart, today } = input;
   const mode = input.mode ?? 'normal';
   if (athlete.season?.goalKind) return ladderProposal(input, athlete.season, mode);
@@ -1316,7 +1338,11 @@ function buildWeekProposal(input: ProposalInput): AutofillResult {
       ...(athlete.blockedDates ?? []).filter((item) => item.reason === 'race' && ['B', 'C'].includes((item.racePriority ?? '').trim().toUpperCase())).map((item) => sameDate(item.date)),
       ...(season.races ?? []).filter((race) => ['B', 'C'].includes(race.priority.trim().toUpperCase())).map((race) => sameDate(race.date)),
     ]);
-    for (const session of unmatchedSessions(sessions, coachQuality).slice(0, wanted)) {
+    for (const fromPlan of unmatchedSessions(sessions, coachQuality).slice(0, wanted)) {
+      // By feel: the plan's kind when the Library has it with no pace (a fartlek, hills), else a fartlek by feel.
+      const session = byFeel && fromPlan.library && !fromPlan.code
+        ? { ...fromPlan, library: { type: input.templates.some((item) => !item.sharpener && normalizeWorkoutType(item.workoutType) === fromPlan.library!.type) ? fromPlan.library.type : 'fartlek' } }
+        : fromPlan;
       const date = seasonSessionDate({
         wanted: addDays(weekStart, session.day), free: free.filter((date) => date !== longDate), longDate, hardDates, raceDates, picked: placed,
         clearDays: (race) => (smallRaces.has(race) ? SMALL_RACE_CLEAR_DAYS : RACE_CLEAR_DAYS),
@@ -1350,7 +1376,8 @@ function buildWeekProposal(input: ProposalInput): AutofillResult {
       clearDays: (race) => (smallRaceDates.has(race) ? SMALL_RACE_CLEAR_DAYS : RACE_CLEAR_DAYS),
     });
     const recent = history?.recentQuality ?? [];
-    const types = typeOrder(qualityTypesFor(phase, raceClass(history?.nextRace?.distanceKm)), recent, weekStart);
+    const phaseTypes = typeOrder(qualityTypesFor(phase, raceClass(history?.nextRace?.distanceKm)), recent, weekStart);
+    const types = byFeel && phase !== 'race' ? [...new Set([...phaseTypes, ...FEEL_TYPES])] : phaseTypes;
     const racePace = phase === 'specific' ? sharpenerAnchor(history?.nextRace?.distanceKm) : undefined;
     const used = new Set<string>();
     // The week after a race: light speed only, by the athlete's level (one step lower after a long race).
@@ -1390,7 +1417,7 @@ function buildWeekProposal(input: ProposalInput): AutofillResult {
     }
     if (floorCut) notes.push(t('One quality session this week: two would each be under 12 minutes of work'));
     const raceDate = raceDates.find((date) => days.has(date)) ?? (history?.nextRace && days.has(sameDate(history.nextRace.date)) ? sameDate(history.nextRace.date) : null);
-    if (phase === 'race' && !runwalk && mode !== 'no_quality' && coachQuality.length === 0 && raceDate) {
+    if (phase === 'race' && !runwalk && !byFeel && mode !== 'no_quality' && coachQuality.length === 0 && raceDate) {
       const sharpener = sharpenerPick({
         templates: input.templates,
         raceDate,
@@ -1401,6 +1428,12 @@ function buildWeekProposal(input: ProposalInput): AutofillResult {
       if (sharpener) picks.push(toPick(sharpener.date, sharpener.template, t('Race week: a short sharpener {days} days before the race', { days: sharpener.daysBefore }), false));
     }
     if (wanted > 0 && picks.length < wanted && !floorCut) notes.push(t('Not enough free days or Library workouts for every quality session'));
+  }
+  // By feel: every proposed session says so (the coach's own locked choice keeps its reason).
+  if (byFeel && !runwalk) {
+    picks.forEach((pick, index) => {
+      if (!pick.locked && !pick.custom) picks[index] = { ...pick, why: [pick.why, t('by feel, as you marked the athlete')].filter(Boolean).join(' · ') };
+    });
   }
   // The coach rejected these sessions: they leave the week.
   for (let index = picks.length - 1; index >= 0; index--) {

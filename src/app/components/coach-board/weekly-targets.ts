@@ -12,6 +12,8 @@ export type TargetDraft = {
   /** The athlete's easy heart-rate band (bpm), edited when the mode is heart rate. */
   hrLow: string;
   hrHigh: string;
+  /** Quality sessions by feel (an athlete starting out, or back from a break): proposed with no pace. */
+  byFeel: boolean;
 };
 
 /** Easy runs by heart rate: the ceiling is 70% of the athlete's own max HR, the band the 5 bpm below it
@@ -39,6 +41,7 @@ export function draftFromContext(ctx: WeekAutofillAthleteContext | undefined): T
     easyMode: ctx?.easyTarget?.mode ?? 'none',
     hrLow: String(ctx?.easyTarget?.hrLow ?? band?.low ?? 150),
     hrHigh: String(ctx?.easyTarget?.hrHigh ?? band?.high ?? 155),
+    byFeel: ctx?.qualityByFeel === true,
   };
 }
 
@@ -89,6 +92,7 @@ export function buildSettingsItems(
   if (!sameDays(draft.restWeek, weekBaseline)) { item.restDaysThisWeek = draft.restWeek; changed = true; }
   if (!sameDays(draft.restStanding, ctx.restDays ?? [])) { item.restDays = draft.restStanding; changed = true; }
   if (draft.easyMode !== ctx.easyTarget.mode) { item.easyTargetMode = draft.easyMode; changed = true; }
+  if (draft.byFeel !== (ctx.qualityByFeel === true)) { item.qualityByFeel = draft.byFeel; changed = true; }
   if (draft.easyMode === 'hr') {
     const low = parseBpm(draft.hrLow);
     const high = parseBpm(draft.hrHigh);

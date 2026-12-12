@@ -131,7 +131,7 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
       title={t('Weekly targets')}
       description={t('Target, rest days and easy-run target for every athlete.')}
       size="xl"
-      className="md:max-w-5xl"
+      className="md:max-w-6xl"
       footer={footer}
       dismissible={!saving}
       data-testid="weekly-targets-sheet"
@@ -203,18 +203,19 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
         {loading ? <p className="g-small g-muted m-0">{t('Loading…')}</p> : null}
 
         <div className="min-w-0 overflow-x-auto">
-          <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-start" data-testid="weekly-targets-table">
+          <table className="w-full min-w-[52rem] border-separate border-spacing-0 text-start" data-testid="weekly-targets-table">
             <thead>
               <tr className="t-caption whitespace-nowrap text-g-muted">
                 <th scope="col" className="w-10 px-2 py-2 text-start">
                   <Checkbox checked={allSelected} onCheckedChange={(on) => setSelected(on === true ? rows.map((row) => row.athleteId) : [])} aria-label={t('Select all athletes')} />
                 </th>
-                <th scope="col" className="px-2 py-2 text-start">{t('Athlete')}</th>
+                <th scope="col" className="sticky start-0 z-[1] bg-[var(--g-surface-popover)] px-2 py-2 text-start">{t('Athlete')}</th>
                 <th scope="col" className="px-2 py-2 text-start">{t('Last week target')}</th>
                 <th scope="col" className="px-2 py-2 text-start">{t('Last week done')}</th>
                 <th scope="col" className="px-2 py-2 text-start">{t('Target (km)')}</th>
                 <th scope="col" className="px-2 py-2 text-start">{t('Rest days')}</th>
                 <th scope="col" className="px-2 py-2 text-start">{t('Easy-run target')}</th>
+                <th scope="col" className="px-2 py-2 text-start">{t('Quality sessions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -228,7 +229,7 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
                     <td className="border-t border-g-hair-soft px-2 py-1.5 align-middle">
                       <Checkbox checked={selected.includes(row.athleteId)} onCheckedChange={(on) => toggleSelected(row.athleteId, on === true)} aria-label={row.name} />
                     </td>
-                    <th scope="row" className="border-t border-g-hair-soft px-2 py-1.5 text-start align-middle font-semibold text-g-text">{row.name}</th>
+                    <th scope="row" className="sticky start-0 z-[1] border-t border-g-hair-soft bg-[var(--g-surface-popover)] px-2 py-1.5 text-start align-middle font-semibold text-g-text">{row.name}</th>
                     <td className="g-num border-t border-g-hair-soft px-2 py-1.5 align-middle text-g-text-2">{ctx?.previousWeekTargetKm ?? '–'}</td>
                     <td className="g-num border-t border-g-hair-soft px-2 py-1.5 align-middle text-g-text-2">{ctx?.previousWeekCompletedKm != null ? Math.round(ctx.previousWeekCompletedKm * 10) / 10 : '–'}</td>
                     <td className="border-t border-g-hair-soft px-2 py-1.5 align-middle">
@@ -317,6 +318,17 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
                           />
                         </div>
                       ) : null}
+                    </td>
+                    <td className="border-t border-g-hair-soft px-2 py-1.5 align-middle">
+                      <SegmentedControl<'pace' | 'feel'>
+                        ariaLabel={t('Quality sessions of {name}', { name: row.name })}
+                        value={draft.byFeel ? 'feel' : 'pace'}
+                        onChange={(mode) => patch(row.athleteId, { byFeel: mode === 'feel' })}
+                        options={[
+                          { value: 'pace', label: t('Pace') },
+                          { value: 'feel', label: t('Feel') },
+                        ]}
+                      />
                     </td>
                   </tr>
                 );
