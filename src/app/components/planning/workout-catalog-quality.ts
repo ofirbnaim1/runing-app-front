@@ -729,6 +729,17 @@ function fastSeconds(step: WorkoutStep, multiplier: number): number {
   return seconds * multiplier;
 }
 
+/** The shortest run step of a main part, in seconds (floats and rests are not run steps). */
+export function shortestRunSeconds(steps: readonly WorkoutStep[]): number {
+  let best = Number.POSITIVE_INFINITY;
+  const walk = (nodes: readonly WorkoutStep[]) => nodes.forEach((step) => {
+    if (step.stepType === 'repeat') { walk(step.children ?? []); return; }
+    if (step.stepType === 'run') best = Math.min(best, fastSeconds(step, 1));
+  });
+  walk(steps);
+  return best;
+}
+
 const FARTLEK_DURATIONS = [12, 16, 20, 24, 30];
 const FARTLEK_PACES: CatalogAnchor[] = ['T', '10K', '5K', 'feel'];
 
