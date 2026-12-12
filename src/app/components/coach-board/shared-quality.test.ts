@@ -91,7 +91,7 @@ test('the engine offers its pick and the step below, and takes the shared one', 
     restDays: [5], restDaysThisWeek: null, longRunDay: 6, blockedDates: [], history,
     easyTarget: { mode: 'none', easySlowPaceSeconds: 335, vdot: 48, hrLow: 150, hrHigh: 155, maxHr: 190 },
   };
-  const templates: ProposalTemplate[] = ['i1', 'i2', 'i3'].map((id, index) => ({ templateId: id, name: id, code: id.toUpperCase(), workoutType: 'intervals', km: 12, mainVolume: 2000 + index * 1000 }));
+  const templates: ProposalTemplate[] = ['i1', 'i2', 'i3'].map((id, index) => ({ templateId: id, name: id, code: id.toUpperCase(), workoutType: 'intervals', km: 12, mainVolume: 2400 + index * 600 }));
   const base = { athlete, assignments: [], weekStart: WEEK, today: WEEK, templates };
   const own = computeWeekProposal(base).suggestions.find((item) => item.workoutType === 'intervals');
   assert.equal(own?.templateId, 'i3');

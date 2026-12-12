@@ -16,6 +16,13 @@ export type ProposalCheckRule = 'back_to_back' | 'too_many_hard' | 'easy_over_lo
 export type ProposalCheckFinding = { rule: ProposalCheckRule; date?: string; text: string };
 
 /** The coach's own numbers (week-build method 2026-11-14 and the wave-2 rules of 2026-11-29). */
+/**
+ * The most one week may rise above what was really done (the coach's answer, 2026-12-12): a step up is at most 30%
+ * more work than the last session of its type had, and a season week at most 30% more km than the strongest of the
+ * last 3 weeks. Michael got 12×1m after 9×45s; Tamara's plan gave 22 km after a strongest week of 10.
+ */
+export const RISE_MAX_SHARE = 0.3;
+
 export const PROPOSAL_CHECK = {
   /** Quality sessions and the long run together, at most. */
   hardPerWeek: 3,

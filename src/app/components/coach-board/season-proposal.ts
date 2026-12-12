@@ -6,7 +6,7 @@ import { codeTypeOf } from '../planning/workout-code-reading.ts';
 import { fallbackFastKm, hasFastPart, longRunText, readShape, shapePace } from '../../utils/longRunShapes.ts';
 import type { ProposalTemplate } from './week-proposal.ts';
 import { proposalMayGive } from './short-hills.ts';
-import { PROPOSAL_CHECK, QUALITY_FLOOR_FREE } from './proposal-check.ts';
+import { PROPOSAL_CHECK, QUALITY_FLOOR_FREE, RISE_MAX_SHARE } from './proposal-check.ts';
 import { LONG_SHAPE_PICK_PREFIX, longSegmentsCandidate, longShapeCell } from './season-long-shapes.ts';
 import { fixedKm, segmentText } from '../../utils/longSegments.ts';
 
@@ -180,7 +180,7 @@ function codeAnchor(code: string): string | null {
 export const SEASON_STEP_BAND = 0.2;
 
 /** The athlete's last session of the type: the Library workout they got, and the step their run and rating give. */
-export type SeasonLast = { templateId: string; step: -1 | 0 | 1; why: string };
+export type SeasonLast = { templateId: string; step: -1 | 0 | 1; why: string; ranTwice?: boolean };
 
 /** `below`: the next smaller workout of the same kind and pace, the one the athlete may take to share a session. */
 export function seasonPick(templates: readonly ProposalTemplate[], session: SeasonSession, last?: SeasonLast | null, lowerCause?: string): { template: ProposalTemplate; why: string; below?: ProposalTemplate; pool: ProposalTemplate[] } | null {
@@ -240,7 +240,11 @@ function seasonStep(templates: readonly ProposalTemplate[], session: SeasonSessi
   if (!last || !done || normalizeWorkoutType(done.workoutType) !== session.library.type) return { template, why, pool: sorted };
   const exact = sorted.findIndex((item) => item.templateId === last.templateId);
   const at = exact >= 0 ? exact : sorted.reduce((best, item, index) => (Math.abs(item.mainVolume - done.mainVolume) < Math.abs(sorted[best].mainVolume - done.mainVolume) ? index : best), 0);
-  const stepped = sorted[Math.max(0, Math.min(sorted.length - 1, at + last.step))];
+  const next = sorted[Math.max(0, Math.min(sorted.length - 1, at + last.step))];
+  // A step up of over 30% more work than the last one waits a week on the same step.
+  const jump = last.step > 0 && !last.ranTwice && work(next) > work(done) * (1 + RISE_MAX_SHARE);
+  const stepped = jump ? sorted[at] : next;
+  if (jump) last = { ...last, why: t('Same step: the next one is over {percent}% more work than the last one', { percent: Math.round(RISE_MAX_SHARE * 100) }) };
   if (wanted == null) return { template: stepped, why: `${why} · ${last.why}`, pool: sorted };
   const near = sorted.filter((item) => Math.abs(item.mainVolume - wanted) <= wanted * SEASON_STEP_BAND);
   const band = near.length > 0 ? near : [template];

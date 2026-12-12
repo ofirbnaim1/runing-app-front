@@ -9,7 +9,7 @@ import { ladderDates, ladderTemplateId, ladderWeekSessions, ladderWhyLines } fro
 import { seasonLongChoice, seasonPhase, seasonPick, seasonSessions, seasonWhyLines, unmatchedSessions, withCalendarRaces, type SeasonSession } from './season-proposal.ts';
 import { shareOptions, withShared, type SharedQuality } from './shared-quality.ts';
 import { proposalMayGive } from './short-hills.ts';
-import { withProposalCheck } from './proposal-check.ts';
+import { RISE_MAX_SHARE, withProposalCheck } from './proposal-check.ts';
 import {
   addDays,
   computeWeekAutofill,
@@ -610,15 +610,32 @@ function nearestByWork(ladder: readonly ProposalTemplate[], seconds: number): nu
   return ladder.reduce((best, template, index) => (Math.abs(workSeconds(template) - seconds) < Math.abs(workSeconds(ladder[best]) - seconds) ? index : best), 0);
 }
 
+/** The last two sessions of a type were the same workout and both were run: the athlete is ready for the next step, however big. */
+export function ranTwice(recent: WeekProposalHistory['recentQuality'], workoutType: string): boolean {
+  const [last, before] = [...recent].reverse().filter((item) => normalizeWorkoutType(item.workoutType) === workoutType);
+  if (!last || !before || !last.executed || !before.executed) return false;
+  return sameCode(last.code, before.code) || (last.sourceTemplateId != null && last.sourceTemplateId === before.sourceTemplateId);
+}
+
 /** The last session of a type the athlete got from the Library, as the season pick reads it. */
 export function lastOfType(
   recent: WeekProposalHistory['recentQuality'],
   workoutType: string,
   feedback: WeekProposalHistory['recentFeedback'] | undefined,
   templates?: readonly ProposalTemplate[],
+): { templateId: string; step: -1 | 0 | 1; why: string; ranTwice?: boolean } | null {
+  const found = [...recent].reverse().find((item) => normalizeWorkoutType(item.workoutType) === workoutType);
+  if (!found || (!found.sourceTemplateId && !templates)) return null;
+  const read = lastOfTypeRead(found, feedback, templates, workoutType);
+  return read && { ...read, ranTwice: ranTwice(recent, workoutType) };
+}
+
+function lastOfTypeRead(
+  last: WeekProposalHistory['recentQuality'][number],
+  feedback: WeekProposalHistory['recentFeedback'] | undefined,
+  templates: readonly ProposalTemplate[] | undefined,
+  workoutType: string,
 ): { templateId: string; step: -1 | 0 | 1; why: string } | null {
-  const last = [...recent].reverse().find((item) => normalizeWorkoutType(item.workoutType) === workoutType);
-  if (!last || (!last.sourceTemplateId && !templates)) return null;
   // A session the coach changed is not its source: the plan's size decides, not a step from the source.
   const done = templates ? libraryOfLast(templates, last) : undefined;
   if (templates && !done) {
@@ -691,6 +708,13 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
     if (step > 0 && own >= 0 && index < ladder.length && rank(ladder[index]) > own + 1) {
       index = at;
       why = t('Same step: the top for the {level} level', { level: levelLabel(input.level!) });
+    }
+    // …and within 30% more work than the last one really had: a bigger jump waits on the same step, until that
+    // step was run twice in a row (a ladder with a wide gap would otherwise never be climbed).
+    const lastWork = last.runSeconds != null && last.runSeconds > 0 ? last.runSeconds : workSeconds(ladder[at]);
+    if (step > 0 && index === at + 1 && index < ladder.length && workSeconds(ladder[index]) > lastWork * (1 + RISE_MAX_SHARE) && !ranTwice(input.recent, input.workoutType)) {
+      index = at;
+      why = t('Same step: the next one is over {percent}% more work than the last one', { percent: Math.round(RISE_MAX_SHARE * 100) });
     }
     // …and within the cap for this type, a step down too: the last one may have been far above it (Chen 2026-12-02,
     // 14 km not run). The same step stays: the athlete ran that size, it is their own.
@@ -1189,7 +1213,13 @@ function buildWeekProposal(input: ProposalInput): AutofillResult {
     review.push(t('The weekly target ({target} km) differs from the season plan ({km} km)', { target: athlete.targetKm, km: season.plannedKm }));
   }
   const strongestRecent = strongest(history?.recentWeeksKm ?? []);
-  if (season && strongestRecent != null && season.plannedKm! > strongestRecent * (1 + SEASON_VOLUME_JUMP_SHARE)) {
+  // A season week rises at most 30% above the strongest of the last 3 weeks; a number the coach typed for this very week stays.
+  const typedTarget = athlete.targetKm != null && athlete.targetKm > 0 && !athlete.targetIsCarried && !athlete.targetFromSeason;
+  const riseCapKm = strongestRecent != null ? Math.round(strongestRecent * (1 + RISE_MAX_SHARE)) : null;
+  if (season && !typedTarget && riseCapKm != null && volume.km != null && volume.km > riseCapKm) {
+    notes.push(t("A week of {km} km instead of the plan's {plan} km: at most {percent}% above the strongest of the last 3 weeks ({recent} km)", { km: riseCapKm, plan: volume.km, percent: Math.round(RISE_MAX_SHARE * 100), recent: Math.round(strongestRecent!) }));
+    volume.km = riseCapKm;
+  } else if (season && strongestRecent != null && season.plannedKm! > strongestRecent * (1 + SEASON_VOLUME_JUMP_SHARE)) {
     notes.push(t('The season plan gives {km} km this week; the strongest of the last 3 weeks was {recent} km', { km: Math.round(season.plannedKm!), recent: Math.round(strongestRecent) }));
   }
   const pain = painEffect(history);

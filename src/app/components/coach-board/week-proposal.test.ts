@@ -164,7 +164,8 @@ test('the long run grows by 1 km, at most 35% of the week, shorter on a lighter 
 });
 
 test('the ladder steps up after 90%+, stays at 70-89%, steps down when missed; first time = lower third', () => {
-  const recent = (score: number | null, executed = true) => [{ date: day(-7), code: 'INT-B', workoutType: 'intervals', sourceTemplateId: 'int-b', executed, score }];
+  // Run twice in a row: a step up of over 30% more work needs it (rise-cap.test.ts).
+  const recent = (score: number | null, executed = true) => [-14, -7].map((at) => ({ date: day(at), code: 'INT-B', workoutType: 'intervals', sourceTemplateId: 'int-b', executed, score }));
   const pick = (items: WeekProposalHistory['recentQuality'], lighter = false) =>
     pickOnLadder({ templates: LIBRARY, workoutType: 'intervals', recent: items, lighter })?.templateId;
   assert.equal(pick(recent(95)), 'int-c');
@@ -174,7 +175,7 @@ test('the ladder steps up after 90%+, stays at 70-89%, steps down when missed; f
   assert.equal(pick([]), 'int-a');
   assert.equal(pick(recent(95), true), 'int-b');
   // A session from an approved proposal is climbed from like the coach's own.
-  assert.equal(pick([{ ...recent(95)[0], fromProposal: true }]), 'int-c');
+  assert.equal(pick(recent(95).map((item) => ({ ...item, fromProposal: true }))), 'int-c');
   assert.equal(pickOnLadder({ templates: LIBRARY, workoutType: 'tempo', recent: [], lighter: false })?.templateId, 'tmp-a');
 });
 
@@ -459,7 +460,7 @@ test('levels come from the numbers: the workout from Daniels work time, the athl
   assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', noFloor: true, recent: [], lighter: false, level: 'intermediate' })?.templateId, 'i2');
   assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', noFloor: true, recent: [], lighter: false, level: 'advanced' })?.templateId, 'i4');
   // A beginner climbs into intermediate, not straight to advanced.
-  const done = (id: string) => [{ date: day(-5), code: id, workoutType: 'intervals', sourceTemplateId: id, executed: true, score: 95 }];
+  const done = (id: string) => [-12, -5].map((at) => ({ date: day(at), code: id, workoutType: 'intervals', sourceTemplateId: id, executed: true, score: 95 }));
   assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', noFloor: true, recent: done('i2'), lighter: false, level: 'beginner' })?.templateId, 'i3');
   assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', noFloor: true, recent: done('i3'), lighter: false, level: 'beginner' })?.templateId, 'i3');
   assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', noFloor: true, recent: done('i3'), lighter: false, level: 'intermediate' })?.templateId, 'i4');
@@ -648,7 +649,7 @@ test('the work leaves the recoveries out: 8×(2m@I/2m) is 16 minutes at I', () =
 test('a session changed before it was sent climbs from its own work, not from its source (Chen 2026-12-02)', () => {
   // 5:00/km: i1 10m, i2 15m, i3 22.5m, i4 30m, i5 34.5m of work.
   const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 4500), template('i4', 'intervals', 6000), template('i5', 'intervals', 6900)];
-  const sent = (code: string, runSeconds?: number) => [{ date: day(-5), code, workoutType: 'intervals', sourceTemplateId: 'i4', executed: true, score: 95, runSeconds }];
+  const sent = (code: string, runSeconds?: number) => [-12, -5].map((at) => ({ date: day(at), code, workoutType: 'intervals', sourceTemplateId: 'i4', executed: true, score: 95, runSeconds }));
   const pick = (recent: ReturnType<typeof sent>) => pickOnLadder({ templates: ladder, workoutType: 'intervals', recent, lighter: false, level: 'intermediate', weeklyKm: 80 })?.templateId;
   // Built from i4 but cut to 15m of work: one step above 15m, not above 30m.
   assert.equal(pick(sent('I·6×(3M/2M)', 900)), 'i3');
@@ -684,7 +685,7 @@ test('a step down from above the cap lands within the cap; the same step stays',
 
 test('a step up never goes above the cap for the type', () => {
   const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 4500)];
-  const done = (id: string) => [{ date: day(-5), code: id, workoutType: 'intervals', sourceTemplateId: id, executed: true, score: 98 }];
+  const done = (id: string) => [-12, -5].map((at) => ({ date: day(at), code: id, workoutType: 'intervals', sourceTemplateId: id, executed: true, score: 98 }));
   // 40 km a week (240m at 6:00): the I cap is 19.2m of work, so i3 (22.5m) is out of reach.
   assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i2'), lighter: false, level: 'advanced', weeklyKm: 40 })?.templateId, 'i2');
   assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: done('i2'), lighter: false, level: 'advanced', weeklyKm: 80 })?.templateId, 'i3');
@@ -803,7 +804,7 @@ test('a coach session saved without a type still counts: its Library workout, co
   const read = readableHistory(history({ recentQuality }), [template('i2', 'intervals', 3000)])!;
   assert.deepEqual(read.recentQuality.map((item) => [item.workoutType, item.score]), [['intervals', 95], ['tempo', 80], ['fartlek', null]]);
   // The ladder now remembers the coach's intervals: 95% last time is a step up.
-  const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 4500)];
+  const ladder = [template('i1', 'intervals', 2000), template('i2', 'intervals', 3000), template('i3', 'intervals', 3900)];
   assert.equal(pickOnLadder({ templates: ladder, workoutType: 'intervals', recent: read.recentQuality, lighter: false, weeklyKm: 80 })?.templateId, 'i3');
 });
 
