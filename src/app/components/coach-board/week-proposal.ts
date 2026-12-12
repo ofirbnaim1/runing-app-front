@@ -336,6 +336,13 @@ export function isDeloadWeek(recent: readonly number[]): boolean {
   return recent[0] >= recent[1] && recent[1] >= recent[2];
 }
 
+/** The board's "lighter week" mark under the athlete's name: the season plan's lighter week, or without a plan the proposal's own 4th-week rule. */
+export function boardWeekIsDeload(context: Pick<WeekAutofillAthleteContext, 'season' | 'history'> | undefined): boolean {
+  if (!context) return false;
+  if (context.season) return context.season.deload;
+  return isDeloadWeek(context.history?.recentWeeksKm ?? []);
+}
+
 /** The week's km: the strongest recent week grown by 8% (at most 5 km), then the phase and mode factors, at most the coach's target. */
 export function proposalVolume(input: {
   history: WeekProposalHistory | undefined;
