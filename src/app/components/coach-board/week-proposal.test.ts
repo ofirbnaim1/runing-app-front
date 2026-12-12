@@ -170,7 +170,9 @@ test('the ladder steps up after 90%+, stays at 70-89%, steps down when missed; f
   assert.equal(pick(recent(95)), 'int-c');
   assert.equal(pick(recent(80)), 'int-b');
   assert.equal(pick(recent(50)), 'int-a');
-  assert.equal(pick(recent(null, false)), 'int-a');
+  // Not run: a session the coach gave himself keeps its size (his answer, 2026-12-12); one from a proposal steps down.
+  assert.equal(pick(recent(null, false)), 'int-b');
+  assert.equal(pick([{ ...recent(null, false)[0], fromProposal: true }]), 'int-a');
   assert.equal(pick([]), 'int-a');
   assert.equal(pick(recent(95), true), 'int-b');
   // A session from an approved proposal is climbed from like the coach's own.

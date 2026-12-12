@@ -134,6 +134,8 @@ export const weekProposalHe: Dictionary = {
   'taper before the race': 'טייפר לפני המירוץ',
   'Same step: at the cap for this type ({minutes}m of work)': 'אותה מדרגה: בתקרה לסוג הזה ({minutes}m עבודה)',
   'At the cap for this type ({minutes}m of work)': 'בתקרה לסוג הזה ({minutes}m עבודה)',
+  'not below the last one you gave ({minutes}m of work)': 'לא מתחת לאחרון ששיבצת ({minutes}m עבודה)',
+  'Same step: the last one was not run, and it is the size you gave': 'אותה מדרגה: הקודם לא בוצע, וזה הגודל ששיבצת',
   'From your own session: the step nearest its work': 'מהאימון שבנית: השלב הקרוב לכמות העבודה שבו',
   'The last one was changed before it was sent: starting again from the level': 'האימון הקודם שונה לפני השליחה: מתחילים שוב מהרמה',
   'the same session as {names}': 'אותו אימון כמו {names}',
