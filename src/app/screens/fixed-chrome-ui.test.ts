@@ -138,10 +138,9 @@ test('in the installed phone app the page scrolls inside the shell, not the docu
 // showed under the legal links.
 test('the sign-in screen starts under the status bar and fills the installed phone app', () => {
   const login = read('src/app/screens/Login.tsx');
-  assert.match(login, /app-screen app-screen--still/);
-  assert.match(login, /pt-\[calc\(env\(safe-area-inset-top\)\+1\.5rem\)\]/);
+  assert.match(login, /app-screen app-screen--still pt-safe/);
   assert.doesNotMatch(login, /px-4 pb-6 pt-6/);
-  assert.match(read('src/app/screens/Welcome.tsx'), /app-screen app-screen--still/);
+  assert.match(read('src/app/screens/Welcome.tsx'), /app-screen app-screen--still pt-safe/);
   const css = read('src/styles/glass.css');
   assert.match(css, /@media \(display-mode: standalone\) and \(max-width: 1023\.98px\) \{\s*html:has\(\.app-screen--still\) \{\s*height: 100%;\s*overflow: hidden;/);
   assert.match(css, /html:has\(\.app-screen--still\) body \{\s*height: calc\(100% \+ env\(safe-area-inset-top, 0px\) \+ 1px\);/);
