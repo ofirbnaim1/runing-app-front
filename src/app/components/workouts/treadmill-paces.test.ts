@@ -39,7 +39,9 @@ test('the athlete gets the button; once saved, the tag and the switch; the coach
     assert.match(athlete, /data-testid="treadmill-open"/);
     // Lilac like "How did it feel?" in the run header, so the athlete notices it (owner, 2026-12-09).
     assert.match(athlete, /class="g-meta-action g-tm-open"/);
-    assert.match(athlete, /(עדכון קצבים מהמסילה|Update paces from the treadmill)/);
+    // One wording for the run page and Home's Today card (owner, 2026-12-12).
+    assert.match(athlete, /(כיול קצב במסילה|Treadmill pace calibration)/);
+    assert.doesNotMatch(athlete, /(עדכון קצבים מהמסילה|Update paces from the treadmill)/);
 
     const saved = renderToStaticMarkup(createElement(TreadmillPaces, { state: state({ manual }) }));
     assert.doesNotMatch(saved, /treadmill-open/);
