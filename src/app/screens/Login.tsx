@@ -15,6 +15,7 @@ import { LanguageToggle } from '../i18n/LanguageToggle';
 import { SavedAccountsList } from '../components/me/SavedAccountsList';
 import { listSavedAccounts } from '../saved-accounts';
 import { isSealDevice } from '../components/brand/sealAudience';
+import { InstallAppPrompt } from '../components/InstallAppPrompt';
 
 // Self-service reset is disabled on the server until an emailed reset link exists.
 export const PASSWORD_RESET_HELP_MESSAGE = tk('Ask your coach to reset your password. Coaches can ask their club owner.');
@@ -193,6 +194,7 @@ export function Login() {
 
           <p className="g-small g-sub m-0 text-center">{t('No account? Your coach will invite you.')}</p>
         </GlassCard>
+        {ownerFirst ? <InstallAppPrompt inline /> : null}
         <AuthFooterLinks className="mt-auto" />
       </div>
     </div>

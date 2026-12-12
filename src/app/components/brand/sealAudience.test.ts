@@ -51,6 +51,10 @@ test('index.html swaps the home-screen icon with the same device key, and the se
   assert.ok(html.includes(`"${SEAL_DEVICE_KEY}"`));
   const manifest = JSON.parse(readFileSync(new URL('public/seal.webmanifest', root), 'utf-8'));
   assert.equal(manifest.name, "Ofir's Running Club");
+  // Safari and the installed app do not share storage: the installed seal app opens on the link that marks it.
+  assert.equal(manifest.start_url, '/?seal=1');
+  assert.equal(manifest.id, '/');
+  assert.ok(html.includes('/[?&]seal=1(&|$)/.test(location.search)'));
   for (const icon of manifest.icons) readFileSync(new URL(`public${icon.src}`, root));
   for (const href of html.match(/\/icons\/seal-[a-z0-9-]+\.png/g) ?? []) readFileSync(new URL(`public${href}`, root));
 });

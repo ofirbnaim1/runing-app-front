@@ -118,6 +118,9 @@ input[data-date-input='true']::-webkit-date-and-time-value,
   min-height: 100dvh;
 }
 
+/* The install hint inside a page replaces the floating one, so nothing is covered. */
+body:has(.rc-install-inline) .rc-install-float { display: none; }
+
 .app-content {
   width: 100%;
   max-width: 100%;
