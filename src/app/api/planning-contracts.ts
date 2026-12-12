@@ -841,6 +841,8 @@ export type CoachAttentionReason =
   | 'push_off'
   | 'app_installed'
   | 'garmin_moved'
+  | 'history_file_pending'
+  | 'history_imported'
   | 'away_conflict'
   | 'race_soon'
   | string;

@@ -1,19 +1,23 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toApiError } from '../../../api/client';
-import { importHistoryFiles, undoHistoryImport, type HistoryImportFileResult } from '../../../api/history-import';
-import { t } from '../../../i18n/i18n.ts';
-import { batchFiles, collectActivityFiles, toBase64, type ExportActivityFile } from '../../../utils/garminExport';
 import {
-  HISTORY_IMPORT_BATCH_BYTES,
-  HISTORY_IMPORT_BATCH_FILES,
-  HISTORY_IMPORT_MAX_FILE_BYTES,
+  completeHistoryImport,
+  fetchHistoryImportStatus,
+  undoHistoryImport,
+  type HistoryImportFileResult,
+  type HistoryImportStatus,
+} from '../../../api/history-import';
+import { t } from '../../../i18n/i18n.ts';
+import type { ExportActivityFile } from '../../../utils/garminExport';
+import {
   countHistoryImportOutcomes,
   emptyHistoryImportCounts,
-  historyImportNotBefore,
+  formatImportDay,
   looksLikeAnotherAthlete,
   newHistoryImportId,
   type HistoryImportCounts,
 } from '../../../utils/historyImport';
+import { scanHistoryFiles, sendHistoryFiles } from '../../../utils/historyImportRun';
 import { KeyValueRow, ProgressBar } from '../../glass';
 import { Button } from '../../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog';
@@ -50,6 +54,16 @@ export function HistoryImportDialog({ athleteId, open, onClose, onChanged }: Pro
   const loaded = useRef<Loaded | null>(null);
   const input = useRef<HTMLInputElement | null>(null);
   const busy = phase.kind === 'busy';
+  /** The athlete's last finished import, for "undo the last import". */
+  const [last, setLast] = useState<HistoryImportStatus | null>(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    let cancelled = false;
+    // Without it the dialog still imports; only the "last import" row is missing.
+    fetchHistoryImportStatus({ athleteId }).then((status) => { if (!cancelled) setLast(status); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [athleteId, open]);
 
   const close = () => {
     if (busy) return;
@@ -60,26 +74,7 @@ export function HistoryImportDialog({ athleteId, open, onClose, onChanged }: Pro
 
   /** Sends the files in batches and returns the outcome of each, in order. */
   const send = async (importId: string, files: ExportActivityFile[], apply: boolean, label: string) => {
-    const results = new Map<ExportActivityFile, HistoryImportFileResult>();
-    let runsAlreadyInWindow = 0;
-    let done = 0;
-    setPhase({ kind: 'busy', label, done, total: files.length });
-    for (const batch of batchFiles(files, HISTORY_IMPORT_BATCH_FILES, HISTORY_IMPORT_BATCH_BYTES)) {
-      const response = await importHistoryFiles(
-        athleteId,
-        importId,
-        apply,
-        batch.map((file) => ({ name: file.name, contentBase64: toBase64(file.bytes) })),
-      );
-      runsAlreadyInWindow = Math.max(runsAlreadyInWindow, response.runsAlreadyInWindow);
-      batch.forEach((file, index) => {
-        const result = response.files[index];
-        if (result) results.set(file, result);
-      });
-      done += batch.length;
-      setPhase({ kind: 'busy', label, done, total: files.length });
-    }
-    return { results, runsAlreadyInWindow };
+    return sendHistoryFiles({ athleteId }, importId, files, apply, (done, total) => setPhase({ kind: 'busy', label, done, total }));
   };
 
   const countAll = (state: Loaded, results: Iterable<HistoryImportFileResult>): HistoryImportCounts => {
@@ -95,16 +90,13 @@ export function HistoryImportDialog({ athleteId, open, onClose, onChanged }: Pro
       setPhase({ kind: 'busy', label: t('Reading the file…'), done: 0, total: 0 });
       let scan;
       try {
-        scan = await collectActivityFiles(picked, {
-          notBefore: historyImportNotBefore(new Date()),
-          onProgress: (seen, kept) => setPhase({ kind: 'busy', label: t('Reading the file…'), done: kept, total: seen }),
-        });
+        scan = await scanHistoryFiles(picked, (seen, kept) => setPhase({ kind: 'busy', label: t('Reading the file…'), done: kept, total: seen }));
       } catch {
         setPhase({ kind: 'pick', error: t('This is not the file from Garmin. The right file arrives by email after the data export request.') });
         return;
       }
 
-      const files = scan.files.filter((file) => file.bytes.byteLength <= HISTORY_IMPORT_MAX_FILE_BYTES);
+      const files = scan.files;
       if (files.length === 0) {
         setPhase({ kind: 'pick', error: t('No activity files from the last 3 months were found in this file') });
         return;
@@ -114,8 +106,8 @@ export function HistoryImportDialog({ athleteId, open, onClose, onChanged }: Pro
         importId: newHistoryImportId(),
         files,
         results: new Map(),
-        tooBig: scan.files.length - files.length,
-        olderLocally: scan.olderThanWindow,
+        tooBig: scan.tooBig,
+        olderLocally: scan.olderLocally,
       };
       const preview = await send(state.importId, files, false, t('Checking the runs…'));
       state.results = preview.results;
@@ -123,7 +115,7 @@ export function HistoryImportDialog({ athleteId, open, onClose, onChanged }: Pro
       setPhase({
         kind: 'preview',
         counts: countAll(state, preview.results.values()),
-        found: scan.files.length + scan.olderThanWindow,
+        found: scan.found,
         runsAlreadyInWindow: preview.runsAlreadyInWindow,
       });
     } catch (err) {
@@ -148,6 +140,9 @@ export function HistoryImportDialog({ athleteId, open, onClose, onChanged }: Pro
       const merged = new Map(state.results);
       applied.results.forEach((result, file) => merged.set(file, result));
       state.results = merged;
+      // The mark is what clears the athlete's Home card and keeps "undo the last import" reachable later.
+      // The runs are saved either way, so a failed mark never fails the import.
+      await completeHistoryImport({ athleteId }, state.importId).then(setLast).catch(() => undefined);
       setPhase({ kind: 'done', counts: countAll(state, merged.values()), found });
       onChanged?.();
     } catch {
@@ -164,10 +159,26 @@ export function HistoryImportDialog({ athleteId, open, onClose, onChanged }: Pro
     try {
       setPhase({ kind: 'busy', label: t('Undo import'), done: 0, total: 0 });
       await undoHistoryImport(athleteId, state.importId);
+      setLast(null);
       setPhase({ kind: 'done', counts, found, undone: true });
       onChanged?.();
     } catch (err) {
       setPhase({ kind: 'done', counts, found, error: toApiError(err).message || t('The import failed. Nothing was changed, you can try again.') });
+    }
+  };
+
+  /** Undoes the last finished import of this athlete, whoever ran it (the athlete from their phone, or a coach earlier). */
+  const undoLast = async () => {
+    const importId = last?.importId;
+    if (!importId || phase.kind !== 'pick') return;
+    try {
+      setPhase({ kind: 'busy', label: t('Undo import'), done: 0, total: 0 });
+      await undoHistoryImport(athleteId, importId);
+      setLast(null);
+      setPhase({ kind: 'done', counts: emptyHistoryImportCounts(), found: 0, undone: true });
+      onChanged?.();
+    } catch (err) {
+      setPhase({ kind: 'pick', error: toApiError(err).message || t('The import failed. Nothing was changed, you can try again.') });
     }
   };
 
@@ -209,6 +220,21 @@ export function HistoryImportDialog({ athleteId, open, onClose, onChanged }: Pro
         />
 
         {phase.kind === 'pick' && phase.error ? <p className="g-small g-warn m-0" role="alert">{phase.error}</p> : null}
+
+        {phase.kind === 'pick' && last?.importId && last.importedAt ? (
+          <div className="flex min-w-0 items-center justify-between gap-3" data-testid="history-import-last">
+            <p className="g-small g-sub m-0 min-w-0">
+              {last.importedBy === 'athlete' ? t('Last import, by the athlete') : t('Last import')}
+              {' · '}
+              <bdi dir="ltr">{formatImportDay(last.importedAt)}</bdi>
+              {' · '}
+              {last.runsAdded === 1 ? t('One run was added') : t('{count} runs were added', { count: last.runsAdded ?? 0 })}
+            </p>
+            <Button type="button" variant="outline" size="sm" className="shrink-0 border-g-hair" onClick={() => void undoLast()} data-testid="history-import-undo-last">
+              {t('Undo import')}
+            </Button>
+          </div>
+        ) : null}
 
         {phase.kind === 'busy' ? (
           <ProgressBar

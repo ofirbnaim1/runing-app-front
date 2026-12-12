@@ -6,6 +6,7 @@ import { lazyScreen } from "./navigation/lazyScreen";
 import { prefetchScreens, preloadScreen, screenChunks, screenForPath, screensForRole } from "./navigation/routeChunks.ts";
 import { ONBOARDING_PATH } from "./utils/onboarding.ts";
 import { INTAKE_PATH } from "./utils/intake.ts";
+import { PAST_RUNS_PATH } from "./utils/historyImport";
 import { LoadingState } from "./components/LoadingState";
 import { GlassEmptyState } from "./components/glass";
 import { ScreenError } from "./components/ScreenError";
@@ -42,6 +43,7 @@ const Onboarding = lazyScreen(screenChunks.onboarding, "Onboarding");
 const Intake = lazyScreen(screenChunks.intake, "Intake");
 const Strength = lazyScreen(screenChunks.strength, "Strength");
 const StrengthWorkoutScreen = lazyScreen(screenChunks.strengthWorkout, "StrengthWorkoutScreen");
+const PastRuns = lazyScreen(screenChunks.pastRuns, "PastRuns");
 const PlanningDashboard = lazyScreen(screenChunks.planningDashboard, "PlanningDashboard");
 const PlanningConversations = lazyScreen(screenChunks.planningConversations, "PlanningConversations");
 const PlanningAthletes = lazyScreen(screenChunks.planningAthletes, "PlanningAthletes");
@@ -357,6 +359,10 @@ export const router = createBrowserRouter([
       {
         path: "/strength/:id",
         element: <ProtectedRoute><StrengthWorkoutScreen /></ProtectedRoute>,
+      },
+      {
+        path: PAST_RUNS_PATH,
+        element: <ProtectedRoute><PastRuns /></ProtectedRoute>,
       },
       {
         path: "/messages",

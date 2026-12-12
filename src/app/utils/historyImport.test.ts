@@ -2,7 +2,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { t } from '../i18n/i18n.ts';
 import { setLang } from '../i18n/i18n.ts';
-import { countHistoryImportOutcomes, historyImportNotBefore, looksLikeAnotherAthlete, newHistoryImportId } from './historyImport.ts';
+import { readFileSync } from 'node:fs';
+import {
+  countHistoryImportOutcomes,
+  formatImportDay,
+  historyImportNotBefore,
+  isPastRunsCardShown,
+  looksLikeAnotherAthlete,
+  newHistoryImportId,
+  pastRunsStep,
+} from './historyImport.ts';
 
 test('outcomes are counted per kind', () => {
   const counts = countHistoryImportOutcomes([{ outcome: 'added' }, { outcome: 'added' }, { outcome: 'duplicate' }, { outcome: 'too_old' }]);
@@ -22,6 +31,88 @@ test('a file with no run the app knows is flagged only when the app has runs to 
 
 test('the import id is what the server accepts', () => {
   assert.match(newHistoryImportId(), /^[a-z0-9-]{8,64}$/);
+});
+
+test('the athlete screen moves from asking, to the file, to done', () => {
+  assert.equal(pastRunsStep(null), 'ask');
+  assert.equal(pastRunsStep({ requestedAt: null, importedAt: null }), 'ask');
+  // "I already have the file" skips the wait without a mark.
+  assert.equal(pastRunsStep({ requestedAt: null }, true), 'upload');
+  assert.equal(pastRunsStep({ requestedAt: '2026-12-10T08:00:00Z' }), 'upload');
+  assert.equal(pastRunsStep({ requestedAt: '2026-12-10T08:00:00Z', importedAt: '2026-12-12T08:00:00Z' }), 'done');
+  // The coach imported for an athlete who never asked.
+  assert.equal(pastRunsStep({ importedAt: '2026-12-12T08:00:00Z' }), 'done');
+});
+
+test('the Home card needs the athlete side open, a connected watch, and no import yet', () => {
+  assert.equal(isPastRunsCardShown(null), false);
+  assert.equal(isPastRunsCardShown({ available: false, connected: true }), false);
+  assert.equal(isPastRunsCardShown({ available: true, connected: false }), false);
+  assert.equal(isPastRunsCardShown({ available: true, connected: true }), true);
+  assert.equal(isPastRunsCardShown({ available: true, connected: true, importedAt: '2026-12-12T08:00:00Z' }), false);
+});
+
+test('the import day reads day/month/year, and nothing for a bad time', () => {
+  assert.equal(formatImportDay('2026-12-12T09:00:00Z'), '12/12/2026');
+  assert.equal(formatImportDay('nope'), '');
+  assert.equal(formatImportDay(null), '');
+});
+
+test('the athlete side is on Home, on Me and on its own route, and the Home card is one button', () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  assert.match(read('../screens/Home.tsx'), /<PastRunsHomeCard className="order-4" enabled=\{isAthlete\} \/>/);
+  assert.match(read('../screens/Me.tsx'), /pastRuns\?\.available && pastRuns\.connected/);
+  assert.match(read('../routes.tsx'), /path: PAST_RUNS_PATH,\s+element: <ProtectedRoute><PastRuns \/><\/ProtectedRoute>/);
+  const card = read('../components/past-runs/PastRunsHomeCard.tsx');
+  assert.match(card, /if \(!enabled \|\| !isPastRunsCardShown\(status\)\) return null;/);
+  assert.match(card, /<button\s+type="button"\s+className=\{cn\('st-home g-milky', className\)\}/);
+  // The screen sends a visitor the athlete side is not open for back Home.
+  assert.match(read('../screens/PastRuns.tsx'), /if \(loaded && !status\?\.available\) return <Navigate to="\/" replace \/>;/);
+  // The coach's page reloads the runs after an import or its undo.
+  assert.match(read('../screens/PlanningAthleteView.tsx'), /onHistoryImported=\{\(\) => void loadWorkouts\(\)\}/);
+});
+
+test('every string of the athlete side and of the coach rows has Hebrew', () => {
+  setLang('he');
+  try {
+    for (const key of [
+      'Your past runs',
+      'So I can fit your plan from day one',
+      'When the file reaches your email, choose it here',
+      'So I can fit your plan from day one, I want to see what you ran until today. You ask Garmin for one file, and it arrives in your email.',
+      'Open the site and sign in to your Garmin account',
+      'Tap Request Data Export',
+      'Garmin site',
+      'I asked for it',
+      'I already have the file',
+      'The file is on its way to your email',
+      'It usually takes a day or two. When the email arrives, download the file and choose it here.',
+      'Only the run files are sent. Everything else stays with you',
+      'Runs from the last 3 months are added',
+      'Choose the file',
+      'Uploading the runs',
+      'Keep this screen open until it is done',
+      'All your runs are already in the app',
+      'They now show in your calendar and in your progress',
+      'Finish',
+      'This is not the file from Garmin. The right file arrives by email after the request.',
+      'No runs from the last 3 months were found in this file',
+      'This file belongs to another account. The file has to come from the account connected to your watch.',
+      'The upload stopped in the middle. Choose the same file again to finish it.',
+      'Your watch is not connected, so the runs have nowhere to go',
+      'The upload failed. Nothing was changed, you can try again.',
+      'Waiting for the past runs file',
+      'Ask them whether the file arrived by email',
+      'Past runs imported',
+      'Last import',
+      'Last import, by the athlete',
+    ]) {
+      assert.notEqual(t(key), key, key);
+      assert.doesNotMatch(t(key), /נרצ|מתאמנ|המאמן/, key);
+    }
+  } finally {
+    setLang('en');
+  }
 });
 
 test('every string of the dialog has Hebrew', () => {

@@ -39,6 +39,32 @@ export function looksLikeAnotherAthlete(counts: HistoryImportCounts, runsAlready
   return runsAlreadyInWindow > 0 && counts.added > 0 && counts.duplicate === 0;
 }
 
+/** The athlete's own screen. The reminder push opens it too (HistoryImportReminderJob.ClickUrl in the backend). */
+export const PAST_RUNS_PATH = '/past-runs';
+/** Garmin's own page where the account owner asks for the export file. */
+export const GARMIN_EXPORT_URL = 'https://www.garmin.com/en-US/account/datamanagement/exportdata/';
+
+/** "12/12/2026" from an ISO time, in the reader's own day; empty when the time cannot be read. */
+export function formatImportDay(iso: string | null | undefined): string {
+  const at = iso ? new Date(iso) : null;
+  if (!at || Number.isNaN(at.getTime())) return '';
+  const two = (value: number) => String(value).padStart(2, '0');
+  return `${two(at.getDate())}/${two(at.getMonth() + 1)}/${at.getFullYear()}`;
+}
+
+/** Which of the athlete screen's steps to show. */
+export type PastRunsStep = 'ask' | 'upload' | 'done';
+
+export function pastRunsStep(status: { requestedAt?: string | null; importedAt?: string | null } | null | undefined, hasFile = false): PastRunsStep {
+  if (status?.importedAt) return 'done';
+  return status?.requestedAt || hasFile ? 'upload' : 'ask';
+}
+
+/** The Home card stays until the runs are in: it needs the athlete side open, a connected watch and no import yet. */
+export function isPastRunsCardShown(status: { available?: boolean; connected?: boolean; importedAt?: string | null } | null | undefined): boolean {
+  return Boolean(status?.available && status.connected && !status.importedAt);
+}
+
 export function newHistoryImportId(): string {
   const random = typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
