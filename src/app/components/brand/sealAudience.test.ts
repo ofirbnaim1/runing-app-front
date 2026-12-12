@@ -3,6 +3,20 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { SEAL_DEVICE_KEY, emailHash, isSealAudience, isSealDevice, noteSealAccount } from './sealAudience.ts';
 
+const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf-8');
+
+// Owner 2026-12-12: the splash waits so the seal's letters are seen filling; everyone else keeps the short splash.
+test('with the seal the splash shows at once and stays for the whole fill', () => {
+  const splash = source('./BrandSplash.tsx');
+  assert.match(splash, /const SEAL_VISIBLE_MS = 1700;/);
+  assert.match(splash, /return seal \? \{ showAfter: 0, minVisible: SEAL_VISIBLE_MS \} : \{ showAfter: SHOW_AFTER_MS, minVisible: MIN_VISIBLE_MS \};/);
+  assert.match(splash, /splashTiming\(isSealDevice\(\)\)/);
+  // The stay covers the reveal's own appear + fill.
+  const reveal = source('./BrandNameReveal.tsx');
+  const seconds = (name: string) => Number(reveal.match(new RegExp(`const ${name} = ([0-9.]+);`))![1]);
+  assert.ok(1700 > (seconds('APPEAR_S') + seconds('FILL_S')) * 1000 + 250);
+});
+
 const memoryStore = () => {
   const data = new Map<string, string>();
   return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };

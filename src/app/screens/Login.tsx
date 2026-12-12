@@ -14,6 +14,7 @@ import { GlassCard } from '../components/glass';
 import { LanguageToggle } from '../i18n/LanguageToggle';
 import { SavedAccountsList } from '../components/me/SavedAccountsList';
 import { listSavedAccounts } from '../saved-accounts';
+import { isSealDevice } from '../components/brand/sealAudience';
 
 // Self-service reset is disabled on the server until an emailed reset link exists.
 export const PASSWORD_RESET_HELP_MESSAGE = tk('Ask your coach to reset your password. Coaches can ask their club owner.');
@@ -69,10 +70,15 @@ export function Login() {
     }
   };
 
+  // Tried on the owner's devices first (sealAudience.ts): the top starts under the status bar (pt-safe) and the
+  // installed phone app is not cut short. Everyone else keeps the layout they had.
+  const ownerFirst = isSealDevice();
+
   return (
-    <div className="app-screen flex flex-col text-g-text">
+    <div className={`app-screen flex flex-col text-g-text${ownerFirst ? ' app-screen--still pt-safe' : ''}`}>
       {/* One layout on every screen size: a small brand row, then the form, then the legal footer. */}
-      <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col gap-5 px-4 pb-6 pt-6 sm:px-6 lg:py-12">
+      {/* The brand row starts under the phone's status bar, never behind it: pt-safe on the screen root. */}
+      <div className={`mx-auto flex w-full max-w-[440px] flex-1 flex-col gap-5 px-4 ${ownerFirst ? 'pb-[calc(env(safe-area-inset-bottom)+1.5rem)]' : 'pb-6 pt-6'} sm:px-6 lg:py-12`}>
         <div className="flex items-center justify-between gap-3">
           <AuthBrand to="/welcome" />
           <LanguageToggle />
