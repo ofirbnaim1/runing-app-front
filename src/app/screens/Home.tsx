@@ -295,6 +295,9 @@ export function Home() {
   const feedbackPromptRun = pickFeedbackPromptRun(dashboard.recentWorkouts);
   // A run of today is asked about inside the Today card ("How was it?"); an older one gets the small prompt.
   const feedbackInTodayCard = Boolean(feedbackPromptRun && todayOverview.runs.some((run) => run.activityId === feedbackPromptRun.activityId));
+  // A treadmill run of today whose paces were not typed yet: the Today card offers the calibration next to "How was it?".
+  const treadmillRun = dashboard.recentWorkouts.find((item) => item.isTreadmill && !item.treadmillPacesTyped
+    && todayOverview.runs.some((run) => run.activityId === item.activityId)) ?? null;
   const openActivity = (workout: WorkoutSummaryListItemDto, focusPlannedVsActual = false) => {
     navigate(`/workout/${workout.activityId}`, {
       state: withBackNavigation({
@@ -311,6 +314,16 @@ export function Home() {
         workoutTitle: workout.workoutName || t('Activity'),
         source: 'dashboard',
         focusFeedback: true,
+      }, { to: '/', label: t('Home') }),
+    });
+  };
+
+  const openTreadmill = (workout: WorkoutSummaryListItemDto) => {
+    navigate(`/workout/${workout.activityId}`, {
+      state: withBackNavigation({
+        workoutTitle: workout.workoutName || t('Activity'),
+        source: 'dashboard',
+        focusTreadmill: true,
       }, { to: '/', label: t('Home') }),
     });
   };
@@ -445,6 +458,8 @@ export function Home() {
               const run = dashboard.recentWorkouts.find((item) => item.activityId === activityId);
               if (run) openFeedback(run);
             }}
+            treadmillActivityId={treadmillRun?.activityId ?? null}
+            onTreadmill={() => { if (treadmillRun) openTreadmill(treadmillRun); }}
           />
         </div>
 

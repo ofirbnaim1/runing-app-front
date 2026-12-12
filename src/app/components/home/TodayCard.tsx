@@ -40,6 +40,9 @@ type TodayCardProps = {
   /** The run the athlete is asked to rate ("How was it?"), when it is one of today's runs. */
   feedbackActivityId?: string | null;
   onRate?: (activityId: string) => void;
+  /** A treadmill run of today whose paces were not typed yet: "Treadmill pace calibration" sits next to "How was it?". */
+  treadmillActivityId?: string | null;
+  onTreadmill?: (activityId: string) => void;
   /** The coach reviewed today's done workout: the mark sits next to the status chip. */
   reviewed?: boolean;
 };
@@ -407,6 +410,8 @@ export function TodayCard({
   canOpenWorkout,
   feedbackActivityId,
   onRate,
+  treadmillActivityId,
+  onTreadmill,
   reviewed = false,
 }: TodayCardProps) {
   if (loadState === 'loading') return <TodayCardSkeleton />;
@@ -422,6 +427,13 @@ export function TodayCard({
     ? (singleRun.planTitle || singleRun.name || '')
     : donePlans[0]?.workout.title?.trim() || '';
   const rateId = feedbackActivityId && overview.runs.some((run) => run.activityId === feedbackActivityId) ? feedbackActivityId : null;
+  const treadmillId = treadmillActivityId && overview.runs.some((run) => run.activityId === treadmillActivityId) ? treadmillActivityId : null;
+  const rateButton = rateId && onRate
+    ? <button type="button" className="g-btn g-btn-sm g-btn-accent" onClick={() => onRate(rateId)}>{t('How was it?')}</button>
+    : null;
+  const treadmillButton = treadmillId && onTreadmill
+    ? <button type="button" className="g-btn g-btn-sm" onClick={() => onTreadmill(treadmillId)} data-testid="today-treadmill">{t('Treadmill pace calibration')}</button>
+    : null;
   const detailsRun = singleRun ?? overview.runs[0] ?? null;
   const onOpenCard = kind === 'planned' && openPlans[0]
     ? () => onOpenWorkout(openPlans[0].workout)
@@ -484,9 +496,11 @@ export function TodayCard({
             ) : null}
             {singleRun ? <TodayBlocks segments={stepSegments} structure={stepStructure} played /> : null}
             {overview.runs.length > 1 ? <RunTimeline runs={overview.runs} onOpen={onOpenResult} /> : null}
-            {(rateId && onRate) || overview.next ? (
+            {rateButton || treadmillButton || overview.next ? (
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                {rateId && onRate ? <button type="button" className="g-btn g-btn-sm g-btn-accent" onClick={() => onRate(rateId)}>{t('How was it?')}</button> : <span />}
+                {rateButton || treadmillButton
+                  ? <span className="flex min-w-0 flex-wrap items-center gap-2" data-testid="today-actions">{rateButton}{treadmillButton}</span>
+                  : <span />}
                 {overview.next ? <NextUpLink next={overview.next} onOpen={onOpenWorkout} /> : null}
               </div>
             ) : null}

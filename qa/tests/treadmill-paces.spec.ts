@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { authFile, RUN_WITH_PLAN } from './qa-env';
 
 // 2026-12-09 (owner): on a treadmill the watch measures the distance short. The athlete types the treadmill's paces
-// ("עדכון קצבים מהמסילה"); once saved the table shows the treadmill km with the watch km struck through, the tag
+// ("כיול קצב במסילה"); once saved the table shows the treadmill km with the watch km struck through, the tag
 // "מהמסילה" and a treadmill / watch switch. The seeded run is made a treadmill run on the wire.
 test.use({ storageState: authFile('noa') });
 

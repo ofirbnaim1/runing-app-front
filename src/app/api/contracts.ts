@@ -556,6 +556,10 @@ export interface WorkoutSummaryListItemDto {
   complianceScore?: number | null;
   /** B14-lite: the athlete's post-run feedback, null until they give it. */
   athleteFeedback?: AthleteFeedbackDto | null;
+  /** A treadmill / indoor / virtual run. Older servers omit it. */
+  isTreadmill?: boolean;
+  /** The athlete already typed the treadmill's paces for this run. */
+  treadmillPacesTyped?: boolean;
 }
 
 /** B14-lite: post-run feedback stored on the run (planned or not). */
