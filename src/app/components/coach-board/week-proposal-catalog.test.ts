@@ -18,6 +18,15 @@ test('catalog: one workout per ladder step of each quality type, within Daniels 
   assert.equal(new Set(list.map((item) => item.templateId)).size, list.length);
 });
 
+test('proposal catalog: no fartlek or over/under segment under 2m (coach decision s2, 2026-12-11)', () => {
+  const list = catalogCandidates();
+  assert.ok(!list.some((item) => item.code.includes('90s@10K+2m@HM')), 'TMPO·3×(90s@10K+2m@HM) is out');
+  assert.ok(!list.some((item) => /^TMPO·\d+×\((60|90)s@10K\+/.test(item.code)), 'no over/under with a 60s or 90s over');
+  assert.ok(!list.some((item) => item.workoutType === 'fartlek' && /(^|[×(+/›])1m@/.test(item.code)), 'no 1m fartlek segment');
+  assert.ok(list.some((item) => item.workoutType === 'fartlek'), 'fartlek still proposed');
+  assert.ok(list.some((item) => item.workoutType === 'tempo'), 'tempo still proposed');
+});
+
 test('catalog fills only the steps the Library leaves empty, never a saved code', () => {
   const library = [tpl('lib-a', 'intervals', 5000), tpl('lib-b', 'intervals', 8000)];
   const catalog = [

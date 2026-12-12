@@ -6,7 +6,7 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 
 test('week proposal: coach route, Home card from Thursday, nothing changes the mobile board', () => {
   const dashboard = read('./PlanningDashboard.tsx');
-  assert.match(dashboard, /lead=\{<><WeekProposalCard \/><ProposalNotesReportLead \/><RaceGoalSuggestions embedded \/><\/>\}/);
+  assert.match(dashboard, /lead=\{<><WeekProposalCard \/><ProposalNotesReportLead \/><ProposalBuildRunLead \/><RaceGoalSuggestions embedded \/><\/>\}/);
   const card = read('../components/coach-board/WeekProposalCard.tsx');
   assert.match(card, /proposalWeekStart\(todayIsoDate\(\)\)/);
   // "שבוע מוצע" opens the board on the proposed week with its suggestions open (2026-11-29).
