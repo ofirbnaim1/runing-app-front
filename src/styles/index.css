@@ -155,6 +155,9 @@ input[data-date-input='true']::-webkit-date-and-time-value,
   white-space: nowrap;
 }
 .rc-mark { display: block; width: 100%; height: auto; overflow: visible; }
+/* The club seal is drawn in the text colour; on the splash it is larger than the stopwatch so its small lines read. */
+.rc-mark--seal { color: var(--g-text, #f6f3fa); }
+.rc-reveal-mark:has(.rc-mark--seal) { width: clamp(7rem, 52%, 10rem); }
 
 @media (prefers-reduced-motion: reduce) {
   .rc-topbar::before { animation: none; inset-inline-start: 0; width: 100%; opacity: 0.6; }
