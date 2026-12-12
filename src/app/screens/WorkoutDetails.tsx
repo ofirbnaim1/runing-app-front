@@ -99,7 +99,9 @@ export function WorkoutDetails() {
   const { id } = useParams();
   const location = useLocation();
   const { athleteEmail: sessionAthleteEmail, authContext } = useSession();
-  const routeState = location.state as { athleteEmail?: string | null; workoutTitle?: string | null; comparisonAvailable?: boolean; plannedWorkoutKey?: string | null; focusPlannedVsActual?: boolean; focusFeedback?: boolean; editFeedback?: boolean } | null;
+  const routeState = location.state as { athleteEmail?: string | null; workoutTitle?: string | null; comparisonAvailable?: boolean; plannedWorkoutKey?: string | null; focusPlannedVsActual?: boolean; focusFeedback?: boolean; focusTreadmill?: boolean; editFeedback?: boolean } | null;
+  // Home's "treadmill pace calibration" opens the paces sheet once; closing it must not bring it back.
+  const [treadmillAutoOpen, setTreadmillAutoOpen] = useState(Boolean(routeState?.focusTreadmill));
   // A push or a shared link opens a coach on /workout/<id>?athleteEmail=…, without the navigation state.
   const queryAthleteEmail = new URLSearchParams(location.search).get('athleteEmail')?.trim() || '';
   const coachViewEmail = routeState?.athleteEmail?.trim() || queryAthleteEmail;
@@ -253,6 +255,8 @@ export function WorkoutDetails() {
     onChanged: () => reloadSplits('treadmill'),
     laps: workout.laps,
     workoutName: workout.workoutName ?? null,
+    autoOpen: treadmillAutoOpen,
+    onAutoOpened: () => setTreadmillAutoOpen(false),
   } : null;
   const treadmillApplied = Boolean(treadmill && workout.manualSplits?.applied && workout.manualSplits.laps.length > 0);
 
