@@ -131,6 +131,83 @@ export async function markProposalNotesReportHandled() {
   return response.data;
 }
 
+export type ProposalBuildState = 'queued' | 'building' | 'review' | 'releasing' | 'released' | 'failed';
+
+/** One built suggestion of a run, with its live check of the coming week (backend ProposalBuildChange). */
+export interface ProposalBuildChange {
+  /** "c1", "c2"... */
+  id: string;
+  title: string;
+  summary: string;
+  /** Why it was not built; then there is nothing to decide. */
+  notBuilt?: string | null;
+  frontPr?: number | null;
+  backPr?: number | null;
+  tests: string;
+  changed: Array<{ name: string; lines: string[] }>;
+  unchangedCount: number;
+  watch: string[];
+  decision?: NotesSuggestionDecision | null;
+}
+
+/**
+ * The automatic build of the suggestions the coach approved (backend ProposalBuildRun): built on his own computer,
+ * each change with tests and a live check, waiting for his decision and for "לייצור".
+ */
+export interface ProposalBuildRun {
+  id: string;
+  state: ProposalBuildState;
+  requestedAt: string;
+  updatedAt: string;
+  /** One line from the computer: why it failed, or what went live. */
+  message?: string | null;
+  suggestions: Array<{ key: string; title: string; detail: string }>;
+  changes: ProposalBuildChange[];
+  liveCheckWeekStart?: string | null;
+  liveCheckAthletes: number;
+  releaseRequestedAt?: string | null;
+  releasedAt?: string | null;
+}
+
+/** open = it shows on Today ("שינויים לאישור"). run = null before the first one. */
+export interface ProposalBuildResponse {
+  run: ProposalBuildRun | null;
+  open: boolean;
+}
+
+/** GET /api/coach/proposal-review/build */
+export async function getProposalBuild() {
+  const response = await apiClient.get<ProposalBuildResponse>('/api/coach/proposal-review/build');
+  return response.data;
+}
+
+/** PUT /api/coach/proposal-review/build/changes/{id}: "אישור" / "דחייה" on one built change (null = undecided again). */
+export async function decideBuildChange(id: string, decision: NotesSuggestionDecision | null) {
+  const response = await apiClient.put<ProposalBuildResponse>(
+    `/api/coach/proposal-review/build/changes/${encodeURIComponent(id)}`,
+    { decision: decision ?? '' },
+  );
+  return response.data;
+}
+
+/** POST /api/coach/proposal-review/build/release: "לייצור" — the approved changes go live, the rejected ones close. */
+export async function releaseProposalBuild() {
+  const response = await apiClient.post<ProposalBuildResponse>('/api/coach/proposal-review/build/release');
+  return response.data;
+}
+
+/** POST /api/coach/proposal-review/build/retry: "ניסיון נוסף" on a failed run. */
+export async function retryProposalBuild() {
+  const response = await apiClient.post<ProposalBuildResponse>('/api/coach/proposal-review/build/retry');
+  return response.data;
+}
+
+/** PUT /api/coach/proposal-review/build/handled: "טופל" — a released or failed run leaves Today. */
+export async function markProposalBuildHandled() {
+  const response = await apiClient.put<ProposalBuildResponse>('/api/coach/proposal-review/build/handled');
+  return response.data;
+}
+
 export async function getProposalReview(from: string, to?: string) {
   const response = await apiClient.get<ProposalReviewResponse>('/api/coach/proposal-review', {
     params: to ? { from, to } : { from },

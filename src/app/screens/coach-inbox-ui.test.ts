@@ -46,7 +46,7 @@ test('the hub is one page with three surfaces: today, what needs you, the week; 
   assert.doesNotMatch(hub, /<TodayAttendanceGrid [^>]*pulse=/);
   // The week proposal, the notes analysis (2026-12-11) and race goals open the "needs you" list instead of stacking
   // as their own cards.
-  assert.match(hub, /lead=\{<><WeekProposalCard \/><ProposalNotesReportLead \/><RaceGoalSuggestions embedded \/><\/>\}/);
+  assert.match(hub, /lead=\{<><WeekProposalCard \/><ProposalNotesReportLead \/><ProposalBuildRunLead \/><RaceGoalSuggestions embedded \/><\/>\}/);
   // "שבוע מוצע" and "תחקיר הצעות" are real buttons, like the quick actions, not a row and a text link.
   const card = readFileSync(new URL('../components/coach-board/WeekProposalCard.tsx', import.meta.url), 'utf8');
   const home = card.slice(card.indexOf('export function WeekProposalCard'), card.indexOf('function NoProposalsLine'));
