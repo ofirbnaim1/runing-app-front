@@ -1704,6 +1704,30 @@ body::after {
   }
 }
 
+/* The same iOS 26.0 cut on the signed-out screens of the installed phone app (welcome, sign-in): they fit the
+   screen, so the app was shortened by the top inset and a black strip showed under the legal links (owner
+   2026-12-12). The same cure as the shell: the body overflows by that inset, the document is locked, and the
+   root is one screen tall and scrolls when the keyboard needs it. */
+@media (display-mode: standalone) and (max-width: 1023.98px) {
+  html:has(.app-screen--still) {
+    height: 100%;
+    overflow: hidden;
+  }
+  html:has(.app-screen--still) body {
+    height: calc(100% + env(safe-area-inset-top, 0px) + 1px);
+    overflow: visible;
+  }
+  html:has(.app-screen--still) #root {
+    height: calc(100% - env(safe-area-inset-top, 0px) - 1px);
+    overflow-y: auto;
+    /* index.css gives the root min-height: 100% of the (taller) body; the legal links would fall off the screen. */
+    min-height: 0;
+  }
+  .app-screen--still {
+    min-height: 100%;
+  }
+}
+
 /* Full-page screen roots that still paint an opaque page colour let the glass scene show through. */
 :is(.app-screen, .min-h-screen):is(.bg-zinc-950, .bg-black, .bg-\[\#080a0d\]) {
   background-color: transparent;
