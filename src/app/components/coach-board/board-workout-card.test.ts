@@ -139,7 +139,9 @@ test('החלפת אימון and שכפול from the card are the assign flow; cl
   assert.match(board, /useState<string \| null>\(\(\) => \(assignPage \? null : readAddressParam\(OPEN_WORKOUT_PARAM\)\)\)/);
   assert.match(board, /replaceAddressParam\(OPEN_WORKOUT_PARAM, cardId\)/);
   assert.match(board, /const card = assignPreset\?\.from === 'card' \? assignPreset\.replace \|\| assignPreset\.duplicate : '';/);
-  assert.match(board, /navigate\(`\/planning\/assignments\?week=\$\{openedWeek\}&\$\{OPEN_WORKOUT_PARAM\}=\$\{encodeURIComponent\(card\)\}`\)/);
+  // One step back onto the board's own entry (it carries the card), else a new entry with the card in its address.
+  assert.match(board, /const to = card \? `\/planning\/assignments\?week=\$\{openedWeek\}&\$\{OPEN_WORKOUT_PARAM\}=\$\{encodeURIComponent\(card\)\}`/);
+  assert.match(board, /if \(action === 'replace' \|\| action === 'duplicate'\) replaceAddressParam\(OPEN_WORKOUT_PARAM, assignment\.assignedWorkoutId\);/);
 });
 
 test('החלפת אימון: opens at בחירה for that athlete and day; שיבוץ puts the new content in the same workout', () => {
