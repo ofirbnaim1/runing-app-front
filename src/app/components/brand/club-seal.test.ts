@@ -1,15 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { emailHash, isSealAudience, isSealDevice, noteSealAccount } from './sealAudience.ts';
+import { existsSync } from 'node:fs';
 
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf-8');
 const root = new URL('../../../../', import.meta.url);
-
-const memoryStore = () => {
-  const data = new Map<string, string>();
-  return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
-};
 
 // Owner 2026-12-12 ("לייצור מלא"): the club seal is the logo for everyone, on every screen and as the app icon.
 test('the logo is the club seal for everyone, with no stopwatch left behind', () => {
@@ -42,17 +37,8 @@ test('the splash shows at once and stays for the whole fill of the seal', () => 
   assert.match(reveal, /fillRef\.current\?\.setAttribute\('width', String\(clubSealFill\(p\)\)\);/);
 });
 
-// What is still tried on the owner's devices first is marked by his sign-in (the installed-app cure of sign-in).
-test('only the owner marks a device, and the mark stays', () => {
-  assert.equal(isSealAudience({ email: 'runner@example.com' }), false);
-  assert.equal(isSealAudience(null), false);
-  assert.equal(isSealAudience({ email: 'runner@example.com', isGlobalOwner: true }), true);
-  assert.equal(emailHash(' Runner@Example.com '), emailHash('runner@example.com'));
-  const store = memoryStore();
-  noteSealAccount({ email: 'runner@example.com' }, store);
-  assert.equal(isSealDevice(store), false);
-  noteSealAccount({ email: 'coach@example.com', isGlobalOwner: true }, store);
-  noteSealAccount({ email: 'runner@example.com' }, store);
-  assert.equal(isSealDevice(store), true);
-  assert.equal(isSealDevice(null), false);
+// The owner-first trial ended on 2026-12-12: nothing depends on whose device it is.
+test('no owner-first marker is left', () => {
+  assert.equal(existsSync(new URL('./sealAudience.ts', import.meta.url)), false);
+  assert.doesNotMatch(readFileSync(new URL('src/app/session-provider.tsx', root), 'utf-8'), /sealAudience|noteSealAccount/);
 });
