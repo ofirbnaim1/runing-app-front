@@ -3,7 +3,7 @@
   "short_name": "Ofir's Club",
   "id": "/",
   "description": "Running performance comparison platform for coaches and athletes",
-  "start_url": "/",
+  "start_url": "/?seal=1",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

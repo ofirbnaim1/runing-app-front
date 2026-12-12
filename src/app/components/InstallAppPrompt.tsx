@@ -26,7 +26,12 @@ function isStandaloneMode() {
   return window.matchMedia('(display-mode: standalone)').matches || (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
 
-export function InstallAppPrompt() {
+/**
+ * The "install the app" hint. By default it floats above the bottom tab bar. `inline` puts it inside the page flow
+ * (sign-in and welcome, where the floating one covered the "כניסה" button, owner 2026-12-12); while an inline one
+ * is on screen the floating one is hidden (index.css).
+ */
+export function InstallAppPrompt({ inline = false }: { inline?: boolean } = {}) {
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [dismissed, setDismissed] = useState(true);
   const [installed, setInstalled] = useState(false);
@@ -86,8 +91,8 @@ export function InstallAppPrompt() {
   }
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-50 px-4 sm:bottom-24">
-      <div className="g-glass pointer-events-auto mx-auto flex max-w-md items-start gap-3 rounded-g-lg p-4 text-g-text">
+    <div className={inline ? 'rc-install-inline' : 'rc-install-float pointer-events-none fixed inset-x-0 bottom-20 z-50 px-4 sm:bottom-24'} data-testid={inline ? 'install-hint-inline' : 'install-hint-float'}>
+      <div className={`g-glass pointer-events-auto flex items-start gap-3 rounded-g-lg p-4 text-g-text${inline ? '' : ' mx-auto max-w-md'}`}>
         <div className="g-state-icon mt-0.5 h-9 w-9 shrink-0 [&_svg]:h-4 [&_svg]:w-4" aria-hidden="true">
           {showIosPrompt ? <Share /> : <Download />}
         </div>

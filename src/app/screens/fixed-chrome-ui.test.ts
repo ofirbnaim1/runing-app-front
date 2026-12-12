@@ -148,6 +148,15 @@ test('the sign-in screen starts under the status bar and fills the installed pho
   assert.match(css, /html:has\(\.app-screen--still\) #root \{\s*height: calc\(100% - env\(safe-area-inset-top, 0px\) - 1px\);\s*overflow-y: auto;/);
 });
 
+// 2026-12-12, owner's iPhone: the floating install hint covered the sign-in button.
+test('on sign-in and welcome the install hint is part of the page, and the floating one steps aside', () => {
+  for (const file of ['src/app/screens/Login.tsx', 'src/app/screens/Welcome.tsx']) {
+    assert.match(read(file), /\{ownerFirst \? <InstallAppPrompt inline \/> : null\}\s*<AuthFooterLinks/, file);
+  }
+  assert.match(read('src/styles/index.css'), /body:has\(\.rc-install-inline\) \.rc-install-float \{ display: none; \}/);
+  assert.match(read('src/app/components/InstallAppPrompt.tsx'), /inline \? 'rc-install-inline' : 'rc-install-float pointer-events-none fixed/);
+});
+
 test('screens move the page through pageScroll, never the window directly', () => {
   for (const file of [
     'src/app/navigation/NavigationMemory.tsx',
