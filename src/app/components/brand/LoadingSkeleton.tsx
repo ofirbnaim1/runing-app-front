@@ -2,7 +2,7 @@ import { cn } from '../ui/utils';
 
 /**
  * L4 + P2: loading is shown as the shape of the screen (milky cards with shimmering lines) under the top progress
- * bar, with no logo. The stopwatch and app name appear only on the boot splash.
+ * bar, with no logo. The logo and app name appear only on the boot splash.
  * Every variant fades in after 250ms (rc-delayed), so a fast load shows only the top bar.
  */
 

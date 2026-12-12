@@ -71,15 +71,15 @@ export function Login() {
     }
   };
 
-  // Tried on the owner's devices first (sealAudience.ts): the top starts under the status bar (pt-safe) and the
-  // installed phone app is not cut short. Everyone else keeps the layout they had.
+  // The installed-app cure below (app-screen--still) is still tried on the owner's devices first (sealAudience.ts):
+  // it can only be confirmed on a real iPhone.
   const ownerFirst = isSealDevice();
 
   return (
-    <div className={`app-screen flex flex-col text-g-text${ownerFirst ? ' app-screen--still pt-safe' : ''}`}>
+    <div className={`app-screen pt-safe flex flex-col text-g-text${ownerFirst ? ' app-screen--still' : ''}`}>
       {/* One layout on every screen size: a small brand row, then the form, then the legal footer. */}
       {/* The brand row starts under the phone's status bar, never behind it: pt-safe on the screen root. */}
-      <div className={`mx-auto flex w-full max-w-[440px] flex-1 flex-col gap-5 px-4 ${ownerFirst ? 'pb-[calc(env(safe-area-inset-bottom)+1.5rem)]' : 'pb-6 pt-6'} sm:px-6 lg:py-12`}>
+      <div className={`mx-auto flex w-full max-w-[440px] flex-1 flex-col gap-5 px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] sm:px-6 lg:py-12`}>
         <div className="flex items-center justify-between gap-3">
           <AuthBrand to="/welcome" />
           <LanguageToggle />
@@ -194,7 +194,7 @@ export function Login() {
 
           <p className="g-small g-sub m-0 text-center">{t('No account? Your coach will invite you.')}</p>
         </GlassCard>
-        {ownerFirst ? <InstallAppPrompt inline /> : null}
+        <InstallAppPrompt inline />
         <AuthFooterLinks className="mt-auto" />
       </div>
     </div>

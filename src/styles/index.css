@@ -145,22 +145,21 @@ body:has(.rc-install-inline) .rc-install-float { display: none; }
 }
 @keyframes rc-topbar { from { inset-inline-start: -40%; } to { inset-inline-start: 100%; } }
 
-/* Boot splash: the glass stopwatch fills while the app name is revealed under it (BrandSplash.tsx). */
+/* Boot splash: the club seal's letters fill while the app name is revealed under it (BrandSplash.tsx). */
 .rc-splash {
   position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
   padding: 0 1rem; background: var(--g-bg); transition: opacity 0.25s ease-out;
 }
 .rc-splash[data-leaving='true'] { opacity: 0; pointer-events: none; }
 .rc-reveal { display: grid; justify-items: center; gap: 0.9rem; width: min(20rem, 82vw); }
-.rc-reveal-mark { width: clamp(3.25rem, 30%, 6rem); will-change: transform, opacity; }
+.rc-reveal-mark { width: clamp(7rem, 52%, 10rem); will-change: transform, opacity; }
 .rc-reveal-name {
   max-width: 100%; font: 600 1.2rem/1.2 var(--g-font); letter-spacing: -0.01em; color: var(--g-text);
   white-space: nowrap;
 }
 .rc-mark { display: block; width: 100%; height: auto; overflow: visible; }
-/* The club seal is drawn in the text colour; on the splash it is larger than the stopwatch so its small lines read. */
+/* The club seal is drawn in the text colour. */
 .rc-mark--seal { color: var(--g-text, #f6f3fa); }
-.rc-reveal-mark:has(.rc-mark--seal) { width: clamp(7rem, 52%, 10rem); }
 
 @media (prefers-reduced-motion: reduce) {
   .rc-topbar::before { animation: none; inset-inline-start: 0; width: 100%; opacity: 0.6; }

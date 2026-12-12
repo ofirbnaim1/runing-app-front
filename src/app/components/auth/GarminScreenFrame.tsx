@@ -31,7 +31,7 @@ export function GarminScreenFrame({ children, topAction, className, step, footer
   );
 }
 
-/** Shown while the Garmin screens check the connection: the stopwatch fills while the line is revealed. */
+/** Shown while the Garmin screens check the connection: the seal fills while the line is revealed. */
 export function GarminVerifying() {
   const label = t('Verifying your Garmin connection…');
   return (
