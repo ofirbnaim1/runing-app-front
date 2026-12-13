@@ -1,4 +1,5 @@
 import { apiClient, cachedGet } from './client';
+import { withStructuralType } from '../components/planning/library-structure-type';
 import type { GarminHistoryReminderResponseDto, IntakeAnswersDto } from './contracts';
 
 /** An athlete's intake answers for the coach. `answers` only once submitted. */
@@ -319,13 +320,31 @@ export async function getWorkoutTemplatesLastScheduled(clubId: string) {
 }
 
 
+// A Library workout is saved under the type its main block says (owner 2026-12-13), whichever screen saves it. When
+// the type moves and the workout was going into the old type's folder, it goes into the new type's folder instead; a
+// folder the coach picked himself stays.
+async function filedTemplate<T extends UpdateWorkoutTemplateRequest>(payload: T): Promise<T> {
+  const filed = withStructuralType(payload);
+  if (filed.workoutType === payload.workoutType || !payload.folderId || !payload.clubId) return filed;
+  try {
+    const [{ typeFolderId }, list] = await Promise.all([
+      import('../components/coach-board/assign-families'),
+      getWorkoutTemplateFolders(payload.clubId),
+    ]);
+    if (payload.folderId !== typeFolderId(list.items, payload.workoutType ?? '')) return filed;
+    return { ...filed, folderId: typeFolderId(list.items, filed.workoutType ?? '') || payload.folderId };
+  } catch {
+    return filed;
+  }
+}
+
 export async function createWorkoutTemplate(payload: CreateWorkoutTemplateRequest) {
-  const response = await apiClient.post<WorkoutTemplate>('/api/coach/workout-templates', payload);
+  const response = await apiClient.post<WorkoutTemplate>('/api/coach/workout-templates', await filedTemplate(payload));
   return response.data;
 }
 
 export async function updateWorkoutTemplate(templateId: string, payload: UpdateWorkoutTemplateRequest) {
-  const response = await apiClient.put<WorkoutTemplate>(`/api/coach/workout-templates/${templateId}`, payload);
+  const response = await apiClient.put<WorkoutTemplate>(`/api/coach/workout-templates/${templateId}`, await filedTemplate(payload));
   return response.data;
 }
 
