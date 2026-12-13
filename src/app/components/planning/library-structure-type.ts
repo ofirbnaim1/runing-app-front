@@ -12,7 +12,8 @@ import { generateWorkoutCode, normalizeWorkoutType, type WorkoutTypeValue } from
 //   4. repetitions  short reps at repetition pace (R / 3K / 1500) with rest
 //   5. intervals    short reps with rest: a jog, an easy run, a walk or standing (INTV·8×(3m@T+1m))
 // Only the five quality types move between themselves. Named sessions (MICHIGAN, MONA) and every other type keep
-// their type. Pure, no React.
+// their type, except a strides workout whose reps run 200 m or more: those are repetitions (owner 2026-12-13).
+// Pure, no React.
 
 export const STRUCTURE_TYPES: ReadonlySet<WorkoutTypeValue> = new Set<WorkoutTypeValue>(['intervals', 'repetitions', 'fartlek', 'tempo', 'progression']);
 
@@ -111,6 +112,15 @@ function isNamedCode(code: string | null | undefined): boolean {
   return /[A-Z]{4,}/.test(main.replace(/strides/gi, '').replace(/@[A-Z0-9]+/g, ''));
 }
 
+const REPETITION_METERS = 200;
+
+/** A repeated run of 200 m or more outside the warm-up and cool-down: no longer strides. */
+function hasRepetitionReps(steps: ReadonlyArray<WorkoutStep> | null | undefined): boolean {
+  const main = (steps ?? []).filter((step) => step.stepType !== 'warmup' && step.stepType !== 'cooldown');
+  return flatten(main, 1, []).some((item) => !('edge' in item) && item.times > 1 && item.step.stepType === 'run'
+    && meters(item.step) >= REPETITION_METERS);
+}
+
 /**
  * The type a workout's main block says it is. `type` is kept for every type outside the five quality types, for a
  * named session and when the steps have no work at all.
@@ -120,6 +130,7 @@ export function structuralWorkoutType(
   steps: ReadonlyArray<WorkoutStep> | null | undefined,
   code?: string | null,
 ): WorkoutTypeValue {
+  if (type === 'strides') return hasRepetitionReps(steps) ? 'repetitions' : type;
   if (!STRUCTURE_TYPES.has(type) || isNamedCode(code)) return type;
   const main = (steps ?? []).filter((step) => step.stepType !== 'warmup' && step.stepType !== 'cooldown' && !isStrides(step));
   const sequence = flatten(main, 1, []);
