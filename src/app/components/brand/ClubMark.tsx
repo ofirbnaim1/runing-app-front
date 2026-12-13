@@ -1,16 +1,26 @@
-import { useId, type Ref } from 'react';
+import type { CSSProperties } from 'react';
 import { cn } from '../ui/utils';
 import { SEAL_OFIR_PATH, SEAL_RUNNING_CLUB_PATH } from './sealOutlines';
 
 // The seal's ORC letters on its 512 grid: the box the splash fills from left to right.
 const SEAL_LETTERS_X = 105;
 const SEAL_LETTERS_Y = 178;
+const SEAL_LETTERS_W = 302;
 const SEAL_LETTERS_H = 136;
-export const SEAL_LETTERS_W = 302;
+const pct = (value: number) => `${((value / 512) * 100).toFixed(3)}%`;
 
-/** Width of the filled part of the seal letters, for progress 0..1. */
-export function clubSealFill(progress: number) {
-  return +(SEAL_LETTERS_W * Math.max(0, Math.min(1, progress))).toFixed(1);
+/** Where the letters' box sits on the seal, as a share of the seal's own box (the reveal lays its wipe there). */
+export const SEAL_LETTERS_BOX: CSSProperties = {
+  left: pct(SEAL_LETTERS_X), top: pct(SEAL_LETTERS_Y), width: pct(SEAL_LETTERS_W), height: pct(SEAL_LETTERS_H),
+};
+
+/** The seal's ORC letters alone, drawn to fill the letters' box (the full layer of the reveal). */
+export function SealLettersFill() {
+  return (
+    <svg className="rc-mark" viewBox={`${SEAL_LETTERS_X} ${SEAL_LETTERS_Y} ${SEAL_LETTERS_W} ${SEAL_LETTERS_H}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <SealLetters />
+    </svg>
+  );
 }
 
 function SealLetters() {
@@ -30,11 +40,10 @@ function SealLetters() {
 /**
  * The in-app logo, the club seal (owner 2026-12-12, in place of the glass stopwatch): one ring, ORC with a thin
  * rule between the letters, OFIR above and RUNNING CLUB below. Drawn in the text colour with no disc behind it;
- * the app icon is the same seal in black on the paper tile (public/icons). With `fillRef` the letters start as a
- * faint trace and the reveal animation fills them from left to right.
+ * the app icon is the same seal in black on the paper tile (public/icons). With `faintLetters` the letters are only a
+ * faint trace, and the reveal lays SealLettersFill over them and wipes it in from left to right.
  */
-export function ClubMark({ className, fillRef }: { className?: string; fillRef?: Ref<SVGRectElement> }) {
-  const id = `rc-s-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+export function ClubMark({ className, faintLetters = false }: { className?: string; faintLetters?: boolean }) {
   return (
     <svg className={cn('rc-mark rc-mark--seal', className)} viewBox="0 0 512 512" aria-hidden="true" focusable="false">
       <circle cx="256" cy="256" r="238" fill="none" stroke="currentColor" strokeWidth="8" />
@@ -42,17 +51,7 @@ export function ClubMark({ className, fillRef }: { className?: string; fillRef?:
       <path d={SEAL_RUNNING_CLUB_PATH} fill="currentColor" />
       <rect x="199" y="180" width="6" height="132" fill="currentColor" />
       <rect x="307" y="180" width="6" height="132" fill="currentColor" />
-      {fillRef ? (
-        <>
-          <defs>
-            <clipPath id={id}>
-              <rect ref={fillRef} x={SEAL_LETTERS_X} y={SEAL_LETTERS_Y} width="0" height={SEAL_LETTERS_H} />
-            </clipPath>
-          </defs>
-          <g opacity="0.16"><SealLetters /></g>
-          <g clipPath={`url(#${id})`}><SealLetters /></g>
-        </>
-      ) : <SealLetters />}
+      {faintLetters ? <g opacity="0.16"><SealLetters /></g> : <SealLetters />}
     </svg>
   );
 }
