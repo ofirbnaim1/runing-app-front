@@ -146,6 +146,18 @@ export function AthleteFeedbackForm({ draft, onChange, onSave, onCancel, saving 
   const idPrefix = useId();
   const anchor = getRpeAnchor(draft.rpe);
   const noteNearLimit = draft.note.length >= FEEDBACK_NOTE_MAX - 50;
+  // Turning "Something hurts" on grows the form below the fold; bring the body map into view so the athlete
+  // does not stay at the top of the sheet with only the upper body showing. Only on the athlete's own toggle.
+  const painRef = useRef<HTMLDivElement>(null);
+  const revealPain = useRef(false);
+  useEffect(() => {
+    if (!draft.pain || !revealPain.current) return;
+    revealPain.current = false;
+    const id = window.requestAnimationFrame(() => {
+      painRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [draft.pain]);
 
   return (
     <form
@@ -184,7 +196,10 @@ export function AthleteFeedbackForm({ draft, onChange, onSave, onCancel, saving 
         type="button"
         role="switch"
         aria-checked={draft.pain}
-        onClick={() => onChange({ ...draft, pain: !draft.pain })}
+        onClick={() => {
+          revealPain.current = !draft.pain;
+          onChange({ ...draft, pain: !draft.pain });
+        }}
         disabled={saving}
         className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border-0 bg-transparent p-0 text-start text-sm font-medium text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)]"
         data-testid="pain-switch"
@@ -197,11 +212,13 @@ export function AthleteFeedbackForm({ draft, onChange, onSave, onCancel, saving 
       </button>
 
       {draft.pain ? (
-        <PainPointsField
-          points={draft.painPoints ?? []}
-          onChange={(painPoints) => onChange({ ...draft, painPoints })}
-          disabled={saving}
-        />
+        <div ref={painRef} className="min-w-0 scroll-mt-3" data-testid="pain-reveal">
+          <PainPointsField
+            points={draft.painPoints ?? []}
+            onChange={(painPoints) => onChange({ ...draft, painPoints })}
+            disabled={saving}
+          />
+        </div>
       ) : null}
 
       {draft.pain ? (
