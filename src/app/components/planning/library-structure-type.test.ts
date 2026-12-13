@@ -74,6 +74,20 @@ test('named sessions and the other types keep their type', () => {
   assert.equal(structuralWorkoutType('fartlek', []), 'fartlek');
 });
 
+test('strides with reps of 200 m or more are repetitions (STRD·8×(200@R+1m) -> REPS); up to 100 m stay strides', () => {
+  const easy = leaf('run', 'time', 10, 'minutes', 'vdot_easy');
+  assert.equal(structuralWorkoutType('strides', [easy, repeat(8, [run(200, 'meters', 'vdot_repetition'), rec(1, 'minutes')])]), 'repetitions');
+  assert.equal(structuralWorkoutType('strides', [easy, repeat(6, [run(100, 'meters', 'vdot_repetition'), rec(1, 'minutes')])]), 'strides');
+  assert.equal(structuralWorkoutType('strides', [easy, repeat(4, [run(150, 'meters', 'vdot_repetition'), rec(1, 'minutes')])]), 'strides');
+  // A long run with a 200 m in its warm-up is not touched; only strides move.
+  assert.equal(structuralWorkoutType('long', wrap(repeat(8, [run(200, 'meters', 'vdot_repetition'), rec(1, 'minutes')]))), 'long');
+  const saved = withStructuralType({ workoutType: 'strides', code: 'STRD·8×(200@R+1m)', name: 'STRD·8×(200@R+1m)',
+    steps: [easy, repeat(8, [run(200, 'meters', 'vdot_repetition'), rec(1, 'minutes')])] });
+  assert.equal(saved.workoutType, 'repetitions');
+  assert.ok(saved.code?.startsWith('REPS·'), saved.code ?? '');
+  assert.equal(saved.name, saved.code);
+});
+
 test('a fartlek shape floats at a medium effort, so every on/off and ladder shape reads as a fartlek', () => {
   const wrong: string[] = [];
   CATALOG_FORMS.filter((form) => form.type === 'fartlek' && form.group !== 'free' && !form.named).forEach((form) => {
