@@ -152,17 +152,73 @@ body:has(.rc-install-inline) .rc-install-float { display: none; }
 }
 .rc-splash[data-leaving='true'] { opacity: 0; pointer-events: none; }
 .rc-reveal { display: grid; justify-items: center; gap: 0.9rem; width: min(20rem, 82vw); }
-.rc-reveal-mark { width: clamp(7rem, 52%, 10rem); will-change: transform, opacity; }
+.rc-reveal-mark { position: relative; width: clamp(7rem, 52%, 10rem); will-change: transform, opacity; }
 .rc-reveal-name {
-  max-width: 100%; font: 600 1.2rem/1.2 var(--g-font); letter-spacing: -0.01em; color: var(--g-text);
+  display: block; max-width: 100%; font: 600 1.2rem/1.2 var(--g-font); letter-spacing: -0.01em; color: var(--g-text);
   white-space: nowrap;
 }
 .rc-mark { display: block; width: 100%; height: auto; overflow: visible; }
 /* The club seal is drawn in the text colour. */
 .rc-mark--seal { color: var(--g-text, #f6f3fa); }
 
+/* The reveal moves only opacity and transform, so it keeps running while the page under the splash is being built
+   (owner 2026-12-13: the fill froze and jumped). A wipe is a window that slides in while its content slides back the
+   same distance, so the content stands still and shows from one edge (BrandNameReveal.tsx). */
+.rc-wipe { display: block; overflow: hidden; }
+.rc-wipe-in { display: block; }
+.rc-wipe--mark { position: absolute; color: var(--g-text, #f6f3fa); }
+.rc-wipe--mark .rc-wipe-in, .rc-wipe--mark .rc-mark { width: 100%; height: 100%; }
+.rc-wipe--name { max-width: 100%; padding: 0.2em 0.1em; margin: -0.2em -0.1em; }
+.rc-reveal-mark { animation: rc-appear var(--rc-appear) ease-out var(--rc-shift, 0s) both; }
+.rc-wipe, .rc-wipe-in {
+  animation: rc-wipe-from-start var(--rc-fill) cubic-bezier(0.37, 0, 0.63, 1) calc(var(--rc-appear) + var(--rc-shift, 0s)) both;
+  will-change: transform;
+}
+.rc-wipe-in { animation-name: rc-wipe-back-start; }
+.rc-wipe--name[data-dir='rtl'] { animation-name: rc-wipe-from-end; }
+.rc-wipe--name[data-dir='rtl'] > .rc-wipe-in { animation-name: rc-wipe-back-end; }
+@keyframes rc-appear { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
+@keyframes rc-wipe-from-start { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes rc-wipe-back-start { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes rc-wipe-from-end { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes rc-wipe-back-end { from { transform: translateX(-100%); } to { transform: none; } }
+
+/* The loop (settings preview, the Garmin check) on its 2.92s cycle: appear 0-7.53%, fill to 45.21%, fade from 84.59%. */
+.rc-reveal[data-loop] { animation: rc-loop-fade var(--rc-loop) linear infinite; }
+.rc-reveal[data-loop] .rc-reveal-mark { animation: rc-loop-appear var(--rc-loop) linear infinite; }
+.rc-reveal[data-loop] .rc-wipe { animation: rc-loop-from-start var(--rc-loop) linear infinite; }
+.rc-reveal[data-loop] .rc-wipe-in { animation: rc-loop-back-start var(--rc-loop) linear infinite; }
+.rc-reveal[data-loop] .rc-wipe--name[data-dir='rtl'] { animation-name: rc-loop-from-end; }
+.rc-reveal[data-loop] .rc-wipe--name[data-dir='rtl'] > .rc-wipe-in { animation-name: rc-loop-back-end; }
+@keyframes rc-loop-fade { 0%, 84.59% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rc-loop-appear {
+  0% { opacity: 0; transform: scale(0.94); animation-timing-function: ease-out; }
+  7.53%, 100% { opacity: 1; transform: none; }
+}
+@keyframes rc-loop-from-start {
+  0%, 7.53% { transform: translateX(-100%); animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  45.21%, 100% { transform: none; }
+}
+@keyframes rc-loop-back-start {
+  0%, 7.53% { transform: translateX(100%); animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  45.21%, 100% { transform: none; }
+}
+@keyframes rc-loop-from-end {
+  0%, 7.53% { transform: translateX(100%); animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  45.21%, 100% { transform: none; }
+}
+@keyframes rc-loop-back-end {
+  0%, 7.53% { transform: translateX(-100%); animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  45.21%, 100% { transform: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rc-topbar::before { animation: none; inset-inline-start: 0; width: 100%; opacity: 0.6; }
+  .rc-reveal, .rc-reveal-mark, .rc-wipe, .rc-wipe-in,
+  .rc-wipe--name[data-dir='rtl'], .rc-wipe--name[data-dir='rtl'] > .rc-wipe-in,
+  .rc-reveal[data-loop], .rc-reveal[data-loop] .rc-reveal-mark, .rc-reveal[data-loop] .rc-wipe,
+  .rc-reveal[data-loop] .rc-wipe-in, .rc-reveal[data-loop] .rc-wipe--name[data-dir='rtl'],
+  .rc-reveal[data-loop] .rc-wipe--name[data-dir='rtl'] > .rc-wipe-in { animation: none; }
 }
 
 /* Indeterminate progress bar (Garmin first sync). Static when the user prefers reduced motion. */
