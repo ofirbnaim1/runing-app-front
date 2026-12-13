@@ -38,6 +38,7 @@ export const libraryGuideHe: Dictionary = {
   'The main block is the central set of the workout, never the warm-up or the cool-down.': 'המקטע הראשי הוא הסט המרכזי של האימון, אף פעם לא החימום או השחרור.',
   'The total is the whole session in KM with one decimal.': 'הסה"כ הוא כל האימון בק"מ (KM) עם ספרה אחת אחרי הנקודה.',
   'A ~ before the total means it is an estimate, because some step is timed. No ~ means every step is measured by distance.': 'הסימן ~ לפני הסה"כ אומר שזו הערכה, כי יש מקטע לפי זמן. בלי ~ כל המקטעים נמדדים לפי מרחק.',
+  'A + after the total means some step ends with the lap button, so the session is longer than the total.': 'הסימן + אחרי הסה"כ אומר שיש מקטע שנגמר בכפתור ההקפה, כך שהאימון ארוך מהסה"כ.',
   'The total is left out when it only repeats a plain distance, for example LONG·18K.': 'הסה"כ לא מופיע כשהוא רק חוזר על מרחק פשוט, למשל LONG·18K.',
 
   // Notation
@@ -53,6 +54,7 @@ export const libraryGuideHe: Dictionary = {
   'Fartlek: a running float, not a rest': 'פארטלק: ריצת ציפה, לא מנוחה',
   'Hills: jog back down to recover': 'עליות: ג׳וג חזרה למטה כהתאוששות',
   'Then: the next part at another pace': 'ואז: החלק הבא בקצב אחר',
+  'At least this total: a step ends with the lap button': 'לפחות הסה"כ הזה: יש מקטע שנגמר בכפתור ההקפה',
   'Strides at the end of an easy run': 'Strides בסוף ריצה קלה',
   'Continuous change of pace inside one step': 'שינוי קצב רציף בתוך מקטע אחד',
   'A set of repeats, with a recovery between the sets': 'סט של חזרות, עם התאוששות בין הסטים',

@@ -241,9 +241,17 @@ export function formatCodeDistance(totalMeters: number): string {
   return `${Number.isInteger(km) ? km : km.toFixed(1)}K`;
 }
 
-/** A session total in kilometers with one decimal: `12.5KM`, `~12.5KM` when estimated. */
-export function formatCodeTotal(totalMeters: number, estimated: boolean): string {
-  return `${estimated ? '~' : ''}${(Math.round(totalMeters / 100) / 10).toFixed(1)}KM`;
+/**
+ * A session total in kilometers with one decimal: `12.5KM`, `~12.5KM` when estimated, and `20.0KM+` when a step ends
+ * with the lap button, since the athlete runs more than the total says (owner, 2026-12-13).
+ */
+export function formatCodeTotal(totalMeters: number, estimated: boolean, open = false): string {
+  return `${estimated ? '~' : ''}${(Math.round(totalMeters / 100) / 10).toFixed(1)}KM${open ? '+' : ''}`;
+}
+
+/** Whether any step has no time or distance of its own: it ends with the lap button (open warm-up, cool-down, jog-down). */
+export function hasOpenStep(steps: ReadonlyArray<WorkoutStep> | null | undefined): boolean {
+  return (steps ?? []).some((step) => (isRepeat(step) ? hasOpenStep(step.children ?? []) : stepSeconds(step) <= 0 && stepMeters(step) <= 0));
 }
 
 /** `W` marks a walking step and `S` a standing rest, appended to the step's size. */
@@ -896,7 +904,7 @@ function buildWorkoutCode(
   if (block && strides > 0) block += `+${strides} strides`;
   const parts = [prefix, block].filter((part): part is string => Boolean(part));
   // A timed step makes the total depend on each athlete's paces, so the name leaves it out (the km is shown per athlete).
-  if (block && !repeatsTotal && !estimated && totalMeters >= 100) parts.push(formatCodeTotal(totalMeters, false));
+  if (block && !repeatsTotal && !estimated && totalMeters >= 100) parts.push(formatCodeTotal(totalMeters, false, hasOpenStep(list)));
   // A long structure keeps its sets and recoveries; the total gives way first.
   if (parts.length > 2 && parts.join(SEPARATOR).length > CODE_MAX_LENGTH) parts.pop();
   return parts.join(SEPARATOR);
@@ -968,7 +976,7 @@ export function liveWorkoutCode(workout: {
       // Progressions from before "@ before every pace": 6K E›3K T›2K@10K.
       .replace(/(\d[km]?) [a-z0-9]+(?=›)/g, '$1')
       .split(' ')
-      .filter((part) => part && !/^~?\d+(\.\d)?km$/.test(part))
+      .filter((part) => part && !/^~?\d+(\.\d)?km\+?$/.test(part))
       .join(' ');
   if (head(stored) === head(generated)) return generated;
   // A code saved before 2026-11-28 left out a short set right after the warm-up ("HILL·25m" for 6×30s hills).

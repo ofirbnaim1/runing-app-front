@@ -24,7 +24,7 @@ test('the guide data covers all 13 types, the notation grammar and every intensi
     assert.ok(GUIDE_TYPE_DESCRIPTIONS[type].length > 10, type);
     assert.match(guideTypeCode(type), /^[A-Z]{4}$/);
   }
-  assert.deepEqual(GUIDE_GRAMMAR.map((row) => row.symbol), ['K', '400', 'm', 's', 'N×(...)', '+', 'W', 'S', '@', '/', '↓', '›', '+N strides', '→', '[...]']);
+  assert.deepEqual(GUIDE_GRAMMAR.map((row) => row.symbol), ['K', '400', 'm', 's', 'N×(...)', '+', 'W', 'S', '@', '/', '↓', '›', 'KM+', '+N strides', '→', '[...]']);
   assert.deepEqual(GUIDE_INTENSITIES.map((row) => row.code), ['E', 'M', 'HM', 'T', '10K', '5K', 'I', 'R']);
   assert.equal(GUIDE_NAMING_EXAMPLE, 'INTV·5×(1.5K+90s)@10K·~12.5KM');
 });
