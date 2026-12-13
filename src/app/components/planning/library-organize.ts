@@ -1,6 +1,7 @@
 import type { WorkoutStep, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts.ts';
 import { REPETITION_PACE_ANCHORS, generateWorkoutCode, normalizeCodeText, paceAnchorOf, type WorkoutTypeValue } from './workout-code.ts';
 import { templateWorkoutType } from './workout-type-settings.ts';
+import { structuralWorkoutType } from './library-structure-type.ts';
 
 // "Organize the Library": every workout gets the current code (TYPE·main block@pace·total) as its name and is
 // filed in the folder of its type. Workouts with a special name (MICHIGAN, MONA) keep their name and code.
@@ -83,7 +84,9 @@ function isLongRacePaceRun(template: WorkoutTemplate): boolean {
 export function organizedType(template: WorkoutTemplate): WorkoutTypeValue {
   const type = templateWorkoutType(template);
   if (isFormerRacePaceType(template)) return isLongRacePaceRun(template) ? 'long' : 'tempo';
-  return type === 'intervals' && isRepetitionSession(template) ? 'repetitions' : type;
+  const read = type === 'intervals' && isRepetitionSession(template) ? 'repetitions' : type;
+  // Then the main block decides between the quality types (owner 2026-12-13): a fartlek with a jog is intervals.
+  return structuralWorkoutType(read, template.steps, template.code);
 }
 
 /** A code whose main block is a word (INTV·MICHIGAN, FRTK·MONA, STRD·DRILLS+6×100) names a known session. */
