@@ -395,5 +395,8 @@ export function blocksCode(type: string, blocks: ReadonlyArray<WorkoutBlock>): s
   // The code names every set with its rests (2K@T+2m›4×(400@R+20s)), like the catalog and the Library.
   if (quality.length < 2 || whole.includes('›')) return whole;
   const words = quality.map((block) => generateWorkoutCode(type, blockSteps(block)).split('·')[1]).filter(Boolean);
+  // Blocks with one anchor that the code merged (2×@T then 4×@T-5s reads 6×(1.6K@T+400)) are one block already.
+  const count = (text: string | undefined) => Number(/^(\d+)×/.exec(text ?? '')?.[1] ?? NaN);
+  if (words.length === quality.length && words.reduce((sum, word) => sum + count(word), 0) === count(whole.split('·')[1])) return whole;
   return [generateWorkoutCode(type, []), words.join('+'), formatCodeTotal(nominalWorkoutMeters(steps), hasTimed(steps))].join('·');
 }
