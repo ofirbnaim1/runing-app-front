@@ -107,7 +107,7 @@ import {
 import { describeContentSave, isOnAthleteWatch, replaceAssignment as mergeAssignment } from '../planning/assignment-edit';
 import { liveWorkoutCode } from '../planning/workout-code';
 import { useWeekAutofill } from './useWeekAutofill';
-import { AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
+import { AthleteDeloadTag, AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
 import { RaceDayEditor, RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { WeeklyTargetsSheet } from './WeeklyTargetsSheet';
 import { ghostLabel } from './week-autofill-view.ts';
@@ -1375,6 +1375,7 @@ export function CoachBoard({
                           onToggleRebalance={() => autofill.toggleRebalance(row.athleteId)}
                         />
                       </span>
+                      <AthleteDeloadTag context={autofill.contextByAthlete.get(row.athleteId)} />
                       <AthleteWeekSummary
                         compact
                         context={autofill.contextByAthlete.get(row.athleteId)}

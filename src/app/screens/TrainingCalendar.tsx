@@ -114,6 +114,11 @@ export function TrainingCalendar() {
   const lockUntilRef = useRef(0);
   // The day at the top of the list and where it was, kept still when rows above it change.
   const anchorRef = useRef<{ key: string; top: number } | null>(null);
+  // The day a jump landed on, held at the top while its months still load (2026-12-12, an athlete's video:
+  // the screen opened on today and, as the months arrived, ran six weeks ahead by itself on the iPhone app).
+  // Until every loading line is filled each change puts that day back at the top and the passing days do
+  // not take over; a touch, a wheel or a key lets go at once, so the athlete is never pulled back.
+  const settleRef = useRef<string | null>(null);
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
 
@@ -234,6 +239,7 @@ export function TrainingCalendar() {
       };
       scroll();
       anchorRef.current = { key: pending.key, top: line };
+      settleRef.current = pending.smooth ? null : pending.key;
       // On opening the screen the router's scroll reset runs after this effect and takes the page back to the
       // top, so the days would open weeks early; the jump runs again before the frame is painted.
       if (!pending.smooth) {
@@ -241,6 +247,22 @@ export function TrainingCalendar() {
           if (row.isConnected && Math.abs(row.getBoundingClientRect().top - line) > 1) scroll();
         });
       }
+      return;
+    }
+    const settle = settleRef.current;
+    const settleRow = settle ? document.getElementById(agendaRowId(settle)) : null;
+    if (settle && settleRow && !pageScrollLocked()) {
+      const line = agendaLine(pinRef.current) + 8;
+      const hold = () => {
+        if (!settleRow.isConnected || Math.abs(settleRow.getBoundingClientRect().top - line) <= 1) return;
+        lockUntilRef.current = Date.now() + 150;
+        scrollPageTo(Math.max(0, settleRow.getBoundingClientRect().top + pageScrollTop() - line), 'auto');
+      };
+      hold();
+      // A shift the engine applies after this effect is put back before the next frame is painted.
+      window.requestAnimationFrame(hold);
+      anchorRef.current = { key: settle, top: line };
+      if (!rows.some((row) => row.kind === 'loading')) settleRef.current = null;
       return;
     }
     const anchor = anchorRef.current;
@@ -266,7 +288,7 @@ export function TrainingCalendar() {
     let frame = 0;
     const sync = () => {
       frame = 0;
-      if (pendingJumpRef.current || Date.now() < lockUntilRef.current || pageScrollLocked()) return;
+      if (pendingJumpRef.current || settleRef.current || Date.now() < lockUntilRef.current || pageScrollLocked()) return;
       const line = agendaLine(pinRef.current) + 10;
       const days = document.querySelectorAll<HTMLElement>('[data-agenda-day]');
       const hit = Array.from(days).find((row) => row.getBoundingClientRect().bottom > line);
@@ -277,7 +299,12 @@ export function TrainingCalendar() {
     };
     const onScroll = () => { if (!frame) frame = window.requestAnimationFrame(sync); };
     const stopScroll = onPageScroll(onScroll);
+    // The athlete's own scroll lets go of the held day.
+    const letGo = () => { settleRef.current = null; };
+    const inputs = ['touchstart', 'wheel', 'keydown'] as const;
+    inputs.forEach((name) => window.addEventListener(name, letGo, { passive: true, capture: true }));
     return () => {
+      inputs.forEach((name) => window.removeEventListener(name, letGo, { capture: true }));
       stopScroll();
       if (frame) window.cancelAnimationFrame(frame);
     };
