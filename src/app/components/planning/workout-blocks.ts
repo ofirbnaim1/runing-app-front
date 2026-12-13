@@ -20,7 +20,7 @@ import {
   type Pace,
 } from './workout-catalog.ts';
 import { formatVdotTargetValue, parseVdotTarget, type VdotTarget } from './vdot-targets.ts';
-import { formatCodeTotal, generateWorkoutCode, nominalWorkoutMeters } from './workout-code.ts';
+import { formatCodeTotal, generateWorkoutCode, hasOpenStep, nominalWorkoutMeters } from './workout-code.ts';
 import { generateStepKey } from './workout-step-utils.ts';
 
 // ── Types ───────────────────────────────────────────────────────────────────────────────────────────
@@ -398,5 +398,5 @@ export function blocksCode(type: string, blocks: ReadonlyArray<WorkoutBlock>): s
   // Blocks with one anchor that the code merged (2×@T then 4×@T-5s reads 6×(1.6K@T+400)) are one block already.
   const count = (text: string | undefined) => Number(/^(\d+)×/.exec(text ?? '')?.[1] ?? NaN);
   if (words.length === quality.length && words.reduce((sum, word) => sum + count(word), 0) === count(whole.split('·')[1])) return whole;
-  return [generateWorkoutCode(type, []), words.join('+'), formatCodeTotal(nominalWorkoutMeters(steps), hasTimed(steps))].join('·');
+  return [generateWorkoutCode(type, []), words.join('+'), formatCodeTotal(nominalWorkoutMeters(steps), hasTimed(steps), hasOpenStep(steps))].join('·');
 }

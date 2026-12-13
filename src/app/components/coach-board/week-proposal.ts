@@ -586,7 +586,7 @@ export function stepFromLast(
 
 /** "FRTK·4K·~9.0KM" and "FRTK·4K" are the same workout: the estimated km at the end is display only. */
 function sameCode(a: string | null | undefined, b: string | null | undefined): boolean {
-  const plain = (code: string | null | undefined) => (code ?? '').replace(/·~[\d.]+KM$/i, '').replace(/\s+/g, '').toUpperCase();
+  const plain = (code: string | null | undefined) => (code ?? '').replace(/·~[\d.]+KM\+?$/i, '').replace(/\s+/g, '').toUpperCase();
   return plain(a) !== '' && plain(a) === plain(b);
 }
 

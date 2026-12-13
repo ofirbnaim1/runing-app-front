@@ -5,7 +5,7 @@ import type { AssignedWorkout, WorkoutStep, WorkoutTemplate } from '../../api/pl
 import { t } from '../../i18n/i18n.ts';
 import { generateStepKey } from './workout-step-utils.ts';
 import { blocksCode, blocksToSteps, defaultBlocks, stepsToBlocks } from './workout-blocks.ts';
-import { formatCodeTotal, generateWorkoutCode, liveWorkoutCode, nominalWorkoutMeters, normalizeWorkoutType, resolveCodeType, workoutTypePrefix } from './workout-code.ts';
+import { formatCodeTotal, generateWorkoutCode, hasOpenStep, liveWorkoutCode, nominalWorkoutMeters, normalizeWorkoutType, resolveCodeType, workoutTypePrefix } from './workout-code.ts';
 
 export type WorkoutBuilderValue = {
   name: string;
@@ -149,7 +149,7 @@ export function suggestWorkoutName(value: Pick<WorkoutBuilderValue, 'workoutType
   // Without a known type, or with nothing after the prefix, there is nothing to name it by.
   if (type === 'other' || code === workoutTypePrefix(type)) return '';
   if (code.length <= WORKOUT_NAME_MAX_LENGTH) return code;
-  return `${workoutTypePrefix(type)}·${formatCodeTotal(nominalWorkoutMeters(value.steps), hasTimedStep(value.steps))}`;
+  return `${workoutTypePrefix(type)}·${formatCodeTotal(nominalWorkoutMeters(value.steps), hasTimedStep(value.steps), hasOpenStep(value.steps))}`;
 }
 
 /** The typed name, else the suggestion from the main block. */
