@@ -1712,11 +1712,21 @@ body::after {
    screen under the splash was built, part way through it (owner 2026-12-14, installed iPhone app: the logo moved a
    little lower). The shell's cure above sets the same two rules, so nothing changes when the splash leaves. */
 @media (display-mode: standalone) and (max-width: 1023.98px) {
-  html:has(.app-screen--still), html:has(.rc-splash) {
+  html:has(.rc-splash) {
     height: 100%;
     overflow: hidden;
   }
-  html:has(.app-screen--still) body, html:has(.rc-splash) body {
+  html:has(.rc-splash) body {
+    height: calc(100% + env(safe-area-inset-top, 0px) + 1px);
+    overflow: visible;
+  }
+}
+@media (display-mode: standalone) and (max-width: 1023.98px) {
+  html:has(.app-screen--still) {
+    height: 100%;
+    overflow: hidden;
+  }
+  html:has(.app-screen--still) body {
     height: calc(100% + env(safe-area-inset-top, 0px) + 1px);
     overflow: visible;
   }
