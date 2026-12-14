@@ -45,7 +45,9 @@ export default defineConfig({
       // Desktop width: the seeded run's columns are wide enough there for two-line labels.
       name: 'webkit',
       dependencies: ['setup'],
-      testMatch: /column-label-lines\.spec\.ts/,
+      // Also the reading of a Garmin export: Safari's DecompressionStream was 300 times slower than
+      // Chromium's and the owner's real export never finished on his iPhone (2026-12-14).
+      testMatch: /(column-label-lines|past-runs-real-export)\.spec\.ts/,
       use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } },
     },
   ],

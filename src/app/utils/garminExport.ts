@@ -3,8 +3,12 @@
 // The export is a ZIP that holds everything Garmin knows about the person (sleep, health, locations).
 // Nothing of that leaves the device: each .fit file is opened only far enough to read its first
 // message, which says whether it is an activity and when it was created, and the rest are dropped.
-// The ZIP is read in place (Blob.slice + DecompressionStream), so a file of hundreds of MB is never
-// loaded into memory as a whole. Inner ZIPs (Garmin packs the uploaded files that way) are followed.
+// The ZIP is read in place (Blob.slice), so a file of hundreds of MB is never loaded into memory as a
+// whole: one inner ZIP at a time (Garmin packs the uploaded files that way, about 45 MB each).
+// Members are inflated by our own decoder, not the browser's DecompressionStream: a real export holds
+// tens of thousands of members, and opening a stream per member brought the iPhone's engine down.
+
+import { inflateRaw } from './inflateRaw.ts';
 
 const SIG_EOCD = 0x06054b50;
 const SIG_EOCD64 = 0x06064b50;
@@ -13,6 +17,10 @@ const SIG_CENTRAL = 0x02014b50;
 const SIG_LOCAL = 0x04034b50;
 const MAX_EOCD_SEARCH = 22 + 0xffff;
 const MAX_ZIP_DEPTH = 2;
+/** An inner ZIP is inflated into memory as a whole; Garmin's parts are about 45 MB. */
+const MAX_INNER_ZIP_BYTES = 400 * 1024 * 1024;
+/** Progress is reported, and the screen gets to paint, once per this many .fit files. */
+const PROGRESS_EVERY = 200;
 /** Seconds between the Unix epoch and the FIT epoch (1989-12-31T00:00:00Z). */
 const FIT_EPOCH_OFFSET_SECONDS = 631065600;
 const FIT_FILE_TYPE_ACTIVITY = 4;
@@ -56,9 +64,25 @@ export type ExportScanOptions = {
   onProgress?: (seen: number, kept: number) => void;
 };
 
-async function readBytes(blob: Blob, start: number, end: number): Promise<DataView> {
-  const buffer = await blob.slice(Math.max(0, start), Math.min(blob.size, end)).arrayBuffer();
-  return new DataView(buffer);
+/** Where a ZIP is read from: the picked file (read in slices), or an inner ZIP already in memory. */
+type ZipSource = { size: number; read(start: number, end: number): Promise<Uint8Array> };
+
+function sourceOf(data: Blob | Uint8Array): ZipSource {
+  if (data instanceof Uint8Array) {
+    return {
+      size: data.byteLength,
+      read: async (start, end) => data.subarray(Math.max(0, start), Math.min(data.byteLength, end)),
+    };
+  }
+  return {
+    size: data.size,
+    read: async (start, end) => new Uint8Array(await data.slice(Math.max(0, start), Math.min(data.size, end)).arrayBuffer()),
+  };
+}
+
+async function readBytes(source: ZipSource, start: number, end: number): Promise<DataView> {
+  const bytes = await source.read(start, end);
+  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 }
 
 function readUint64(view: DataView, offset: number): number {
@@ -67,7 +91,11 @@ function readUint64(view: DataView, offset: number): number {
 }
 
 /** The entries of a ZIP, from its central directory. Throws when the blob is not a ZIP. */
-export async function listZipEntries(blob: Blob): Promise<ZipEntry[]> {
+export async function listZipEntries(data: Blob | Uint8Array): Promise<ZipEntry[]> {
+  return listEntries(sourceOf(data));
+}
+
+async function listEntries(blob: ZipSource): Promise<ZipEntry[]> {
   const tailStart = Math.max(0, blob.size - MAX_EOCD_SEARCH);
   const tail = await readBytes(blob, tailStart, blob.size);
   let eocd = -1;
@@ -130,62 +158,36 @@ export async function listZipEntries(blob: Blob): Promise<ZipEntry[]> {
   return entries;
 }
 
-/** The compressed bytes of an entry, as a slice of the ZIP (nothing is read yet). */
-async function entryData(blob: Blob, entry: ZipEntry): Promise<Blob> {
+/** The bytes of an entry as they sit in the ZIP (still compressed when method is 8). */
+async function entryData(blob: ZipSource, entry: ZipEntry): Promise<Uint8Array> {
+  if (entry.method !== 0 && entry.method !== 8) throw new Error('unsupported zip compression');
   const header = await readBytes(blob, entry.localHeaderOffset, entry.localHeaderOffset + 30);
   if (header.byteLength < 30 || header.getUint32(0, true) !== SIG_LOCAL) throw new Error('bad zip entry');
   const start = entry.localHeaderOffset + 30 + header.getUint16(26, true) + header.getUint16(28, true);
-  return blob.slice(start, start + entry.compressedSize);
-}
-
-function entryStream(data: Blob, entry: ZipEntry): ReadableStream<Uint8Array> {
-  if (entry.method === 0) return data.stream() as ReadableStream<Uint8Array>;
-  if (entry.method === 8) return data.stream().pipeThrough(new DecompressionStream('deflate-raw')) as ReadableStream<Uint8Array>;
-  throw new Error('unsupported zip compression');
-}
-
-function concat(chunks: Uint8Array[], length: number): Uint8Array {
-  const out = new Uint8Array(length);
-  let at = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, at);
-    at += chunk.byteLength;
-  }
-  return out;
+  return blob.read(start, start + entry.compressedSize);
 }
 
 /**
- * Reads the start of an entry, asks `keep` whether the rest is wanted, and only then reads the rest.
- * A dropped entry costs a few hundred bytes, which is what makes thousands of health files cheap.
+ * Inflates only the start of an entry, asks `keep` whether the rest is wanted, and only then inflates
+ * the rest. A dropped entry costs a few hundred bytes, which is what makes thousands of health files cheap.
  */
-async function readEntryIf(blob: Blob, entry: ZipEntry, keep: (head: Uint8Array) => boolean): Promise<Uint8Array | null> {
-  const reader = entryStream(await entryData(blob, entry), entry).getReader();
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  let decided = false;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (value) {
-      chunks.push(value);
-      length += value.byteLength;
-    }
-    if (!decided && (done || length >= FIT_PROBE_BYTES)) {
-      decided = true;
-      if (!keep(concat(chunks, length))) {
-        if (!done) await reader.cancel();
-        return null;
-      }
-    }
-    if (done) break;
+async function readEntryIf(blob: ZipSource, entry: ZipEntry, keep: (head: Uint8Array) => boolean): Promise<Uint8Array | null> {
+  const data = await entryData(blob, entry);
+  if (entry.method === 0) {
+    // A copy: `data` may be a view into a whole inner ZIP, which must not be kept alive by one file.
+    return keep(data.subarray(0, FIT_PROBE_BYTES)) ? data.slice() : null;
   }
-  return concat(chunks, length);
+  if (!keep(inflateRaw(data, entry.size, FIT_PROBE_BYTES))) return null;
+  return inflateRaw(data, entry.size);
 }
 
-async function readEntryBlob(blob: Blob, entry: ZipEntry): Promise<Blob> {
+async function readEntryBytes(blob: ZipSource, entry: ZipEntry): Promise<Uint8Array> {
   const data = await entryData(blob, entry);
-  if (entry.method === 0) return data;
-  return new Response(entryStream(data, entry)).blob();
+  return entry.method === 0 ? data : inflateRaw(data, entry.size);
 }
+
+/** Lets the screen paint its progress between stretches of synchronous work. */
+const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /**
  * What kind of FIT file this is, from its first message. FIT files open with file_id, whose `type`
@@ -255,18 +257,23 @@ function keepFit(head: Uint8Array, state: ScanState): boolean {
   return true;
 }
 
-async function scanZip(blob: Blob, state: ScanState, depth: number): Promise<void> {
-  for (const entry of await listZipEntries(blob)) {
+async function scanZip(blob: ZipSource, state: ScanState, depth: number): Promise<void> {
+  for (const entry of await listEntries(blob)) {
     if (entry.size === 0 || entry.name.endsWith('/')) continue;
     if (hasExtension(entry.name, '.fit')) {
       state.fitFilesSeen += 1;
       const bytes = await readEntryIf(blob, entry, (head) => keepFit(head, state));
       if (bytes) state.files.push({ name: entry.name.split('/').pop() ?? entry.name, bytes });
-      state.options.onProgress?.(state.fitFilesSeen, state.files.length);
-    } else if (hasExtension(entry.name, '.zip') && depth < MAX_ZIP_DEPTH) {
-      await scanZip(await readEntryBlob(blob, entry), state, depth + 1);
+      if (state.fitFilesSeen % PROGRESS_EVERY === 0) {
+        state.options.onProgress?.(state.fitFilesSeen, state.files.length);
+        await breathe();
+      }
+    } else if (hasExtension(entry.name, '.zip') && depth < MAX_ZIP_DEPTH && entry.size <= MAX_INNER_ZIP_BYTES) {
+      await breathe();
+      await scanZip(sourceOf(await readEntryBytes(blob, entry)), state, depth + 1);
     }
   }
+  state.options.onProgress?.(state.fitFilesSeen, state.files.length);
 }
 
 /**
@@ -283,7 +290,7 @@ export async function collectActivityFiles(picked: ReadonlyArray<Blob & { name?:
       if (keepFit(bytes.subarray(0, FIT_PROBE_BYTES), state)) state.files.push({ name, bytes });
       options.onProgress?.(state.fitFilesSeen, state.files.length);
     } else {
-      await scanZip(file, state, 0);
+      await scanZip(sourceOf(file), state, 0);
     }
   }
   return { files: state.files, fitFilesSeen: state.fitFilesSeen, olderThanWindow: state.olderThanWindow };
