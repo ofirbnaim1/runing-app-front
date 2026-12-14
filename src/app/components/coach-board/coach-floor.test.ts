@@ -56,6 +56,14 @@ test('a small pick of the season plan goes up to the size the coach gave, and sa
   assert.equal(kept.template.templateId, 't-t-5');
 });
 
+test('a session that was run and went badly still comes down: the floor does not raise it back', () => {
+  const pool = TEMPOS.filter((item) => item.code.endsWith('@HM'));
+  const pick = { template: pool[0], why: 'לפי תכנית העונה · מדרגה למטה: 59% בפעם הקודמת' };
+  assert.equal(raisedToCoachFloor(pick, pool, [session({ score: 59 })], TEMPOS).template.templateId, 't-hm-6');
+  // Not run at all: the coach's size stays the floor.
+  assert.equal(raisedToCoachFloor(pick, pool, [session({ executed: false, score: null })], TEMPOS).template.templateId, 't-hm-15');
+});
+
 const season = (extra: Partial<WeekProposalSeason>): WeekProposalSeason => ({
   weekNumber: 5, totalWeeks: 16, phase: 'build', deload: false, recovering: false, postRace: false, raceName: 'חצי מרתון', raceDate: '2027-02-26',
   raceDistanceKm: 21.1, plannedKm: 50, longKm: 18, keySession: 'tempo_t', keySessionKm: 6, keySessionDay: 1, secondSession: 'intervals', secondSessionKm: 5, secondSessionDay: 3, races: [],
