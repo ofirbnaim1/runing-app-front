@@ -241,9 +241,17 @@ export function formatCodeDistance(totalMeters: number): string {
   return `${Number.isInteger(km) ? km : km.toFixed(1)}K`;
 }
 
-/** A session total in kilometers with one decimal: `12.5KM`, `~12.5KM` when estimated. */
-export function formatCodeTotal(totalMeters: number, estimated: boolean): string {
-  return `${estimated ? '~' : ''}${(Math.round(totalMeters / 100) / 10).toFixed(1)}KM`;
+/**
+ * A session total in kilometers with one decimal: `12.5KM`, `~12.5KM` when estimated, and `20.0KM+` when a step ends
+ * with the lap button, since the athlete runs more than the total says (owner, 2026-12-13).
+ */
+export function formatCodeTotal(totalMeters: number, estimated: boolean, open = false): string {
+  return `${estimated ? '~' : ''}${(Math.round(totalMeters / 100) / 10).toFixed(1)}KM${open ? '+' : ''}`;
+}
+
+/** Whether any step has no time or distance of its own: it ends with the lap button (open warm-up, cool-down, jog-down). */
+export function hasOpenStep(steps: ReadonlyArray<WorkoutStep> | null | undefined): boolean {
+  return (steps ?? []).some((step) => (isRepeat(step) ? hasOpenStep(step.children ?? []) : stepSeconds(step) <= 0 && stepMeters(step) <= 0));
 }
 
 /** `W` marks a walking step and `S` a standing rest, appended to the step's size. */
@@ -376,7 +384,9 @@ function codedSteps(children: ReadonlyArray<WorkoutStep>, style: RecoveryStyle):
   return children.filter((child) => !isRepeat(child) && (stepSeconds(child) > 0 || stepMeters(child) > 0 || isOpenJogDown(child, style)));
 }
 
-function formatRepetition(measured: ReadonlyArray<WorkoutStep>, style: RecoveryStyle, paced = false): string {
+/** `paced`: write each step's pace; 'anchor' writes the anchor alone (T, not T-5s), as a chain of blocks does. */
+function formatRepetition(measured: ReadonlyArray<WorkoutStep>, style: RecoveryStyle, paced: boolean | 'anchor' = false): string {
+  const label = (notes: string | null | undefined) => (paced === 'anchor' ? paceAnchorOf(notes) ?? paceLabelOf(notes) : paceLabelOf(notes));
   let text = '';
   measured.forEach((step, index) => {
     // A walk or a standing rest is a real rest, written as usual in every style.
@@ -386,7 +396,7 @@ function formatRepetition(measured: ReadonlyArray<WorkoutStep>, style: RecoveryS
     else if (running && style === 'downhill') text += `${joiner}${formatWork(step)}↓`;
     else if (running && style === 'float' && index > 0) text += `/${formatWork(step)}${floatTag(step)}`;
     else if (running && floatTag(step)) text += `${joiner}${formatWork(step)}${floatTag(step)}`;
-    else text += `${joiner}${formatWork(step)}${paced && paceLabelOf(step.plannedNotes) ? `@${paceLabelOf(step.plannedNotes)}` : ''}`;
+    else text += `${joiner}${formatWork(step)}${paced && label(step.plannedNotes) ? `@${label(step.plannedNotes)}` : ''}`;
   });
   return measured.length === 1 ? text : `(${text})`;
 }
@@ -429,7 +439,10 @@ function sequenceBlock(steps: ReadonlyArray<WorkoutStep>, style: RecoveryStyle):
       if (children.some(isRepeat)) return null;
       const measured = codedSteps(children, style);
       if (!measured.some((child) => !isRecovery(child))) continue;
-      units.push({ work: `${repeatCountOf(step)}×${formatRepetition(measured, style, true)}`, leaf: null, anchor: null, rest: '' });
+      units.push({
+        work: `${repeatCountOf(step)}×${formatRepetition(measured, style, true)}`, leaf: null, anchor: null, rest: '',
+        reps: { count: repeatCountOf(step), body: formatRepetition(measured, style, 'anchor') },
+      });
       continue;
     }
     const anchor = paceLabelOf(step.plannedNotes);
@@ -462,7 +475,7 @@ function sequenceBlock(steps: ReadonlyArray<WorkoutStep>, style: RecoveryStyle):
   // Consecutive identical sets are counted: 1K@M+1m›1K@M+1m reads 2×(1K@M+1m). The last set joins its group like the
   // last repetition of a repeat, whose recovery a repeat also writes: 4×(15s@10K/15s), not 3×(15s@10K/15s)›15s@10K.
   const merged: Array<{ work: string; text: string; count: number; leaf: boolean }> = [];
-  collapseDriftingRounds(units).forEach((unit, index, list) => {
+  mergeAnchorBlocks(collapseDriftingRounds(units)).forEach((unit, index, list) => {
     const text = `${unit.work}${unit.rest}`;
     const last = merged[merged.length - 1];
     const closing = index === list.length - 1 && last?.work === unit.work;
@@ -472,7 +485,36 @@ function sequenceBlock(steps: ReadonlyArray<WorkoutStep>, style: RecoveryStyle):
   return chainSets(merged.map((part) => (part.count > 1 ? `${part.count}×(${part.text})` : part.text)));
 }
 
-type SequenceUnit = { work: string; leaf: WorkoutStep | null; anchor: string | null; rest: string };
+type SequenceUnit = {
+  work: string; leaf: WorkoutStep | null; anchor: string | null; rest: string;
+  /** A repeat block: its count and one repetition with each pace as its anchor alone. */
+  reps?: { count: number; body: string };
+};
+
+/**
+ * A chain of two or more repeat blocks names each block by its anchor alone, and blocks in a row with the same
+ * repetition and anchor are one: 2×(1.6K@T+400)›4×(1.6K@T-5s+400)›4×(1.6K@10K+5s+400) reads
+ * 6×(1.6K@T+400)›4×(1.6K@10K+400) (owner, 2026-12-13: the full chain was too long for a card). The offsets stay in the
+ * steps and in the description the watch gets. A rest written between two blocks keeps them apart.
+ */
+function mergeAnchorBlocks(units: ReadonlyArray<SequenceUnit>): SequenceUnit[] {
+  if (units.filter((unit) => unit.reps).length < 2) return [...units];
+  const out: SequenceUnit[] = [];
+  for (const unit of units) {
+    if (!unit.reps) {
+      out.push(unit);
+      continue;
+    }
+    const last = out[out.length - 1];
+    if (last?.reps && !last.rest && last.reps.body === unit.reps.body) {
+      const count = last.reps.count + unit.reps.count;
+      out[out.length - 1] = { ...unit, work: `${count}×${unit.reps.body}`, reps: { count, body: unit.reps.body } };
+    } else {
+      out.push({ ...unit, work: `${unit.reps.count}×${unit.reps.body}` });
+    }
+  }
+  return out;
+}
 
 /**
  * Rounds of the same sets whose pace offset drifts a little between rounds are one counted group, the offset kept
@@ -862,7 +904,7 @@ function buildWorkoutCode(
   if (block && strides > 0) block += `+${strides} strides`;
   const parts = [prefix, block].filter((part): part is string => Boolean(part));
   // A timed step makes the total depend on each athlete's paces, so the name leaves it out (the km is shown per athlete).
-  if (block && !repeatsTotal && !estimated && totalMeters >= 100) parts.push(formatCodeTotal(totalMeters, false));
+  if (block && !repeatsTotal && !estimated && totalMeters >= 100) parts.push(formatCodeTotal(totalMeters, false, hasOpenStep(list)));
   // A long structure keeps its sets and recoveries; the total gives way first.
   if (parts.length > 2 && parts.join(SEPARATOR).length > CODE_MAX_LENGTH) parts.pop();
   return parts.join(SEPARATOR);
@@ -934,7 +976,7 @@ export function liveWorkoutCode(workout: {
       // Progressions from before "@ before every pace": 6K E›3K T›2K@10K.
       .replace(/(\d[km]?) [a-z0-9]+(?=›)/g, '$1')
       .split(' ')
-      .filter((part) => part && !/^~?\d+(\.\d)?km$/.test(part))
+      .filter((part) => part && !/^~?\d+(\.\d)?km\+?$/.test(part))
       .join(' ');
   if (head(stored) === head(generated)) return generated;
   // A code saved before 2026-11-28 left out a short set right after the warm-up ("HILL·25m" for 6×30s hills).

@@ -59,7 +59,7 @@ function BodyFigure({
   };
 
   return (
-    <figure className={cn('m-0 flex min-w-0 flex-col items-center gap-1', size === 'sm' ? 'w-[132px]' : 'w-[168px] sm:w-[190px]')} data-body-view={view}>
+    <figure className={cn('m-0 flex min-w-0 flex-col items-center gap-1', size === 'sm' ? 'w-[132px]' : 'w-[168px] sm:w-[176px]')} data-body-view={view}>
       {/* dir=ltr so "left" really is the left of the screen; the Hebrew words still read right to left. */}
       <div dir="ltr" className="flex w-full justify-between gap-1 t-caption font-medium leading-tight text-g-muted">
         <span>{leftCaption}</span>
@@ -133,7 +133,9 @@ export function BodyMap({ points, onToggle, size = 'md', disabled = false, class
           ]}
         />
       ) : null}
-      <div className="flex w-full min-w-0 flex-wrap items-start justify-center gap-x-6 gap-y-3">
+      {/* 2×176 + 16 fits the 400px body of the desktop "How did it feel?" dialog, so front and back stand side by
+          side; at 190 + 24 they wrapped into a 900px column and the map ran below the fold (2026-12-13). */}
+      <div className="flex w-full min-w-0 flex-wrap items-start justify-center gap-x-4 gap-y-3">
         {(['front', 'back'] as const).map((figureView) => (
           <div key={figureView} className={cn(split && view !== figureView && 'hidden sm:block')}>
             <BodyFigure view={figureView} points={points} onToggle={onToggle} disabled={disabled} size={size} />

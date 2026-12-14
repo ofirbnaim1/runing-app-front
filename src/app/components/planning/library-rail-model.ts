@@ -10,7 +10,8 @@ import { WORKOUT_TYPE_LABELS } from './library-folders.ts';
 import { classifyWorkout, MIXED_GROUP, TYPE_GROUPS, type WorkoutClass } from './library-groups.ts';
 import { catalogCell, formTitle, tokenText, type CatalogCell, type CatalogForm } from './workout-catalog.ts';
 import { formsOfType } from './workout-catalog-forms.ts';
-import { liveWorkoutCode, type OfferedWorkoutType } from './workout-code.ts';
+import { structuralWorkoutType } from './library-structure-type.ts';
+import { generateWorkoutCode, liveWorkoutCode, type OfferedWorkoutType } from './workout-code.ts';
 
 /** The rail's order: quality first, then the easy days. */
 export const RAIL_TYPES: ReadonlyArray<OfferedWorkoutType> = [
@@ -115,6 +116,31 @@ export function filterRail<T extends RailTemplate>(groups: RailGroup<T>[], keep:
     .filter((group) => group.saved.length + group.bases.length > 0);
 }
 
+/**
+ * The catalog shapes of every type, each in the type its default cell's main block says (cruise reps at T are
+ * intervals, M then T in one run is a progression). A shape that moves takes the new type's code and the group its
+ * main block falls in there ("Combined" when that type has no such group).
+ */
+function catalogBasesByType(): Map<OfferedWorkoutType, BaseRow[]> {
+  const out = new Map<OfferedWorkoutType, BaseRow[]>();
+  RAIL_TYPES.forEach((own) => formsOfType(own).forEach((source) => {
+    const sourceCell = catalogCell(source);
+    const type = source.named ? own : structuralWorkoutType(own, sourceCell.steps, sourceCell.code) as OfferedWorkoutType;
+    let form = source;
+    let cell = sourceCell;
+    if (type !== own) {
+      const code = generateWorkoutCode(type, sourceCell.steps);
+      const group = classifyWorkout(type, sourceCell.steps, code).group;
+      const known = (TYPE_GROUPS[type] ?? []).some((one) => one.id === group);
+      form = { ...source, type, group: known ? group : MIXED_GROUP };
+      cell = { ...sourceCell, form, code };
+    }
+    const row: BaseRow = { kind: 'base', key: `f:${form.id}`, form, cell, cls: classifyWorkout(type, cell.steps, cell.code, form.named), title: formTitle(form) };
+    out.set(type, [...(out.get(type) ?? []), row]);
+  }));
+  return out;
+}
+
 /** Every type with its groups; a type with nothing saved and no catalog shape is left out. */
 export function buildRail<T extends RailTemplate>(
   templates: ReadonlyArray<T>,
@@ -130,21 +156,23 @@ export function buildRail<T extends RailTemplate>(
       old.set(type, [...(old.get(type) ?? []), template]);
       return;
     }
-    const cls = classifyWorkout(type, template.steps as WorkoutStep[], template.code ?? '');
-    const row: SavedRow<T> = { kind: 'saved', key: `t:${template.templateId}`, template, cls, code: liveWorkoutCode(template) };
-    saved.set(type, [...(saved.get(type) ?? []), row]);
+    // The tab follows the main block, not the stored type (owner 2026-12-13): a fartlek saved with a jog is intervals.
+    const steps = template.steps as WorkoutStep[];
+    const filed = structuralWorkoutType(type, steps, template.code);
+    const cls = classifyWorkout(filed, steps, template.code ?? '');
+    const code = filed === type ? liveWorkoutCode(template) : generateWorkoutCode(filed, steps, template.name);
+    const row: SavedRow<T> = { kind: 'saved', key: `t:${template.templateId}`, template, cls, code };
+    saved.set(filed, [...(saved.get(filed) ?? []), row]);
   });
   // Fewest repetitions on top, the most at the bottom; then the shorter rep, the shorter main part, the newest.
   const byReps = (a: SavedRow<T>, b: SavedRow<T>) =>
     compareByReps(a.cls, b.cls) || (b.template.updatedAt ?? '').localeCompare(a.template.updatedAt ?? '');
+  const basesByType = catalogBasesByType();
 
   return RAIL_TYPES.flatMap((type) => {
     const rows = (saved.get(type) ?? []).sort(byReps);
     const codes = new Set(rows.map((row) => row.code));
-    const bases: BaseRow[] = formsOfType(type).map((form) => {
-      const cell = catalogCell(form);
-      return { kind: 'base', key: `f:${form.id}`, form, cell, cls: classifyWorkout(type, cell.steps, cell.code, form.named), title: formTitle(form) };
-    });
+    const bases = basesByType.get(type) ?? [];
     const groups = (TYPE_GROUPS[type] ?? []).map((group) => ({
       id: group.id,
       label: t(group.label),

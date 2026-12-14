@@ -17,6 +17,7 @@ import {
   parsePaceInput,
   removeSuggestionDay,
   removableAutofillIds,
+  liveRemovableIds,
   resolveEasyTarget,
   splitByWeight,
   toApplyRun,
@@ -376,6 +377,17 @@ test('after approval: unbalanced only with replaceable autofill runs, and rebala
   const sent = run({ athlete: { targetKm: 60 }, assignments: [approved(2, 10, 'sent')] });
   assert.equal(sent.unbalanced, false);
   assert.deepEqual(removableAutofillIds([approved(0, 5)], day(2), WEEK), []);
+});
+
+test('2026-12-12: approving after a rebalance never sends a run that was cancelled or completed since the toggle', () => {
+  const approved = (index: number): AutofillAssignment =>
+    quality(index, 10, { origin: 'week_autofill', deliveryStatus: 'not_sent', workoutType: 'easy' });
+  const before = [approved(2), approved(3), approved(4)];
+  const chosen = removableAutofillIds(before, day(0), WEEK);
+  assert.equal(chosen.length, 3);
+  const now = [{ ...before[0], status: 'cancelled' }, { ...before[1], status: 'completed' }, before[2]];
+  assert.deepEqual(liveRemovableIds(chosen, now, day(0), WEEK), [before[2].assignedWorkoutId]);
+  assert.equal(liveRemovableIds(undefined, now, day(0), WEEK), undefined);
 });
 
 test('a gap under 5 km lengthens one approved run: unsent first, sent ones too (updated on the watch)', () => {

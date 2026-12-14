@@ -28,7 +28,8 @@ export type HistoryWeek<T extends HistoryRowLike> = {
   doneKm: number;
   /** Planned km (estimates of the coach workouts), null when no estimate exists. */
   plannedKm: number | null;
-  qualityCode: string;
+  /** Every quality workout of the week (a week often has two), in the order they were run. */
+  qualityCodes: string[];
   longCode: string;
   hasPain: boolean;
 };
@@ -58,7 +59,7 @@ export function groupHistoryByWeek<T extends HistoryRowLike>(rows: ReadonlyArray
       const done = sorted.filter((row) => row.status === 'completed');
       const estimates = coach.map((row) => row.plannedDetails?.estimatedDistanceMeters ?? 0);
       const plannedMeters = estimates.reduce((sum, value) => sum + (value > 0 ? value : 0), 0);
-      const quality = coach.find((row) => row.plannedDetails?.isKeySession && !isLong(row) && row.code);
+      const quality = coach.filter((row) => row.plannedDetails?.isKeySession && !isLong(row) && row.code).reverse();
       const long = coach.find((row) => isLong(row) && row.code);
       return {
         weekStart,
@@ -69,7 +70,7 @@ export function groupHistoryByWeek<T extends HistoryRowLike>(rows: ReadonlyArray
         unplannedCount: sorted.filter((row) => row.origin === 'garmin').length,
         doneKm: done.reduce((sum, row) => sum + (row.distanceMeters && row.distanceMeters > 0 ? row.distanceMeters : 0), 0) / 1000,
         plannedKm: plannedMeters > 0 ? plannedMeters / 1000 : null,
-        qualityCode: quality?.code ?? '',
+        qualityCodes: quality.map((row) => row.code ?? ''),
         longCode: long?.code ?? '',
         hasPain: sorted.some((row) => row.athleteFeedback?.pain),
       };

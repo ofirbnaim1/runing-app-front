@@ -34,7 +34,32 @@ test('the splash shows at once and stays for the whole fill of the seal', () => 
   const reveal = source('./BrandNameReveal.tsx');
   const seconds = (name: string) => Number(reveal.match(new RegExp(`const ${name} = ([0-9.]+);`))![1]);
   assert.ok(1700 > (seconds('APPEAR_S') + seconds('FILL_S')) * 1000 + 250);
-  assert.match(reveal, /fillRef\.current\?\.setAttribute\('width', String\(clubSealFill\(p\)\)\);/);
+  assert.match(reveal, /<ClubMark faintLetters \/>/);
+  assert.match(reveal, /<SealLettersFill \/>/);
+});
+
+// Owner 2026-12-13: the splash played twice. Three causes: a new version reloaded the page under it (the fill started
+// again), the fill ran on the main thread and froze while the first screen was built, and the splash came one tick
+// after the page's first frame.
+test('the splash plays once: no reload replays it, the fill never waits on the page, it is in the first frame', () => {
+  const sw = readFileSync(new URL('src/registerSW.ts', root), 'utf-8');
+  assert.match(sw, /onNeedReload\(\) \{\s*reloadWhenUnseen\(\)/);
+
+  const splash = source('./BrandSplash.tsx');
+  assert.doesNotMatch(splash, /'wait'|setTimeout\(\(\) => \{ shownAt/);
+  assert.match(splash, /useState<Phase>\(\(\) => \(loading \? 'show' : 'done'\)\)/);
+  assert.match(splash, /splashStartedAt\(\)/);
+  assert.match(splash, /elapsedMs=\{elapsedMs\}/);
+
+  const reveal = source('./BrandNameReveal.tsx');
+  assert.doesNotMatch(reveal, /requestAnimationFrame|setAttribute|clipPath/);
+  const css = readFileSync(new URL('src/styles/index.css', root), 'utf-8');
+  const block = css.slice(css.indexOf('.rc-wipe {'), css.indexOf('.rc-reveal, .rc-reveal-mark, .rc-wipe, .rc-wipe-in,'));
+  assert.match(block, /@keyframes rc-wipe-from-start/);
+  // Only opacity and transform move, so the browser runs the reveal off the main thread.
+  const moved = [...block.matchAll(/@keyframes[^{]+\{([\s\S]*?)\}\s*\}/g)].flatMap((m) => [...m[1].matchAll(/([a-z-]+):/g)].map((p) => p[1]));
+  assert.ok(moved.length > 0);
+  for (const property of moved) assert.ok(['opacity', 'transform', 'animation-timing-function'].includes(property), property);
 });
 
 // The owner-first trial ended on 2026-12-12: nothing depends on whose device it is.
