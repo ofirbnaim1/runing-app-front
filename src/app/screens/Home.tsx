@@ -51,7 +51,7 @@ import { buildGreeting, buildWeekProgress, buildWeekStrip, formatHomeDate } from
 import { buildTodayOverview, toTodayKey } from '../utils/homeToday';
 import { resolveDeliveryStatusUi } from '../utils/garminDelivery';
 import { withBackNavigation } from '../navigation/backNavigation';
-import { getFeedbackPromptTitle, pickFeedbackPromptRun } from '../utils/athleteFeedback';
+import { pickFeedbackPromptRun } from '../utils/athleteFeedback';
 import { getLocale, ltr, t } from '../i18n/i18n.ts';
 import { HEALTH_DECLARATION_PATH, isRenewalDue } from '../utils/healthDeclaration.ts';
 
@@ -292,9 +292,10 @@ export function Home() {
   const stepStructure = summarizeWorkoutStructure(todayWorkoutDetail?.resolvedSteps ?? []).segments;
   const todayDelivery = todayAssignedWorkoutId && todayWorkoutDetail ? resolveDeliveryStatusUi(todayWorkoutDetail, { audience: 'athlete' }) : null;
   const recentWorkouts = dashboard.recentWorkouts.filter((workout) => Boolean(workout.activityId)).slice(0, RECENT_RUNS_ON_HOME);
-  // B14-lite: ask about the newest run of the last 48 hours until the athlete rates it.
+  // The newest run of the last 48 hours that the athlete did not rate yet.
   const feedbackPromptRun = pickFeedbackPromptRun(dashboard.recentWorkouts);
-  // A run of today is asked about inside the Today card ("How was it?"); an older one gets the small prompt.
+  // Only a run of today is asked about, inside the Today card ("How was it?"). An older unrated run gets no card on
+  // Home (2026-12-14, the owner's call): it is rated from its own page.
   const feedbackInTodayCard = Boolean(feedbackPromptRun && todayOverview.runs.some((run) => run.activityId === feedbackPromptRun.activityId));
   // A treadmill run of today whose paces were not typed yet: the Today card offers the calibration next to "How was it?".
   const treadmillRun = dashboard.recentWorkouts.find((item) => item.isTreadmill && !item.treadmillPacesTyped
@@ -479,16 +480,6 @@ export function Home() {
           isUnread={(workout) => unreadIndex.has({ activityId: workout.activityId, assignedWorkoutId: athleteWorkouts.find((item) => item.activityId === workout.activityId)?.assignedWorkoutId })}
         />
       </div>
-
-      {feedbackPromptRun && !feedbackInTodayCard ? (
-        <GlassCard as="section" padding="sm" aria-labelledby="feedback-prompt-heading" className="flex min-w-0 items-center justify-between gap-3" data-testid="feedback-prompt">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <h2 id="feedback-prompt-heading" className="g-h3 m-0">{getFeedbackPromptTitle(feedbackPromptRun)}</h2>
-            <p className="g-small g-sub m-0 truncate">{feedbackPromptRun.workoutName || t('Your run')}</p>
-          </div>
-          <button type="button" className="g-btn g-btn-sm shrink-0" onClick={() => openFeedback(feedbackPromptRun)}>{t('Rate it')}</button>
-        </GlassCard>
-      ) : null}
     </div>
   );
 }

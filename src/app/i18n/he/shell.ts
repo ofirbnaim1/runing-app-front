@@ -285,7 +285,6 @@ export const shellHe: Dictionary = {
   "Garmin connection": "חיבור Garmin",
   "Showing cached dashboard data. Latest refresh failed: {error}": "מוצגים נתונים שמורים. הרענון האחרון נכשל: {error}",
   "Your run": "הריצה שלך",
-  "Rate it": "דירוג",
   "Recent runs": "ריצות אחרונות",
   "See all": "הצגת הכול",
   "No synced runs yet.": "עדיין אין ריצות מסונכרנות.",

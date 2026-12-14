@@ -10,7 +10,6 @@ import {
   draftFromFeedback,
   formatRpeLabel,
   formatRpeScale,
-  getFeedbackPromptTitle,
   getRpeAnchor,
   hasFeedbackChanged,
   isValidRpe,
@@ -102,14 +101,6 @@ test('the Home prompt falls back to the run day when the start time is unknown',
   assert.equal(pickFeedbackPromptRun([{ activityId: 'local', localDate: '2026-10-14' }], now)?.activityId, 'local');
   assert.equal(pickFeedbackPromptRun([{ activityId: 'legacy', date: '15/10/2026' }], now)?.activityId, 'legacy');
   assert.equal(pickFeedbackPromptRun([{ activityId: 'too-old', activityDate: '2026-10-13' }], now), null);
-});
-
-test('the prompt title names today or yesterday', () => {
-  const now = new Date(2026, 9, 15, 20, 0, 0);
-  assert.equal(getFeedbackPromptTitle({ activityId: 'a', localDate: '2026-10-15' }, now), "How did today's run feel?");
-  assert.equal(getFeedbackPromptTitle({ activityId: 'a', localDate: '2026-10-14' }, now), "How did yesterday's run feel?");
-  assert.equal(getFeedbackPromptTitle({ activityId: 'a', date: '13/10/2026' }, now), 'How did your run feel?');
-  assert.equal(getFeedbackPromptTitle({ activityId: 'a', startTimeUtc: new Date(2026, 9, 15, 7, 0, 0).toISOString() }, now), "How did today's run feel?");
 });
 
 test('only athletes edit feedback', () => {
