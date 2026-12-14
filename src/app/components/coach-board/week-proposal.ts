@@ -622,9 +622,15 @@ export function raisedToCoachFloor<T extends { template: ProposalTemplate; why: 
   recent: WeekProposalHistory['recentQuality'],
   templates: readonly ProposalTemplate[],
   isLong?: (date: string) => boolean,
+  feedback?: WeekProposalHistory['recentFeedback'],
 ): T {
   const anchor = codeAnchorOf(pick.template.code);
-  const floor = coachFloorSeconds(recent, templates, normalizeWorkoutType(pick.template.workoutType), anchor, isLong);
+  const type = normalizeWorkoutType(pick.template.workoutType);
+  // The floor is for a session that was not run. One that was run and went badly still comes down (Aviv, a fartlek
+  // at 59%: the live check of 2026-12-14 raised it straight back to the 47 minutes he had just failed).
+  const lastRun = [...recent].reverse().find((item) => normalizeWorkoutType(item.workoutType) === type);
+  if (lastRun?.executed && stepFromLast(lastRun, feedback).step < 0) return pick;
+  const floor = coachFloorSeconds(recent, templates, type, anchor, isLong);
   if (floor == null || workSeconds(pick.template) >= floor * COACH_FLOOR_SLACK) return pick;
   const same = pool.filter((template) => codeAnchorOf(template.code) === anchor).sort((a, b) => workSeconds(a) - workSeconds(b));
   const up = same.find((template) => workSeconds(template) >= floor * COACH_FLOOR_SLACK) ?? same[same.length - 1];
@@ -1447,7 +1453,7 @@ function buildWeekProposal(input: ProposalInput): AutofillResult {
       const taken = weekPaces();
       const planned = seasonPick(input.templates, session, last, lowered ? tiredCause : undefined, (template) => taken.has(workPaces(template.code)));
       // The plan sets the kind; the coach's own last session of it sets the least it may be (not his code, not a lighter week).
-      const own = planned && planned.pool.length > 0 && !lowered && !lighter ? raisedToCoachFloor(planned, planned.pool, history?.recentQuality ?? [], input.templates, nearLongRunDay) : planned;
+      const own = planned && planned.pool.length > 0 && !lowered && !lighter ? raisedToCoachFloor(planned, planned.pool, history?.recentQuality ?? [], input.templates, nearLongRunDay, history?.recentFeedback) : planned;
       if (!own) { notes.push(t('Season plan: {kind} has no Library workout, pick one by hand', { kind: session.label })); continue; }
       // The coach's own code for the week is never shared away; a Library pick may be (group quality).
       const type = normalizeWorkoutType(own.template.workoutType);
