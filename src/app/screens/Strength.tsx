@@ -12,6 +12,8 @@ import { GROUPS } from '../components/strength/strength-exercises.ts';
 import { LEVELS, STRENGTH_WORKOUTS, TOTAL_EXERCISES, exercisesOf, levelName, workoutById } from '../components/strength/strength-workouts.ts';
 
 const HOME = { to: '/', label: 'Home' };
+// Opened from the "עוד" tab: back is one step, to that page.
+const MORE = { to: '/more', label: 'עוד' };
 const LIBRARY = { to: '/strength', label: 'אימוני כוח' };
 
 /** All the strength workouts, open to every athlete. Nothing is scheduled, tracked or sent to the coach. */
@@ -23,7 +25,7 @@ export function Strength() {
     <StrengthWaiverGate>
     <div className="st-page g-page-stack flex min-w-0 flex-col gap-[var(--g-space-section)] px-4 pt-safe pb-8 lg:p-0" data-testid="strength-library">
       <PageHeader
-        leading={<PageBackNavigation fallback={HOME} allowedOrigins={[HOME]} />}
+        leading={<PageBackNavigation fallback={HOME} allowedOrigins={[HOME, MORE]} />}
         title="אימוני כוח"
         subtitle={`${STRENGTH_WORKOUTS.length} אימונים לרצים · ${TOTAL_EXERCISES} תרגילים`}
       />

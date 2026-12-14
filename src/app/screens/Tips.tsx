@@ -6,12 +6,15 @@ import { PageHeader } from '../components/glass';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { BottomSheet } from '../components/ui/bottom-sheet';
 import { TIPS, TIP_TOPICS, daysBeforeLabel, tipsOf, topicName, type Tip, type TipTopicId } from '../components/tips/tips-content.ts';
-import { daysLeftLabel, raceRoad, type RaceRoad } from '../components/tips/tips-road.ts';
+import { daysLeftLabel, type RaceRoad } from '../components/tips/tips-road.ts';
+import { roadFor } from '../components/tips/tipsDemo.ts';
 import { useSession } from '../session-provider';
 import { pickNearestGoal } from '../utils/goalsTimeline.ts';
 import { isTipsAudience } from '../utils/tipsAccess.ts';
 
 const HOME = { to: '/', label: 'Home' };
+// Opened from the "עוד" tab: back is one step, to that page.
+const MORE = { to: '/more', label: 'עוד' };
 const ICONS: Record<TipTopicId, typeof Flag> = { race: Flag, food: Apple, sleep: Moon, recovery: HeartPulse, strength: Dumbbell, gear: Footprints, training: Timer };
 
 /**
@@ -30,10 +33,10 @@ export function Tips() {
     if (!allowed) return undefined;
     let cancelled = false;
     fetchMyGoals()
-      .then((data) => { if (!cancelled) setRoad(raceRoad(pickNearestGoal(data.items ?? []))); })
-      .catch(() => { /* No goals: the page is the topics only. */ });
+      .then((data) => { if (!cancelled) setRoad(roadFor(pickNearestGoal(data.items ?? []), athleteEmail)); })
+      .catch(() => { if (!cancelled) setRoad(roadFor(null, athleteEmail)); });
     return () => { cancelled = true; };
-  }, [allowed]);
+  }, [allowed, athleteEmail]);
 
   if (!allowed) return <Navigate to="/" replace />;
 
@@ -42,7 +45,7 @@ export function Tips() {
   return (
     <div className="tp-page g-page-stack flex min-w-0 flex-col gap-[var(--g-space-section)] px-4 pt-safe pb-8 lg:p-0" data-testid="tips-page">
       <PageHeader
-        leading={<PageBackNavigation fallback={HOME} allowedOrigins={[HOME]} />}
+        leading={<PageBackNavigation fallback={HOME} allowedOrigins={[HOME, MORE]} />}
         title="טיפים"
         subtitle={`${TIPS.length} טיפים קצרים ממני · ${TIP_TOPICS.length} נושאים`}
       />

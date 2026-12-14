@@ -1,8 +1,8 @@
 // The road to the race: which race tips are behind, which one is now, which are ahead. Pure, no React.
 import { RACE_STEPS, type Tip } from './tips-content.ts';
 
-/** The road shows from two weeks before the race; before that the page is the topics only. */
-export const ROAD_WINDOW_DAYS = 14;
+/** The road shows from a week before the race, with the first race tip; before that the page is the topics only. */
+export const ROAD_WINDOW_DAYS = 7;
 
 export type RoadStepState = 'done' | 'now' | 'next';
 export type RoadStep = { tip: Tip; days: number; state: RoadStepState };

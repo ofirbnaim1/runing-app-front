@@ -1,7 +1,4 @@
 /* The tips corner: Home entry, the road to the race, every topic, the reading sheet. */
-.tp-home { border-color: rgba(245,213,138,.3); background: linear-gradient(255deg, rgba(245,213,138,.13), rgba(255,255,255,.04) 64%); }
-.tp-home:hover { border-color: rgba(245,213,138,.6); }
-.tp-home .st-home-ic { background: rgba(245,213,138,.16); color: #f5d58a; }
 
 .tp-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: rgba(179,92,240,.2); color: #d3a2ff; }
 .tp-ic svg { width: 18px; height: 18px; }
@@ -60,3 +57,15 @@
 .tp-read-line { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 14px; background: rgba(245,213,138,.1); border: 1px solid rgba(245,213,138,.28); font-weight: 600; color: var(--g-text) !important; font-size: 15px !important; line-height: 1.5 !important; }
 .tp-read-line svg { flex: none; width: 18px; height: 18px; margin-top: 2px; color: #f5d58a; }
 .tp-sign { font-size: 13px; color: var(--g-muted); }
+/* The road card on Home, in the week before a race */
+.tp-hroad { display: flex; flex-direction: column; gap: 4px; width: 100%; min-width: 0; padding: 16px; border-radius: 20px; border: 1px solid rgba(245,213,138,.3); background: linear-gradient(200deg, rgba(245,213,138,.12), rgba(255,255,255,.04) 55%); color: var(--g-text); text-align: start; font: inherit; cursor: pointer; }
+.tp-hroad:focus-visible { outline: 2px solid #d3a2ff; outline-offset: 2px; }
+.tp-hroad-top { display: flex; align-items: center; gap: 4px; }
+.tp-hroad-go { width: 16px; height: 16px; color: #f5d58a; }
+.tp-hroad-dots { display: flex; gap: 6px; margin: 6px 0 10px; }
+.tp-hroad-dots i { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.14); }
+.tp-hroad-dots i[data-state="done"] { background: #5fd49a; }
+.tp-hroad-dots i[data-state="now"] { background: #f5d58a; }
+.tp-hroad-now { display: flex; flex-direction: column; gap: 1px; padding: 10px 12px; border-radius: 14px; background: rgba(245,213,138,.1); border: 1px solid rgba(245,213,138,.35); }
+.tp-hroad-now em { font-style: normal; font-size: 12.5px; font-weight: 650; color: #f5d58a; }
+.tp-hroad-now b { font-size: 15px; font-weight: 600; line-height: 1.35; }

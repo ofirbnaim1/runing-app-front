@@ -23,6 +23,7 @@ export const screenChunks = {
   strength: () => import('../screens/Strength'),
   strengthWorkout: () => import('../screens/Strength'),
   tips: () => import('../screens/Tips'),
+  more: () => import('../screens/More'),
   pastRuns: () => import('../screens/PastRuns'),
   // Coach
   planningDashboard: () => import('../screens/PlanningDashboard'),

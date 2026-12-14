@@ -1,19 +1,21 @@
-import { BookOpen, CalendarCheck, CalendarDays, CalendarPlus, ClipboardList, Home, Inbox, MessageCircle, Wallet, TrendingUp, UserRound, Users, type LucideIcon } from 'lucide-react';
+import { LayoutGrid, BookOpen, CalendarCheck, CalendarDays, CalendarPlus, ClipboardList, Home, Inbox, MessageCircle, Wallet, TrendingUp, UserRound, Users, type LucideIcon } from 'lucide-react';
 import { useLocation } from 'react-router';
 import { hasCoachWorkspace, isGlobalOwner, useSession } from '../../session-provider';
 import {
-  buildPrimaryNavItems,
-  isPrimaryNavItemActive,
+  buildDockItems,
+  isDockItemActive,
   normalizeNavRole,
   type PrimaryNavItem,
   type PrimaryNavKey,
 } from '../../navigation/primaryNavigation.ts';
+import { isTipsAudience } from '../../utils/tipsAccess.ts';
 
 export const PRIMARY_NAV_ICONS: Readonly<Record<PrimaryNavKey, LucideIcon>> = {
   home: Home,
   workouts: CalendarCheck,
   progress: TrendingUp,
   messages: MessageCircle,
+  more: LayoutGrid,
   coach: ClipboardList,
   today: Inbox,
   athletes: Users,
@@ -32,17 +34,18 @@ export type ResolvedPrimaryNavItem = PrimaryNavItem & {
 /** The signed-in user's primary nav items (role-based) with icons and the active flag. */
 export function usePrimaryNav(): ResolvedPrimaryNavItem[] {
   const location = useLocation();
-  const { authContext } = useSession();
+  const { authContext, athleteEmail } = useSession();
   const isAthlete = normalizeNavRole(authContext?.role) === 'athlete';
-  const items = buildPrimaryNavItems({
+  const items = buildDockItems({
     isAthlete,
     showCoach: hasCoachWorkspace(authContext),
     showOwner: isGlobalOwner(authContext),
+    showMore: isTipsAudience(athleteEmail),
   });
 
   return items.map((item) => ({
     ...item,
     icon: PRIMARY_NAV_ICONS[item.key],
-    active: isPrimaryNavItemActive(item.path, location.pathname, isAthlete),
+    active: isDockItemActive(item, location.pathname, isAthlete),
   }));
 }

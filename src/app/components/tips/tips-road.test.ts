@@ -5,7 +5,7 @@ import { ROAD_WINDOW_DAYS, daysLeftLabel, raceRoad } from './tips-road.ts';
 
 const states = (daysUntil: number) => raceRoad({ name: 'חצי מרתון טבריה', daysUntil })?.steps.map((step) => `${step.days}:${step.state}`).join(' ');
 
-test('the road shows only from two weeks before the race, and never for a past one', () => {
+test('the road shows only from a week before the race, and never for a past one', () => {
   assert.equal(raceRoad(null), null);
   assert.equal(raceRoad({ name: 'x', daysUntil: ROAD_WINDOW_DAYS + 1 }), null);
   assert.equal(raceRoad({ name: 'x', daysUntil: -1 }), null);
@@ -14,7 +14,7 @@ test('the road shows only from two weeks before the race, and never for a past o
 });
 
 test('one step is "now": the last one already reached', () => {
-  assert.equal(states(10), '7:next 3:next 2:next 1:next 0:next');
+  assert.equal(states(10), undefined);
   assert.equal(states(7), '7:now 3:next 2:next 1:next 0:next');
   assert.equal(states(5), '7:now 3:next 2:next 1:next 0:next');
   assert.equal(states(3), '7:done 3:now 2:next 1:next 0:next');
