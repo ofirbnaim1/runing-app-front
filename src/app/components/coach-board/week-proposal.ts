@@ -800,9 +800,10 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
     }
     // …and within 30% more work than the last one really had: a bigger jump waits on the same step, until that
     // step was run twice in a row (a ladder with a wide gap would otherwise never be climbed). Not `held`: the same
-    // workout again is the point here, another structure would never make it "twice in a row".
+    // workout again is the point here, another structure would never make it "twice in a row". Only a step the cap
+    // would let through waits: one above the cap is never climbed, so there the cap holds it and variety answers.
     const lastWork = last.runSeconds != null && last.runSeconds > 0 ? last.runSeconds : workSeconds(ladder[at]);
-    if (step > 0 && index === at + 1 && index < ladder.length && workSeconds(ladder[index]) > lastWork * (1 + RISE_MAX_SHARE) && !ranTwice(input.recent, input.workoutType)) {
+    if (step > 0 && index === at + 1 && index < ladder.length && index <= top && workSeconds(ladder[index]) > lastWork * (1 + RISE_MAX_SHARE) && !ranTwice(input.recent, input.workoutType)) {
       index = at;
       why = t('Same step: the next one is over {percent}% more work than the last one', { percent: Math.round(RISE_MAX_SHARE * 100) });
     }
