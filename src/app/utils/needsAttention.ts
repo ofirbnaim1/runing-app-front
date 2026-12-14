@@ -38,6 +38,8 @@ export const ATTENTION_REASON_ORDER = [
   'app_not_moved',
   'app_not_installed',
   'push_off',
+  // The athlete asked Garmin for their export file 3+ days ago and has not imported their past runs yet.
+  'history_file_pending',
   'no_recent_run',
   // Info only: the athlete approved the club's own Garmin app in the last 7 days.
   'garmin_moved',
@@ -45,6 +47,8 @@ export const ATTENTION_REASON_ORDER = [
   // ("installed" for an athlete who joined after the move and never had another address).
   'app_moved',
   'app_installed',
+  // Info only: the athlete imported their past runs in the last 7 days.
+  'history_imported',
 ] as const;
 
 export type AttentionTone = 'missed' | 'partial' | 'planned' | 'neutral';
@@ -88,6 +92,8 @@ const REASON_INFO: Record<string, Omit<AttentionReasonInfo, 'reason'>> = {
   push_off: { label: tk('Notifications off'), action: tk('Ask them to turn on notifications'), tone: 'partial' },
   app_moved: { label: tk('Moved to the new address'), action: tk('Nothing to do'), tone: 'neutral' },
   app_installed: { label: tk('Installed the app'), action: tk('Nothing to do'), tone: 'neutral' },
+  history_file_pending: { label: tk('Waiting for the past runs file'), action: tk('Ask them whether the file arrived by email'), tone: 'partial' },
+  history_imported: { label: tk('Past runs imported'), action: tk('Open the athlete'), tone: 'neutral' },
 };
 
 function normalize(reason: string | null | undefined): string {
@@ -207,6 +213,7 @@ export function getAttentionShortAction(reason: string | null | undefined): stri
     case 'no_recent_run':
     case 'app_not_moved':
     case 'app_not_installed':
+    case 'history_file_pending':
     case 'push_off': return t('Message');
     case 'app_moved':
     case 'app_installed': return t('Open');
