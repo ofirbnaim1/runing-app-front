@@ -37,6 +37,7 @@ import { TipsHomeCard } from '../components/home/TipsHomeCard';
 import { PastRunsHomeCard } from '../components/past-runs/PastRunsHomeCard';
 import { StrengthNews } from '../components/home/StrengthNews';
 import { isStrengthAudience } from '../utils/strengthAccess.ts';
+import { isTipsAudience } from '../utils/tipsAccess.ts';
 import { isStrengthNewsDue } from '../utils/strengthNews.ts';
 import { INTAKE_PATH, isIntakeCardShown } from '../utils/intake.ts';
 import { GARMIN_HEALTH_PERMISSION_WARNING, isGarminAppMoveNeeded, isGarminHealthExportBlocked, isGarminWorkoutImportBlocked, navigateToGarminConnection, navigateToGarminReconnect, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
@@ -469,7 +470,7 @@ export function Home() {
           <NearestGoalCard className="order-2" />
           <HomeWeekStrip className="order-3" days={weekStrip} progress={weekProgress} />
           {isStrengthAudience(athleteEmail) ? <StrengthHomeCard className="order-4" /> : null}
-          <TipsHomeCard className="order-4" />
+          {isTipsAudience(athleteEmail) ? <TipsHomeCard className="order-4" /> : null}
           <PastRunsHomeCard className="order-4" enabled={isAthlete} />
         </div>
 

@@ -1,4 +1,4 @@
-/* The tips corner (prototype, owner sketch 2026-12-14): Home entry, three layouts of the page, the reading sheet. */
+/* The tips corner: Home entry, the road to the race, every topic, the reading sheet. */
 .tp-home { border-color: rgba(245,213,138,.3); background: linear-gradient(255deg, rgba(245,213,138,.13), rgba(255,255,255,.04) 64%); }
 .tp-home:hover { border-color: rgba(245,213,138,.6); }
 .tp-home .st-home-ic { background: rgba(245,213,138,.16); color: #f5d58a; }
@@ -9,32 +9,13 @@
 .tp-ic[data-topic="food"] { background: rgba(95,212,154,.14); color: #8fe3c0; }
 .tp-ic[data-topic="sleep"] { background: rgba(147,164,255,.16); color: #a9b8ff; }
 .tp-ic[data-topic="recovery"] { background: rgba(255,159,182,.14); color: #ff9fb6; }
-.tp-ic-lg { width: 46px; height: 46px; border-radius: 15px; }
-.tp-ic-lg svg { width: 23px; height: 23px; }
 
-/* a: library by topic */
-.tp-chips { display: flex; gap: 8px; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
-.tp-chips::-webkit-scrollbar { display: none; }
-.tp-chips .g-chip { flex: none; }
-@media (min-width: 1024px) { .tp-chips { margin-inline: 0; padding-inline: 0; flex-wrap: wrap; } }
-.tp-topic { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.tp-topic-head { display: flex; align-items: center; gap: 12px; }
-.tp-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-@media (min-width: 1024px) { .tp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
-.tp-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 14px 16px; border-radius: 18px; border: 1px solid rgba(255,255,255,.09); color: var(--g-text); text-align: start; font: inherit; cursor: pointer; transition: border-color .15s; }
-.tp-card:hover { border-color: rgba(179,92,240,.55); }
-.tp-card:focus-visible, .tp-tile:focus-visible, .tp-step:focus-visible, .tp-acc-row:focus-visible { outline: 2px solid #d3a2ff; outline-offset: 2px; }
-.tp-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 650; color: #d3a2ff; }
-.tp-card-top em { font-style: normal; font-weight: 500; color: #f5d58a; }
-.tp-card-name { font-size: 17px; font-weight: 650; line-height: 1.3; }
-.tp-card-line { font-size: 13.5px; line-height: 1.5; color: var(--g-text-2); text-wrap: pretty; }
-.tp-card-go { display: inline-flex; align-items: center; gap: 2px; margin-top: 4px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.07); font-size: 13px; font-weight: 600; color: var(--g-accent); }
-.tp-card-go svg { width: 16px; height: 16px; }
-@media (min-width: 1024px) { .tp-card { padding: 18px 20px; } .tp-card-line { min-height: 3em; } }
-
-/* b: the road to the race + every topic */
+/* The road to the race + every topic. Without a near race the topics take the whole width. */
 .tp-road-grid { display: flex; flex-direction: column; gap: var(--g-space-section); min-width: 0; }
 @media (min-width: 1024px) { .tp-road-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); align-items: start; gap: 20px; } }
+.tp-road-grid { width: 100%; }
+.tp-road-grid[data-road="false"] { display: flex; align-items: stretch; max-width: 820px; }
+.tp-step:focus-visible, .tp-acc-row:focus-visible, .tp-acc-tip:focus-visible { outline: 2px solid #d3a2ff; outline-offset: 2px; }
 .tp-road { display: flex; flex-direction: column; gap: 2px; padding: 18px; border-radius: 20px; border: 1px solid rgba(245,213,138,.3); background: linear-gradient(200deg, rgba(245,213,138,.12), rgba(255,255,255,.04) 55%); }
 .tp-road-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 650; color: #f5d58a; }
 .tp-road-eyebrow svg { width: 14px; height: 14px; }
@@ -72,26 +53,6 @@
 .tp-acc-tip b { font-size: 14.5px; font-weight: 600; }
 .tp-acc-tip span span { font-size: 13px; color: var(--g-text-2); line-height: 1.45; }
 .tp-acc-tip svg { flex: none; width: 16px; height: 16px; color: var(--g-accent); }
-
-/* c: topic tiles that open a swipe deck */
-.tp-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-@media (min-width: 1024px) { .tp-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
-.tp-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 16px; border-radius: 20px; border: 1px solid rgba(255,255,255,.09); color: var(--g-text); text-align: start; font: inherit; cursor: pointer; }
-.tp-tile:hover { border-color: rgba(179,92,240,.55); }
-.tp-tile b { margin-top: 10px; font-size: 17px; font-weight: 650; }
-.tp-tile-note { font-size: 13px; line-height: 1.45; color: var(--g-text-2); min-height: 2.9em; }
-.tp-tile-n { display: inline-flex; align-items: center; gap: 2px; margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--g-accent); }
-.tp-tile-n svg { width: 16px; height: 16px; }
-.tp-tile[data-topic="race"] { grid-column: 1 / -1; border-color: rgba(245,213,138,.3); background: linear-gradient(255deg, rgba(245,213,138,.12), rgba(255,255,255,.04) 64%); }
-.tp-tile[data-topic="race"] .tp-tile-note { min-height: 0; }
-@media (min-width: 1024px) { .tp-tile[data-topic="race"] { grid-column: span 2; } .tp-tile { padding: 20px; } }
-.tp-deck { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: -16px; padding: 2px 16px 10px; scrollbar-width: none; }
-.tp-deck::-webkit-scrollbar { display: none; }
-.tp-slide { flex: none; width: 86%; scroll-snap-align: center; display: flex; flex-direction: column; gap: 8px; padding: 18px; border-radius: 20px; border: 1px solid rgba(255,255,255,.1); }
-.tp-slide-n { font-size: 12.5px; color: var(--g-muted); }
-.tp-slide b { font-size: 19px; font-weight: 700; line-height: 1.3; }
-.tp-slide p { margin: 0; font-size: 15px; line-height: 1.65; color: var(--g-text-2); text-wrap: pretty; }
-@media (min-width: 1024px) { .tp-slide { width: 72%; } }
 
 /* The reading sheet */
 .tp-read { display: flex; flex-direction: column; gap: 12px; }
