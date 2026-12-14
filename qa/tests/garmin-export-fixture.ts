@@ -1,3 +1,4 @@
+import { deflateRawSync } from 'node:zlib';
 import type { Request } from '@playwright/test';
 
 // A tiny Garmin account export, built in memory for the past-runs import tests (history-import.spec, past-runs.spec).
@@ -16,29 +17,35 @@ export function fitFile(type: number, createdAt: Date): Buffer {
   return bytes;
 }
 
-/** A ZIP with stored members (no CRC: the app's reader does not check it). */
-export function zip(members: { name: string; data: Buffer }[]): Buffer {
+/**
+ * A ZIP (no CRC: the app's reader does not check it). Members are stored, or deflated like Garmin's own
+ * export when `deflate` is set.
+ */
+export function zip(members: { name: string; data: Buffer }[], deflate = false): Buffer {
   const parts: Buffer[] = [];
   const central: Buffer[] = [];
   let offset = 0;
   for (const member of members) {
     const name = Buffer.from(member.name, 'utf-8');
+    const body = deflate ? deflateRawSync(member.data) : member.data;
     const local = Buffer.alloc(30 + name.length);
     local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt32LE(member.data.length, 18);
+    local.writeUInt16LE(deflate ? 8 : 0, 8);
+    local.writeUInt32LE(body.length, 18);
     local.writeUInt32LE(member.data.length, 22);
     local.writeUInt16LE(name.length, 26);
     name.copy(local, 30);
-    parts.push(local, member.data);
+    parts.push(local, body);
     const entry = Buffer.alloc(46 + name.length);
     entry.writeUInt32LE(0x02014b50, 0);
-    entry.writeUInt32LE(member.data.length, 20);
+    entry.writeUInt16LE(deflate ? 8 : 0, 10);
+    entry.writeUInt32LE(body.length, 20);
     entry.writeUInt32LE(member.data.length, 24);
     entry.writeUInt16LE(name.length, 28);
     entry.writeUInt32LE(offset, 42);
     name.copy(entry, 46);
     central.push(entry);
-    offset += local.length + member.data.length;
+    offset += local.length + body.length;
   }
   const directory = Buffer.concat(central);
   const end = Buffer.alloc(22);
@@ -69,6 +76,24 @@ export function exportZip(): Buffer {
     { name: 'DI_CONNECT/DI-Connect-Uploaded-Files/UploadedFiles_0-_Part1.zip', data: inner },
     { name: 'DI_CONNECT/DI-Connect-Wellness/sleep.json', data: Buffer.from('[]') },
   ]);
+}
+
+/**
+ * An export shaped like a real one: deflated, with thousands of daily-health files around a few runs.
+ * The owner's real export (2026-12-14) held 34,173 .fit files, 152 of them runs of the last 3 months.
+ */
+export function realisticExportZip(healthFiles: number): Buffer {
+  const members = [
+    { name: 'runner@example.com_101.fit', data: fitFile(4, daysAgo(5)) },
+    { name: 'runner@example.com_102.fit', data: fitFile(4, daysAgo(12)) },
+    // One the app already has, like any athlete whose watch is connected (else the file reads as another account's).
+    { name: 'runner@example.com_103_known.fit', data: fitFile(4, daysAgo(20)) },
+  ];
+  for (let i = 0; i < healthFiles; i += 1) {
+    members.push({ name: `runner@example.com_9${i}_WELLNESS.fit`, data: fitFile(32, daysAgo(i % 80)) });
+  }
+  const inner = zip(members, true);
+  return zip([{ name: 'DI_CONNECT/DI-Connect-Uploaded-Files/UploadedFiles_0-_Part1.zip', data: inner }], true);
 }
 
 export const RECENT_FILES = ['runner@example.com_101.fit', 'runner@example.com_102.fit', 'runner@example.com_103_known.fit', 'runner@example.com_104_bike.fit'];
