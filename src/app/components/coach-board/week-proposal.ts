@@ -769,9 +769,10 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
     const fromLast = stepFromLast(last, input.feedback);
     // The session the coach gave himself is the floor: not run is no reason to go under it (his answer, 2026-12-12).
     // One far above the cap still comes down into it.
-    const held = fromLast.step < 0 && !last.executed && !last.fromProposal && at <= top;
-    const step = held ? 0 : fromLast.step;
-    const stepWhy = held ? t('Same step: the last one was not run, and it is the size you gave') : fromLast.why;
+    // (Not `held`: that one is a step up stopped on a workout the athlete ran, which gets another structure.)
+    const keptSize = fromLast.step < 0 && !last.executed && !last.fromProposal && at <= top;
+    const step = keptSize ? 0 : fromLast.step;
+    const stepWhy = keptSize ? t('Same step: the last one was not run, and it is the size you gave') : fromLast.why;
     index = at + step;
     why = handBuilt ? `${t('From your own session: the step nearest its work')} · ${stepWhy}` : stepWhy;
     // A step up stays within one level above the athlete's.
