@@ -32,14 +32,14 @@ test('workout details lets the athlete rate their run; coaches read it in the ch
   assert.match(details, /\[location\.hash, routeState\?\.focusFeedback, workout\?\.activityId\]/);
 });
 
-test('athlete Home shows a small prompt for the newest unrated run of the last 48 hours', () => {
+test('athlete Home asks about an unrated run only inside the Today card, with no card of its own', () => {
   const home = read('src/app/screens/Home.tsx');
   assert.match(home, /const feedbackPromptRun = pickFeedbackPromptRun\(dashboard\.recentWorkouts\);/);
-  // A run of today is rated from the Today card ("How was it?"); an older one keeps the small prompt.
+  // A run of today is rated from the Today card ("How was it?").
   assert.match(home, /feedbackActivityId=\{feedbackInTodayCard \? feedbackPromptRun\?\.activityId : null\}/);
-  assert.match(home, /\{feedbackPromptRun && !feedbackInTodayCard \? \(\s*<GlassCard as="section" padding="sm"/);
-  assert.match(home, /\{getFeedbackPromptTitle\(feedbackPromptRun\)\}/);
-  assert.match(home, /onClick=\{\(\) => openFeedback\(feedbackPromptRun\)\}>\{t\('Rate it'\)\}<\/button>/);
+  // 2026-12-14, the owner's call: no "How did yesterday's run feel?" card for a run that was not rated.
+  assert.doesNotMatch(home, /feedback-prompt|getFeedbackPromptTitle|'Rate it'/);
+  assert.doesNotMatch(read('src/app/i18n/he/workouts.ts'), /How did yesterday's run feel\?/);
   const openFeedback = home.slice(home.indexOf('const openFeedback'), home.indexOf('const handleOpenTodayResult'));
   assert.match(openFeedback, /navigate\(`\/workout\/\$\{workout\.activityId\}`/);
   assert.match(openFeedback, /focusFeedback: true/);

@@ -228,9 +228,6 @@ export const workoutsHe: Dictionary = {
   Moderate: 'בינוני',
   Hard: 'קשה',
   Max: 'מרבי',
-  "How did today's run feel?": 'איך הייתה הריצה של היום?',
-  "How did yesterday's run feel?": 'איך הייתה הריצה של אתמול?',
-  'How did your run feel?': 'איך הייתה הריצה?',
 
   // Route, streams, charts
   Start: 'התחלה',
