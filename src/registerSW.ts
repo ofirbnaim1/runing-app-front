@@ -33,7 +33,8 @@ export function registerAppServiceWorker() {
 
   const updateServiceWorker = registerSW({
     immediate: true,
-    // A new version took over: without this the plugin reloads at once, and the boot splash played twice.
+    // A new version took over: without this the plugin reloads at once, and the boot splash showed twice.
+    // The reload waits until the app is in the background.
     onNeedReload() {
       reloadWhenUnseen()
     },
