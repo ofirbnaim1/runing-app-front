@@ -20,7 +20,7 @@ Object.assign(globalThis, {
   },
 });
 
-const { splashStartedAt, splashEnded, isSplashUp, reloadWhenUnseen } = await import('./bootSplash.ts');
+const { splashStartedAt, splashEnded, reloadWhenUnseen } = await import('./bootSplash.ts');
 
 test('a splash after a reload under it carries on from the first one instead of filling again', () => {
   const first = splashStartedAt(1_000_000);
@@ -31,20 +31,23 @@ test('a splash after a reload under it carries on from the first one instead of 
   assert.equal(splashStartedAt(1_020_000), 1_020_000);
 });
 
-test('a new version reloads at once only while the splash covers the screen', () => {
+// Owner 2026-12-14: on the sign-in screen the logo showed, went away and showed again a little lower. A new version
+// that took over while the splash was still up reloaded the page under it, and the splash is gone while it comes back.
+test('a new version never reloads in front of the person, not under the splash either', () => {
   let reloads = 0;
-  assert.equal(isSplashUp(), true);
+  // The splash is still up (nothing ended it) and the app is on screen.
   reloadWhenUnseen(() => { reloads += 1; });
-  assert.equal(reloads, 1);
+  assert.equal(reloads, 0, 'under the splash: no reload, the logo would show twice');
 
   splashEnded();
   assert.equal(store.size, 0);
-  reloadWhenUnseen(() => { reloads += 1; });
-  assert.equal(reloads, 1, 'the app is on screen: no restart in front of the person');
   listeners.forEach((listener) => listener());
-  assert.equal(reloads, 1, 'still visible');
+  assert.equal(reloads, 0, 'still visible');
   doc.visibilityState = 'hidden';
   listeners.forEach((listener) => listener());
-  assert.equal(reloads, 2, 'reloads once the app is in the background');
+  assert.equal(reloads, 1, 'reloads once the app is in the background');
   assert.equal(listeners.size, 0);
+
+  reloadWhenUnseen(() => { reloads += 1; });
+  assert.equal(reloads, 2, 'already in the background: at once');
 });
