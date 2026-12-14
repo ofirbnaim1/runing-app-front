@@ -67,6 +67,7 @@ export const metricsHe: Dictionary = {
   "Nice!": "יופי!",
   "{who} updated the profile on {entered}": "{who} עדכן/ה את הפרופיל ב-{entered}",
   "{who} updated the profile": "{who} עדכן/ה את הפרופיל",
+  "Heart-rate band 70%": "טווח דופק 70%",
 
   // Validation
   "Pace must be between {min} and {max} per km.": "הקצב צריך להיות בין {min} ל-{max} לק\"מ.",

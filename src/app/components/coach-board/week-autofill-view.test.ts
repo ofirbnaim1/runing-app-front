@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { WeekAutofillAthleteContext } from '../../api/planning-contracts.ts';
 import { setLang } from '../../i18n/i18n.ts';
@@ -104,6 +105,15 @@ test('quick actions adjust from the typed target, else last week', () => {
   assert.equal(adjustTarget({ ...draftFromContext(context), target: '100' }, context, 1.05), 105);
   assert.equal(adjustTarget({ ...draftFromContext(context), target: '' }, context, 0.9), 68);
   assert.equal(adjustTarget(undefined, undefined, 1.05), null);
+});
+
+test('the coach metrics card always shows the 70% heart-rate band, from the same rule', () => {
+  const card = readFileSync('src/app/components/metrics/AthleteMetricsCard.tsx', 'utf8');
+  assert.match(card, /easyHrBand\(data\?\.current\?\.maxHr\?\.value\)/);
+  assert.match(card, /data-testid="easy-hr-band-row"/);
+  // The range is isolated left-to-right inside the Hebrew line, so it never reads 131–126.
+  assert.match(card, /ltr\(`\$\{easyBand\.low\}–\$\{easyBand\.high\}`\)/);
+  assert.match(readFileSync('src/app/i18n/he/metrics.ts', 'utf8'), /"Heart-rate band 70%": "טווח דופק 70%"/);
 });
 
 test('easy heart-rate band is 70% of the athlete own max HR, 5 bpm wide', () => {
