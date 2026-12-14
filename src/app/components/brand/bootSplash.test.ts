@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 
 // Owner 2026-12-13: opening the app, the logo filled once and then again. A new version taking over reloaded the
 // page at once, and the splash after the reload started the fill from the beginning.
@@ -20,7 +21,24 @@ Object.assign(globalThis, {
   },
 });
 
-const { splashStartedAt, splashEnded, reloadWhenUnseen } = await import('./bootSplash.ts');
+const { splashStartedAt, splashEnded, reloadWhenUnseen, splashStillHeight } = await import('./bootSplash.ts');
+
+// Owner's screen recording 2026-12-14 (installed iPhone app, 874pt screen): half a second into the fill the logo
+// jumped about 32pt lower, when the window grew by the top safe area under the splash.
+test('in the installed iPhone app the splash is as tall as the screen, so the logo does not move with the window', () => {
+  const iphone = { standalone: true, screenHeight: 874, innerWidth: 402 };
+  // The window before the first screen is built (short by the top safe area) and after: the same splash height.
+  assert.equal(splashStillHeight({ ...iphone, innerHeight: 812 }), 874);
+  assert.equal(splashStillHeight({ ...iphone, innerHeight: 874 }), 874);
+  // Safari, Android and the computer: the splash fills the window as before.
+  assert.equal(splashStillHeight({ ...iphone, standalone: false, innerHeight: 760 }), null);
+  assert.equal(splashStillHeight({ standalone: undefined, screenHeight: 915, innerWidth: 412, innerHeight: 800 }), null);
+  // The phone on its side: the screen's height is still the portrait one.
+  assert.equal(splashStillHeight({ standalone: true, screenHeight: 874, innerWidth: 874, innerHeight: 402 }), null);
+
+  const splash = readFileSync(new URL('./BrandSplash.tsx', import.meta.url), 'utf-8');
+  assert.match(splash, /className="rc-splash" style=\{stillHeight \? \{ bottom: 'auto', height: stillHeight \} : undefined\}/);
+});
 
 test('a splash after a reload under it carries on from the first one instead of filling again', () => {
   const first = splashStartedAt(1_000_000);
