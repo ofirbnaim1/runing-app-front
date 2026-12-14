@@ -12,6 +12,7 @@ import {
   CloudOff,
   FileHeart,
   HeartPulse,
+  History,
   MessageCircle,
   MessageSquareText,
   Smartphone,
@@ -52,6 +53,8 @@ const REASON_ICONS: Record<string, LucideIcon> = {
   push_off: BellOff,
   app_installed: Smartphone,
   garmin_moved: ArrowRightLeft,
+  history_file_pending: History,
+  history_imported: History,
 };
 
 export function AttentionReasonIcon({ reason, className }: { reason: string; className?: string }) {
