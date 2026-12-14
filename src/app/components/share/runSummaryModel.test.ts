@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { StepBlock } from '../../utils/plannedVsActualSummary.ts';
-import { buildMainSet, buildStrip, hasMainCard, repPages, shareTitle, structureLabel, workoutTypeCode } from './runSummaryModel.ts';
+import { buildMainSet, buildStrip, foldedStructureLabel, hasMainCard, repPages, SHARE_TITLE_MAX, shareTitle, structureLabel, workoutTypeCode } from './runSummaryModel.ts';
 
 let key = 0;
 function block(kind: StepBlock['kind'], km: number, pace: number | null, target?: number): StepBlock {
@@ -30,6 +30,26 @@ test('structureLabel folds repeating lengths into units', () => {
   assert.equal(structureLabel(['2K', '2K', '2K', '2K', '2K', '1.5K', '500m', '1.5K', '500m']), '5×2K › 2×(1.5K+500m)');
   assert.equal(structureLabel(['1K', '1K', '1K']), '3×1K');
   assert.equal(structureLabel(['2K', '1K', '500m']), '2K › 1K › 500m');
+});
+
+test('the shared name folds a unit of units: 2m then 3×1m, seven times, is one short name', () => {
+  const lengths = Array.from({ length: 7 }, () => ['2m', '1m', '1m', '1m']).flat();
+  assert.equal(structureLabel(lengths), Array.from({ length: 7 }, () => '2m › 3×1m').join(' › '));
+  assert.equal(foldedStructureLabel(lengths), '7×(2m+3×1m)');
+  assert.equal(foldedStructureLabel(['2K', '2K', '1.5K', '500m', '1.5K', '500m']), '2×2K › 2×(1.5K+500m)');
+  assert.equal(foldedStructureLabel(['2K', '1K', '500m']), '2K › 1K › 500m');
+  const base = buildMainSet(frtk());
+  assert.ok(base);
+  const main = { ...base, reps: lengths.map((length) => ({ ...base.reps[0], length })) };
+  assert.equal(shareTitle('FRTK·7×(2m@10K/1m+3×(1m@5K/1m))', main), 'FRTK · 7×(2m+3×1m)');
+});
+
+test('a name that stays long even folded is the type alone, never a shrunk line', () => {
+  const main = buildMainSet(frtk());
+  assert.ok(main);
+  const long = { ...main, reps: ['3K', '2K', '1.5K', '1K', '800m', '600m', '400m', '300m', '200m'].map((length) => ({ ...main.reps[0], length })) };
+  assert.equal(shareTitle('FRTK·3K@T›2K@T', long), 'FRTK');
+  assert.ok(SHARE_TITLE_MAX >= 'FRTK · 5×2K › 8×(1.5K+500m)'.length);
 });
 
 test('the main part of the FRTK: 21 reps in three groups, one name of 27 characters', () => {

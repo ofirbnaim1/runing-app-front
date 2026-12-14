@@ -1,7 +1,7 @@
 // Canvas drawing of the summary images (owner 2026-12-11): the run summary, the main part, and the carousel pages
 // (summary, reps chart, reps table). Everything is drawn in a 1080-wide design space, right to left.
 import type { ShareSize } from './shareCardModel.ts';
-import { drawBackground, drawBrand, drawTrace, measure, STORY_MIN_HEIGHT, text, W, type ShareBackground, type ShareBrand, type ShareCardData } from './shareCardRender.ts';
+import { drawBackground, drawBrandLockup, drawTrace, measure, STORY_MIN_HEIGHT, text, W, type ShareBackground, type ShareBrand, type ShareCardData } from './shareCardRender.ts';
 import { structureParts, type MainRep, type MainSet, type RepTone, type StripBar } from './runSummaryModel.ts';
 
 export type SummaryImageKind =
@@ -78,7 +78,24 @@ const recoveryColor = () => (dark ? 'rgba(23,20,30,0.16)' : 'rgba(255,255,255,0.
 const hair = (alpha: number) => (dark ? `rgba(23,20,30,${alpha})` : `rgba(255,255,255,${alpha})`);
 const workColor = () => (dark ? '#d99a3c' : AMBER);
 type TxOpts = Parameters<typeof text>[4];
-const tx = (ctx: CanvasRenderingContext2D, value: string, x: number, y: number, o: TxOpts) => text(ctx, value, x, y, { color: ink(), ...o });
+// A transparent image lands on a photo nobody chose: white text gets a wide dark glow under its shadow, and its
+// captions go near-opaque (owner 2026-12-14: the numbers sank into a bright sky). Set per drawing.
+let halo = false;
+const captionAlpha = () => (halo ? 0.95 : 0.72);
+const captionWeight = () => (halo ? 600 : 500);
+const tx = (ctx: CanvasRenderingContext2D, value: string, x: number, y: number, o: TxOpts) => {
+  if (halo) {
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 34; ctx.shadowOffsetY = 0;
+    text(ctx, value, x, y, { color: ink(), ...o });
+    ctx.restore();
+  }
+  text(ctx, value, x, y, { color: ink(), ...o });
+};
+/** The summary's own sizes in the 1080 design space (owner 2026-12-14: they must read on a story shrunk to 40%). */
+export const SUMMARY_TITLE_SIZE = 58;
+export const SUMMARY_LEGEND_SIZE = 38;
+export const SUMMARY_BRAND_MARK = 116;
+const BRAND_GAP = 52;
 
 export const toneColor = (tone: RepTone): string => (tone === 'fast' ? PEACH : tone === 'slow' ? BLUE : dark ? 'rgba(23,20,30,0.5)' : 'rgba(255,255,255,0.62)');
 
@@ -137,8 +154,8 @@ function legend(ctx: CanvasRenderingContext2D, items: Array<{ color: string; lab
  * always Latin, so right-aligning it left it hanging off the right edge (owner 2026-12-11). The summary has no
  * date line (owner 2026-12-11). The main-part pages keep their right-aligned heading with its subtitle.
  */
-function header(ctx: CanvasRenderingContext2D, data: SummaryCardData, x: number, y: number, maxWidth: number, k: number, align: 'center' | 'right' = 'right') {
-  if (data.title) tx(ctx, data.title, x, y, { size: Math.round(46 * k), weight: 800, align, dir: titleDir(data.title), maxWidth });
+function header(ctx: CanvasRenderingContext2D, data: SummaryCardData, x: number, y: number, maxWidth: number, k: number, align: 'center' | 'right' = 'right', titleSize = 46) {
+  if (data.title) tx(ctx, data.title, x, y, { size: Math.round(titleSize * k), weight: 800, align, dir: titleDir(data.title), maxWidth });
   if (data.subtitle) tx(ctx, data.subtitle, x, y + (data.title ? Math.round(54 * k) : 0), { size: Math.round(30 * k), weight: 500, align, dir: titleDir(data.subtitle), alpha: 0.72, maxWidth });
 }
 
@@ -176,7 +193,7 @@ function statRow(ctx: CanvasRenderingContext2D, stats: Array<{ label: string; va
   stats.forEach((stat, i) => {
     const cx = x1 - col * i - col / 2;
     tx(ctx, stat.value, cx, valueY, { size: valueSize, weight: 700, align: 'center', dir: 'ltr' });
-    tx(ctx, stat.label, cx, labelY, { size: labelSize, weight: 500, align: 'center', dir: 'rtl', alpha: 0.72 });
+    tx(ctx, stat.label, cx, labelY, { size: labelSize, weight: captionWeight(), align: 'center', dir: 'rtl', alpha: captionAlpha() });
   });
   ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.fillStyle = dark ? 'rgba(23,20,30,0.14)' : 'rgba(255,255,255,0.16)';
   for (let i = 1; i < n; i += 1) ctx.fillRect(Math.round(x1 - col * i) - 1, y + 6, 2, labelY - y - 4);
@@ -199,7 +216,7 @@ function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, sol
 
   // What the card holds, top to bottom: the workout name, the big number, the row of numbers, the structure strip.
   const title = L.title ? data.title : '';
-  const headH = title ? Math.round(46 * k) : 0;
+  const headH = title ? Math.round(SUMMARY_TITLE_SIZE * k) : 0;
   const heroStat = look.style === 'row' ? null : stats.find((s) => s.key === 'distance') ?? (look.style === 'big' ? stats[0] ?? null : null);
   const heroBase = Math.round((look.style === 'big' ? 300 : 210) * k);
   const heroSize = heroStat ? rowSize(ctx, [heroStat.value], heroBase, pw - inner * 2 - Math.round(170 * k), 800) : 0;
@@ -210,12 +227,14 @@ function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, sol
   const rowH = n ? Math.round(rowValue * 0.8 + 28 * k * 1.6 + 12 * k) : 0;
   const stripOn = L.strip && look.style !== 'big' && data.strip.length > 0;
   const stripH = stripOn ? Math.round(130 * k) : 0;
-  const legendH = stripOn ? Math.round(64 * k) : 0;
+  const ls = Math.round(SUMMARY_LEGEND_SIZE * k);
+  const legendH = stripOn ? Math.round(ls * 2.25) : 0;
   const blocks = [headH, heroH, rowH, stripH ? stripH + legendH : 0].filter((h) => h > 0);
   const contentH = blocks.reduce((sum, h) => sum + h, 0) + gap * Math.max(0, blocks.length - 1);
   const cardOn = L.card && blocks.length > 0;
 
-  const brandRoom = story ? 150 : 120;
+  // The brand sits right under the content, wherever the content ends: room for the gap, the mark and a margin.
+  const brandRoom = Math.round((BRAND_GAP + SUMMARY_BRAND_MARK + 62) * k);
   let bottom = size.height - brandRoom;
   let top = cardOn ? bottom - contentH - inner * 2 : bottom;
   const mapTop = story ? 110 : 70;
@@ -224,7 +243,7 @@ function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, sol
   const mapBottom = behind ? bottom - 20 : cardOn ? top - (story ? 70 : 50) : bottom - 40;
   const traced = withTrace && L.map && hasTrace(data) && mapBottom - mapTop > 220
     && drawTrace(ctx, { ...data.trace } as ShareCardData, PAD, mapTop, W - PAD * 2, mapBottom - mapTop, '#d9b8ff', solid || dark, behind ? 0.32 : 1);
-  if (!cardOn) return traced ? mapBottom : mapTop;
+  if (!cardOn) return traced ? mapBottom : Math.round(size.height / 2);
   if (!traced || behind) {
     // No map (turned off, or a treadmill run), or the map behind it: the card sits in the middle, not under an empty sky.
     const height = bottom - top;
@@ -236,7 +255,7 @@ function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, sol
 
   let y = top + inner;
   if (headH) {
-    header(ctx, { ...data, title, subtitle: '' }, (left + right) / 2, y + Math.round(40 * k), pw - inner * 2, k, 'center');
+    header(ctx, { ...data, title, subtitle: '' }, (left + right) / 2, y + Math.round(SUMMARY_TITLE_SIZE * 0.87 * k), pw - inner * 2, k, 'center', SUMMARY_TITLE_SIZE);
     y += headH + gap;
   }
   if (heroStat) {
@@ -262,9 +281,8 @@ function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, sol
     drawStrip(ctx, data.strip, left, y, right - left, stripH);
     const items = [{ color: easyColor(), label: data.labels.warmCool }];
     if (data.strip.some((bar) => bar.kind === 'work')) items.push({ color: workColor(), label: data.main ? `${data.labels.mainPart} · ${data.main.distanceKm.toFixed(1).replace(/\.0$/, '')} ${data.labels.km}` : data.labels.mainPart });
-    const ls = Math.round(28 * k);
     const legendW = items.reduce((sum, item) => sum + ls * 0.8 + 12 + measure(ctx, item.label, 500, ls) + ls * 1.4, 0) - ls * 1.4;
-    legend(ctx, items, Math.round((left + right) / 2 + legendW / 2), y + stripH + Math.round(50 * k), ls);
+    legend(ctx, items, Math.round((left + right) / 2 + legendW / 2), y + stripH + Math.round(ls * 1.8), ls);
   }
   return bottom;
 }
@@ -422,8 +440,9 @@ export function drawSummaryImage(ctx: CanvasRenderingContext2D, o: SummaryRender
   drawBackground(ctx, o.size, sticker ? { kind: 'transparent' } : o.background);
   const solid = sticker || o.background.kind === 'transparent' || o.background.kind === 'photo';
   // Dark text sits on a light photo: a soft light halo instead of a dark shadow.
-  ctx.shadowColor = dark ? 'rgba(255,255,255,0.35)' : solid ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.25)';
-  ctx.shadowBlur = solid ? 12 : 6;
+  halo = !dark && (sticker || o.background.kind === 'transparent');
+  ctx.shadowColor = dark ? 'rgba(255,255,255,0.35)' : halo ? 'rgba(0,0,0,0.75)' : solid ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.25)';
+  ctx.shadowBlur = halo ? 8 : solid ? 12 : 6;
   ctx.shadowOffsetY = dark ? 0 : 2;
   const image = o.image;
   let bottom = o.size.height;
@@ -431,11 +450,15 @@ export function drawSummaryImage(ctx: CanvasRenderingContext2D, o: SummaryRender
   else if (image.kind === 'main') drawMain(ctx, o, solid);
   else if (image.kind === 'chart') drawChartPage(ctx, o, solid, image.page, image.pages);
   else drawTablePage(ctx, o, solid, image);
-  // A sticker is cropped to its content: the brand goes right under it, not at the far bottom edge.
-  const brandSize = sticker && image.kind === 'summary' ? { ...o.size, height: Math.min(o.size.height, bottom + 110) } : o.size;
-  drawBrand(ctx, { brand: o.data.brand } as ShareCardData, brandSize, 64, ink());
+  // The summary's brand goes right under its content (owner 2026-12-14): a transparent story image left it at the
+  // far bottom edge, half a photo away from the numbers. The other pages fill the image, so theirs stays at the foot.
+  if (image.kind === 'summary') {
+    const k = o.size.height > STORY_MIN_HEIGHT ? 1 : 0.86;
+    drawBrandLockup(ctx, o.data.brand, bottom + Math.round(BRAND_GAP * k), Math.round(SUMMARY_BRAND_MARK * k), ink(), halo);
+  } else drawBrandLockup(ctx, o.data.brand, o.size.height - 100, 64, ink(), halo);
   ctx.restore();
   dark = false;
+  halo = false;
 }
 
 /** The box of everything drawn (alpha above a whisper), padded; the whole canvas when nothing was drawn. */

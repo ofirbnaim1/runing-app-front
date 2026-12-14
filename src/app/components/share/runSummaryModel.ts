@@ -163,7 +163,35 @@ export function workoutTypeCode(name: string | null | undefined): string {
 export function shareTitle(name: string, main: MainSet | null): string {
   const type = workoutTypeCode(name);
   if (!type || !main || !main.label) return name.trim();
-  return `${type} · ${main.label}`;
+  const label = main.reps.length > 0 ? foldedStructureLabel(main.reps.map((rep) => rep.length)) : main.label;
+  const title = `${type} · ${label}`;
+  // A chain that stays long even folded would shrink to a hairline on a story: the type alone still reads.
+  return title.length > SHARE_TITLE_MAX ? type : title;
+}
+
+/** The longest name a shared image carries (owner 2026-12-14). */
+export const SHARE_TITLE_MAX = 28;
+
+/**
+ * `structureLabel` with whole units folded once more: "2m › 3×1m" seven times in a row reads "7×(2m+3×1m)"
+ * (owner 2026-12-14: on a story the full chain shrank until nobody could read it). Only the shared image's name
+ * uses it; the brackets under the reps chart keep one unit each.
+ */
+export function foldedStructureLabel(lengths: ReadonlyArray<string>): string {
+  const labels = structureParts(lengths).map((part) => part.label);
+  const out: string[] = [];
+  let i = 0;
+  while (i < labels.length) {
+    let best = { size: 1, count: 1 };
+    for (const size of [2, 3]) {
+      let count = 1;
+      while (i + (count + 1) * size <= labels.length && labels.slice(i + count * size, i + (count + 1) * size).every((value, k) => value === labels[i + k])) count += 1;
+      if (count > 1 && count * size > best.count * best.size) best = { size, count };
+    }
+    out.push(best.count > 1 ? `${best.count}×(${labels.slice(i, i + best.size).join('+')})` : labels[i]);
+    i += best.size * best.count;
+  }
+  return out.join(' › ');
 }
 
 /** Carousel pages of the reps table: at most `perPage` reps a page. */

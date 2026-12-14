@@ -61,12 +61,27 @@ test('a Latin title is drawn left to right so its closing bracket stays at the e
 });
 
 test('the summary title and big number are centred on the brand axis; the main-part pages keep their right heading', () => {
-  assert.match(renderer, /header\(ctx, \{ \.\.\.data, title, subtitle: '' \}, \(left \+ right\) \/ 2, y \+ Math\.round\(40 \* k\), pw - inner \* 2, k, 'center'\);/);
+  assert.match(renderer, /header\(ctx, \{ \.\.\.data, title, subtitle: '' \}, \(left \+ right\) \/ 2, y \+ Math\.round\(SUMMARY_TITLE_SIZE \* 0\.87 \* k\), pw - inner \* 2, k, 'center', SUMMARY_TITLE_SIZE\);/);
   // Every other header call (main part, chart pages) keeps the right-aligned default.
-  assert.equal((renderer.match(/header\(ctx, [^\n]*'center'\)/g) ?? []).length, 1);
+  assert.equal((renderer.match(/header\(ctx, [^\n]*'center'/g) ?? []).length, 1);
   assert.match(renderer, /align: 'center' \| 'right' = 'right'/);
   assert.match(renderer, /const numRight = Math\.round\(\(left \+ right\) \/ 2 \+ groupW \/ 2\);/);
   assert.doesNotMatch(renderer, /tx\(ctx, heroStat\.value, right,/);
+});
+
+// Owner 2026-12-14, two athletes' stories (sketch 8vNnj841…): on a bright sky the transparent summary sank into the
+// photo, the club name sat half a photo below the numbers, and on a card shrunk to 40% the name and the legend
+// could not be read.
+test('the summary reads on a story: larger name and legend, a glow on a transparent image, the brand under the content', () => {
+  assert.match(renderer, /export const SUMMARY_TITLE_SIZE = 58;/);
+  assert.match(renderer, /export const SUMMARY_LEGEND_SIZE = 38;/);
+  assert.match(renderer, /export const SUMMARY_BRAND_MARK = 116;/);
+  assert.match(renderer, /halo = !dark && \(sticker \|\| o\.background\.kind === 'transparent'\);/);
+  assert.match(renderer, /drawBrandLockup\(ctx, o\.data\.brand, bottom \+ Math\.round\(BRAND_GAP \* k\), Math\.round\(SUMMARY_BRAND_MARK \* k\), ink\(\), halo\);/);
+  // The old brand line (28px at 78%, pinned to the foot of the image) is gone from the summary images.
+  assert.doesNotMatch(renderer, /drawBrand\(/);
+  const lockup = read('src/app/components/share/shareCardRender.ts');
+  assert.match(lockup, /else drawSeal\(ctx, x, top, h, color\);/);
 });
 
 test('the map can sit behind the numbers, over the photo or colour, faded, with the card centred', () => {
