@@ -1050,6 +1050,7 @@ function AthleteViewScreen() {
               coachEmail={coachEmail}
               hasGarmin={garminConnected === true}
               onDeleted={() => navigate('/planning/athletes', { replace: true })}
+              onHistoryImported={() => void loadWorkouts()}
               onGarminDisconnected={() => setTrainingLoad((prev) => (prev.status === 'ready' ? { ...prev, data: { ...prev.data, garminConnected: false } } : prev))}
             />
           )}
