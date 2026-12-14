@@ -60,14 +60,47 @@ function rememberSavedEndpoint(endpoint: string) {
   }
 }
 
+// Subscriptions are kept per account on the server while the endpoint belongs to the device. Signing in to a second
+// account on the same phone (the coach opening their athlete account) must save the endpoint for that account too,
+// or its pushes keep going to whatever endpoint it had before (2026-12-14: no push for a finished workout).
+const savedAccountKey = "rc.pushEndpointBy";
+let pushAccount = "";
+
+/** The signed-in account (lower-case email) this device's subscription is saved for. */
+export function setPushAccount(account: string) {
+  pushAccount = account.trim().toLowerCase();
+}
+
+function readSavedAccount(): string {
+  try {
+    return localStorage.getItem(savedAccountKey) || "";
+  } catch {
+    return "";
+  }
+}
+
+function rememberSavedAccount() {
+  if (!pushAccount) return;
+  try {
+    localStorage.setItem(savedAccountKey, pushAccount);
+  } catch {
+    // Private mode: the next open saves it again.
+  }
+}
+
+/** True when the endpoint is not saved on the server for this account: a new endpoint, or another account saved it. */
+export function needsPushSave(savedEndpoint: string, savedAccount: string, endpoint: string, account: string): boolean {
+  return endpoint !== savedEndpoint || (account !== "" && account !== savedAccount);
+}
+
 /** The previously saved endpoint the server should drop, if this device's endpoint changed. */
 export function endpointToReplace(saved: string, current: string): string | undefined {
   return saved && saved !== current ? saved : undefined;
 }
 
-/** True when this device's subscription is not the one last saved on the server. */
+/** True when this device's subscription is not the one last saved on the server for the signed-in account. */
 export function pushEndpointChanged(subscription: PushSubscription): boolean {
-  return subscription.endpoint !== readSavedEndpoint();
+  return needsPushSave(readSavedEndpoint(), readSavedAccount(), subscription.endpoint, pushAccount);
 }
 
 /** Push can work in this browser at all (an iPhone needs the home-screen app). */
@@ -104,6 +137,7 @@ export async function subscribeThisDevice(publicKey: string): Promise<void> {
     replacesEndpoint: endpointToReplace(readSavedEndpoint(), json.endpoint),
   });
   rememberSavedEndpoint(json.endpoint);
+  rememberSavedAccount();
   // On coachofir.com the device reports its new state: installed with push on is what the coach is told about.
   void maybeReportAppState(reportAppState);
 }

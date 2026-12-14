@@ -39,3 +39,33 @@ test('a device whose push endpoint changed re-saves it and names the endpoint it
   expect(saved[0].replacesEndpoint).toBe('https://web.push.apple.com/old');
   expect(await page.evaluate(() => localStorage.getItem('rc.pushEndpoint'))).toBe('https://web.push.apple.com/new');
 });
+
+// 2026-12-14: the coach got no push when Yuval finished her workout. His iPhone's endpoint had been saved while he
+// was signed in to his athlete account, and the device only remembered "this endpoint is saved", not for whom, so
+// the coach account kept an older endpoint.
+test('an endpoint saved by another account on this device is saved again for the signed-in account', async ({ page }) => {
+  const saved: Array<Record<string, unknown>> = [];
+  await page.route(/\/api\/notifications\/push\/config(\?|$)/, (route) => route.fulfill({ json: { enabled: true, publicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' } }));
+  await page.route(/\/api\/notifications\/push\/subscriptions(\?|$)/, async (route) => {
+    if (route.request().method() === 'POST') saved.push(route.request().postDataJSON());
+    await route.fulfill({ json: { subscriptionCount: 1 } });
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem('rc.pushEndpoint', 'https://web.push.apple.com/same');
+    localStorage.setItem('rc.pushEndpointBy', 'someone-else@example.com');
+    Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
+    const subscription = {
+      endpoint: 'https://web.push.apple.com/same',
+      toJSON: () => ({ endpoint: 'https://web.push.apple.com/same', keys: { p256dh: 'p', auth: 'a' } }),
+    };
+    Object.defineProperty(navigator, 'standalone', { get: () => true });
+    Object.defineProperty(navigator.serviceWorker, 'ready', {
+      get: () => Promise.resolve({ pushManager: { getSubscription: () => Promise.resolve(subscription), subscribe: () => Promise.resolve(subscription) } }),
+    });
+  });
+  await page.goto('/');
+  await expect.poll(() => saved.length).toBeGreaterThan(0);
+  expect(saved[0].endpoint).toBe('https://web.push.apple.com/same');
+  expect(saved[0].replacesEndpoint).toBeUndefined();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('rc.pushEndpointBy'))).not.toBe('someone-else@example.com');
+});
