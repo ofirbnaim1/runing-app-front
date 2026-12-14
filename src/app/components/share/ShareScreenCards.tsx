@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Copy, Download, Images, Paperclip, Share2 } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
+import { savesThroughShareSheet } from './saveImage';
 import { SCREEN_CARDS, orderedScreenCards, toggleScreenCard, type ScreenCardKey } from './screenCards';
 import { availableScreenCards, captureCards, setScreenCardsHeading, type ScreenCardsSource } from './screenCardsCapture';
 
@@ -72,6 +73,8 @@ export function ShareScreenCards({ title, dateText, fileBase, onSaved, onError, 
 
   const save = () => {
     if (!file) return;
+    // iPhone: a download opens the file viewer and never reaches Photos; the share sheet holds "Save Image".
+    if (savesThroughShareSheet(canNativeShare)) { share(); return; }
     const link = document.createElement('a');
     link.href = previewUrl;
     link.download = fileName;

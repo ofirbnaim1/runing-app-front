@@ -9,6 +9,7 @@ import { extractRouteSamples } from '../../utils/streamOverlay';
 import { t } from '../../i18n/i18n.ts';
 import { ChoiceChips } from '../glass';
 import { ShareScreenCards } from './ShareScreenCards';
+import { savesThroughShareSheet } from './saveImage';
 import { DEFAULT_FRAMING, SHARE_SIZES, type PhotoFraming } from './shareCardModel';
 import { ensureShareFonts, loadShareImage, SHARE_GRADIENTS, type ShareBackground, type ShareImage } from './shareCardRender';
 import { hasMainCard, shareTitle, type MainSet, type StripBar } from './runSummaryModel';
@@ -283,7 +284,13 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
     files.forEach((one) => saveBlob(one, one.name));
     setMessage({ kind: 'ok', text: savedText() });
   };
-  const onSave = () => { if (!file) return; files.forEach((one) => saveBlob(one, one.name)); setMessage({ kind: 'ok', text: savedText() }); };
+  const onSave = () => {
+    if (!file) return;
+    // iPhone: a download opens the file viewer and never reaches Photos; the share sheet holds "Save Image".
+    if (savesThroughShareSheet(canNativeShare)) { onShare(); return; }
+    files.forEach((one) => saveBlob(one, one.name));
+    setMessage({ kind: 'ok', text: savedText() });
+  };
   const onCopy = () => {
     if (!blob) return;
     navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
