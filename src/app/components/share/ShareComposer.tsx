@@ -9,6 +9,7 @@ import { extractRouteSamples } from '../../utils/streamOverlay';
 import { t } from '../../i18n/i18n.ts';
 import { ChoiceChips } from '../glass';
 import { ShareScreenCards } from './ShareScreenCards';
+import { hidesSaveButton, savesThroughShareSheet } from './saveImage';
 import { DEFAULT_FRAMING, SHARE_SIZES, type PhotoFraming } from './shareCardModel';
 import { ensureShareFonts, loadShareImage, SHARE_GRADIENTS, type ShareBackground, type ShareImage } from './shareCardRender';
 import { hasMainCard, shareTitle, type MainSet, type StripBar } from './runSummaryModel';
@@ -283,7 +284,13 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
     files.forEach((one) => saveBlob(one, one.name));
     setMessage({ kind: 'ok', text: savedText() });
   };
-  const onSave = () => { if (!file) return; files.forEach((one) => saveBlob(one, one.name)); setMessage({ kind: 'ok', text: savedText() }); };
+  const onSave = () => {
+    if (!file) return;
+    // iPhone: a download opens the file viewer and never reaches Photos; the share sheet holds "Save Image".
+    if (savesThroughShareSheet(canNativeShare)) { onShare(); return; }
+    files.forEach((one) => saveBlob(one, one.name));
+    setMessage({ kind: 'ok', text: savedText() });
+  };
   const onCopy = () => {
     if (!blob) return;
     navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
@@ -511,7 +518,7 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
                 <Share2 aria-hidden="true" />
                 {file ? t('Share') : t('Preparing image...')}
               </button>
-              <button type="button" className="g-btn" disabled={!file} onClick={onSave} aria-label={t('Save image')} title={t('Save image')}><Download aria-hidden="true" /></button>
+              {hidesSaveButton() ? null : <button type="button" className="g-btn" disabled={!file} onClick={onSave} aria-label={t('Save image')} title={t('Save image')}><Download aria-hidden="true" /></button>}
               {canCopy ? <button type="button" className="g-btn" disabled={!blob} onClick={onCopy} aria-label={t('Copy image')} title={t('Copy image')}><Copy aria-hidden="true" /></button> : null}
             </div>
           </div>
