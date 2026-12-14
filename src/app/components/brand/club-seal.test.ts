@@ -62,6 +62,14 @@ test('the splash plays once: no reload replays it, the fill never waits on the p
   for (const property of moved) assert.ok(['opacity', 'transform', 'animation-timing-function'].includes(property), property);
 });
 
+// Owner 2026-12-14, installed iPhone app: the logo moved a little lower. The document's height in the installed phone
+// app changed when the sign-in screen was built under the splash; the splash now holds that height from its first frame.
+test('the splash holds the installed phone app document height from its first frame', () => {
+  const glass = readFileSync(new URL('src/styles/glass.css', root), 'utf-8');
+  assert.match(glass, /html:has\(\.app-screen--still\), html:has\(\.rc-splash\) \{\s*height: 100%;\s*overflow: hidden;/);
+  assert.match(glass, /html:has\(\.app-screen--still\) body, html:has\(\.rc-splash\) body \{\s*height: calc\(100% \+ env\(safe-area-inset-top, 0px\) \+ 1px\);/);
+});
+
 // The owner-first trial ended on 2026-12-12: nothing depends on whose device it is.
 test('no owner-first marker is left', () => {
   assert.equal(existsSync(new URL('./sealAudience.ts', import.meta.url)), false);

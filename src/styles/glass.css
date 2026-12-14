@@ -1707,13 +1707,16 @@ body::after {
 /* The same iOS 26.0 cut on the signed-out screens of the installed phone app (welcome, sign-in): they fit the
    screen, so the app was shortened by the top inset and a black strip showed under the legal links (owner
    2026-12-12). The same cure as the shell: the body overflows by that inset, the document is locked, and the
-   root is one screen tall and scrolls when the keyboard needs it. */
+   root is one screen tall and scrolls when the keyboard needs it.
+   The boot splash holds the same document height from its first frame: the cure used to switch on only when the
+   screen under the splash was built, part way through it (owner 2026-12-14, installed iPhone app: the logo moved a
+   little lower). The shell's cure above sets the same two rules, so nothing changes when the splash leaves. */
 @media (display-mode: standalone) and (max-width: 1023.98px) {
-  html:has(.app-screen--still) {
+  html:has(.app-screen--still), html:has(.rc-splash) {
     height: 100%;
     overflow: hidden;
   }
-  html:has(.app-screen--still) body {
+  html:has(.app-screen--still) body, html:has(.rc-splash) body {
     height: calc(100% + env(safe-area-inset-top, 0px) + 1px);
     overflow: visible;
   }
