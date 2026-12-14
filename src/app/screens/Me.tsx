@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { Calculator, ChevronRight, HeartPulse, Shield, Target } from 'lucide-react';
+import { Calculator, ChevronRight, HeartPulse, History, Shield, Target } from 'lucide-react';
+import { usePastRunsStatus } from '../components/past-runs/usePastRunsStatus';
+import { PAST_RUNS_PATH } from '../utils/historyImport';
 import { fetchHealthDeclarationStatuses } from '../api/health-declaration';
 import { BottomSheet, CardHeaderAction, GlassCard, GlassErrorState, GlassLoadingState, PageHeader, ToneBadge } from '../components/glass';
 import { GoalsTimelineCard } from '../components/goals/GoalsTimelineCard';
@@ -54,6 +56,7 @@ export function Me() {
   // Coach tools: how many athletes' health declarations are not valid (missing, waiting, rejected or expired).
   const [healthOpenCount, setHealthOpenCount] = useState<number | null>(null);
   const hasClub = Boolean(authContext?.club?.clubId);
+  const { status: pastRuns } = usePastRunsStatus(isAthlete);
 
   useEffect(() => {
     if (isAthlete || !hasClub) return undefined;
@@ -168,6 +171,20 @@ export function Me() {
             action={<CardHeaderAction onClick={() => setGoalsManageOpen(true)} data-testid="me-edit-goals">{t('Edit')}</CardHeaderAction>}
           />
           {profile ? <MeRunnerCard profile={profile} training={trainingData} trainingLoading={trainingLoading} onEdit={openRunning} /> : null}
+          {pastRuns?.available && pastRuns.connected ? (
+            <GlassCard padding="sm">
+              <Link
+                to={PAST_RUNS_PATH}
+                state={withBackNavigation({}, { to: '/me', label: t('You') })}
+                className="flex min-h-12 w-full min-w-0 items-center gap-3 text-start no-underline text-g-text hover:text-g-accent"
+                data-testid="me-past-runs-row"
+              >
+                <History className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+                <span className="min-w-0 flex-1">{t('Your past runs')}</span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
+              </Link>
+            </GlassCard>
+          ) : null}
         </>
       ) : null}
       {!isAthlete && hasClub ? <MeClubSection canEditAppName={role === 'owner' || role === 'admin'} /> : null}

@@ -13,6 +13,7 @@ import { useMemberPasswordReset } from '../../MemberPasswordReset';
 import { Button } from '../../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../../ui/dropdown-menu';
+import { HistoryImportDialog } from './HistoryImportDialog';
 
 /** Where the athletes list opens the existing edit form for one athlete (?edit=<athleteId>). */
 export function buildEditAthletePath(athleteId: string): string {
@@ -34,6 +35,8 @@ type Props = {
   onDeleted: () => void;
   /** Called after the coach disconnected the athlete's Garmin. */
   onGarminDisconnected?: () => void;
+  /** Called after past runs were imported (or an import was undone), so the page can reload its runs. */
+  onHistoryImported?: () => void;
 };
 
 /**
@@ -41,7 +44,8 @@ type Props = {
  * Edit opens the existing edit form of the athletes list; reset and delete reuse the shared dialogs and handlers.
  * Disconnecting Garmin is the coach's action (the athlete only connects, from You).
  */
-export function AthleteActionsMenu({ athlete, clubId, coachEmail, hasGarmin, onDeleted, onGarminDisconnected }: Props) {
+export function AthleteActionsMenu({ athlete, clubId, coachEmail, hasGarmin, onDeleted, onGarminDisconnected, onHistoryImported }: Props) {
+  const [historyImportOpen, setHistoryImportOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   // The forms live on the athletes list; closing them returns to this page, on the same tab.
@@ -128,6 +132,11 @@ export function AthleteActionsMenu({ athlete, clubId, coachEmail, hasGarmin, onD
             </DropdownMenuItem>
           ) : null}
           {hasGarmin ? (
+            <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => setHistoryImportOpen(true)} data-testid="athlete-history-import">
+              {t('Import past runs')}
+            </DropdownMenuItem>
+          ) : null}
+          {hasGarmin ? (
             <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => setDisconnectOpen(true)} data-testid="athlete-disconnect-garmin">
               {t('Disconnect Garmin')}
             </DropdownMenuItem>
@@ -140,6 +149,13 @@ export function AthleteActionsMenu({ athlete, clubId, coachEmail, hasGarmin, onD
       </DropdownMenu>
 
       {passwordReset.dialogs}
+
+      <HistoryImportDialog
+        athleteId={athlete.athleteId}
+        open={historyImportOpen}
+        onClose={() => setHistoryImportOpen(false)}
+        onChanged={onHistoryImported}
+      />
 
       <Dialog open={deleteOpen} onOpenChange={(open) => (!open && !deleting ? setDeleteOpen(false) : undefined)}>
         <DialogContent className="sm:max-w-md">
