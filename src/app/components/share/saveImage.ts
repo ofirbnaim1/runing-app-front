@@ -11,3 +11,13 @@ export function savesThroughShareSheet(
 ): boolean {
   return canShareFiles && !!device && isIosDevice(device.userAgent, device.platform, device.maxTouchPoints);
 }
+
+/**
+ * There the save button would open the same sheet as "share", so it is not shown: one control per action.
+ * Decided by the device alone (not by the file), so the button does not appear and vanish while the image is prepared.
+ */
+export function hidesSaveButton(
+  device: { userAgent: string; platform?: string; maxTouchPoints?: number; canShare?: unknown } | null = typeof navigator === 'undefined' ? null : navigator,
+): boolean {
+  return !!device && typeof device.canShare === 'function' && isIosDevice(device.userAgent, device.platform, device.maxTouchPoints);
+}
