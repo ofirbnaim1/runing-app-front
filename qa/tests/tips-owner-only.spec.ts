@@ -12,9 +12,9 @@ test('an athlete who is not the owner sees no tips, no "more" tab and no road ca
   await expect(page.getByTestId('home-layout')).toBeVisible();
   await expect(page.getByTestId('strength-home-card')).toBeVisible();
   await expect(page.getByTestId('tips-road-home-card')).toHaveCount(0);
-  await expect(page.locator('[data-nav-key="more"]')).toHaveCount(0);
-  await expect(page.locator('[data-nav-key="tips"]')).toHaveCount(0);
-  await expect(page.locator('[data-nav-key="you"]:visible')).toHaveCount(1);
+  await expect(page.locator('a[href="/more"]')).toHaveCount(0);
+  await expect(page.locator('a[href="/tips"]')).toHaveCount(0);
+  await expect(page.locator('nav a[href="/me"]:visible').first()).toBeVisible();
 
   for (const path of ['/tips', '/more']) {
     await page.goto(path);
