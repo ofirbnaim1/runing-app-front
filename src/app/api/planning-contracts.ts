@@ -1399,6 +1399,8 @@ export interface WeekAutofillAthleteContext {
   /** The coach rejected every suggestion of this week (suggestions panel). Omitted by older backends. */
   /** The coach marked the run/walk ladder as finished: proposed as a runner. Omitted by older backends. */
   runwalkDone?: boolean;
+  /** The coach marked the athlete as training by feel: quality sessions are proposed with no pace. Omitted by older backends. */
+  qualityByFeel?: boolean;
   rejectedAllThisWeek?: boolean;
   /** Days of this week whose suggested run the coach rejected; nothing is suggested there. */
   rejectedDatesThisWeek?: string[];
@@ -1517,6 +1519,8 @@ export interface WeekAutofillSettingsItem {
   longRunDay?: number;
   /** True: the athlete finished the run/walk ladder. */
   runwalkDone?: boolean;
+  /** True: quality sessions by feel. False: by pace again. */
+  qualityByFeel?: boolean;
   easyTargetMode?: AutofillEasyMode;
   easyHrLow?: number;
   easyHrHigh?: number;

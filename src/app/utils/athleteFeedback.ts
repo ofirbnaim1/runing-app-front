@@ -115,14 +115,6 @@ export type FeedbackPromptRun = {
   athleteFeedback?: AthleteFeedbackDto | null;
 };
 
-function pad(value: number) {
-  return String(value).padStart(2, '0');
-}
-
-function toDayKey(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
 /** yyyy-MM-dd from an ISO day or the legacy dd/MM/yyyy summary date. */
 function readDayKey(value: string | null | undefined): string {
   const text = (value ?? '').trim();
@@ -157,21 +149,6 @@ export function pickFeedbackPromptRun<T extends FeedbackPromptRun>(runs: readonl
   if (!newest) return null;
   if (now.getTime() - newest.start > FEEDBACK_PROMPT_WINDOW_HOURS * 3600 * 1000) return null;
   return newest.run.athleteFeedback ? null : newest.run;
-}
-
-/** "How did today's run feel?", or yesterday's, or "your run" for anything older. */
-export function getFeedbackPromptTitle(run: FeedbackPromptRun, now: Date = new Date()): string {
-  const start = run.startTimeUtc ? Date.parse(run.startTimeUtc) : Number.NaN;
-  const runKey = readDayKey(run.localDate)
-    || (Number.isFinite(start) ? toDayKey(new Date(start)) : '')
-    || readDayKey(run.activityDate)
-    || readDayKey(run.date);
-  const todayKey = toDayKey(now);
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  if (runKey === todayKey) return t("How did today's run feel?");
-  if (runKey === toDayKey(yesterday)) return t("How did yesterday's run feel?");
-  return t('How did your run feel?');
 }
 
 /** Only the athlete who ran can give feedback; coaches read it. */

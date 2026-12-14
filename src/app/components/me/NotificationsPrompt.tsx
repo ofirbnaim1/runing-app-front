@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { BottomSheet } from '../glass';
 import { fetchPushConfig } from '../../api/notifications';
 import { toApiError } from '../../api/client';
-import { canUsePush, currentPushSubscription, pushEndpointChanged, pushTurnedOffHere, readPushEnvironment, subscribeThisDevice } from '../../utils/pushDevice';
+import { canUsePush, currentPushSubscription, pushEndpointChanged, pushTurnedOffHere, readPushEnvironment, setPushAccount, subscribeThisDevice } from '../../utils/pushDevice';
 import { useSession } from '../../session-provider';
 import { t } from '../../i18n/i18n.ts';
 
@@ -45,6 +45,8 @@ export function NotificationsPrompt() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    // Before the checks below: they compare the saved endpoint against this account.
+    setPushAccount(signedIn ? userKey : '');
     if (!signedIn || !userKey || checkedFor === userKey || pushTurnedOffHere()) return undefined;
     const env = readPushEnvironment();
     if (!canUsePush(env) || env.permission === 'denied') return undefined;
