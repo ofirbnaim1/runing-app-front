@@ -4,6 +4,7 @@ import { t } from '../../../i18n/i18n.ts';
 import { kmVsPlan } from '../../../utils/kmVsPlan';
 import { ProgressBar } from '../../glass';
 import { WorkoutCodeChip } from '../../planning/WorkoutCodeChip';
+import { currentCodeForm } from '../../planning/workout-code';
 import { typeColor } from '../../coach-board/mobile-board';
 import { formatShortDay } from '../../../utils/coachGlass';
 import { formatWeekRange, groupHistoryByWeek, type HistoryFilter, type HistoryRowLike, type HistoryWeek } from '../../../utils/athleteHistory';
@@ -123,8 +124,10 @@ export function AthleteHistoryWeeks<T extends Row>(props: Props<T>) {
   });
 
   return (
-    <div className="flex min-w-0 flex-col gap-3" data-testid="history-weeks">
-      <div className="flex min-w-0 flex-col gap-3 lg:hidden">
+    // The table needs 760 px of its own room for seven columns; in a narrower column (a phone, a small laptop
+    // window beside the side panel) the weeks are cards. The switch follows the room, not the window.
+    <div className="@container flex min-w-0 flex-col gap-3" data-testid="history-weeks">
+      <div className="flex min-w-0 flex-col gap-3 @[760px]:hidden">
         {weeks.map((week) => {
           const expanded = open.has(week.weekStart);
           const shown = expanded ? week.rows : week.rows.slice(0, WEEK_PREVIEW_ROWS);
@@ -153,12 +156,23 @@ export function AthleteHistoryWeeks<T extends Row>(props: Props<T>) {
         })}
       </div>
 
-      <div className="g-glass hidden min-w-0 overflow-hidden rounded-g-lg lg:block">
-        <table className="g-table w-full" data-testid="history-table">
+      <div className="g-glass hidden min-w-0 overflow-hidden rounded-g-lg @[760px]:block">
+        {/* Fixed columns: the table never grows past its card, so the long-run column is always in view
+            (owner 2026-12-12: two long quality codes pushed it out of the card). The codes take the free room. */}
+        <table className="g-table w-full table-fixed" data-testid="history-table">
+          <colgroup>
+            <col className="w-[112px]" />
+            <col className="w-[15%]" />
+            <col className="w-[112px]" />
+            <col />
+            <col className="w-[17%]" />
+            <col className="w-[76px]" />
+            <col className="w-[60px]" />
+          </colgroup>
           <thead>
             <tr>
               <th scope="col">{t('History week column')}</th>
-              <th scope="col" className="w-[30%]">{t('History planned vs done')}</th>
+              <th scope="col">{t('History planned vs done')}</th>
               <th scope="col">{t('History workouts column')}</th>
               <th scope="col">{t('History quality column')}</th>
               <th scope="col">{t('History long run column')}</th>
@@ -181,6 +195,29 @@ export function AthleteHistoryWeeks<T extends Row>(props: Props<T>) {
   );
 }
 
+/**
+ * The codes of a week cell, one chip per workout, one under the other. A code longer than its column wraps at its
+ * joints (› · +) inside the chip; it is never cut with "…" and never pushes the table wider.
+ */
+function WeekCodes({ codes }: { codes: string[] }) {
+  const shown = codes.map((code) => currentCodeForm(code)).filter(Boolean);
+  if (shown.length === 0) return <span className="g-muted">{EMPTY_WORKOUT_METRIC}</span>;
+  return (
+    <span className="flex min-w-0 flex-col items-start gap-1.5">
+      {shown.map((code, index) => (
+        <span
+          key={`${index}-${code}`}
+          className="g-badge g-badge-plain g-num h-auto min-h-6 max-w-full shrink whitespace-normal rounded-lg py-1 leading-snug"
+          data-testid="workout-code-chip"
+          title={t('Workout code')}
+        >
+          <bdi dir="ltr" className="min-w-0 [overflow-wrap:anywhere]">{breakAtJoints(code)}</bdi>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function WeekTableRows({ week, expanded, onToggle, children }: { week: HistoryWeek<Row>; expanded: boolean; onToggle: () => void; children: ReactNode }) {
   return (
     <>
@@ -192,12 +229,12 @@ function WeekTableRows({ week, expanded, onToggle, children }: { week: HistoryWe
             <span className="g-small g-sub g-num">{weekNumbers(week)}</span>
           </div>
         </td>
-        <td className="whitespace-nowrap g-num">
-          {t('{done} of {planned} sessions', { done: week.doneCount, planned: week.plannedCount })}
-          {week.unplannedCount > 0 ? <span className="g-small g-muted"> · {t('{count} not planned', { count: week.unplannedCount })}</span> : null}
+        <td className="g-num">
+          <span className="block whitespace-nowrap">{t('{done} of {planned} sessions', { done: week.doneCount, planned: week.plannedCount })}</span>
+          {week.unplannedCount > 0 ? <span className="g-small g-muted block whitespace-nowrap">{t('{count} not planned', { count: week.unplannedCount })}</span> : null}
         </td>
-        <td>{week.qualityCode ? <WorkoutCodeChip code={week.qualityCode} /> : <span className="g-muted">{EMPTY_WORKOUT_METRIC}</span>}</td>
-        <td>{week.longCode ? <WorkoutCodeChip code={week.longCode} /> : <span className="g-muted">{EMPTY_WORKOUT_METRIC}</span>}</td>
+        <td data-testid="history-week-quality"><WeekCodes codes={week.qualityCodes} /></td>
+        <td data-testid="history-week-long"><WeekCodes codes={week.longCode ? [week.longCode] : []} /></td>
         <td>{week.hasPain ? <span className="g-badge g-badge-missed">{t('Pain chip')}</span> : <span className="g-muted">{EMPTY_WORKOUT_METRIC}</span>}</td>
         <td>
           <button type="button" className="g-icon-btn" aria-expanded={expanded} aria-label={t('Expand week')} onClick={(event) => { event.stopPropagation(); onToggle(); }}>

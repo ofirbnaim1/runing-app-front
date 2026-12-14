@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
+import { previousEntryFor, readTrail, resolveBackAction } from '../../navigation/historyTrail';
 import * as HoverCard from '@radix-ui/react-hover-card';
 import * as Popover from '@radix-ui/react-popover';
 import { ChevronLeft, ChevronRight, GripVertical, Library, Megaphone, MoonStar, MoreHorizontal, Plus, Search, Sparkles, Star, X } from 'lucide-react';
@@ -106,7 +107,7 @@ import {
 import { describeContentSave, isOnAthleteWatch, replaceAssignment as mergeAssignment } from '../planning/assignment-edit';
 import { liveWorkoutCode } from '../planning/workout-code';
 import { useWeekAutofill } from './useWeekAutofill';
-import { AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
+import { AthleteDeloadTag, AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
 import { RaceDayEditor, RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { WeeklyTargetsSheet } from './WeeklyTargetsSheet';
 import { ghostLabel } from './week-autofill-view.ts';
@@ -235,6 +236,7 @@ export function CoachBoard({
 }: CoachBoardProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
+  const location = useLocation();
   const isDesktop = useIsDesktopShell();
   // S7-05: the Library panel is open on desktop from the start; on a phone it opens on demand.
   const { layout: libraryLayout, setLayout: setLibraryLayout } = useLibraryLayout(isDesktop);
@@ -604,6 +606,8 @@ export function CoachBoard({
   }, [onAssignmentsChange, owner, showToast]);
 
   const runMenuAction = (action: BoardMenuAction, assignment: AssignedWorkout) => {
+    // החלפת אימון / שכפול close back onto this workout's card: the board's history entry carries it.
+    if (action === 'replace' || action === 'duplicate') replaceAddressParam(OPEN_WORKOUT_PARAM, assignment.assignedWorkoutId);
     if (action === 'open') openAssignment(assignment);
     else if (action === 'replace') navigate(buildCardActionPath('replace', assignment, weekStart));
     else if (action === 'move') onMoveTo(assignment);
@@ -1174,9 +1178,19 @@ export function CoachBoard({
         if (assignPreset?.back) {
           const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
           if (idx > 0) navigate(-1); else navigate(assignPreset.back, { replace: true });
-        } else if (card) navigate(`/planning/assignments?week=${openedWeek}&${OPEN_WORKOUT_PARAM}=${encodeURIComponent(card)}`);
-        else if (assignPreset?.from === 'athletes') navigate('/planning/athletes');
-        else navigate(assignPreset?.from === 'library' ? LIBRARY_PATH : `/planning/assignments?week=${weekStart}`);
+          return;
+        }
+        // The other entries (the board, a card, the athletes list, the Library): when the entry before the flow is
+        // that screen, one history step back, so it returns where the coach left it (the same scroll position, the
+        // same athlete's row) instead of a new entry that opens at the top. A flow that moved to another week opens
+        // the board on that week.
+        const to = card ? `/planning/assignments?week=${openedWeek}&${OPEN_WORKOUT_PARAM}=${encodeURIComponent(card)}`
+          : assignPreset?.from === 'athletes' ? '/planning/athletes'
+          : assignPreset?.from === 'library' ? LIBRARY_PATH
+          : `/planning/assignments?week=${weekStart}`;
+        const sameWeek = Boolean(card) || to !== `/planning/assignments?week=${weekStart}` || weekStart === openedWeek;
+        const action = sameWeek ? resolveBackAction({ to, label: '' }, previousEntryFor(readTrail(), location.key)) : null;
+        if (action?.kind === 'history') navigate(-1); else navigate(to);
       }}
     />
   );
@@ -1361,6 +1375,7 @@ export function CoachBoard({
                           onToggleRebalance={() => autofill.toggleRebalance(row.athleteId)}
                         />
                       </span>
+                      <AthleteDeloadTag context={autofill.contextByAthlete.get(row.athleteId)} />
                       <AthleteWeekSummary
                         compact
                         context={autofill.contextByAthlete.get(row.athleteId)}

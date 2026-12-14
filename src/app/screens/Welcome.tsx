@@ -5,20 +5,15 @@ import { useAppName } from '../useAppName';
 import { t } from '../i18n/i18n.ts';
 import { LanguageToggle } from '../i18n/LanguageToggle';
 import { FitOneLine } from '../components/brand/FitOneLine';
-import { isSealDevice } from '../components/brand/sealAudience';
 import { InstallAppPrompt } from '../components/InstallAppPrompt';
 
 /** Landing page for signed-out visitors: the club mark, a welcome, the club name and one way in. Linked from the Login logo. */
 export function Welcome() {
   const name = useAppName();
 
-  // Tried on the owner's devices first (sealAudience.ts): the top starts under the status bar (pt-safe) and the
-  // installed phone app is not cut short. Everyone else keeps the layout they had.
-  const ownerFirst = isSealDevice();
-
   return (
-    <div className={`app-screen flex flex-col text-g-text${ownerFirst ? ' app-screen--still pt-safe' : ''}`}>
-      <div className={`mx-auto flex w-full max-w-[560px] flex-1 flex-col gap-6 px-4 pb-[max(env(safe-area-inset-bottom),16px)] ${ownerFirst ? '' : 'pt-[max(env(safe-area-inset-top),16px)] '}sm:px-6 lg:pt-10`}>
+    <div className="app-screen app-screen--still pt-safe flex flex-col text-g-text">
+      <div className={`mx-auto flex w-full max-w-[560px] flex-1 flex-col gap-6 px-4 pb-[max(env(safe-area-inset-bottom),16px)] sm:px-6 lg:pt-10`}>
         <header className="flex justify-end">
           <LanguageToggle />
         </header>
@@ -34,7 +29,7 @@ export function Welcome() {
           <Link to="/login" className="g-btn g-btn-accent g-btn-block h-[52px] max-w-[360px] text-[15px]">{t('Sign in')}</Link>
         </main>
 
-        {ownerFirst ? <InstallAppPrompt inline /> : null}
+        <InstallAppPrompt inline />
         <AuthFooterLinks />
       </div>
     </div>
