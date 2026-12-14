@@ -36,3 +36,13 @@ test('a changed push endpoint is re-saved on open and on return to the app, nami
   assert.match(html, /r\.update\(\)/);
   assert.doesNotMatch(html, /unregister\(\)/);
 });
+
+test('an endpoint saved by another account on the same device is saved again for the signed-in account', () => {
+  const prompt = read('src/app/components/me/NotificationsPrompt.tsx');
+  const device = read('src/app/utils/pushDevice.ts');
+  // 2026-12-14: the coach's phone was last saved under his athlete account, so the coach account got no push.
+  assert.match(prompt, /setPushAccount\(signedIn \? userKey : ''\);\s*if \(!signedIn/);
+  assert.match(device, /return endpoint !== savedEndpoint \|\| \(account !== "" && account !== savedAccount\);/);
+  assert.match(device, /needsPushSave\(readSavedEndpoint\(\), readSavedAccount\(\), subscription\.endpoint, pushAccount\)/);
+  assert.match(device, /rememberSavedEndpoint\(json\.endpoint\);\s*rememberSavedAccount\(\);/);
+});
