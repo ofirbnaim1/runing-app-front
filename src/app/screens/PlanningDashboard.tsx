@@ -30,6 +30,7 @@ import { addDaysToKey } from '../utils/athleteWeek';
 import { formatGreeting } from '../utils/coachMorning';
 import { useSession } from '../session-provider';
 import { CoachBirthdaysCard } from '../components/birthday/CoachBirthdaysCard';
+import { AppUsageCard } from '../components/coach/usage/AppUsageCard';
 
 type DashboardState =
   | { status: 'loading' }
@@ -190,6 +191,7 @@ export function PlanningDashboard() {
           ) : dashboard.status === 'loading' ? (
             <GlassSkeleton height={212} style={{ borderRadius: 'var(--g-card-radius)' }} />
           ) : null}
+          <AppUsageCard />
         </div>
       </div>
     </div>

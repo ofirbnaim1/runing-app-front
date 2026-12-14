@@ -3754,6 +3754,19 @@ button.g-cm-lead-row { background: none; border-top: 0; border-inline: 0; border
 /* "שינויים לאישור": the live check of one built change, set apart inside its card; a before ← after line may wrap anywhere. */
 .g-build-check { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--g-text) 5%, transparent); }
 .g-build-line { overflow-wrap: anywhere; min-width: 0; }
+/* "שימוש באפליקציה": one screen = its name and opens on the first line, the reach bar and "N מתוך M ספורטאים" on the second. */
+button.g-usage-card { font: inherit; color: inherit; cursor: pointer; }
+.g-usage-line { display: grid; min-width: 0; flex: 1 1 0; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 6px; align-items: center; }
+.g-usage-name { min-width: 0; overflow-wrap: anywhere; }
+.g-usage-opens, .g-usage-reach { white-space: nowrap; text-align: end; }
+.g-usage-meter { height: 6px; }
+.g-usage-item { padding: 0; }
+.g-usage-toggle { display: flex; width: 100%; min-width: 0; align-items: center; gap: 10px; padding: 12px; background: none; border: 0; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.g-usage-caret { transition: transform 0.15s ease; }
+.g-usage-toggle[aria-expanded="true"] .g-usage-caret { transform: rotate(180deg); }
+.g-usage-athletes { display: flex; flex-direction: column; padding: 0 12px 10px; }
+.g-usage-athletes > li { display: flex; min-width: 0; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--g-hair); }
+@media (prefers-reduced-motion: reduce) { .g-usage-caret { transition: none; } }
 /* One day: the day in the first column, "לפני" / "אחרי" in the second, the runs in the third. */
 .g-build-day { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 8px; row-gap: 2px; align-items: baseline; }
 .g-build-day > :nth-child(4) { grid-column: 2; }
