@@ -8,6 +8,7 @@ import { ONBOARDING_PATH } from "./utils/onboarding.ts";
 import { INTAKE_PATH } from "./utils/intake.ts";
 import { PAST_RUNS_PATH } from "./utils/historyImport";
 import { LoadingState } from "./components/LoadingState";
+import { PageViewReporter } from "./components/PageViewReporter";
 import { GlassEmptyState } from "./components/glass";
 import { ScreenError } from "./components/ScreenError";
 import { describeCoachAccessProblem } from "./navigation/coachAccessCopy.ts";
@@ -286,6 +287,7 @@ function RootLayout() {
       <ScrollRestoration getKey={scrollKeyByEntry} />
       <NavigationMemory />
       <PrefetchRoleScreens />
+      <PageViewReporter />
     </>
   );
 }
