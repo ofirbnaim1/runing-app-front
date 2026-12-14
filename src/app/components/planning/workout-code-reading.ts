@@ -90,7 +90,7 @@ export function raceTagOfCode(code: string | null | undefined): RaceTag | null {
 /** The code without its total, and the total, so a narrow place can drop the total first. */
 export function splitCodeTotal(code: string | null | undefined): { head: string; total: string } {
   const value = (code ?? '').trim();
-  const match = /^(.+?·.+)(·~?\d+(?:\.\d+)?KM)$/.exec(value);
+  const match = /^(.+?·.+)(·~?\d+(?:\.\d+)?KM\+?)$/.exec(value);
   return match ? { head: match[1], total: match[2] } : { head: value, total: '' };
 }
 

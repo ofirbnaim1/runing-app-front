@@ -228,6 +228,16 @@ function assignmentKm(assignment: AutofillAssignment): number {
   return typeof meters === 'number' && meters > 0 ? meters / 1000 : 0;
 }
 
+/**
+ * The runs the coach chose to replace, as they stand now: a run cancelled, completed, sent or past since the toggle
+ * drops out, so approving never sends the server an id it rejects ("Assignment … is not active", bug 2026-12-12).
+ */
+export function liveRemovableIds(chosen: readonly string[] | undefined, assignments: readonly AutofillAssignment[], today: string, weekStart: string): string[] | undefined {
+  if (!chosen) return undefined;
+  const removable = new Set(removableAutofillIds(assignments, today, weekStart));
+  return chosen.filter((id) => removable.has(id));
+}
+
 /** Future autofill runs not yet sent to Garmin: the ones "rebalance" may cancel (the server checks again). */
 export function removableAutofillIds(assignments: readonly AutofillAssignment[], today: string, weekStart: string): string[] {
   const days = new Set(weekDates(weekStart));

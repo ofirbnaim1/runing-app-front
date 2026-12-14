@@ -74,9 +74,9 @@ export function AssignFlowEdit({ scope, code, workoutType, steps, blocks, onBloc
         <div className="g-af-edit-top">
           <span className="g-af-scope" data-testid="assign-flow-scope">{scope}</span>
           <h2 className="g-af-edit-code" data-testid="assign-flow-code">
-            {/* Breaks only between the code's parts, never inside a pace like T-5s. */}
-            <bdi dir="ltr">{code.split('·').map((part, index) => (
-              <Fragment key={index}>{index > 0 ? <>·<wbr /></> : null}<span className="whitespace-nowrap">{part}</span></Fragment>
+            {/* Breaks only after a joint (· or ›), never inside a pace like T-5s: a chain of blocks wraps, not overflows. */}
+            <bdi dir="ltr">{code.split(/(?<=[·›])/).map((part, index) => (
+              <Fragment key={index}>{index > 0 ? <wbr /> : null}<span className="whitespace-nowrap">{part}</span></Fragment>
             ))}</bdi>
           </h2>
           {meta ? <span className="g-af-edit-meta">{meta}</span> : null}

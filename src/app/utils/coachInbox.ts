@@ -112,7 +112,7 @@ const MAX_LISTED_WORKOUTS = 3;
 
 /** "INT·5×(1.5K+90s)@10K·~12.5KM" without the distance suffix. */
 function shortWorkoutName(name: string): string {
-  return name.replace(/·~?\d+(?:\.\d+)?KM$/i, '').trim();
+  return name.replace(/·~?\d+(?:\.\d+)?KM\+?$/i, '').trim();
 }
 
 /** "היום", "אתמול", "מחר", else "יום ב׳". */

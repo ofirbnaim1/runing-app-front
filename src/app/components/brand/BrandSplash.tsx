@@ -1,38 +1,35 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSession } from '../../session-provider';
 import { useAppName } from '../../useAppName';
 import { t } from '../../i18n/i18n.ts';
 import { BrandNameReveal } from './BrandNameReveal';
+import { splashEnded, splashStartedAt } from './bootSplash';
 
 // The splash stays until the seal's letters have filled and rested a moment, so they are always seen filling
 // (owner 2026-12-12): the reveal's 220ms appear + 1100ms fill, then 380ms on the full seal.
 const VISIBLE_MS = 1700;
 const FADE_MS = 250;
 
-type Phase = 'wait' | 'show' | 'finish' | 'leave' | 'done';
+type Phase = 'show' | 'leave' | 'done';
 
 /**
- * P3, the boot splash, on every start of the app: it shows at once, stays for the whole fill of the seal's letters
- * (and longer while the first session check still runs), completes the name (200ms at most), then fades out.
+ * P3, the boot splash, once on every start of the app (owner 2026-12-13: it must not play twice). It is in the very
+ * first frame, so no frame of the page shows before it; it stays for the whole fill of the seal's letters (and longer
+ * while the first session check still runs), then fades out. A reload under it (a new version taking over) carries on
+ * from the same moment of the fill instead of starting again (bootSplash.ts).
  */
 export function BrandSplash() {
   const { loading } = useSession();
   const name = useAppName();
-  const [phase, setPhase] = useState<Phase>(() => (loading ? 'wait' : 'done'));
-  const shownAt = useRef(0);
-
-  useEffect(() => {
-    if (phase !== 'wait') return undefined;
-    if (!loading) { setPhase('done'); return undefined; }
-    const id = window.setTimeout(() => { shownAt.current = performance.now(); setPhase('show'); }, 0);
-    return () => window.clearTimeout(id);
-  }, [phase, loading]);
+  const [startedAt] = useState(() => (loading ? splashStartedAt() : 0));
+  const [elapsedMs] = useState(() => (startedAt ? Math.max(0, Date.now() - startedAt) : 0));
+  const [phase, setPhase] = useState<Phase>(() => (loading ? 'show' : 'done'));
 
   useEffect(() => {
     if (phase !== 'show' || loading) return undefined;
-    const id = window.setTimeout(() => setPhase('finish'), Math.max(0, VISIBLE_MS - (performance.now() - shownAt.current)));
+    const id = window.setTimeout(() => setPhase('leave'), Math.max(0, VISIBLE_MS - (Date.now() - startedAt)));
     return () => window.clearTimeout(id);
-  }, [phase, loading]);
+  }, [phase, loading, startedAt]);
 
   useEffect(() => {
     if (phase !== 'leave') return undefined;
@@ -40,10 +37,14 @@ export function BrandSplash() {
     return () => window.clearTimeout(id);
   }, [phase]);
 
-  if (phase === 'wait' || phase === 'done') return null;
+  useEffect(() => {
+    if (phase === 'done') splashEnded();
+  }, [phase]);
+
+  if (phase === 'done') return null;
   return (
     <div className="rc-splash" data-leaving={phase === 'leave'} role="status" aria-live="polite" aria-label={t('Loading {app}', { app: name })} data-testid="brand-splash">
-      <BrandNameReveal name={name} finishing={phase !== 'show'} onFinished={() => setPhase('leave')} />
+      <BrandNameReveal name={name} elapsedMs={elapsedMs} />
     </div>
   );
 }

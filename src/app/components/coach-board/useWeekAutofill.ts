@@ -32,6 +32,7 @@ import {
   eligibleDates,
   resolveEasyTarget,
   extensionContentPayload,
+  liveRemovableIds,
   type AthleteLocks,
   type AutofillResult,
   type AutofillSuggestion,
@@ -242,7 +243,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
       weekStart,
       today: effectiveToday,
       locks: withLocks ? locks[athleteId] : undefined,
-      removableIds: rebalance[athleteId],
+      removableIds: liveRemovableIds(rebalance[athleteId], mine, effectiveToday, weekStart),
       rejectedDates: rejection.dates,
     };
     // A proposal for an athlete with no history yet still keeps the first-week caps (round 2, R1).
@@ -683,7 +684,9 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
       .filter((item): item is typeof item & { before: AssignedWorkout } => Boolean(item.before));
     if (included.length === 0 && extensions.length === 0) return false;
     const ids = [...included.map((item) => item.athleteId), ...extensions.map((item) => item.athleteId)];
-    const replaceAssignmentIds = included.flatMap((item) => rebalance[item.athleteId] ?? []);
+    // Only runs that can still be replaced: one cancelled or completed since the toggle is left alone (bug 2026-12-12).
+    const replaceAssignmentIds = included.flatMap((item) =>
+      liveRemovableIds(rebalance[item.athleteId], assignments.filter((row) => row.athleteId === item.athleteId), effectiveToday, weekStart) ?? []);
     setBusyIds((current) => [...current, ...ids]);
     try {
       let batchId: string | null = null;
@@ -806,7 +809,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     } finally {
       setBusyIds((current) => current.filter((id) => !ids.includes(id)));
     }
-  }, [assignPicks, assignments, contextByAthlete, loadContext, mergeAthletes, onAssignmentsChange, onReload, owner, proposalsFor, rebalance, restoreRuns, results, showToast, undoApproval, weekStart, withRaceProposals]);
+  }, [assignPicks, assignments, contextByAthlete, effectiveToday, loadContext, mergeAthletes, onAssignmentsChange, onReload, owner, proposalsFor, rebalance, restoreRuns, results, showToast, undoApproval, weekStart, withRaceProposals]);
 
   /**
    * "אישור ההצעה" on the workout card: only this day's suggestion. The week's other quality sessions stay as shown

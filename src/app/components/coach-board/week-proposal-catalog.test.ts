@@ -22,7 +22,7 @@ test('proposal catalog: no fartlek or over/under segment under 2m (coach decisio
   const list = catalogCandidates();
   assert.ok(!list.some((item) => item.code.includes('90s@10K+2m@HM')), 'TMPO·3×(90s@10K+2m@HM) is out');
   assert.ok(!list.some((item) => /^TMPO·\d+×\((60|90)s@10K\+/.test(item.code)), 'no over/under with a 60s or 90s over');
-  assert.ok(!list.some((item) => item.workoutType === 'fartlek' && /(^|[×(+/›])1m@/.test(item.code)), 'no 1m fartlek segment');
+  assert.ok(!list.some((item) => item.workoutType === 'fartlek' && /(^|[×(+›])1m@/.test(item.code)), 'no 1m fast fartlek segment (a 1m float after / is fine)');
   assert.ok(list.some((item) => item.workoutType === 'fartlek'), 'fartlek still proposed');
   assert.ok(list.some((item) => item.workoutType === 'tempo'), 'tempo still proposed');
 });
