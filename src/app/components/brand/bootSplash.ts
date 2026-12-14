@@ -26,6 +26,29 @@ export function splashEnded() {
 }
 
 /**
+ * The splash's own height in the installed iPhone app, else null (it fills the window).
+ * Owner's screen recording 2026-12-14: half a second into the fill the logo jumped about 32pt lower. iOS 26.0 makes
+ * the window shorter by the top safe area until the app's first screen is built (glass.css cures it then), and the
+ * splash was centred in whatever the window was at each moment. The screen's height never changes, and the cut is at
+ * the bottom, so a splash that tall keeps the logo where it is.
+ */
+export function splashStillHeight(env: {
+  standalone: boolean | undefined;
+  screenHeight: number;
+  innerWidth: number;
+  innerHeight: number;
+}): number | null {
+  // navigator.standalone exists only on iOS; elsewhere the screen is taller than the app (system bars).
+  if (env.standalone !== true) return null;
+  // The screen's height is the portrait one whichever way the phone is held.
+  if (!(env.innerHeight > env.innerWidth)) return null;
+  const gap = env.screenHeight - env.innerHeight;
+  // The window is the screen, or the screen less the top safe area. Anything else is not the case this is for.
+  if (!(env.screenHeight > 0) || gap < 0 || gap > 120) return null;
+  return env.screenHeight;
+}
+
+/**
  * A new version took over (the service worker activated): reload now only when the app is in the background;
  * otherwise on the next time it goes there. Never in front of the person, the splash included.
  */
