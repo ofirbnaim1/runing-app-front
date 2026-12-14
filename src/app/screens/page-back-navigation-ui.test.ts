@@ -216,6 +216,18 @@ test('touch screens get 44px small and icon buttons, and table text is at least 
   assert.doesNotMatch(details, /text-\[(9|10|11)px\]/);
 });
 
+// 2026-12-12 owner bug: every assign flow opened from the board closed onto the top of the board.
+test('the assign flow closes one history step back when the screen before it is the one it returns to', () => {
+  const board = read('src/app/components/coach-board/CoachBoard.tsx');
+
+  assert.match(board, /resolveBackAction\(\{ to, label: '' \}, previousEntryFor\(readTrail\(\), location\.key\)\)/);
+  assert.match(board, /if \(action\?\.kind === 'history'\) navigate\(-1\); else navigate\(to\);/);
+  // A flow that moved to another week opens the board on that week instead.
+  assert.match(board, /weekStart === openedWeek/);
+  // Replace / duplicate come back onto the workout's card: the board's own entry carries it.
+  assert.match(board, /if \(action === 'replace' \|\| action === 'duplicate'\) replaceAddressParam\(OPEN_WORKOUT_PARAM, assignment\.assignedWorkoutId\);/);
+});
+
 test('the coach access fallback is a Glass state with human copy and a way out', () => {
   const routes = read('src/app/routes.tsx');
 

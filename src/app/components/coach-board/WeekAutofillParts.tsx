@@ -16,6 +16,7 @@ import {
 } from './week-autofill-view.ts';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import { scheduledKm, weekOverTargetKm } from './mobile-board.ts';
+import { boardWeekIsDeload } from './week-proposal.ts';
 
 // Pieces of the board's week autofill: ghost chips, the athlete's week summary (target, meter,
 // approve), the rest-day block and the sticky approval bar. Every suggested run edits in the workout builder
@@ -227,6 +228,19 @@ export function AthleteWeekSummary({ context, result, active, busy, onApprove, c
           </button>
         ) : null}
     </div>
+  );
+}
+
+/** Under the athlete's name on the board (computer and phone): "הפחתה" when this is a lighter week. */
+export function AthleteDeloadTag({ context }: { context: WeekAutofillAthleteContext | undefined }) {
+  if (!boardWeekIsDeload(context)) return null;
+  return (
+    <span
+      className="mt-0.5 inline-flex w-fit shrink-0 items-center rounded-full border border-g-hair bg-white/[0.06] px-1.5 t-caption leading-5 text-g-text-2"
+      data-testid="athlete-deload-tag"
+    >
+      {t('lighter week')}
+    </span>
   );
 }
 

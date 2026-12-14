@@ -234,9 +234,12 @@ export function recovery(token: ParamToken | undefined): WorkoutStep | null {
   }
 }
 
-/** A float run between fast segments (fartlek): a recovery step at an easy-steady effort. */
+/**
+ * A float run between fast segments (fartlek): a recovery step at a medium effort. A bare recovery is a jog, which
+ * makes the shape intervals, not a fartlek (owner 2026-12-13: the fartlek list showed intervals).
+ */
 export function float(token: ParamToken): WorkoutStep {
-  return measured('recover', token, '');
+  return measured('recover', token, 'medium');
 }
 
 export function repeat(count: number, children: ReadonlyArray<WorkoutStep | null>): WorkoutStep {

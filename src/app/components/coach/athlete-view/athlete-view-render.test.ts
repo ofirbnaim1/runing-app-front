@@ -110,13 +110,17 @@ test('the history is grouped by week, defaults to all and tags unplanned runs', 
     const rows = [
       { id: 'a', date: '2026-10-26', status: 'completed', origin: 'planned', distanceMeters: 10000, code: 'INT', plannedDetails: { isKeySession: true, estimatedDistanceMeters: 10000 } },
       { id: 'b', date: '2026-10-28', status: 'completed', origin: 'garmin', distanceMeters: 5000 },
+      { id: 'd', date: '2026-10-29', status: 'scheduled', origin: 'planned', distanceMeters: null, code: 'TMPO', plannedDetails: { isKeySession: true } },
+      { id: 'e', date: '2026-10-31', status: 'scheduled', origin: 'planned', distanceMeters: null, code: 'LONG·20K', plannedDetails: { isKeySession: true, workoutType: 'long' } },
       { id: 'c', date: '2026-10-21', status: 'completed', origin: 'planned', distanceMeters: 8000, plannedDetails: { estimatedDistanceMeters: 9000 } },
     ];
     const weeks = util.groupHistoryByWeek(rows);
     assert.deepEqual(weeks.map((week: { weekStart: string }) => week.weekStart), ['2026-10-25', '2026-10-18']);
-    assert.equal(weeks[0].rows.length, 2);
+    assert.equal(weeks[0].rows.length, 4);
     assert.equal(weeks[0].unplannedCount, 1);
-    assert.equal(weeks[0].qualityCode, 'INT');
+    // Both quality workouts of the week, in the order they were run; the long run has its own column.
+    assert.deepEqual(weeks[0].qualityCodes, ['INT', 'TMPO']);
+    assert.equal(weeks[0].longCode, 'LONG·20K');
     assert.equal(weeks[0].doneKm, 15);
     assert.equal(weeks[0].plannedKm, 10);
     assert.equal(util.formatWeekRange('2026-10-25', '2026-10-31'), '25.10–31.10');

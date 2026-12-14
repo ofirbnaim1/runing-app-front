@@ -336,6 +336,13 @@ export function isDeloadWeek(recent: readonly number[]): boolean {
   return recent[0] >= recent[1] && recent[1] >= recent[2];
 }
 
+/** The board's "lighter week" mark under the athlete's name: the season plan's lighter week, or without a plan the proposal's own 4th-week rule. */
+export function boardWeekIsDeload(context: Pick<WeekAutofillAthleteContext, 'season' | 'history'> | undefined): boolean {
+  if (!context) return false;
+  if (context.season) return context.season.deload;
+  return isDeloadWeek(context.history?.recentWeeksKm ?? []);
+}
+
 /** The week's km: the strongest recent week grown by 8% (at most 5 km), then the phase and mode factors, at most the coach's target. */
 export function proposalVolume(input: {
   history: WeekProposalHistory | undefined;
@@ -396,6 +403,8 @@ type LadderInput = {
   feedback?: WeekProposalHistory['recentFeedback'];
   /** The week's group quality: the athlete takes the shared workout when it is their pick or the step below. */
   shared?: SharedQuality;
+  /** The proposed week: held at the top of the type, the ladder gives another structure than the last 3 weeks' (variety). */
+  weekStart?: string;
 };
 
 /** From this rating (of 10) a session was a max effort: the next one of its type stays on the same step, never a step up. */
@@ -625,7 +634,7 @@ export function raisedToCoachFloor<T extends { template: ProposalTemplate; why: 
 
 /** "FRTK·4K·~9.0KM" and "FRTK·4K" are the same workout: the estimated km at the end is display only. */
 function sameCode(a: string | null | undefined, b: string | null | undefined): boolean {
-  const plain = (code: string | null | undefined) => (code ?? '').replace(/·~[\d.]+KM$/i, '').replace(/\s+/g, '').toUpperCase();
+  const plain = (code: string | null | undefined) => (code ?? '').replace(/·~[\d.]+KM\+?$/i, '').replace(/\s+/g, '').toUpperCase();
   return plain(a) !== '' && plain(a) === plain(b);
 }
 
@@ -699,6 +708,31 @@ export function lastLongWasStrong(recent: WeekProposalHistory['recentQuality'] |
 export const QUALITY_FLOOR_SECONDS = 12 * 60;
 const FLOOR_FREE_TYPES = new Set(['repetitions', 'strides', 'hills']);
 
+/** Variety (the coach, 2026-12-11): the types and structures done in this many weeks before the week are looked at. */
+export const VARIETY_WEEKS = 3;
+
+/** How many of the last 3 weeks hold a done session of the type. */
+export function weeksDone(recent: WeekProposalHistory['recentQuality'], workoutType: string, weekStart: string): number {
+  const start = Date.parse(weekStart);
+  const weeks = new Set<number>();
+  for (const item of recent) {
+    if (!item.executed || normalizeWorkoutType(item.workoutType) !== workoutType) continue;
+    const back = Math.floor((start - Date.parse(item.date.slice(0, 10))) / (7 * 86_400_000));
+    if (back >= 0 && back < VARIETY_WEEKS) weeks.add(back);
+  }
+  return weeks.size;
+}
+
+/**
+ * The paces a session's work runs at, easy and effort words left out ("TMPO·3×(3K@10K-5s+3m@E)" → "10K"): two
+ * sessions of one week never run at the very same paces. A session by feel or at easy pace has none.
+ */
+export function workPaces(code: string | null | undefined): string {
+  const found = new Set<string>();
+  for (const match of (code ?? '').matchAll(/@(5K|10K|15K|HM|M|T|I|R)(?![A-Za-z0-9])/gi)) found.add(match[1].toUpperCase());
+  return [...found].sort().join(',');
+}
+
 function ladderPick(input: LadderInput): { template: ProposalTemplate; why: string; options: string[]; floored?: boolean } | null {
   const all = ladderFor(input.templates, input.workoutType);
   // The goal race's pace first: its own ladder when the type has 2+ workouts at it.
@@ -724,6 +758,8 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
   const top = Math.max(0, ladder.reduce((last, template, index) => (capShare(template, basis) <= 1 ? index : last), -1));
   const atLevel = own >= 0 ? ladder.findIndex((template) => rank(template) >= own) : -1;
   let index = atLevel >= 0 ? Math.min(atLevel, top) : Math.min(top, Math.floor((ladder.length - 1) / 3));
+  // A step up that the level, the cap or the end of the ladder holds on the same workout.
+  let held = false;
   let why = changed
     ? t('The last one was changed before it was sent: starting again from the level')
     : atLevel >= 0 && input.level
@@ -741,8 +777,10 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
     // A step up stays within one level above the athlete's.
     if (step > 0 && own >= 0 && index < ladder.length && rank(ladder[index]) > own + 1) {
       index = at;
+      held = true;
       why = t('Same step: the top for the {level} level', { level: levelLabel(input.level!) });
     }
+    if (step > 0 && at === ladder.length - 1) held = true;
     // …and within the cap for this type, a step down too: the last one may have been far above it (Chen 2026-12-02,
     // 14 km not run). The same step stays: the athlete ran that size, it is their own.
     if (index > top && step !== 0) {
@@ -751,6 +789,7 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
         ? t('Same step: at the cap for this type ({minutes}m of work)', { minutes })
         : t('At the cap for this type ({minutes}m of work)', { minutes });
       index = step > 0 ? Math.min(at, top) : top;
+      if (step > 0 && at <= top) held = true;
     }
   }
   if (input.lighter) {
@@ -767,6 +806,27 @@ function ladderPick(input: LadderInput): { template: ProposalTemplate; why: stri
       final = up;
       raised = true;
       why = `${why} · ${t('raised to {minutes}m of work: no quality session under 12 minutes', { minutes: Math.round(workSeconds(ladder[up]) / 60) })}`;
+    }
+  }
+  // Held on the workout they ran last time: another structure instead of the same one again, between the step
+  // below and the cap, nearest the last one's work and not one done in the last 3 weeks.
+  if (held && !input.lighter && !raised && done && input.weekStart && ladder[final].templateId === done.templateId) {
+    const from = addDays(input.weekStart, -7 * VARIETY_WEEKS);
+    const doneLately = new Set(input.recent
+      .filter((item) => item.executed && sameDate(item.date) >= from && sameDate(item.date) < input.weekStart! && normalizeWorkoutType(item.workoutType) === input.workoutType)
+      .map((item) => libraryOfLast(all, item)?.templateId)
+      .filter(Boolean));
+    const least = workSeconds(ladder[Math.max(0, final - 1)]);
+    const size = workSeconds(done);
+    const other = ladder
+      .map((template, at) => ({ template, at }))
+      .filter(({ template, at }) => at !== final && at <= top && !doneLately.has(template.templateId) && workSeconds(template) >= least
+        && !(own >= 0 && rank(template) > own + 1)
+        && (FLOOR_FREE_TYPES.has(input.workoutType) || input.noFloor || workSeconds(template) >= QUALITY_FLOOR_SECONDS))
+      .sort((a, b) => Math.abs(workSeconds(a.template) - size) - Math.abs(workSeconds(b.template) - size) || b.at - a.at)[0];
+    if (other) {
+      final = other.at;
+      why = `${why} · ${t('another structure, not the same workout again')}`;
     }
   }
   // Sharing never takes the athlete below the last one of the type they ran, or the step below their pick if lower.
@@ -843,7 +903,8 @@ const FAVOURITE_MIN = 2;
 /**
  * The coach's most given type leads, then the goal race's order, so a week mixes the two (e.g. intervals as the coach
  * gives them + tempo for a half). Of the goal race's types, one done in the 7 days before the week goes after the
- * others; the coach's own type stays first, since the coach gives it week after week.
+ * others; the coach's own type stays first, since the coach gives it week after week. Variety (2026-12-11): a type
+ * done in each of the last 3 weeks goes after all the others, the coach's own type too.
  */
 export function typeOrder(types: readonly string[], recent: WeekProposalHistory['recentQuality'], weekStart: string): string[] {
   const counts = new Map<string, number>();
@@ -861,7 +922,8 @@ export function typeOrder(types: readonly string[], recent: WeekProposalHistory[
     .filter((item) => item.date.slice(0, 10) >= from && item.date.slice(0, 10) < weekStart)
     .map((item) => normalizeWorkoutType(item.workoutType)));
   const late = (type: string) => Number(type !== favourite && lastWeek.has(type));
-  return [...mixed].sort((a, b) => late(a) - late(b) || mixed.indexOf(a) - mixed.indexOf(b));
+  const worn = (type: string) => Number(weeksDone(recent, type, weekStart) >= VARIETY_WEEKS);
+  return [...mixed].sort((a, b) => worn(a) - worn(b) || late(a) - late(b) || mixed.indexOf(a) - mixed.indexOf(b));
 }
 
 function rankIn(types: readonly string[], type: string): number {
@@ -1344,6 +1406,9 @@ function buildWeekProposal(input: ProposalInput): AutofillResult {
   const minutes = weeklyMinutes(volume.averageKm, athlete.easyTarget.easySlowPaceSeconds);
   const cap: CapBasis = { weeklyMinutes: minutes, factor: learnedCapFactor(history?.recentQuality ?? [], input.templates, minutes).factor };
   const picks: AutofillSuggestion[] = [];
+  // The paces of the week's sessions so far (the coach's own and the picks): the next pick runs at another pace.
+  const weekPaces = () => new Set([...coachQuality.map((item) => workPaces(item.code)), ...picks.map((item) => workPaces(item.code))].filter(Boolean));
+  const otherPaceWhy = t("another pace than the week's other session");
   const awayDates = new Set((athlete.blockedDates ?? []).filter((item) => item.reason === 'unavailable').map((item) => sameDate(item.date)));
   // The season plan's sessions that were really placed this week (all of them until the placing says otherwise).
   let placedSeason: SeasonSession[] = [...sessions];
@@ -1378,7 +1443,8 @@ function buildWeekProposal(input: ProposalInput): AutofillResult {
       // The plan sets the kind and its size; the athlete's last one of that type sets the step around it.
       const last = session.library ? lastOfType(history?.recentQuality ?? [], session.library.type, history?.recentFeedback, input.templates) : null;
       const lowered = tired && placed.length === 0;
-      const planned = seasonPick(input.templates, session, last, lowered ? tiredCause : undefined);
+      const taken = weekPaces();
+      const planned = seasonPick(input.templates, session, last, lowered ? tiredCause : undefined, (template) => taken.has(workPaces(template.code)));
       // The plan sets the kind; the coach's own last session of it sets the least it may be (not his code, not a lighter week).
       const own = planned && planned.pool.length > 0 && !lowered && !lighter ? raisedToCoachFloor(planned, planned.pool, history?.recentQuality ?? [], input.templates, nearLongRunDay) : planned;
       if (!own) { notes.push(t('Season plan: {kind} has no Library workout, pick one by hand', { kind: session.label })); continue; }
@@ -1431,10 +1497,14 @@ function buildWeekProposal(input: ProposalInput): AutofillResult {
         picks.push(toPick(date, lightPick.template, lightWhy, false, undefined, lightPick.options));
         continue;
       }
-      const pick = runwalk ? runwalkPicks[index] : types
+      const taken = weekPaces();
+      const byType = runwalk ? [] : types
         .filter((type) => !used.has(type))
-        .map((type) => ladderPick({ templates: input.templates, workoutType: type, recent, ...(tired && !lighter && used.size === 0 ? { lighter: true, lighterCause: tiredCause } : { lighter, lighterCause }), level: athleteLevel(volume.averageKm), cap, racePace: type === 'tempo' ? tempoPace : racePace, feedback: history?.recentFeedback, shared: input.shared }))
-        .find((item) => item != null);
+        .map((type) => ladderPick({ templates: input.templates, workoutType: type, recent, ...(tired && !lighter && used.size === 0 ? { lighter: true, lighterCause: tiredCause } : { lighter, lighterCause }), level: athleteLevel(volume.averageKm), cap, racePace: type === 'tempo' ? tempoPace : racePace, feedback: history?.recentFeedback, shared: input.shared, weekStart }))
+        .filter((item) => item != null);
+      // Not at the very paces of a session already in the week, when another type gives another pace.
+      const otherPace = byType.find((item) => !taken.has(workPaces(item.template.code)));
+      const pick = runwalk ? runwalkPicks[index] : otherPace && otherPace !== byType[0] ? { ...otherPace, why: `${otherPace.why} · ${otherPaceWhy}` } : byType[0];
       if (!pick) break;
       used.add(normalizeWorkoutType(pick.template.workoutType));
       picks.push(toPick(date, pick.template, pick.why, false, undefined, 'options' in pick ? pick.options : undefined));

@@ -38,6 +38,8 @@ import {
   ownQualityCount,
   withWeekRace,
   seasonWeekKm,
+  weeksDone,
+  workPaces,
   type ProposalTemplate,
 } from './week-proposal.ts';
 
@@ -1188,4 +1190,65 @@ test('a season plan with a tiny key session is raised to at least 12 minutes of 
   assert.notEqual(key.templateId, 'tmp-t2');
   assert.equal(key.templateId, 'tmp-t5');
   assert.match(key.why ?? '', /12/);
+});
+
+// The coach's debrief, 2026-12-11: after weeks of intervals he changed the proposal for variety.
+test("variety: a type done in each of the last 3 weeks goes after the others, the coach's own type too", () => {
+  const done = (offset: number, executed = true) => ({ date: day(offset), code: 'x', workoutType: 'intervals', sourceTemplateId: null, executed, score: 90 });
+  assert.deepEqual(typeOrder(['intervals', 'tempo', 'repetitions'], [done(-17), done(-10), done(-3)], WEEK), ['tempo', 'repetitions', 'intervals']);
+  // Given three weeks in a row but one was not run: the coach's own type still leads.
+  assert.deepEqual(typeOrder(['intervals', 'tempo', 'repetitions'], [done(-17), done(-10, false), done(-3)], WEEK), ['intervals', 'tempo', 'repetitions']);
+  // Two sessions in one week are one week; a session over 3 weeks back does not count.
+  assert.equal(weeksDone([done(-25), done(-17), done(-16), done(-3)], 'intervals', WEEK), 2);
+});
+
+test('variety: the paces a session works at, easy and effort words left out', () => {
+  assert.equal(workPaces('TMPO·3×(3K@10K-5s+3m@E)'), '10K');
+  assert.equal(workPaces('FRTK·8×(2m@T+1m@M+1m@T+1m@M)'), 'M,T');
+  assert.equal(workPaces('REPS·3K@T+3m›6×(200@R+200)'), 'R,T');
+  assert.equal(workPaces('FRTK·4×(2m@fast/1m@medium)'), '');
+  assert.equal(workPaces('HILL·6×(30s@fast+1m↓)'), '');
+  assert.equal(workPaces(null), '');
+});
+
+test('variety: two sessions of one week never run at the very same pace', () => {
+  const coded = (id: string, type: string, meters: number, code: string) => ({ ...template(id, type, meters), code });
+  // The specific phase of a 10K keeps every type to its 10K workouts: intervals and tempo would both run at 10K pace.
+  const pool = [
+    coded('i1', 'intervals', 4800, 'INTV·6×(800@10K+2m)'),
+    coded('i2', 'intervals', 6400, 'INTV·8×(800@10K+2m)'),
+    coded('t1', 'tempo', 3000, 'TMPO·3K@10K'),
+    coded('t2', 'tempo', 5000, 'TMPO·5K@10K'),
+    coded('r1', 'repetitions', 1600, 'REPS·8×(200@R+200)'),
+  ];
+  const week = (templates: ProposalTemplate[]) => computeWeekProposal({ athlete: athlete({ history: history({ nextRace: race(3, 10) }) }), assignments: [], weekStart: WEEK, today: WEEK, templates })
+    .suggestions.filter((item) => item.kind === 'quality');
+  const quality = week(pool);
+  assert.deepEqual(quality.map((item) => item.workoutType).sort(), ['intervals', 'repetitions']);
+  assert.match(quality.find((item) => item.workoutType === 'repetitions')?.why ?? '', /קצב שונה מהאימון השני בשבוע/);
+  // No other pace in the Library: the week keeps its two sessions.
+  assert.deepEqual(week(pool.filter((item) => item.templateId !== 'r1')).map((item) => item.workoutType).sort(), ['intervals', 'tempo']);
+});
+
+test('variety: held at the cap on the workout of last time, the ladder gives another structure of that size', () => {
+  const ladder = [template('i1', 'intervals', 2000), template('i2b', 'intervals', 2900), template('i2', 'intervals', 3000), template('i3', 'intervals', 4500)];
+  const done = (id: string, offset: number) => ({ date: day(offset), code: id, workoutType: 'intervals', sourceTemplateId: id, executed: true, score: 98 });
+  // 40 km a week: the I cap is 19.2m of work, i2 (15m) is the top. A step up from i2 is held there.
+  const pick = (recent: ReturnType<typeof done>[], weekStart?: string) => pickOnLadder({ templates: ladder, workoutType: 'intervals', recent, lighter: false, level: 'advanced', weeklyKm: 40, weekStart })?.templateId;
+  assert.equal(pick([done('i2', -5)], WEEK), 'i2b');
+  // The other structure was done in the last 3 weeks too: the same workout stays.
+  assert.equal(pick([done('i2b', -12), done('i2', -5)], WEEK), 'i2');
+  // The only other workout is under 12 minutes of work: never the other structure, the same workout stays.
+  assert.equal(pickOnLadder({ templates: ladder.filter((item) => item.templateId !== 'i2b'), workoutType: 'intervals', recent: [done('i2', -5)], lighter: false, level: 'advanced', weeklyKm: 40, weekStart: WEEK })?.templateId, 'i2');
+});
+
+test('variety: a season session of a kind with no pace of its own takes another pace than the week\'s other session', () => {
+  const coded = (id: string, meters: number, code: string) => ({ ...template(id, 'fartlek', meters), code });
+  const pool = [coded('f-t', 4000, 'FRTK·6×(3m@T/2m)'), coded('f-10k', 4300, 'FRTK·6×(3m@10K/2m)')];
+  const session = { role: 'second' as const, kind: 'fartlek', label: 'פארטלק', km: 4, day: 3, library: { type: 'fartlek' } };
+  assert.equal(seasonPick(pool, session)?.template.templateId, 'f-t');
+  const atT = (item: ProposalTemplate) => workPaces(item.code) === 'T';
+  assert.equal(seasonPick(pool, session, null, undefined, atT)?.template.templateId, 'f-10k');
+  // Every workout of the kind is at that pace: the plan's session stays.
+  assert.equal(seasonPick([pool[0]], session, null, undefined, atT)?.template.templateId, 'f-t');
 });

@@ -197,8 +197,9 @@ export const SEASON_STEP_BAND = 0.2;
 export type SeasonLast = { templateId: string; step: -1 | 0 | 1; why: string };
 
 /** `below`: the next smaller workout of the same kind and pace, the one the athlete may take to share a session. */
-export function seasonPick(templates: readonly ProposalTemplate[], session: SeasonSession, last?: SeasonLast | null, lowerCause?: string): { template: ProposalTemplate; why: string; below?: ProposalTemplate; pool: ProposalTemplate[] } | null {
-  const step = seasonStep(templates, session, last);
+/** `samePace`: a workout at the very paces of a session already in the week; left out when the kind has others. */
+export function seasonPick(templates: readonly ProposalTemplate[], session: SeasonSession, last?: SeasonLast | null, lowerCause?: string, samePace?: (template: ProposalTemplate) => boolean): { template: ProposalTemplate; why: string; below?: ProposalTemplate; pool: ProposalTemplate[] } | null {
+  const step = seasonStep(templates, session, last, samePace);
   if (!step) return null;
   const pick = floored(step, session);
   const pool = pick.pool;
@@ -229,7 +230,7 @@ function floored(pick: { template: ProposalTemplate; why: string; pool: Proposal
   return { ...pick, template: up, why: `${pick.why} · ${t('raised to {minutes}m of work: no quality session under 12 minutes', { minutes: Math.round(work(up) / 60) })}` };
 }
 
-function seasonStep(templates: readonly ProposalTemplate[], session: SeasonSession, last?: SeasonLast | null): { template: ProposalTemplate; why: string; pool: ProposalTemplate[] } | null {
+function seasonStep(templates: readonly ProposalTemplate[], session: SeasonSession, last?: SeasonLast | null, samePace?: (template: ProposalTemplate) => boolean): { template: ProposalTemplate; why: string; pool: ProposalTemplate[] } | null {
   if (session.code) {
     const own = templates.find((template) => template.code === session.code || template.name === session.code);
     if (own) return { template: own, why: t('Season plan: {kind}, your code for this week', { kind: session.label }), pool: [] };
@@ -239,7 +240,10 @@ function seasonStep(templates: readonly ProposalTemplate[], session: SeasonSessi
     && normalizeWorkoutType(template.workoutType) === session.library!.type && template.km > 0);
   const paced = (pace: string | undefined) => (pace ? ofType.filter((template) => codeAnchor(template.code) === pace) : []);
   const atPace = paced(session.library.pace).length > 0 ? paced(session.library.pace) : paced(session.library.fallbackPace);
-  const pool = atPace.length > 0 ? atPace : ofType;
+  const ofKind = atPace.length > 0 ? atPace : ofType;
+  // Two sessions of one week never run at the very same paces: the kind's workouts at another pace, when it has some.
+  const otherPace = samePace ? ofKind.filter((template) => !samePace(template)) : ofKind;
+  const pool = otherPace.length > 0 ? otherPace : ofKind;
   if (pool.length === 0) return null;
   const sorted = [...pool].sort((a, b) => a.mainVolume - b.mainVolume || a.templateId.localeCompare(b.templateId));
   const wanted = session.km != null && session.km > 0 ? session.km * 1000 : null;

@@ -1,4 +1,5 @@
 import { registerSW } from 'virtual:pwa-register'
+import { reloadWhenUnseen } from './app/components/brand/bootSplash.ts'
 
 const UPDATE_PENDING_KEY = 'runcompare-pwa-update-pending'
 
@@ -32,6 +33,10 @@ export function registerAppServiceWorker() {
 
   const updateServiceWorker = registerSW({
     immediate: true,
+    // A new version took over: without this the plugin reloads at once, and the boot splash played twice.
+    onNeedReload() {
+      reloadWhenUnseen()
+    },
     onNeedRefresh() {
       markUpdatePending()
       void applyPendingUpdate()

@@ -38,6 +38,7 @@ export const GUIDE_NAMING_RULES: ReadonlyArray<string> = [
   tk('The main block is the central set of the workout, never the warm-up or the cool-down.'),
   tk('The total is the whole session in KM with one decimal.'),
   tk('A ~ before the total means it is an estimate, because some step is timed. No ~ means every step is measured by distance.'),
+  tk('A + after the total means some step ends with the lap button, so the session is longer than the total.'),
   tk('The total is left out when it only repeats a plain distance, for example LONG·18K.'),
   tk('After @ comes the race pace of the main block, so the purpose is clear: 5×1K@5K is not 5×1K@T.'),
 ];
@@ -64,6 +65,7 @@ export const GUIDE_GRAMMAR: ReadonlyArray<GuideGrammarRow> = [
   { symbol: '/', meaning: tk('Fartlek: a running float, not a rest'), example: '10×(1m/1m)' },
   { symbol: '↓', meaning: tk('Hills: jog back down to recover'), example: '10×(60s+90s↓)' },
   { symbol: '›', meaning: tk('Then: the next part at another pace'), example: '18K›6K@M' },
+  { symbol: 'KM+', meaning: tk('At least this total: a step ends with the lap button'), example: '·20.0KM+' },
   { symbol: '+N strides', meaning: tk('Strides at the end of an easy run'), example: 'EASY·8K+6 strides' },
   { symbol: '→', meaning: tk('Continuous change of pace inside one step'), example: '3K@E→T' },
   { symbol: '[...]', meaning: tk('A set of repeats, with a recovery between the sets'), example: '2×[4×(400+200)]+3m' },
