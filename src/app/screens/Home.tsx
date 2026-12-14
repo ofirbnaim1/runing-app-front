@@ -33,6 +33,7 @@ import { GarminAppMoveCard } from '../components/home/GarminAppMoveCard';
 import { IntakeHomeCard } from '../components/home/IntakeHomeCard';
 import { DynamicWarmupNews } from '../components/home/DynamicWarmupNews';
 import { StrengthHomeCard } from '../components/home/StrengthHomeCard';
+import { TipsHomeCard } from '../components/home/TipsHomeCard';
 import { PastRunsHomeCard } from '../components/past-runs/PastRunsHomeCard';
 import { StrengthNews } from '../components/home/StrengthNews';
 import { isStrengthAudience } from '../utils/strengthAccess.ts';
@@ -468,6 +469,7 @@ export function Home() {
           <NearestGoalCard className="order-2" />
           <HomeWeekStrip className="order-3" days={weekStrip} progress={weekProgress} />
           {isStrengthAudience(athleteEmail) ? <StrengthHomeCard className="order-4" /> : null}
+          <TipsHomeCard className="order-4" />
           <PastRunsHomeCard className="order-4" enabled={isAthlete} />
         </div>
 
