@@ -3,7 +3,7 @@ import { useSession } from '../../session-provider';
 import { useAppName } from '../../useAppName';
 import { t } from '../../i18n/i18n.ts';
 import { BrandNameReveal } from './BrandNameReveal';
-import { splashEnded, splashStartedAt } from './bootSplash';
+import { splashEnded, splashStartedAt, splashStillHeight } from './bootSplash';
 
 // The splash stays until the seal's letters have filled and rested a moment, so they are always seen filling
 // (owner 2026-12-12): the reveal's 220ms appear + 1100ms fill, then 380ms on the full seal.
@@ -24,6 +24,13 @@ export function BrandSplash() {
   const [startedAt] = useState(() => (loading ? splashStartedAt() : 0));
   const [elapsedMs] = useState(() => (startedAt ? Math.max(0, Date.now() - startedAt) : 0));
   const [phase, setPhase] = useState<Phase>(() => (loading ? 'show' : 'done'));
+  // Installed iPhone app: as tall as the screen, so the logo stays put when the window's height changes under it.
+  const [stillHeight] = useState(() => splashStillHeight({
+    standalone: (window.navigator as Navigator & { standalone?: boolean }).standalone,
+    screenHeight: window.screen.height,
+    innerWidth: window.innerWidth,
+    innerHeight: window.innerHeight,
+  }));
 
   useEffect(() => {
     if (phase !== 'show' || loading) return undefined;
@@ -43,7 +50,7 @@ export function BrandSplash() {
 
   if (phase === 'done') return null;
   return (
-    <div className="rc-splash" data-leaving={phase === 'leave'} role="status" aria-live="polite" aria-label={t('Loading {app}', { app: name })} data-testid="brand-splash">
+    <div className="rc-splash" style={stillHeight ? { bottom: 'auto', height: stillHeight } : undefined} data-leaving={phase === 'leave'} role="status" aria-live="polite" aria-label={t('Loading {app}', { app: name })} data-testid="brand-splash">
       <BrandNameReveal name={name} elapsedMs={elapsedMs} />
     </div>
   );
