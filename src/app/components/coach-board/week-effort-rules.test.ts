@@ -32,7 +32,8 @@ const propose = (extra: Partial<WeekAutofillAthleteContext> = {}, locks?: Athlet
   computeWeekProposal({ athlete: athlete(extra), assignments: [], weekStart: WEEK, today: WEEK, templates: LIBRARY, locks });
 
 test('a session rated as a max effort holds its step: no step up, and no step down for the rating', () => {
-  const run = (score: number) => [{ date: day(-6), code: 'INT-B', workoutType: 'intervals', sourceTemplateId: 'int-b', executed: true, score }];
+  // Run twice in a row: a step up of over 30% more work needs it (rise-cap.test.ts).
+  const run = (score: number) => [-13, -6].map((at) => ({ date: day(at), code: 'INT-B', workoutType: 'intervals', sourceTemplateId: 'int-b', executed: true, score }));
   const last = run(80);
   const pick = (rpe: number | null, recent = last) => pickOnLadder({
     templates: LIBRARY, workoutType: 'intervals', recent, lighter: false,

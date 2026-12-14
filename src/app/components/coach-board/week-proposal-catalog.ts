@@ -4,6 +4,7 @@ import { catalogForm, formsOfType } from '../planning/workout-catalog-forms.ts';
 import { SHARPENER_FORM_ID, shortestRunSeconds } from '../planning/workout-catalog-quality.ts';
 import { normalizeWorkoutType, type OfferedWorkoutType } from '../planning/workout-code.ts';
 import { toProposalTemplates, type ProposalTemplate } from './week-proposal.ts';
+import { isFeelCode } from './feel-code.ts';
 import { builtLongShapes } from './season-long-shapes.ts';
 
 // ה7: the week proposal climbs the whole catalog, not only what the coach saved. A catalog workout fills a ladder
@@ -61,6 +62,34 @@ export function catalogCandidates(): CatalogCandidate[] {
     }));
   });
   candidates = list;
+  return list;
+}
+
+const FEEL_TYPES: OfferedWorkoutType[] = ['fartlek', 'hills'];
+let feel: CatalogCandidate[] | null = null;
+
+/**
+ * The by-feel ladder (coach decision 2026-12-12, proposal debrief s4): a fartlek and a hills workout by feel on
+ * every ladder step, for an athlete the coach marked "by feel". The regular ladders hold only a few of them, the
+ * steps there are taken by the same workout at a pace.
+ */
+export function feelCandidates(): CatalogCandidate[] {
+  if (feel) return feel;
+  const list: CatalogCandidate[] = [];
+  FEEL_TYPES.forEach((type) => {
+    const steps = new Map<number, CatalogCell>();
+    formsOfType(type).forEach((form) => {
+      const params = withDefaults(form);
+      const byFeel = { ...params, pace: a('feel') };
+      [catalogCell(form, byFeel), ...formMatrix(form, byFeel).flat(), catalogCell(form, params)].forEach((cell) => {
+        if (!isFeelCode(cell.code) || cell.cap || cell.mainKm <= 0 || cell.km <= 0 || segmentTooShort(cell)) return;
+        const key = band(cell.mainKm * 1000);
+        if (!steps.has(key)) steps.set(key, cell);
+      });
+    });
+    [...steps.values()].forEach((cell) => list.push({ templateId: `${CATALOG_PICK_PREFIX}${cell.key}`, name: cell.code, code: cell.code, workoutType: type, steps: cell.steps }));
+  });
+  feel = list;
   return list;
 }
 
@@ -192,7 +221,7 @@ export function longEasyCandidates(): LongEasyCandidate[] {
 
 /** Every catalog form the proposal can pick: what a catalog templateId resolves to. */
 export function allCatalogCandidates(): CatalogCandidate[] {
-  return [...catalogCandidates(), ...sharpenerCandidates(), ...runwalkCandidates(), ...longFinishCandidates(), ...longEasyCandidates(), ...builtLongShapes()];
+  return [...catalogCandidates(), ...feelCandidates(), ...sharpenerCandidates(), ...runwalkCandidates(), ...longFinishCandidates(), ...longEasyCandidates(), ...builtLongShapes()];
 }
 
 /** The plain long runs as the proposal reads them (a Library workout with the same code stands in). */
@@ -296,7 +325,10 @@ export function proposalPool(
   const steps = new Map(ladder.map((item) => [item.templateId, item.runwalkStep]));
   const pool = withSharpeners(withCatalog(own, toProposalTemplates(catalogCandidates(), pace)), toProposalTemplates(race, pace), anchors);
   const longest = new Map(ladder.map((item) => [item.templateId, item.longestRunSeconds]));
-  return [...withRunwalk(pool, toProposalTemplates(ladder, pace), steps, longest),...proposalLongFinishes(library), ...proposalLongEasies(library)];
+  // The by-feel ladder: only what the pool does not hold already, marked so the regular ladders never climb it.
+  const held = new Set(pool.map((item) => item.code.trim()));
+  const byFeel = toProposalTemplates(feelCandidates(), pace).filter((item) => !held.has(item.code.trim())).map((item) => ({ ...item, feelOnly: true }));
+  return [...withRunwalk(pool, toProposalTemplates(ladder, pace), steps, longest), ...byFeel, ...proposalLongFinishes(library), ...proposalLongEasies(library)];
 }
 
 /** The steps of a proposed quality workout: a Library one, or a catalog / sharpener / run-walk / long-run form. */
