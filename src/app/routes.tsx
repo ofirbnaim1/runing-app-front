@@ -44,6 +44,8 @@ const Onboarding = lazyScreen(screenChunks.onboarding, "Onboarding");
 const Intake = lazyScreen(screenChunks.intake, "Intake");
 const Strength = lazyScreen(screenChunks.strength, "Strength");
 const StrengthWorkoutScreen = lazyScreen(screenChunks.strengthWorkout, "StrengthWorkoutScreen");
+const Tips = lazyScreen(screenChunks.tips, "Tips");
+const More = lazyScreen(screenChunks.more, "More");
 const PastRuns = lazyScreen(screenChunks.pastRuns, "PastRuns");
 const PlanningDashboard = lazyScreen(screenChunks.planningDashboard, "PlanningDashboard");
 const PlanningConversations = lazyScreen(screenChunks.planningConversations, "PlanningConversations");
@@ -357,6 +359,14 @@ export const router = createBrowserRouter([
       {
         path: "/strength",
         element: <ProtectedRoute><Strength /></ProtectedRoute>,
+      },
+      {
+        path: "/tips",
+        element: <ProtectedRoute><Tips /></ProtectedRoute>,
+      },
+      {
+        path: "/more",
+        element: <ProtectedRoute><More /></ProtectedRoute>,
       },
       {
         path: "/strength/:id",
