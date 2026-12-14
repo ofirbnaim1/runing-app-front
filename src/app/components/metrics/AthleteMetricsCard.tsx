@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { fetchCoachAthleteMetrics, type AthleteMetricsDto } from '../../api/athlete-metrics';
 import { toApiError } from '../../api/client';
-import { t } from '../../i18n/i18n.ts';
+import { ltr, t } from '../../i18n/i18n.ts';
 import {
   ATHLETE_METRIC_KEYS,
   buildMetricHistoryLines,
@@ -16,6 +16,7 @@ import {
 } from '../../utils/athleteMetrics';
 import { isEndpointUnavailable } from '../../utils/coachGlass';
 import { formatAppDate } from '../../utils/formatters';
+import { easyHrBand } from '../coach-board/weekly-targets.ts';
 import { GlassCard, KeyValueRow, StatTile, ToneBadge } from '../glass';
 import { MetricProposalList } from './MetricProposalList';
 import { MetricSourceBadge } from './MetricSourceBadge';
@@ -72,6 +73,8 @@ export function AthleteMetricsCard({ athleteId, onApplied }: AthleteMetricsCardP
   const pendingMap = pendingByMetric(pending);
   const history = data ? buildMetricHistoryLines(data.history ?? []) : [];
   const garmin = data?.garmin ?? null;
+  // Always shown to the coach: the easy band every heart-rate run starts from (70% of the max HR, 5 bpm wide).
+  const easyBand = easyHrBand(data?.current?.maxHr?.value);
 
   return (
     <GlassCard as="section" aria-labelledby="athlete-metrics" className="flex min-w-0 flex-col gap-3">
@@ -114,6 +117,15 @@ export function AthleteMetricsCard({ athleteId, onApplied }: AthleteMetricsCardP
                 />
               );
             })}
+          </div>
+
+          <div data-testid="easy-hr-band-row">
+            <KeyValueRow
+              label={t('Heart-rate band 70%')}
+              value={easyBand
+                ? t('{bpm} bpm', { bpm: ltr(`${easyBand.low}–${easyBand.high}`) })
+                : t('Not set')}
+            />
           </div>
 
           {garmin ? (
