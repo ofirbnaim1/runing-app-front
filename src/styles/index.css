@@ -269,3 +269,4 @@ body:has(.rc-install-inline) .rc-install-float { display: none; }
   }
 }
 @import './strength.css';
+@import './tips.css';

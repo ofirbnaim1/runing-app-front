@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { activeSideNavPath, buildPrimaryNavItems, buildSideNav, isPrimaryNavItemActive, navBadge, normalizeNavRole, PRIMARY_NAV_LABEL_MAX } from './primaryNavigation.ts';
+import { activeSideNavPath, buildPrimaryNavItems, buildSideNav, isPrimaryNavItemActive, navBadge, normalizeNavRole, PRIMARY_NAV_LABEL_MAX, buildDockItems, isDockItemActive } from './primaryNavigation.ts';
 
 const paths = (items: { path: string }[]) => items.map((item) => item.path);
 const labels = (items: { label: string }[]) => items.map((item) => item.label);
@@ -125,4 +125,38 @@ test('the desktop sidebar of an athlete is the dock without "You", which is the 
   const both = buildSideNav({ isAthlete: true, showCoach: true, showOwner: false });
   assert.deepEqual(both.main.map((item) => item.key), ['home', 'workouts', 'progress', 'coach', 'messages']);
   assert.deepEqual(both.tools, []);
+});
+
+// 2026-12-14 (owner, after checking the leading apps): the extras get one last tab, "עוד", and the account
+// becomes its first row. For now the tips audience only; every other athlete keeps the dock as it was.
+test('with the "עוד" tab the phone dock ends with it and "You" leaves the dock', () => {
+  const plain = { isAthlete: true, showCoach: false, showOwner: false };
+  assert.deepEqual(buildDockItems(plain).map((item) => item.key), ['home', 'workouts', 'progress', 'messages', 'you']);
+  assert.deepEqual(buildDockItems({ ...plain, showMore: true }).map((item) => item.key), ['home', 'workouts', 'progress', 'messages', 'more']);
+  // The owner is an athlete who also coaches: still six, never seven.
+  assert.deepEqual(buildDockItems({ ...plain, showCoach: true, showMore: true }).map((item) => item.key), ['home', 'workouts', 'progress', 'coach', 'messages', 'more']);
+  // A coach never gets it.
+  assert.equal(buildDockItems({ isAthlete: false, showCoach: true, showOwner: false, showMore: true }).some((item) => item.key === 'more'), false);
+
+  const more = buildDockItems({ ...plain, showMore: true }).at(-1)!;
+  for (const pathname of ['/more', '/tips', '/strength', '/strength/core-1', '/me', '/settings', '/profile']) {
+    assert.equal(isDockItemActive(more, pathname, true), true, pathname);
+  }
+  assert.equal(isDockItemActive(more, '/', true), false);
+  assert.equal(isDockItemActive(more, '/messages', true), false);
+});
+
+test('the desktop sidebar lists what is behind "עוד" by name, under that heading', () => {
+  const nav = buildSideNav({ isAthlete: true, showCoach: false, showOwner: false, showMore: true });
+  assert.deepEqual(nav.main.map((item) => item.key), ['home', 'workouts', 'progress', 'messages']);
+  assert.deepEqual(nav.tools.map((item) => item.path), ['/tips', '/strength']);
+  assert.equal(nav.toolsLabel, 'עוד');
+  assert.equal(nav.you.path, '/me');
+  assert.equal(activeSideNavPath(nav, '/tips', true), '/tips');
+  assert.equal(activeSideNavPath(nav, '/strength/core-1', true), '/strength');
+  assert.equal(activeSideNavPath(nav, '/me', true), '/me');
+  // Without the tab nothing changes.
+  const plain = buildSideNav({ isAthlete: true, showCoach: false, showOwner: false });
+  assert.deepEqual(plain.tools, []);
+  assert.equal(plain.toolsLabel, undefined);
 });

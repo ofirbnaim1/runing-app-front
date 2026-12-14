@@ -65,7 +65,7 @@ export function StrengthWaiverGate({ children }: { children: ReactNode }) {
   return (
     <div className="st-page g-page-stack flex min-w-0 flex-col gap-[var(--g-space-section)] px-4 pt-safe pb-8 lg:p-0" data-testid="strength-waiver">
       <PageHeader
-        leading={<PageBackNavigation fallback={HOME} allowedOrigins={[HOME]} />}
+        leading={<PageBackNavigation fallback={HOME} allowedOrigins={[HOME, { to: '/more', label: 'עוד' }]} />}
         eyebrow="אימוני כוח"
         title={text?.titleHe ?? 'לפני שמתחילים'}
       />

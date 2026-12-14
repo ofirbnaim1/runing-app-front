@@ -1,4 +1,4 @@
-import { Calculator, ClipboardCheck, MessagesSquare, Target, type LucideIcon } from 'lucide-react';
+import { Calculator, ClipboardCheck, MessagesSquare, Target, type LucideIcon, Dumbbell, Lightbulb } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import { PRIMARY_NAV_ICONS } from './usePrimaryNav';
 import { NavItemIcon } from './NavItemIcon';
@@ -18,12 +18,15 @@ import {
   type SideNavExtraKey,
   type SideNavItem,
 } from '../../navigation/primaryNavigation.ts';
+import { isTipsAudience } from '../../utils/tipsAccess.ts';
 
 const EXTRA_ICONS: Readonly<Record<SideNavExtraKey, LucideIcon>> = {
   conversations: MessagesSquare,
   raceCalculator: Calculator,
   raceForecasts: Target,
   proposalReview: ClipboardCheck,
+  tips: Lightbulb,
+  strength: Dumbbell,
 };
 
 const iconFor = (key: SideNavItem['key']): LucideIcon =>
@@ -36,11 +39,11 @@ const iconFor = (key: SideNavItem['key']): LucideIcon =>
  */
 export function SideRail({ badges = {} }: { badges?: NavBadges }) {
   const { pathname } = useLocation();
-  const { authContext } = useSession();
+  const { authContext, athleteEmail } = useSession();
   const clubName = useAppName();
   const logoUrl = useClubLogoUrl();
   const isAthlete = normalizeNavRole(authContext?.role) === 'athlete';
-  const nav = buildSideNav({ isAthlete, showCoach: hasCoachWorkspace(authContext), showOwner: isGlobalOwner(authContext) });
+  const nav = buildSideNav({ isAthlete, showCoach: hasCoachWorkspace(authContext), showOwner: isGlobalOwner(authContext), showMore: isTipsAudience(athleteEmail) });
   const activePath = activeSideNavPath(nav, pathname, isAthlete);
   const railBadges: NavBadges = { ...badges, conversationsOnOwnItem: nav.main.some((item) => item.key === 'conversations') };
   const userName = authContext?.user?.fullName?.trim() || authContext?.user?.displayName?.trim() || authContext?.user?.email?.trim() || '';
@@ -77,7 +80,7 @@ export function SideRail({ badges = {} }: { badges?: NavBadges }) {
 
       {nav.main.map(link)}
 
-      {nav.tools.length ? <p className="g-rail-group">{t('Tools')}</p> : null}
+      {nav.tools.length ? <p className="g-rail-group">{nav.toolsLabel ?? t('Tools')}</p> : null}
       {nav.tools.map(link)}
 
       <Link
