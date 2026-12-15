@@ -18,6 +18,7 @@ import {
   type HistoryImportCounts,
 } from '../../../utils/historyImport';
 import { scanHistoryFiles, sendHistoryFiles } from '../../../utils/historyImportRun';
+import { formatImportedRange, summarizeImportedRuns, type ImportedRunLike } from '../../../utils/importedRuns';
 import { KeyValueRow, ProgressBar } from '../../glass';
 import { Button } from '../../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog';
@@ -28,6 +29,8 @@ type Props = {
   onClose: () => void;
   /** Called after runs were added or removed, so the page behind can reload. */
   onChanged?: () => void;
+  /** The athlete's runs as the page lists them: "last import" shows the days of the runs it added. */
+  importedRuns?: ReadonlyArray<ImportedRunLike>;
 };
 
 type Phase =
@@ -49,13 +52,15 @@ function isNotConnected(err: unknown): boolean {
  * The browser opens the file and sends only the recent activity files; the first pass is a preview that
  * writes nothing, and the coach confirms before anything is added. The dialog stays open while it works.
  */
-export function HistoryImportDialog({ athleteId, open, onClose, onChanged }: Props) {
+export function HistoryImportDialog({ athleteId, open, onClose, onChanged, importedRuns }: Props) {
   const [phase, setPhase] = useState<Phase>({ kind: 'pick' });
   const loaded = useRef<Loaded | null>(null);
   const input = useRef<HTMLInputElement | null>(null);
   const busy = phase.kind === 'busy';
   /** The athlete's last finished import, for "undo the last import". */
   const [last, setLast] = useState<HistoryImportStatus | null>(null);
+  /** The first and last day of the runs the last import added (from the page's runs). */
+  const lastRange = last?.importId && importedRuns ? summarizeImportedRuns(importedRuns, last.importId) : null;
 
   useEffect(() => {
     if (!open) return undefined;
@@ -223,12 +228,17 @@ export function HistoryImportDialog({ athleteId, open, onClose, onChanged }: Pro
 
         {phase.kind === 'pick' && last?.importId && last.importedAt ? (
           <div className="flex min-w-0 items-center justify-between gap-3" data-testid="history-import-last">
-            <p className="g-small g-sub m-0 min-w-0">
-              {last.importedBy === 'athlete' ? t('Last import, by the athlete') : t('Last import')}
-              {' · '}
-              <bdi dir="ltr">{formatImportDay(last.importedAt)}</bdi>
-              {' · '}
-              {last.runsAdded === 1 ? t('One run was added') : t('{count} runs were added', { count: last.runsAdded ?? 0 })}
+            {/* Two lines that never break inside: who and when, then how many runs and their days. */}
+            <p className="g-small g-sub m-0 flex min-w-0 flex-col">
+              <span>
+                {last.importedBy === 'athlete' ? t('Last import, by the athlete') : t('Last import')}
+                {' · '}
+                <bdi dir="ltr" className="whitespace-nowrap">{formatImportDay(last.importedAt)}</bdi>
+              </span>
+              <span className="whitespace-nowrap">
+                {last.runsAdded === 1 ? t('One run was added') : t('{count} runs were added', { count: last.runsAdded ?? 0 })}
+                {lastRange ? <>{' · '}<bdi dir="ltr" className="g-num" data-testid="history-import-last-range">{formatImportedRange(lastRange)}</bdi></> : null}
+              </span>
             </p>
             <Button type="button" variant="outline" size="sm" className="shrink-0 border-g-hair" onClick={() => void undoLast()} data-testid="history-import-undo-last">
               {t('Undo import')}
