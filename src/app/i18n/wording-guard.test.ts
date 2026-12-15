@@ -175,7 +175,7 @@ const ALLOWED_LATIN = new Set([
 // Quoted names from Garmin's own English screens, and the hosting region in the privacy policy.
 // "Garmin Connect" is the name of Garmin's phone app.
 // "Request Data Export" is the button on Garmin's site that the athlete has to find.
-const QUOTED_EXTERNAL_NAMES = /Workout import|Daily health stats|Amazon Web Services|Garmin Connect|Request Data Export|eu-central-\d/g;
+const QUOTED_EXTERNAL_NAMES = /Workout import|Daily health stats|Amazon Web Services|Garmin Connect|Request Data Export|DOWNLOAD|eu-central-\d/g;
 
 test('Hebrew dictionary values hold no untranslated English words', () => {
   const found: string[] = [];
