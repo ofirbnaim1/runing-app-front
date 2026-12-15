@@ -10,7 +10,7 @@ import { StructureStrip } from '../coach-board/StructureStrip';
 import { CardHeader, CardHeaderAction, GlassCard, ReviewedMark, StatusChip } from '../glass';
 import { PLAN_SCORE_TEXT_CLASS } from '../PlanScores';
 import { cn } from '../ui/utils';
-import { t, tn } from '../../i18n/i18n.ts';
+import { ltr, t, tn } from '../../i18n/i18n.ts';
 import { breakAtJoints, FitOneLine } from '../brand/FitOneLine';
 
 export type HomeTodayOverview = TodayOverview<AthleteWorkoutListItemDto, WorkoutSummaryListItemDto>;
@@ -185,13 +185,23 @@ type PlanRowProps = {
   canOpenWorkout: boolean;
 };
 
-/** "about 52 min"; the distance too unless it is the big number. No pace target: the card stays a glance. */
+/**
+ * An estimated length in words, to the minute: "about 54 minutes", "about 1:30 hours". A bare clock ("53:36") did not
+ * say whether it was minutes or hours, and the owner wants the unit as a Hebrew word, not a letter (2026-12-15).
+ */
+export function estimateText(totalSeconds: number) {
+  const minutes = Math.max(1, Math.round(totalSeconds / 60));
+  if (minutes < 60) return t('About {count} minutes', { count: ltr(String(minutes)) });
+  return t('About {time} hours', { time: ltr(`${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`) });
+}
+
+/** "about 54 minutes"; the distance too unless it is the big number. No pace target: the card stays a glance. */
 function PlanNumbers({ workout, withDistance }: { workout: AthleteWorkoutListItemDto; withDistance: boolean }) {
   const distanceKm = (workout.distanceMeters ?? 0) / 1000;
   const durationSeconds = workout.durationSeconds ?? 0;
   const parts: ReactNode[] = [];
   if (withDistance && distanceKm > 0) parts.push(<span key="d"><Ltr>{formatDistanceValue(distanceKm)}</Ltr><span className="g-unit"> {t('km')}</span></span>);
-  if (durationSeconds > 0) parts.push(<span key="t">{t('About {time}', { time: formatDuration(durationSeconds) })}</span>);
+  if (durationSeconds > 0) parts.push(<span key="t">{estimateText(durationSeconds)}</span>);
   if (parts.length === 0) return null;
   return (
     <p className="t-small g-sub m-0 flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5" data-testid="today-plan-numbers">
@@ -354,9 +364,10 @@ export function TodayCard({
       ) : null}
       <div className="g-stretch-body flex min-w-0 flex-col gap-2.5">
         <Header chip={chip} />
-        {/* Why the workout did not reach the watch: written out, since a phone has no hover for the title. */}
-        {kind === 'planned' && delivery?.hint ? (
-          <p className={cn('t-small m-0 min-w-0', delivery.state === 'failed' ? 'g-tone-bad' : 'g-muted')} data-testid="today-delivery-hint">{delivery.hint}</p>
+        {/* Why the workout did not reach the watch: written out, since a phone has no hover for the title. Only a
+            failure gets a line: "it reaches your watch on the next sync" under "sent" is not needed (owner 2026-12-15). */}
+        {kind === 'planned' && delivery?.state === 'failed' && delivery.hint ? (
+          <p className="t-small g-tone-bad m-0 min-w-0" data-testid="today-delivery-hint">{delivery.hint}</p>
         ) : null}
 
         {kind === 'planned' ? (
