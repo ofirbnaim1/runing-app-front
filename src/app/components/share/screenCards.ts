@@ -1,7 +1,7 @@
 // "Cards from the screen" (athlete share): which cards of the run page can be picked, and how the captured
 // cards stack into one image. Pure, so it runs under node --test; the DOM capture lives in ShareScreenCards.tsx.
 
-export type ScreenCardKey = 'map' | 'planned' | 'chart' | 'segments' | 'zones' | 'page';
+export type ScreenCardKey = 'score' | 'map' | 'planned' | 'chart' | 'segments' | 'zones' | 'page';
 
 export type ScreenCardSpec = {
   key: ScreenCardKey;
@@ -14,6 +14,8 @@ export type ScreenCardSpec = {
 
 /** In page order. The labels are i18n keys. */
 export const SCREEN_CARDS: ReadonlyArray<ScreenCardSpec> = [
+  // The workout score, first on the phone's run page (owner 2026-12-15: "shouldn't there be a card with the score?").
+  { key: 'score', label: 'Workout score', selector: '[data-testid="review-summary"]' },
   { key: 'map', label: 'Map', selector: '#workout-analysis .g-activity-map' },
   { key: 'planned', label: 'Planned vs actual', selector: '#planned-vs-actual' },
   { key: 'chart', label: 'Pace and heart rate', selector: '#workout-analysis', skipSelector: '.g-activity-map' },

@@ -86,8 +86,11 @@ function drawTitle(ctx: CanvasRenderingContext2D, o: { title: string; dateText: 
   ctx.restore();
 }
 
+/** The card's corner as drawn: the screen's own corner, scaled to the image. */
+const cardRadius = (card: ScreenCard, item: ScreenLayout['items'][number]) => Math.min(48, Math.max(20, card.radius * (item.width / card.image.width)));
+
 function drawCard(ctx: CanvasRenderingContext2D, card: ScreenCard, item: ScreenLayout['items'][number], lifted: boolean): void {
-  const radius = Math.min(48, Math.max(20, card.radius * (item.width / card.image.width)));
+  const radius = cardRadius(card, item);
   if (lifted) {
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 14;
@@ -148,7 +151,7 @@ function drawTab(ctx: CanvasRenderingContext2D, cards: ReadonlyArray<ScreenCard>
     const item = layout.items[index];
     if (index === 0) {
       ctx.save(); ctx.strokeStyle = BRAND_LILAC; ctx.lineWidth = 6;
-      ctx.beginPath(); ctx.roundRect(item.x - 3, item.y - 3, item.width + 6, item.height + 6, 50); ctx.stroke(); ctx.restore();
+      ctx.beginPath(); ctx.roundRect(item.x - 3, item.y - 3, item.width + 6, item.height + 6, cardRadius(card, item) + 3); ctx.stroke(); ctx.restore();
     }
     drawCard(ctx, card, item, true);
   });

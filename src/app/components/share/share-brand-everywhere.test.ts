@@ -91,6 +91,16 @@ test('cards from the screen are framed on the night ground under the title, one 
   assert.match(cards, /if \(source\) setBlob\(await source\.capture\(picked\)\);/);
 });
 
+// Owner 2026-12-15: "shouldn't there also be a card with the score?" — the workout score card was not on the list.
+test('the workout score card can be shared from the screen, first, without its info buttons', async () => {
+  const { SCREEN_CARDS } = await import('./screenCards.ts');
+  assert.deepEqual(SCREEN_CARDS[0], { key: 'score', label: 'Workout score', selector: '[data-testid="review-summary"]' });
+  const score = read('src/app/components/workouts/review/ReviewSummaryCard.tsx');
+  assert.match(score, /data-testid="review-summary"/);
+  assert.match(score, /data-testid=\{testId\}\s*\/\* Not part of a shared image of the card \(cards from the screen\)\. \*\/\s*data-capture-skip="true"/);
+  for (const id of ['score-info-text', 'pillar-info-text']) assert.match(score, new RegExp(`data-testid="${id}" data-capture-skip="true"`), id);
+});
+
 test('controls, hints and the picked segment stay out of a card image', () => {
   assert.match(read('src/styles/glass.css'), /\[data-capturing='true'\] \[data-capture-skip='true'\] \{ display: none !important; \}/);
   const profile = read('src/app/components/workouts/review/ExecutionProfile.tsx');

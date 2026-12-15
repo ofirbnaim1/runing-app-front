@@ -54,6 +54,8 @@ test('cards from the screen carry the picked branding, and each one changes the 
   await expect(group).toBeVisible();
   for (const label of SCREEN_BRANDS) await expect(group.getByText(label, { exact: true })).toBeVisible();
   for (const label of BRANDS) await expect(group.getByText(label, { exact: true })).toHaveCount(0);
+  // The workout score is one of the cards (owner: "shouldn't there be a card with the score?").
+  await expect(sheet.getByText('ציון האימון', { exact: true })).toBeVisible();
   await page.getByTestId('share-cards-create').click();
   const preview = page.getByTestId('share-cards-preview');
   await expect(preview).toBeVisible({ timeout: 30_000 });
@@ -80,6 +82,12 @@ test('cards from the screen carry the picked branding, and each one changes the 
     await sheet.screenshot({ path: `test-results/share-brand-screen-${info.project.name}-${index + 1}.png` });
   }
   expect(seen.size).toBe(SCREEN_BRANDS.length);
+  // The score card alone makes an image of its own.
+  await sheet.getByText('ציון האימון', { exact: true }).click();
+  await sheet.getByText('מתוכנן מול בפועל', { exact: true }).click();
+  await page.getByTestId('share-cards-create').click();
+  await expect.poll(async () => { const url = await picture().catch(() => ''); return url.length > 2000 && url !== previous; }, { timeout: 30_000 }).toBe(true);
+  writeFileSync(`test-results/share-screen-score-${info.project.name}.png`, Buffer.from((await picture()).split(',')[1], 'base64'));
   const overflow = await sheet.evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

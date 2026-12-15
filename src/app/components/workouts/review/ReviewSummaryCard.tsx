@@ -81,7 +81,7 @@ export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm,
             ) : null}
           </div>
           {scoreInfoOpen ? (
-            <p id={scoreInfoId} className="t-caption m-0 leading-relaxed text-g-muted" data-testid="score-info-text">
+            <p id={scoreInfoId} className="t-caption m-0 leading-relaxed text-g-muted" data-testid="score-info-text" data-capture-skip="true">
               {t('A score from 0 to 100 for how well the run matched the plan, by segment: pace accuracy 62.5% and completion 37.5%.')}
             </p>
           ) : null}
@@ -131,7 +131,7 @@ function Pillar({ label, value, display, info }: { label: string; value: number 
         <bdi dir="ltr">{display ?? Math.round(value)}</bdi>
       </span>
     </div>
-    {open ? <p id={infoId} className="t-caption m-0 leading-relaxed text-g-muted" data-testid="pillar-info-text">{info}</p> : null}
+    {open ? <p id={infoId} className="t-caption m-0 leading-relaxed text-g-muted" data-testid="pillar-info-text" data-capture-skip="true">{info}</p> : null}
     </div>
   );
 }
@@ -147,6 +147,8 @@ function InfoButton({ name, open, controls, onToggle, testId }: { name: string; 
       aria-controls={controls}
       onClick={onToggle}
       data-testid={testId}
+      /* Not part of a shared image of the card (cards from the screen). */
+      data-capture-skip="true"
     >
       <Info aria-hidden="true" className="h-3.5 w-3.5" />
     </button>
