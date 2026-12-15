@@ -112,7 +112,9 @@ const MAX_LISTED_WORKOUTS = 3;
 
 /** "INT·5×(1.5K+90s)@10K·~12.5KM" without the distance suffix. */
 function shortWorkoutName(name: string): string {
-  return name.replace(/·~?\d+(?:\.\d+)?KM\+?$/i, '').trim();
+  const bare = name.replace(/·~?\d+(?:\.\d+)?KM\+?$/i, '').trim();
+  // The athlete's short name ends its total with K alone (·~13.9K, ·21K). Only a third part is a total: EASY·10K is the run itself.
+  return bare.split('·').length >= 3 ? bare.replace(/·~?\d+(?:\.\d+)?K\+?$/, '').trim() : bare;
 }
 
 /** "היום", "אתמול", "מחר", else "יום ב׳". */

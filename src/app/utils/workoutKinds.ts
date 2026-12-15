@@ -19,10 +19,18 @@ const THRESHOLD = /סף|טמפו|threshold|tempo|cruise/i;
 const LONG = /ארוכה|ארוך|\blong\b/i;
 const EASY = /קלה|התאוששות|שחרור|\beasy\b|recovery|\brecover\b/i;
 const REPS = /\d+\s*[x×*]\s*\d/i;
+// A workout code says its kind in its prefix, whatever the rest of the name looks like (full code or the athlete's short name).
+const CODE_KINDS: Readonly<Record<string, WorkoutKind>> = {
+  INTV: 'intervals', FRTK: 'intervals', REPS: 'intervals', HILL: 'intervals', STRD: 'intervals',
+  TMPO: 'threshold', THRS: 'threshold', PROG: 'threshold',
+  LONG: 'long', EASY: 'easy', RCVR: 'easy', RNWK: 'easy', RACE: 'race',
+};
 
 export function classifyWorkoutKind(title: string | null | undefined): WorkoutKind {
   const text = (title || '').trim();
   if (!text) return 'other';
+  const coded = CODE_KINDS[/^([A-Z]{3,5})·/.exec(text)?.[1] ?? ''];
+  if (coded) return coded;
   if (RACE.test(text)) return 'race';
   if (INTERVALS.test(text)) return 'intervals';
   if (THRESHOLD.test(text)) return 'threshold';

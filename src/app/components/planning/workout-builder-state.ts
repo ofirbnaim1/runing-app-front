@@ -105,7 +105,16 @@ export function builderValueFromTemplate(template: WorkoutTemplate): WorkoutBuil
 
 /** The assignment's own copy, as the athlete has it (resolved steps carry the plan fields the editor uses). */
 export function builderValueFromAssignment(assignment: AssignedWorkout): WorkoutBuilderValue {
-  return fromContent({ ...assignment, folderId: '', steps: assignment.resolvedSteps as WorkoutStep[] });
+  // An assignment's name is the athlete's short name (INTV·6×800@T·~13.9K, built by the server); the editor works with
+  // the full code, as it always did, so the name hint and the Library copy keep the structure. The server names it again on save.
+  const name = isAthleteShortName(assignment.name, assignment.code) ? assignment.code ?? assignment.name : assignment.name;
+  return fromContent({ ...assignment, name, folderId: '', steps: assignment.resolvedSteps as WorkoutStep[] });
+}
+
+/** Whether an assignment's name is the server's short form of its code: both are codes of one type, and they differ. */
+export function isAthleteShortName(name: string | null | undefined, code: string | null | undefined): boolean {
+  const prefix = (text: string | null | undefined) => /^([A-Z]{3,5})·/.exec((text ?? '').trim())?.[1] ?? '';
+  return Boolean(prefix(name)) && prefix(name) === prefix(code) && (name ?? '').trim() !== (code ?? '').trim();
 }
 
 /** What gets saved: the typed code while overriding, otherwise the suggestion for the current steps. */
