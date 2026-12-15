@@ -10,7 +10,7 @@ import { StructureStrip } from '../coach-board/StructureStrip';
 import { CardHeader, CardHeaderAction, GlassCard, ReviewedMark, StatusChip } from '../glass';
 import { PLAN_SCORE_TEXT_CLASS } from '../PlanScores';
 import { cn } from '../ui/utils';
-import { t, tn } from '../../i18n/i18n.ts';
+import { ltr, t, tn } from '../../i18n/i18n.ts';
 import { breakAtJoints, FitOneLine } from '../brand/FitOneLine';
 
 export type HomeTodayOverview = TodayOverview<AthleteWorkoutListItemDto, WorkoutSummaryListItemDto>;
@@ -185,13 +185,24 @@ type PlanRowProps = {
   canOpenWorkout: boolean;
 };
 
-/** "about 52 min"; the distance too unless it is the big number. No pace target: the card stays a glance. */
+/**
+ * An estimated length with its units, to the minute: "54m", "1h30m". A bare clock ("53:36") did not say whether it
+ * was minutes or hours (owner 2026-12-15).
+ */
+export function estimateClock(totalSeconds: number) {
+  const minutes = Math.max(1, Math.round(totalSeconds / 60));
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return hours === 0 ? `${minutes}m` : rest === 0 ? `${hours}h` : `${hours}h${rest}m`;
+}
+
+/** "about 54m"; the distance too unless it is the big number. No pace target: the card stays a glance. */
 function PlanNumbers({ workout, withDistance }: { workout: AthleteWorkoutListItemDto; withDistance: boolean }) {
   const distanceKm = (workout.distanceMeters ?? 0) / 1000;
   const durationSeconds = workout.durationSeconds ?? 0;
   const parts: ReactNode[] = [];
   if (withDistance && distanceKm > 0) parts.push(<span key="d"><Ltr>{formatDistanceValue(distanceKm)}</Ltr><span className="g-unit"> {t('km')}</span></span>);
-  if (durationSeconds > 0) parts.push(<span key="t">{t('About {time}', { time: formatDuration(durationSeconds) })}</span>);
+  if (durationSeconds > 0) parts.push(<span key="t">{t('About {time}', { time: ltr(estimateClock(durationSeconds)) })}</span>);
   if (parts.length === 0) return null;
   return (
     <p className="t-small g-sub m-0 flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5" data-testid="today-plan-numbers">

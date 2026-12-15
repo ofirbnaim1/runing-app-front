@@ -72,7 +72,11 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(html, /dir="ltr"/, 'numbers are isolated');
     assert.match(html, /<h2 id="today-heading"/);
     assert.match(html, /data-testid="today-plan-numbers"/);
-    assert.match(html, /About 40:00/, 'estimated time');
+    // Owner 2026-12-15: the estimate carries its units ("40m", "1h30m"), not a bare clock ("40:00", "53:36").
+    assert.match(html.replace(/[⁦-⁩]/g, ''), /About 40m</, 'estimated time, with its unit');
+    assert.doesNotMatch(html, /40:00/);
+    const { estimateClock } = await server.ssrLoadModule('/src/app/components/home/TodayCard.tsx');
+    assert.deepEqual([3216, 3600, 5400, 20].map(estimateClock), ['54m', '1h', '1h30m', '1m']);
 
     // After the runs: the result, the day totals and every run; one status chip.
     const done = render(buildTodayOverview({ workouts: [plan('morning', 'completed')], runs: [], todayKey: TODAY, today: todayBlock }));
@@ -184,7 +188,7 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
       const he = render(busy);
       assert.match(he, /לא בוצע/);
       assert.match(he, /פרטי האימון/);
-      assert.match(he, /כ-40:00/);
+      assert.match(he.replace(/[⁦-⁩]/g, ''), /כ-40m</);
       const heDone = render(buildTodayOverview({ workouts: [plan('morning', 'completed')], runs: [], todayKey: TODAY, today: todayBlock }));
       assert.match(heDone, /בוצע/);
       assert.match(heDone, /שתי ריצות בוצעו היום/);
