@@ -560,6 +560,8 @@ export interface WorkoutSummaryListItemDto {
   isTreadmill?: boolean;
   /** The athlete already typed the treadmill's paces for this run. */
   treadmillPacesTyped?: boolean;
+  /** The past-runs import that added this run; null / absent for a run synced from the watch (and on older servers). */
+  historyImportId?: string | null;
 }
 
 /** B14-lite: post-run feedback stored on the run (planned or not). */

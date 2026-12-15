@@ -2,7 +2,8 @@ import { t } from '../i18n/i18n.ts';
 import type { AthleteWorkoutListItemDto, WorkoutDetailsDto, WorkoutSummaryListItemDto } from '../api/contracts';
 
 export type RunOrigin = 'planned' | 'garmin';
-export type WorkoutSourceFilter = 'coach' | 'all' | 'garmin';
+/** 'imported' = the unplanned runs a past-runs import added (the caller checks the import id). */
+export type WorkoutSourceFilter = 'coach' | 'all' | 'garmin' | 'imported';
 
 const RUNNING_TYPE_PATTERN = /(^|_)(run|running)($|_)/;
 
@@ -53,7 +54,7 @@ export function getRunOriginLabel(origin: RunOrigin) {
 
 export function matchesWorkoutSource(origin: RunOrigin | undefined, source: WorkoutSourceFilter) {
   if (source === 'all') return true;
-  return source === 'coach' ? origin === 'planned' : origin === 'garmin';
+  return source === 'coach' ? origin === 'planned' : origin === 'garmin'; // 'garmin' and 'imported'
 }
 
 export function matchesWorkoutFilters(

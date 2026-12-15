@@ -77,7 +77,8 @@ import { type FitnessLoad } from '../components/fitness/FitnessCard';
 import { useCalendarEvents } from '../components/calendar-events/useCalendarEvents';
 import { describeNextRace, eventsForAthlete, nextRace } from '../components/calendar-events/calendar-events';
 import { AppSelect } from '../components/glass';
-import { scrollPageTo } from '../navigation/pageScroll.ts';
+import { pageScrollTop, scrollPageTo } from '../navigation/pageScroll.ts';
+import { describeImportedRuns, formatImportedRange, summarizeImportedRuns } from '../utils/importedRuns.ts';
 
 type AthleteViewFilters = {
   dateFrom: string;
@@ -107,6 +108,8 @@ type AthleteWorkoutOverviewRow = {
   code?: string;
   /** B14-lite: the athlete's feedback on the run (read-only for the coach). */
   athleteFeedback?: AthleteFeedbackDto | null;
+  /** The past-runs import that added this unplanned run; null for a run synced from the watch. */
+  historyImportId?: string | null;
 };
 
 const EMPTY_METRIC = '\u2014';
@@ -169,6 +172,7 @@ function toCompletedOverviewRow(
     plannedDetails: assignment,
     code: assignment?.code ?? '',
     athleteFeedback: workout.athleteFeedback ?? null,
+    historyImportId: assignment ? null : workout.historyImportId ?? null,
   };
 }
 
@@ -321,6 +325,8 @@ function AthleteViewScreen() {
   // The inbox's "race to approve" opens the suggested race; confirming it returns to where the coach came from.
   const location = useLocation();
   const [focusRace] = useState(() => searchParams.get('focus') === 'race');
+  // The Today list's "past runs imported" opens the previous weeks on the imported runs only.
+  const [focusImported, setFocusImported] = useState(() => searchParams.get('focus') === 'imported');
   const returnAfterRace = () => navigate(resolveBackNavigation(location.state, COACH_TODAY_ORIGIN).to);
   const [tab, setTab] = useState<AthleteViewTab>(() => (
     // "Race to approve" opens the race in the events card, which lives on the profile tab.
@@ -430,9 +436,27 @@ function AthleteViewScreen() {
 
   const normalizedSearchQuery = searchQuery.trim().toLowerCase();
   const filteredOverviewRows = useMemo(
-    () => overviewRows.filter((row) => matchesWorkoutFilters(row.title, row.origin, workoutSource, normalizedSearchQuery)),
+    () => overviewRows.filter((row) => matchesWorkoutFilters(row.title, row.origin, workoutSource, normalizedSearchQuery)
+      && (workoutSource !== 'imported' || Boolean(row.historyImportId))),
     [normalizedSearchQuery, overviewRows, workoutSource],
   );
+  // Every run a past-runs import added: the "imported" chip, and its count and days above the list.
+  const importedSummary = useMemo(() => summarizeImportedRuns(overviewRows), [overviewRows]);
+  useEffect(() => {
+    // An undone import leaves no imported run: the list goes back to all runs.
+    if (workoutSource === 'imported' && !importedSummary && !loadingWorkouts) setWorkoutSource('all');
+  }, [importedSummary, loadingWorkouts, workoutSource]);
+  useEffect(() => {
+    if (!focusImported || !importedSummary) return;
+    setWorkoutSource('imported');
+    setFocusImported(false);
+    window.requestAnimationFrame(() => {
+      const section = document.getElementById('athlete-all-workouts');
+      if (!section) return;
+      const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--g-shell-bar-h')) || 0;
+      scrollPageTo(Math.max(0, section.getBoundingClientRect().top + pageScrollTop() - bar - 12));
+    });
+  }, [focusImported, importedSummary]);
 
   const loadTargets = useCallback(async () => {
     try {
@@ -814,7 +838,8 @@ function AthleteViewScreen() {
   const assignWorkoutPath = buildAssignWorkoutPath(isAthleteMode ? selectedAthleteId : '', null, null, hereBack);
   // The current week lives in the week card above: this list is the weeks before it.
   const pastOverviewRows = filteredOverviewRows.filter((row) => row.date.slice(0, 10) < currentWeekStart);
-  const visibleHistoryRows = pastOverviewRows.slice(0, historyVisible);
+  // The imported runs are a known, bounded set: all of them show at once.
+  const visibleHistoryRows = workoutSource === 'imported' ? pastOverviewRows : pastOverviewRows.slice(0, historyVisible);
 
   const backLink = (
     <PageBackNavigation
@@ -875,7 +900,15 @@ function AthleteViewScreen() {
       <section aria-labelledby="athlete-all-workouts" className="flex min-w-0 flex-col gap-3">
         <h2 className="g-label m-0" id="athlete-all-workouts">{t('Previous weeks')}</h2>
 
-        <HistoryFilterChips value={workoutSource} onChange={setWorkoutSource} />
+        <HistoryFilterChips value={workoutSource} onChange={setWorkoutSource} showImported={Boolean(importedSummary)} />
+
+        {workoutSource === 'imported' && importedSummary ? (
+          <p className="g-small g-sub m-0" data-testid="imported-runs-summary">
+            {describeImportedRuns(importedSummary)}
+            {' · '}
+            <bdi dir="ltr" className="g-num">{formatImportedRange(importedSummary)}</bdi>
+          </p>
+        ) : null}
 
         <div className="relative min-w-0 lg:max-w-sm">
           <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-g-muted" aria-hidden="true" />
@@ -1051,6 +1084,7 @@ function AthleteViewScreen() {
               hasGarmin={garminConnected === true}
               onDeleted={() => navigate('/planning/athletes', { replace: true })}
               onHistoryImported={() => void loadWorkouts()}
+              importedRuns={overviewRows}
               onGarminDisconnected={() => setTrainingLoad((prev) => (prev.status === 'ready' ? { ...prev, data: { ...prev.data, garminConnected: false } } : prev))}
             />
           )}

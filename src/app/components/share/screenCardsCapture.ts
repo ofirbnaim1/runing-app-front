@@ -35,7 +35,19 @@ function pageBackground(): string {
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
-export async function captureCards(keys: ScreenCardKey[], title: string, dateText: string): Promise<Blob> {
+/** One captured card: its pixels, and its corner radius in those pixels (the frame clips it round). */
+export type CapturedCard = { canvas: HTMLCanvasElement; radius: number };
+export type CapturedCards = { cards: CapturedCard[]; background: string; ratio: number; sizes: Array<{ width: number; height: number }> };
+
+/** Cards that keep their own width when narrowed: the map (its canvas is copied as drawn) and the whole page. */
+const KEEPS_WIDTH: ReadonlyArray<ScreenCardKey> = ['map', 'page'];
+
+/**
+ * The picked cards of this page, each on its own canvas, at `preferredRatio` device pixels per CSS pixel. With
+ * `narrowTo`, a wider card is laid out at that CSS width while it is taken (a desktop card is about 900 wide, and
+ * its text came out tiny in a 1080-wide image, owner 2026-12-15).
+ */
+export async function captureCardCanvases(keys: ScreenCardKey[], preferredRatio = 2, narrowTo?: number): Promise<CapturedCards> {
   const { toCanvas } = await import('html-to-image');
   if (keys.includes('segments')) {
     // A folded segments card opens itself on its anchor, so the image shows its rows and not only its title.
@@ -45,30 +57,60 @@ export async function captureCards(keys: ScreenCardKey[], title: string, dateTex
   }
   const elements = keys.map(cardElement).filter((element): element is HTMLElement => Boolean(element));
   if (elements.length === 0) throw new Error('no-cards');
-  const sizes = elements.map((element) => ({ width: element.offsetWidth, height: element.offsetHeight }));
-  const layout = stackLayout(sizes);
-  const background = pageBackground();
-  const canvases: HTMLCanvasElement[] = [];
   // Sticky headers (the segments columns) go back in place: the copy would keep them stuck mid-card over the rows.
+  // Controls marked data-capture-skip leave the layout, so each card is measured closed up around what it shows.
   document.documentElement.dataset.capturing = 'true';
+  const background = pageBackground();
+  const cards: CapturedCard[] = [];
+  // The ratio comes from the cards as they stand (a little tall: the controls are still in), so it is never too high.
+  const layout = stackLayout(elements.map((element) => ({ width: element.offsetWidth, height: element.offsetHeight })), preferredRatio);
+  const sizes: Array<{ width: number; height: number }> = [];
   try {
     for (const [index, element] of elements.entries()) {
       const skip = SCREEN_CARDS.find((card) => card.key === keys[index])?.skipSelector;
-      const canvas = await toCanvas(element, {
-        pixelRatio: layout.ratio,
-        backgroundColor: background,
-        filter: (node) => !(node instanceof HTMLElement && (node.dataset.captureSkip === 'true' || (skip ? node.matches(skip) : false) || skipMapNode(node))),
-      });
+      // What this card leaves out (the chart card's map) leaves its layout too, only while this card is taken.
+      const skipped = skip ? Array.from(element.querySelectorAll<HTMLElement>(skip)).filter((node) => node.dataset.captureSkip !== 'true') : [];
+      skipped.forEach((node) => { node.dataset.captureSkip = 'true'; });
+      const narrow = Boolean(narrowTo && element.offsetWidth > narrowTo && !KEEPS_WIDTH.includes(keys[index]));
+      const inlineWidth = element.style.width;
+      if (narrow) element.style.width = `${narrowTo}px`;
+      let canvas: HTMLCanvasElement;
+      try {
+        await nextFrame();
+        // Charts redraw for their new width on a resize observer.
+        if (narrow) await new Promise((resolve) => window.setTimeout(resolve, 250));
+        sizes.push({ width: element.offsetWidth, height: element.offsetHeight });
+        canvas = await toCanvas(element, {
+          pixelRatio: layout.ratio,
+          backgroundColor: background,
+          filter: (node) => !(node instanceof HTMLElement && (node.dataset.captureSkip === 'true' || (skip ? node.matches(skip) : false) || skipMapNode(node))),
+        });
+      } catch (error) {
+        skipped.forEach((node) => { delete node.dataset.captureSkip; });
+        throw error;
+      } finally {
+        if (narrow) element.style.width = inlineWidth;
+      }
       // The map's pixels go in straight from its canvas (see mapCapture.ts), unless this card leaves the map out.
       const cardContext = canvas.getContext('2d');
-      if (cardContext && !(skip && element.querySelector(skip)?.querySelector('.g-route-map'))) {
+      const leavesMap = skipped.some((node) => node.querySelector('.g-route-map'));
+      skipped.forEach((node) => { delete node.dataset.captureSkip; });
+      if (cardContext && !leavesMap) {
         await paintRouteMaps(cardContext, element, layout.ratio, toCanvas);
       }
-      canvases.push(canvas);
+      const radius = Number.parseFloat(window.getComputedStyle(element).borderTopLeftRadius) || 0;
+      cards.push({ canvas, radius: radius * layout.ratio });
     }
   } finally {
     delete document.documentElement.dataset.capturing;
   }
+  return { cards, background, ratio: layout.ratio, sizes };
+}
+
+export async function captureCards(keys: ScreenCardKey[], title: string, dateText: string): Promise<Blob> {
+  const { cards, background, sizes } = await captureCardCanvases(keys);
+  const layout = stackLayout(sizes);
+  const canvases = cards.map((card) => card.canvas);
 
   const out = document.createElement('canvas');
   out.width = layout.width;

@@ -14,6 +14,7 @@ import { Button } from '../../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../../ui/dropdown-menu';
 import { HistoryImportDialog } from './HistoryImportDialog';
+import type { ImportedRunLike } from '../../../utils/importedRuns';
 
 /** Where the athletes list opens the existing edit form for one athlete (?edit=<athleteId>). */
 export function buildEditAthletePath(athleteId: string): string {
@@ -37,6 +38,8 @@ type Props = {
   onGarminDisconnected?: () => void;
   /** Called after past runs were imported (or an import was undone), so the page can reload its runs. */
   onHistoryImported?: () => void;
+  /** The athlete's runs as the page lists them: "last import" shows the days of the runs it added. */
+  importedRuns?: ReadonlyArray<ImportedRunLike>;
 };
 
 /**
@@ -44,7 +47,7 @@ type Props = {
  * Edit opens the existing edit form of the athletes list; reset and delete reuse the shared dialogs and handlers.
  * Disconnecting Garmin is the coach's action (the athlete only connects, from You).
  */
-export function AthleteActionsMenu({ athlete, clubId, coachEmail, hasGarmin, onDeleted, onGarminDisconnected, onHistoryImported }: Props) {
+export function AthleteActionsMenu({ athlete, clubId, coachEmail, hasGarmin, onDeleted, onGarminDisconnected, onHistoryImported, importedRuns }: Props) {
   const [historyImportOpen, setHistoryImportOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -155,6 +158,7 @@ export function AthleteActionsMenu({ athlete, clubId, coachEmail, hasGarmin, onD
         open={historyImportOpen}
         onClose={() => setHistoryImportOpen(false)}
         onChanged={onHistoryImported}
+        importedRuns={importedRuns}
       />
 
       <Dialog open={deleteOpen} onOpenChange={(open) => (!open && !deleting ? setDeleteOpen(false) : undefined)}>

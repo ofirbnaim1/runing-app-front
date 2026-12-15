@@ -271,7 +271,7 @@ export function WorkoutRouteData({ points, plan, progression = false, renderMap 
       ) : (
         <>
           {/* One quiet row (sketch A, 2026-10-20): axis and tool pills; "Whole run" only once zoomed in. */}
-          <div className="g-rd-controls" data-testid="route-data-controls">
+          <div className="g-rd-controls" data-testid="route-data-controls" data-capture-skip="true">
             {hasTime ? (
               <SegmentedControl
                 className="g-seg-mini"
@@ -302,7 +302,7 @@ export function WorkoutRouteData({ points, plan, progression = false, renderMap 
             ) : null}
           </div>
 
-          <div aria-live="polite" aria-atomic="true" data-testid="route-data-readout">
+          <div aria-live="polite" aria-atomic="true" data-testid="route-data-readout" data-capture-skip="true">
             {tool === 'point' && shownPoint !== null ? (
               <PointReadout
                 points={points}
@@ -327,7 +327,7 @@ export function WorkoutRouteData({ points, plan, progression = false, renderMap 
             ) : null}
           </div>
           {/* Idle, the same slot holds the one hint; it also describes the strips for screen readers. */}
-          <p id={hintId} className={`g-rd-hint m-0${(tool === 'point' && shownPoint !== null) || shownSelection ? ' sr-only' : ''}`}>{hint}</p>
+          <p id={hintId} data-capture-skip="true" className={`g-rd-hint m-0${(tool === 'point' && shownPoint !== null) || shownSelection ? ' sr-only' : ''}`}>{hint}</p>
 
           {/* The data strips run left to right (start at the left edge), so the box is ltr. */}
           <div

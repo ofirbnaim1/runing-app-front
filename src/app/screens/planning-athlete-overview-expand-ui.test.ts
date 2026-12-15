@@ -34,7 +34,7 @@ test('expanded coach row shows the workout page structure (strip + step timeline
 
 test('Garmin-only coach rows keep their status label and explanatory expansion', () => {
   // An unplanned run is tagged by the by-week history rows.
-  assert.match(read('src/app/components/coach/athlete-view/AthleteHistoryWeeks.tsx'), /origin === 'garmin'\) return \{ label: t\('Unplanned'\)/);
+  assert.match(read('src/app/components/coach/athlete-view/AthleteHistoryWeeks.tsx'), /origin === 'garmin'\) return \{ label: row\.historyImportId \? t\('Imported'\) : t\('Unplanned'\)/);
   assert.match(source, /No planned workout details\. This run was imported from Garmin\./);
   assert.doesNotMatch(source, /statusLabel:.*Planned/);
 });

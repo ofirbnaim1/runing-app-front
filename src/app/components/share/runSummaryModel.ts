@@ -224,12 +224,5 @@ export function foldedStructureLabel(lengths: ReadonlyArray<string>): string {
   return out.join(' › ');
 }
 
-/** Carousel pages of the reps table: at most `perPage` reps a page. */
-export function repPages<T>(reps: ReadonlyArray<T>, perPage = 8): T[][] {
-  const pages: T[][] = [];
-  for (let i = 0; i < reps.length; i += perPage) pages.push(reps.slice(i, i + perPage));
-  return pages;
-}
-
 /** A main part worth its own card: at least two reps. */
 export const hasMainCard = (main: MainSet | null): main is MainSet => Boolean(main && main.reps.length >= 2);

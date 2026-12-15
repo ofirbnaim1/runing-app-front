@@ -14,6 +14,8 @@ export type HistoryRowLike = {
     estimatedDistanceMeters?: number | null;
   } | null;
   athleteFeedback?: { pain: boolean } | null;
+  /** The past-runs import that added this run; the row says "imported" instead of "unplanned". */
+  historyImportId?: string | null;
 };
 
 export type HistoryWeek<T extends HistoryRowLike> = {
@@ -34,7 +36,8 @@ export type HistoryWeek<T extends HistoryRowLike> = {
   hasPain: boolean;
 };
 
-export type HistoryFilter = 'all' | 'coach' | 'garmin';
+/** 'imported' = the runs a past-runs import added (offered only when the athlete has any). */
+export type HistoryFilter = 'all' | 'coach' | 'garmin' | 'imported';
 
 function isLong(row: HistoryRowLike) {
   const type = row.plannedDetails?.workoutType?.toLowerCase() ?? '';

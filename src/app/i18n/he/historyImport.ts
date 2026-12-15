@@ -33,6 +33,12 @@ export const historyImportHe: Dictionary = {
   "Waiting for the past runs file": "ממתין לקובץ הריצות",
   "Ask them whether the file arrived by email": "לשאול אם הקובץ כבר הגיע למייל",
   "Past runs imported": "ריצות העבר יובאו",
+  // The athlete page: where the coach sees which runs an import added.
+  "The imported runs": "הריצות שיובאו",
+  "Imported": "מיובא",
+  "Imported runs filter": "מיובאות",
+  "One run was imported": "ריצה אחת יובאה",
+  "{count} runs were imported": "{count} ריצות יובאו",
 
   // Athlete side: the Home card, the Me row and the past-runs screen. The coach speaks in the first person.
   // Garmin is named on purpose here: the athlete has to recognise Garmin's own site and email.
