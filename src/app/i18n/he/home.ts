@@ -4,6 +4,8 @@ import type { Dictionary } from '../i18n.ts';
 export const homeHe: Dictionary = {
   'All': 'הכול',
   'About {time}': 'כ-{time}',
+  'About {count} minutes': 'כ-{count} דקות',
+  'About {time} hours': 'כ-{time} שעות',
   'How was it?': 'איך היה?',
   'Message from the coach': 'הודעה מהמאמן/ת',
   'Messages from the coach': 'הודעות מהמאמן/ת',

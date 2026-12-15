@@ -72,11 +72,18 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(html, /dir="ltr"/, 'numbers are isolated');
     assert.match(html, /<h2 id="today-heading"/);
     assert.match(html, /data-testid="today-plan-numbers"/);
-    // Owner 2026-12-15: the estimate carries its units ("40m", "1h30m"), not a bare clock ("40:00", "53:36").
-    assert.match(html.replace(/[⁦-⁩]/g, ''), /About 40m</, 'estimated time, with its unit');
+    // Owner 2026-12-15: the estimate says its unit as a word, not a bare clock ("40:00", "53:36") and not a letter ("54m").
+    const plain = (text: string) => text.replace(/[⁦-⁩]/g, '');
+    assert.match(plain(html), /About 40 minutes</, 'estimated time, with its unit');
     assert.doesNotMatch(html, /40:00/);
-    const { estimateClock } = await server.ssrLoadModule('/src/app/components/home/TodayCard.tsx');
-    assert.deepEqual([3216, 3600, 5400, 20].map(estimateClock), ['54m', '1h', '1h30m', '1m']);
+    const { estimateText } = await server.ssrLoadModule('/src/app/components/home/TodayCard.tsx');
+    assert.deepEqual([3216, 3600, 5400].map((seconds) => plain(estimateText(seconds))), ['About 54 minutes', 'About 1:00 hours', 'About 1:30 hours']);
+    i18n.setLang('he');
+    try {
+      assert.deepEqual([3216, 5400].map((seconds) => plain(estimateText(seconds))), ['כ-54 דקות', 'כ-1:30 שעות']);
+    } finally {
+      i18n.setLang('en');
+    }
 
     // After the runs: the result, the day totals and every run; one status chip.
     const done = render(buildTodayOverview({ workouts: [plan('morning', 'completed')], runs: [], todayKey: TODAY, today: todayBlock }));
@@ -188,7 +195,7 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
       const he = render(busy);
       assert.match(he, /לא בוצע/);
       assert.match(he, /פרטי האימון/);
-      assert.match(he.replace(/[⁦-⁩]/g, ''), /כ-40m</);
+      assert.match(he.replace(/[⁦-⁩]/g, ''), /כ-40 דקות</);
       const heDone = render(buildTodayOverview({ workouts: [plan('morning', 'completed')], runs: [], todayKey: TODAY, today: todayBlock }));
       assert.match(heDone, /בוצע/);
       assert.match(heDone, /שתי ריצות בוצעו היום/);
