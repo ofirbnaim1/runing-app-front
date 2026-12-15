@@ -1,5 +1,6 @@
 import { ToneBadge } from '../glass';
 import { cn } from '../ui/utils';
+import { breakAtJoints } from '../brand/FitOneLine';
 import { t } from '../../i18n/i18n.ts';
 import { formatAppDate } from '../../utils/formatters';
 import { currentCodeForm } from './workout-code';
@@ -9,16 +10,18 @@ import { RACE_TAG_LABELS, describeWorkoutCode, raceTagOfCode } from './workout-c
  * The short workout code (`INT · 6×800 · 5K`) as a compact chip. The code is a fixed LTR token, so it is
  * isolated from the surrounding Hebrew text. Renders nothing for an empty code.
  */
-export function WorkoutCodeChip({ code, className }: { code?: string | null; className?: string }) {
+export function WorkoutCodeChip({ code, className, wrap = false }: { code?: string | null; className?: string; wrap?: boolean }) {
   const value = currentCodeForm(code);
   if (!value) return null;
   return (
     <span
-      className={cn('g-badge g-badge-plain g-num max-w-full shrink-0 truncate', className)}
+      // `wrap`: the whole code, broken at its joints, where it is the only place the full code is shown (the workout
+      // page, under the athlete's short name). One line, the chip cut the start of a long code on a phone.
+      className={cn('g-badge g-badge-plain g-num max-w-full', wrap ? 'h-auto min-w-0 whitespace-normal py-1 text-start leading-snug' : 'shrink-0 truncate', className)}
       data-testid="workout-code-chip"
       title={t('Workout code')}
     >
-      <bdi dir="ltr">{value}</bdi>
+      <bdi dir="ltr">{wrap ? breakAtJoints(value) : value}</bdi>
     </span>
   );
 }

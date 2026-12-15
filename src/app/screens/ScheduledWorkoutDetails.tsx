@@ -334,7 +334,7 @@ export function ScheduledWorkoutDetails() {
               {!isAthlete && workout.isCustomized ? <CustomizedBadge /> : null}
               <TargetsRefreshedBadge refreshedAt={workout.targetsRefreshedAt} />
               {/* The athlete's name is the short one; the full code is shown here, inside the workout (owner, 2026-12-15). */}
-              {!isAthlete || isAthleteShortName(workout.name, workout.code) ? <WorkoutCodeChip code={workout.code} /> : null}
+              {!isAthlete || isAthleteShortName(workout.name, workout.code) ? <WorkoutCodeChip code={workout.code} wrap /> : null}
               {compliance?.scorePercent != null ? (
                 <ToneBadge tone="neutral" plain>{t('{percent}% compliance', { percent: Math.round(compliance.scorePercent) })}</ToneBadge>
               ) : null}

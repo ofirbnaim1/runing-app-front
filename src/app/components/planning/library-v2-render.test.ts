@@ -46,7 +46,10 @@ test('the screens wire the chip, the customized badge and the edit action', () =
   assert.match(assignments, /<AssignmentContentEditor\s+assignment=\{editTarget\}/);
 
   const details = read('src/app/screens/ScheduledWorkoutDetails.tsx');
-  assert.match(details, /<WorkoutCodeChip code=\{workout\.code\} \/>/);
+  // The athlete's page shows the whole code under a short name: it wraps, never cut.
+  assert.match(details, /<WorkoutCodeChip code=\{workout\.code\} wrap \/>/);
+  const chip = read('src/app/components/planning/WorkoutCodeChip.tsx');
+  assert.match(chip, /wrap \? breakAtJoints\(value\)/);
   assert.match(details, /workout\.isCustomized \? <CustomizedBadge \/> : null/);
   assert.match(details, /t\('Edit for this workout'\)/);
   assert.match(details, /t\('About this workout'\)/);
