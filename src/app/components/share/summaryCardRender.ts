@@ -13,7 +13,7 @@ export type SummaryImageKind =
 export interface SummaryLabels {
   km: string; time: string; pace: string; hr: string;
   warmup: string; cooldown: string; strides: string; mainPart: string; reps: string; avg: string; fastest: string;
-  target: string; faster: string; slower: string; inRange: string; length: string;
+  target: string; faster: string; slower: string; length: string;
 }
 
 /** The numbers a sharer may pick (owner 2026-12-11: distance, time, avg pace, avg HR, main-part pace), up to four. */
@@ -491,7 +491,6 @@ function toneLegend(ctx: CanvasRenderingContext2D, data: SummaryCardData, cx: nu
   const items = [
     { color: toneColor('fast'), label: data.labels.faster, round: true },
     { color: toneColor('slow'), label: data.labels.slower, round: true },
-    { color: toneColor('good' as RepTone), label: data.labels.inRange, round: true },
   ];
   const width = items.reduce((sum, item) => sum + size * 0.8 + 12 + measure(ctx, item.label, 500, size) + size * 1.4, 0) - size * 1.4;
   legend(ctx, items, Math.round(cx + width / 2), y, size);
@@ -505,18 +504,12 @@ function drawGroupTable(ctx: CanvasRenderingContext2D, data: SummaryCardData, ma
   heads.forEach((head, i) => tx(ctx, head, cols[i], y, { size: Math.round(26 * k), weight: 500, align: 'right', dir: 'rtl', alpha: 0.62 }));
   ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.fillStyle = hair(0.18); ctx.fillRect(x0, y + 18, w, 2); ctx.restore();
   main.groups.slice(0, 6).forEach((group, i) => {
-    const ry = y + 18 + rowH * (i + 1) - rowH * 0.42;
+    const ry = y + 18 + rowH * (i + 1) - rowH * 0.34;
     tx(ctx, `${group.reps.length}×${group.length}`, cols[0], ry, { size, weight: 800, align: 'right', dir: 'ltr', maxWidth: w * 0.4 });
     tx(ctx, paceText(group.avgPaceSeconds), cols[1], ry, { size, weight: 700, align: 'right', dir: 'ltr' });
     tx(ctx, paceText(group.bestPaceSeconds), cols[2], ry, { size, weight: 700, align: 'right', dir: 'ltr' });
     tx(ctx, group.avgHr != null ? String(group.avgHr) : '—', cols[3], ry, { size, weight: 700, align: 'right', dir: 'ltr' });
-    // One dot per rep, in run order from the right.
     ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)';
-    const dot = Math.max(4, Math.round(rowH * 0.075));
-    group.reps.forEach((rep, j) => {
-      ctx.fillStyle = toneColor(rep.tone);
-      ctx.beginPath(); ctx.arc(cols[0] - dot - j * (dot * 2 + 7), ry + Math.round(rowH * 0.25), dot, 0, Math.PI * 2); ctx.fill();
-    });
     ctx.fillStyle = hair(0.08); ctx.fillRect(x0, y + 18 + rowH * (i + 1), w, 2);
     ctx.restore();
   });
@@ -536,7 +529,7 @@ function drawMain(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, solid:
   const rows = Math.min(6, main.groups.length);
   const headH = px(190);
   const cap = px(32);
-  const fixed = px(130) + px(200) + Math.round(cap * 2.4) + px(96) + 40;
+  const fixed = px(130) + px(200) + Math.round(cap * 2.4) + px(40) + 40;
   const pageTop = story ? 150 : 80;
   const room = size.height - footRoom(brand) - pageTop - headH - brandHead(brand) - inner * 2 - fixed;
   const rowH = Math.max(44, Math.min(px(118), Math.floor(room / Math.max(1, rows))));
@@ -549,8 +542,7 @@ function drawMain(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, solid:
   y += px(130);
   drawMainStrip(ctx, data, left, y, right - left, px(200), cap);
   y += px(200) + Math.round(cap * 2.4);
-  toneLegend(ctx, data, (left + right) / 2, y + px(34), px(24));
-  y += px(96);
+  y += px(40);
   drawGroupTable(ctx, data, main, left, right, y + 26, rowH, k);
 }
 

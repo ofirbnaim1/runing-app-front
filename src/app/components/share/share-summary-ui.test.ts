@@ -155,7 +155,7 @@ test('the shared images name the workout by its short code and read the main par
   assert.match(renderer, /drawStrip\(ctx, data\.strip\.filter\(\(bar\) => bar\.part === 'main'\)/);
   assert.equal((renderer.match(/drawMainStrip\(ctx, data,/g) ?? []).length, 2);
   // Every coloured mark has its legend on the image.
-  assert.match(renderer, /data\.labels\.faster[\s\S]*data\.labels\.slower[\s\S]*data\.labels\.inRange/);
+  assert.match(renderer, /data\.labels\.faster[\s\S]*data\.labels\.slower/);
 });
 
 test('a carousel shares all its images at once', () => {

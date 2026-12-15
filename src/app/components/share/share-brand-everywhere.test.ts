@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { carouselImages, REPS_ONE_COLUMN_MAX, SUMMARY_BRANDS } from './summaryCardRender.ts';
-import { brandedSize, isLightGround, SCREEN_BRAND_BAND } from './screenBrand.ts';
+import { SCREEN_MAX_HEIGHT, SCREEN_MIN_HEIGHT, screenLayout } from './screenBrand.ts';
 import type { MainSet } from './runSummaryModel.ts';
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
@@ -42,19 +42,57 @@ test('the branding chips are offered for every kind of share, and every image dr
   for (const brand of SUMMARY_BRANDS) assert.match(renderer.slice(renderer.indexOf('function pageFrame(')), new RegExp(`brand === '${brand}'`), brand);
 });
 
-test('a capture from the screen gets the picked branding as a band above it; the coach\'s attachment stays plain', () => {
-  for (const brand of SUMMARY_BRANDS) assert.ok(SCREEN_BRAND_BAND[brand] > 0, brand);
-  // The band scales with the capture, and the capture itself is not resized.
-  assert.deepEqual(brandedSize('bib', 1080, 2000), { width: 1080, height: 2130, band: 130 });
-  assert.deepEqual(brandedSize('crest', 2160, 1000), { width: 2160, height: 1500, band: 500 });
-  // Each branding gives a different image.
-  assert.equal(new Set(SUMMARY_BRANDS.map((brand) => SCREEN_BRAND_BAND[brand])).size, SUMMARY_BRANDS.length);
-  assert.equal(isLightGround('rgb(244, 240, 232)'), true);
-  assert.equal(isLightGround('rgb(11, 13, 18)'), false);
-  assert.equal(isLightGround('transparent'), false);
-  assert.match(cards, /brandScreenBlob\(captured, \{ kind: brandKind, club \}\)/);
-  // A branding that fails to draw never blocks the share.
-  assert.match(cards, /\.catch\(\(\) => \{ if \(live\) setBlob\(captured\); \}\)/);
-  // Only the athlete's composer passes a branding; the coach's capture of the athlete's page does not.
+// Owner 2026-12-15: the plain stack of cards on the page colour "does not look good enough".
+test('cards from the screen are framed on the night ground under the title, one width, with the picked branding', () => {
+  const sizes = [{ width: 1074, height: 1500 }, { width: 1074, height: 900 }];
+  for (const brand of SUMMARY_BRANDS) {
+    const layout = screenLayout(brand, sizes);
+    // Every card is laid 960 wide (60 on each side), in order, with a gap; never shorter than a 4:5 post.
+    assert.ok(layout.items.every((item) => item.x === 60 && item.width === 960), brand);
+    assert.ok(layout.items[1].y > layout.items[0].y + layout.items[0].height, brand);
+    assert.ok(layout.height >= SCREEN_MIN_HEIGHT, brand);
+    assert.ok(layout.items[0].y > layout.top, `${brand}: the title is above the cards`);
+  }
+  // A small card sits in the middle of a 4:5 post.
+  const short = screenLayout('disc', [{ width: 1074, height: 300 }]);
+  assert.equal(short.height, SCREEN_MIN_HEIGHT);
+  assert.ok(short.top > 80);
+  // The whole page shrinks to the tallest canvas a browser draws.
+  const tall = screenLayout('giant', [{ width: 1074, height: 40000 }]);
+  assert.ok(tall.height <= SCREEN_MAX_HEIGHT && tall.items[0].width < 960);
+  // The crest and the bib take room above the title; the sticker and the giant seal sit beside it.
+  const firstCard = (brand: (typeof SUMMARY_BRANDS)[number]) => screenLayout(brand, sizes).items[0].y;
+  assert.ok(firstCard('crest') > firstCard('bib') && firstCard('bib') > firstCard('disc'));
+  assert.equal(firstCard('disc'), firstCard('giant'));
+  assert.ok(screenLayout('giant', sizes).height > screenLayout('disc', sizes).height, 'the giant seal writes the name at the foot');
+  const frame = read('src/app/components/share/screenBrand.ts');
+  assert.match(frame, /drawBackground\(ctx, \{ id: 'story', width: W, height: H \} as ShareSize, \{ kind: 'night' \}\)/);
+  assert.match(frame, /ctx\.roundRect\(item\.x, item\.y, item\.width, item\.height, radius\); ctx\.clip\(\);/);
+  // The athlete's cards are taken sharper and, from a desktop, at a narrower width; the branding redraws without a new capture.
+  assert.match(cards, /captureCardCanvases\(picked, SCREEN_SHARE_RATIO, SCREEN_SHARE_CARD_WIDTH\)/);
+  assert.match(cards, /renderScreenShare\(cards, \{ title, dateText, brand: \{ kind: brandKind, club \} \}\)/);
+  // Only the athlete's composer passes a branding; the coach's capture of the athlete's page stays the plain stack.
   assert.doesNotMatch(read('src/app/components/workouts/AthleteScreenCapture.tsx'), /brand=/);
+  assert.match(cards, /if \(source\) setBlob\(await source\.capture\(picked\)\);/);
+});
+
+test('controls, hints and the picked segment stay out of a card image', () => {
+  assert.match(read('src/styles/glass.css'), /\[data-capturing='true'\] \[data-capture-skip='true'\] \{ display: none !important; \}/);
+  const profile = read('src/app/components/workouts/review/ExecutionProfile.tsx');
+  for (const id of ['execution-hint', 'execution-options']) assert.match(profile, new RegExp(`data-testid="${id}" data-capture-skip="true"`), id);
+  assert.match(profile, /<div className="contents" data-capture-skip="true">\s*\{model \? \(\s*<SegmentPanel/);
+  const route = read('src/app/components/workouts/WorkoutRouteData.tsx');
+  for (const id of ['route-data-controls', 'route-data-readout']) assert.match(route, new RegExp(`data-testid="${id}" data-capture-skip="true"`), id);
+  assert.match(route, /<p id=\{hintId\} data-capture-skip="true"/);
+});
+
+// Owner 2026-12-15: "a share does not need to say how many segments were on target, and no strange circles".
+test('the share images do not count reps on target and draw no row of dots', () => {
+  assert.doesNotMatch(composer, /in range', \{ count: main\.inRange/);
+  assert.doesNotMatch(renderer, /data\.labels\.inRange/);
+  assert.doesNotMatch(renderer, /One dot per rep/);
+  // The main part's image has no colour legend left to explain; the reps page keeps faster / slower for its paces.
+  const main = renderer.slice(renderer.indexOf('function drawMain('), renderer.indexOf('function pageNumber('));
+  assert.doesNotMatch(main, /toneLegend\(ctx, data, \(left \+ right\)/);
+  assert.match(renderer, /toneLegend\(ctx, data, W \/ 2, legendY, 24\);/);
 });

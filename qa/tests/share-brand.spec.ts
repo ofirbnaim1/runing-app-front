@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { authFile, RUN_WITH_PLAN } from './qa-env';
 
@@ -38,7 +39,8 @@ test('the share sheet offers four brandings and each one redraws the image', asy
 });
 
 // 2026-12-15 (owner, the same day): "when I pick a screen from the app there is no branding — everything shared from
-// the app must offer one of the brandings". The cards from the screen carry the pick as a band above them.
+// the app must offer one of the brandings". Then: the plain stack "does not look good enough" — the cards are framed
+// on the night background of the other share images, under the title, with the picked branding.
 test('cards from the screen carry the picked branding, and each one changes the image', async ({ page }, info) => {
   await page.goto(`/workout/${RUN_WITH_PLAN}`);
   await page.getByTestId('share-run-button').first().click();
@@ -51,15 +53,22 @@ test('cards from the screen carry the picked branding, and each one changes the 
   await page.getByTestId('share-cards-create').click();
   const preview = page.getByTestId('share-cards-preview');
   await expect(preview).toBeVisible({ timeout: 30_000 });
-  const height = () => preview.evaluate((el) => (el as HTMLImageElement).naturalHeight);
-  const width = await preview.evaluate((el) => (el as HTMLImageElement).naturalWidth);
-  // Each branding is a band of its own height above the same capture: four different images, one width.
-  const seen = new Set<number>();
+  // The image as it goes out, as a data URL (also kept for the owner's sketch).
+  const picture = () => preview.evaluate(async (el) => {
+    const blob = await (await fetch((el as HTMLImageElement).src)).blob();
+    return new Promise<string>((resolve) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.readAsDataURL(blob); });
+  });
+  const seen = new Set<string>();
   for (const [index, label] of BRANDS.entries()) {
     await group.getByText(label, { exact: true }).click();
-    await expect.poll(async () => { const h = await height(); return h > 0 && !seen.has(h); }).toBe(true);
-    seen.add(await height());
-    expect(await preview.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(width);
+    await expect.poll(async () => { const url = await picture(); return url.length > 2000 && !seen.has(url); }).toBe(true);
+    const url = await picture();
+    seen.add(url);
+    // One width for every image, a 4:5 post at the least.
+    const size = await preview.evaluate((el) => [(el as HTMLImageElement).naturalWidth, (el as HTMLImageElement).naturalHeight]);
+    expect(size[0]).toBe(1080);
+    expect(size[1]).toBeGreaterThanOrEqual(1350);
+    writeFileSync(`test-results/share-screen-image-${info.project.name}-${index + 1}.png`, Buffer.from(url.split(',')[1], 'base64'));
     await sheet.screenshot({ path: `test-results/share-brand-screen-${info.project.name}-${index + 1}.png` });
   }
   expect(seen.size).toBe(BRANDS.length);

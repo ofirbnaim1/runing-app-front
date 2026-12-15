@@ -187,7 +187,6 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
       ? [
         `${shareKm(main.distanceKm).replace(/\.?0+$/, '')} ${t('km')}`,
         `${paceText(main.avgPaceSeconds)} ${t('/km')}`,
-        ...(main.withTarget > 0 ? [t('{count} of {total} in range', { count: main.inRange, total: main.withTarget })] : []),
       ].join(' · ')
       : '';
     const distance = shareKm(workout.totalDistanceKm);
@@ -212,7 +211,7 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
       labels: {
         km: t('km'), time: t('Time'), pace: t('Pace'), hr: t('Heart rate (short)'),
         warmup: t('Warm-up'), cooldown: t('Cool-down'), strides: t('Strides'), mainPart: t('The main part'), reps: t('Reps (count)'), avg: t('Average'), fastest: t('Fastest rep'),
-        target: t('Target'), faster: t('faster than target'), slower: t('slower than target'), inRange: t('In target'), length: t('Length'),
+        target: t('Target'), faster: t('faster than target'), slower: t('slower than target'), length: t('Length'),
       },
     };
   }, [workout, title, dateText, main, summary, stream, brandName, sharerName, logo, logoFailed]);

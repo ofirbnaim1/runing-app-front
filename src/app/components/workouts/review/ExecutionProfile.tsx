@@ -150,11 +150,12 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="execution-profile">
-      <p className="m-0 flex items-center gap-2 t-small text-g-text-2" data-testid="execution-hint">
+      {/* Controls and the picked segment are for the screen: a shared image leaves them out (owner 2026-12-15). */}
+      <p className="m-0 flex items-center gap-2 t-small text-g-text-2" data-testid="execution-hint" data-capture-skip="true">
         <span aria-hidden="true" className="grid size-5 flex-none place-content-center rounded-full border-[1.5px] border-g-accent t-caption font-bold leading-none text-g-accent">i</span>
         {t('Tap a column to bring the whole segment forward')}
       </p>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="execution-options">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="execution-options" data-capture-skip="true">
         {hasWarm || hasStrides ? (
           <div className="flex items-center gap-1.5" role="group" aria-label={t('What the chart shows')}>
             <span className="t-small text-g-muted">{t('Show')}</span>
@@ -183,6 +184,7 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
         data-testid="execution-stage"
         onKeyDown={onKeyDown}
       />
+      <div className="contents" data-capture-skip="true">
       {model ? (
         <SegmentPanel
           model={model}
@@ -193,6 +195,7 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
       ) : (
         <p className="m-0 rounded-g-md border border-g-hair bg-[rgba(255,255,255,0.04)] px-3 py-3 t-small text-g-muted" data-testid="execution-panel-empty">{t('Pick a column to see the segment and the pace of each km.')}</p>
       )}
+      </div>
       <ProfileKeys groups={shownGroups} view={view} hasRibbon={shownGroups.some((entry) => entry.columns.some((item) => item.zone != null))} />
     </div>
   );

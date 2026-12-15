@@ -7,8 +7,14 @@ import { Copy, Download, Images, Paperclip, Share2 } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
 import { hidesSaveButton, savesThroughShareSheet } from './saveImage';
 import { SCREEN_CARDS, orderedScreenCards, toggleScreenCard, type ScreenCardKey } from './screenCards';
-import { availableScreenCards, captureCards, setScreenCardsHeading, type ScreenCardsSource } from './screenCardsCapture';
-import { brandScreenBlob, type ScreenBrand } from './screenBrand';
+import { availableScreenCards, captureCardCanvases, captureCards, setScreenCardsHeading, type CapturedCards, type ScreenCardsSource } from './screenCardsCapture';
+import { renderScreenShare, type ScreenBrand } from './screenBrand';
+import { ensureShareFonts } from './shareCardRender';
+
+/** The athlete's cards are taken at three device pixels per CSS pixel: the frame lays them 960 wide. */
+export const SCREEN_SHARE_RATIO = 3;
+/** A wider card (the desktop's) is taken at a phone width, so its text reads in the image. */
+export const SCREEN_SHARE_CARD_WIDTH = 600;
 
 type Props = {
   title: string;
@@ -20,7 +26,7 @@ type Props = {
   source?: ScreenCardsSource;
   /** The coach's conversation: "Attach to message" leads, Share/Save/Copy stay beside it. */
   onAttach?: (blob: Blob) => void;
-  /** The athlete's share: the club's branding the sharer picked, drawn as a band above the cards. */
+  /** The athlete's share: the cards framed on the night background with the club's branding the sharer picked. */
   brand?: ScreenBrand;
   /** The branding chips, shown under the cards' chips. */
   brandPicker?: ReactNode;
@@ -49,18 +55,23 @@ export function ShareScreenCards({ title, dateText, fileBase, onSaved, onError, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [busy, setBusy] = useState(false);
-  // The capture as taken, and the image that goes out: the same one, or the capture under the picked branding.
-  const [captured, setCaptured] = useState<Blob | null>(null);
+  // The athlete's cards as taken (framed again whenever the branding changes), or the coach's plain stack.
+  const [captured, setCaptured] = useState<CapturedCards | null>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
   const brandKind = brand?.kind;
   const club = brand?.club;
   useEffect(() => {
-    if (!captured || !brandKind || !club) { setBlob(captured); return undefined; }
+    if (!captured || !brandKind || !club) return undefined;
     let live = true;
-    // A branding that cannot be drawn never blocks the share: the plain capture goes out.
-    brandScreenBlob(captured, { kind: brandKind, club }).then((out) => { if (live) setBlob(out); }).catch(() => { if (live) setBlob(captured); });
+    const cards = captured.cards.map((card) => ({ image: card.canvas, radius: card.radius }));
+    ensureShareFonts()
+      .then(() => renderScreenShare(cards, { title, dateText, brand: { kind: brandKind, club } }))
+      .then((out) => { if (live) setBlob(out); })
+      .catch(() => { if (live) onError(t('Could not capture the cards. Try again.')); });
     return () => { live = false; };
-  }, [captured, brandKind, club]);
+    // onError is the composer's message setter; a new function each render must not redraw the image.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [captured, brandKind, club, title, dateText]);
   const previewUrl = useMemo(() => (blob ? URL.createObjectURL(blob) : ''), [blob]);
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
 
@@ -72,6 +83,7 @@ export function ShareScreenCards({ title, dateText, fileBase, onSaved, onError, 
 
   const toggle = (key: ScreenCardKey) => {
     setCaptured(null);
+    setBlob(null);
     setSelected((current) => toggleScreenCard(current, key));
   };
 
@@ -79,7 +91,9 @@ export function ShareScreenCards({ title, dateText, fileBase, onSaved, onError, 
     if (picked.length === 0 || busy) return;
     setBusy(true);
     try {
-      setCaptured(await (source ? source.capture(picked) : captureCards(picked, title, dateText)));
+      if (source) setBlob(await source.capture(picked));
+      else if (brand) setCaptured(await captureCardCanvases(picked, SCREEN_SHARE_RATIO, SCREEN_SHARE_CARD_WIDTH));
+      else setBlob(await captureCards(picked, title, dateText));
     } catch {
       onError(t('Could not capture the cards. Try again.'));
     } finally {
