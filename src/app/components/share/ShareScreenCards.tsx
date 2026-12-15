@@ -2,12 +2,19 @@
 // actual, the pace/HR chart, segments, zones, or the whole page — and gets them as one image, stacked under the
 // run's title, exactly as they look on screen. The coach gets the same picker over the athlete's run page, from
 // the conversation (see workouts/AthleteScreenCapture.tsx), with "Attach to message" first.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Copy, Download, Images, Paperclip, Share2 } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
 import { hidesSaveButton, savesThroughShareSheet } from './saveImage';
 import { SCREEN_CARDS, orderedScreenCards, toggleScreenCard, type ScreenCardKey } from './screenCards';
-import { availableScreenCards, captureCards, setScreenCardsHeading, type ScreenCardsSource } from './screenCardsCapture';
+import { availableScreenCards, captureCardCanvases, captureCards, setScreenCardsHeading, type CapturedCards, type ScreenCardsSource } from './screenCardsCapture';
+import { renderScreenShare, type ScreenBrand } from './screenBrand';
+import { ensureShareFonts } from './shareCardRender';
+
+/** The athlete's cards are taken at three device pixels per CSS pixel: the frame lays them 960 wide. */
+export const SCREEN_SHARE_RATIO = 3;
+/** A wider card (the desktop's) is taken at a phone width, so its text reads in the image. */
+export const SCREEN_SHARE_CARD_WIDTH = 600;
 
 type Props = {
   title: string;
@@ -19,6 +26,10 @@ type Props = {
   source?: ScreenCardsSource;
   /** The coach's conversation: "Attach to message" leads, Share/Save/Copy stay beside it. */
   onAttach?: (blob: Blob) => void;
+  /** The athlete's share: the cards framed on the night background with the club's branding the sharer picked. */
+  brand?: ScreenBrand;
+  /** The branding chips, shown under the cards' chips. */
+  brandPicker?: ReactNode;
 };
 
 /** Rendered by the run page: names the image's title and date line (the coach's capture reads them in the frame). */
@@ -30,7 +41,7 @@ export function ScreenCardsHeading({ title, dateText }: { title: string; dateTex
   return null;
 }
 
-export function ShareScreenCards({ title, dateText, fileBase, onSaved, onError, source, onAttach }: Props) {
+export function ShareScreenCards({ title, dateText, fileBase, onSaved, onError, source, onAttach, brand, brandPicker }: Props) {
   // The cards this run's page really shows (an unplanned run has no planned-vs-actual, a treadmill run no map).
   // Read after mount, so the page under the dialog is in the DOM.
   const [available, setAvailable] = useState<ScreenCardKey[]>([]);
@@ -44,7 +55,23 @@ export function ShareScreenCards({ title, dateText, fileBase, onSaved, onError, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [busy, setBusy] = useState(false);
+  // The athlete's cards as taken (framed again whenever the branding changes), or the coach's plain stack.
+  const [captured, setCaptured] = useState<CapturedCards | null>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
+  const brandKind = brand?.kind;
+  const club = brand?.club;
+  useEffect(() => {
+    if (!captured || !brandKind || !club) return undefined;
+    let live = true;
+    const cards = captured.cards.map((card) => ({ image: card.canvas, radius: card.radius }));
+    ensureShareFonts()
+      .then(() => renderScreenShare(cards, { title, dateText, brand: { kind: brandKind, club } }))
+      .then((out) => { if (live) setBlob(out); })
+      .catch(() => { if (live) onError(t('Could not capture the cards. Try again.')); });
+    return () => { live = false; };
+    // onError is the composer's message setter; a new function each render must not redraw the image.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [captured, brandKind, club, title, dateText]);
   const previewUrl = useMemo(() => (blob ? URL.createObjectURL(blob) : ''), [blob]);
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
 
@@ -55,6 +82,7 @@ export function ShareScreenCards({ title, dateText, fileBase, onSaved, onError, 
   const canCopy = typeof ClipboardItem !== 'undefined' && typeof navigator !== 'undefined' && Boolean(navigator.clipboard?.write);
 
   const toggle = (key: ScreenCardKey) => {
+    setCaptured(null);
     setBlob(null);
     setSelected((current) => toggleScreenCard(current, key));
   };
@@ -63,7 +91,9 @@ export function ShareScreenCards({ title, dateText, fileBase, onSaved, onError, 
     if (picked.length === 0 || busy) return;
     setBusy(true);
     try {
-      setBlob(await (source ? source.capture(picked) : captureCards(picked, title, dateText)));
+      if (source) setBlob(await source.capture(picked));
+      else if (brand) setCaptured(await captureCardCanvases(picked, SCREEN_SHARE_RATIO, SCREEN_SHARE_CARD_WIDTH));
+      else setBlob(await captureCards(picked, title, dateText));
     } catch {
       onError(t('Could not capture the cards. Try again.'));
     } finally {
@@ -117,6 +147,8 @@ export function ShareScreenCards({ title, dateText, fileBase, onSaved, onError, 
           </button>
         ))}
       </div>
+
+      {brandPicker}
 
       {previewUrl ? (
         <div className="flex min-w-0 justify-center">

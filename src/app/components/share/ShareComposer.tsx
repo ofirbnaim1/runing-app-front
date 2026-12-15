@@ -187,7 +187,6 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
       ? [
         `${shareKm(main.distanceKm).replace(/\.?0+$/, '')} ${t('km')}`,
         `${paceText(main.avgPaceSeconds)} ${t('/km')}`,
-        ...(main.withTarget > 0 ? [t('{count} of {total} in range', { count: main.inRange, total: main.withTarget })] : []),
       ].join(' · ')
       : '';
     const distance = shareKm(workout.totalDistanceKm);
@@ -212,7 +211,7 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
       labels: {
         km: t('km'), time: t('Time'), pace: t('Pace'), hr: t('Heart rate (short)'),
         warmup: t('Warm-up'), cooldown: t('Cool-down'), strides: t('Strides'), mainPart: t('The main part'), reps: t('Reps (count)'), avg: t('Average'), fastest: t('Fastest rep'),
-        target: t('Target'), faster: t('faster than target'), slower: t('slower than target'), inRange: t('In target'), heightIsPace: t('Height = pace'), length: t('Length'),
+        target: t('Target'), faster: t('faster than target'), slower: t('slower than target'), length: t('Length'),
       },
     };
   }, [workout, title, dateText, main, summary, stream, brandName, sharerName, logo, logoFailed]);
@@ -373,6 +372,14 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
   const paneClass = (value: ShareTab) => `${tab === value ? 'flex' : 'hidden'} lg:flex min-w-0 flex-col gap-2`;
   const paneTitle = (label: string) => <h3 className="m-0 hidden t-small font-semibold text-g-muted lg:block">{label}</h3>;
   const transparentBg = sticker || bgKind === 'transparent';
+  // Four ways to carry the club on the image; the sharer picks, for everything shared (owner 2026-12-15).
+  const brandPicker = (
+    <div className="flex min-w-0 flex-col gap-2" data-testid="share-brand">
+      <h3 className="m-0 t-small font-semibold text-g-muted">{t('Branding')}</h3>
+      <ChoiceChips ariaLabel={t('Branding')} value={look.brand ?? DEFAULT_SUMMARY_BRAND} onChange={(brand) => setLook((current) => ({ ...current, brand }))}
+        options={SUMMARY_BRANDS.map((brand) => ({ value: brand, label: t(BRAND_LABEL[brand]) }))} />
+    </div>
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -390,6 +397,8 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
             fileBase={fileName.replace(/\.png$/, '')}
             onSaved={(text) => setMessage({ kind: 'ok', text })}
             onError={(text) => setMessage({ kind: 'error', text })}
+            brand={{ kind: look.brand ?? DEFAULT_SUMMARY_BRAND, club: summaryData.brand }}
+            brandPicker={brandPicker}
           />
         ) : (
         <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start lg:gap-6">
@@ -500,14 +509,9 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
                   {paneTitle(t('Style'))}
                   <ChoiceChips ariaLabel={t('Style')} value={look.style} onChange={(style) => setLook((current) => ({ ...current, style }))}
                     options={SUMMARY_STYLES.map((style) => ({ value: style, label: t(STYLE_LABEL[style]) }))} />
-                  {/* Four ways to carry the club on the image; the sharer picks (owner 2026-12-15). */}
-                  <h3 className="m-0 t-small font-semibold text-g-muted">{t('Branding')}</h3>
-                  <div data-testid="share-brand">
-                    <ChoiceChips ariaLabel={t('Branding')} value={look.brand ?? DEFAULT_SUMMARY_BRAND} onChange={(brand) => setLook((current) => ({ ...current, brand }))}
-                      options={SUMMARY_BRANDS.map((brand) => ({ value: brand, label: t(BRAND_LABEL[brand]) }))} />
-                  </div>
                 </>
               ) : null}
+              {brandPicker}
               {paneTitle(t('Format'))}
               {mode === 'carousel' ? (
                 <p className="m-0 t-small text-g-muted" data-testid="share-carousel-note">{t('{count} images · post 4:5', { count: images.length })}</p>

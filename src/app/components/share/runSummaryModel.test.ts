@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { StepBlock } from '../../utils/plannedVsActualSummary.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { buildMainSet, buildStrip, foldedStructureLabel, hasMainCard, repPages, SHARE_TITLE_MAX, shareTitle, STRIP_ROW, STRIP_TONE_HEIGHT, stripTone, structureLabel, workoutTypeCode } from './runSummaryModel.ts';
+import { buildMainSet, buildStrip, foldedStructureLabel, hasMainCard, SHARE_TITLE_MAX, shareTitle, STRIP_ROW, STRIP_TONE_HEIGHT, stripTone, structureLabel, workoutTypeCode } from './runSummaryModel.ts';
 
 let key = 0;
 function block(kind: StepBlock['kind'], km: number, pace: number | null, target?: number): StepBlock {
@@ -138,6 +138,3 @@ test('a name that is not a code stays as it is', () => {
   assert.equal(workoutTypeCode('EASY·11K - Fri 11/12'), 'EASY');
 });
 
-test('carousel pages hold at most eight reps', () => {
-  assert.deepEqual(repPages([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 8).map((p) => p.length), [8, 2]);
-});

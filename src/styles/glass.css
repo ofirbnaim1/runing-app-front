@@ -2823,6 +2823,8 @@ input[type='date'] {
   /* A card image (ShareScreenCards) draws the header in its place, not stuck over the rows. */
   [data-capturing='true'] .g-ladder-head,
   [data-capturing='true'] .sticky { position: static; }
+  /* Controls, hints and a picked segment are for the screen: they leave the card while it is captured. */
+  [data-capturing='true'] [data-capture-skip='true'] { display: none !important; }
   .g-ladder-rep { background: rgba(255,255,255,0.025); }
   .g-ladder-rep.is-expandable { cursor: pointer; }
   /* "Skipped by the lap button · 0.84 of 4 km" under a segment the lap button ended; starts under the segment name. */

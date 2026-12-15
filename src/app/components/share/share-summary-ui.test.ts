@@ -91,9 +91,9 @@ test('four brandings of the summary, the sharer picks one and it is remembered; 
   assert.match(renderer, /DEFAULT_SUMMARY_BRAND: SummaryBrand = 'disc'/);
   assert.match(composer, /options=\{SUMMARY_BRANDS\.map\(\(brand\) => \(\{ value: brand, label: t\(BRAND_LABEL\[brand\]\) \}\)\)\}/);
   assert.match(composer, /brand: SUMMARY_BRANDS\.includes\(raw\.brand as SummaryBrand\) \? raw\.brand as SummaryBrand : DEFAULT_SUMMARY_BRAND/);
-  // The summary no longer draws the outline lockup; the pages that fill the image keep it small at the foot.
+  // No image draws the thin outline lockup any more: each one carries the picked branding in its own layout.
   assert.match(renderer, /if \(image\.kind === 'summary'\) drawSummary\(ctx, o, solid\);/);
-  assert.equal((renderer.match(/drawBrandLockup\(/g) ?? []).length, 1);
+  assert.equal((renderer.match(/drawBrandLockup\(/g) ?? []).length, 0);
   // With the card off there is nothing for a crest or a bib to sit on: the sticker stands in.
   assert.match(renderer, /cardOn \|\| \(picked === 'giant' && !transparent\) \? picked : 'disc'/);
   // A bib is paper: dark ink, no glow, and it always carries its big number.
@@ -150,9 +150,12 @@ test('the shared images name the workout by its short code and read the main par
   // The pace on the image is Garmin's avgPace, like the run page.
   assert.match(composer, /formatSharePace\(workout\.avgPace\)/);
   assert.match(renderer, /function drawGroupTable/);
-  assert.match(renderer, /function drawRepsChart/);
+  // The main part is drawn as the app's strip, never as the old bar chart of paces (owner 2026-12-15).
+  assert.doesNotMatch(renderer, /function drawRepsChart/);
+  assert.match(renderer, /drawStrip\(ctx, data\.strip\.filter\(\(bar\) => bar\.part === 'main'\)/);
+  assert.equal((renderer.match(/drawMainStrip\(ctx, data,/g) ?? []).length, 2);
   // Every coloured mark has its legend on the image.
-  assert.match(renderer, /data\.labels\.faster[\s\S]*data\.labels\.slower[\s\S]*data\.labels\.inRange/);
+  assert.match(renderer, /data\.labels\.faster[\s\S]*data\.labels\.slower/);
 });
 
 test('a carousel shares all its images at once', () => {
