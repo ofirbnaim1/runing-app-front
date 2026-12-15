@@ -4,24 +4,15 @@ import { formatDurationUnits, formatPaceClock } from '../../utils/formatters.ts'
 import { formatStepTypeTitle } from './step-labels.ts';
 import type { StructureSegment } from './builder-structure.ts';
 
-// How the structure chart draws a planned workout: a repeat set of MOTIF_MIN_REPEATS or more becomes one capsule
-// that shows a single repetition (the motif), so a 10 × 4-step fartlek reads as four blocks, not a comb of forty.
-// The main set is the focus: warm-up, cool-down and short easy steps shrink to slivers and the main set takes at
-// least 60% of the width. Three fixed floors: the target pace above the chart, nothing inside a block, and a ruler
-// under it with each chapter's name and length (a sliver's only in its title).
+// The chapters of a planned workout (warm-up, each set, the main part, cool-down) with their names and lengths, for
+// the step list and the Home wave. The chart itself is StructureStrip (coach-board); the motif chart that lived here
+// was removed on 2026-12-15.
 
-/** Repeat sets with at least this many repetitions fold into one motif. */
+/** A repeat set with at least this many repetitions is weighed at its full length. */
 export const MOTIF_MIN_REPEATS = 2;
 
-/** Width of a warm-up, cool-down or short easy step outside the sets: a sliver, details on hover / tap. */
-export const STRIP_PX = 10;
-/** Inside the main set, a work step keeps at least this width (its pace and length fit) and a rest this one. */
-export const MAIN_WORK_MIN_PX = 40;
-export const MAIN_REST_MIN_PX = 16;
 /** The main set takes at least 60% of the drawn width: 1.5 × everything else that is not a sliver. */
 const MAIN_SHARE_FACTOR = 1.5;
-/** A step of a main part without a set (a progression) keeps this width, so its pace above it always fits. */
-export const MAIN_STEP_MIN_PX = 34;
 
 const REST_STEP_TYPES = new Set(['recover', 'recovery', 'rest']);
 
@@ -34,10 +25,6 @@ export type MotifStep = {
   heightPercent?: number;
 };
 
-export type StructureItem =
-  | { kind: 'step'; key: string; weight: number; segment: StructureSegment }
-  | { kind: 'motif'; key: string; weight: number; repeats: number; steps: MotifStep[] };
-
 export type StructureChapter = {
   key: string;
   /** Same scale as the items' weights, so the ruler lines up with the chart. */
@@ -47,7 +34,7 @@ export type StructureChapter = {
   /** The second line: "20′", "2.00 km", or a set's rests ("Rests 60″ · 60″ · 4′"); '' when there is nothing to add. */
   detail: string;
   main: boolean;
-  /** Drawn as a STRIP_PX sliver: warm-up / cool-down, or an easy step shorter than the main set, outside the sets. */
+  /** Drawn as a sliver:warm-up / cool-down, or an easy step shorter than the main set, outside the sets. */
   strip: boolean;
   /** flex-grow for a chapter that is not a sliver; the main set's is raised to 60% of the width. */
   grow: number;
@@ -115,31 +102,6 @@ function groupAt(segments: StructureSegment[], start: number): StructureSegment[
   let end = start;
   while (end < segments.length && segments[end].groupKey === key) end += 1;
   return segments.slice(start, end);
-}
-
-/** Steps stay single blocks; a set of MOTIF_MIN_REPEATS or more becomes a motif weighted by the whole set. */
-export function layoutStructure(segments: StructureSegment[]): StructureItem[] {
-  const items: StructureItem[] = [];
-  let index = 0;
-  while (index < segments.length) {
-    const segment = segments[index];
-    if (segment.groupKey && segment.repeat && segment.repeat.total >= MOTIF_MIN_REPEATS) {
-      const group = groupAt(segments, index);
-      const repetition = group.filter((member) => member.repeat?.index === 1).map((member) => ({ ...member, folded: true }));
-      items.push({
-        kind: 'motif',
-        key: segment.groupKey,
-        weight: sumWeights(repetition) * segment.repeat.total,
-        repeats: segment.repeat.total,
-        steps: motifHeights(repetition),
-      });
-      index += group.length;
-      continue;
-    }
-    items.push({ kind: 'step', key: segment.key, weight: segment.weight, segment });
-    index += 1;
-  }
-  return items;
 }
 
 /** "2m", "45s", "90s", "2m30s", "400 m", "1.50 km"; '' for a lap-button or open step. */
@@ -366,14 +328,4 @@ export function buildStructureChapters(segments: StructureSegment[]): StructureC
       ...(chapter.run ? { heights: runHeights(chapter.segments) } : {}),
     };
   });
-}
-
-/** "Warm." / "חימ׳": the first word cut to three letters, for a chapter too narrow for its name; formulas stay whole. */
-export function abbreviateChapter(label: string): string {
-  // "4 × 100 m strides" too narrow reads as the word alone; the count is in the blocks.
-  if (/strides$/i.test(label.trim())) return 'Strides';
-  if (/\d/.test(label)) return label;
-  const word = label.trim().split(/\s+/)[0] ?? '';
-  if (word.length <= 4) return word;
-  return word.slice(0, 3) + (/[֐-׿]/.test(word) ? '׳' : '.');
 }

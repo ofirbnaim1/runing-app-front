@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
 import { buildStructureSegments } from './builder-structure.ts';
-import { MOTIF_MIN_REPEATS, abbreviateChapter, buildStructureChapters, compactExtent, describeRests, describeSet, isStrideRepetition, layoutStructure, planFocus } from './structure-motif.ts';
-import { describeSegment } from './segment-details.ts';
+import { MOTIF_MIN_REPEATS, buildStructureChapters, compactExtent, describeRests, describeSet, isStrideRepetition, planFocus } from './structure-motif.ts';
 
 function step(partial: Partial<WorkoutStep>): WorkoutStep {
   return {
@@ -39,34 +36,6 @@ const fartlek: WorkoutStep[] = [
   step({ stepKey: 'cd', stepType: 'cooldown', durationValue: 20, durationUnit: 'minutes' }),
 ];
 
-test('a set of two or more repetitions folds into one motif weighted by the whole set', () => {
-  const items = layoutStructure(buildStructureSegments(fartlek));
-  assert.deepEqual(items.map((item) => item.kind), ['step', 'motif', 'motif', 'step']);
-  const motif = items[2];
-  assert.equal(motif.kind, 'motif');
-  if (motif.kind !== 'motif') return;
-  assert.equal(motif.repeats, 10);
-  assert.equal(motif.weight, 3000);
-  assert.equal(motif.steps.length, 4);
-  assert.ok(motif.steps.every((entry) => entry.segment.folded));
-  // Faster is taller: 4:20 full height, 5:10 the floor, the others in between.
-  assert.deepEqual(motif.steps.map((entry) => entry.heightPercent), [78, 67, 100, 45]);
-  assert.ok(MOTIF_MIN_REPEATS === 2);
-});
-
-test('a motif keeps intensity heights when its steps have no comparable paces', () => {
-  const items = layoutStructure(buildStructureSegments([
-    step({ stepKey: 'r', stepType: 'repeat', repeatCount: 6, children: [
-      step({ stepKey: 'on', durationKind: 'distance', durationValue: 400, durationUnit: 'meters', plannedNotes: 'vdot_interval' }),
-      step({ stepKey: 'off', stepType: 'recover', durationValue: 90 }),
-    ] }),
-  ]));
-  assert.equal(items.length, 1);
-  assert.equal(items[0].kind, 'motif');
-  if (items[0].kind !== 'motif') return;
-  assert.deepEqual(items[0].steps.map((entry) => entry.heightPercent), [undefined, undefined]);
-});
-
 test('compact lengths and the main-set formula', () => {
   const [a] = buildStructureSegments([step({ durationValue: 120 })]);
   const [b] = buildStructureSegments([step({ durationValue: 45 })]);
@@ -89,10 +58,7 @@ test('every chapter gets a name and a length; the longest set is the main set an
   // A set with rests: the running steps as the formula, the rests on the second line.
   assert.deepEqual([chapters[1].label, chapters[1].detail], ['2 × 27s strides', 'Rests 35s']);
   assert.deepEqual([chapters[3].label, chapters[3].detail], ['Cooldown', '20m']);
-  // The ruler lines up with the chart: chapter weights add up to the items' weights.
-  const segments = buildStructureSegments(fartlek);
-  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
-  assert.equal(sum(chapters.map((chapter) => chapter.weight)), sum(layoutStructure(segments).map((item) => item.weight)));
+  assert.ok(MOTIF_MIN_REPEATS === 2);
 });
 
 test('a long run without a set: its longest running step is the main chapter', () => {
@@ -140,46 +106,6 @@ test('a rest before the first run stays outside the main chapter; the float afte
   assert.deepEqual(chapters.map((chapter) => chapter.main), [false, false, true, false]);
   // The rests between the runs neither count nor hide that each run is faster.
   assert.equal(chapters[2].label, 'Progression · 2 segments');
-});
-
-test('a narrow chapter shortens its name; formulas stay whole', () => {
-  assert.equal(abbreviateChapter('Warmup'), 'War.');
-  assert.equal(abbreviateChapter('חימום'), 'חימ׳');
-  assert.equal(abbreviateChapter('Run'), 'Run');
-  assert.equal(abbreviateChapter('2 × 27s'), '2 × 27s');
-  assert.equal(abbreviateChapter('4 × 100 m strides'), 'Strides');
-});
-
-test('a folded step describes every repetition', () => {
-  const items = layoutStructure(buildStructureSegments(fartlek));
-  const motif = items.find((item) => item.kind === 'motif' && item.repeats === 10);
-  assert.ok(motif && motif.kind === 'motif');
-  if (!motif || motif.kind !== 'motif') return;
-  assert.equal(describeSegment(motif.steps[0].segment).repetition, 'In each of the 10 repetitions');
-});
-
-test('the bar draws the motif and the ruler, without a ×N badge or repeat signs', async () => {
-  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
-  try {
-    const { StepsStructureBar } = await server.ssrLoadModule('/src/app/components/planning/WorkoutStructureBar.tsx');
-    const markup = renderToStaticMarkup(createElement(StepsStructureBar, { steps: fartlek, height: 56 }));
-    assert.equal((markup.match(/class="g-motif"/g) ?? []).length, 2);
-    assert.doesNotMatch(markup, /g-motif-times|>×10</, 'the ruler already says 10 ×');
-    assert.equal((markup.match(/class="g-step-fill"/g) ?? []).length, 1 + 2 + 4 + 1, 'warm-up, one stride and its rest, one repetition, cool-down');
-    assert.equal((markup.match(/<button[^>]*data-strip="true"/g) ?? []).length, 2, 'warm-up and cool-down are slivers');
-    assert.match(markup, /flex:0 0 10px/);
-    assert.match(markup, /data-testid="structure-ruler"/);
-    assert.match(markup, /data-main="true"[^>]*>.*?<span class="g-ruler-name">10 × \(2m \+ 1m \+ 1m \+ 1m\)</);
-    assert.match(markup, /data-testid="structure-lengths"[^>]*>(<span[^>]*>[^<]*<\/span>){4}<\/span>/, 'one length under each block of the main round');
-    assert.match(markup, /data-main="true" style="color:rgb\(255, 173, 114\)">4:20</, 'the fastest pace of the main part is the warmest');
-    assert.equal((markup.match(/class="g-ruler-detail"/g) ?? []).length, 4, 'every chapter has a second line');
-    assert.match(markup, /data-strip="true" title="Warmup · 20m"[^>]*><span class="g-ruler-name"><\/span>/, 'a sliver names itself in its title only');
-    assert.doesNotMatch(markup, /g-step-label/, 'nothing is written inside a block');
-    assert.match(markup, /height:100%/);
-    assert.doesNotMatch(markup, /‖|𝄆|𝄇/);
-  } finally {
-    await server.close();
-  }
 });
 
 // ofirbnaim's 21.10 workout: warm-up, strides, a 2 × 1 km opener, the main set, a steady 10′ and a cool-down.
@@ -278,7 +204,7 @@ test('a float recovery (1m@medium) reads with its feel, never as a rest', () => 
   assert.match(describeRests(rest), /Rest/);
 });
 
-test('a progression without a set is one main chapter, its paces coloured and its steps never slivers', async () => {
+test('a progression without a set is one main chapter', () => {
   const paces = ['5:30', '5:15', '5:00', '4:45', '4:30', '4:15'];
   const workout: WorkoutStep[] = [
     step({ stepKey: 'wu', stepType: 'warmup', durationValue: 15, durationUnit: 'minutes' }),
@@ -292,15 +218,6 @@ test('a progression without a set is one main chapter, its paces coloured and it
   assert.equal(main.members.length, 6);
   assert.match(main.label, /^Progression · 6 segments$/);
   assert.match(main.detail, /^1:00:00 · 5:30 to 4:15$/);
-  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
-  try {
-    const { StepsStructureBar } = await server.ssrLoadModule('/src/app/components/planning/WorkoutStructureBar.tsx');
-    const markup = renderToStaticMarkup(createElement(StepsStructureBar, { steps: workout, height: 56 }));
-    assert.equal((markup.match(/class="g-step-pace"[^>]*data-main="true"/g) ?? []).length, 6, 'every progression step shows its pace');
-    assert.equal((markup.match(/min-width:34px/g) ?? []).length, 12, 'six blocks and six lengths keep their width');
-  } finally {
-    await server.close();
-  }
 });
 
 test('the step list: the main part has pace deltas and a one-line distance and pace estimate', async () => {
