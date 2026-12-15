@@ -3,7 +3,7 @@
 import type { ShareSize } from './shareCardModel.ts';
 import { drawBackground, drawBrandLockup, drawTrace, measure, STORY_MIN_HEIGHT, text, W, type ShareBackground, type ShareBrand, type ShareCardData } from './shareCardRender.ts';
 import { BRAND_LILAC, BRAND_NIGHT, BRAND_PAPER, drawBrandDisc, drawBrandMark, drawClubName } from './brandMarks.ts';
-import { structureParts, type MainRep, type MainSet, type RepTone, type StripBar } from './runSummaryModel.ts';
+import { structureParts, type MainRep, type MainSet, type RepTone, type StripBar, type StripPart, type StripTone } from './runSummaryModel.ts';
 
 export type SummaryImageKind =
   | { kind: 'summary' }
@@ -13,7 +13,7 @@ export type SummaryImageKind =
 
 export interface SummaryLabels {
   km: string; time: string; pace: string; hr: string;
-  warmCool: string; mainPart: string; reps: string; avg: string; fastest: string;
+  warmup: string; cooldown: string; strides: string; mainPart: string; reps: string; avg: string; fastest: string;
   target: string; faster: string; slower: string; inRange: string; heightIsPace: string; length: string;
 }
 
@@ -83,10 +83,7 @@ const PAD = 60;
 // The text colour of the image being drawn: white, or dark for a light photo (owner 2026-12-11). Set per drawing.
 let dark = false;
 const ink = () => (dark ? '#17141e' : '#ffffff');
-const easyColor = () => (dark ? 'rgba(112,72,188,0.55)' : 'rgba(205,180,255,0.62)');
-const recoveryColor = () => (dark ? 'rgba(23,20,30,0.16)' : 'rgba(255,255,255,0.16)');
 const hair = (alpha: number) => (dark ? `rgba(23,20,30,${alpha})` : `rgba(255,255,255,${alpha})`);
-const workColor = () => (dark ? '#d99a3c' : AMBER);
 type TxOpts = Parameters<typeof text>[4];
 // A transparent image lands on a photo nobody chose: white text gets a wide dark glow under its shadow, and its
 // captions go near-opaque (owner 2026-12-14: the numbers sank into a bright sky). Set per drawing.
@@ -126,23 +123,66 @@ function panel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h
   ctx.restore();
 }
 
-/** Bars of the run in order, warm-up on the right. */
-function drawStrip(ctx: CanvasRenderingContext2D, strip: ReadonlyArray<StripBar>, x: number, y: number, w: number, h: number) {
-  const total = strip.reduce((sum, bar) => sum + bar.weight, 0);
-  if (total <= 0) return;
-  const gap = strip.length > 30 ? 2 : 4;
-  const usable = w - gap * (strip.length - 1);
+// The app's StructureStrip colours (glass.css .g-ss-rep[data-tone]); the darker set is for dark ink on a light ground.
+export const STRIP_TONE_COLOR: Record<StripTone, string> = { e: '#9fe0bb', m: '#a9cdf7', t: '#f7d184', k: '#f7bc94', i: '#f5a3b1', r: '#e7b8ff', x: '#cbc4d8' };
+const STRIP_TONE_DARK: Record<StripTone, string> = { e: '#3f9c6b', m: '#3f7fc4', t: '#c9952a', k: '#cf7a3d', i: '#d0566b', r: '#9a55cf', x: '#77708a' };
+const toneFill = (tone: StripTone) => (dark ? STRIP_TONE_DARK[tone] : STRIP_TONE_COLOR[tone]);
+
+/**
+ * The run in order, warm-up on the right, drawn like the app's StructureStrip (owner 2026-12-15): the warm-up and
+ * the cool-down are thin side chapters, the main part takes the width; each rep is as tall and coloured as its target
+ * pace, a rest is a faint low bar, Strides are thin ticks after the warm-up. A caption names each chapter.
+ */
+function drawStrip(ctx: CanvasRenderingContext2D, strip: ReadonlyArray<StripBar>, x: number, y: number, w: number, h: number, captions: Record<StripPart, string>, capSize: number) {
+  const of = (part: StripPart) => strip.filter((bar) => bar.part === part);
+  const chapters = (['warmup', 'main', 'cooldown'] as const).map((part) => ({ part, bars: of(part) })).filter((chapter) => chapter.bars.length > 0);
+  if (chapters.length === 0) return;
+  const chapterGap = 12;
+  const room = w - chapterGap * (chapters.length - 1);
+  const sides = chapters.filter((chapter) => chapter.part !== 'main').length;
+  const hasMain = sides < chapters.length;
+  const side = hasMain ? Math.round(room * (sides === 2 ? 0.17 : 0.2)) : room / sides;
   let right = x + w;
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0)';
-  for (const bar of strip) {
-    const bw = Math.max(2, (bar.weight / total) * usable);
-    const bh = Math.max(6, bar.height * h);
-    ctx.fillStyle = bar.kind === 'easy' ? easyColor() : bar.kind === 'recovery' ? recoveryColor() : workColor();
-    ctx.beginPath(); ctx.roundRect(right - bw, y + h - bh, bw, bh, Math.min(8, bw / 2)); ctx.fill();
-    right -= bw + gap;
+  const bar = (bx: number, bw: number, share: number, fill: string, alpha = 1) => {
+    const bh = Math.max(5, share * h);
+    ctx.globalAlpha = alpha; ctx.fillStyle = fill;
+    ctx.beginPath(); ctx.roundRect(bx, y + h - bh, bw, bh, [Math.min(8, bw / 2), Math.min(8, bw / 2), 2, 2]); ctx.fill();
+    ctx.globalAlpha = 1;
+  };
+  for (const chapter of chapters) {
+    const cw = chapter.part === 'main' ? room - side * sides : side;
+    const cx = right - cw;
+    ctx.fillStyle = hair(0.2); ctx.fillRect(cx, y + h, cw, 2);
+    const ticks = chapter.bars.filter((one) => one.kind === 'stride').slice(0, 10);
+    const flowing = chapter.bars.filter((one) => one.kind !== 'stride');
+    const tick = Math.max(4, Math.round(h * 0.055)); const tickGap = 5;
+    const ticksW = ticks.length ? ticks.length * (tick + tickGap) + 4 : 0;
+    const gap = flowing.length > 30 ? 2 : 5;
+    const usable = Math.max(0, cw - ticksW - gap * Math.max(0, flowing.length - 1));
+    const total = flowing.reduce((sum, one) => sum + one.weight, 0) || 1;
+    let at = cx + cw;
+    for (const one of flowing) {
+      const bw = Math.max(2, (one.weight / total) * usable);
+      if (one.kind === 'easy') bar(at - bw, bw, one.height, dark ? 'rgba(23,20,30,0.22)' : 'rgba(203,196,216,0.30)');
+      else if (one.kind === 'recovery') bar(at - bw, bw, one.height, dark ? 'rgba(23,20,30,0.14)' : 'rgba(255,255,255,0.16)');
+      else bar(at - bw, bw, one.height, toneFill(one.tone ?? 'x'), dark ? 1 : 0.82);
+      at -= bw + gap;
+    }
+    // Strides: thin ticks after the warm-up's easy bar, as in the app.
+    at = cx + ticksW - 2;
+    for (const one of ticks) { at -= tick; bar(at, tick, one.height, toneFill('r'), dark ? 1 : 0.82); at -= tickGap; }
+    right = cx - chapterGap;
   }
   ctx.restore();
+  right = x + w;
+  for (const chapter of chapters) {
+    const cw = chapter.part === 'main' ? room - side * sides : side;
+    const label = captions[chapter.part];
+    if (label) tx(ctx, label, right - cw / 2, y + h + Math.round(capSize * 1.8), { size: capSize, weight: 500, align: 'center', dir: 'rtl', alpha: chapter.part === 'main' ? 0.9 : 0.72, maxWidth: cw });
+    right -= cw + chapterGap;
+  }
 }
 
 /** Legend chips laid right to left: a swatch, then its word. */
@@ -221,7 +261,8 @@ function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, sol
   const transparent = Boolean(look.sticker) || o.background.kind === 'transparent';
   const stats = pickedStats(data, look);
   const title = L.title ? data.title : '';
-  const stripOn = L.strip && look.style !== 'big' && data.strip.length > 0;
+  // A bib carries no structure strip (owner 2026-12-15): the big number and the row are the bib.
+  const stripOn = L.strip && look.style !== 'big' && data.strip.length > 0 && look.brand !== 'bib';
   const cardOn = L.card && (Boolean(title) || stats.length > 0 || stripOn);
 
   // The branding the sharer picked. A crest and a bib are parts of the card, and a giant seal on a transparent
@@ -370,11 +411,13 @@ function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, sol
     y += rowH + gap;
   }
   if (stripOn) {
-    drawStrip(ctx, data.strip, left, y, right - left, stripH);
-    const items = [{ color: easyColor(), label: data.labels.warmCool }];
-    if (data.strip.some((bar) => bar.kind === 'work')) items.push({ color: workColor(), label: data.main ? `${data.labels.mainPart} · ${data.main.distanceKm.toFixed(1).replace(/\.0$/, '')} ${data.labels.km}` : data.labels.mainPart });
-    const legendW = items.reduce((sum, item) => sum + ls * 0.8 + 12 + measure(ctx, item.label, 500, ls) + ls * 1.4, 0) - ls * 1.4;
-    legend(ctx, items, Math.round((left + right) / 2 + legendW / 2), y + stripH + Math.round(ls * 1.8), ls);
+    // A caption under each chapter, as in the app's strip, instead of a colour legend.
+    const onlyStrides = data.strip.some((bar) => bar.kind === 'stride') && !data.strip.some((bar) => bar.part === 'warmup' && bar.kind === 'easy');
+    drawStrip(ctx, data.strip, left, y, right - left, stripH, {
+      warmup: onlyStrides ? data.labels.strides : data.labels.warmup,
+      main: data.main ? `${data.labels.mainPart} · ${data.main.distanceKm.toFixed(1).replace(/\.0$/, '')} ${data.labels.km}` : data.labels.mainPart,
+      cooldown: data.labels.cooldown,
+    }, ls);
   }
 }
 

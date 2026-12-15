@@ -211,7 +211,7 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
       brand: { name: brandName || sharerName, logo: logoFailed ? null : logo },
       labels: {
         km: t('km'), time: t('Time'), pace: t('Pace'), hr: t('Heart rate (short)'),
-        warmCool: t('Warm-up and cool-down'), mainPart: t('The main part'), reps: t('Reps (count)'), avg: t('Average'), fastest: t('Fastest rep'),
+        warmup: t('Warm-up'), cooldown: t('Cool-down'), strides: t('Strides'), mainPart: t('The main part'), reps: t('Reps (count)'), avg: t('Average'), fastest: t('Fastest rep'),
         target: t('Target'), faster: t('faster than target'), slower: t('slower than target'), inRange: t('In target'), heightIsPace: t('Height = pace'), length: t('Length'),
       },
     };
