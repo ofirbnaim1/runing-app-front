@@ -3025,38 +3025,6 @@ input[type='date'] {
   .g-wave-calm { height: 22px; align-items: center; }
   .g-wave-calm > span { height: 3px; background: rgba(255, 255, 255, 0.12); animation: g-wave-breathe 3.6s ease-in-out infinite; animation-delay: calc(var(--i) * -62ms); }
   @keyframes g-wave-rise { from { transform: scaleY(0.12); } }
-  /* Step blocks (planned and executed workouts): the Home wave as one block a step, in its colours and heights
-     (hard 100%, easy 40%, recovery 18%), rising one after another with a small bounce. */
-  .g-step-fill { display: block; width: 100%; border-radius: 6px 6px 3px 3px; transform-origin: bottom; animation: g-step-rise 0.75s cubic-bezier(0.3, 0.7, 0.3, 1) both; animation-delay: var(--d, 0ms); }
-  .g-step-fill[data-intensity='hard'] { height: 100%; background: linear-gradient(180deg, #ffe4b3 0%, #f5c76b 100%); }
-  .g-step-fill[data-intensity='easy'] { height: 40%; background: rgba(196, 180, 255, 0.52); }
-  .g-step-fill[data-intensity='recovery'] { height: 18%; background: rgba(147, 164, 255, 0.3); }
-  /* A repeat set drawn once (the motif): an amber capsule holding one repetition, "×N" in its corner. */
-  .g-motif { position: relative; display: flex; align-items: stretch; gap: 2px; min-width: 14px; padding: 4px 4px 0; border-radius: 11px; background: rgba(246, 200, 106, 0.1); border: 1px solid rgba(246, 200, 106, 0.32); }
-  .g-motif[data-compact='true'] { padding: 2px 2px 0; border-radius: 8px; }
-  .g-step-label { position: absolute; bottom: 4px; inset-inline: 0; overflow: hidden; direction: ltr; text-align: center; white-space: nowrap; font-size: 12px; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--g-text, #f3f0fa); pointer-events: none; }
-  .g-step-label[data-intensity='hard'] { color: #2a1f08; }
-  /* Paces in one row above the chart; a motif step sits 5px lower (border + padding), so it lifts 5px more. */
-  .g-step-pace { position: absolute; bottom: calc(100% + 6px); inset-inline: 0; direction: ltr; text-align: center; white-space: nowrap; font-size: 12px; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--g-text, #f3f0fa); pointer-events: none; }
-  .g-step-pace[data-in-motif='true'] { bottom: calc(100% + 11px); }
-  .g-step-pace[data-intensity='hard'] { color: var(--g-warning); }
-  .g-structure-ruler > span { display: flex; min-width: 0; flex-direction: column; padding-top: 4px; border-top: 1px solid var(--g-hair, rgba(255, 255, 255, 0.12)); text-align: center; font-size: 12px; line-height: 1.3; color: var(--g-muted, #a39cb5); }
-  .g-structure-ruler > span[data-main='true'] { border-top: 2px solid rgba(246, 200, 106, 0.7); color: var(--g-warning); }
-  .g-ruler-name, .g-ruler-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .g-ruler-name { font-weight: 600; color: var(--g-text-2, #d6d0e4); }
-  .g-structure-ruler > span[data-main='true'] .g-ruler-name { font-weight: 700; color: var(--g-warning); }
-  .g-ruler-detail { font-variant-numeric: tabular-nums; }
-  /* The main part: one length per block, then its bracket, its name and its range. */
-  .g-structure-ruler > span[data-lengths='true'] { border-top: 0; padding-top: 0; }
-  .g-ruler-lengths { display: flex; width: 100%; padding-bottom: 5px; margin-bottom: 5px; border-bottom: 2px solid rgba(246, 200, 106, 0.7); font-size: 12px; font-weight: 500; color: var(--g-muted, #a39cb5); }
-  .g-ruler-lengths > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
-  .g-step-pace[data-main='true'] { font-size: 13px; text-shadow: 0 0 10px rgba(255, 173, 114, 0.28); }
-  /* Main-set focus: warm-up, cool-down and short easy steps are slivers (name and length on hover / tap). */
-  .g-structure-block[data-strip='true'] { opacity: 0.55; }
-  .g-structure-block[data-strip='true'] > .g-step-fill { border-radius: 4px 4px 2px 2px; }
-  .g-structure-ruler > span[data-strip='true'] { border-top-style: dashed; }
-  /* A block lit from the step list. */
-  .g-structure-block[data-linked='true'] > .g-step-fill { box-shadow: 0 0 0 2px rgba(246, 243, 250, 0.9); filter: brightness(1.15); }
   /* Step timeline under the chart (L2): chapters, a rail with one dot per step, the main set in amber. */
   .g-step-chapter { display: flex; flex-direction: column; gap: 2px; }
   .g-step-chapter-head { display: flex; align-items: baseline; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--g-muted); }
@@ -3076,7 +3044,6 @@ input[type='date'] {
   .g-step-delta[data-faster='true'] { color: #ffc29a; background: rgba(255, 173, 114, 0.12); }
   .g-step-estimate { margin: 4px 0 0; margin-inline-start: 6px; padding: 8px 10px; padding-inline-start: 16px; border-radius: 10px; background: rgba(246, 200, 106, 0.06); font-size: 13px; color: var(--g-text-2, #d6d0e4); }
   .g-step-line-button[data-linked='true'] { background: rgba(196, 168, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(196, 168, 255, 0.4); }
-  @keyframes g-step-rise { 0% { transform: scaleY(0); opacity: 0.2; } 60% { transform: scaleY(1.08); opacity: 1; } 80% { transform: scaleY(0.97); } 100% { transform: scaleY(1); } }
   @keyframes g-wave-breathe { 0%, 100% { height: 3px; background: rgba(255, 255, 255, 0.12); } 50% { height: 10px; background: rgba(147, 164, 255, 0.36); } }
 
   /* Home: nearest goal, a horizon line from the day it was set (start side) to the race flag (end side). */
@@ -3100,7 +3067,6 @@ input[type='date'] {
 
   @media (prefers-reduced-motion: reduce) {
     .g-wave > span { animation: none; }
-    .g-step-fill { animation: none; }
     .g-milky { transition: none; }
   }
   /* Edit sheets: grouped list. Milky cards of rows (label at the start, value at the end); a row opens in place. */

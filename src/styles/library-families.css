@@ -949,9 +949,5 @@
 @layer components {
   .g-pb-code { flex: 1 1 auto; }
   .g-pb-code > span { min-width: 0; overflow-wrap: anywhere; }
-  .g-pb-motif { display: flex; height: 14px; min-width: 0; gap: 2px; align-items: flex-end; }
-  .g-pb-motif > span { min-width: 3px; flex-basis: 0; height: 45%; border-radius: 3px; background: rgba(255, 255, 255, 0.16); }
-  .g-pb-motif > span[data-intensity='easy'] { height: 60%; background: rgba(201, 191, 240, 0.4); }
-  .g-pb-motif > span[data-intensity='hard'] { height: 100%; background: linear-gradient(180deg, rgba(255, 214, 150, 0.95), rgba(241, 190, 120, 0.75)); }
   .g-pb-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--g-text-2); font-size: 13px; }
 }

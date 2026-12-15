@@ -46,11 +46,3 @@ test('a run without a target says so; the summary line joins the parts', () => {
   assert.equal(d.target, 'ללא יעד');
   assert.match(segmentSummaryLine(d), /^ריצה · .*5\.00.* · ללא יעד$/);
 });
-
-test('the bar opens details on hover and on tap', () => {
-  const bar = readFileSync(new URL('./WorkoutStructureBar.tsx', import.meta.url), 'utf8');
-  assert.match(bar, /onPointerEnter/);
-  assert.match(bar, /onClick=\{\(event\) =>/);
-  assert.match(bar, /data-testid="structure-tooltip"/);
-  assert.match(bar, /key !== 'Escape'/);
-});

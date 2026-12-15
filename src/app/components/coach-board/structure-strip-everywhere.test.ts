@@ -17,6 +17,8 @@ test('every planned-workout chart is the Library strip, never the motif chart', 
     'src/app/components/planning/FamilyCard.tsx',
     'src/app/components/planning/FamilyMatrixPane.tsx',
     'src/app/components/planning/LegacyPlannedSection.tsx',
+    // The phone builder's summary drew its own 14px bars until 2026-12-15.
+    'src/app/components/planning/PhoneWorkoutBuilder.tsx',
   ];
   for (const site of sites) {
     const source = read(site);
@@ -24,6 +26,10 @@ test('every planned-workout chart is the Library strip, never the motif chart', 
     assert.doesNotMatch(source, /<(?:Workout|Steps)StructureBar\b/, site);
     assert.doesNotMatch(source, /layoutStructure|g-motif|g-step-fill/, site);
   }
+  // 2026-12-15: the motif chart itself is deleted, so no screen can draw it again.
+  const bar = read('src/app/components/planning/WorkoutStructureBar.tsx');
+  assert.doesNotMatch(bar, /export function (?:Workout|Steps)StructureBar\b|g-step-fill|g-motif/);
+  assert.doesNotMatch(read('src/styles/glass.css') + read('src/styles/library-families.css'), /\.g-motif|\.g-pb-motif|\.g-step-fill|\.g-structure-ruler|\.g-structure-block/);
   const summary = read('src/app/components/planning/WorkoutStructureBar.tsx');
   const panel = summary.slice(summary.indexOf('export function WorkoutSummaryPanel'));
   assert.match(panel.slice(0, panel.indexOf('\n}\n')), /<StructureStrip steps=\{steps\} \/>/);
