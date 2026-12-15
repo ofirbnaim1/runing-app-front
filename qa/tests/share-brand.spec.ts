@@ -82,12 +82,26 @@ test('cards from the screen carry the picked branding, and each one changes the 
     await sheet.screenshot({ path: `test-results/share-brand-screen-${info.project.name}-${index + 1}.png` });
   }
   expect(seen.size).toBe(SCREEN_BRANDS.length);
-  // The score card alone makes an image of its own.
+  // The score card alone makes an image of its own, without the "N of M segments in range" line.
+  let sentenceShownWhileTaken: boolean | null = null;
+  await page.exposeFunction('rcSentenceSeen', (shown: boolean) => { sentenceShownWhileTaken = shown; });
+  await page.evaluate(() => {
+    const watch = new MutationObserver(() => {
+      if (document.documentElement.dataset.capturing !== 'true') return;
+      const line = document.querySelector('[data-testid="review-sentence"]');
+      (window as unknown as { rcSentenceSeen: (v: boolean) => void }).rcSentenceSeen(!!line && getComputedStyle(line).display !== 'none');
+      watch.disconnect();
+    });
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-capturing'] });
+  });
   await sheet.getByText('ציון האימון', { exact: true }).click();
   await sheet.getByText('מתוכנן מול בפועל', { exact: true }).click();
   await page.getByTestId('share-cards-create').click();
   await expect.poll(async () => { const url = await picture().catch(() => ''); return url.length > 2000 && url !== previous; }, { timeout: 30_000 }).toBe(true);
   writeFileSync(`test-results/share-screen-score-${info.project.name}.png`, Buffer.from((await picture()).split(',')[1], 'base64'));
+  expect(sentenceShownWhileTaken).toBe(false);
+  // On the page itself the line stays.
+  await expect(page.getByTestId('review-sentence').first()).toBeAttached();
   const overflow = await sheet.evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

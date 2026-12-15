@@ -98,7 +98,8 @@ test('the workout score card can be shared from the screen, first, without its i
   const score = read('src/app/components/workouts/review/ReviewSummaryCard.tsx');
   assert.match(score, /data-testid="review-summary"/);
   assert.match(score, /data-testid=\{testId\}\s*\/\* Not part of a shared image of the card \(cards from the screen\)\. \*\/\s*data-capture-skip="true"/);
-  for (const id of ['score-info-text', 'pillar-info-text']) assert.match(score, new RegExp(`data-testid="${id}" data-capture-skip="true"`), id);
+  // Owner, the same day: "take the segments off the image too" — the "4 of 5 segments in range" line stays on screen only.
+  for (const id of ['score-info-text', 'pillar-info-text', 'review-sentence']) assert.match(score, new RegExp(`data-testid="${id}" data-capture-skip="true"`), id);
 });
 
 test('controls, hints and the picked segment stay out of a card image', () => {

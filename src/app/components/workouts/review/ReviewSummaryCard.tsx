@@ -85,7 +85,7 @@ export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm,
               {t('A score from 0 to 100 for how well the run matched the plan, by segment: pace accuracy 62.5% and completion 37.5%.')}
             </p>
           ) : null}
-          {sentence ? <p className="m-0 text-base leading-relaxed text-g-text-2" data-testid="review-sentence">{sentence}</p> : null}
+          {sentence ? <p className="m-0 text-base leading-relaxed text-g-text-2" data-testid="review-sentence" data-capture-skip="true">{sentence}</p> : null}
         </div>
       </div>
       {/* Each fact is as wide as its own text and the row spreads them edge to edge, so four fit a 360px phone
