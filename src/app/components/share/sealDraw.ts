@@ -2,7 +2,7 @@
 import { SEAL_OFIR_PATH, SEAL_RUNNING_CLUB_PATH } from '../brand/sealOutlines.ts';
 
 /** Draws the seal with its top-left corner at (x, y), `size` pixels wide and tall. The caller's shadow applies. */
-export function drawSeal(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color = '#fff'): void {
+export function drawSeal(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color = '#fff', words = true): void {
   if (typeof Path2D === 'undefined') return;
   ctx.save();
   ctx.translate(x, y);
@@ -10,8 +10,8 @@ export function drawSeal(ctx: CanvasRenderingContext2D, x: number, y: number, si
   ctx.strokeStyle = color; ctx.fillStyle = color;
   ctx.lineWidth = 8;
   ctx.beginPath(); ctx.arc(256, 256, 238, 0, Math.PI * 2); ctx.stroke();
-  ctx.fill(new Path2D(SEAL_OFIR_PATH));
-  ctx.fill(new Path2D(SEAL_RUNNING_CLUB_PATH));
+  // Blown up behind the numbers the two small words turn into noise: the giant seal is the ring and the letters.
+  if (words) { ctx.fill(new Path2D(SEAL_OFIR_PATH)); ctx.fill(new Path2D(SEAL_RUNNING_CLUB_PATH)); }
   ctx.fillRect(199, 180, 6, 132);
   ctx.fillRect(307, 180, 6, 132);
   ctx.lineWidth = 31;

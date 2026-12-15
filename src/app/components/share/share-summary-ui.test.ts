@@ -61,9 +61,10 @@ test('a Latin title is drawn left to right so its closing bracket stays at the e
 });
 
 test('the summary title and big number are centred on the brand axis; the main-part pages keep their right heading', () => {
-  assert.match(renderer, /header\(ctx, \{ \.\.\.data, title, subtitle: '' \}, \(left \+ right\) \/ 2, y \+ Math\.round\(SUMMARY_TITLE_SIZE \* 0\.87 \* k\), pw - inner \* 2, k, 'center', SUMMARY_TITLE_SIZE\);/);
-  // Every other header call (main part, chart pages) keeps the right-aligned default.
-  assert.equal((renderer.match(/header\(ctx, [^\n]*'center'/g) ?? []).length, 1);
+  assert.match(renderer, /header\(ctx, \{ \.\.\.data, title, subtitle: '' \}, \(left \+ right\) \/ 2, y \+ Math\.round\(SUMMARY_TITLE_SIZE \* 0\.87 \* k\), pw - inner \* 2 - \(bib \? 60 : 0\), k, 'center', SUMMARY_TITLE_SIZE\);/);
+  // Beside the corner sticker the name is centred in what is left of its band. Every other header call (main
+  // part, chart pages) keeps the right-aligned default.
+  assert.equal((renderer.match(/header\(ctx, [^\n]*'center'/g) ?? []).length, 2);
   assert.match(renderer, /align: 'center' \| 'right' = 'right'/);
   assert.match(renderer, /const numRight = Math\.round\(\(left \+ right\) \/ 2 \+ groupW \/ 2\);/);
   assert.doesNotMatch(renderer, /tx\(ctx, heroStat\.value, right,/);
@@ -72,16 +73,36 @@ test('the summary title and big number are centred on the brand axis; the main-p
 // Owner 2026-12-14, two athletes' stories (sketch 8vNnj841…): on a bright sky the transparent summary sank into the
 // photo, the club name sat half a photo below the numbers, and on a card shrunk to 40% the name and the legend
 // could not be read.
-test('the summary reads on a story: larger name and legend, a glow on a transparent image, the brand under the content', () => {
+test('the summary reads on a story: larger name and legend, a glow on a transparent image', () => {
   assert.match(renderer, /export const SUMMARY_TITLE_SIZE = 58;/);
   assert.match(renderer, /export const SUMMARY_LEGEND_SIZE = 38;/);
-  assert.match(renderer, /export const SUMMARY_BRAND_MARK = 116;/);
+  assert.match(renderer, /export const SUMMARY_DISC_SIZE = 230;/);
   assert.match(renderer, /halo = !dark && \(sticker \|\| o\.background\.kind === 'transparent'\);/);
-  assert.match(renderer, /drawBrandLockup\(ctx, o\.data\.brand, bottom \+ Math\.round\(BRAND_GAP \* k\), Math\.round\(SUMMARY_BRAND_MARK \* k\), ink\(\), halo\);/);
   // The old brand line (28px at 78%, pinned to the foot of the image) is gone from the summary images.
   assert.doesNotMatch(renderer, /drawBrand\(/);
   const lockup = read('src/app/components/share/shareCardRender.ts');
   assert.match(lockup, /else drawSeal\(ctx, x, top, h, color\);/);
+});
+
+// Owner 2026-12-15, after two rounds of branding sketches: "let people pick, all four go in". A thin outline seal
+// under the numbers had no presence, so each branding is a solid mark or a part of the card.
+test('four brandings of the summary, the sharer picks one and it is remembered; the sticker is the default', () => {
+  assert.match(renderer, /SUMMARY_BRANDS: ReadonlyArray<SummaryBrand> = \['disc', 'crest', 'bib', 'giant'\]/);
+  assert.match(renderer, /DEFAULT_SUMMARY_BRAND: SummaryBrand = 'disc'/);
+  assert.match(composer, /options=\{SUMMARY_BRANDS\.map\(\(brand\) => \(\{ value: brand, label: t\(BRAND_LABEL\[brand\]\) \}\)\)\}/);
+  assert.match(composer, /brand: SUMMARY_BRANDS\.includes\(raw\.brand as SummaryBrand\) \? raw\.brand as SummaryBrand : DEFAULT_SUMMARY_BRAND/);
+  // The summary no longer draws the outline lockup; the pages that fill the image keep it small at the foot.
+  assert.match(renderer, /if \(image\.kind === 'summary'\) drawSummary\(ctx, o, solid\);/);
+  assert.equal((renderer.match(/drawBrandLockup\(/g) ?? []).length, 1);
+  // With the card off there is nothing for a crest or a bib to sit on: the sticker stands in.
+  assert.match(renderer, /cardOn \|\| \(picked === 'giant' && !transparent\) \? picked : 'disc'/);
+  // A bib is paper: dark ink, no glow, and it always carries its big number.
+  assert.match(renderer, /if \(bib\) \{ dark = true;/);
+  assert.match(renderer, /look\.style === 'row' && !bib \? null/);
+  const marks = read('src/app/components/share/brandMarks.ts');
+  // A club with its own logo gets the logo on every branding; the seal is only the fallback.
+  assert.equal((marks.match(/hasLogo\(brand\)\) \{/g) ?? []).length, 2);
+  for (const key of ['Branding', 'Brand sticker', 'Brand crest', 'Brand bib', 'Brand giant seal']) assert.match(read('src/app/i18n/he/share.ts'), new RegExp(`'?${key}'?: '`), key);
 });
 
 test('the map can sit behind the numbers, over the photo or colour, faded, with the card centred', () => {
