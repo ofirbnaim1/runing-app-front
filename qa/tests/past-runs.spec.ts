@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { authFile } from './qa-env';
-import { NEW_FILES, RECENT_FILES, batchAnswer, corsHeaders, exportZip, type SentBatch } from './garmin-export-fixture';
+import { NEW_FILES, RECENT_FILES, batchAnswer, corsHeaders, daysAgo, exportZip, fitFile, zip, type SentBatch } from './garmin-export-fixture';
 
 // 2026-12-12: the athlete side of the past-runs import. A Home card opens one screen with three steps: ask
 // Garmin for the export file, choose the file when it arrives, and the upload. The owner opened it for his
@@ -58,7 +58,7 @@ test('the athlete asks for the file, chooses it, and the runs are added', async 
   await page.goto('/');
   const card = page.getByTestId('past-runs-home-card');
   await expect(card).toBeVisible();
-  await expect(card).toContainText('הריצות הקודמות שלך');
+  await expect(card).toContainText('ייבוא היסטוריית ריצות');
   expect(await card.evaluate((el) => el.tagName)).toBe('BUTTON');
   await card.scrollIntoViewIfNeeded();
   await card.screenshot({ path: info.outputPath(`card-${info.project.name}.png`) });
@@ -67,7 +67,7 @@ test('the athlete asks for the file, chooses it, and the runs are added', async 
   // Step 1: the request. The link goes to Garmin's own page, in a new tab.
   await expect(page).toHaveURL(/\/past-runs$/);
   const ask = page.getByTestId('past-runs-ask');
-  await expect(ask).toContainText('מבקשים קובץ אחד מ-Garmin');
+  await expect(ask).toContainText('כדי לייבא את הקובץ, יש לבצע את הפעולות הבאות:');
   const link = page.getByTestId('past-runs-open-garmin');
   await expect(link).toHaveAttribute('href', /^https:\/\/www\.garmin\.com\/.*exportdata/);
   await expect(link).toHaveAttribute('target', '_blank');
@@ -79,8 +79,10 @@ test('the athlete asks for the file, chooses it, and the runs are added', async 
 
   // Step 2: waiting for the email, then the file.
   const upload = page.getByTestId('past-runs-upload');
-  await expect(upload).toContainText('הקובץ בדרך למייל שלך');
-  await expect(upload).toContainText('רק קובצי הריצה נשלחים');
+  await expect(upload).toContainText('בשלב הזה ממתינים לקובץ מ-Garmin');
+  // 2026-12-15: the owner wrote the wording himself and removed the two fact rows and the Wi-Fi line.
+  await expect(upload).not.toContainText('קובצי הריצה');
+  await expect(upload).not.toContainText('Wi-Fi');
   await expectTidy(page);
   await page.screenshot({ path: info.outputPath(`upload-${info.project.name}.png`), fullPage: true });
 
@@ -88,7 +90,7 @@ test('the athlete asks for the file, chooses it, and the runs are added', async 
 
   // Step 3: checked first (nothing written), then only the new runs travel again, and the import is closed.
   const done = page.getByTestId('past-runs-done');
-  await expect(done).toContainText('2 ריצות נוספו');
+  await expect(done).toContainText('2 ריצות נוספו בהצלחה!');
   const checked = calls.sent.filter((call) => !call.apply);
   const applied = calls.sent.filter((call) => call.apply);
   expect(checked.flatMap((call) => call.files.map((file) => file.name)).sort()).toEqual(RECENT_FILES);
@@ -113,6 +115,42 @@ test('an athlete who already asked lands on the file step, and a wrong file is r
 
   await page.getByTestId('past-runs-input').setInputFiles({ name: 'photo.zip', mimeType: 'application/zip', buffer: Buffer.from('not a zip at all') });
   await expect(page.getByTestId('past-runs-error')).toContainText('זה לא הקובץ מ-Garmin');
+  expect(calls.sent).toEqual([]);
+  expect(calls.completed).toEqual([]);
+});
+
+// 2026-12-14: on his iPhone the owner could not find the file he had downloaded from Garmin's email (it is
+// not kept in Files unless it is saved there), and he picked an export from 2021 instead. The file step now
+// carries the three download steps on an iPhone, closed until tapped, and an old export is named as old.
+test('on an iPhone the download steps open in place, and an old export is named as old', async ({ page }, info) => {
+  const calls = await answerOwnApi(page, { requestedAt: '2026-12-10T08:00:00Z' });
+
+  await page.goto('/past-runs');
+  await expect(page.getByTestId('past-runs-upload')).toBeVisible();
+  const toggle = page.getByTestId('past-runs-iphone-help-toggle');
+  const steps = page.getByTestId('past-runs-iphone-steps');
+  if (info.project.name === 'desktop') {
+    // On a computer the download lands in the downloads folder: nothing to explain.
+    await expect(toggle).toHaveCount(0);
+  } else {
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(steps).toHaveCount(0);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(steps.locator('li')).toHaveCount(3);
+    await expectTidy(page);
+    await page.screenshot({ path: info.outputPath(`iphone-help-${info.project.name}.png`), fullPage: true });
+  }
+
+  // Runs were found, all of them from another year.
+  const old = zip([{ name: 'DI_CONNECT/DI-Connect-Uploaded-Files/UploadedFiles_0-_Part1.zip', data: zip([
+    { name: 'runner@example.com_1.fit', data: fitFile(4, daysAgo(2000)) },
+    { name: 'runner@example.com_2.fit', data: fitFile(4, daysAgo(2010)) },
+  ]) }]);
+  await page.getByTestId('past-runs-input').setInputFiles({ name: 'old-export.zip', mimeType: 'application/zip', buffer: old });
+  await expect(page.getByTestId('past-runs-error')).toContainText('קובץ ישן');
+  await expectTidy(page);
+  await page.screenshot({ path: info.outputPath(`old-file-${info.project.name}.png`), fullPage: true });
   expect(calls.sent).toEqual([]);
   expect(calls.completed).toEqual([]);
 });
