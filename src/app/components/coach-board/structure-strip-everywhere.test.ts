@@ -11,6 +11,8 @@ const read = (path: string) => readFileSync(new URL(`../../../../${path}`, impor
 test('every planned-workout chart is the Library strip, never the motif chart', () => {
   const sites = [
     'src/app/screens/ScheduledWorkoutDetails.tsx',
+    // Home's Today card drew its own folded motif chart until 2026-12-15 (owner: "one chart everywhere").
+    'src/app/components/home/TodayCard.tsx',
     'src/app/components/coach-board/BoardChipPreview.tsx',
     'src/app/components/planning/FamilyCard.tsx',
     'src/app/components/planning/FamilyMatrixPane.tsx',
@@ -20,6 +22,7 @@ test('every planned-workout chart is the Library strip, never the motif chart', 
     const source = read(site);
     assert.match(source, /<StructureStrip /, site);
     assert.doesNotMatch(source, /<(?:Workout|Steps)StructureBar\b/, site);
+    assert.doesNotMatch(source, /layoutStructure|g-motif|g-step-fill/, site);
   }
   const summary = read('src/app/components/planning/WorkoutStructureBar.tsx');
   const panel = summary.slice(summary.indexOf('export function WorkoutSummaryPanel'));

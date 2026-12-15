@@ -4,7 +4,6 @@ import { HomeWeekStrip } from '../components/home/HomeWeekStrip';
 import { NearestGoalCard } from '../components/home/NearestGoalCard';
 import { RecentRunsCard } from '../components/home/RecentRunsCard';
 import { TodayCard } from '../components/home/TodayCard';
-import { summarizeWorkoutStructure } from '../components/planning/builder-structure';
 import { fetchUnreadWorkoutThreads } from '../api/workout-threads';
 import { buildUnreadIndex } from '../utils/workoutThread';
 import type {
@@ -48,7 +47,7 @@ import { NewRecordCelebration } from '../components/home/NewRecordCelebration';
 import { BirthdayBanner } from '../components/birthday/BirthdayBanner';
 import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
 import { buildThisWeekRing } from '../utils/homeWeek';
-import { buildStepBarSegments, sumWeekPlannedKm } from '../utils/homeGlass';
+import { sumWeekPlannedKm } from '../utils/homeGlass';
 import { buildGreeting, buildWeekProgress, buildWeekStrip, formatHomeDate } from '../utils/homeStrip';
 import { buildTodayOverview, toTodayKey } from '../utils/homeToday';
 import { resolveDeliveryStatusUi } from '../utils/garminDelivery';
@@ -291,8 +290,7 @@ export function Home() {
   });
   const weekProgress = buildWeekProgress({ doneKm: weekRing.value, totalKm: weekRing.max, totalIsTarget: Boolean(weeklyTarget?.hasTarget && weeklyTarget.targetKm), mileage: dashboard.weeklyMileage, todayKey });
   const weekStrip = buildWeekStrip({ weekStart: weeklyTotals.startDate, todayKey, workouts: athleteWorkouts, mileage: dashboard.weeklyMileage });
-  const stepSegments = buildStepBarSegments(todayWorkoutDetail?.resolvedSteps);
-  const stepStructure = summarizeWorkoutStructure(todayWorkoutDetail?.resolvedSteps ?? []).segments;
+  const todaySteps = todayWorkoutDetail?.resolvedSteps ?? [];
   const todayDelivery = todayAssignedWorkoutId && todayWorkoutDetail ? resolveDeliveryStatusUi(todayWorkoutDetail, { audience: 'athlete' }) : null;
   const recentWorkouts = dashboard.recentWorkouts.filter((workout) => Boolean(workout.activityId)).slice(0, RECENT_RUNS_ON_HOME);
   // The newest run of the last 48 hours that the athlete did not rate yet.
@@ -451,8 +449,7 @@ export function Home() {
             overview={todayOverview}
             loadState={workoutsFailed && todayOverview.runs.length === 0 ? 'error' : 'ready'}
             onRetry={() => void loadDashboard()}
-            stepSegments={stepSegments}
-            stepStructure={stepStructure}
+            steps={todaySteps}
             delivery={todayDelivery}
             onOpenWorkout={handleOpenWorkout}
             onOpenResult={handleOpenTodayResult}
