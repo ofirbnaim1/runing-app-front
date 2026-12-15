@@ -1,6 +1,7 @@
 // Canvas drawing of the summary images (owner 2026-12-11): the run summary, the main part, and the carousel pages
 // (summary, then the main part with every rep). Everything is drawn in a 1080-wide design space, right to left.
 import type { ShareSize } from './shareCardModel.ts';
+import type { ScreenBrandKind } from './screenBrand.ts';
 import { drawBackground, drawTrace, measure, STORY_MIN_HEIGHT, text, W, type ShareBackground, type ShareBrand, type ShareCardData } from './shareCardRender.ts';
 import { BRAND_LILAC, BRAND_NIGHT, BRAND_PAPER, drawBrandDisc, drawBrandMark, drawClubName } from './brandMarks.ts';
 import { foldedStructureLabel, structureParts, type MainRep, type MainSet, type RepTone, type StripBar, type StripPart, type StripTone } from './runSummaryModel.ts';
@@ -40,6 +41,8 @@ export interface SummaryLook {
   ink: 'light' | 'dark';
   /** The club's branding. Missing = the sticker. */
   brand?: SummaryBrand;
+  /** The branding of the cards from the screen, picked apart from the summary's (owner 2026-12-15). Missing = the tab. */
+  screenBrand?: ScreenBrandKind;
   /**
    * Where the map goes: above the text, or across the whole image behind it with the photo or colour
    * still under the map (owner 2026-12-11). Missing = above.
