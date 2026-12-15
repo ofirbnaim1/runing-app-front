@@ -91,6 +91,17 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(done, /data-testid="today-totals"/);
     assert.match(done, />15\.00</, 'total distance');
     assert.match(done, />1:20:00</, 'total time');
+    // Owner 2026-12-15: the time says its unit like the kilometres and the pace do, in the totals and in every run row.
+    assert.match(done, /today-totals-time"><bdi dir="ltr"[^>]*>1:20:00<\/bdi><span class="g-today-big-unit">hr</, 'the total time carries its unit');
+    assert.match(done, />(?:\d+:)?\d+:\d\d<\/bdi><span>(?:hr|min)</, 'each run row carries the unit of its time');
+    const { clockUnit } = await server.ssrLoadModule('/src/app/components/home/TodayCard.tsx');
+    assert.deepEqual([2712, 3599, 3600, 5579].map((seconds) => clockUnit(seconds)), ['min', 'min', 'hr', 'hr']);
+    i18n.setLang('he');
+    try {
+      assert.deepEqual([2712, 5579].map((seconds) => clockUnit(seconds)), ["דק'", 'שע׳']);
+    } finally {
+      i18n.setLang('en');
+    }
     assert.match(done, />5:20</, 'weighted pace');
     assert.match(done, /2 runs done today/);
     assert.doesNotMatch(done, /today-big-number/, 'no score for a day of several runs');
