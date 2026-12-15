@@ -5,7 +5,7 @@ import { cn } from '../ui/utils';
 import { BottomSheet, ChoiceChips, GroupedInputRow, GroupedRow, GroupedSection } from '../glass';
 import { BlockFields, blockTone, stridesOptions } from './BlockBuilder';
 import { PlanningNotice } from './WorkoutStructureBar';
-import { summarizeWorkoutStructure } from './builder-structure';
+import { StructureStrip } from '../coach-board/StructureStrip';
 import { formatDuration } from './workout-step-utils';
 import { formatPlannedDistance } from '../../utils/formatters';
 import { BuilderPaceTools, folderSelectOptions } from './WorkoutBuilderDialog';
@@ -114,7 +114,6 @@ export function PhoneWorkoutBuilder({ title, value, onChange, folders, defaultFo
   const warnings = blockWarnings(list);
   const km = nominalWorkoutKm(steps);
   const seconds = nominalWorkoutSeconds(steps);
-  const segments = summarizeWorkoutStructure(steps).segments;
   const typeSettings = applyStoredTypeSettings();
   const suggestedName = suggestWorkoutName(value);
   const mainCount = list.filter(isMain).length;
@@ -210,9 +209,7 @@ export function PhoneWorkoutBuilder({ title, value, onChange, folders, defaultFo
               {t('Garmin steps')} {garmin}/{GARMIN_STEP_LIMIT}
             </span>
           </div>
-          <div className="g-pb-motif" aria-hidden="true" dir="ltr">
-            {segments.map((segment) => <span key={segment.key} data-intensity={segment.intensity} style={{ flexGrow: Math.max(segment.weight, 1) }} />)}
-          </div>
+          {steps.length > 0 ? <StructureStrip steps={steps} /> : null}
           {km > 0 ? (
             <span className="g-pb-meta">
               <span className="g-num">≈ {formatPlannedDistance(km)}</span>

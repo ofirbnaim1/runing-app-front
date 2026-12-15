@@ -32,8 +32,6 @@ export type StructureSegment = {
   groupKey?: string;
   /** Planned pace in seconds per km (the resolved pace, else a fixed coach pace); sets the step's height in a motif. */
   paceSecondsPerKm?: number;
-  /** Drawn once for the whole set (a motif): the details describe every repetition, not one. */
-  folded?: boolean;
 };
 
 export type WorkoutStructureSummary = {

@@ -36,7 +36,7 @@ test('library: every type opens, codes follow the naming rule, a row opens the b
   if (await row.count()) {
     await row.click();
     await audit.settle();
-    const blocks = await page.locator('.g-structure-block, .g-bb-row-btn').count();
+    const blocks = await page.locator('[data-testid="structure-strip"], .g-bb-row-btn').count();
     if (!blocks) audit.add('fail', 'journey', 'opening a Library workout shows no blocks');
   }
   await audit.run();
