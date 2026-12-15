@@ -3022,23 +3022,6 @@ input[type='date'] {
   .g-wave[data-played] > [data-intensity='hard'] { background: linear-gradient(180deg, #f9d6ff 0%, #c98bff 100%); }
   .g-wave[data-played] > [data-intensity='easy'] { background: rgba(229, 160, 255, 0.48); }
   .g-wave[data-played] > [data-intensity='recovery'] { background: rgba(229, 160, 255, 0.24); }
-  /* Home Today: the workout as step blocks (one per step, width by length) in the block colours; "played" after the run. */
-  .g-today-blocks { display: flex; height: 30px; align-items: flex-end; gap: 3px; }
-  .g-today-blocks[data-dense] { gap: 2px; }
-  .g-today-blocks > span { display: flex; min-width: 3px; height: 100%; flex-basis: 0; align-items: flex-end; }
-  .g-today-blocks .g-step-fill { border-radius: 5px 5px 2px 2px; }
-  .g-today-blocks > .g-motif { height: 100%; min-width: 14px; }
-  .g-today-blocks .g-motif > span { display: flex; min-width: 3px; height: 100%; flex-basis: 0; align-items: flex-end; }
-  .g-today-blocks[data-played] .g-motif { background: rgba(229, 160, 255, 0.08); border-color: rgba(229, 160, 255, 0.3); }
-  .g-today-names { gap: 3px; }
-  .g-today-names[data-dense] { gap: 2px; }
-  .g-today-names > span[data-spill='true'] { align-items: center; }
-  .g-today-names > span[data-spill='true'] .g-ruler-name { overflow: visible; }
-  .g-today-names[data-played] > span[data-main='true'] { border-top-color: rgba(201, 139, 255, 0.8); }
-  .g-today-names[data-played] > span[data-main='true'] .g-ruler-name { color: #f0d4ff; }
-  .g-today-blocks[data-played] .g-step-fill[data-intensity='hard'] { background: linear-gradient(180deg, #f9d6ff 0%, #c98bff 100%); }
-  .g-today-blocks[data-played] .g-step-fill[data-intensity='easy'] { background: rgba(229, 160, 255, 0.48); }
-  .g-today-blocks[data-played] .g-step-fill[data-intensity='recovery'] { background: rgba(229, 160, 255, 0.24); }
   .g-wave-calm { height: 22px; align-items: center; }
   .g-wave-calm > span { height: 3px; background: rgba(255, 255, 255, 0.12); animation: g-wave-breathe 3.6s ease-in-out infinite; animation-delay: calc(var(--i) * -62ms); }
   @keyframes g-wave-rise { from { transform: scaleY(0.12); } }
@@ -3072,7 +3055,6 @@ input[type='date'] {
   .g-structure-block[data-strip='true'] { opacity: 0.55; }
   .g-structure-block[data-strip='true'] > .g-step-fill { border-radius: 4px 4px 2px 2px; }
   .g-structure-ruler > span[data-strip='true'] { border-top-style: dashed; }
-  .g-today-blocks > span[data-strip='true'] { flex: 0 0 8px; opacity: 0.55; }
   /* A block lit from the step list. */
   .g-structure-block[data-linked='true'] > .g-step-fill { box-shadow: 0 0 0 2px rgba(246, 243, 250, 0.9); filter: brightness(1.15); }
   /* Step timeline under the chart (L2): chapters, a rail with one dot per step, the main set in amber. */
