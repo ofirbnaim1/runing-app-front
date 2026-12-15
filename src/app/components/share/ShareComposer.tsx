@@ -9,6 +9,7 @@ import { extractRouteSamples } from '../../utils/streamOverlay';
 import { t } from '../../i18n/i18n.ts';
 import { ChoiceChips } from '../glass';
 import { ShareScreenCards } from './ShareScreenCards';
+import { DEFAULT_SCREEN_BRAND, SCREEN_BRANDS, type ScreenBrandKind } from './screenBrand';
 import { hidesSaveButton, savesThroughShareSheet } from './saveImage';
 import { DEFAULT_FRAMING, SHARE_SIZES, type PhotoFraming } from './shareCardModel';
 import { ensureShareFonts, loadShareImage, SHARE_GRADIENTS, type ShareBackground, type ShareImage } from './shareCardRender';
@@ -40,7 +41,8 @@ const LOOK_KEY = 'rc-share-look-v1';
 const STAT_LABEL: Record<SummaryStatKey, string> = { distance: 'Distance', time: 'Time', pace: 'Avg pace', hr: 'Avg HR', mainPace: 'Main part pace' };
 const STYLE_LABEL: Record<SummaryStyle, string> = { card: 'Card style', minimal: 'Minimal', row: 'Row style', big: 'Big number' };
 const BRAND_LABEL: Record<SummaryBrand, string> = { disc: 'Brand sticker', crest: 'Brand crest', bib: 'Brand bib', giant: 'Brand giant seal' };
-const LAYER_LABEL: Record<SummaryLayer, string> = { map: 'Map', card: 'Data card', strip: 'Structure strip', title: 'Workout name' };
+const SCREEN_BRAND_LABEL: Record<ScreenBrandKind, string> = { sheet: 'Screen brand sheet', tab: 'Screen brand tab', signature: 'Screen brand signature' };
+const LAYER_LABEL:Record<SummaryLayer, string> = { map: 'Map', card: 'Data card', strip: 'Structure strip', title: 'Workout name' };
 
 function loadLook(): SummaryLook {
   try {
@@ -54,6 +56,7 @@ function loadLook(): SummaryLook {
       stats: stats.length > 0 ? stats : DEFAULT_SUMMARY_LOOK.stats,
       ink: raw.ink === 'dark' ? 'dark' : 'light',
       brand: SUMMARY_BRANDS.includes(raw.brand as SummaryBrand) ? raw.brand as SummaryBrand : DEFAULT_SUMMARY_BRAND,
+      screenBrand: SCREEN_BRANDS.includes(raw.screenBrand as ScreenBrandKind) ? raw.screenBrand as ScreenBrandKind : DEFAULT_SCREEN_BRAND,
       mapPlace: raw.mapPlace === 'behind' ? 'behind' : 'top',
     };
   } catch { return DEFAULT_SUMMARY_LOOK; }
@@ -380,6 +383,14 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
         options={SUMMARY_BRANDS.map((brand) => ({ value: brand, label: t(BRAND_LABEL[brand]) }))} />
     </div>
   );
+  // The cards from the screen have their own three brandings (owner 2026-12-15: the summary's four do not suit them).
+  const screenBrandPicker = (
+    <div className="flex min-w-0 flex-col gap-2" data-testid="share-screen-brand">
+      <h3 className="m-0 t-small font-semibold text-g-muted">{t('Branding')}</h3>
+      <ChoiceChips ariaLabel={t('Branding')} value={look.screenBrand ?? DEFAULT_SCREEN_BRAND} onChange={(screenBrand) => setLook((current) => ({ ...current, screenBrand }))}
+        options={SCREEN_BRANDS.map((kind) => ({ value: kind, label: t(SCREEN_BRAND_LABEL[kind]) }))} />
+    </div>
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -397,8 +408,8 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
             fileBase={fileName.replace(/\.png$/, '')}
             onSaved={(text) => setMessage({ kind: 'ok', text })}
             onError={(text) => setMessage({ kind: 'error', text })}
-            brand={{ kind: look.brand ?? DEFAULT_SUMMARY_BRAND, club: summaryData.brand }}
-            brandPicker={brandPicker}
+            brand={{ kind: look.screenBrand ?? DEFAULT_SCREEN_BRAND, club: summaryData.brand }}
+            brandPicker={screenBrandPicker}
           />
         ) : (
         <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start lg:gap-6">

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { carouselImages, REPS_ONE_COLUMN_MAX, SUMMARY_BRANDS } from './summaryCardRender.ts';
-import { SCREEN_MAX_HEIGHT, SCREEN_MIN_HEIGHT, screenLayout } from './screenBrand.ts';
+import { SCREEN_BRANDS, SCREEN_MAX_HEIGHT, SCREEN_MIN_HEIGHT, screenLayout, TAB_HEIGHT, TAB_WIDTH } from './screenBrand.ts';
 import type { MainSet } from './runSummaryModel.ts';
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
@@ -29,45 +29,60 @@ test('the carousel is the summary and one page with every rep, however many ther
 
 // Owner 2026-12-15: "everything shared from the app must offer one of the brandings".
 test('the branding chips are offered for every kind of share, and every image draws the pick', () => {
-  // One picker, used by the Style pane of every mode and by the cards from the screen.
+  // One picker in the Style pane of every image mode; the cards from the screen have their own (below).
   assert.equal((composer.match(/data-testid="share-brand"/g) ?? []).length, 1);
-  assert.equal((composer.match(/\{brandPicker\}/g) ?? []).length, 2);
+  assert.equal((composer.match(/\{brandPicker\}/g) ?? []).length, 1);
   const stylePane = composer.slice(composer.indexOf('data-testid="share-pane-style"'));
   const picker = stylePane.indexOf('{brandPicker}');
   // Outside the summary-only block of the Style pane.
   assert.ok(picker > stylePane.indexOf(') : null}'), 'the picker is not inside the summary-only block');
-  assert.match(composer, /brand=\{\{ kind: look\.brand \?\? DEFAULT_SUMMARY_BRAND, club: summaryData\.brand \}\}/);
   // The pages that fill the image are framed by the picked branding.
   assert.equal((renderer.match(/= pageFrame\(ctx, o, solid,/g) ?? []).length, 2);
   for (const brand of SUMMARY_BRANDS) assert.match(renderer.slice(renderer.indexOf('function pageFrame(')), new RegExp(`brand === '${brand}'`), brand);
 });
 
-// Owner 2026-12-15: the plain stack of cards on the page colour "does not look good enough".
-test('cards from the screen are framed on the night ground under the title, one width, with the picked branding', () => {
+// Owner 2026-12-15: the plain stack "does not look good enough", then: the summary's brandings "do not suit the cards
+// from the screen"; of four new directions he kept the sheet, the tab ("a little bigger") and the signature.
+test('cards from the screen are framed on the night ground under the title, one width, with one of three brandings', () => {
+  assert.deepEqual(SCREEN_BRANDS, ['sheet', 'tab', 'signature']);
   const sizes = [{ width: 1074, height: 1500 }, { width: 1074, height: 900 }];
-  for (const brand of SUMMARY_BRANDS) {
+  for (const brand of SCREEN_BRANDS) {
     const layout = screenLayout(brand, sizes);
-    // Every card is laid 960 wide (60 on each side), in order, with a gap; never shorter than a 4:5 post.
-    assert.ok(layout.items.every((item) => item.x === 60 && item.width === 960), brand);
+    // Every card at one width, centred, in order, with a gap; never shorter than a 4:5 post.
+    assert.ok(layout.items.every((item) => item.width === layout.items[0].width && item.x * 2 + item.width === 1080), brand);
     assert.ok(layout.items[1].y > layout.items[0].y + layout.items[0].height, brand);
     assert.ok(layout.height >= SCREEN_MIN_HEIGHT, brand);
     assert.ok(layout.items[0].y > layout.top, `${brand}: the title is above the cards`);
+    assert.ok(layout.bottom >= layout.items[1].y + layout.items[1].height && layout.bottom <= layout.height, brand);
   }
+  // The sheet holds the cards inside its glass; the tab and the signature lay them 960 wide.
+  assert.equal(screenLayout('sheet', sizes).items[0].width, 936);
+  assert.equal(screenLayout('tab', sizes).items[0].width, 960);
+  // The sheet's date (written to 232 under its top) clears the first card (it ran into it in the first render).
+  const sheet = screenLayout('sheet', sizes);
+  assert.ok(sheet.items[0].y - sheet.top >= 250);
+  // The tab is bigger than in the sketch (84 high, 470 wide).
+  assert.ok(TAB_HEIGHT >= 100 && TAB_WIDTH >= 560);
+  // The signature writes the club under the cards.
+  const sig = screenLayout('signature', sizes);
+  assert.ok(sig.bottom - (sig.items[1].y + sig.items[1].height) >= 200);
   // A small card sits in the middle of a 4:5 post.
-  const short = screenLayout('disc', [{ width: 1074, height: 300 }]);
+  const short = screenLayout('tab', [{ width: 1074, height: 300 }]);
   assert.equal(short.height, SCREEN_MIN_HEIGHT);
   assert.ok(short.top > 80);
   // The whole page shrinks to the tallest canvas a browser draws.
-  const tall = screenLayout('giant', [{ width: 1074, height: 40000 }]);
-  assert.ok(tall.height <= SCREEN_MAX_HEIGHT && tall.items[0].width < 960);
-  // The crest and the bib take room above the title; the sticker and the giant seal sit beside it.
-  const firstCard = (brand: (typeof SUMMARY_BRANDS)[number]) => screenLayout(brand, sizes).items[0].y;
-  assert.ok(firstCard('crest') > firstCard('bib') && firstCard('bib') > firstCard('disc'));
-  assert.equal(firstCard('disc'), firstCard('giant'));
-  assert.ok(screenLayout('giant', sizes).height > screenLayout('disc', sizes).height, 'the giant seal writes the name at the foot');
+  for (const brand of SCREEN_BRANDS) {
+    const tall = screenLayout(brand, [{ width: 1074, height: 40000 }]);
+    assert.ok(tall.height <= SCREEN_MAX_HEIGHT && tall.items[0].width < 900, brand);
+  }
   const frame = read('src/app/components/share/screenBrand.ts');
-  assert.match(frame, /drawBackground\(ctx, \{ id: 'story', width: W, height: H \} as ShareSize, \{ kind: 'night' \}\)/);
+  assert.match(frame, /drawBackground\(ctx, \{ id: 'story', width: W, height: layout\.height \} as ShareSize, \{ kind: 'night' \}\)/);
   assert.match(frame, /ctx\.roundRect\(item\.x, item\.y, item\.width, item\.height, radius\); ctx\.clip\(\);/);
+  assert.match(frame, /const DRAW: Record<ScreenBrandKind, typeof drawSheet> = \{ sheet: drawSheet, tab: drawTab, signature: drawSignature \};/);
+  // Its own picker in the composer, kept in the look apart from the summary's branding.
+  assert.match(composer, /data-testid="share-screen-brand"/);
+  assert.match(composer, /brand=\{\{ kind: look\.screenBrand \?\? DEFAULT_SCREEN_BRAND, club: summaryData\.brand \}\}\s*brandPicker=\{screenBrandPicker\}/);
+  assert.match(composer, /screenBrand: SCREEN_BRANDS\.includes\(raw\.screenBrand as ScreenBrandKind\)/);
   // The athlete's cards are taken sharper and, from a desktop, at a narrower width; the branding redraws without a new capture.
   assert.match(cards, /captureCardCanvases\(picked, SCREEN_SHARE_RATIO, SCREEN_SHARE_CARD_WIDTH\)/);
   assert.match(cards, /renderScreenShare\(cards, \{ title, dateText, brand: \{ kind: brandKind, club \} \}\)/);

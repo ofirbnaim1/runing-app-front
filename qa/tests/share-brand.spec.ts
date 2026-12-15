@@ -7,6 +7,7 @@ import { authFile, RUN_WITH_PLAN } from './qa-env';
 test.use({ storageState: authFile('noa') });
 
 const BRANDS = ['מדבקה', 'סמל', 'מספר חזה', 'חותם ענק'];
+const SCREEN_BRANDS = ['גיליון', 'לשונית', 'חתימה'];
 
 test('the share sheet offers four brandings and each one redraws the image', async ({ page }, info) => {
   await page.goto(`/workout/${RUN_WITH_PLAN}`);
@@ -47,9 +48,12 @@ test('cards from the screen carry the picked branding, and each one changes the 
   const sheet = page.getByTestId('share-composer');
   await expect(sheet).toBeVisible();
   await sheet.getByText('מהמסך', { exact: true }).click();
-  const group = page.getByTestId('share-brand');
+  // Its own three brandings, not the summary's four (owner, later the same day: "they do not suit the cards").
+  await expect(page.getByTestId('share-brand')).toHaveCount(0);
+  const group = page.getByTestId('share-screen-brand');
   await expect(group).toBeVisible();
-  for (const label of BRANDS) await expect(group.getByText(label, { exact: true })).toBeVisible();
+  for (const label of SCREEN_BRANDS) await expect(group.getByText(label, { exact: true })).toBeVisible();
+  for (const label of BRANDS) await expect(group.getByText(label, { exact: true })).toHaveCount(0);
   await page.getByTestId('share-cards-create').click();
   const preview = page.getByTestId('share-cards-preview');
   await expect(preview).toBeVisible({ timeout: 30_000 });
@@ -59,10 +63,14 @@ test('cards from the screen carry the picked branding, and each one changes the 
     return new Promise<string>((resolve) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.readAsDataURL(blob); });
   });
   const seen = new Set<string>();
-  for (const [index, label] of BRANDS.entries()) {
+  // The tab is the default: wait for it, then sheet, signature and back to the tab, each a new image.
+  await expect.poll(async () => (await picture()).length > 2000).toBe(true);
+  let previous = await picture();
+  for (const [index, label] of ['גיליון', 'חתימה', 'לשונית'].entries()) {
     await group.getByText(label, { exact: true }).click();
-    await expect.poll(async () => { const url = await picture(); return url.length > 2000 && !seen.has(url); }).toBe(true);
+    await expect.poll(async () => { const url = await picture(); return url.length > 2000 && url !== previous; }).toBe(true);
     const url = await picture();
+    previous = url;
     seen.add(url);
     // One width for every image, a 4:5 post at the least.
     const size = await preview.evaluate((el) => [(el as HTMLImageElement).naturalWidth, (el as HTMLImageElement).naturalHeight]);
@@ -71,7 +79,7 @@ test('cards from the screen carry the picked branding, and each one changes the 
     writeFileSync(`test-results/share-screen-image-${info.project.name}-${index + 1}.png`, Buffer.from(url.split(',')[1], 'base64'));
     await sheet.screenshot({ path: `test-results/share-brand-screen-${info.project.name}-${index + 1}.png` });
   }
-  expect(seen.size).toBe(BRANDS.length);
+  expect(seen.size).toBe(SCREEN_BRANDS.length);
   const overflow = await sheet.evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
