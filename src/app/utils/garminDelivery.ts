@@ -205,8 +205,9 @@ export function resolveDeliveryStatusUi(
       state,
       tone: 'planned',
       title: when ? t('Sent to Garmin · {when}', { when }) : t('Sent to Garmin'),
+      // The athlete gets no second line under "sent" (owner 2026-12-15: not needed); the coach keeps it.
       hint: audience === 'athlete'
-        ? t('It reaches your watch the next time it syncs.')
+        ? ''
         : t("It reaches the athlete's watch the next time it syncs."),
       action: null,
     };

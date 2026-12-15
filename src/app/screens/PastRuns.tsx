@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
-import { CheckCircle2, ExternalLink } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ExternalLink } from 'lucide-react';
 import { completeHistoryImport, markHistoryFileRequested } from '../api/history-import';
 import { GlassCard, PageHeader, ProgressBar } from '../components/glass';
 import { PageBackNavigation } from '../components/PageBackNavigation';
@@ -15,6 +15,7 @@ import {
   pastRunsStep,
 } from '../utils/historyImport';
 import { scanHistoryFiles, sendHistoryFiles } from '../utils/historyImportRun';
+import { isIosDevice } from '../utils/pushSupport.ts';
 
 const HOME = { to: '/', label: 'Home' };
 
@@ -41,6 +42,10 @@ export function PastRuns() {
   const [hasFile, setHasFile] = useState(false);
   const [work, setWork] = useState<Work>({ kind: 'idle' });
   const [asking, setAsking] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  // On an iPhone the file from Garmin's email is not kept in Files unless the athlete saves it there
+  // (2026-12-14: the owner picked an old export because the new download was nowhere to be found).
+  const onIphone = typeof navigator !== 'undefined' && isIosDevice(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
   const input = useRef<HTMLInputElement | null>(null);
 
   if (!isAthlete) return <Navigate to="/" replace />;
@@ -62,7 +67,7 @@ export function PastRuns() {
 
   const onPicked = async (picked: File[]) => {
     if (picked.length === 0) return;
-    const reading = t('Reading the file…');
+    const reading = t('Reading your run data…');
     try {
       setWork({ kind: 'busy', label: reading, done: 0, total: 0 });
       let scan;
@@ -73,12 +78,18 @@ export function PastRuns() {
         return;
       }
       if (scan.files.length === 0) {
-        setWork({ kind: 'idle', error: t('No runs from the last 3 months were found in this file') });
+        // Runs were found, all of them older than the window: an export from another year.
+        setWork({
+          kind: 'idle',
+          error: scan.olderLocally > 0
+            ? t('This is an old file. The file from the last Garmin email is the one needed.')
+            : t('No runs from the last 3 months were found in this file'),
+        });
         return;
       }
 
       const importId = newHistoryImportId();
-      const checking = t('Checking the runs…');
+      const checking = t('Checking your run data…');
       const preview = await sendHistoryFiles('me', importId, scan.files, false, (done, total) => setWork({ kind: 'busy', label: checking, done, total }));
       if (looksLikeAnotherAthlete(countHistoryImportOutcomes([...preview.results.values()]), preview.runsAlreadyInWindow)) {
         setWork({ kind: 'idle', error: t('This file belongs to another account. The file has to come from the account connected to your watch.') });
@@ -172,10 +183,27 @@ export function PastRuns() {
             <>
               <h2 className="g-h3 m-0">{hasFile && !status?.requestedAt ? t('Choose the file') : t('The file is on its way to your email')}</h2>
               <p className="t-body m-0">{t('It usually takes a day or two. When the email arrives, download the file and choose it here.')}</p>
-              <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                <li className="g-tile flex min-h-12 items-center">{t('Only the run files are sent. Everything else stays with you')}</li>
-                <li className="g-tile flex min-h-12 items-center">{t('Runs from the last 3 months are added')}</li>
-              </ul>
+              {onIphone ? (
+                <div className="flex flex-col gap-2" data-testid="past-runs-iphone-help">
+                  <button
+                    type="button"
+                    className="g-tile flex min-h-12 w-full items-center justify-between gap-3 text-start"
+                    aria-expanded={helpOpen}
+                    onClick={() => setHelpOpen((open) => !open)}
+                    data-testid="past-runs-iphone-help-toggle"
+                  >
+                    <b className="min-w-0 flex-1">{t('How to download the file on an iPhone')}</b>
+                    <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${helpOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+                  </button>
+                  {helpOpen ? (
+                    <ol className="m-0 flex list-none flex-col gap-2 p-0" data-testid="past-runs-iphone-steps">
+                      <li className="g-tile flex min-h-12 items-center gap-3"><span className="g-sub">1</span><span className="min-w-0 flex-1">{t('In the email from Garmin tap DOWNLOAD, then "Download"')}</span></li>
+                      <li className="g-tile flex min-h-12 items-center gap-3"><span className="g-sub">2</span><span className="min-w-0 flex-1">{t('When the download ends: "Open", the share icon, "Save to Files"')}</span></li>
+                      <li className="g-tile flex min-h-12 items-center gap-3"><span className="g-sub">3</span><span className="min-w-0 flex-1">{t('Come back here, "Choose the file", and pick it from "Files"')}</span></li>
+                    </ol>
+                  ) : null}
+                </div>
+              ) : null}
               {error ? <p className="g-small g-warn m-0" role="alert" data-testid="past-runs-error">{error}</p> : null}
               <div className="flex flex-col gap-2 sm:flex-row">
                 <button type="button" className="g-btn g-btn-accent" onClick={() => input.current?.click()} data-testid="past-runs-choose">{t('Choose the file')}</button>
@@ -190,7 +218,7 @@ export function PastRuns() {
           <div className="flex min-w-0 items-center gap-3">
             <CheckCircle2 className="h-6 w-6 shrink-0 text-g-accent" aria-hidden="true" />
             <h2 className="g-h3 m-0 min-w-0">
-              {added === 0 ? t('All your runs are already in the app') : added === 1 ? t('One run was added') : t('{count} runs were added', { count: added })}
+              {added === 0 ? t('All your runs are already in the app') : added === 1 ? t('One run was added successfully') : t('{count} runs were added successfully!', { count: added })}
             </h2>
           </div>
           {added > 0 ? <p className="t-body m-0">{t('They now show in your calendar and in your progress')}</p> : null}

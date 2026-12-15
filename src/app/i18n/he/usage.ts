@@ -19,6 +19,6 @@ export const usageHe: Dictionary = {
   'Strength workouts': 'אימוני כוח',
   'Strength · {name}': 'אימון כוח · {name}',
   'Profile screen': 'אני',
-  'Past runs screen': 'הריצות הקודמות שלך',
+  'Past runs screen': 'ייבוא היסטוריית ריצות',
   'Tips corner': 'פינת הטיפים',
 };

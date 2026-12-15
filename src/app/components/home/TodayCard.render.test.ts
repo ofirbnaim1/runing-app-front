@@ -72,7 +72,18 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(html, /dir="ltr"/, 'numbers are isolated');
     assert.match(html, /<h2 id="today-heading"/);
     assert.match(html, /data-testid="today-plan-numbers"/);
-    assert.match(html, /About 40:00/, 'estimated time');
+    // Owner 2026-12-15: the estimate says its unit as a word, not a bare clock ("40:00", "53:36") and not a letter ("54m").
+    const plain = (text: string) => text.replace(/[⁦-⁩]/g, '');
+    assert.match(plain(html), /About 40 minutes</, 'estimated time, with its unit');
+    assert.doesNotMatch(html, /40:00/);
+    const { estimateText } = await server.ssrLoadModule('/src/app/components/home/TodayCard.tsx');
+    assert.deepEqual([3216, 3600, 5400].map((seconds) => plain(estimateText(seconds))), ['About 54 minutes', 'About 1:00 hours', 'About 1:30 hours']);
+    i18n.setLang('he');
+    try {
+      assert.deepEqual([3216, 5400].map((seconds) => plain(estimateText(seconds))), ['כ-54 דקות', 'כ-1:30 שעות']);
+    } finally {
+      i18n.setLang('en');
+    }
 
     // After the runs: the result, the day totals and every run; one status chip.
     const done = render(buildTodayOverview({ workouts: [plan('morning', 'completed')], runs: [], todayKey: TODAY, today: todayBlock }));
@@ -80,6 +91,17 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(done, /data-testid="today-totals"/);
     assert.match(done, />15\.00</, 'total distance');
     assert.match(done, />1:20:00</, 'total time');
+    // Owner 2026-12-15: the time says its unit like the kilometres and the pace do, in the totals and in every run row.
+    assert.match(done, /today-totals-time"><bdi dir="ltr"[^>]*>1:20:00<\/bdi><span class="g-today-big-unit">hr</, 'the total time carries its unit');
+    assert.match(done, />(?:\d+:)?\d+:\d\d<\/bdi><span>(?:hr|min)</, 'each run row carries the unit of its time');
+    const { clockUnit } = await server.ssrLoadModule('/src/app/components/home/TodayCard.tsx');
+    assert.deepEqual([2712, 3599, 3600, 5579].map((seconds) => clockUnit(seconds)), ['min', 'min', 'hr', 'hr']);
+    i18n.setLang('he');
+    try {
+      assert.deepEqual([2712, 5579].map((seconds) => clockUnit(seconds)), ["דק'", 'שע׳']);
+    } finally {
+      i18n.setLang('en');
+    }
     assert.match(done, />5:20</, 'weighted pace');
     assert.match(done, /2 runs done today/);
     assert.doesNotMatch(done, /today-big-number/, 'no score for a day of several runs');
@@ -144,8 +166,20 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.equal((waved.match(/class="g-ss-rest"/g) ?? []).length, 6, 'and every rest');
     assert.doesNotMatch(waved, /g-motif|g-today-blocks|g-step-fill|g-ruler-name/, 'the old folded chart is gone');
     assert.doesNotMatch(waved, /data-tip=|tabindex/i, 'the card is the tap target: the bars are still');
-    assert.match(waved, /class="g-today-watch[^"]*"[^>]*>.*On your watch/);
+    // Owner 2026-12-15: the name above the chart already says the main part, so it is not captioned again under it;
+    // and the name has a row of its own (beside the big number it broke in two lines).
+    assert.equal((waved.match(/class="g-ss-cap"/g) ?? []).length, 2, 'warm-up and cool-down only');
+    assert.match(waved, /<h3 class="g-today-title min-w-0" data-testid="today-plan-title">.*<\/h3><div class="flex min-w-0 items-end justify-between gap-3">.*today-big-number/, 'the name first, the numbers under it');
+    assert.doesNotMatch(waved, /g-today-watch|On your watch/, 'a sent workout says nothing in the header (owner 2026-12-15)');
     assert.doesNotMatch(waved, /g-badge/, 'no chip row for the watch');
+    // Owner 2026-12-15: "it reaches your watch on the next sync" under "sent" is not needed; a failure keeps its reason.
+    const planOnly = buildTodayOverview({ workouts: [plan('evening', 'planned')], runs: [], todayKey: TODAY, today: { date: TODAY, runs: [] } });
+    const sentHint = render(planOnly, { delivery: { state: 'sent', tone: 'planned', title: 'Sent to Garmin', hint: 'It reaches your watch the next time it syncs.' } });
+    assert.doesNotMatch(sentHint, /today-delivery-hint|next time it syncs/);
+    assert.doesNotMatch(sentHint, /Sent to Garmin|g-today-watch/, 'nor the word in the header');
+    const failedHint = render(planOnly, { delivery: { state: 'failed', tone: 'missed', title: "Couldn't send to Garmin", hint: 'You can still run it using the steps on this page.' } });
+    assert.match(failedHint, /data-testid="today-delivery-hint">You can still run it/);
+    assert.match(failedHint, /class="g-today-watch[^"]*"[^>]*>.*Couldn(&#x27;|')t send to Garmin/, 'a failed send is still said in the header');
 
     // Rest day: a calm empty state, with what comes next.
     const rest = render(buildTodayOverview({
@@ -173,7 +207,7 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
       const he = render(busy);
       assert.match(he, /לא בוצע/);
       assert.match(he, /פרטי האימון/);
-      assert.match(he, /כ-40:00/);
+      assert.match(he.replace(/[⁦-⁩]/g, ''), /כ-40 דקות</);
       const heDone = render(buildTodayOverview({ workouts: [plan('morning', 'completed')], runs: [], todayKey: TODAY, today: todayBlock }));
       assert.match(heDone, /בוצע/);
       assert.match(heDone, /שתי ריצות בוצעו היום/);

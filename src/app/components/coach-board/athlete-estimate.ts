@@ -179,13 +179,26 @@ export function estimateLeaf(step: WorkoutStep, context: AthletePaceContext): St
   let meters = !open && value > 0 && step.durationKind === 'distance' ? Math.round(toMeters(value, step.durationUnit)) : null;
   let pace = resolveTargetPace(step.plannedNotes, context);
   // A timed step with no target at all (a "20m" warm-up, a jog recovery) is run easy, as on the server
-  // (PlannedEstimateService): the total counts the jog ("of 25.6", not "of 23.4").
-  if (pace == null && seconds != null && meters == null && !HEART_RATE_TARGET.test(step.plannedNotes ?? '')) pace = resolveTargetPace('easy', context);
+  // (PlannedEstimateService): the total counts the jog ("of 25.6", not "of 23.4"). The same for a step measured by
+  // distance (a "400 m" jog): its time is estimated at the easy pace, so the workout's time is not the repetitions
+  // alone (owner 2026-12-15: a 20 km session read "about 54 minutes").
+  if (pace == null && (seconds != null) !== (meters != null) && !HEART_RATE_TARGET.test(step.plannedNotes ?? '')) pace = resolveTargetPace('easy', context);
   if (meters != null && seconds != null && pace == null && meters > 0) pace = Math.round((seconds / meters) * 1000);
   if (seconds != null && meters == null && pace != null) meters = Math.round((seconds / pace) * 1000);
   if (meters != null && seconds == null && pace != null) seconds = Math.round((meters / 1000) * pace);
-  return { seconds, meters, pace, computed: seconds != null && meters != null && pace != null };
+  const computed = seconds != null && meters != null && pace != null;
+  // A warm-up or cool-down ended by the lap button has no length: its time is the club's standard one (20 and 10
+  // minutes), and it adds no distance, as on the server (the workout's kilometres are the measured ones).
+  if (seconds == null && step.advancementType === 'lap_button_press') {
+    const type = (step.stepType || '').toLowerCase();
+    if (type === 'warmup') seconds = OPEN_WARMUP_SECONDS;
+    else if (type === 'cooldown') seconds = OPEN_COOLDOWN_SECONDS;
+  }
+  return { seconds, meters, pace, computed };
 }
+
+export const OPEN_WARMUP_SECONDS = 20 * 60;
+export const OPEN_COOLDOWN_SECONDS = 10 * 60;
 
 /** One step; a repeat sums its children times the count (server: ResolveRepeat). */
 export function estimateStep(step: WorkoutStep, context: AthletePaceContext): StepEstimate {

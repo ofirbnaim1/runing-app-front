@@ -10,7 +10,7 @@ import { StructureStrip } from '../coach-board/StructureStrip';
 import { CardHeader, CardHeaderAction, GlassCard, ReviewedMark, StatusChip } from '../glass';
 import { PLAN_SCORE_TEXT_CLASS } from '../PlanScores';
 import { cn } from '../ui/utils';
-import { t, tn } from '../../i18n/i18n.ts';
+import { ltr, t, tn } from '../../i18n/i18n.ts';
 import { breakAtJoints, FitOneLine } from '../brand/FitOneLine';
 
 export type HomeTodayOverview = TodayOverview<AthleteWorkoutListItemDto, WorkoutSummaryListItemDto>;
@@ -57,11 +57,13 @@ function paceClock(secondsPerKm: number | null) {
 /**
  * The planned workout as the app's one structure chart (StructureStrip), the same chart as on the workout page and
  * the board: every repetition and every rest drawn, heights by pace (owner 2026-12-15: one chart everywhere). The
- * card itself is the tap target, so the bars are still. A rest day gets a calm, breathing line instead.
+ * card itself is the tap target, so the bars are still. The workout's name above the chart already says the main
+ * part, so its caption is not written a second time under it (owner 2026-12-15). A rest day gets a calm, breathing
+ * line instead.
  */
 function TodayStrip({ steps }: { steps: ReadonlyArray<WorkoutStep> }) {
   if (steps.length === 0) return null;
-  return <div data-testid="today-step-bar"><StructureStrip steps={steps} still /></div>;
+  return <div data-testid="today-step-bar"><StructureStrip steps={steps} still mainCaption={false} /></div>;
 }
 
 function CalmWave() {
@@ -104,7 +106,15 @@ function Header({ chip }: { chip?: ReactNode }) {
   );
 }
 
-/** "15.00 km · 1:20:00 · 5:20 /km · 142 ♥" on one line under the title; the heart rate only when the watch had one. */
+/**
+ * The unit a clock is read in: "1:32:59" is hours, "45:12" is minutes. Beside the kilometres and the pace, which carry
+ * their units, a bare clock was the one number that did not say what it was (owner 2026-12-15).
+ */
+export function clockUnit(totalSeconds: number) {
+  return Math.round(totalSeconds) >= 3600 ? t('hr') : t('min');
+}
+
+/** "15.00 km · 1:20:00 hr · 5:20 /km · 142 ♥" on one line under the title; the heart rate only when the watch had one. */
 function Totals({ overview }: { overview: HomeTodayOverview }) {
   const { totals } = overview;
   // The clip hides the dot of a number that wraps to the start of a line, so no line starts or ends with a dot.
@@ -112,7 +122,7 @@ function Totals({ overview }: { overview: HomeTodayOverview }) {
     <div className="g-today-nums-clip">
     <dl className="g-today-nums" data-testid="today-totals">
       <div><dt className="sr-only">{t('Distance')}</dt><dd><Ltr>{formatDistanceValue(totals.distanceKm)}</Ltr><span className="g-today-big-unit">{t('km')}</span></dd></div>
-      <div><dt className="sr-only">{t('Time')}</dt><dd><Ltr>{formatDuration(totals.movingSeconds)}</Ltr></dd></div>
+      <div><dt className="sr-only">{t('Time')}</dt><dd data-testid="today-totals-time"><Ltr>{formatDuration(totals.movingSeconds)}</Ltr><span className="g-today-big-unit">{clockUnit(totals.movingSeconds)}</span></dd></div>
       <div><dt className="sr-only">{t('Avg pace')}</dt><dd><Ltr>{paceClock(totals.paceSeconds)}</Ltr><span className="g-today-big-unit">{t('/km')}</span></dd></div>
       {totals.avgHr ? (
         <div data-testid="today-totals-hr"><dt className="sr-only">{t('Avg HR')}</dt><dd><Ltr>{String(totals.avgHr)}</Ltr><Heart aria-hidden="true" className="g-today-hr-icon" /><span className="sr-only">{t('bpm')}</span></dd></div>
@@ -154,7 +164,7 @@ function RunRow({ run, index, onOpen }: { run: TodayRunRow; index: number; onOpe
             <span className="block h-full rounded-full" style={{ width: `${widthPercent}%`, background: 'var(--g-grad)' }} data-testid="today-run-bar" />
           </span>
           <span className="g-small g-muted flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
-            <Ltr>{formatDuration(run.durationSeconds)}</Ltr>
+            <span className="inline-flex items-baseline gap-1"><Ltr>{formatDuration(run.durationSeconds)}</Ltr><span>{clockUnit(run.durationSeconds)}</span></span>
             {run.paceSeconds ? <span>{formatPace(run.paceSeconds)}</span> : null}
             {run.avgHr ? (
               <span className="inline-flex items-center gap-1"><Heart aria-hidden="true" className="h-3 w-3" /><Ltr>{String(run.avgHr)}</Ltr><span className="sr-only">{t('bpm')}</span></span>
@@ -183,13 +193,23 @@ type PlanRowProps = {
   canOpenWorkout: boolean;
 };
 
-/** "about 52 min"; the distance too unless it is the big number. No pace target: the card stays a glance. */
+/**
+ * An estimated length in words, to the minute: "about 54 minutes", "about 1:30 hours". A bare clock ("53:36") did not
+ * say whether it was minutes or hours, and the owner wants the unit as a Hebrew word, not a letter (2026-12-15).
+ */
+export function estimateText(totalSeconds: number) {
+  const minutes = Math.max(1, Math.round(totalSeconds / 60));
+  if (minutes < 60) return t('About {count} minutes', { count: ltr(String(minutes)) });
+  return t('About {time} hours', { time: ltr(`${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`) });
+}
+
+/** "about 54 minutes"; the distance too unless it is the big number. No pace target: the card stays a glance. */
 function PlanNumbers({ workout, withDistance }: { workout: AthleteWorkoutListItemDto; withDistance: boolean }) {
   const distanceKm = (workout.distanceMeters ?? 0) / 1000;
   const durationSeconds = workout.durationSeconds ?? 0;
   const parts: ReactNode[] = [];
   if (withDistance && distanceKm > 0) parts.push(<span key="d"><Ltr>{formatDistanceValue(distanceKm)}</Ltr><span className="g-unit"> {t('km')}</span></span>);
-  if (durationSeconds > 0) parts.push(<span key="t">{t('About {time}', { time: formatDuration(durationSeconds) })}</span>);
+  if (durationSeconds > 0) parts.push(<span key="t">{estimateText(durationSeconds)}</span>);
   if (parts.length === 0) return null;
   return (
     <p className="t-small g-sub m-0 flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5" data-testid="today-plan-numbers">
@@ -219,9 +239,11 @@ function PlanRow({ item, primary, steps, onOpenWorkout, canOpenWorkout }: PlanRo
   if (primary) {
     return (
       <div className="flex min-w-0 flex-col gap-2.5" data-testid="today-plan" data-plan-state={item.state}>
+        {/* The name takes the whole width and stays on one line (owner 2026-12-15: beside the big number it broke in
+            two); the time and the distance share the row under it, as after the run. */}
+        <h3 className="g-today-title min-w-0" data-testid="today-plan-title"><FitOneLine minPx={11} dir="auto">{breakAtJoints(title)}</FitOneLine></h3>
         <div className="flex min-w-0 items-end justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <h3 className="g-today-title"><FitOneLine minPx={11} dir="auto">{breakAtJoints(title)}</FitOneLine></h3>
             <PlanNumbers workout={workout} withDistance={distanceKm <= 0} />
           </div>
           {distanceKm > 0 ? <BigNumber value={formatDistanceValue(distanceKm)} unit={t('km')} /> : null}
@@ -338,7 +360,8 @@ export function TodayCard({
     ? (reviewed ? <span className="flex shrink-0 items-center gap-2"><StatusChip status={result} /><ReviewedMark /></span> : <StatusChip status={result} />)
     : kind === 'planned' && openPlans[0]?.state === 'missed'
       ? <StatusChip status="missed" />
-      : kind === 'planned' && delivery
+      // Only a failed send is said in the header: "sent to Garmin · Sun 09:10" is not needed on the card (owner 2026-12-15).
+      : kind === 'planned' && delivery?.state === 'failed'
         ? <DeliveryNote delivery={delivery} />
         : undefined;
 
@@ -350,9 +373,10 @@ export function TodayCard({
       ) : null}
       <div className="g-stretch-body flex min-w-0 flex-col gap-2.5">
         <Header chip={chip} />
-        {/* Why the workout did not reach the watch: written out, since a phone has no hover for the title. */}
-        {kind === 'planned' && delivery?.hint ? (
-          <p className={cn('t-small m-0 min-w-0', delivery.state === 'failed' ? 'g-tone-bad' : 'g-muted')} data-testid="today-delivery-hint">{delivery.hint}</p>
+        {/* Why the workout did not reach the watch: written out, since a phone has no hover for the title. Only a
+            failure gets a line: "it reaches your watch on the next sync" under "sent" is not needed (owner 2026-12-15). */}
+        {kind === 'planned' && delivery?.state === 'failed' && delivery.hint ? (
+          <p className="t-small g-tone-bad m-0 min-w-0" data-testid="today-delivery-hint">{delivery.hint}</p>
         ) : null}
 
         {kind === 'planned' ? (
