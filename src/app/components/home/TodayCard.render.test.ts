@@ -144,6 +144,10 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.equal((waved.match(/class="g-ss-rest"/g) ?? []).length, 6, 'and every rest');
     assert.doesNotMatch(waved, /g-motif|g-today-blocks|g-step-fill|g-ruler-name/, 'the old folded chart is gone');
     assert.doesNotMatch(waved, /data-tip=|tabindex/i, 'the card is the tap target: the bars are still');
+    // Owner 2026-12-15: the name above the chart already says the main part, so it is not captioned again under it;
+    // and the name has a row of its own (beside the big number it broke in two lines).
+    assert.equal((waved.match(/class="g-ss-cap"/g) ?? []).length, 2, 'warm-up and cool-down only');
+    assert.match(waved, /<h3 class="g-today-title min-w-0" data-testid="today-plan-title">.*<\/h3><div class="flex min-w-0 items-end justify-between gap-3">.*today-big-number/, 'the name first, the numbers under it');
     assert.match(waved, /class="g-today-watch[^"]*"[^>]*>.*On your watch/);
     assert.doesNotMatch(waved, /g-badge/, 'no chip row for the watch');
 
