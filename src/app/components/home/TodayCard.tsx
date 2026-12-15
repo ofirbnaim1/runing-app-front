@@ -106,7 +106,15 @@ function Header({ chip }: { chip?: ReactNode }) {
   );
 }
 
-/** "15.00 km · 1:20:00 · 5:20 /km · 142 ♥" on one line under the title; the heart rate only when the watch had one. */
+/**
+ * The unit a clock is read in: "1:32:59" is hours, "45:12" is minutes. Beside the kilometres and the pace, which carry
+ * their units, a bare clock was the one number that did not say what it was (owner 2026-12-15).
+ */
+export function clockUnit(totalSeconds: number) {
+  return Math.round(totalSeconds) >= 3600 ? t('hr') : t('min');
+}
+
+/** "15.00 km · 1:20:00 hr · 5:20 /km · 142 ♥" on one line under the title; the heart rate only when the watch had one. */
 function Totals({ overview }: { overview: HomeTodayOverview }) {
   const { totals } = overview;
   // The clip hides the dot of a number that wraps to the start of a line, so no line starts or ends with a dot.
@@ -114,7 +122,7 @@ function Totals({ overview }: { overview: HomeTodayOverview }) {
     <div className="g-today-nums-clip">
     <dl className="g-today-nums" data-testid="today-totals">
       <div><dt className="sr-only">{t('Distance')}</dt><dd><Ltr>{formatDistanceValue(totals.distanceKm)}</Ltr><span className="g-today-big-unit">{t('km')}</span></dd></div>
-      <div><dt className="sr-only">{t('Time')}</dt><dd><Ltr>{formatDuration(totals.movingSeconds)}</Ltr></dd></div>
+      <div><dt className="sr-only">{t('Time')}</dt><dd data-testid="today-totals-time"><Ltr>{formatDuration(totals.movingSeconds)}</Ltr><span className="g-today-big-unit">{clockUnit(totals.movingSeconds)}</span></dd></div>
       <div><dt className="sr-only">{t('Avg pace')}</dt><dd><Ltr>{paceClock(totals.paceSeconds)}</Ltr><span className="g-today-big-unit">{t('/km')}</span></dd></div>
       {totals.avgHr ? (
         <div data-testid="today-totals-hr"><dt className="sr-only">{t('Avg HR')}</dt><dd><Ltr>{String(totals.avgHr)}</Ltr><Heart aria-hidden="true" className="g-today-hr-icon" /><span className="sr-only">{t('bpm')}</span></dd></div>
@@ -156,7 +164,7 @@ function RunRow({ run, index, onOpen }: { run: TodayRunRow; index: number; onOpe
             <span className="block h-full rounded-full" style={{ width: `${widthPercent}%`, background: 'var(--g-grad)' }} data-testid="today-run-bar" />
           </span>
           <span className="g-small g-muted flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
-            <Ltr>{formatDuration(run.durationSeconds)}</Ltr>
+            <span className="inline-flex items-baseline gap-1"><Ltr>{formatDuration(run.durationSeconds)}</Ltr><span>{clockUnit(run.durationSeconds)}</span></span>
             {run.paceSeconds ? <span>{formatPace(run.paceSeconds)}</span> : null}
             {run.avgHr ? (
               <span className="inline-flex items-center gap-1"><Heart aria-hidden="true" className="h-3 w-3" /><Ltr>{String(run.avgHr)}</Ltr><span className="sr-only">{t('bpm')}</span></span>
