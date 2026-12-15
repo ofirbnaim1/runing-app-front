@@ -1,20 +1,19 @@
 // Canvas drawing of the summary images (owner 2026-12-11): the run summary, the main part, and the carousel pages
-// (summary, reps chart, reps table). Everything is drawn in a 1080-wide design space, right to left.
+// (summary, then the main part with every rep). Everything is drawn in a 1080-wide design space, right to left.
 import type { ShareSize } from './shareCardModel.ts';
-import { drawBackground, drawBrandLockup, drawTrace, measure, STORY_MIN_HEIGHT, text, W, type ShareBackground, type ShareBrand, type ShareCardData } from './shareCardRender.ts';
+import { drawBackground, drawTrace, measure, STORY_MIN_HEIGHT, text, W, type ShareBackground, type ShareBrand, type ShareCardData } from './shareCardRender.ts';
 import { BRAND_LILAC, BRAND_NIGHT, BRAND_PAPER, drawBrandDisc, drawBrandMark, drawClubName } from './brandMarks.ts';
-import { structureParts, type MainRep, type MainSet, type RepTone, type StripBar, type StripPart, type StripTone } from './runSummaryModel.ts';
+import { foldedStructureLabel, structureParts, type MainRep, type MainSet, type RepTone, type StripBar, type StripPart, type StripTone } from './runSummaryModel.ts';
 
 export type SummaryImageKind =
   | { kind: 'summary' }
   | { kind: 'main' }
-  | { kind: 'chart'; page: number; pages: number }
-  | { kind: 'table'; page: number; pages: number; reps: MainRep[]; firstNumber: number };
+  | { kind: 'reps'; page: number; pages: number };
 
 export interface SummaryLabels {
   km: string; time: string; pace: string; hr: string;
   warmup: string; cooldown: string; strides: string; mainPart: string; reps: string; avg: string; fastest: string;
-  target: string; faster: string; slower: string; inRange: string; heightIsPace: string; length: string;
+  target: string; faster: string; slower: string; inRange: string; length: string;
 }
 
 /** The numbers a sharer may pick (owner 2026-12-11: distance, time, avg pace, avg HR, main-part pace), up to four. */
@@ -75,7 +74,6 @@ export interface SummaryCardData {
 
 export interface SummaryRenderOptions { size: ShareSize; background: ShareBackground; image: SummaryImageKind; data: SummaryCardData; look?: SummaryLook }
 
-const AMBER = '#f2c98a';
 const PEACH = '#ffc0a0';
 const BLUE = '#a9c4ff';
 const PAD = 60;
@@ -104,7 +102,10 @@ export const SUMMARY_LEGEND_SIZE = 38;
 /** The solid club sticker's width (owner 2026-12-15: "a bigger seal, in a corner"). */
 export const SUMMARY_DISC_SIZE = 230;
 
-export const toneColor = (tone: RepTone): string => (tone === 'fast' ? PEACH : tone === 'slow' ? BLUE : dark ? 'rgba(23,20,30,0.5)' : 'rgba(255,255,255,0.62)');
+// On a light ground (dark ink, the bib's paper) the milky peach and blue fade out: a deeper pair takes their place.
+const PEACH_DEEP = '#cf6a2c';
+const BLUE_DEEP = '#3d68c9';
+export const toneColor = (tone: RepTone): string => (tone === 'fast' ? (dark ? PEACH_DEEP : PEACH) : tone === 'slow' ? (dark ? BLUE_DEEP : BLUE) : dark ? 'rgba(23,20,30,0.5)' : 'rgba(255,255,255,0.62)');
 
 export function paceText(seconds: number): string {
   const s = Math.round(seconds);
@@ -180,7 +181,7 @@ function drawStrip(ctx: CanvasRenderingContext2D, strip: ReadonlyArray<StripBar>
   for (const chapter of chapters) {
     const cw = chapter.part === 'main' ? room - side * sides : side;
     const label = captions[chapter.part];
-    if (label) tx(ctx, label, right - cw / 2, y + h + Math.round(capSize * 1.8), { size: capSize, weight: 500, align: 'center', dir: 'rtl', alpha: chapter.part === 'main' ? 0.9 : 0.72, maxWidth: cw });
+    if (label) tx(ctx, label, right - cw / 2, y + h + Math.round(capSize * 1.8), { size: capSize, weight: 500, align: 'center', dir: titleDir(label), alpha: chapter.part === 'main' ? 0.9 : 0.72, maxWidth: cw });
     right -= cw + chapterGap;
   }
 }
@@ -421,78 +422,100 @@ function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, sol
   }
 }
 
-// ---- reps chart and grouped table -------------------------------------------------------------------------
+// ---- pages that fill the image: the main part, and every rep ------------------------------------------------
 
-function drawRepsChart(ctx: CanvasRenderingContext2D, main: MainSet, x: number, y: number, w: number, h: number, labelSize: number) {
-  const reps = main.reps;
-  const values = reps.flatMap((rep) => (rep.targetSeconds != null ? [rep.paceSeconds, rep.targetSeconds] : [rep.paceSeconds]));
-  const fast = Math.min(...values) - 4;
-  const slow = Math.max(...values) + 4;
-  const share = (pace: number) => 0.2 + ((slow - pace) / (slow - fast)) * 0.72;
-  const n = reps.length;
-  const gap = Math.min(14, (w / n) * 0.28);
-  const bw = (w - gap * (n - 1)) / n;
-  const xOf = (i: number) => x + w - (i + 1) * bw - i * gap;
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0)';
-  reps.forEach((rep, i) => {
-    const bx = xOf(i);
-    const bh = share(rep.paceSeconds) * h;
-    const grad = ctx.createLinearGradient(0, y + h - bh, 0, y + h);
-    grad.addColorStop(0, 'rgba(242,201,138,0.98)'); grad.addColorStop(1, 'rgba(242,201,138,0.42)');
-    ctx.fillStyle = grad;
-    ctx.beginPath(); ctx.roundRect(bx, y + h - bh, bw, bh, Math.min(8, bw / 2)); ctx.fill();
-    if (rep.targetSeconds != null) {
-      ctx.fillStyle = ink();
-      ctx.fillRect(bx - 3, y + h - share(rep.targetSeconds) * h - 2, bw + 6, 4);
-    }
-    if (rep.tone) {
-      ctx.fillStyle = toneColor(rep.tone);
-      ctx.beginPath(); ctx.arc(bx + bw / 2, y + h - bh - Math.max(10, bw * 0.35), Math.max(5, Math.min(11, bw * 0.28)), 0, Math.PI * 2); ctx.fill();
-    }
-  });
-  // Brackets under the chart: one per unit of the structure ("5×2K", "8×(1.5K+500m)").
-  const parts = structureParts(reps.map((rep) => rep.length));
-  ctx.strokeStyle = hair(0.4); ctx.lineWidth = 2;
-  for (const part of parts) {
-    const r = xOf(part.start) + bw; const l = xOf(part.start + part.count - 1);
-    ctx.beginPath(); ctx.moveTo(l, y + h + 16); ctx.lineTo(r, y + h + 16); ctx.stroke();
+const brandOf = (o: SummaryRenderOptions): SummaryBrand => o.look?.brand ?? DEFAULT_SUMMARY_BRAND;
+/** Room under the panel: the giant seal writes the club's name there, the sticker's page keeps its page number there. */
+const footRoom = (brand: SummaryBrand) => (brand === 'giant' ? 120 : brand === 'disc' ? 76 : 60);
+/** What a branding takes from the top of the panel: a crest's disc and name, a bib's header band. */
+const brandHead = (brand: SummaryBrand) => (brand === 'crest' ? 180 : brand === 'bib' ? 120 : 0);
+/** The heading's width: the sticker sits in the top corner beside it. */
+const headRoom = (brand: SummaryBrand) => W - PAD * 2 - (brand === 'disc' ? 220 : 0);
+
+/**
+ * The panel of a page that fills the image, with the branding the sharer picked (owner 2026-12-15: every shared
+ * image carries one of the four). `head` draws the page's heading above the panel. Returns where the content starts.
+ */
+function pageFrame(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, solid: boolean, top: number, bottom: number, head: () => void): { top: number; bottom: number } {
+  const brand = brandOf(o);
+  const club = o.data.brand;
+  const x0 = PAD; const x1 = W - PAD; const pw = x1 - x0;
+  if (brand === 'giant') drawBrandMark(ctx, club, -250, -230, 760, dark ? '#7048bc' : BRAND_LILAC, 0.3, false);
+  head();
+  if (brand === 'bib') {
+    const band = brandHead(brand);
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 36; ctx.shadowOffsetY = 12; ctx.fillStyle = BRAND_PAPER;
+    ctx.beginPath(); ctx.roundRect(x0, top, pw, bottom - top, 36); ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(x0, top, pw, bottom - top, 36); ctx.clip();
+    ctx.fillStyle = BRAND_NIGHT; ctx.fillRect(x0, top, pw, band);
+    ctx.restore();
+    const mark = 84;
+    const markW = drawBrandMark(ctx, club, x0 + 34, top + Math.round((band - mark) / 2), mark, '#ffffff');
+    const nameLeft = x0 + 34 + markW + 22;
+    drawClubName(ctx, club.name, (nameLeft + x1 - 34) / 2, top + Math.round(band / 2) + 13, { size: 36, weight: 800, gap: 6, color: '#ffffff', maxWidth: x1 - 34 - nameLeft });
+    ctx.save(); ctx.fillStyle = 'rgba(23,20,30,0.82)';
+    for (const [hx, hy] of [[x0 + 34, top + band + 34], [x1 - 34, top + band + 34], [x0 + 34, bottom - 34], [x1 - 34, bottom - 34]]) { ctx.beginPath(); ctx.arc(hx, hy, 12, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+    // Paper: dark ink and no shadow for everything the page draws on it.
+    dark = true; halo = false;
+    ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    return { top: top + band, bottom };
   }
-  ctx.restore();
-  for (const part of parts) {
-    const r = xOf(part.start) + bw; const l = xOf(part.start + part.count - 1);
-    tx(ctx, part.label, (l + r) / 2, y + h + 16 + labelSize * 1.35, { size: labelSize, weight: 700, align: 'center', dir: 'ltr', alpha: 0.8, maxWidth: Math.max(40, r - l) });
+  const panelTop = brand === 'crest' ? top + 70 : top;
+  panel(ctx, x0, panelTop, pw, bottom - panelTop, solid);
+  if (brand === 'crest') {
+    drawBrandDisc(ctx, club, Math.round((W - 150) / 2), panelTop - 75, 150);
+    drawClubName(ctx, club.name, W / 2, panelTop + 122, { size: 26, weight: 700, gap: 8, color: ink(), alpha: 0.82, maxWidth: pw - 96 });
+    return { top: panelTop + 110, bottom };
   }
+  if (brand === 'disc') drawBrandDisc(ctx, club, PAD - 14, 34, 190, -0.14);
+  if (brand === 'giant') drawClubName(ctx, club.name, W / 2, o.size.height - 58, { size: 30, weight: 700, gap: 10, color: ink(), alpha: 0.88, maxWidth: W - PAD * 2 });
+  return { top: panelTop, bottom };
 }
 
-function chartLegend(ctx: CanvasRenderingContext2D, data: SummaryCardData, right: number, y: number, size: number) {
-  legend(ctx, [
-    { color: AMBER, label: data.labels.heightIsPace },
-    { color: ink(), label: data.labels.target },
-    { color: PEACH, label: data.labels.faster, round: true },
-    { color: BLUE, label: data.labels.slower, round: true },
+/**
+ * The main part as the app's strip (owner 2026-12-15: the bar chart of paces read "very strange"): its chapter of the
+ * run's strip, each rep as tall and coloured as its target pace, the set's structure written under it.
+ */
+function drawMainStrip(ctx: CanvasRenderingContext2D, data: SummaryCardData, x: number, y: number, w: number, h: number, capSize: number) {
+  const main = data.main;
+  const label = !main ? '' : main.label.length > 34 ? foldedStructureLabel(main.reps.map((rep) => rep.length)) : main.label;
+  drawStrip(ctx, data.strip.filter((bar) => bar.part === 'main'), x, y, w, h, { warmup: '', main: label, cooldown: '' }, capSize);
+}
+
+/** What the colour of a rep's pace says, centred on `cx`. */
+function toneLegend(ctx: CanvasRenderingContext2D, data: SummaryCardData, cx: number, y: number, size: number) {
+  const items = [
+    { color: toneColor('fast'), label: data.labels.faster, round: true },
+    { color: toneColor('slow'), label: data.labels.slower, round: true },
     { color: toneColor('good' as RepTone), label: data.labels.inRange, round: true },
-  ], right, y, size);
+  ];
+  const width = items.reduce((sum, item) => sum + size * 0.8 + 12 + measure(ctx, item.label, 500, size) + size * 1.4, 0) - size * 1.4;
+  legend(ctx, items, Math.round(cx + width / 2), y, size);
 }
 
 function drawGroupTable(ctx: CanvasRenderingContext2D, data: SummaryCardData, main: MainSet, x0: number, x1: number, y: number, rowH: number, k: number) {
   const w = x1 - x0;
   const cols = [x1, x1 - w * 0.42, x1 - w * 0.64, x1 - w * 0.84];
   const heads = [data.labels.reps, data.labels.avg, data.labels.fastest, data.labels.hr];
+  const size = Math.min(Math.round(40 * k), Math.round(rowH * 0.36));
   heads.forEach((head, i) => tx(ctx, head, cols[i], y, { size: Math.round(26 * k), weight: 500, align: 'right', dir: 'rtl', alpha: 0.62 }));
   ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.fillStyle = hair(0.18); ctx.fillRect(x0, y + 18, w, 2); ctx.restore();
   main.groups.slice(0, 6).forEach((group, i) => {
     const ry = y + 18 + rowH * (i + 1) - rowH * 0.42;
-    tx(ctx, `${group.reps.length}×${group.length}`, cols[0], ry, { size: Math.round(40 * k), weight: 800, align: 'right', dir: 'ltr', maxWidth: w * 0.4 });
-    tx(ctx, paceText(group.avgPaceSeconds), cols[1], ry, { size: Math.round(40 * k), weight: 700, align: 'right', dir: 'ltr' });
-    tx(ctx, paceText(group.bestPaceSeconds), cols[2], ry, { size: Math.round(40 * k), weight: 700, align: 'right', dir: 'ltr' });
-    tx(ctx, group.avgHr != null ? String(group.avgHr) : '—', cols[3], ry, { size: Math.round(40 * k), weight: 700, align: 'right', dir: 'ltr' });
+    tx(ctx, `${group.reps.length}×${group.length}`, cols[0], ry, { size, weight: 800, align: 'right', dir: 'ltr', maxWidth: w * 0.4 });
+    tx(ctx, paceText(group.avgPaceSeconds), cols[1], ry, { size, weight: 700, align: 'right', dir: 'ltr' });
+    tx(ctx, paceText(group.bestPaceSeconds), cols[2], ry, { size, weight: 700, align: 'right', dir: 'ltr' });
+    tx(ctx, group.avgHr != null ? String(group.avgHr) : '—', cols[3], ry, { size, weight: 700, align: 'right', dir: 'ltr' });
     // One dot per rep, in run order from the right.
     ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)';
-    const dot = Math.round(9 * k);
+    const dot = Math.max(4, Math.round(rowH * 0.075));
     group.reps.forEach((rep, j) => {
       ctx.fillStyle = toneColor(rep.tone);
-      ctx.beginPath(); ctx.arc(cols[0] - dot - j * (dot * 2 + 7), ry + Math.round(30 * k), dot, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(cols[0] - dot - j * (dot * 2 + 7), ry + Math.round(rowH * 0.25), dot, 0, Math.PI * 2); ctx.fill();
     });
     ctx.fillStyle = hair(0.08); ctx.fillRect(x0, y + 18 + rowH * (i + 1), w, 2);
     ctx.restore();
@@ -505,64 +528,94 @@ function drawMain(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, solid:
   if (!main) { drawSummary(ctx, o, solid); return; }
   const story = size.height > STORY_MIN_HEIGHT;
   const k = story ? 1 : 0.84;
+  const px = (value: number) => Math.round(value * k);
+  const brand = brandOf(o);
   const inner = 52;
-  const x0 = PAD; const x1 = W - PAD; const right = x1 - inner;
-  header(ctx, data, x1, story ? 150 : 100, W - PAD * 2, k);
-  const top = story ? 300 : 210;
-  const bottom = size.height - (story ? 150 : 110);
-  panel(ctx, x0, top, x1 - x0, bottom - top, solid);
-  tx(ctx, data.labels.mainPart, right, top + inner + Math.round(40 * k), { size: Math.round(50 * k), weight: 800, align: 'right', dir: 'rtl' });
-  tx(ctx, data.mainSub, right, top + inner + Math.round(92 * k), { size: Math.round(30 * k), weight: 500, align: 'right', dir: 'rtl', alpha: 0.72, maxWidth: x1 - x0 - inner * 2 });
+  const x0 = PAD; const x1 = W - PAD; const left = x0 + inner; const right = x1 - inner;
+  // The panel is as tall as what it holds and sits in the middle of the image, its heading right above it.
   const rows = Math.min(6, main.groups.length);
-  const rowH = Math.round(118 * k);
-  const tableH = 40 + rowH * rows;
-  const chartTop = top + inner + Math.round(150 * k);
-  const chartH = Math.max(180, bottom - inner - tableH - Math.round(170 * k) - chartTop);
-  drawRepsChart(ctx, main, x0 + inner, chartTop, x1 - x0 - inner * 2, chartH, Math.round(28 * k));
-  chartLegend(ctx, data, right, chartTop + chartH + Math.round(110 * k), Math.round(24 * k));
-  drawGroupTable(ctx, data, main, x0 + inner, right, bottom - inner - tableH + 26, rowH, k);
+  const headH = px(190);
+  const cap = px(32);
+  const fixed = px(130) + px(200) + Math.round(cap * 2.4) + px(96) + 40;
+  const pageTop = story ? 150 : 80;
+  const room = size.height - footRoom(brand) - pageTop - headH - brandHead(brand) - inner * 2 - fixed;
+  const rowH = Math.max(44, Math.min(px(118), Math.floor(room / Math.max(1, rows))));
+  const panelH = brandHead(brand) + inner * 2 + fixed + rowH * rows;
+  const top = Math.max(pageTop, Math.round((size.height - footRoom(brand) - headH - panelH) / 2)) + headH;
+  const frame = pageFrame(ctx, o, solid, top, top + panelH, () => header(ctx, data, x1, top - headH + px(80), headRoom(brand), k));
+  let y = frame.top + inner;
+  tx(ctx, data.labels.mainPart, right, y + px(40), { size: px(50), weight: 800, align: 'right', dir: 'rtl' });
+  tx(ctx, data.mainSub, right, y + px(92), { size: px(30), weight: 500, align: 'right', dir: 'rtl', alpha: 0.72, maxWidth: right - left });
+  y += px(130);
+  drawMainStrip(ctx, data, left, y, right - left, px(200), cap);
+  y += px(200) + Math.round(cap * 2.4);
+  toneLegend(ctx, data, (left + right) / 2, y + px(34), px(24));
+  y += px(96);
+  drawGroupTable(ctx, data, main, left, right, y + 26, rowH, k);
 }
 
-// ---- carousel pages -------------------------------------------------------------------------------------
+// ---- carousel: every rep of the main part on one page ---------------------------------------------------------
 
-function pageNumber(ctx: CanvasRenderingContext2D, page: number, pages: number) {
-  tx(ctx, `${page}/${pages}`, PAD, 90, { size: 30, weight: 700, align: 'left', dir: 'ltr', alpha: 0.6 });
+function pageNumber(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, page: number, pages: number) {
+  // The sticker and the giant seal take the top corner: their page keeps the number at the foot.
+  const brand = brandOf(o);
+  tx(ctx, `${page}/${pages}`, PAD, brand === 'disc' ? o.size.height - 26 : brand === 'giant' ? o.size.height - 58 : 90, { size: 30, weight: 700, align: 'left', dir: 'ltr', alpha: 0.6 });
 }
 
-function drawChartPage(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, solid: boolean, page: number, pages: number) {
+/** More reps than this go in two columns, so the page still holds them all. */
+export const REPS_ONE_COLUMN_MAX = 12;
+
+/**
+ * Every rep in one table (owner 2026-12-15: more than eight reps were split over two pages): one column up to
+ * twelve reps, two columns beyond, the rows as tall as the room allows.
+ */
+function drawRepsTable(ctx: CanvasRenderingContext2D, data: SummaryCardData, reps: ReadonlyArray<MainRep>, x0: number, x1: number, top: number, bottom: number) {
+  const two = reps.length > REPS_ONE_COLUMN_MAX;
+  const perColumn = two ? Math.ceil(reps.length / 2) : reps.length;
+  const between = 48;
+  const cw = two ? (x1 - x0 - between) / 2 : x1 - x0;
+  const headH = 56;
+  const rowH = Math.min(96, (bottom - top - headH) / Math.max(1, perColumn));
+  const size = Math.max(18, Math.min(42, Math.round(rowH * 0.48)));
+  const headSize = Math.max(18, Math.min(28, Math.round(size * 0.8)));
+  // Two columns leave out the target: the colour of the pace already says how the rep went against it.
+  const shares = two ? [0, 0.17, 0.52, 0.8] : [0, 0.12, 0.4, 0.62, 0.84];
+  const heads = two ? ['#', data.labels.length, data.labels.pace, data.labels.hr] : ['#', data.labels.length, data.labels.pace, data.labels.target, data.labels.hr];
+  for (let column = 0; column < (two ? 2 : 1); column += 1) {
+    const cx1 = x1 - column * (cw + between);
+    const cols = shares.map((share) => cx1 - cw * share);
+    heads.forEach((head, i) => tx(ctx, head, cols[i], top + 30, { size: headSize, weight: 500, align: 'right', dir: 'rtl', alpha: 0.62 }));
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.fillStyle = hair(0.18); ctx.fillRect(cx1 - cw, top + headH - 8, cw, 2); ctx.restore();
+    reps.slice(column * perColumn, (column + 1) * perColumn).forEach((rep, i) => {
+      const ry = top + headH + rowH * (i + 1) - rowH * 0.32;
+      const cells = [
+        { value: String(column * perColumn + i + 1), weight: 700, alpha: 0.6, color: ink() },
+        { value: rep.length, weight: 800, alpha: 1, color: ink() },
+        { value: paceText(rep.paceSeconds), weight: 800, alpha: 1, color: rep.tone ? toneColor(rep.tone) : ink() },
+        ...(two ? [] : [{ value: rep.targetSeconds != null ? paceText(rep.targetSeconds) : '—', weight: 600, alpha: 0.66, color: ink() }]),
+        { value: rep.avgHr != null ? String(Math.round(rep.avgHr)) : '—', weight: 600, alpha: 0.85, color: ink() },
+      ];
+      cells.forEach((cell, c) => tx(ctx, cell.value, cols[c], ry, { size, weight: cell.weight, align: 'right', dir: 'ltr', alpha: cell.alpha, color: cell.color }));
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.fillStyle = hair(0.08); ctx.fillRect(cx1 - cw, top + headH + rowH * (i + 1), cw, 2); ctx.restore();
+    });
+  }
+}
+
+function drawRepsPage(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, solid: boolean, page: number, pages: number) {
   const { size, data } = o;
   const main = data.main;
   if (!main) return;
-  pageNumber(ctx, page, pages);
-  header(ctx, { ...data, title: data.labels.mainPart, subtitle: data.mainSub }, W - PAD, 110, W - PAD * 2 - 90, 0.95);
-  const top = 230; const bottom = size.height - 120;
-  panel(ctx, PAD, top, W - PAD * 2, bottom - top, solid);
-  drawRepsChart(ctx, main, PAD + 48, top + 90, W - PAD * 2 - 96, bottom - top - 290, 30);
-  chartLegend(ctx, data, W - PAD - 48, bottom - 60, 24);
-}
-
-function drawTablePage(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, solid: boolean, image: Extract<SummaryImageKind, { kind: 'table' }>) {
-  const { size, data } = o;
-  pageNumber(ctx, image.page, image.pages);
-  header(ctx, { ...data, title: data.labels.mainPart, subtitle: data.title }, W - PAD, 110, W - PAD * 2 - 90, 0.95);
-  const top = 230; const bottom = size.height - 120;
-  panel(ctx, PAD, top, W - PAD * 2, bottom - top, solid);
-  const x1 = W - PAD - 52; const x0 = PAD + 52; const w = x1 - x0;
-  const cols = [x1, x1 - w * 0.12, x1 - w * 0.4, x1 - w * 0.62, x1 - w * 0.84];
-  const heads = ['#', data.labels.length, data.labels.pace, data.labels.target, data.labels.hr];
-  const headY = top + 80;
-  heads.forEach((head, i) => tx(ctx, head, cols[i], headY, { size: 28, weight: 500, align: 'right', dir: 'rtl', alpha: 0.62 }));
-  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.fillStyle = hair(0.18); ctx.fillRect(x0, headY + 22, w, 2); ctx.restore();
-  const rowH = Math.min(104, (bottom - headY - 60) / 8);
-  image.reps.forEach((rep, i) => {
-    const ry = headY + 22 + rowH * (i + 1) - rowH * 0.34;
-    tx(ctx, String(image.firstNumber + i), cols[0], ry, { size: 38, weight: 700, align: 'right', dir: 'ltr', alpha: 0.6 });
-    tx(ctx, rep.length, cols[1], ry, { size: 40, weight: 800, align: 'right', dir: 'ltr' });
-    tx(ctx, paceText(rep.paceSeconds), cols[2], ry, { size: 44, weight: 800, align: 'right', dir: 'ltr', color: rep.tone ? toneColor(rep.tone) : ink() });
-    tx(ctx, rep.targetSeconds != null ? paceText(rep.targetSeconds) : '—', cols[3], ry, { size: 38, weight: 600, align: 'right', dir: 'ltr', alpha: 0.66 });
-    tx(ctx, rep.avgHr != null ? String(Math.round(rep.avgHr)) : '—', cols[4], ry, { size: 38, weight: 600, align: 'right', dir: 'ltr', alpha: 0.85 });
-    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.fillStyle = hair(0.08); ctx.fillRect(x0, headY + 22 + rowH * (i + 1), w, 2); ctx.restore();
+  const brand = brandOf(o);
+  const frame = pageFrame(ctx, o, solid, 230, size.height - footRoom(brand), () => {
+    pageNumber(ctx, o, page, pages);
+    header(ctx, { ...data, title: data.labels.mainPart, subtitle: data.mainSub }, W - PAD, 110, headRoom(brand) - (brand === 'disc' ? 0 : 90), 0.95);
   });
+  const x1 = W - PAD - 52; const x0 = PAD + 52;
+  const stripH = 130; const cap = 30;
+  drawMainStrip(ctx, data, x0, frame.top + 52, x1 - x0, stripH, cap);
+  const legendY = frame.bottom - 40;
+  drawRepsTable(ctx, data, main.reps, x0, x1, frame.top + 52 + stripH + Math.round(cap * 2.4) + 24, legendY - 56);
+  toneLegend(ctx, data, W / 2, legendY, 24);
 }
 
 /** Draws one summary image into a 1080-wide design space (the caller sets the transform for other pixel ratios). */
@@ -579,15 +632,10 @@ export function drawSummaryImage(ctx: CanvasRenderingContext2D, o: SummaryRender
   ctx.shadowBlur = halo ? 8 : solid ? 12 : 6;
   ctx.shadowOffsetY = dark ? 0 : 2;
   const image = o.image;
-  // The summary carries the branding the sharer picked, as a part of its own layout (owner 2026-12-15). The other
-  // pages fill the image, so theirs stays a small mark at the foot.
+  // Every image carries the branding the sharer picked, as a part of its own layout (owner 2026-12-15).
   if (image.kind === 'summary') drawSummary(ctx, o, solid);
-  else {
-    if (image.kind === 'main') drawMain(ctx, o, solid);
-    else if (image.kind === 'chart') drawChartPage(ctx, o, solid, image.page, image.pages);
-    else drawTablePage(ctx, o, solid, image);
-    drawBrandLockup(ctx, o.data.brand, o.size.height - 100, 64, ink(), halo);
-  }
+  else if (image.kind === 'main') drawMain(ctx, o, solid);
+  else drawRepsPage(ctx, o, solid, image.page, image.pages);
   ctx.restore();
   dark = false;
   halo = false;
@@ -607,17 +655,13 @@ export function contentBox(ctx: CanvasRenderingContext2D, width: number, height:
   return { x, y, w: Math.min(width, maxX + pad) - x, h: Math.min(height, maxY + pad) - y };
 }
 
-/** The first carousel page is the summary without the route (a post has no room for both). */
-export function carouselImages(main: MainSet | null, perPage = 8): SummaryImageKind[] {
+/**
+ * The carousel: the summary, then one page with the main part and every rep (owner 2026-12-15: the reps are never
+ * split over pages, however many there are).
+ */
+export function carouselImages(main: MainSet | null): SummaryImageKind[] {
   if (!main || main.reps.length < 2) return [{ kind: 'summary' }];
-  const tables: MainRep[][] = [];
-  for (let i = 0; i < main.reps.length; i += perPage) tables.push(main.reps.slice(i, i + perPage));
-  const pages = 2 + tables.length;
-  return [
-    { kind: 'summary' },
-    { kind: 'chart', page: 2, pages },
-    ...tables.map((reps, i) => ({ kind: 'table' as const, page: 3 + i, pages, reps, firstNumber: i * perPage + 1 })),
-  ];
+  return [{ kind: 'summary' }, { kind: 'reps', page: 2, pages: 2 }];
 }
 
 export async function renderSummaryBlob(o: SummaryRenderOptions): Promise<Blob> {
