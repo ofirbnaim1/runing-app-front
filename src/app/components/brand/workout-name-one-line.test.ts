@@ -10,7 +10,7 @@ const read = (relativePath: string) => readFileSync(resolve(process.cwd(), relat
 // Owner, 2026-11-11: but it must stay readable (Library rows shrank to 2px). Every workout-name surface shrinks
 // down to a floor (11px on cards and rows, 10px in the narrow board cells) and only below it wraps, at the joints.
 const places: Array<[string, RegExp]> = [
-  ['src/app/components/home/TodayCard.tsx', /<h3 className="g-today-title"><FitOneLine minPx=\{11\} dir="auto">\{breakAtJoints\(title\)\}<\/FitOneLine><\/h3>/],
+  ['src/app/components/home/TodayCard.tsx', /<h3 className="g-today-title min-w-0" data-testid="today-plan-title"><FitOneLine minPx=\{11\} dir="auto">\{breakAtJoints\(title\)\}<\/FitOneLine><\/h3>/],
   ['src/app/components/home/TodayCard.tsx', /<h3 className="g-h3 m-0 min-w-0"><FitOneLine minPx=\{11\} dir="auto">\{breakAtJoints\(title\)\}<\/FitOneLine><\/h3>/],
   ['src/app/components/home/TodayCard.tsx', /<FitOneLine className="text-sm" minPx=\{11\} dir="auto">\{breakAtJoints\(title\)\}<\/FitOneLine>/],
   ['src/app/components/home/TodayCard.tsx', /<FitOneLine minPx=\{11\} dir="auto">\{breakAtJoints\(resultTitle \|\| t\('Unplanned'\)\)\}<\/FitOneLine>/],

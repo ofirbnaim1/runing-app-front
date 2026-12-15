@@ -132,8 +132,9 @@ export function mainCaption(steps: ReadonlyArray<WorkoutStep>, pace: AthletePace
 /**
  * `pace` is the athlete's (the assign flow); without it a Library or scheduled workout shows its own fixed and resolved paces.
  * `still`: inside a card that is itself a button, the bars take no focus and show no tips.
+ * `mainCaption={false}`: under a title that already is the workout code (Home), the main part is not captioned again.
  */
-export function StructureStrip({ steps, pace = NO_PACE, className, still = false }: { steps: ReadonlyArray<WorkoutStep>; pace?: AthletePaceContext; className?: string; still?: boolean }) {
+export function StructureStrip({ steps, pace = NO_PACE, className, still = false, mainCaption: showMainCaption = true }: { steps: ReadonlyArray<WorkoutStep>; pace?: AthletePaceContext; className?: string; still?: boolean; mainCaption?: boolean }) {
   const tip = (text: string) => (still ? {} : { tabIndex: 0, 'data-tip': text });
   const parts = assignParts(steps);
   const bars = mainBars(parts.main, pace);
@@ -182,11 +183,11 @@ export function StructureStrip({ steps, pace = NO_PACE, className, still = false
             />
           ))}
         </div>
-        <span className="g-ss-cap">
+        {showMainCaption ? <span className="g-ss-cap">
           {caption.label}
           {caption.pace ? <> · <b>{t('pace {pace}/km', { pace: caption.pace })}</b></> : null}
           {caption.rest ? ` · ${caption.rest}` : null}
-        </span>
+        </span> : null}
       </div>
       {cooldownText ? (
         <div className="g-ss-ch is-side is-last">

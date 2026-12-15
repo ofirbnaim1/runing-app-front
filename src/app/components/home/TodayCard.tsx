@@ -57,11 +57,13 @@ function paceClock(secondsPerKm: number | null) {
 /**
  * The planned workout as the app's one structure chart (StructureStrip), the same chart as on the workout page and
  * the board: every repetition and every rest drawn, heights by pace (owner 2026-12-15: one chart everywhere). The
- * card itself is the tap target, so the bars are still. A rest day gets a calm, breathing line instead.
+ * card itself is the tap target, so the bars are still. The workout's name above the chart already says the main
+ * part, so its caption is not written a second time under it (owner 2026-12-15). A rest day gets a calm, breathing
+ * line instead.
  */
 function TodayStrip({ steps }: { steps: ReadonlyArray<WorkoutStep> }) {
   if (steps.length === 0) return null;
-  return <div data-testid="today-step-bar"><StructureStrip steps={steps} still /></div>;
+  return <div data-testid="today-step-bar"><StructureStrip steps={steps} still mainCaption={false} /></div>;
 }
 
 function CalmWave() {
@@ -219,9 +221,11 @@ function PlanRow({ item, primary, steps, onOpenWorkout, canOpenWorkout }: PlanRo
   if (primary) {
     return (
       <div className="flex min-w-0 flex-col gap-2.5" data-testid="today-plan" data-plan-state={item.state}>
+        {/* The name takes the whole width and stays on one line (owner 2026-12-15: beside the big number it broke in
+            two); the time and the distance share the row under it, as after the run. */}
+        <h3 className="g-today-title min-w-0" data-testid="today-plan-title"><FitOneLine minPx={11} dir="auto">{breakAtJoints(title)}</FitOneLine></h3>
         <div className="flex min-w-0 items-end justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <h3 className="g-today-title"><FitOneLine minPx={11} dir="auto">{breakAtJoints(title)}</FitOneLine></h3>
             <PlanNumbers workout={workout} withDistance={distanceKm <= 0} />
           </div>
           {distanceKm > 0 ? <BigNumber value={formatDistanceValue(distanceKm)} unit={t('km')} /> : null}
