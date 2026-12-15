@@ -360,7 +360,8 @@ export function TodayCard({
     ? (reviewed ? <span className="flex shrink-0 items-center gap-2"><StatusChip status={result} /><ReviewedMark /></span> : <StatusChip status={result} />)
     : kind === 'planned' && openPlans[0]?.state === 'missed'
       ? <StatusChip status="missed" />
-      : kind === 'planned' && delivery
+      // Only a failed send is said in the header: "sent to Garmin · Sun 09:10" is not needed on the card (owner 2026-12-15).
+      : kind === 'planned' && delivery?.state === 'failed'
         ? <DeliveryNote delivery={delivery} />
         : undefined;
 

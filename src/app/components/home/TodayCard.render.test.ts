@@ -170,15 +170,16 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     // and the name has a row of its own (beside the big number it broke in two lines).
     assert.equal((waved.match(/class="g-ss-cap"/g) ?? []).length, 2, 'warm-up and cool-down only');
     assert.match(waved, /<h3 class="g-today-title min-w-0" data-testid="today-plan-title">.*<\/h3><div class="flex min-w-0 items-end justify-between gap-3">.*today-big-number/, 'the name first, the numbers under it');
-    assert.match(waved, /class="g-today-watch[^"]*"[^>]*>.*On your watch/);
+    assert.doesNotMatch(waved, /g-today-watch|On your watch/, 'a sent workout says nothing in the header (owner 2026-12-15)');
     assert.doesNotMatch(waved, /g-badge/, 'no chip row for the watch');
     // Owner 2026-12-15: "it reaches your watch on the next sync" under "sent" is not needed; a failure keeps its reason.
     const planOnly = buildTodayOverview({ workouts: [plan('evening', 'planned')], runs: [], todayKey: TODAY, today: { date: TODAY, runs: [] } });
     const sentHint = render(planOnly, { delivery: { state: 'sent', tone: 'planned', title: 'Sent to Garmin', hint: 'It reaches your watch the next time it syncs.' } });
     assert.doesNotMatch(sentHint, /today-delivery-hint|next time it syncs/);
-    assert.match(sentHint, /Sent to Garmin/, 'the word in the header stays');
+    assert.doesNotMatch(sentHint, /Sent to Garmin|g-today-watch/, 'nor the word in the header');
     const failedHint = render(planOnly, { delivery: { state: 'failed', tone: 'missed', title: "Couldn't send to Garmin", hint: 'You can still run it using the steps on this page.' } });
     assert.match(failedHint, /data-testid="today-delivery-hint">You can still run it/);
+    assert.match(failedHint, /class="g-today-watch[^"]*"[^>]*>.*Couldn(&#x27;|')t send to Garmin/, 'a failed send is still said in the header');
 
     // Rest day: a calm empty state, with what comes next.
     const rest = render(buildTodayOverview({

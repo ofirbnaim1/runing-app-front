@@ -17,7 +17,7 @@ test('the Garmin delivery tile renders each state, and the action only when a ha
     const sentMarkup = render({ delivery: sent });
     assert.match(sentMarkup, /data-delivery-state="sent"/);
     assert.match(sentMarkup, /Sent to Garmin · Tue 07:12/);
-    assert.match(sentMarkup, /It reaches your watch the next time it syncs\./);
+    assert.doesNotMatch(sentMarkup, /next time it syncs/, "no second line for the athlete (owner 2026-12-15)");
     assert.doesNotMatch(sentMarkup, /<button/);
 
     const failed = resolveDeliveryStatusUi({ deliveryStatus: 'failed', lastDeliveryErrorCode: 'GARMIN_PERMISSION_MISSING' }, { now: NOW });
