@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { StepBlock } from '../../utils/plannedVsActualSummary.ts';
-import { buildMainSet, buildStrip, hasMainCard, repPages, shareTitle, structureLabel, workoutTypeCode } from './runSummaryModel.ts';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { buildMainSet, buildStrip, foldedStructureLabel, hasMainCard, repPages, SHARE_TITLE_MAX, shareTitle, STRIP_ROW, STRIP_TONE_HEIGHT, stripTone, structureLabel, workoutTypeCode } from './runSummaryModel.ts';
 
 let key = 0;
 function block(kind: StepBlock['kind'], km: number, pace: number | null, target?: number): StepBlock {
@@ -30,6 +32,26 @@ test('structureLabel folds repeating lengths into units', () => {
   assert.equal(structureLabel(['2K', '2K', '2K', '2K', '2K', '1.5K', '500m', '1.5K', '500m']), '5×2K › 2×(1.5K+500m)');
   assert.equal(structureLabel(['1K', '1K', '1K']), '3×1K');
   assert.equal(structureLabel(['2K', '1K', '500m']), '2K › 1K › 500m');
+});
+
+test('the shared name folds a unit of units: 2m then 3×1m, seven times, is one short name', () => {
+  const lengths = Array.from({ length: 7 }, () => ['2m', '1m', '1m', '1m']).flat();
+  assert.equal(structureLabel(lengths), Array.from({ length: 7 }, () => '2m › 3×1m').join(' › '));
+  assert.equal(foldedStructureLabel(lengths), '7×(2m+3×1m)');
+  assert.equal(foldedStructureLabel(['2K', '2K', '1.5K', '500m', '1.5K', '500m']), '2×2K › 2×(1.5K+500m)');
+  assert.equal(foldedStructureLabel(['2K', '1K', '500m']), '2K › 1K › 500m');
+  const base = buildMainSet(frtk());
+  assert.ok(base);
+  const main = { ...base, reps: lengths.map((length) => ({ ...base.reps[0], length })) };
+  assert.equal(shareTitle('FRTK·7×(2m@10K/1m+3×(1m@5K/1m))', main), 'FRTK · 7×(2m+3×1m)');
+});
+
+test('a name that stays long even folded is the type alone, never a shrunk line', () => {
+  const main = buildMainSet(frtk());
+  assert.ok(main);
+  const long = { ...main, reps: ['3K', '2K', '1.5K', '1K', '800m', '600m', '400m', '300m', '200m'].map((length) => ({ ...main.reps[0], length })) };
+  assert.equal(shareTitle('FRTK·3K@T›2K@T', long), 'FRTK');
+  assert.ok(SHARE_TITLE_MAX >= 'FRTK · 5×2K › 8×(1.5K+500m)'.length);
 });
 
 test('the main part of the FRTK: 21 reps in three groups, one name of 27 characters', () => {
@@ -67,14 +89,47 @@ test('Strides never join the main part', () => {
   assert.equal(hasMainCard(main ?? null), false);
 });
 
-test('the strip keeps the run order and makes faster reps taller', () => {
-  const strip = buildStrip(frtk());
+// Owner 2026-12-15: the chart on a shared image is the app's StructureStrip, not a chart of its own.
+test('the strip keeps the run order in three chapters, each rep as tall and coloured as its target pace', () => {
+  const blocks = frtk();
+  blocks.slice(1, 6).forEach((one) => { one.targetLabel = 'T'; });
+  blocks.slice(6, 22).forEach((one, i) => { one.targetLabel = i % 2 === 0 ? 'T+5s' : 'I'; });
+  const strip = buildStrip(blocks);
   assert.equal(strip.length, 23);
-  assert.equal(strip[0].kind, 'easy');
-  assert.equal(strip[22].kind, 'easy');
-  const twoK = strip[1];
-  const fiveHundred = strip[7];
-  assert.ok(fiveHundred.height > twoK.height);
+  assert.deepEqual([strip[0].kind, strip[0].part], ['easy', 'warmup']);
+  assert.deepEqual([strip[22].kind, strip[22].part], ['easy', 'cooldown']);
+  assert.ok(strip.slice(1, 22).every((bar) => bar.part === 'main' && bar.kind === 'work'));
+  assert.equal(strip[1].tone, 't');
+  assert.equal(strip[6].tone, 't');
+  assert.equal(strip[7].tone, 'i');
+  // StructureStrip's own heights: T is 17 of 22, I is 20, an easy bar 9.
+  assert.equal(strip[1].height, STRIP_TONE_HEIGHT.t / STRIP_ROW);
+  assert.equal(strip[7].height, 20 / 22);
+  assert.equal(strip[0].height, 9 / 22);
+});
+
+test('Strides are ticks of the warm-up chapter and their jogs draw no bar; a rest of the main part stays', () => {
+  const stride = () => { const one = block('work', 0.1, 200); one.plannedDistanceKm = 0.1; return one; };
+  const strip = buildStrip([block('warmup', 3, 330), stride(), block('recovery', 0.15, 400), stride(), block('recovery', 0.15, 400), block('work', 1, 230), block('recovery', 0.2, 380), block('work', 1, 231), block('cooldown', 2, 340)]);
+  assert.deepEqual(strip.map((bar) => `${bar.part}:${bar.kind}`), ['warmup:easy', 'warmup:stride', 'warmup:stride', 'main:work', 'main:recovery', 'main:work', 'cooldown:easy']);
+});
+
+test('the tone of a target label follows the app: letters and race distances, an offset ignored, a typed pace neutral', () => {
+  assert.deepEqual(['E', 'M', 'HM', 'T', 'T+5s', '10K', 'I', 'R', '3:50', 'FEEL', '', null].map((label) => stripTone(label)), ['e', 'm', 'm', 't', 't', 'k', 'i', 'r', 'x', 'x', 'e', 'e']);
+});
+
+test('one source with the app strip: the same heights and the same colours', () => {
+  const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
+  assert.ok(read('src/app/components/coach-board/StructureStrip.tsx').includes('const HEIGHT: Record<Tone, number> = { e: 9, m: 14, t: 17, k: 18, i: 20, r: 22, x: 14 };'));
+  assert.deepEqual(STRIP_TONE_HEIGHT, { e: 9, m: 14, t: 17, k: 18, i: 20, r: 22, x: 14 });
+  const css = read('src/styles/glass.css');
+  const renderer = read('src/app/components/share/summaryCardRender.ts');
+  for (const [tone, color] of Object.entries({ e: '#9fe0bb', m: '#a9cdf7', t: '#f7d184', k: '#f7bc94', i: '#f5a3b1', r: '#e7b8ff', x: '#cbc4d8' })) {
+    assert.ok(css.includes(`.g-ss-rep[data-tone="${tone}"] { background: ${color}; }`), tone);
+    assert.ok(renderer.includes(`${tone}: '${color}'`), tone);
+  }
+  // A bib carries no strip.
+  assert.match(renderer, /data\.strip\.length > 0 && look\.brand !== 'bib'/);
 });
 
 test('a name that is not a code stays as it is', () => {

@@ -4,7 +4,7 @@
 import type { WorkoutPlannedVsActualDto } from '../../../api/contracts.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 import { paceClock } from '../../../utils/workoutReview.ts';
-import { t } from '../../../i18n/i18n.ts';
+import { ltr, t } from '../../../i18n/i18n.ts';
 import { formatDurationUnits } from '../../../utils/formatters.ts';
 import { lapSeconds } from '../../../utils/lapTime.ts';
 import { feelInPlaceOfTarget } from './segment-ladder-filters.ts';
@@ -345,4 +345,12 @@ export function setsName(items: ReadonlyArray<LadderItem>): string {
   const lengths = new Set(sets.map((item) => setLengthLabel(item.blocks)));
   const [length] = [...lengths];
   return lengths.size === 1 && length ? `${sets.length} × ${length}` : '';
+}
+
+/**
+ * The lead of the summary line, kept in its own order inside a Hebrew line. A lead with a Latin unit ("5 × 5m", "90s")
+ * otherwise takes the next number into its run: "5 × 5m · 3.75 ק"מ" was drawn as "5 × 3.75 · 5m" (owner 2026-12-15).
+ */
+export function summaryLead(lead: string | null): string | null {
+  return lead && /[A-Za-z]/.test(lead) ? ltr(lead) : lead;
 }

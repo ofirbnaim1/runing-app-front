@@ -1,4 +1,5 @@
 // Canvas 2D drawing of the run share card. Everything is drawn in a 1080-wide design space.
+import { drawSeal } from './sealDraw.ts';
 import { buildStructureBars, coverRect, DEFAULT_FRAMING, projectRoute, projectSeries, type PhotoFraming, type ShareSize, type StructureBarInput, type ShareStat, type XY } from './shareCardModel.ts';
 
 export type ShareImage = CanvasImageSource & { width: number; height: number };
@@ -252,6 +253,32 @@ export function drawBrand(ctx: CanvasRenderingContext2D, data: ShareCardData, si
     x += (logoW + gap) * scale;
   }
   if (name) text(ctx, name, x, baseline, { size: nameSize, weight: 600, align: 'left', dir: 'rtl', alpha: 0.78, maxWidth: (W - pad * 2) * 0.8, color });
+}
+
+/**
+ * The brand of a summary image (owner 2026-12-14): the club's logo, or the club seal when it has none, with the
+ * name beside it, as one group centred on the image with its top at `top`. `mark` is the logo's height; the name
+ * follows it. `halo` adds the wide dark glow a transparent image needs over a bright photo.
+ */
+export function drawBrandLockup(ctx: CanvasRenderingContext2D, brand: ShareBrand, top: number, mark: number, color = '#fff', halo = false) {
+  const { name, logo } = brand;
+  const nameSize = Math.max(30, Math.round(mark * 0.42));
+  const gap = Math.round(mark * 0.18);
+  const markW = logo && logo.height > 0 ? Math.min(mark * (logo.width / logo.height), mark * 2.6) : mark;
+  const nameW = name ? measure(ctx, name, 700, nameSize) : 0;
+  const total = markW + (nameW ? gap + nameW : 0);
+  const room = W - 128;
+  const scale = total > room ? room / total : 1;
+  const x = (W - total * scale) / 2;
+  const h = mark * scale;
+  const paint = () => {
+    if (logo && logo.height > 0) {
+      try { ctx.drawImage(logo, x, top, markW * scale, h); } catch { /* an undecodable logo is skipped */ }
+    } else drawSeal(ctx, x, top, h, color);
+    if (name) text(ctx, name, x + (markW + gap) * scale, top + h / 2 + nameSize * scale * 0.36, { size: Math.round(nameSize * scale), weight: 700, align: 'left', dir: 'rtl', alpha: 0.97, color });
+  };
+  if (halo) { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 34; ctx.shadowOffsetY = 0; paint(); ctx.restore(); }
+  paint();
 }
 
 function statBlock(ctx: CanvasRenderingContext2D, data: ShareCardData, s: ShareStat, cx: number, y: number, o: { value: number; align?: CanvasTextAlign; labelSize?: number }) {

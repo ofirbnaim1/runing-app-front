@@ -4,9 +4,33 @@ import type { StepBlock } from '../../utils/plannedVsActualSummary.ts';
 import { isStride, valueTone } from '../workouts/review/segment-ladder.ts';
 import { repLengthCode } from '../workouts/review/execution-columns.ts';
 
-export type StripKind = 'easy' | 'work' | 'recovery';
-/** One bar of the structure strip: width follows `weight` (km run), height 0..1 (work: faster = taller). */
-export type StripBar = { kind: StripKind; weight: number; height: number };
+export type StripKind = 'easy' | 'work' | 'recovery' | 'stride';
+export type StripPart = 'warmup' | 'main' | 'cooldown';
+/** The pace letter's colour key, as StructureStrip's `paceTone` gives it. */
+export type StripTone = 'e' | 'm' | 't' | 'k' | 'i' | 'r' | 'x';
+/**
+ * One bar of the structure strip, drawn like the app's StructureStrip (owner 2026-12-15): `part` is its chapter,
+ * width follows `weight` (km run), height 0..1 is the effort of its target pace, `tone` its colour.
+ */
+export type StripBar = { kind: StripKind; part: StripPart; weight: number; height: number; tone?: StripTone };
+
+/** StructureStrip's bar heights in its 22px row, by tone; an easy bar is 9 and a rest 5. One source with the app's strip. */
+export const STRIP_TONE_HEIGHT: Record<StripTone, number> = { e: 9, m: 14, t: 17, k: 18, i: 20, r: 22, x: 14 };
+export const STRIP_ROW = 22;
+
+/** The tone of a work block from its target's label ("I", "T+5s", "10K", "3:50"); no target reads as easy. */
+export function stripTone(label: string | null | undefined): StripTone {
+  const text = (label ?? '').trim().toUpperCase();
+  if (!text) return 'e';
+  const letter = /^(HM|\d+K|[EMTIR])(?![A-Z])/.exec(text)?.[1] ?? '';
+  if (letter === 'E') return 'e';
+  if (letter === 'M' || letter === 'HM') return 'm';
+  if (letter === 'T') return 't';
+  if (/^\d+K$/.test(letter)) return 'k';
+  if (letter === 'I') return 'i';
+  if (letter === 'R') return 'r';
+  return 'x';
+}
 
 export type RepTone = 'good' | 'fast' | 'slow' | null;
 export type MainRep = { length: string; paceSeconds: number; targetSeconds: number | null; avgHr: number | null; tone: RepTone; distanceKm: number };
@@ -128,26 +152,32 @@ function weightedPace(reps: ReadonlyArray<MainRep>): number {
 }
 
 /**
- * The strip of the run as it was run, in order (warm-up first): easy parts are low lilac bars, work bars grow with
- * pace, recoveries are faint. Widths follow the km run. Empty for a run without steps.
+ * The strip of the run as it was run, in order (warm-up first), in the language of the app's StructureStrip (owner
+ * 2026-12-15): a warm-up chapter (its easy bar, then the Strides as thin ticks), the main part (each rep as tall and
+ * coloured as its target pace, each rest a faint low bar), a cool-down chapter. Widths follow the km run. The jogs
+ * between Strides are part of the Strides and draw no bar. Empty for a run without steps.
  */
 export function buildStrip(blocks: ReadonlyArray<StepBlock>): StripBar[] {
-  const work = blocks.filter((block) => block.kind === 'work' && positive(block.actualPaceSeconds));
-  const paces = work.map((block) => block.actualPaceSeconds as number);
-  const fast = paces.length > 0 ? Math.min(...paces) : 0;
-  const slow = paces.length > 0 ? Math.max(...paces) : 0;
-  const span = slow - fast;
-  return blocks
-    .map((block): StripBar | null => {
-      const weight = blockKm(block);
-      if (weight <= 0) return null;
-      if (block.kind === 'warmup' || block.kind === 'cooldown') return { kind: 'easy', weight, height: 0.42 };
-      if (block.kind === 'recovery') return { kind: 'recovery', weight, height: 0.22 };
-      const pace = block.actualPaceSeconds;
-      const height = positive(pace) && span > 0 ? 0.62 + ((slow - pace) / span) * 0.38 : 0.8;
-      return { kind: 'work', weight, height };
-    })
-    .filter((bar): bar is StripBar => bar != null);
+  const bars: StripBar[] = [];
+  let afterStride = false;
+  for (const block of blocks) {
+    const weight = blockKm(block);
+    if (block.kind === 'work' && isStride(block)) {
+      bars.push({ kind: 'stride', part: 'warmup', weight: Math.max(weight, 0.01), height: 15 / STRIP_ROW });
+      afterStride = true;
+      continue;
+    }
+    if (block.kind === 'recovery' && afterStride) continue;
+    afterStride = false;
+    if (weight <= 0) continue;
+    if (block.kind === 'warmup' || block.kind === 'cooldown') bars.push({ kind: 'easy', part: block.kind, weight, height: 9 / STRIP_ROW });
+    else if (block.kind === 'recovery') bars.push({ kind: 'recovery', part: 'main', weight, height: 5 / STRIP_ROW });
+    else {
+      const tone = stripTone(block.targetLabel);
+      bars.push({ kind: 'work', part: 'main', weight, height: STRIP_TONE_HEIGHT[tone] / STRIP_ROW, tone });
+    }
+  }
+  return bars;
 }
 
 /** The code's type ("FRTK" in "FRTK·2K@3:50›…"); empty when the name is not a workout code. */
@@ -163,7 +193,35 @@ export function workoutTypeCode(name: string | null | undefined): string {
 export function shareTitle(name: string, main: MainSet | null): string {
   const type = workoutTypeCode(name);
   if (!type || !main || !main.label) return name.trim();
-  return `${type} · ${main.label}`;
+  const label = main.reps.length > 0 ? foldedStructureLabel(main.reps.map((rep) => rep.length)) : main.label;
+  const title = `${type} · ${label}`;
+  // A chain that stays long even folded would shrink to a hairline on a story: the type alone still reads.
+  return title.length > SHARE_TITLE_MAX ? type : title;
+}
+
+/** The longest name a shared image carries (owner 2026-12-14). */
+export const SHARE_TITLE_MAX = 28;
+
+/**
+ * `structureLabel` with whole units folded once more: "2m › 3×1m" seven times in a row reads "7×(2m+3×1m)"
+ * (owner 2026-12-14: on a story the full chain shrank until nobody could read it). Only the shared image's name
+ * uses it; the brackets under the reps chart keep one unit each.
+ */
+export function foldedStructureLabel(lengths: ReadonlyArray<string>): string {
+  const labels = structureParts(lengths).map((part) => part.label);
+  const out: string[] = [];
+  let i = 0;
+  while (i < labels.length) {
+    let best = { size: 1, count: 1 };
+    for (const size of [2, 3]) {
+      let count = 1;
+      while (i + (count + 1) * size <= labels.length && labels.slice(i + count * size, i + (count + 1) * size).every((value, k) => value === labels[i + k])) count += 1;
+      if (count > 1 && count * size > best.count * best.size) best = { size, count };
+    }
+    out.push(best.count > 1 ? `${best.count}×(${labels.slice(i, i + best.size).join('+')})` : labels[i]);
+    i += best.size * best.count;
+  }
+  return out.join(' › ');
 }
 
 /** Carousel pages of the reps table: at most `perPage` reps a page. */

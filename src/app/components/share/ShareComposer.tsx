@@ -15,8 +15,8 @@ import { ensureShareFonts, loadShareImage, SHARE_GRADIENTS, type ShareBackground
 import { hasMainCard, shareTitle, type MainSet, type StripBar } from './runSummaryModel';
 import {
   carouselImages, contentBox, DEFAULT_SUMMARY_LOOK, drawSummaryImage, paceText, renderSummaryBlob,
-  SUMMARY_LAYERS, SUMMARY_STAT_KEYS, SUMMARY_STATS_MAX, SUMMARY_STYLES,
-  type SummaryCardData, type SummaryImageKind, type SummaryLayer, type SummaryLook, type SummaryStatKey, type SummaryStyle,
+  DEFAULT_SUMMARY_BRAND, SUMMARY_BRANDS, SUMMARY_LAYERS, SUMMARY_STAT_KEYS, SUMMARY_STATS_MAX, SUMMARY_STYLES,
+  type SummaryBrand, type SummaryCardData, type SummaryImageKind, type SummaryLayer, type SummaryLook, type SummaryStatKey, type SummaryStyle,
 } from './summaryCardRender';
 import { formatShareDistance as shareKm, formatShareDuration, formatSharePace } from './shareCardModel';
 
@@ -39,6 +39,7 @@ const LOOK_KEY = 'rc-share-look-v1';
 
 const STAT_LABEL: Record<SummaryStatKey, string> = { distance: 'Distance', time: 'Time', pace: 'Avg pace', hr: 'Avg HR', mainPace: 'Main part pace' };
 const STYLE_LABEL: Record<SummaryStyle, string> = { card: 'Card style', minimal: 'Minimal', row: 'Row style', big: 'Big number' };
+const BRAND_LABEL: Record<SummaryBrand, string> = { disc: 'Brand sticker', crest: 'Brand crest', bib: 'Brand bib', giant: 'Brand giant seal' };
 const LAYER_LABEL: Record<SummaryLayer, string> = { map: 'Map', card: 'Data card', strip: 'Structure strip', title: 'Workout name' };
 
 function loadLook(): SummaryLook {
@@ -52,6 +53,7 @@ function loadLook(): SummaryLook {
       layers: Object.fromEntries(SUMMARY_LAYERS.map((layer) => [layer, typeof raw.layers?.[layer] === 'boolean' ? raw.layers[layer] : DEFAULT_SUMMARY_LOOK.layers[layer]])) as SummaryLook['layers'],
       stats: stats.length > 0 ? stats : DEFAULT_SUMMARY_LOOK.stats,
       ink: raw.ink === 'dark' ? 'dark' : 'light',
+      brand: SUMMARY_BRANDS.includes(raw.brand as SummaryBrand) ? raw.brand as SummaryBrand : DEFAULT_SUMMARY_BRAND,
       mapPlace: raw.mapPlace === 'behind' ? 'behind' : 'top',
     };
   } catch { return DEFAULT_SUMMARY_LOOK; }
@@ -209,7 +211,7 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
       brand: { name: brandName || sharerName, logo: logoFailed ? null : logo },
       labels: {
         km: t('km'), time: t('Time'), pace: t('Pace'), hr: t('Heart rate (short)'),
-        warmCool: t('Warm-up and cool-down'), mainPart: t('The main part'), reps: t('Reps (count)'), avg: t('Average'), fastest: t('Fastest rep'),
+        warmup: t('Warm-up'), cooldown: t('Cool-down'), strides: t('Strides'), mainPart: t('The main part'), reps: t('Reps (count)'), avg: t('Average'), fastest: t('Fastest rep'),
         target: t('Target'), faster: t('faster than target'), slower: t('slower than target'), inRange: t('In target'), heightIsPace: t('Height = pace'), length: t('Length'),
       },
     };
@@ -498,6 +500,12 @@ function ShareComposer({ workout, athleteEmail, title, dateText, summary, open, 
                   {paneTitle(t('Style'))}
                   <ChoiceChips ariaLabel={t('Style')} value={look.style} onChange={(style) => setLook((current) => ({ ...current, style }))}
                     options={SUMMARY_STYLES.map((style) => ({ value: style, label: t(STYLE_LABEL[style]) }))} />
+                  {/* Four ways to carry the club on the image; the sharer picks (owner 2026-12-15). */}
+                  <h3 className="m-0 t-small font-semibold text-g-muted">{t('Branding')}</h3>
+                  <div data-testid="share-brand">
+                    <ChoiceChips ariaLabel={t('Branding')} value={look.brand ?? DEFAULT_SUMMARY_BRAND} onChange={(brand) => setLook((current) => ({ ...current, brand }))}
+                      options={SUMMARY_BRANDS.map((brand) => ({ value: brand, label: t(BRAND_LABEL[brand]) }))} />
+                  </div>
                 </>
               ) : null}
               {paneTitle(t('Format'))}

@@ -34,7 +34,7 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     const { buildTodayOverview } = await server.ssrLoadModule('/src/app/utils/homeToday.ts');
     const i18n = await server.ssrLoadModule('/src/app/i18n/i18n.ts');
     const noop = () => undefined;
-    const base = { stepSegments: [], delivery: null, onOpenWorkout: noop, onOpenResult: noop, canOpenWorkout: true, date: new Date(2026, 9, 15, 12) };
+    const base = { steps: [], delivery: null, onOpenWorkout: noop, onOpenResult: noop, canOpenWorkout: true, date: new Date(2026, 9, 15, 12) };
     const render = (overview: unknown, extra: Record<string, unknown> = {}) =>
       renderToStaticMarkup(createElement(TodayCard as never, { ...base, overview, ...extra } as never));
 
@@ -72,7 +72,18 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(html, /dir="ltr"/, 'numbers are isolated');
     assert.match(html, /<h2 id="today-heading"/);
     assert.match(html, /data-testid="today-plan-numbers"/);
-    assert.match(html, /About 40:00/, 'estimated time');
+    // Owner 2026-12-15: the estimate says its unit as a word, not a bare clock ("40:00", "53:36") and not a letter ("54m").
+    const plain = (text: string) => text.replace(/[⁦-⁩]/g, '');
+    assert.match(plain(html), /About 40 minutes</, 'estimated time, with its unit');
+    assert.doesNotMatch(html, /40:00/);
+    const { estimateText } = await server.ssrLoadModule('/src/app/components/home/TodayCard.tsx');
+    assert.deepEqual([3216, 3600, 5400].map((seconds) => plain(estimateText(seconds))), ['About 54 minutes', 'About 1:00 hours', 'About 1:30 hours']);
+    i18n.setLang('he');
+    try {
+      assert.deepEqual([3216, 5400].map((seconds) => plain(estimateText(seconds))), ['כ-54 דקות', 'כ-1:30 שעות']);
+    } finally {
+      i18n.setLang('en');
+    }
 
     // After the runs: the result, the day totals and every run; one status chip.
     const done = render(buildTodayOverview({ workouts: [plan('morning', 'completed')], runs: [], todayKey: TODAY, today: todayBlock }));
@@ -84,15 +95,15 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(done, /2 runs done today/);
     assert.doesNotMatch(done, /today-big-number/, 'no score for a day of several runs');
 
-    // One linked run: the score is the big number and the step blocks are "played".
+    // One linked run: the score is the big number, with the same structure chart under it.
     const linkedDone = render(buildTodayOverview({
       workouts: [plan('morning', 'completed')],
       runs: [],
       todayKey: TODAY,
       today: { date: TODAY, runs: [dashRun('run-morning', '06:30', 5, 1500, { isLinked: true, executionStatus: 'completed', complianceScore: 0.92 })] },
-    }), { stepSegments: [{ key: 'r', kind: 'work', intensity: 'hard', seconds: 1500, percent: 100, label: 'Run' }] });
+    }), { steps: [{ stepKey: 'r', stepType: 'run', advancementType: 'automatic', durationKind: 'time', durationValue: 25, durationUnit: 'minutes', plannedNotes: '', repeatCount: null, children: [] }] });
     assert.match(linkedDone, /today-big-number"><bdi dir="ltr" class="g-num[^"]*">92%</);
-    assert.match(linkedDone, /class="g-today-blocks" data-played="true"/);
+    assert.match(linkedDone, /data-testid="today-step-bar"><div class="g-ss-wrap">/);
     assert.equal((done.match(/data-glass="status-chip"/g) ?? []).length, 1, 'one status tag only');
 
     // One unscheduled run: "Unplanned" once (name and tag are the same word), "How was it?" when asked.
@@ -124,61 +135,39 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(planned, /data-testid="today-big-number"><bdi dir="ltr" class="g-num">8\.00</, 'the distance is the one big number');
     assert.doesNotMatch(planned, /today-step-bar/, 'no blocks until the structure loads');
 
-    // With the structure: one block a step (width by length, taller when harder); the watch is a word in the header.
-    const segments = [
-      { key: 'w', kind: 'easy', intensity: 'easy', seconds: 600, percent: 30, label: 'Warm-up' },
-      { key: 'r', kind: 'work', intensity: 'hard', seconds: 900, percent: 45, label: 'Run' },
-      { key: 'c', kind: 'easy', intensity: 'easy', seconds: 600, percent: 25, label: 'Cool-down' },
-    ];
-    const waved = render(buildTodayOverview({ workouts: [plan('evening', 'planned')], runs: [], todayKey: TODAY, today: { date: TODAY, runs: [] } }), {
-      stepSegments: segments,
-      delivery: { state: 'sent', tone: 'planned', title: 'On your watch', hint: '' },
-    });
-    assert.match(waved, /class="g-today-blocks"[^>]*role="img"[^>]*aria-label="Workout structure: 1 hard parts in 35m"/);
-    assert.equal((waved.match(/class="g-step-fill" data-intensity="hard"/g) ?? []).length, 1);
-    assert.equal((waved.match(/class="g-step-fill" data-intensity="easy"/g) ?? []).length, 2);
-    assert.match(waved, /style="flex-grow:900"/, 'a block is as wide as its step is long');
-    assert.match(waved, /class="g-today-watch[^"]*"[^>]*>.*On your watch/);
-    assert.doesNotMatch(waved, /g-badge/, 'no chip row for the watch');
-
-    // With the chart's structure: a set of three or more folds into one motif, and one row names every chapter.
-    const { buildStructureSegments } = await server.ssrLoadModule('/src/app/components/planning/builder-structure.ts');
+    // With the steps: the app's one structure chart (StructureStrip), the same as on the workout page. Every
+    // repetition and every rest is drawn, nothing folded into a motif (owner 2026-12-15); the watch is a word in the header.
     const stepOf = (stepKey: string, extra: Record<string, unknown>) => ({ stepKey, stepType: 'run', advancementType: 'automatic', durationKind: 'time', durationValue: 60, durationUnit: 'seconds', plannedNotes: '', repeatCount: null, children: [], ...extra });
-    const structure = buildStructureSegments([
+    const steps = [
       stepOf('wu', { stepType: 'warmup', durationValue: 15, durationUnit: 'minutes' }),
       stepOf('set', { stepType: 'repeat', repeatCount: 6, children: [
-        stepOf('on', { durationKind: 'distance', durationValue: 1000, durationUnit: 'meters', plannedNotes: '3:55' }),
+        stepOf('on', { durationKind: 'distance', durationValue: 1000, durationUnit: 'meters', plannedNotes: 'vdot_threshold', resolvedPaceSecondsPerKm: 235 }),
         stepOf('off', { stepType: 'recover', durationValue: 90 }),
       ] }),
       stepOf('cd', { stepType: 'cooldown', durationValue: 10, durationUnit: 'minutes' }),
-    ]);
-    const folded = render(buildTodayOverview({ workouts: [plan('evening', 'planned')], runs: [], todayKey: TODAY, today: { date: TODAY, runs: [] } }), {
-      stepSegments: segments,
-      stepStructure: structure,
+    ];
+    const waved = render(buildTodayOverview({ workouts: [plan('evening', 'planned')], runs: [], todayKey: TODAY, today: { date: TODAY, runs: [] } }), {
+      steps,
+      delivery: { state: 'sent', tone: 'planned', title: 'On your watch', hint: '' },
     });
-    assert.equal((folded.match(/class="g-motif"/g) ?? []).length, 1);
-    assert.equal((folded.match(/class="g-step-fill"/g) ?? []).length, 4, 'warm-up, one repetition (run + recovery), cool-down');
-    assert.match(folded, /data-testid="today-step-names"/);
-    assert.equal((folded.match(/class="g-ruler-name"/g) ?? []).length, 3);
-    assert.match(folded, /data-main="true"[^>]*><span class="g-ruler-name">6\s×\s1\.00\skm</);
-    assert.doesNotMatch(folded, /g-ruler-detail|g-step-pace/, 'one row of names, no lengths or paces');
-
-    // A main part of single steps without a set (2K@3:50 › 500@3:22 › 1.5K@3:35): each block is as tall as its pace,
-    // the fastest the tallest, like the chart. Before the fix every block was drawn full height.
-    const progression = buildStructureSegments([
-      stepOf('wu', { stepType: 'warmup', advancementType: 'lap_button_press', durationValue: null, durationUnit: '' }),
-      stepOf('a', { durationKind: 'distance', durationValue: 2, durationUnit: 'km', plannedNotes: '3:50' }),
-      stepOf('b', { durationKind: 'distance', durationValue: 0.5, durationUnit: 'km', plannedNotes: '3:22' }),
-      stepOf('c', { durationKind: 'distance', durationValue: 1.5, durationUnit: 'km', plannedNotes: '3:35' }),
-      stepOf('cd', { stepType: 'cooldown', advancementType: 'lap_button_press', durationValue: null, durationUnit: '' }),
-    ]);
-    const paced = render(buildTodayOverview({ workouts: [plan('evening', 'planned')], runs: [], todayKey: TODAY, today: { date: TODAY, runs: [] } }), {
-      stepSegments: segments,
-      stepStructure: progression,
-    });
-    const heights = [...paced.matchAll(/class="g-step-fill"[^>]*style="[^"]*height:(\d+)%/g)].map((match) => Number(match[1]));
-    assert.equal(heights.length, 3, 'the three paced steps carry a height');
-    assert.ok(heights[1] > heights[2] && heights[2] > heights[0], `faster is taller (3:22 > 3:35 > 3:50): ${heights.join(', ')}`);
+    assert.match(waved, /data-testid="today-step-bar"><div class="g-ss-wrap"><div class="g-ss[^"]*" role="img"[^>]*data-testid="structure-strip"/);
+    assert.equal((waved.match(/class="g-ss-rep"/g) ?? []).length, 6, 'one bar a repetition');
+    assert.equal((waved.match(/class="g-ss-rest"/g) ?? []).length, 6, 'and every rest');
+    assert.doesNotMatch(waved, /g-motif|g-today-blocks|g-step-fill|g-ruler-name/, 'the old folded chart is gone');
+    assert.doesNotMatch(waved, /data-tip=|tabindex/i, 'the card is the tap target: the bars are still');
+    // Owner 2026-12-15: the name above the chart already says the main part, so it is not captioned again under it;
+    // and the name has a row of its own (beside the big number it broke in two lines).
+    assert.equal((waved.match(/class="g-ss-cap"/g) ?? []).length, 2, 'warm-up and cool-down only');
+    assert.match(waved, /<h3 class="g-today-title min-w-0" data-testid="today-plan-title">.*<\/h3><div class="flex min-w-0 items-end justify-between gap-3">.*today-big-number/, 'the name first, the numbers under it');
+    assert.match(waved, /class="g-today-watch[^"]*"[^>]*>.*On your watch/);
+    assert.doesNotMatch(waved, /g-badge/, 'no chip row for the watch');
+    // Owner 2026-12-15: "it reaches your watch on the next sync" under "sent" is not needed; a failure keeps its reason.
+    const planOnly = buildTodayOverview({ workouts: [plan('evening', 'planned')], runs: [], todayKey: TODAY, today: { date: TODAY, runs: [] } });
+    const sentHint = render(planOnly, { delivery: { state: 'sent', tone: 'planned', title: 'Sent to Garmin', hint: 'It reaches your watch the next time it syncs.' } });
+    assert.doesNotMatch(sentHint, /today-delivery-hint|next time it syncs/);
+    assert.match(sentHint, /Sent to Garmin/, 'the word in the header stays');
+    const failedHint = render(planOnly, { delivery: { state: 'failed', tone: 'missed', title: "Couldn't send to Garmin", hint: 'You can still run it using the steps on this page.' } });
+    assert.match(failedHint, /data-testid="today-delivery-hint">You can still run it/);
 
     // Rest day: a calm empty state, with what comes next.
     const rest = render(buildTodayOverview({
@@ -206,7 +195,7 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
       const he = render(busy);
       assert.match(he, /לא בוצע/);
       assert.match(he, /פרטי האימון/);
-      assert.match(he, /כ-40:00/);
+      assert.match(he.replace(/[⁦-⁩]/g, ''), /כ-40 דקות</);
       const heDone = render(buildTodayOverview({ workouts: [plan('morning', 'completed')], runs: [], todayKey: TODAY, today: todayBlock }));
       assert.match(heDone, /בוצע/);
       assert.match(heDone, /שתי ריצות בוצעו היום/);

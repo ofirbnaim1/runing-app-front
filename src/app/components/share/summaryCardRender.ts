@@ -1,8 +1,9 @@
 // Canvas drawing of the summary images (owner 2026-12-11): the run summary, the main part, and the carousel pages
 // (summary, reps chart, reps table). Everything is drawn in a 1080-wide design space, right to left.
 import type { ShareSize } from './shareCardModel.ts';
-import { drawBackground, drawBrand, drawTrace, measure, STORY_MIN_HEIGHT, text, W, type ShareBackground, type ShareBrand, type ShareCardData } from './shareCardRender.ts';
-import { structureParts, type MainRep, type MainSet, type RepTone, type StripBar } from './runSummaryModel.ts';
+import { drawBackground, drawBrandLockup, drawTrace, measure, STORY_MIN_HEIGHT, text, W, type ShareBackground, type ShareBrand, type ShareCardData } from './shareCardRender.ts';
+import { BRAND_LILAC, BRAND_NIGHT, BRAND_PAPER, drawBrandDisc, drawBrandMark, drawClubName } from './brandMarks.ts';
+import { structureParts, type MainRep, type MainSet, type RepTone, type StripBar, type StripPart, type StripTone } from './runSummaryModel.ts';
 
 export type SummaryImageKind =
   | { kind: 'summary' }
@@ -12,7 +13,7 @@ export type SummaryImageKind =
 
 export interface SummaryLabels {
   km: string; time: string; pace: string; hr: string;
-  warmCool: string; mainPart: string; reps: string; avg: string; fastest: string;
+  warmup: string; cooldown: string; strides: string; mainPart: string; reps: string; avg: string; fastest: string;
   target: string; faster: string; slower: string; inRange: string; heightIsPace: string; length: string;
 }
 
@@ -22,6 +23,13 @@ export const SUMMARY_STAT_KEYS: ReadonlyArray<SummaryStatKey> = ['distance', 'ti
 export const SUMMARY_STATS_MAX = 4;
 export type SummaryStyle = 'card' | 'minimal' | 'row' | 'big';
 export const SUMMARY_STYLES: ReadonlyArray<SummaryStyle> = ['card', 'minimal', 'row', 'big'];
+/**
+ * How the club is branded on the summary (owner 2026-12-15, the sharer picks): a solid sticker in a corner, a crest
+ * on the card's top edge, a race bib whose header is the club, or a giant seal cut by the corner.
+ */
+export type SummaryBrand = 'disc' | 'crest' | 'bib' | 'giant';
+export const SUMMARY_BRANDS: ReadonlyArray<SummaryBrand> = ['disc', 'crest', 'bib', 'giant'];
+export const DEFAULT_SUMMARY_BRAND: SummaryBrand = 'disc';
 export type SummaryLayer = 'map' | 'card' | 'strip' | 'title';
 export const SUMMARY_LAYERS: ReadonlyArray<SummaryLayer> = ['map', 'card', 'strip', 'title'];
 
@@ -31,6 +39,8 @@ export interface SummaryLook {
   layers: Record<SummaryLayer, boolean>;
   stats: SummaryStatKey[];
   ink: 'light' | 'dark';
+  /** The club's branding. Missing = the sticker. */
+  brand?: SummaryBrand;
   /**
    * Where the map goes: above the text, or across the whole image behind it with the photo or colour
    * still under the map (owner 2026-12-11). Missing = above.
@@ -73,12 +83,26 @@ const PAD = 60;
 // The text colour of the image being drawn: white, or dark for a light photo (owner 2026-12-11). Set per drawing.
 let dark = false;
 const ink = () => (dark ? '#17141e' : '#ffffff');
-const easyColor = () => (dark ? 'rgba(112,72,188,0.55)' : 'rgba(205,180,255,0.62)');
-const recoveryColor = () => (dark ? 'rgba(23,20,30,0.16)' : 'rgba(255,255,255,0.16)');
 const hair = (alpha: number) => (dark ? `rgba(23,20,30,${alpha})` : `rgba(255,255,255,${alpha})`);
-const workColor = () => (dark ? '#d99a3c' : AMBER);
 type TxOpts = Parameters<typeof text>[4];
-const tx = (ctx: CanvasRenderingContext2D, value: string, x: number, y: number, o: TxOpts) => text(ctx, value, x, y, { color: ink(), ...o });
+// A transparent image lands on a photo nobody chose: white text gets a wide dark glow under its shadow, and its
+// captions go near-opaque (owner 2026-12-14: the numbers sank into a bright sky). Set per drawing.
+let halo = false;
+const captionAlpha = () => (halo ? 0.95 : 0.72);
+const captionWeight = () => (halo ? 600 : 500);
+const tx = (ctx: CanvasRenderingContext2D, value: string, x: number, y: number, o: TxOpts) => {
+  if (halo) {
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 34; ctx.shadowOffsetY = 0;
+    text(ctx, value, x, y, { color: ink(), ...o });
+    ctx.restore();
+  }
+  text(ctx, value, x, y, { color: ink(), ...o });
+};
+/** The summary's own sizes in the 1080 design space (owner 2026-12-14: they must read on a story shrunk to 40%). */
+export const SUMMARY_TITLE_SIZE = 58;
+export const SUMMARY_LEGEND_SIZE = 38;
+/** The solid club sticker's width (owner 2026-12-15: "a bigger seal, in a corner"). */
+export const SUMMARY_DISC_SIZE = 230;
 
 export const toneColor = (tone: RepTone): string => (tone === 'fast' ? PEACH : tone === 'slow' ? BLUE : dark ? 'rgba(23,20,30,0.5)' : 'rgba(255,255,255,0.62)');
 
@@ -99,23 +123,66 @@ function panel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h
   ctx.restore();
 }
 
-/** Bars of the run in order, warm-up on the right. */
-function drawStrip(ctx: CanvasRenderingContext2D, strip: ReadonlyArray<StripBar>, x: number, y: number, w: number, h: number) {
-  const total = strip.reduce((sum, bar) => sum + bar.weight, 0);
-  if (total <= 0) return;
-  const gap = strip.length > 30 ? 2 : 4;
-  const usable = w - gap * (strip.length - 1);
+// The app's StructureStrip colours (glass.css .g-ss-rep[data-tone]); the darker set is for dark ink on a light ground.
+export const STRIP_TONE_COLOR: Record<StripTone, string> = { e: '#9fe0bb', m: '#a9cdf7', t: '#f7d184', k: '#f7bc94', i: '#f5a3b1', r: '#e7b8ff', x: '#cbc4d8' };
+const STRIP_TONE_DARK: Record<StripTone, string> = { e: '#3f9c6b', m: '#3f7fc4', t: '#c9952a', k: '#cf7a3d', i: '#d0566b', r: '#9a55cf', x: '#77708a' };
+const toneFill = (tone: StripTone) => (dark ? STRIP_TONE_DARK[tone] : STRIP_TONE_COLOR[tone]);
+
+/**
+ * The run in order, warm-up on the right, drawn like the app's StructureStrip (owner 2026-12-15): the warm-up and
+ * the cool-down are thin side chapters, the main part takes the width; each rep is as tall and coloured as its target
+ * pace, a rest is a faint low bar, Strides are thin ticks after the warm-up. A caption names each chapter.
+ */
+function drawStrip(ctx: CanvasRenderingContext2D, strip: ReadonlyArray<StripBar>, x: number, y: number, w: number, h: number, captions: Record<StripPart, string>, capSize: number) {
+  const of = (part: StripPart) => strip.filter((bar) => bar.part === part);
+  const chapters = (['warmup', 'main', 'cooldown'] as const).map((part) => ({ part, bars: of(part) })).filter((chapter) => chapter.bars.length > 0);
+  if (chapters.length === 0) return;
+  const chapterGap = 12;
+  const room = w - chapterGap * (chapters.length - 1);
+  const sides = chapters.filter((chapter) => chapter.part !== 'main').length;
+  const hasMain = sides < chapters.length;
+  const side = hasMain ? Math.round(room * (sides === 2 ? 0.17 : 0.2)) : room / sides;
   let right = x + w;
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0)';
-  for (const bar of strip) {
-    const bw = Math.max(2, (bar.weight / total) * usable);
-    const bh = Math.max(6, bar.height * h);
-    ctx.fillStyle = bar.kind === 'easy' ? easyColor() : bar.kind === 'recovery' ? recoveryColor() : workColor();
-    ctx.beginPath(); ctx.roundRect(right - bw, y + h - bh, bw, bh, Math.min(8, bw / 2)); ctx.fill();
-    right -= bw + gap;
+  const bar = (bx: number, bw: number, share: number, fill: string, alpha = 1) => {
+    const bh = Math.max(5, share * h);
+    ctx.globalAlpha = alpha; ctx.fillStyle = fill;
+    ctx.beginPath(); ctx.roundRect(bx, y + h - bh, bw, bh, [Math.min(8, bw / 2), Math.min(8, bw / 2), 2, 2]); ctx.fill();
+    ctx.globalAlpha = 1;
+  };
+  for (const chapter of chapters) {
+    const cw = chapter.part === 'main' ? room - side * sides : side;
+    const cx = right - cw;
+    ctx.fillStyle = hair(0.2); ctx.fillRect(cx, y + h, cw, 2);
+    const ticks = chapter.bars.filter((one) => one.kind === 'stride').slice(0, 10);
+    const flowing = chapter.bars.filter((one) => one.kind !== 'stride');
+    const tick = Math.max(4, Math.round(h * 0.055)); const tickGap = 5;
+    const ticksW = ticks.length ? ticks.length * (tick + tickGap) + 4 : 0;
+    const gap = flowing.length > 30 ? 2 : 5;
+    const usable = Math.max(0, cw - ticksW - gap * Math.max(0, flowing.length - 1));
+    const total = flowing.reduce((sum, one) => sum + one.weight, 0) || 1;
+    let at = cx + cw;
+    for (const one of flowing) {
+      const bw = Math.max(2, (one.weight / total) * usable);
+      if (one.kind === 'easy') bar(at - bw, bw, one.height, dark ? 'rgba(23,20,30,0.22)' : 'rgba(203,196,216,0.30)');
+      else if (one.kind === 'recovery') bar(at - bw, bw, one.height, dark ? 'rgba(23,20,30,0.14)' : 'rgba(255,255,255,0.16)');
+      else bar(at - bw, bw, one.height, toneFill(one.tone ?? 'x'), dark ? 1 : 0.82);
+      at -= bw + gap;
+    }
+    // Strides: thin ticks after the warm-up's easy bar, as in the app.
+    at = cx + ticksW - 2;
+    for (const one of ticks) { at -= tick; bar(at, tick, one.height, toneFill('r'), dark ? 1 : 0.82); at -= tickGap; }
+    right = cx - chapterGap;
   }
   ctx.restore();
+  right = x + w;
+  for (const chapter of chapters) {
+    const cw = chapter.part === 'main' ? room - side * sides : side;
+    const label = captions[chapter.part];
+    if (label) tx(ctx, label, right - cw / 2, y + h + Math.round(capSize * 1.8), { size: capSize, weight: 500, align: 'center', dir: 'rtl', alpha: chapter.part === 'main' ? 0.9 : 0.72, maxWidth: cw });
+    right -= cw + chapterGap;
+  }
 }
 
 /** Legend chips laid right to left: a swatch, then its word. */
@@ -137,8 +204,8 @@ function legend(ctx: CanvasRenderingContext2D, items: Array<{ color: string; lab
  * always Latin, so right-aligning it left it hanging off the right edge (owner 2026-12-11). The summary has no
  * date line (owner 2026-12-11). The main-part pages keep their right-aligned heading with its subtitle.
  */
-function header(ctx: CanvasRenderingContext2D, data: SummaryCardData, x: number, y: number, maxWidth: number, k: number, align: 'center' | 'right' = 'right') {
-  if (data.title) tx(ctx, data.title, x, y, { size: Math.round(46 * k), weight: 800, align, dir: titleDir(data.title), maxWidth });
+function header(ctx: CanvasRenderingContext2D, data: SummaryCardData, x: number, y: number, maxWidth: number, k: number, align: 'center' | 'right' = 'right', titleSize = 46) {
+  if (data.title) tx(ctx, data.title, x, y, { size: Math.round(titleSize * k), weight: 800, align, dir: titleDir(data.title), maxWidth });
   if (data.subtitle) tx(ctx, data.subtitle, x, y + (data.title ? Math.round(54 * k) : 0), { size: Math.round(30 * k), weight: 500, align, dir: titleDir(data.subtitle), alpha: 0.72, maxWidth });
 }
 
@@ -176,7 +243,7 @@ function statRow(ctx: CanvasRenderingContext2D, stats: Array<{ label: string; va
   stats.forEach((stat, i) => {
     const cx = x1 - col * i - col / 2;
     tx(ctx, stat.value, cx, valueY, { size: valueSize, weight: 700, align: 'center', dir: 'ltr' });
-    tx(ctx, stat.label, cx, labelY, { size: labelSize, weight: 500, align: 'center', dir: 'rtl', alpha: 0.72 });
+    tx(ctx, stat.label, cx, labelY, { size: labelSize, weight: captionWeight(), align: 'center', dir: 'rtl', alpha: captionAlpha() });
   });
   ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.fillStyle = dark ? 'rgba(23,20,30,0.14)' : 'rgba(255,255,255,0.16)';
   for (let i = 1; i < n; i += 1) ctx.fillRect(Math.round(x1 - col * i) - 1, y + 6, 2, labelY - y - 4);
@@ -184,59 +251,144 @@ function statRow(ctx: CanvasRenderingContext2D, stats: Array<{ label: string; va
   return labelY - y + Math.round(12 * k);
 }
 
-function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, solid: boolean, withTrace = true): number {
+function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, solid: boolean, withTrace = true): void {
   const { size, data } = o;
   const look = o.look ?? DEFAULT_SUMMARY_LOOK;
   const L = look.layers;
   const story = size.height > STORY_MIN_HEIGHT;
   const k = story ? 1 : 0.86;
-  const boxed = look.style === 'card';
+  const px = (value: number) => Math.round(value * k);
+  const transparent = Boolean(look.sticker) || o.background.kind === 'transparent';
+  const stats = pickedStats(data, look);
+  const title = L.title ? data.title : '';
+  // A bib carries no structure strip (owner 2026-12-15): the big number and the row are the bib.
+  const stripOn = L.strip && look.style !== 'big' && data.strip.length > 0 && look.brand !== 'bib';
+  const cardOn = L.card && (Boolean(title) || stats.length > 0 || stripOn);
+
+  // The branding the sharer picked. A crest and a bib are parts of the card, and a giant seal on a transparent
+  // image needs the card's plate: with the card off the sticker stands in for them.
+  const picked = look.brand ?? DEFAULT_SUMMARY_BRAND;
+  const brand: SummaryBrand = cardOn || (picked === 'giant' && !transparent) ? picked : 'disc';
+  const bib = brand === 'bib';
+  const giantPlate = brand === 'giant' && transparent;
+  const plate = brand === 'crest' || bib || giantPlate;
+  const boxed = look.style === 'card' || plate;
   const inner = boxed ? 56 : 8;
   const x0 = PAD; const x1 = W - PAD; const pw = x1 - x0;
   const left = x0 + inner; const right = x1 - inner;
-  const stats = pickedStats(data, look);
-  const gap = Math.round(56 * k);
+  const gap = px(56);
 
   // What the card holds, top to bottom: the workout name, the big number, the row of numbers, the structure strip.
-  const title = L.title ? data.title : '';
-  const headH = title ? Math.round(46 * k) : 0;
-  const heroStat = look.style === 'row' ? null : stats.find((s) => s.key === 'distance') ?? (look.style === 'big' ? stats[0] ?? null : null);
-  const heroBase = Math.round((look.style === 'big' ? 300 : 210) * k);
-  const heroSize = heroStat ? rowSize(ctx, [heroStat.value], heroBase, pw - inner * 2 - Math.round(170 * k), 800) : 0;
+  // A bib always carries its big number, as a race bib does.
+  const titleH = title ? px(SUMMARY_TITLE_SIZE) : 0;
+  const heroStat = look.style === 'row' && !bib ? null : stats.find((s) => s.key === 'distance') ?? (look.style === 'big' || bib ? stats[0] ?? null : null);
+  const heroBase = px(look.style === 'big' ? 300 : 210);
+  const heroSize = heroStat ? rowSize(ctx, [heroStat.value], heroBase, pw - inner * 2 - px(170), 800) : 0;
   const heroH = heroStat ? Math.round(heroSize * 0.74) : 0;
-  const rowStats = look.style === 'big' ? [] : look.style === 'row' ? stats.map((s) => (s.key === 'distance' ? { ...s, label: data.labels.km } : s)) : stats.filter((s) => s !== heroStat);
+  const rowStats = look.style === 'big' ? [] : heroStat ? stats.filter((s) => s !== heroStat) : stats.map((s) => (s.key === 'distance' ? { ...s, label: data.labels.km } : s));
   const n = rowStats.length;
-  const rowValue = Math.round((n <= 2 ? 92 : n === 3 ? 76 : 64) * k);
+  const rowValue = px(n <= 2 ? 92 : n === 3 ? 76 : 64);
   const rowH = n ? Math.round(rowValue * 0.8 + 28 * k * 1.6 + 12 * k) : 0;
-  const stripOn = L.strip && look.style !== 'big' && data.strip.length > 0;
-  const stripH = stripOn ? Math.round(130 * k) : 0;
-  const legendH = stripOn ? Math.round(64 * k) : 0;
-  const blocks = [headH, heroH, rowH, stripH ? stripH + legendH : 0].filter((h) => h > 0);
-  const contentH = blocks.reduce((sum, h) => sum + h, 0) + gap * Math.max(0, blocks.length - 1);
-  const cardOn = L.card && blocks.length > 0;
+  const stripH = stripOn ? px(130) : 0;
+  const ls = px(SUMMARY_LEGEND_SIZE);
+  const legendH = stripOn ? Math.round(ls * 2.25) : 0;
+  const contentHeight = (headH: number) => {
+    const blocks = [headH, heroH, rowH, stripH ? stripH + legendH : 0].filter((h) => h > 0);
+    return blocks.reduce((sum, h) => sum + h, 0) + gap * Math.max(0, blocks.length - 1);
+  };
 
-  const brandRoom = story ? 150 : 120;
-  let bottom = size.height - brandRoom;
-  let top = cardOn ? bottom - contentH - inner * 2 : bottom;
-  const mapTop = story ? 110 : 70;
+  // The card's own padding: a crest leaves room for the disc on its top edge and the club's name under it, a bib
+  // for its header band, a giant seal's plate for the club's name at its foot.
+  const disc = px(SUMMARY_DISC_SIZE);
+  const bandH = px(150);
+  const topPad = brand === 'crest' ? px(216) : bib ? bandH + px(44) : inner;
+  const bottomPad = giantPlate ? px(74) + 40 : inner;
+  let bottom = size.height - px(brand === 'giant' && !giantPlate ? 150 : 100);
+  let headH = titleH;
+  let top = cardOn ? bottom - contentHeight(headH) - topPad - bottomPad : bottom;
   const behind = look.mapPlace === 'behind' && cardOn;
+  const mapWanted = withTrace && L.map && hasTrace(data);
+  const mapGap = brand === 'crest' ? px(98) + 50 : story ? 70 : 50;
   // Behind the text the map spans the whole image, faded so the numbers stay on top of it.
-  const mapBottom = behind ? bottom - 20 : cardOn ? top - (story ? 70 : 50) : bottom - 40;
-  const traced = withTrace && L.map && hasTrace(data) && mapBottom - mapTop > 220
+  const mapBottomOf = (cardTop: number) => (behind ? bottom - 20 : cardOn ? cardTop - mapGap : bottom - 40);
+  let mapTop = story ? 110 : 70;
+
+  // The sticker: in the image's corner above the map when the map is on top, else on the corner of the numbers.
+  const cornerTop = story ? 150 : 90;
+  let discAt: 'image' | 'block' | null = null;
+  if (brand === 'disc') {
+    const underDisc = cornerTop + disc + 10;
+    if (!cardOn || (mapWanted && !behind && mapBottomOf(top) - underDisc > 220)) { discAt = 'image'; mapTop = underDisc; }
+    else { discAt = 'block'; headH = px(150); top = bottom - contentHeight(headH) - topPad - bottomPad; }
+  }
+  const mapBottom = mapBottomOf(top);
+  const lilac = dark ? '#7048bc' : BRAND_LILAC;
+  if (brand === 'giant' && !giantPlate) drawBrandMark(ctx, data.brand, W - px(560), -px(250), px(820), lilac, 0.3, false);
+  const traced = mapWanted && mapBottom - mapTop > 220
     && drawTrace(ctx, { ...data.trace } as ShareCardData, PAD, mapTop, W - PAD * 2, mapBottom - mapTop, '#d9b8ff', solid || dark, behind ? 0.32 : 1);
-  if (!cardOn) return traced ? mapBottom : mapTop;
+  if (discAt === 'image') drawBrandDisc(ctx, data.brand, W - PAD - disc, cornerTop, disc, 0.14);
+  if (brand === 'giant' && !giantPlate) drawClubName(ctx, data.brand.name, W / 2, size.height - px(62), { size: px(30), weight: 700, gap: 10, color: ink(), alpha: 0.88, maxWidth: W - PAD * 2 });
+  if (!cardOn) return;
   if (!traced || behind) {
     // No map (turned off, or a treadmill run), or the map behind it: the card sits in the middle, not under an empty sky.
     const height = bottom - top;
     top = Math.round((size.height - height) / 2) - (look.sticker ? 0 : 30);
     bottom = top + height;
   }
-  // Minimal, row and big draw no box: the shadow the caller sets keeps the text legible on any ground.
-  if (boxed) panel(ctx, x0, top, pw, bottom - top, solid);
 
-  let y = top + inner;
-  if (headH) {
-    header(ctx, { ...data, title, subtitle: '' }, (left + right) / 2, y + Math.round(40 * k), pw - inner * 2, k, 'center');
+  // A plate carries its own ground, so the text on it needs no glow; a bib is paper, with dark ink and no shadow.
+  if (plate) {
+    halo = false;
+    if (bib) { dark = true; ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; }
+    else if (!dark) { ctx.shadowColor = 'rgba(0,0,0,0.25)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2; }
+  }
+  if (bib) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 36; ctx.shadowOffsetY = 12; ctx.fillStyle = BRAND_PAPER;
+    ctx.beginPath(); ctx.roundRect(x0, top, pw, bottom - top, 36); ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(x0, top, pw, bottom - top, 36); ctx.clip();
+    ctx.fillStyle = BRAND_NIGHT; ctx.fillRect(x0, top, pw, bandH);
+    ctx.restore();
+    const mark = px(108);
+    const markW = drawBrandMark(ctx, data.brand, x0 + 34, top + Math.round((bandH - mark) / 2), mark, '#ffffff');
+    const nameLeft = x0 + 34 + markW + 22;
+    drawClubName(ctx, data.brand.name, (nameLeft + x1 - 34) / 2, top + Math.round(bandH / 2) + px(15), { size: px(42), weight: 800, gap: 7, color: '#ffffff', maxWidth: x1 - 34 - nameLeft });
+    // The four pin holes of a race bib.
+    ctx.save(); ctx.fillStyle = 'rgba(23,20,30,0.82)';
+    for (const [hx, hy] of [[x0 + 38, top + bandH + 38], [x1 - 38, top + bandH + 38], [x0 + 38, bottom - 38], [x1 - 38, bottom - 38]]) { ctx.beginPath(); ctx.arc(hx, hy, 13, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  } else if (giantPlate) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0)';
+    ctx.beginPath(); ctx.roundRect(x0, top, pw, bottom - top, 44);
+    ctx.fillStyle = dark ? 'rgba(255,255,255,0.72)' : 'rgba(18,15,24,0.66)'; ctx.fill();
+    ctx.strokeStyle = dark ? 'rgba(23,20,30,0.1)' : 'rgba(255,255,255,0.18)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.clip();
+    drawBrandMark(ctx, data.brand, x0 - px(210), top - px(250), px(640), lilac, 0.3, false);
+    ctx.restore();
+    drawClubName(ctx, data.brand.name, W / 2, bottom - 54, { size: px(28), weight: 700, gap: 9, color: ink(), alpha: 0.85, maxWidth: pw - 96 });
+  } else if (boxed) {
+    // Minimal, row and big draw no box: the shadow the caller sets keeps the text legible on any ground.
+    panel(ctx, x0, top, pw, bottom - top, solid);
+  }
+  if (brand === 'crest') {
+    const crest = px(196);
+    drawBrandDisc(ctx, data.brand, Math.round((W - crest) / 2), top - Math.round(crest / 2), crest);
+    drawClubName(ctx, data.brand.name, W / 2, top + px(166), { size: px(28), weight: 700, gap: 9, color: ink(), alpha: 0.82, maxWidth: pw - 96 });
+  }
+
+  let y = top + topPad;
+  if (discAt === 'block') {
+    // The sticker on the corner of the numbers; the workout name is centred in what is left of that band.
+    const dx = boxed ? x0 - 18 : left - 14;
+    drawBrandDisc(ctx, data.brand, dx, y - px(boxed ? 116 : 78), disc, -0.14);
+    const nameLeft = dx + disc + 20;
+    if (title) header(ctx, { ...data, title, subtitle: '' }, (nameLeft + right) / 2, y + px(96), right - nameLeft, k, 'center', SUMMARY_TITLE_SIZE);
+    y += headH + gap;
+  } else if (headH) {
+    header(ctx, { ...data, title, subtitle: '' }, (left + right) / 2, y + Math.round(SUMMARY_TITLE_SIZE * 0.87 * k), pw - inner * 2 - (bib ? 60 : 0), k, 'center', SUMMARY_TITLE_SIZE);
     y += headH + gap;
   }
   if (heroStat) {
@@ -252,21 +404,21 @@ function drawSummary(ctx: CanvasRenderingContext2D, o: SummaryRenderOptions, sol
     y += heroH + gap;
   }
   if (n) {
-    if (look.style === 'row') {
+    if (look.style === 'row' || bib) {
       ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.fillStyle = dark ? 'rgba(23,20,30,0.25)' : 'rgba(255,255,255,0.35)'; ctx.fillRect(left, y - Math.round(gap / 2), right - left, 2); ctx.restore();
     }
     statRow(ctx, rowStats, left, right, y, k);
     y += rowH + gap;
   }
   if (stripOn) {
-    drawStrip(ctx, data.strip, left, y, right - left, stripH);
-    const items = [{ color: easyColor(), label: data.labels.warmCool }];
-    if (data.strip.some((bar) => bar.kind === 'work')) items.push({ color: workColor(), label: data.main ? `${data.labels.mainPart} · ${data.main.distanceKm.toFixed(1).replace(/\.0$/, '')} ${data.labels.km}` : data.labels.mainPart });
-    const ls = Math.round(28 * k);
-    const legendW = items.reduce((sum, item) => sum + ls * 0.8 + 12 + measure(ctx, item.label, 500, ls) + ls * 1.4, 0) - ls * 1.4;
-    legend(ctx, items, Math.round((left + right) / 2 + legendW / 2), y + stripH + Math.round(50 * k), ls);
+    // A caption under each chapter, as in the app's strip, instead of a colour legend.
+    const onlyStrides = data.strip.some((bar) => bar.kind === 'stride') && !data.strip.some((bar) => bar.part === 'warmup' && bar.kind === 'easy');
+    drawStrip(ctx, data.strip, left, y, right - left, stripH, {
+      warmup: onlyStrides ? data.labels.strides : data.labels.warmup,
+      main: data.main ? `${data.labels.mainPart} · ${data.main.distanceKm.toFixed(1).replace(/\.0$/, '')} ${data.labels.km}` : data.labels.mainPart,
+      cooldown: data.labels.cooldown,
+    }, ls);
   }
-  return bottom;
 }
 
 // ---- reps chart and grouped table -------------------------------------------------------------------------
@@ -422,20 +574,23 @@ export function drawSummaryImage(ctx: CanvasRenderingContext2D, o: SummaryRender
   drawBackground(ctx, o.size, sticker ? { kind: 'transparent' } : o.background);
   const solid = sticker || o.background.kind === 'transparent' || o.background.kind === 'photo';
   // Dark text sits on a light photo: a soft light halo instead of a dark shadow.
-  ctx.shadowColor = dark ? 'rgba(255,255,255,0.35)' : solid ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.25)';
-  ctx.shadowBlur = solid ? 12 : 6;
+  halo = !dark && (sticker || o.background.kind === 'transparent');
+  ctx.shadowColor = dark ? 'rgba(255,255,255,0.35)' : halo ? 'rgba(0,0,0,0.75)' : solid ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.25)';
+  ctx.shadowBlur = halo ? 8 : solid ? 12 : 6;
   ctx.shadowOffsetY = dark ? 0 : 2;
   const image = o.image;
-  let bottom = o.size.height;
-  if (image.kind === 'summary') bottom = drawSummary(ctx, o, solid);
-  else if (image.kind === 'main') drawMain(ctx, o, solid);
-  else if (image.kind === 'chart') drawChartPage(ctx, o, solid, image.page, image.pages);
-  else drawTablePage(ctx, o, solid, image);
-  // A sticker is cropped to its content: the brand goes right under it, not at the far bottom edge.
-  const brandSize = sticker && image.kind === 'summary' ? { ...o.size, height: Math.min(o.size.height, bottom + 110) } : o.size;
-  drawBrand(ctx, { brand: o.data.brand } as ShareCardData, brandSize, 64, ink());
+  // The summary carries the branding the sharer picked, as a part of its own layout (owner 2026-12-15). The other
+  // pages fill the image, so theirs stays a small mark at the foot.
+  if (image.kind === 'summary') drawSummary(ctx, o, solid);
+  else {
+    if (image.kind === 'main') drawMain(ctx, o, solid);
+    else if (image.kind === 'chart') drawChartPage(ctx, o, solid, image.page, image.pages);
+    else drawTablePage(ctx, o, solid, image);
+    drawBrandLockup(ctx, o.data.brand, o.size.height - 100, 64, ink(), halo);
+  }
   ctx.restore();
   dark = false;
+  halo = false;
 }
 
 /** The box of everything drawn (alpha above a whisper), padded; the whole canvas when nothing was drawn. */

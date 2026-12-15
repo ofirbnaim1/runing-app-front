@@ -11,6 +11,8 @@ const read = (path: string) => readFileSync(new URL(`../../../../${path}`, impor
 test('every planned-workout chart is the Library strip, never the motif chart', () => {
   const sites = [
     'src/app/screens/ScheduledWorkoutDetails.tsx',
+    // Home's Today card drew its own folded motif chart until 2026-12-15 (owner: "one chart everywhere").
+    'src/app/components/home/TodayCard.tsx',
     'src/app/components/coach-board/BoardChipPreview.tsx',
     'src/app/components/planning/FamilyCard.tsx',
     'src/app/components/planning/FamilyMatrixPane.tsx',
@@ -20,6 +22,7 @@ test('every planned-workout chart is the Library strip, never the motif chart', 
     const source = read(site);
     assert.match(source, /<StructureStrip /, site);
     assert.doesNotMatch(source, /<(?:Workout|Steps)StructureBar\b/, site);
+    assert.doesNotMatch(source, /layoutStructure|g-motif|g-step-fill/, site);
   }
   const summary = read('src/app/components/planning/WorkoutStructureBar.tsx');
   const panel = summary.slice(summary.indexOf('export function WorkoutSummaryPanel'));
@@ -49,6 +52,14 @@ test('the strip caption reads 5×1.5K@T and uses the resolved pace of a schedule
     const markup = renderToStaticMarkup(createElement(StructureStrip, { steps, still: true }));
     assert.match(markup, /data-testid="structure-strip"/);
     assert.doesNotMatch(markup, /data-tip=|tabindex/i);
+    // 2026-12-15, the owner's Home card: a warm-up and a cool-down ended by the lap button have no length, and the
+    // strip dropped their chapters; the chart showed the main part only. They keep a chapter, named without a length.
+    const open = { advancementType: 'lap_button_press', durationValue: null, durationUnit: '' };
+    const lapEnds = renderToStaticMarkup(createElement(StructureStrip, { steps: [{ ...steps[0], ...open }, steps[1], { ...steps[2], ...open }], still: true }));
+    assert.equal((lapEnds.match(/class="g-ss-ch is-side/g) ?? []).length, 2, 'both open ends are drawn');
+    assert.equal((lapEnds.match(/class="g-ss-easy"/g) ?? []).length, 2);
+    assert.match(lapEnds, /<span class="g-ss-cap">Warm-up<\/span>/);
+    assert.match(lapEnds, /<span class="g-ss-cap">Cool-down<\/span>/);
   } finally {
     await server.close();
   }
