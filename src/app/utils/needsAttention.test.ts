@@ -50,7 +50,9 @@ test('every backend reason has a human label and a short action', () => {
   ]);
   // Past-runs import: waiting for the file is a to-do, an import the athlete finished is information.
   assert.deepEqual(getAttentionReasonInfo('history_file_pending'), { reason: 'history_file_pending', label: 'Waiting for the past runs file', action: 'Ask them whether the file arrived by email', tone: 'partial' });
-  assert.deepEqual(getAttentionReasonInfo('history_imported'), { reason: 'history_imported', label: 'Past runs imported', action: 'Open the athlete', tone: 'neutral' });
+  assert.deepEqual(getAttentionReasonInfo('history_imported'), { reason: 'history_imported', label: 'Past runs imported', action: 'The imported runs', tone: 'neutral' });
+  // Reported 2026-12-15: "open" landed on the athlete page with no way to tell which runs were added.
+  assert.deepEqual(getAttentionLink('history_imported', 'ath 1'), { to: '/planning/athlete-view?athleteId=ath%201&focus=imported', label: 'The imported runs' });
   // Reported 2026-12-11: the row is named by what is missing, and a new athlete "installed", never "moved".
   assert.deepEqual(getAttentionReasonInfo('app_not_installed'), { reason: 'app_not_installed', label: 'App not installed', action: 'Ask them to add the app to the home screen', tone: 'partial' });
   assert.deepEqual(getAttentionReasonInfo('push_off'), { reason: 'push_off', label: 'Notifications off', action: 'Ask them to turn on notifications', tone: 'partial' });

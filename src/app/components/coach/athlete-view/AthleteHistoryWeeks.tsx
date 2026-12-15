@@ -25,11 +25,14 @@ export const HISTORY_FILTERS: ReadonlyArray<{ value: HistoryFilter; label: () =>
   { value: 'garmin', label: () => t('Unplanned') },
 ];
 
-/** The filter chips: All (default), coach, unplanned. */
-export function HistoryFilterChips({ value, onChange }: { value: HistoryFilter; onChange: (value: HistoryFilter) => void }) {
+const IMPORTED_FILTER = { value: 'imported' as const, label: () => t('Imported runs filter') };
+
+/** The filter chips: All (default), coach, unplanned, and "imported" when a past-runs import added runs. */
+export function HistoryFilterChips({ value, onChange, showImported = false }: { value: HistoryFilter; onChange: (value: HistoryFilter) => void; showImported?: boolean }) {
+  const filters = showImported ? [...HISTORY_FILTERS, IMPORTED_FILTER] : HISTORY_FILTERS;
   return (
     <div role="group" aria-label={t('History source filter')} className="flex flex-wrap gap-2" data-testid="history-filter-chips">
-      {HISTORY_FILTERS.map((item) => (
+      {filters.map((item) => (
         <button
           key={item.value}
           type="button"
@@ -54,9 +57,12 @@ type Props<T extends Row> = {
   renderRowActions: (row: T) => ReactNode;
 };
 
-/** Only "done" / "not done" for a coach workout; an unplanned run says so instead. */
-export function historyRowTag(row: Pick<Row, 'origin' | 'status' | 'date'>, todayIso?: string): { label: string; tone: 'good' | 'neutral' | 'bad' } | null {
-  if (row.origin === 'garmin') return { label: t('Unplanned'), tone: 'neutral' };
+/**
+ * Only "done" / "not done" for a coach workout; an unplanned run says so instead, and a run a past-runs import added
+ * says "imported" (one tag, never both).
+ */
+export function historyRowTag(row: Pick<Row, 'origin' | 'status' | 'date' | 'historyImportId'>, todayIso?: string): { label: string; tone: 'good' | 'neutral' | 'bad' } | null {
+  if (row.origin === 'garmin') return { label: row.historyImportId ? t('Imported') : t('Unplanned'), tone: 'neutral' };
   if (row.status === 'completed') return { label: t('Completed'), tone: 'good' };
   if (row.status === 'scheduled' && (!todayIso || row.date.slice(0, 10) < todayIso)) return { label: t('Not done'), tone: 'bad' };
   return null;

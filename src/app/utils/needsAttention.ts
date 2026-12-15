@@ -93,7 +93,7 @@ const REASON_INFO: Record<string, Omit<AttentionReasonInfo, 'reason'>> = {
   app_moved: { label: tk('Moved to the new address'), action: tk('Nothing to do'), tone: 'neutral' },
   app_installed: { label: tk('Installed the app'), action: tk('Nothing to do'), tone: 'neutral' },
   history_file_pending: { label: tk('Waiting for the past runs file'), action: tk('Ask them whether the file arrived by email'), tone: 'partial' },
-  history_imported: { label: tk('Past runs imported'), action: tk('Open the athlete'), tone: 'neutral' },
+  history_imported: { label: tk('Past runs imported'), action: tk('The imported runs'), tone: 'neutral' },
 };
 
 function normalize(reason: string | null | undefined): string {
@@ -290,6 +290,10 @@ export function getAttentionLink(reason: string | null | undefined, athleteId: s
     case 'race_to_approve':
       // The athlete page opens the suggested race itself, with "Confirm race"; confirming returns to where the coach came from.
       return { to: `/planning/athlete-view?athleteId=${id}&focus=race`, label: t('Approve the race') };
+    case 'history_imported':
+      // The athlete page opens on the previous weeks with only the imported runs, their count and days on top: the
+      // coach could not tell which runs the import added (2026-12-15).
+      return { to: `/planning/athlete-view?athleteId=${id}&focus=imported`, label: t('The imported runs') };
     case 'intake_submitted':
       // The athlete page opens on the intake tab, with the answers and the flags.
       return { to: `/planning/athlete-view?athleteId=${id}&tab=intake`, label: t('Intake') };
