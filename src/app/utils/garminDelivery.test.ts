@@ -37,13 +37,13 @@ test('sent time reads as today, a weekday within the week, or a date before that
   assert.equal(formatSentAt('not a date', NOW), '');
 });
 
-test('athlete: a sent workout says when, and that it reaches the watch on its next sync', () => {
+test('athlete: a sent workout says when, with no second line', () => {
   const ui = resolveDeliveryStatusUi({ deliveryStatus: 'sent', sentAt: localIso(2026, 10, 13, 7, 12) }, { now: NOW });
   assert.ok(ui);
   assert.equal(ui.state, 'sent');
   assert.equal(ui.tone, 'planned');
   assert.equal(ui.title, 'Sent to Garmin · Tue 07:12');
-  assert.equal(ui.hint, 'It reaches your watch the next time it syncs.');
+  assert.equal(ui.hint, '', 'no second line for the athlete (owner 2026-12-15)');
   assert.equal(ui.action, null);
 
   const withoutTime = resolveDeliveryStatusUi({ deliveryStatus: 'sent', sentAt: null }, { now: NOW });
