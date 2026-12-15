@@ -141,14 +141,17 @@ export function StructureStrip({ steps, pace = NO_PACE, className, still = false
   const warmup = extentOf(parts.warmup);
   const cooldown = extentOf(parts.cooldown);
   const caption = mainCaption(steps, pace);
-  const warmupText = warmup ? t('Warm-up {extent}', { extent: warmup }) : strides ? t('Strides') : '';
-  const cooldownText = cooldown ? t('Cool-down {extent}', { extent: cooldown }) : '';
+  // An open warm-up or cool-down (ended by the lap button) has no length to write, but it is still a step of the
+  // workout: it keeps its chapter, named without a length (owner 2026-12-15: his open warm-up vanished from Home).
+  const hasWarmup = parts.warmup.length > 0;
+  const warmupText = warmup ? t('Warm-up {extent}', { extent: warmup }) : hasWarmup ? t('Warm-up') : strides ? t('Strides') : '';
+  const cooldownText = cooldown ? t('Cool-down {extent}', { extent: cooldown }) : parts.cooldown.length > 0 ? t('Cool-down') : '';
   const bookendTip = (text: string, list: ReadonlyArray<WorkoutStep>) => [text, targetOf(list[0], pace)].filter(Boolean).join(' · ');
   const stridesTip = parts.strides.map((set) => {
     const run = (set.children ?? []).find((child) => !isRest(child));
     return run ? countedExtent(repeatsOf(set), run) : ltr(`${repeatsOf(set)}×`);
   }).join(' + ');
-  const label = [warmupText, strides && warmup ? `${t('Strides')} ${stridesTip}` : '', [caption.label, caption.pace ? t('pace {pace}/km', { pace: caption.pace }) : '', caption.rest].filter(Boolean).join(' · '), cooldownText]
+  const label = [warmupText, strides && hasWarmup ?`${t('Strides')} ${stridesTip}` : '', [caption.label, caption.pace ? t('pace {pace}/km', { pace: caption.pace }) : '', caption.rest].filter(Boolean).join(' · '), cooldownText]
     .filter(Boolean).join(' · ');
 
   return (
@@ -157,7 +160,7 @@ export function StructureStrip({ steps, pace = NO_PACE, className, still = false
       {warmupText ? (
         <div className="g-ss-ch is-side is-first">
           <div className="g-ss-bars">
-            {warmup ? <i className="g-ss-easy" {...tip(bookendTip(warmupText, parts.warmup))} /> : null}
+            {hasWarmup ? <i className="g-ss-easy" {...tip(bookendTip(warmupText, parts.warmup))} /> : null}
             {strides ? (
               <span className="g-ss-strides" {...tip(`${t('Strides')} ${stridesTip}`)}>
                 {Array.from({ length: Math.min(strides, 10) }, (_, index) => <i key={index} />)}
