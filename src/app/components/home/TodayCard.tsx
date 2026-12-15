@@ -354,9 +354,10 @@ export function TodayCard({
       ) : null}
       <div className="g-stretch-body flex min-w-0 flex-col gap-2.5">
         <Header chip={chip} />
-        {/* Why the workout did not reach the watch: written out, since a phone has no hover for the title. */}
-        {kind === 'planned' && delivery?.hint ? (
-          <p className={cn('t-small m-0 min-w-0', delivery.state === 'failed' ? 'g-tone-bad' : 'g-muted')} data-testid="today-delivery-hint">{delivery.hint}</p>
+        {/* Why the workout did not reach the watch: written out, since a phone has no hover for the title. Only a
+            failure gets a line: "it reaches your watch on the next sync" under "sent" is not needed (owner 2026-12-15). */}
+        {kind === 'planned' && delivery?.state === 'failed' && delivery.hint ? (
+          <p className="t-small g-tone-bad m-0 min-w-0" data-testid="today-delivery-hint">{delivery.hint}</p>
         ) : null}
 
         {kind === 'planned' ? (
