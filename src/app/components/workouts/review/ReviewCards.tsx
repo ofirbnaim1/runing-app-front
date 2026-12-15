@@ -19,7 +19,7 @@ import { formatAppDate, formatDuration } from '../../../utils/formatters';
 import { GlassCard } from '../../glass';
 import { cn } from '../../ui/utils';
 import { blockName, describePartial } from './ExecutionProfile';
-import { dotPosition, scaleFit, endBlocks, ladderBlocks, ladderItems, ladderSummary, plannedLengthLabel, restAfter, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, stridesRows, targetTip, valueTone, wholeSummary, type ExtraRun, type LadderItem } from './segment-ladder';
+import { dotPosition, scaleFit, endBlocks, ladderBlocks, ladderItems, ladderSummary, plannedLengthLabel, restAfter, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, stridesRows, summaryLead, targetTip, valueTone, wholeSummary, type ExtraRun, type LadderItem } from './segment-ladder';
 import { CommentImage } from '../WorkoutThread';
 import { effortWord, feelInPlaceOfTarget, floatName, isRestType, segmentName, segmentTypeOf, typeChips, type SegmentType } from './segment-ladder-filters';
 import { t } from '../../../i18n/i18n.ts';
@@ -305,7 +305,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null, 
   };
   const lead = ofMain ? setsName(items) || main.name || null : restView && picked.length > 0 ? restLead() : null;
   const summary = [
-    lead,
+    summaryLead(lead),
     (typeFilter == null || ofMain) && main.hits ? t('{hits} segments in target', { hits: main.hits }) : null,
     // To the hundredth, as the rows and Garmin sum it (owner 2026-11-18: 8 × 1.00 + 4 × 0.51 is 10.04, not 10.0).
     own.distanceKm != null ? t('{value} km', { value: own.distanceKm.toFixed(2) }) : null,

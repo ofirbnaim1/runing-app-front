@@ -4,7 +4,8 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { BAND_END, BAND_START, dotPosition, scaleFit, segmentMark, endBlocks, extraAfterWorkout, ladderBlocks, ladderItems, ladderSummary, stridesRows, lapLabel, plannedLengthLabel, restAfter, segmentLengthLabel, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone, wholeSummary } from './segment-ladder.ts';
+import { BAND_END, BAND_START, dotPosition, scaleFit, segmentMark, endBlocks, extraAfterWorkout, ladderBlocks, ladderItems, ladderSummary, stridesRows, lapLabel, plannedLengthLabel, restAfter, segmentLengthLabel, setLengthLabel, setPartsLabel, setStats, setsName, summaryLead, targetTip, valueTone, wholeSummary } from './segment-ladder.ts';
+import { getLang, setLang } from '../../../i18n/i18n.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 
 const pace = { targetUnit: 'pace' as const, targetFast: 335, targetSlow: 345, oneSided: false };
@@ -315,6 +316,26 @@ test('a pass of a multi-step repeat is one set row; a plain repeat keeps a row p
   // 10 × 400 m with rests: one work step per pass, so a row per rep.
   const reps = [1, 2, 3].map((iteration) => block({ stepIndex: iteration * 2, key: `r${iteration}`, plannedDistanceKm: 0.4, repeat: { parentStepIndex: 1, iteration, count: 3 } }));
   assert.deepEqual(ladderItems(reps).map((item) => item.kind), ['single', 'single', 'single']);
+});
+
+test('the summary lead with a Latin unit is isolated in a Hebrew line, so the km after it is not pulled into it', () => {
+  // Owner 2026-12-15: "5 × 5m · 3.75 ק"מ" was drawn as "5 × 3.75 · 5m", read as "3.75 times 5".
+  const before = getLang();
+  setLang('he');
+  try {
+    assert.equal(summaryLead('5 × 5m'), '⁦5 × 5m⁩');
+    assert.equal(summaryLead('6 × 90s'), '⁦6 × 90s⁩');
+    assert.equal(summaryLead('90s'), '⁦90s⁩');
+    // A Hebrew lead reads right-to-left with the rest of the line as it is.
+    assert.equal(summaryLead('800 מ\''), '800 מ\'');
+    assert.equal(summaryLead('5 × 1.2 ק"מ'), '5 × 1.2 ק"מ');
+    assert.equal(summaryLead(null), null);
+  } finally {
+    setLang(before);
+  }
+  // Both leads of the line (the main part's and the rests') go through it.
+  const card = readFileSync(new URL('./ReviewCards.tsx', import.meta.url), 'utf8');
+  assert.match(card, /const summary = \[\s*summaryLead\(lead\),/);
 });
 
 test('a set row shows total pace and time-weighted heart rate', () => {
