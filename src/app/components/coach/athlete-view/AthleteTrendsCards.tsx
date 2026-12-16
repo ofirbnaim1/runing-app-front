@@ -2,7 +2,7 @@
 // the hero with a tappable quality tile, weekly volume against the plan, cumulative km against the period
 // before, the signals, and the sheet that lists the quality workouts not done.
 import { useId, type ReactNode } from 'react';
-import { ChevronDown, ChevronLeft } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { getLocale, ltr, t, tn } from '../../../i18n/i18n';
 import type { CoachPeriod, CoachTrends, SignalTone, TrendSignal } from '../../../utils/coachTrends';
 import { dayMonth, formatKm, kmAxis, weekRange } from '../../../utils/progressText';
@@ -357,18 +357,5 @@ export function MissedQualitySheet({ period, trends, open, onOpenChange, onOpenW
         </div>
       ) : null}
     </BottomSheet>
-  );
-}
-
-/** Phone: load and fitness stay folded at the bottom until opened. */
-export function FoldedCard({ title, sub, onOpen }: { title: string; sub: string; onOpen: () => void }) {
-  return (
-    <button type="button" onClick={onOpen} aria-expanded={false} className="g-glass g-card flex w-full min-w-0 items-center justify-between gap-3 text-start" data-testid="trends-load-folded">
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-[16px] font-semibold text-g-text">{title}</span>
-        <span className="text-[14px] text-g-muted">{sub}</span>
-      </span>
-      <ChevronDown className="h-5 w-5 shrink-0 text-g-muted" aria-hidden="true" />
-    </button>
   );
 }
