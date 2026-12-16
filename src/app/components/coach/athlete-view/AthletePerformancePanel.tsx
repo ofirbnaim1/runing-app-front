@@ -1,19 +1,17 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pencil } from 'lucide-react';
-import type { TrainingLoadResponseDto, WeeklyRunningTargetDto } from '../../../api/contracts';
+import type { WeeklyRunningTargetDto } from '../../../api/contracts';
 import type { AthleteWeeklySummaryResponse } from '../../../api/planning-contracts';
 import { getCoachAthleteWeeklySummary } from '../../../api/coach';
 import { t } from '../../../i18n/i18n.ts';
 import { getWeekStart } from '../../../utils/coachGlass';
 import { ADHERENCE_HINT, ADHERENCE_LABEL, EXECUTION_HINT, EXECUTION_LABEL, buildPlanScores } from '../../../utils/planScores';
-import { FitnessCard, type FitnessLoad } from '../../fitness/FitnessCard';
-import { GlassCard, Ring, SegmentedControl } from '../../glass';
-import { TrainingLoadCard, type Loadable } from '../CoachAthleteInsights';
+import { GlassCard, Ring } from '../../glass';
+import type { Loadable } from '../CoachAthleteInsights';
 import { WeekNavigator } from '../WeekNavigator';
-import { buildCoachTrends, firstRunDay, inWindow, longestCoveredPeriod, periodCovered, type CoachPeriod, type CoachRun, type CoachWindow } from '../../../utils/coachTrends';
+import { buildCoachTrends, firstRunDay, longestCoveredPeriod, periodCovered, type CoachPeriod, type CoachRun } from '../../../utils/coachTrends';
 import type { ProgressPlan } from '../../../utils/progressPeriods';
-import { addDaysToKey } from '../../../utils/weeklySummary';
-import { FoldedCard, MissedQualitySheet, NotEnoughData, PeriodSelector, TrendsCumulative, TrendsHero, TrendsSignals, TrendsVolume } from './AthleteTrendsCards';
+import { MissedQualitySheet, NotEnoughData, PeriodSelector, TrendsCumulative, TrendsHero, TrendsSignals, TrendsVolume } from './AthleteTrendsCards';
 import type { WorkoutComparisonMainSetDto } from '../../../api/contracts';
 import { fetchRunMainParts } from '../../../api/runcompare';
 import {
@@ -85,9 +83,6 @@ type Props = {
   weeklyTarget: WeeklyRunningTargetDto | null;
   /** Saves the target in kilometres; resolves with an error line, or '' when it was saved. */
   onSaveTarget: (km: number) => Promise<string>;
-  trainingLoad: Loadable<TrainingLoadResponseDto>;
-  fitness: FitnessLoad;
-  onFitnessRetry: () => void;
   /** The athlete's runs and planned workouts, loaded by the screen; every card is built from them. */
   runs: ReadonlyArray<CoachRun>;
   plans: ReadonlyArray<ProgressPlan>;
@@ -250,44 +245,12 @@ function WeekCard({ athleteId, todayIso, currentWeek, weeklyTarget, onSaveTarget
   );
 }
 
-type LoadView = 'load' | 'fitness';
-
-/** Training load and fitness in one card: the same two charts as before, behind a segmented toggle. */
-function LoadFitnessCard({ trainingLoad, fitness, onFitnessRetry }: Pick<Props, 'trainingLoad' | 'fitness' | 'onFitnessRetry'>) {
-  const [view, setView] = useState<LoadView>('load');
-  const options: Array<{ value: LoadView; label: ReactNode }> = [
-    { value: 'load', label: t('Load') },
-    { value: 'fitness', label: t('Fitness') },
-  ];
-  return (
-    <GlassCard as="section" aria-labelledby="athlete-load-fitness" className="flex min-w-0 flex-col gap-3" data-testid="athlete-load-fitness">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <h2 className="g-label m-0" id="athlete-load-fitness">{view === 'load' ? t('Training load · TRIMP') : t('Fitness & form')}</h2>
-        <SegmentedControl<LoadView> ariaLabel={t('Load and fitness')} value={view} onChange={setView} options={options} />
-      </div>
-      {view === 'load'
-        ? <TrainingLoadCard load={trainingLoad} bare />
-        : <FitnessCard load={fitness} audience="athlete" labelId="athlete-fitness" onRetry={onFitnessRetry} bare />}
-    </GlassCard>
-  );
-}
-
-/** Keeps only the weeks / days of the shown period, so the two charts follow the selector too. */
-/** Load bars by week: for a single week, the 4 weeks before it give the one bar its context. */
-function sliceLoad(load: Loadable<TrainingLoadResponseDto>, window: CoachWindow): Loadable<TrainingLoadResponseDto> {
-  const range = window.weeks === 1 ? { ...window, start: addDaysToKey(window.start, -28) } : window;
-  return load.status === 'ready' ? { status: 'ready', data: { ...load.data, weeks: inWindow(load.data.weeks, (week) => week.weekStart, range) } } : load;
-}
-
-function sliceFitness(fitness: FitnessLoad, window: CoachWindow): FitnessLoad {
-  return fitness.status === 'ready' ? { status: 'ready', data: { ...fitness.data, days: inWindow(fitness.data.days, (day) => day.date, window) } } : fitness;
-}
-
 /**
  * Coach athlete view, "Performance" tab: one selector (week, 1–4 months) drives every card.
- * Week: the week card, cumulative by day against last week, signals, load, the runs of the week. Months: the
- * verdict on the paces, hero, main-part pace by week, weekly volume, load, then every run by week.
- * Phone: one column, load folded at the bottom. Computer: hero + signals beside volume + cumulative + load.
+ * Week: the week card, cumulative by day against last week, signals, the runs of the week. Months: the
+ * verdict on the paces, hero, main-part pace by week, weekly volume, then every run by week.
+ * Phone: one column. Computer: hero + signals beside volume + cumulative.
+ * No training load / fitness card on the coach side (owner 2026-12-16: "תמחק את העומס וכושר").
  */
 export function AthletePerformancePanel(props: Props) {
   const { runs, plans, todayIso, maxHr } = props;
@@ -299,15 +262,12 @@ export function AthletePerformancePanel(props: Props) {
   const setPeriod = (value: CoachPeriod) => setPicked(value);
   const [weekStart, setWeekStart] = useState(() => getWeekStart(props.todayIso));
   const [missedOpen, setMissedOpen] = useState(false);
-  const [loadOpen, setLoadOpen] = useState(false);
   const [filter, setFilter] = useState<ProgressFilter>(ALL_PROGRESS_KINDS);
   const week = period === 'week';
   const trends = useMemo(
     () => buildCoachTrends({ period, runs, plans, today: todayIso, weekStart: week ? weekStart : undefined, maxHr: maxHr ?? undefined }),
     [period, runs, plans, todayIso, week, weekStart, maxHr],
   );
-  const trainingLoad = useMemo(() => sliceLoad(props.trainingLoad, trends.window), [props.trainingLoad, trends.window]);
-  const fitness = useMemo(() => sliceFitness(props.fitness, trends.window), [props.fitness, trends.window]);
   const loading = Boolean(props.workoutsLoading) && runs.length === 0;
   const covered = loading || periodCovered(period, firstDay, todayIso);
 
@@ -329,18 +289,6 @@ export function AthletePerformancePanel(props: Props) {
       mainLoading={mainLoading && parts.size === 0}
     />
   );
-  const loadCard = (
-    <>
-      <div className={loadOpen ? 'min-w-0' : 'hidden min-w-0 lg:block'}>
-        <LoadFitnessCard trainingLoad={trainingLoad} fitness={fitness} onFitnessRetry={props.onFitnessRetry} />
-      </div>
-      {loadOpen ? null : (
-        <div className="min-w-0 lg:hidden">
-          <FoldedCard title={t('Training load and fitness')} sub={t('TRIMP, fitness and form')} onOpen={() => setLoadOpen(true)} />
-        </div>
-      )}
-    </>
-  );
 
   if (!week) {
     return (
@@ -358,7 +306,6 @@ export function AthletePerformancePanel(props: Props) {
               </div>
               <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
                 <TrendsVolume trends={trends} />
-                {loadCard}
               </div>
             </div>
             <DurabilityTrendCard athleteEmail={props.athleteEmail} titles={runTitles} onOpenRun={props.onOpenActivity} />
@@ -393,7 +340,6 @@ export function AthletePerformancePanel(props: Props) {
         <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
           <TrendsCumulative period={period} trends={trends} />
           <div className="min-w-0 lg:hidden"><TrendsSignals period={period} trends={trends} /></div>
-          {loadCard}
         </div>
       </div>
       ) : null}

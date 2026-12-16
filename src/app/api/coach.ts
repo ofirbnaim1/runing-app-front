@@ -119,7 +119,6 @@ import type {
   AthleteTrainingProfileDto,
   LinkPlannedWorkoutActivityRequestDto,
   TrainingLoadResponseDto,
-  FitnessResponseDto,
   WeeklyRunningTargetDto,
 } from './contracts';
 import type {
@@ -679,15 +678,6 @@ export async function unlinkAssignmentActivity(assignedWorkoutId: string) {
   return response.data;
 }
 
-// B16: daily fitness, fatigue and form of an athlete of the coach's club; `days` 7–120 (90 on the server).
-export async function getCoachAthleteFitness(athleteId: string, days?: number) {
-  const response = await cachedGet<FitnessResponseDto>(
-    `/api/coach/athletes/${encodeURIComponent(athleteId)}/fitness`,
-    days ? { params: { days } } : undefined,
-  );
-  return response.data;
-}
-
 // Coach only: durability of one run of 90+ moving minutes (heart rate against pace over the run).
 export async function getCoachRunDurability(athleteEmail: string, activityId: string) {
   const response = await cachedGet<DurabilityRunResponse>(
@@ -704,7 +694,6 @@ export async function getCoachDurabilityTrend(athleteEmail: string, days?: numbe
   });
   return response.data;
 }
-
 
 // Coach "Training Day": every athlete's plan and run for one local day (yyyy-MM-dd; omitted = today).
 export async function getCoachDayReport(date?: string) {

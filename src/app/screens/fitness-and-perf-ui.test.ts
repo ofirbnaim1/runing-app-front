@@ -17,25 +17,12 @@ test('Progress shows the athlete their own fitness and freshness (90 days) with 
   assert.match(card, /toApiError\(error\)\.message/);
 });
 
-test('the coach athlete view shows the same card for the selected athlete', () => {
+test('the coach side has no training load / fitness card (owner 2026-12-16: "תמחק את העומס וכושר")', () => {
   const view = read('src/app/screens/PlanningAthleteView.tsx');
-  assert.match(view, /getCoachAthleteFitness\(athleteInsightsId, 120\)/);
-  assert.match(view, /fitness=\{fitness\}/);
-  assert.match(read('src/app/components/coach/athlete-view/AthletePerformancePanel.tsx'), /<FitnessCard load=\{fitness\} audience="athlete"/);
-});
-
-test('the card has a legend, axes with units, a one-line explanation and the form as a word', () => {
-  const card = read('src/app/components/fitness/FitnessCard.tsx');
-  assert.match(card, /\{t\('Fitness'\)\}/);
-  assert.match(card, /\{t\('Fatigue'\)\}/);
-  assert.match(card, /Form \(bars\)/);
-  assert.match(card, /Values in TRIMP points/);
-  assert.match(card, /\{t\(FITNESS_EXPLANATION\)\}/);
-  assert.match(card, /\{summary\.label\.word\}/);
-  assert.match(card, /role="img"/);
-  assert.match(card, /aria-live="polite"/);
-  assert.match(card, /Add resting HR and max HR to the athlete profile/);
-  assert.match(card, /min-h-11/);
+  const panel = read('src/app/components/coach/athlete-view/AthletePerformancePanel.tsx');
+  assert.doesNotMatch(view, /getCoachAthleteFitness|fitness=\{fitness\}/);
+  assert.doesNotMatch(panel, /FitnessCard|TrainingLoadCard|LoadFitnessCard|athlete-load-fitness|Training load and fitness/);
+  assert.doesNotMatch(read('src/app/api/coach.ts'), /\/fitness`/);
 });
 
 test('the coach hub loads the dashboard and the pending proposals, and no longer the planning counts', () => {
@@ -43,8 +30,6 @@ test('the coach hub loads the dashboard and the pending proposals, and no longer
   assert.match(hub, /getCoachDashboard\(/);
   assert.match(hub, /fetchCoachMetricProposals\(\{ status: 'pending' \}\)/);
   assert.doesNotMatch(hub, /getPlanningAthletes|getPlanningGroups|getWorkoutTemplates|listCoachAssignments|getCoachPlanningSummary/);
-  const coach = read('src/app/api/coach.ts');
-  assert.match(coach, /`\/api\/coach\/athletes\/\$\{encodeURIComponent\(athleteId\)\}\/fitness`/);
   assert.match(read('src/app/api/runcompare.ts'), /cachedGet<FitnessResponseDto>\('\/api\/athlete\/fitness'/);
 });
 
