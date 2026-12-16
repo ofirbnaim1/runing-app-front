@@ -4,11 +4,12 @@
 import { useId, type ReactNode } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { getLocale, ltr, t, tn } from '../../../i18n/i18n';
-import type { CoachPeriod, CoachTrends, SignalTone, TrendSignal } from '../../../utils/coachTrends';
+import type { CoachPeriod, CoachTrends, SignalTone, TrendSignal, TrendWeek } from '../../../utils/coachTrends';
 import { dayMonth, formatKm, kmAxis, weekRange } from '../../../utils/progressText';
 import { GlassCard, ProgressBar, SegmentedControl, ToneBadge } from '../../glass';
 import { BottomSheet } from '../../ui/bottom-sheet';
 import { CHART_COLORS, ChartLegend, LegendItem, LineChart, ReadoutRow, ReadoutTitle, Swatch, VolumeChart, type AxisLabel } from '../../progress/ProgressCharts';
+import { VolumeReadout } from '../../progress/VolumeReadout';
 import { ProgressCard, ProgressLead, ProgressNote, ProgressTile, TileUnit } from '../../progress/ProgressCardParts';
 
 const QUALITY_ACCENT = '#e58bff';
@@ -150,6 +151,11 @@ export function TrendsHero({ period, trends, onOpenQuality }: { period: CoachPer
   );
 }
 
+/** Hover readout of one week in the coach's volume chart (the same readout as the athlete's). */
+export function VolumeWeekReadout({ week }: { week: TrendWeek }) {
+  return <VolumeReadout title={week.isCurrent ? t('This week (to date)') : t('Week {range}', { range: weekRange(week.weekStart) })} bar={week} />;
+}
+
 /** Weekly km against the plan, with the steadiness line on top. */
 export function TrendsVolume({ trends }: { trends: CoachTrends }) {
   const { weeks } = trends;
@@ -162,17 +168,7 @@ export function TrendsVolume({ trends }: { trends: CoachTrends }) {
     const week = weeks[index];
     return week.isCurrent ? { text: t('This week'), strong: true } : { text: dayMonth(week.weekStart) };
   };
-  const tooltip = (index: number) => {
-    const week = weeks[index];
-    return (
-      <>
-        <ReadoutTitle>{week.isCurrent ? t('This week (to date)') : t('Week {range}', { range: weekRange(week.weekStart) })}</ReadoutTitle>
-        <ReadoutRow swatch={<Swatch color={CHART_COLORS.done} />} label={t('Done from the plan')} value={t('{km} km', { km: formatKm(week.plannedDoneKm) })} />
-        {week.unplannedKm > 0 ? <ReadoutRow swatch={<Swatch kind="hatch" />} label={t('Unplanned')} value={t('{km} km', { km: formatKm(week.unplannedKm) })} /> : null}
-        {week.plannedKm > 0 ? <ReadoutRow swatch={<Swatch kind="outline" />} label={t('Planned')} value={t('{km} km', { km: formatKm(week.plannedKm) })} /> : null}
-      </>
-    );
-  };
+  const tooltip = (index: number) => <VolumeWeekReadout week={weeks[index]} />;
   const jump = trends.signals.find((signal): signal is Extract<TrendSignal, { kind: 'jump' }> => signal.kind === 'jump' && signal.tone === 'warn');
   const steady = trends.closedWeeks > 0 && trends.steadyWeeks / trends.closedWeeks >= 0.7;
   return (
