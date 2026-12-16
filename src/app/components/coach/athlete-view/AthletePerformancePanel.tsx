@@ -27,6 +27,7 @@ import {
   type ProgressRow,
 } from '../../../utils/athleteProgress';
 import { MainPaceCard, ProgressRunsTable, ProgressVerdictCard } from './AthleteProgressCards';
+import { DurabilityTrendCard } from '../../durability/DurabilityTrendCard';
 
 /** The period shown first: 3 months, the span where a pace trend shows (shorter when the history is shorter). */
 export const PERFORMANCE_DEFAULT_PERIOD: CoachPeriod = '3';
@@ -101,6 +102,8 @@ type Props = {
   athleteEmail?: string;
   /** A row of the runs table opens the run. */
   onOpenRun?: (run: ProgressRow) => void;
+  /** A row of the durability card opens the run. */
+  onOpenActivity?: (activityId: string) => void;
 };
 
 type ShownWeek = { status: 'loading' } | { status: 'ready'; data: AthleteWeeklySummaryResponse } | { status: 'unavailable' };
@@ -315,6 +318,8 @@ export function AthletePerformancePanel(props: Props) {
   const weekStarts = useMemo(() => [...progressWeeks].reverse().map((item) => item.weekStart), [progressWeeks]);
   const paceSeries = useMemo(() => paceSeriesByWeek(rows, trends.window), [rows, trends.window]);
   const verdict = useMemo(() => buildProgressVerdict(rows), [rows]);
+  // The durability rows use the same names as the runs table (the plan's title, not the watch's).
+  const runTitles = useMemo(() => new Map(rows.filter((row) => row.kind !== 'unplanned' && row.name).map((row) => [row.activityId, row.name] as const)), [rows]);
   const runsTable = (
     <ProgressRunsTable
       weeks={progressWeeks}
@@ -356,6 +361,7 @@ export function AthletePerformancePanel(props: Props) {
                 {loadCard}
               </div>
             </div>
+            <DurabilityTrendCard athleteEmail={props.athleteEmail} titles={runTitles} onOpenRun={props.onOpenActivity} />
             {runsTable}
           </>
         ) : null}
@@ -392,6 +398,7 @@ export function AthletePerformancePanel(props: Props) {
       </div>
       ) : null}
       {covered ? runsTable : null}
+      <DurabilityTrendCard athleteEmail={props.athleteEmail} titles={runTitles} onOpenRun={props.onOpenActivity} />
       <MissedQualitySheet period={period} trends={trends} open={missedOpen} onOpenChange={setMissedOpen} onOpenWorkouts={props.onOpenWorkouts} />
     </div>
   );

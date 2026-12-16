@@ -37,6 +37,7 @@ import { buildAltitudeProfile, formatGrade, lapGrades } from '../utils/streamAna
 import { buildPlanSpans } from '../utils/planOverlay';
 import { WorkoutThreadSection } from '../components/workouts/WorkoutThreadSection';
 import { RaceForecastResultCard } from '../components/coach/race-forecast/RaceForecastResultCard';
+import { DURABILITY_SECTION_ID, DurabilityRunCard, durabilityCardShown, useRunDurability } from '../components/durability/DurabilityRunCard';
 import { AthleteFeedbackChip, FEEDBACK_CARD_ID, PainFlag } from '../components/workouts/AthleteFeedback';
 import { useSession } from '../session-provider';
 import { formatAppDate, formatDistance, formatDuration, formatPace } from '../utils/formatters';
@@ -173,6 +174,8 @@ export function WorkoutDetails() {
   // Fartlek: the chart shows every work and rest segment (10×1′/1′ = 10 + 10).
   const isFartlek = inferWorkoutTypeFromName(fartlekTitle) === 'fartlek' || parseIntervalPattern(fartlekTitle) != null;
   const { state: watchStreamState, retry: retryStream } = useWorkoutStream(athleteEmail, id);
+  // Coach only, runs of 90+ moving minutes: how long the heart held the pace (owner 2026-12-16).
+  const durability = useRunDurability(!isAthlete && !workout?.isTreadmill, athleteEmail, workout?.activityId, workout?.totalTimeSeconds);
   // A treadmill run with typed paces: the pace line follows the treadmill lap by lap (HR, altitude, cadence stay the watch's).
   const streamState = useMemo<StreamState>(() => (watchStreamState.status === 'ready' && workout?.isTreadmill
     ? { status: 'ready', stream: treadmillStream(watchStreamState.stream, workout.laps, workout.manualSplits) }
@@ -343,6 +346,7 @@ export function WorkoutDetails() {
     ...segmentsAnchor,
     ...(streamSections.zones ? [{ key: 'zones', id: ACTIVITY_SECTION_IDS.zones, label: t('Zones') }] : []),
     ...(workout.activityId ? [{ key: 'chat', id: ACTIVITY_SECTION_IDS.chat, label: t('Chat'), badge: unreadMessages }] : []),
+    ...(durabilityCardShown(durability) ? [{ key: 'durability', id: DURABILITY_SECTION_ID, label: t('Durability') }] : []),
   ];
 
   return (
@@ -458,6 +462,8 @@ export function WorkoutDetails() {
           </div>
         </div>
         )}
+
+        {!isAthlete && durabilityCardShown(durability) ? <DurabilityRunCard data={durability} /> : null}
       </div>
     </main>
   );
