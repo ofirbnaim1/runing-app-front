@@ -18,7 +18,7 @@ import {
   type ProgressWeek,
 } from '../../../utils/athleteProgress';
 import { formatPaceClock } from '../../../utils/formatters';
-import { dayMonth, formatKm, formatPaceGap, paceAxis, weekRange } from '../../../utils/progressText';
+import { dayMonth, formatKm, formatPaceGap, paceAxis, weekRange, withoutDaySuffix } from '../../../utils/progressText';
 import { CHART_COLORS, ChartLegend, LegendItem, LineChart, ReadoutRow, ReadoutTitle, Swatch, type AxisLabel } from '../../progress/ProgressCharts';
 import { ProgressCard, ProgressNote } from '../../progress/ProgressCardParts';
 import { signalRow, weekdayShort } from './AthleteTrendsCards';
@@ -164,13 +164,19 @@ function FilterChips({ value, kinds, onChange }: { value: ProgressFilter; kinds:
 
 /** The run's name, never cut: it breaks only at a joint (" - ", "·", "›"), each piece kept whole. */
 function RunTitle({ row, compact }: { row: ProgressRow; compact: boolean }) {
-  const label = row.kind === 'unplanned' ? t('Unplanned') : row.name || t(KIND_LABEL[row.kind]);
+  const label = row.kind === 'unplanned' ? t('Unplanned') : withoutDaySuffix(row.name) || t(KIND_LABEL[row.kind]);
   const bits = label.split(/( - |[·›])/);
   const pieces: ReactNode[] = [];
   for (let index = 0; index < bits.length; index += 2) {
     const joint = bits[index + 1] ?? '';
     if (index > 0) pieces.push(bits[index - 1] === ' - ' ? ' ' : <wbr key={`j${index}`} />);
-    pieces.push(<span key={index} className="whitespace-nowrap">{bits[index] + (joint === ' - ' ? ' -' : joint)}</span>);
+    // A long code with no joint for its whole length ("4×(1K@3:40+1K@3:30+…)") may also break after a "+".
+    const piece = bits[index] + (joint === ' - ' ? ' -' : joint);
+    const parts = piece.split(/(?<=\+)/);
+    parts.forEach((part, i) => {
+      if (i > 0) pieces.push(<wbr key={`p${index}-${i}`} />);
+      pieces.push(<span key={`${index}-${i}`} className="whitespace-nowrap">{part}</span>);
+    });
   }
   return (
     <bdi dir="auto" className={`leading-[1.35] ${compact ? 't-cell font-medium text-g-sub' : 'font-semibold text-g-text'}`}>
@@ -182,7 +188,13 @@ function RunTitle({ row, compact }: { row: ProgressRow; compact: boolean }) {
 /** What the main part was, in reps ("10×1K", "6×(3m/2m)"): a Latin run kept LTR, lilac like its column group. */
 function StructureText({ value, small }: { value: string | null; small?: boolean }) {
   if (!value) return <span className="text-g-muted opacity-45">—</span>;
-  return <bdi dir="ltr" className={`g-num font-semibold text-[#c9a7ff] ${small ? 't-caption' : 'text-[14px]'}`}>{value}</bdi>;
+  // A long structure breaks only after its joints (" · ", "›"), never inside a number.
+  const parts = value.split(/(?<=›|· )/);
+  return (
+    <bdi dir="ltr" className={`g-num font-semibold text-[#c9a7ff] ${small ? 't-caption' : 'text-[14px]'}`}>
+      {parts.map((part, i) => <Fragment key={i}>{i > 0 ? <wbr /> : null}{part}</Fragment>)}
+    </bdi>
+  );
 }
 
 function Num({ children }: { children: ReactNode }) {
@@ -352,13 +364,11 @@ type PhonePart = 'main' | 'total';
 function PhoneTable({ shown, onOpenRun }: { shown: WeekRows[]; onOpenRun: (row: ProgressRow) => void }) {
   const [part, setPart] = useState<PhonePart>('main');
   const ref = useHeaderHeight([part]);
-  const tint = part === 'main' ? MAIN_TINT : '';
-  const thTint = part === 'main' ? TH_MAIN : '';
   const PTH = `${TH} px-[3px]`;
   const PTD = `${TD} px-[3px]`;
   return (
     <table ref={ref} className="w-full table-fixed border-separate border-spacing-0 text-[14px]" data-testid="progress-phone-table" data-part={part}>
-      <colgroup><col className="w-[56px]" /><col /><col className="w-[36px]" /><col className="w-[42px]" /><col className="w-[34px]" /></colgroup>
+      <colgroup><col className="w-[58px]" /><col /><col className="w-[42px]" /><col className="w-[46px]" /><col className="w-[38px]" /></colgroup>
       <thead className="sticky top-0 z-[3]">
         <tr>
           <th colSpan={5} className="bg-[#1d1829] px-2 pb-0 pt-2">
@@ -382,9 +392,9 @@ function PhoneTable({ shown, onOpenRun }: { shown: WeekRows[]; onOpenRun: (row: 
         <tr>
           <th className={`${PTH} text-start`} scope="col">{t('Week')}</th>
           <th className={`${PTH} text-start`} scope="col">{t('Workout')}</th>
-          <th className={`${PTH} ${thTint}`} scope="col">{t('km')}</th>
-          <th className={`${PTH} ${thTint}`} scope="col">{t('Pace')}</th>
-          <th className={`${PTH} ${thTint}`} scope="col">{t('HR')}</th>
+          <th className={PTH} scope="col">{t('km')}</th>
+          <th className={PTH} scope="col">{t('Pace')}</th>
+          <th className={PTH} scope="col">{t('HR')}</th>
         </tr>
       </thead>
       {shown.map(({ week, rows }) => (
@@ -396,26 +406,40 @@ function PhoneTable({ shown, onOpenRun }: { shown: WeekRows[]; onOpenRun: (row: 
             </tr>
           ) : rows.map((row, index) => {
             const compact = !row.main;
-            const pad = compact ? 'py-1.5' : 'py-2.5';
             const value = part === 'main' ? row.main : row.total;
+            const key = row.activityId || `${row.day}-${index}`;
+            // Two lines per run: the name across the whole width (never squeezed into a narrow column), then the
+            // date and structure under it with the numbers in their own columns, right under their headers.
+            const cell = `border-0 px-[3px] align-middle`;
+            const num = `${cell} ${compact ? 'pb-2' : 'pb-2.5'} pt-0.5 text-center g-num ${compact ? 't-cell font-medium' : 'text-[14px] font-semibold'}`;
             return (
-              <tr key={row.activityId || `${row.day}-${index}`} className={ROW} onClick={() => onOpenRun(row)} data-kind={row.kind} data-testid="progress-row-phone">
-                {index === 0 ? <WeekCell week={week} rows={rows.length} phone /> : null}
-                <td className={`${PTD} ${pad} ps-1.5 text-start t-small`}>
-                  <NameButton row={row} onOpenRun={onOpenRun}>
-                    <RunTitle row={row} compact={compact} />
-                    {part === 'main' && row.structure ? <span className="mt-0.5 block" data-testid="progress-structure-phone"><StructureText value={row.structure} small /></span> : null}
-                    <span className="mt-0.5 block t-caption font-normal text-g-muted"><Num>{weekdayShort(row.day)} {dayMonth(row.day)}</Num></span>
-                  </NameButton>
-                </td>
-                {value ? (
-                  <>
-                    <td className={`${PTD} ${pad} ${tint} g-num text-[14.5px] font-semibold text-g-text`}><Num>{kmText(value.km)}</Num></td>
-                    <td className={`${PTD} ${pad} ${tint} g-num text-[14.5px] font-semibold ${PACE_INK}`}><Num>{paceText(value.paceSeconds)}</Num></td>
-                    <td className={`${PTD} ${pad} ${tint} g-num text-[14.5px] font-semibold ${HR_INK}`}><Num>{hrText(value.hr)}</Num></td>
-                  </>
-                ) : <Dashes count={3} tint={part === 'main'} />}
-              </tr>
+              <Fragment key={key}>
+                <tr className="cursor-pointer" onClick={() => onOpenRun(row)} data-kind={row.kind} data-testid="progress-row-phone">
+                  {index === 0 ? <WeekCell week={week} rows={rows.length * 2} phone /> : null}
+                  <td colSpan={4} className={`${cell} ${index > 0 ? 'border-t border-t-g-hair' : ''} ${compact ? 'pt-2' : 'pt-2.5'} pb-0 ps-2 text-start t-small`}>
+                    <NameButton row={row} onOpenRun={onOpenRun}>
+                      <RunTitle row={row} compact={compact} />
+                    </NameButton>
+                  </td>
+                </tr>
+                <tr className="cursor-pointer" onClick={() => onOpenRun(row)} data-testid="progress-row-phone-values">
+                  <td className={`${cell} ${compact ? 'pb-2' : 'pb-2.5'} pt-0.5 ps-2 text-start`}>
+                    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <span className="whitespace-nowrap t-caption text-g-muted"><Num>{weekdayShort(row.day)} {dayMonth(row.day)}</Num></span>
+                      {part === 'main' && row.structure ? <span data-testid="progress-structure-phone"><StructureText value={row.structure} small /></span> : null}
+                    </span>
+                  </td>
+                  {value ? (
+                    <>
+                      <td className={`${num} text-g-text`}><Num>{kmText(value.km)}</Num></td>
+                      <td className={`${num} ${PACE_INK}`}><Num>{paceText(value.paceSeconds)}</Num></td>
+                      <td className={`${num} ${HR_INK}`}><Num>{hrText(value.hr)}</Num></td>
+                    </>
+                  ) : (
+                    [0, 1, 2].map((i) => <td key={i} className={num}><span className="text-g-muted opacity-45">—</span></td>)
+                  )}
+                </tr>
+              </Fragment>
             );
           })}
         </tbody>
@@ -427,7 +451,7 @@ function PhoneTable({ shown, onOpenRun }: { shown: WeekRows[]; onOpenRun: (row: 
 function TableLegend() {
   return (
     <div className="flex flex-wrap gap-x-3.5 gap-y-1 t-caption text-g-muted" data-testid="progress-runs-legend">
-      <span className="flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-2 w-2.5 rounded-[3px] bg-[rgba(201,167,255,.5)]" />{t('Lilac background = main part')}</span>
+      <span className="hidden items-center gap-1.5 lg:flex"><span aria-hidden="true" className="inline-block h-2 w-2.5 rounded-[3px] bg-[rgba(201,167,255,.5)]" />{t('Lilac background = main part')}</span>
       <span>{t('— = no main part (easy, unplanned)')}</span>
     </div>
   );
