@@ -355,103 +355,132 @@ function DesktopTable({ shown, onOpenRun }: { shown: WeekRows[]; onOpenRun: (row
   );
 }
 
-type PhonePart = 'main' | 'total';
+/** How many weeks the phone list shows at first, and adds per "עוד שבועות". */
+const PHONE_WEEKS = 4;
+
+/** The week as a band over its runs: dates, km and runs. It stays under the top bar while its week scrolls by. */
+function PhoneWeekBand({ week, empty }: { week: ProgressWeek; empty: string | null }) {
+  return (
+    <div
+      className={`sticky top-[var(--g-shell-bar-h,0px)] z-[2] flex items-baseline justify-between gap-2 rounded-[10px] border px-2.5 py-2 backdrop-blur-[14px] ${empty ? 'border-dashed border-white/[.12] bg-[#16131d]/90' : 'border-[rgba(201,167,255,.18)] bg-[#1f1a2b]/90'}`}
+      data-testid="progress-week-band"
+    >
+      <b className="whitespace-nowrap text-[15px] font-bold text-g-text"><bdi dir="ltr" className="g-num">{dayMonth(week.weekStart)} – {dayMonth(week.end)}</bdi></b>
+      <span className="t-small text-end text-g-sub">
+        {week.rows.length > 0 ? <><Num>{formatKm(week.km)}</Num> {t('km')} · </> : null}
+        {empty ?? tn(week.rows.length, '{count} run', '{count} runs')}
+      </span>
+    </div>
+  );
+}
+
+function Tile({ label, value, ink }: { label: string; value: string; ink: string }) {
+  return (
+    <span className="flex flex-col items-center rounded-[10px] bg-white/[.04] px-1 pb-1 pt-1.5">
+      <span className="t-caption text-g-muted">{label}</span>
+      <b className={`g-num text-[20px] font-bold leading-tight ${ink}`}><Num>{value}</Num></b>
+    </span>
+  );
+}
+
+/** A quality run: name and date, its structure, the main part in three big tiles, the whole run in one quiet line. */
+function QualityCard({ row, onOpenRun }: { row: ProgressRow; onOpenRun: (row: ProgressRow) => void }) {
+  const main = row.main!;
+  return (
+    <button
+      type="button"
+      className="block w-full rounded-[14px] border border-white/10 bg-white/[.05] px-3 pb-2.5 pt-2.5 text-start"
+      onClick={() => onOpenRun(row)}
+      data-kind={row.kind}
+      data-testid="progress-card-phone"
+    >
+      <span className="flex items-start justify-between gap-2">
+        <span className={`min-w-0 flex-1 ${withoutDaySuffix(row.name).length > 32 ? 'text-[14px]' : 'text-[15px]'}`}><RunTitle row={row} compact={false} /></span>
+        <span className="whitespace-nowrap pt-0.5 t-caption text-g-muted"><Num>{weekdayShort(row.day)} {dayMonth(row.day)}</Num></span>
+      </span>
+      {row.structure ? <span className="mt-0.5 block" data-testid="progress-structure-phone"><StructureText value={row.structure} small /></span> : null}
+      <span className="mb-1.5 mt-2 grid grid-cols-3 gap-1.5">
+        <Tile label={t('km')} value={kmText(main.km)} ink="text-g-text" />
+        <Tile label={t('Pace')} value={paceText(main.paceSeconds)} ink={PACE_INK} />
+        <Tile label={t('HR')} value={hrText(main.hr)} ink={HR_INK} />
+      </span>
+      <span className="flex flex-wrap gap-x-1.5 t-caption text-g-muted" data-testid="progress-whole-phone">
+        <span>{t('Whole run')} ·</span>
+        <span className="text-g-sub"><Num>{kmText(row.total.km)}</Num> {t('km')}</span>
+        <span>·</span>
+        <span className="text-g-sub"><Num>{paceText(row.total.paceSeconds)}</Num></span>
+        {row.total.hr ? <><span>·</span><span className="text-g-sub"><Num>{hrText(row.total.hr)}</Num></span></> : null}
+      </span>
+    </button>
+  );
+}
+
+/** The runs without a main part, folded into one line per week; open, each is a small line that opens the run. */
+function FoldedRuns({ rows, open, onToggle, onOpenRun }: { rows: ProgressRow[]; open: boolean; onToggle?: () => void; onOpenRun: (row: ProgressRow) => void }) {
+  const km = rows.reduce((sum, row) => sum + row.total.km, 0);
+  const allEasy = rows.every((row) => row.kind === 'easy');
+  return (
+    <div className="rounded-[12px] border border-g-hair" data-testid="progress-folded-phone">
+      <button type="button" className="flex min-h-[44px] w-full items-center justify-between gap-2 border-0 bg-transparent px-3 text-start t-small text-g-sub" onClick={onToggle} disabled={!onToggle} aria-expanded={open}>
+        <span>{allEasy ? tn(rows.length, '{count} easy run', '{count} easy runs') : tn(rows.length, '{count} more run', '{count} more runs')} · <Num>{formatKm(km)}</Num> {t('km')}</span>
+        {onToggle ? <span className="flex items-center gap-1 t-caption text-g-muted">{t(open ? 'Hide list' : 'Show list')}<ChevronLeft aria-hidden="true" size={14} className={open ? 'rotate-90' : '-rotate-90'} /></span> : null}
+      </button>
+      {open ? rows.map((row, index) => (
+        <button
+          key={row.activityId || `${row.day}-${index}`}
+          type="button"
+          className="grid w-full grid-cols-[52px_minmax(0,1fr)_auto] items-baseline gap-2 border-0 border-t border-dashed border-t-white/[.06] bg-transparent px-3 py-2 text-start"
+          onClick={() => onOpenRun(row)}
+          data-kind={row.kind}
+          data-testid="progress-row-phone"
+        >
+          <span className="whitespace-nowrap t-caption text-g-muted"><Num>{weekdayShort(row.day)} {dayMonth(row.day)}</Num></span>
+          <span className="min-w-0 t-small"><RunTitle row={row} compact /></span>
+          <span className="whitespace-nowrap t-caption text-g-sub"><Num>{kmText(row.total.km)}</Num> {t('km')} · <Num>{paceText(row.total.paceSeconds)}</Num></span>
+        </button>
+      )) : null}
+    </div>
+  );
+}
 
 /**
- * Phone: the same table with 4 value columns, so nothing scrolls sideways. A "חלק מרכזי / כל הריצה" switch, stuck
- * with the header, swaps the values; the date sits under the name.
+ * Phone (owner 2026-12-16, option B): no table. Each week is a band; each quality run with a main part is a card with
+ * its main part in big tiles and the whole run under them, so no "main / whole" switch; the rest fold into one line.
  */
-function PhoneTable({ shown, onOpenRun }: { shown: WeekRows[]; onOpenRun: (row: ProgressRow) => void }) {
-  const [part, setPart] = useState<PhonePart>('main');
-  const ref = useHeaderHeight([part]);
-  const PTH = `${TH} px-[3px]`;
-  const PTD = `${TD} px-[3px]`;
+function PhoneList({ shown, onOpenRun, easyOnly }: { shown: WeekRows[]; onOpenRun: (row: ProgressRow) => void; easyOnly: boolean }) {
+  const [count, setCount] = useState(PHONE_WEEKS);
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (week: string) => setOpened((now) => {
+    const next = new Set(now);
+    if (next.has(week)) next.delete(week); else next.add(week);
+    return next;
+  });
   return (
-    <table ref={ref} className="w-full table-fixed border-separate border-spacing-0 text-[14px]" data-testid="progress-phone-table" data-part={part}>
-      <colgroup><col className="w-[58px]" /><col /><col className="w-[42px]" /><col className="w-[46px]" /><col className="w-[38px]" /></colgroup>
-      <thead className="sticky top-0 z-[3]">
-        <tr>
-          <th colSpan={5} className="bg-[#1d1829] px-2 pb-0 pt-2">
-            <div role="radiogroup" aria-label={t('Show')} className="mb-2.5 flex rounded-[10px] bg-white/[.06] p-[3px]" data-testid="progress-part-switch">
-              {(['main', 'total'] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={part === value}
-                  className={`flex-1 rounded-[8px] border-0 py-1.5 t-small font-semibold ${part === value ? 'bg-[rgba(201,167,255,.22)] text-g-text' : 'bg-transparent text-g-sub'}`}
-                  onClick={() => setPart(value)}
-                  data-part={value}
-                >
-                  {t(value === 'main' ? 'Main part' : 'Whole run')}
-                </button>
-              ))}
-            </div>
-          </th>
-        </tr>
-        <tr>
-          <th className={`${PTH} text-start`} scope="col">{t('Week')}</th>
-          <th className={`${PTH} text-start`} scope="col">{t('Workout')}</th>
-          <th className={PTH} scope="col">{t('km')}</th>
-          <th className={PTH} scope="col">{t('Pace')}</th>
-          <th className={PTH} scope="col">{t('HR')}</th>
-        </tr>
-      </thead>
-      {shown.map(({ week, rows }) => (
-        <tbody key={week.weekStart} className={WEEK_LINE} data-testid="progress-week-phone" data-week={week.weekStart}>
-          {rows.length === 0 ? (
-            <tr>
-              <WeekCell week={week} rows={1} phone />
-              <td colSpan={4} className={`${PTD} py-3 t-small text-g-muted`}>{emptyWeekText(week)}</td>
-            </tr>
-          ) : rows.map((row, index) => {
-            const compact = !row.main;
-            const value = part === 'main' ? row.main : row.total;
-            const key = row.activityId || `${row.day}-${index}`;
-            // Two lines per run: the name across the whole width (never squeezed into a narrow column), then the
-            // date and structure under it with the numbers in their own columns, right under their headers.
-            const cell = `border-0 px-[3px] align-middle`;
-            const num = `${cell} ${compact ? 'pb-2' : 'pb-2.5'} pt-0.5 text-center g-num ${compact ? 't-cell font-medium' : 'text-[14px] font-semibold'}`;
-            return (
-              <Fragment key={key}>
-                <tr className="cursor-pointer" onClick={() => onOpenRun(row)} data-kind={row.kind} data-testid="progress-row-phone">
-                  {index === 0 ? <WeekCell week={week} rows={rows.length * 2} phone /> : null}
-                  <td colSpan={4} className={`${cell} ${index > 0 ? 'border-t border-t-g-hair' : ''} ${compact ? 'pt-2' : 'pt-2.5'} pb-0 ps-2 text-start t-small`}>
-                    <NameButton row={row} onOpenRun={onOpenRun}>
-                      <RunTitle row={row} compact={compact} />
-                    </NameButton>
-                  </td>
-                </tr>
-                <tr className="cursor-pointer" onClick={() => onOpenRun(row)} data-testid="progress-row-phone-values">
-                  <td className={`${cell} ${compact ? 'pb-2' : 'pb-2.5'} pt-0.5 ps-2 text-start`}>
-                    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                      <span className="whitespace-nowrap t-caption text-g-muted"><Num>{weekdayShort(row.day)} {dayMonth(row.day)}</Num></span>
-                      {part === 'main' && row.structure ? <span data-testid="progress-structure-phone"><StructureText value={row.structure} small /></span> : null}
-                    </span>
-                  </td>
-                  {value ? (
-                    <>
-                      <td className={`${num} text-g-text`}><Num>{kmText(value.km)}</Num></td>
-                      <td className={`${num} ${PACE_INK}`}><Num>{paceText(value.paceSeconds)}</Num></td>
-                      <td className={`${num} ${HR_INK}`}><Num>{hrText(value.hr)}</Num></td>
-                    </>
-                  ) : (
-                    [0, 1, 2].map((i) => <td key={i} className={num}><span className="text-g-muted opacity-45">—</span></td>)
-                  )}
-                </tr>
-              </Fragment>
-            );
-          })}
-        </tbody>
-      ))}
-    </table>
+    <div className="flex flex-col gap-2.5" data-testid="progress-phone-list">
+      {shown.slice(0, count).map(({ week, rows }) => {
+        const cards = rows.filter((row) => row.main);
+        const rest = rows.filter((row) => !row.main);
+        return (
+          <section key={week.weekStart} className="flex flex-col gap-2" data-testid="progress-week-phone" data-week={week.weekStart}>
+            <PhoneWeekBand week={week} empty={rows.length === 0 ? (week.rows.length === 0 ? t('No runs this week') : t('None of the chosen types')) : null} />
+            {cards.map((row, index) => <QualityCard key={row.activityId || `${row.day}-${index}`} row={row} onOpenRun={onOpenRun} />)}
+            {rest.length > 0 ? (
+              <FoldedRuns rows={rest} open={easyOnly || cards.length === 0 || opened.has(week.weekStart)} onToggle={easyOnly || cards.length === 0 ? undefined : () => toggle(week.weekStart)} onOpenRun={onOpenRun} />
+            ) : null}
+          </section>
+        );
+      })}
+      {shown.length > count ? (
+        <button type="button" className="g-btn g-btn-sm min-h-[44px] self-center" onClick={() => setCount((now) => now + PHONE_WEEKS)} data-testid="progress-more-weeks">{t('More weeks')}</button>
+      ) : null}
+    </div>
   );
 }
 
 function TableLegend() {
   return (
-    <div className="flex flex-wrap gap-x-3.5 gap-y-1 t-caption text-g-muted" data-testid="progress-runs-legend">
-      <span className="hidden items-center gap-1.5 lg:flex"><span aria-hidden="true" className="inline-block h-2 w-2.5 rounded-[3px] bg-[rgba(201,167,255,.5)]" />{t('Lilac background = main part')}</span>
+    <div className="hidden flex-wrap gap-x-3.5 gap-y-1 t-caption text-g-muted lg:flex" data-testid="progress-runs-legend">
+      <span className="flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-2 w-2.5 rounded-[3px] bg-[rgba(201,167,255,.5)]" />{t('Lilac background = main part')}</span>
       <span>{t('— = no main part (easy, unplanned)')}</span>
     </div>
   );
@@ -477,7 +506,7 @@ export function ProgressRunsTable({ weeks, filter, onFilter, onOpenRun, mainLoad
       ) : (
         <>
           <div className={`${SCROLL_BOX} hidden lg:block`}><DesktopTable shown={shown} onOpenRun={onOpenRun} /></div>
-          <div className={`${SCROLL_BOX} lg:hidden`}><PhoneTable shown={shown} onOpenRun={onOpenRun} /></div>
+          <div className="lg:hidden"><PhoneList shown={shown} onOpenRun={onOpenRun} easyOnly={![...filter].some((kind) => kind !== 'easy' && kind !== 'unplanned')} /></div>
           <TableLegend />
         </>
       )}

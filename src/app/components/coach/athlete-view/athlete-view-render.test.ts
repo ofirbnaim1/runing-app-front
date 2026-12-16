@@ -327,13 +327,15 @@ test('runs by week: one table with one header, the week as a side cell over its 
     assert.doesNotMatch(desk, />0 runs</, 'a week without runs shows only its dates, not "0 km · 0 runs" in a tall cell');
     assert.doesNotMatch(desk, /plan \d|than the last|Faster by|Slower by/, 'no bar, no plan and no "vs previous" in the table');
     assert.match(desk, /data-kind="unplanned" data-testid="progress-row"[^]*?—/, 'a run without a main part shows a dash');
-    assert.match(html, /data-testid="progress-phone-table" data-part="main"/, 'the phone opens on the main part');
-    assert.match(html, /data-testid="progress-part-switch"/);
-    const phone = html.slice(html.indexOf('data-testid="progress-phone-table"'), html.indexOf('</table>', html.indexOf('data-testid="progress-phone-table"')));
-    const names = (phone.match(/data-testid="progress-row-phone"/g) ?? []).length;
-    assert.ok(names > 0);
-    assert.equal((phone.match(/<td colSpan="4"|<td colspan="4"/gi) ?? []).length - (phone.match(/No runs/g) ?? []).length, names, 'on the phone the name spans the value columns, not squeezed beside them');
-    assert.equal((phone.match(/data-testid="progress-row-phone-values"/g) ?? []).length, names, 'the numbers sit on their own line, under their headers');
+    // Phone (owner 2026-12-16, option B): no table and no "main / whole" switch; a band per week, a card per quality
+    // run, the runs without a main part folded into one line (open when the week has no card).
+    const phone = html.slice(html.indexOf('data-testid="progress-phone-list"'));
+    assert.ok(html.includes('data-testid="progress-phone-list"'));
+    assert.equal(html.includes('progress-phone-table'), false, 'no table on the phone');
+    assert.equal(html.includes('progress-part-switch'), false, 'no switch: the card shows the main part and the whole run');
+    assert.equal((phone.match(/data-testid="progress-week-band"/g) ?? []).length, 4, 'the phone shows 4 weeks first');
+    assert.match(phone, /data-testid="progress-more-weeks"[^>]*>More weeks</);
+    assert.match(phone, /data-testid="progress-folded-phone"[^]*?aria-expanded="true"[^]*?data-testid="progress-row-phone"/, 'a week with only easy runs shows them open');
     assert.match(html, /data-filter="\*"[^>]*>Clear</, 'all types on: the clear chip');
     assert.equal((html.match(/data-filter="(tempo|intervals|long|easy|unplanned)"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-filter="(tempo|intervals|long|easy|unplanned)"/g) ?? []).length, 5, 'the table opens with every type on');
     assert.equal(html.includes('data-filter="all"'), false, 'no single-choice "All" chip');
