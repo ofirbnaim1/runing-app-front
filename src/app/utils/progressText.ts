@@ -177,3 +177,11 @@ export function paceAxis(paces: ReadonlyArray<number>): { min: number; max: numb
   if (((max - min) / 10) % 2 === 1) max += 10;
   return { min, max, ticks: [min, (min + max) / 2, max] };
 }
+
+/**
+ * A planned title carries its day at the end ("FRTK·8K - Fri 27", "EASY·4K - Tue 17/11"); a table that shows the date
+ * in its own place drops it, so the day is not said twice. The name itself is never cut.
+ */
+export function withoutDaySuffix(name: string): string {
+  return name.replace(/\s+-\s+(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\s+\d{1,2}(\/\d{1,2})?\s*$/, '').trim();
+}
