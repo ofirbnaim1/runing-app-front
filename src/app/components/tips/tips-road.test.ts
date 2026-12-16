@@ -30,8 +30,8 @@ test('the days left read as Hebrew', () => {
   assert.deepEqual([0, 1, 2, 3, 14].map(daysLeftLabel), ['היום', 'מחר', 'עוד יומיים', 'עוד 3 ימים', 'עוד 14 ימים']);
 });
 
-test('the content: 20 tips, every topic has one, ids are unique, the race steps run from far to near', () => {
-  assert.equal(TIPS.length, 20);
+test('the content: 24 tips, every topic has one, ids are unique, the race steps run from far to near', () => {
+  assert.equal(TIPS.length, 24);
   assert.equal(new Set(TIPS.map((tip) => tip.id)).size, TIPS.length);
   for (const topic of TIP_TOPICS) assert.ok(tipsOf(topic.id).length > 0, topic.id);
   assert.deepEqual(RACE_STEPS.map((tip) => tip.daysBefore), [7, 3, 2, 1, 0]);
