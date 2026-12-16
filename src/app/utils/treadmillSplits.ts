@@ -187,6 +187,21 @@ export function segmentsRequest(groups: ReadonlyArray<TreadmillGroup>, speeds: R
   return { laps };
 }
 
+/**
+ * The run's total once "per segment" is saved, as the server counts it: the typed laps plus the watch's untouched
+ * laps. Null while no segment has a speed.
+ */
+export function segmentsTotalKm(
+  groups: ReadonlyArray<TreadmillGroup>,
+  speeds: Readonly<Record<string, number | null | undefined>>,
+  laps: ReadonlyArray<WorkoutLapDto>,
+  manual: ManualSplitsDto | null | undefined,
+): number | null {
+  const typed = new Map(segmentsRequest(groups, speeds).laps.map((lap) => [lap.lapIndex, lap.distanceKm]));
+  if (typed.size === 0) return null;
+  return round(laps.reduce((sum, lap) => sum + (typed.get(lap.lapIndex) ?? watchKmOf(lap, manual)), 0), 2);
+}
+
 /** Every lap the server accepts (15 s or longer), with its watch distance: what "total only" scales. */
 export function editableLaps(laps: ReadonlyArray<WorkoutLapDto>, manual: ManualSplitsDto | null | undefined): TreadmillLap[] {
   return laps.filter((lap) => lapSeconds(lap) >= MIN_LAP_SECONDS && watchKmOf(lap, manual) > 0)

@@ -44,7 +44,12 @@ test('a treadmill run offers the paces sheet, and the saved paces show over the 
   // One value for the whole main block, then save.
   const firstInput = sheet.locator('.g-tm-input').first();
   await firstInput.fill('13.5');
+  // The total these paces make, as the server will store it (2026-12-16: a wrong total went unnoticed).
+  const sum = sheet.getByTestId('treadmill-segments-total');
+  await expect(sum).toContainText(/לפי הקצבים שלך: .*\d+\.\d\d.* ק"מ/);
   await page.screenshot({ path: `test-results/treadmill-sheet-filled-${test.info().project.name}.png` });
+  await sum.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `test-results/treadmill-sheet-sum-${test.info().project.name}.png` });
   await page.getByTestId('treadmill-save').click();
   await expect(sheet).toBeHidden();
   expect(sent).not.toBeNull();
