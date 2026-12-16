@@ -329,6 +329,11 @@ test('runs by week: one table with one header, the week as a side cell over its 
     assert.match(desk, /data-kind="unplanned" data-testid="progress-row"[^]*?—/, 'a run without a main part shows a dash');
     assert.match(html, /data-testid="progress-phone-table" data-part="main"/, 'the phone opens on the main part');
     assert.match(html, /data-testid="progress-part-switch"/);
+    const phone = html.slice(html.indexOf('data-testid="progress-phone-table"'), html.indexOf('</table>', html.indexOf('data-testid="progress-phone-table"')));
+    const names = (phone.match(/data-testid="progress-row-phone"/g) ?? []).length;
+    assert.ok(names > 0);
+    assert.equal((phone.match(/<td colSpan="4"|<td colspan="4"/gi) ?? []).length - (phone.match(/No runs/g) ?? []).length, names, 'on the phone the name spans the value columns, not squeezed beside them');
+    assert.equal((phone.match(/data-testid="progress-row-phone-values"/g) ?? []).length, names, 'the numbers sit on their own line, under their headers');
     assert.match(html, /data-filter="\*"[^>]*>Clear</, 'all types on: the clear chip');
     assert.equal((html.match(/data-filter="(tempo|intervals|long|easy|unplanned)"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-filter="(tempo|intervals|long|easy|unplanned)"/g) ?? []).length, 5, 'the table opens with every type on');
     assert.equal(html.includes('data-filter="all"'), false, 'no single-choice "All" chip');
