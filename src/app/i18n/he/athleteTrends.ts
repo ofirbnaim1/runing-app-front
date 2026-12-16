@@ -103,4 +103,11 @@ export const athleteTrendsHe: Dictionary = {
   'No run type chosen. Tap a type to show only it': 'לא נבחר סוג ריצה. לחיצה על סוג מציגה רק אותו',
   'Lilac background = main part': 'רקע לילך = חלק מרכזי',
   '— = no main part (easy, unplanned)': '— = אין חלק מרכזי (קל, לא מתוכנן)',
+  // Phone: a card per quality run, the rest folded into one line per week (owner 2026-12-16, option B).
+  '{count} easy runs': { one: 'ריצה קלה אחת', two: 'שתי ריצות קלות', other: '{count} ריצות קלות' },
+  '{count} more runs': { one: 'ריצה נוספת', two: 'שתי ריצות נוספות', other: '{count} ריצות נוספות' },
+  'Show list': 'הצגה',
+  'Hide list': 'הסתרה',
+  'More weeks': 'עוד שבועות',
+  'None of the chosen types': 'אין מהסוגים שנבחרו',
 };
