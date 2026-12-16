@@ -6,7 +6,6 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import type { AthleteFeedbackDto, AthleteTrainingProfileDto, TrainingLoadResponseDto, WeeklyRunningTargetDto, WorkoutSummaryListItemDto, WorkoutThreadUnreadItemDto } from '../api/contracts';
 import {
   getAthleteWeeklyRunningTarget,
-  getCoachAthleteFitness,
   getCoachAthleteTrainingLoad,
   getCoachAthleteTrainingProfile,
   getCoachAthleteWeeklySummary,
@@ -73,7 +72,6 @@ import { SeasonPlanCard } from '../components/coach/season/SeasonPlanCard';
 import { AthletePainCard } from '../components/coach/athlete-view/AthletePainCard';
 import { recentPainReports } from '../utils/painReports';
 import { buildAssignWorkoutPath } from '../components/planning/assign-athlete-link';
-import { type FitnessLoad } from '../components/fitness/FitnessCard';
 import { useCalendarEvents } from '../components/calendar-events/useCalendarEvents';
 import { describeNextRace, eventsForAthlete, nextRace } from '../components/calendar-events/calendar-events';
 import { AppSelect } from '../components/glass';
@@ -358,8 +356,6 @@ function AthleteViewScreen() {
   const [currentWeekSummary, setCurrentWeekSummary] = useState<Loadable<AthleteWeeklySummaryResponse>>({ status: 'idle' });
   const [trainingProfile, setTrainingProfile] = useState<Loadable<AthleteTrainingProfileDto>>({ status: 'idle' });
   const [trainingLoad, setTrainingLoad] = useState<Loadable<TrainingLoadResponseDto>>({ status: 'idle' });
-  const [fitness, setFitness] = useState<FitnessLoad>({ status: 'idle' });
-  const [fitnessReloadKey, setFitnessReloadKey] = useState(0);
   const [profileReloadKey, setProfileReloadKey] = useState(0);
   const [unreadItems, setUnreadItems] = useState<WorkoutThreadUnreadItemDto[]>([]);
   const [unreadReloadKey, setUnreadReloadKey] = useState(0);
@@ -637,27 +633,6 @@ function AthleteViewScreen() {
       cancelled = true;
     };
   }, [athleteInsightsId, profileReloadKey]);
-
-  // B16: fitness, fatigue and form of the selected athlete, last 90 days.
-  useEffect(() => {
-    if (!athleteInsightsId) {
-      setFitness({ status: 'idle' });
-      return;
-    }
-    let cancelled = false;
-    setFitness({ status: 'loading' });
-    getCoachAthleteFitness(athleteInsightsId, 120)
-      .then((data) => {
-        if (!cancelled) setFitness({ status: 'ready', data });
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setFitness(isEndpointUnavailable(err) ? { status: 'unavailable' } : { status: 'error', message: toApiError(err).message });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [athleteInsightsId, fitnessReloadKey]);
 
   // Unread messages from the athlete (one request per athlete); they feed the Conversations tab and its count.
   const selectedAthleteEmail = selectedAthlete?.email?.trim() || '';
@@ -998,9 +973,6 @@ function AthleteViewScreen() {
       currentWeek={currentWeekSummary}
       weeklyTarget={weeklyTarget}
       onSaveTarget={saveWeeklyTarget}
-      trainingLoad={trainingLoad}
-      fitness={fitness}
-      onFitnessRetry={() => setFitnessReloadKey((value) => value + 1)}
       runs={completedWorkouts}
       plans={trendPlans}
       workoutsLoading={loadingWorkouts}
@@ -1010,6 +982,13 @@ function AthleteViewScreen() {
       onOpenRun={(run) => navigate(`/workout/${run.activityId}`, {
         state: withBackNavigation({
           workoutTitle: run.name,
+          athleteEmail: selectedAthlete.email.trim(),
+          clubId,
+          source: 'coach-athlete-overview',
+        }, { to: `/planning/athlete-view${athleteViewTabSearch('performance', `athleteId=${encodeURIComponent(selectedAthleteId)}`)}`, label: t('Athlete') }),
+      })}
+      onOpenActivity={(activityId) => navigate(`/workout/${activityId}`, {
+        state: withBackNavigation({
           athleteEmail: selectedAthlete.email.trim(),
           clubId,
           source: 'coach-athlete-overview',

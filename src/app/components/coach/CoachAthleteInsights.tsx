@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link2, Unlink } from 'lucide-react';
-import type { AthleteTrainingProfileDto, TrainingLoadResponseDto } from '../../api/contracts';
+import type { AthleteTrainingProfileDto } from '../../api/contracts';
 import type { AthleteWeeklySummaryResponse, WeeklySummaryActivityItem } from '../../api/planning-contracts';
 import {
   linkAssignmentActivity,
@@ -9,20 +9,18 @@ import {
   updateCoachAthleteHrZones,
 } from '../../api/coach';
 import { toApiError } from '../../api/client';
-import { t, tn } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/i18n.ts';
 import { CardFooter, CardHeader, CardHeaderAction, GlassCard, ProgressBar, StatusBadge, ToneBadge } from '../glass';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { FeedbackChips } from '../workouts/AthleteFeedback';
 import type { CalendarEvent } from '../../api/range-events-contracts.ts';
 import { mapZonesForDisplay } from '../../utils/trainingProfile';
 import {
-  buildTrainingLoadBars,
   buildWeekWorkoutRows,
   canLinkRun,
   describeCoachZoneMethod,
   formatShortDay,
   getUnplannedRuns,
-  hasAnyTrainingLoad,
   toZoneEditorRows,
   updateZoneEditorRow,
   validateZoneEditor,
@@ -486,54 +484,6 @@ export function HrZonesCard({ athleteId, profile, onProfileChange, bare = false 
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </CardShell>
-  );
-}
-
-// ---------------------------------------------------------------------------------------------
-// Training load (weekly TRIMP)
-
-export function TrainingLoadCard({ load, bare = false }: { load: Loadable<TrainingLoadResponseDto>; bare?: boolean }) {
-  const data = load.status === 'ready' ? load.data : null;
-  const bars = useMemo(() => buildTrainingLoadBars(data?.weeks), [data]);
-  const withoutHr = bars.reduce((sum, bar) => sum + bar.activitiesWithoutHr, 0);
-  const description = bars.map((bar) => (bar.isCurrentWeek ? t('Week of {label}: {value} (so far)', { label: bar.label, value: Math.round(bar.trimp) }) : t('Week of {label}: {value}', { label: bar.label, value: Math.round(bar.trimp) }))).join(', ');
-
-  return (
-    <CardShell labelId="athlete-training-load" title={t('Training load · TRIMP')} bare={bare}>
-      {!data ? (
-        <LoadableNote state={load} unavailable={t('Training load is not available yet.')} />
-      ) : data.garminConnected === false ? (
-        <p className="g-small g-muted m-0">{t('No Garmin connection, so there is no training load to show.')}</p>
-      ) : data.hrInputsAvailable === false ? (
-        <p className="g-small g-muted m-0">{t('Add resting HR and max HR to the athlete profile to see training load.')}</p>
-      ) : !hasAnyTrainingLoad(bars) ? (
-        <p className="g-small g-muted m-0">{t('No scored runs in these weeks yet.')}</p>
-      ) : (
-        <>
-          <div className="flex h-28 min-w-0 items-end gap-1.5" role="img" aria-label={t('Weekly training load: {description}', { description })}>
-            {bars.map((bar) => (
-              <div key={bar.weekStart} className="flex h-full min-w-0 flex-1 flex-col justify-end" title={`${bar.label}: ${Math.round(bar.trimp)}`}>
-                <div
-                  className="w-full rounded-t-[6px]"
-                  style={{
-                    height: `${bar.heightPercent}%`,
-                    background: bar.isCurrentWeek ? 'var(--g-partial)' : 'var(--g-actual)',
-                    opacity: bar.isCurrentWeek ? 0.75 : 1,
-                  }}
-                />
-              </div>
-            ))}
-          </div>
-          <div className="g-small g-muted flex min-w-0 justify-between gap-2" aria-hidden="true">
-            <span>{bars[0]?.label}</span>
-            <span>{t('This week (so far)')}</span>
-          </div>
-          {withoutHr > 0 ? (
-            <p className="g-small g-muted m-0">{tn(withoutHr, '{count} run has no heart-rate data and is not counted.', '{count} runs have no heart-rate data and are not counted.')}</p>
-          ) : null}
-        </>
-      )}
     </CardShell>
   );
 }

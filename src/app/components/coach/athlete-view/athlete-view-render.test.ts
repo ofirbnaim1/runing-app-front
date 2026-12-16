@@ -272,9 +272,6 @@ const PERFORMANCE_PROPS = {
   currentWeek: { status: 'ready', data: { weekStart: '2026-11-01', days: [], distanceKm: 24.7, targetKm: 55, doneCount: 3, dueCount: 4, avgComplianceScore: 0.92 } },
   weeklyTarget: { weekStart: '2026-11-01', weekEnd: '2026-11-07', hasTarget: true, targetKm: 55, completedKm: 24.7, remainingKm: 30.3 },
   onSaveTarget: async () => '',
-  trainingLoad: { status: 'loading' },
-  fitness: { status: 'loading' },
-  onFitnessRetry: () => undefined,
   runs: [
     { activityId: 'r1', activityDate: '2026-10-20T07:00:00', date: '2026-10-20', totalDistanceKm: 12, totalTimeSeconds: 3600, workoutName: 'Easy run' },
     { activityId: 'r2', activityDate: '2026-11-01T07:00:00', date: '2026-11-01', totalDistanceKm: 10, totalTimeSeconds: 3000, workoutName: 'Easy run' },
@@ -296,8 +293,11 @@ test('the performance tab: one period selector, months show the verdict, hero, m
     assert.match(html, /data-period="4"/);
     assert.equal(html.includes('data-testid="trends-not-enough"'), false, 'history covers the 4 months');
     assert.match(html, /role="radiogroup"[^>]*aria-label="Period"/);
-    for (const id of ['progress-verdict', 'trends-hero', 'progress-main-pace', 'trends-volume', 'trends-quality-tile', 'athlete-load-fitness', 'trends-load-folded', 'progress-runs', 'progress-filter']) {
+    for (const id of ['progress-verdict', 'trends-hero', 'progress-main-pace', 'trends-volume', 'trends-quality-tile', 'progress-runs', 'progress-filter']) {
       assert.ok(html.includes(`data-testid="${id}"`), id);
+    }
+    for (const id of ['athlete-load-fitness', 'trends-load-folded']) {
+      assert.equal(html.includes(`data-testid="${id}"`), false, `${id}: no load / fitness card on the coach side`);
     }
     for (const id of ['trends-cumulative', 'trends-signals']) {
       assert.equal(html.includes(`data-testid="${id}"`), false, `${id} is folded into the verdict`);
@@ -371,8 +371,8 @@ test('the performance tab, week: the week card with its target once, cumulative 
     assert.ok(html.includes('data-testid="trends-cumulative"'));
     assert.equal(html.includes('data-testid="trends-volume"'), false);
     assert.equal(html.includes('data-testid="trends-hero"'), false);
-    assert.equal(html.match(/data-testid="athlete-load-fitness"/g)?.length, 1);
-    assert.match(html, /role="radiogroup"[^>]*aria-label="Load and fitness"/);
+    assert.equal(html.includes('data-testid="athlete-load-fitness"'), false);
+    assert.doesNotMatch(html, /aria-label="Load and fitness"/);
   });
 });
 
