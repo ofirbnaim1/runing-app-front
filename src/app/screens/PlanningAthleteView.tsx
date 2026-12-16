@@ -1015,6 +1015,13 @@ function AthleteViewScreen() {
           source: 'coach-athlete-overview',
         }, { to: `/planning/athlete-view${athleteViewTabSearch('performance', `athleteId=${encodeURIComponent(selectedAthleteId)}`)}`, label: t('Athlete') }),
       })}
+      onOpenActivity={(activityId) => navigate(`/workout/${activityId}`, {
+        state: withBackNavigation({
+          athleteEmail: selectedAthlete.email.trim(),
+          clubId,
+          source: 'coach-athlete-overview',
+        }, { to: `/planning/athlete-view${athleteViewTabSearch('performance', `athleteId=${encodeURIComponent(selectedAthleteId)}`)}`, label: t('Athlete') }),
+      })}
     />
   ) : null;
 

@@ -53,6 +53,7 @@ import { birthdayHe } from './birthday.ts';
 import { proposalReviewHe } from './proposalReview.ts';
 import { treadmillHe } from './treadmill.ts';
 import { usageHe } from './usage.ts';
+import { durabilityHe } from './durability.ts';
 
 // One file per area so parallel work never collides. A key may appear in several files
 // only with the identical translation (dictionary-coverage.test.ts enforces that).
@@ -111,6 +112,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   dynamicWarmup: dynamicWarmupHe,
   treadmill: treadmillHe,
   usage: usageHe,
+  durability: durabilityHe,
 };
 
 export const heDictionary: Dictionary = Object.assign({}, ...Object.values(dictionaryParts));
