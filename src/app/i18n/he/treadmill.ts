@@ -31,6 +31,7 @@ export const treadmillHe: Dictionary = {
   'The distance the treadmill showed': 'המרחק שהמסילה הראתה',
   'The watch measured {km} km. Every segment grows by {factor}': 'השעון מדד {km} ק"מ. כל קטע יגדל פי {factor}',
   'This total does not fit the run': 'המרחק הזה לא מתאים לריצה',
+  'By your paces: {km} km': 'לפי הקצבים שלך: {km} ק"מ',
   'Speed between 3 and 30 km/h': 'מהירות בין 3 ל-30 קמ"ש',
   'Pace between 2:00 and 20:00': 'קצב בין 2:00 ל-20:00',
   'Back to the watch data': 'חזרה לנתוני השעון',
