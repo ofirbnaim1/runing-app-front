@@ -9,7 +9,7 @@ import type { ManualSplitsDto, SaveManualSplitsRequestDto, WorkoutLapDto } from 
 import { clearMyManualSplits, saveMyManualSplits } from '../../api/runcompare';
 import type { StepBlock } from '../../utils/plannedVsActualSummary';
 import {
-  clockOf, formatSpeed, gapText, parseSpeed, savedTotalKm, segmentsRequest, stepSpeed, totalFactor, totalRequest,
+  clockOf, formatSpeed, gapText, parseSpeed, savedTotalKm, segmentsRequest, segmentsTotalKm, stepSpeed, totalFactor, totalRequest,
   treadmillGroups, watchTotalKm, type SpeedUnit, type TreadmillGroup, type TreadmillSegment,
 } from '../../utils/treadmillSplits.ts';
 import { ChoiceChips, GroupedSection, SegmentedControl, ToneBadge } from '../glass';
@@ -206,6 +206,7 @@ export function TreadmillEditor({ open, onOpenChange, state, blocks, onSaved, on
     ? (factor != null ? totalRequest(factor, laps, manual) : null)
     : (invalidKeys.length === 0 ? segmentsRequest(groups, speeds) : null);
   const canSave = !saving && request != null && (request.laps.length > 0 || manual != null);
+  const segmentsKm = invalidKeys.length === 0 ? segmentsTotalKm(groups, speeds, laps, manual) : null;
 
   const save = async () => {
     if (!request) return;
@@ -337,6 +338,12 @@ export function TreadmillEditor({ open, onOpenChange, state, blocks, onSaved, on
             );
           })
         )}
+
+        {method === 'segments' && segmentsKm != null ? (
+          <p className="m-0 g-tm-sum" data-testid="treadmill-segments-total">
+            {t('By your paces: {km} km', { km: '⁨' + segmentsKm.toFixed(2) + '⁩' })}
+          </p>
+        ) : null}
 
         {error ? <p className="m-0 g-tm-error" role="alert">{error}</p> : null}
         {manual ? (

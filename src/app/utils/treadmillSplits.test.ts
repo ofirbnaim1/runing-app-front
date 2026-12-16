@@ -4,7 +4,7 @@ import type { ManualSplitsDto, WorkoutLapDto } from '../api/contracts.ts';
 import type { StepBlock } from './plannedVsActualSummary.ts';
 import { splitSegmentKms } from './workoutReview.ts';
 import {
-  gapText, treadmillStream, parseSpeed, segmentsRequest, stepSpeed, totalFactor, totalRequest, treadmillGroups, watchKmOver, formatSpeed,
+  gapText, treadmillStream, parseSpeed, segmentsRequest, segmentsTotalKm, stepSpeed, totalFactor, totalRequest, treadmillGroups, watchKmOver, formatSpeed,
 } from './treadmillSplits.ts';
 
 // Treadmill paces typed by the athlete (owner 2026-12-09, Michael Bondovsky's TMPO on a treadmill was the first case).
@@ -87,6 +87,21 @@ test('a segment speed spreads over its laps by their time', () => {
   const [first, second] = groups[0].segments;
   const request = segmentsRequest(groups, { [first.key]: 12, [second.key]: null });
   assert.deepEqual(request.laps, [{ lapIndex: 0, distanceKm: 1 }]);
+});
+
+// Reported 2026-12-16 (Daya, INTV 6×800 treadmill): the per-segment total was not shown, so a wrong total (15.77 for
+// paces summing 14.44) went unnoticed. The sheet shows the sum the server stores: typed laps + untouched watch laps.
+test('"per segment" shows the total its paces make: typed laps plus the untouched watch laps', () => {
+  const laps = [lap(0, 1.8, 300), lap(1, 1.8, 600), lap(2, 0.01, 4)];
+  const groups = treadmillGroups([], laps, null, title);
+  const [first, second] = groups[0].segments;
+  assert.equal(segmentsTotalKm(groups, { [first.key]: null, [second.key]: null }, laps, null), null);
+  // 12 km/h over 300 s = 1.0, the 600 s lap keeps the watch's 1.8, the 4 s lap its 0.01.
+  assert.equal(segmentsTotalKm(groups, { [first.key]: 12, [second.key]: null }, laps, null), 2.81);
+  // A lap saved before counts its watch distance, not the saved treadmill one, when it is cleared now.
+  const manual: ManualSplitsDto = { savedAt: '', applied: true, watchTotalDistanceKm: 3.61, laps: [{ lapIndex: 1, distanceKm: 2, watchDistanceKm: 1.8 }] };
+  const shown = [lap(0, 1.8, 300), lap(1, 2, 600), lap(2, 0.01, 4)];
+  assert.equal(segmentsTotalKm(groups, { [first.key]: 12, [second.key]: null }, shown, manual), 2.81);
 });
 
 test('"total only" scales every editable lap, keeping the short ones', () => {
