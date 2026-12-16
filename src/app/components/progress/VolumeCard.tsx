@@ -1,9 +1,9 @@
 // Km per week (or month) against the plan: planned workouts done, unplanned runs on top, the plan as a mark.
 import { ltr, t, tk } from '../../i18n/i18n';
 import type { VolumeModel } from '../../utils/progressPeriods';
-import { kmVsPlan } from '../../utils/kmVsPlan';
 import { byGender, dayMonth, formatKm, kmAxis, monthName, shortMonthName, weekRange } from '../../utils/progressText';
-import { CHART_COLORS, ChartLegend, LegendItem, ReadoutRow, ReadoutTitle, Swatch, VolumeChart, type AxisLabel } from './ProgressCharts';
+import { CHART_COLORS, ChartLegend, LegendItem, Swatch, VolumeChart, type AxisLabel } from './ProgressCharts';
+import { VolumeReadout } from './VolumeReadout';
 import { ProgressCard, ProgressCardLink, ProgressTile, TileUnit } from './ProgressCardParts';
 
 export function VolumeCard({ model, gender }: { model: VolumeModel; gender: unknown }) {
@@ -28,25 +28,7 @@ export function VolumeCard({ model, gender }: { model: VolumeModel; gender: unkn
     const title = weekly
       ? bucket.isCurrent ? t('This week (to date)') : t('Week {range}', { range: weekRange(bucket.key) })
       : bucket.isCurrent ? t('{month} (to date)', { month: monthName(bucket.key) }) : `${monthName(bucket.key)} ${bucket.key.slice(0, 4)}`;
-    const percent = bucket.plannedKm > 0 ? Math.round((bucket.plannedDoneKm / bucket.plannedKm) * 100) : null;
-    return (
-      <>
-        <ReadoutTitle>{title}</ReadoutTitle>
-        {bucket.plannedKm > 0 ? (
-          <ReadoutRow
-            swatch={<Swatch color={CHART_COLORS.done} />}
-            label={t('Done')}
-            value={<>{kmVsPlan(bucket.plannedDoneKm, bucket.plannedKm, { format: formatKm })} · {ltr(`${percent}%`)}</>}
-          />
-        ) : bucket.plannedDoneKm > 0 ? (
-          <ReadoutRow swatch={<Swatch color={CHART_COLORS.done} />} label={t('Done from the plan')} value={t('{km} km', { km: formatKm(bucket.plannedDoneKm) })} />
-        ) : null}
-        {bucket.unplannedKm > 0 ? (
-          <ReadoutRow swatch={<Swatch kind="hatch" />} label={t('Unplanned')} value={t('{km} km', { km: formatKm(bucket.unplannedKm) })} />
-        ) : null}
-        {bucket.totalKm <= 0 && bucket.plannedKm <= 0 ? <span>{t('No runs')}</span> : null}
-      </>
-    );
+    return <VolumeReadout title={title} bar={bucket} />;
   };
 
   const question = byGender(gender, {

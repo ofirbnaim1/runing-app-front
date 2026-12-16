@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -31,4 +32,10 @@ test('the weekly volume readout always shows planned, done, unplanned and the we
   assert.match(mixed, /Done from the plan 60 km · 86%/);
   assert.match(mixed, /Unplanned 40 km/);
   assert.match(mixed, /Total 100 km/);
+});
+
+test('the athlete progress card uses the same volume readout as the coach', () => {
+  const athleteCard = readFileSync('src/app/components/progress/VolumeCard.tsx', 'utf8');
+  assert.match(athleteCard, /<VolumeReadout title=\{title\} bar=\{bucket\} \/>/);
+  assert.doesNotMatch(athleteCard, /kmVsPlan|t\('No runs'\)/);
 });

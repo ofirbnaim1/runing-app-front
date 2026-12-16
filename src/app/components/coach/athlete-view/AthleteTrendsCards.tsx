@@ -9,6 +9,7 @@ import { dayMonth, formatKm, kmAxis, weekRange } from '../../../utils/progressTe
 import { GlassCard, ProgressBar, SegmentedControl, ToneBadge } from '../../glass';
 import { BottomSheet } from '../../ui/bottom-sheet';
 import { CHART_COLORS, ChartLegend, LegendItem, LineChart, ReadoutRow, ReadoutTitle, Swatch, VolumeChart, type AxisLabel } from '../../progress/ProgressCharts';
+import { VolumeReadout } from '../../progress/VolumeReadout';
 import { ProgressCard, ProgressLead, ProgressNote, ProgressTile, TileUnit } from '../../progress/ProgressCardParts';
 
 const QUALITY_ACCENT = '#e58bff';
@@ -150,30 +151,9 @@ export function TrendsHero({ period, trends, onOpenQuality }: { period: CoachPer
   );
 }
 
-/**
- * Hover readout of one week in the volume chart: every part the bar draws,
- * always, and the week's total, so the coach never adds numbers in his head.
- */
+/** Hover readout of one week in the coach's volume chart (the same readout as the athlete's). */
 export function VolumeWeekReadout({ week }: { week: TrendWeek }) {
-  const km = (value: number) => t('{km} km', { km: formatKm(value) });
-  const percent = week.plannedKm > 0 ? Math.round((week.plannedDoneKm / week.plannedKm) * 100) : null;
-  return (
-    <>
-      <ReadoutTitle>{week.isCurrent ? t('This week (to date)') : t('Week {range}', { range: weekRange(week.weekStart) })}</ReadoutTitle>
-      <ReadoutRow swatch={<Swatch kind="outline" />} label={t('Planned')} value={km(week.plannedKm)} />
-      <ReadoutRow
-        swatch={<Swatch color={CHART_COLORS.done} />}
-        label={t('Done from the plan')}
-        value={percent !== null ? <>{km(week.plannedDoneKm)} · {ltr(`${percent}%`)}</> : km(week.plannedDoneKm)}
-      />
-      <ReadoutRow swatch={<Swatch kind="hatch" />} label={t('Unplanned')} value={km(week.unplannedKm)} />
-      <span className="mt-1 flex items-center gap-1.5 whitespace-nowrap border-t border-white/10 pt-1.5" data-testid="volume-readout-total">
-        <span className="w-[18px] shrink-0" aria-hidden="true" />
-        <span className="font-semibold text-g-text">{t('Total')}</span>
-        <b className="g-num font-semibold text-g-text">{km(week.totalKm)}</b>
-      </span>
-    </>
-  );
+  return <VolumeReadout title={week.isCurrent ? t('This week (to date)') : t('Week {range}', { range: weekRange(week.weekStart) })} bar={week} />;
 }
 
 /** Weekly km against the plan, with the steadiness line on top. */
