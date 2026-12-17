@@ -1,7 +1,8 @@
-import { useId, useRef, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '../ui/utils';
 import { getRovingIndex } from './glass-utils.ts';
+import { revealOpenRow } from './sheet-scroll.ts';
 
 // The grouped-list language of every edit sheet: milky cards of rows, label at the start and value at the
 // end; a row opens in place to edit. Styling lives in glass.css (g-glist*).
@@ -50,8 +51,16 @@ export function GroupedRow({ label, value, placeholder, hint, badge, note, error
   const panelId = useId();
   const errorId = useId();
   const empty = value == null || value === '';
+  // A row that opens is read from its top: when the row open above it closes, or its editor runs past the bottom,
+  // the sheet scrolls to it instead of leaving the coach below it.
+  const itemRef = useRef<HTMLDivElement>(null);
+  const wasOpen = useRef(open);
+  useLayoutEffect(() => {
+    if (open && !wasOpen.current) revealOpenRow(itemRef.current);
+    wasOpen.current = open;
+  }, [open]);
   return (
-    <div className="g-glist-item" data-open={open ? 'true' : undefined} data-invalid={error ? 'true' : undefined} data-testid={testId}>
+    <div ref={itemRef} className="g-glist-item" data-open={open ? 'true' : undefined} data-invalid={error ? 'true' : undefined} data-testid={testId}>
       <button type="button" className="g-glist-row" aria-expanded={open} aria-controls={panelId} aria-describedby={error ? errorId : undefined} onClick={onToggle}>
         <span className="g-glist-label">
           {label}
