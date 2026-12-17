@@ -82,7 +82,9 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2 text-center sm:text-start", className)}
+      // Clear of the ✕ (44px at 12px from the corner): phones centre the text, so both sides keep the gap;
+      // from sm the text starts at the start edge and only the ✕ side needs it.
+      className={cn("flex flex-col gap-2 text-center px-11 sm:text-start sm:px-0 sm:pe-9", className)}
       {...props}
     />
   );
