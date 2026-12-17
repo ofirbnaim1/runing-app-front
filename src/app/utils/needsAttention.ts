@@ -40,6 +40,8 @@ export const ATTENTION_REASON_ORDER = [
   'push_off',
   // The athlete asked Garmin for their export file 3+ days ago and has not imported their past runs yet.
   'history_file_pending',
+  // A new athlete (30 days) with the watch connected and no past runs, not asked for them yet.
+  'history_missing',
   'no_recent_run',
   // Info only: the athlete approved the club's own Garmin app in the last 7 days.
   'garmin_moved',
@@ -93,6 +95,7 @@ const REASON_INFO: Record<string, Omit<AttentionReasonInfo, 'reason'>> = {
   app_moved: { label: tk('Moved to the new address'), action: tk('Nothing to do'), tone: 'neutral' },
   app_installed: { label: tk('Installed the app'), action: tk('Nothing to do'), tone: 'neutral' },
   history_file_pending: { label: tk('Waiting for the past runs file'), action: tk('Ask them whether the file arrived by email'), tone: 'partial' },
+  history_missing: { label: tk('No past runs'), action: tk('Ask for past runs'), tone: 'partial' },
   history_imported: { label: tk('Past runs imported'), action: tk('The imported runs'), tone: 'neutral' },
 };
 
@@ -204,6 +207,7 @@ export function getAttentionShortAction(reason: string | null | undefined): stri
     case 'new_comment': return t('Reply');
     case 'workout_to_review': return t('Session details');
     case 'intake_submitted': return t('Intake');
+    case 'history_missing': return t('Ask');
     case 'missed_key_session':
     case 'missed_workouts': return t('Message');
     case 'no_upcoming_plan': return t('Schedule');
@@ -294,6 +298,9 @@ export function getAttentionLink(reason: string | null | undefined, athleteId: s
       // The athlete page opens on the previous weeks with only the imported runs, their count and days on top: the
       // coach could not tell which runs the import added (2026-12-15).
       return { to: `/planning/athlete-view?athleteId=${id}&focus=imported`, label: t('The imported runs') };
+    case 'history_missing':
+      // The athlete page opens the past-runs window, where the coach sends the request (or imports the file).
+      return { to: `/planning/athlete-view?athleteId=${id}&focus=history`, label: t('Ask for past runs') };
     case 'intake_submitted':
       // The athlete page opens on the intake tab, with the answers and the flags.
       return { to: `/planning/athlete-view?athleteId=${id}&tab=intake`, label: t('Intake') };

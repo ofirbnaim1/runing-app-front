@@ -29,6 +29,15 @@ export const historyImportHe: Dictionary = {
   "The import stopped in the middle. Choose the same file again to finish it.": "הייבוא נעצר באמצע. בחירה חוזרת של אותו קובץ תשלים אותו",
   "Last import": "ייבוא אחרון",
   "Last import, by the athlete": "ייבוא אחרון, של הספורטאי",
+  // The coach asks the athlete to bring in their past runs (push + Home card).
+  "Ask the athlete": "בקשה מהספורטאי",
+  "The athlete gets a notification and a card on Home with the steps": "הספורטאי יקבל התראה וכרטיס במסך הבית עם הצעדים",
+  "Request sent": "הבקשה נשלחה",
+  "Send request": "שליחת בקשה",
+  "Send again": "שליחה שוב",
+  "No past runs": "אין ריצות עבר",
+  "Ask for past runs": "בקשת ריצות עבר",
+  "Ask": "בקשה",
   // The coach's to-do rows.
   "Waiting for the past runs file": "ממתין לקובץ הריצות",
   "Ask them whether the file arrived by email": "לשאול אם הקובץ כבר הגיע למייל",

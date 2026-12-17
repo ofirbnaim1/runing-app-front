@@ -3,6 +3,7 @@ import { toApiError } from '../../../api/client';
 import {
   completeHistoryImport,
   fetchHistoryImportStatus,
+  inviteHistoryImport,
   undoHistoryImport,
   type HistoryImportFileResult,
   type HistoryImportStatus,
@@ -173,6 +174,27 @@ export function HistoryImportDialog({ athleteId, open, onClose, onChanged, impor
   };
 
   /** Undoes the last finished import of this athlete, whoever ran it (the athlete from their phone, or a coach earlier). */
+  /** The athlete brings the file in themselves: one push and the Home card (it opens their side of the import). */
+  const [inviting, setInviting] = useState(false);
+  const invite = async () => {
+    if (phase.kind !== 'pick' || inviting) return;
+    try {
+      setInviting(true);
+      setLast(await inviteHistoryImport(athleteId));
+      setPhase({ kind: 'pick' });
+      onChanged?.();
+    } catch (err) {
+      setPhase({
+        kind: 'pick',
+        error: isNotConnected(err)
+          ? t("The athlete's watch is not connected, so the runs have nowhere to go")
+          : toApiError(err).message,
+      });
+    } finally {
+      setInviting(false);
+    }
+  };
+
   const undoLast = async () => {
     const importId = last?.importId;
     if (!importId || phase.kind !== 'pick') return;
@@ -242,6 +264,34 @@ export function HistoryImportDialog({ athleteId, open, onClose, onChanged, impor
             </p>
             <Button type="button" variant="outline" size="sm" className="shrink-0 border-g-hair" onClick={() => void undoLast()} data-testid="history-import-undo-last">
               {t('Undo import')}
+            </Button>
+          </div>
+        ) : null}
+
+        {phase.kind === 'pick' && last && !last.importedAt ? (
+          <div className="flex min-w-0 items-center justify-between gap-3" data-testid="history-import-invite">
+            <p className="g-small g-sub m-0 flex min-w-0 flex-col">
+              <span className="t-body">{t('Ask the athlete')}</span>
+              {last.invitedAt ? (
+                <span data-testid="history-import-invited">
+                  {t('Request sent')}
+                  {' · '}
+                  <bdi dir="ltr" className="whitespace-nowrap">{formatImportDay(last.invitedAt)}</bdi>
+                </span>
+              ) : (
+                <span>{t('The athlete gets a notification and a card on Home with the steps')}</span>
+              )}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0 border-g-hair"
+              disabled={inviting}
+              onClick={() => void invite()}
+              data-testid="history-import-invite-send"
+            >
+              {last.invitedAt ? t('Send again') : t('Send request')}
             </Button>
           </div>
         ) : null}
