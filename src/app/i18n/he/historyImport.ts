@@ -37,7 +37,8 @@ export const historyImportHe: Dictionary = {
   "Send again": "שליחה שוב",
   "No past runs": "אין ריצות עבר",
   "Ask for past runs": "בקשת ריצות עבר",
-  "Ask": "בקשה",
+  // The owner's wording (2026-12-17).
+  "Ask": "שלח בקשה",
   // The coach's to-do rows.
   "Waiting for the past runs file": "ממתין לקובץ הריצות",
   "Ask them whether the file arrived by email": "לשאול אם הקובץ כבר הגיע למייל",
@@ -76,7 +77,7 @@ export const historyImportHe: Dictionary = {
   "No runs from the last 3 months were found in this file": "לא נמצאו בקובץ ריצות מ-3 החודשים האחרונים",
   "This is an old file. The file from the last Garmin email is the one needed.": "קובץ ישן. נדרש הקובץ מהמייל האחרון של Garmin",
   // iPhone only: the download from Garmin's email is not kept in Files unless it is saved there.
-  "How to download the file on an iPhone": "הורדת הקובץ באייפון",
+  "How to download the file on an iPhone": "הורדת הקובץ",
   "In the email from Garmin tap DOWNLOAD, then \"Download\"": "במייל: DOWNLOAD ואז \"הורדה\"",
   "When the download ends: \"Open\", the share icon, \"Save to Files\"": "\"פתיחה\", שיתוף, \"שמירה לקבצים\"",
   "Come back here, \"Choose the file\", and pick it from \"Files\"": "כאן: \"בחירת הקובץ\" מתוך \"קבצים\"",
