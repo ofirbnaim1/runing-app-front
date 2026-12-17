@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Flag } from 'lucide-react';
+import { seasonScreenKey, seasonScreenScrollTop, sheetScroller } from './season-screen-scroll';
 import {
   approveSeasonPlan,
   deleteSeasonDefault,
@@ -422,6 +423,19 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
   const [editing, setEditing] = useState<SeasonWeek | null>(null);
   const [viewing, setViewing] = useState<SeasonWeek | null>(null);
   const [openRow, setOpenRow] = useState('');
+  // Each step and each week is its own screen: it opens at its top, not where the last one was scrolled to.
+  // Back from a week lands on the review table where the coach left it.
+  const topRef = useRef<HTMLSpanElement>(null);
+  const reviewScroll = useRef(0);
+  const screen = seasonScreenKey(step, viewing ?? editing);
+  const shownScreen = useRef(screen);
+  useLayoutEffect(() => {
+    const previous = shownScreen.current;
+    if (previous === screen) return;
+    shownScreen.current = screen;
+    const scroller = sheetScroller(topRef.current);
+    if (scroller) scroller.scrollTop = seasonScreenScrollTop(previous, screen, reviewScroll.current);
+  }, [screen]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -598,7 +612,12 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
   };
 
   // A week that is over is read, not edited.
-  const openWeek = (week: SeasonWeek) => (progress.get(week.weekStart)?.finished ? setViewing(week) : setEditing(week));
+  const openWeek = (week: SeasonWeek) => {
+    const scroller = sheetScroller(topRef.current);
+    reviewScroll.current = scroller ? scroller.scrollTop : 0;
+    if (progress.get(week.weekStart)?.finished) setViewing(week);
+    else setEditing(week);
+  };
 
   const ladder = isLadder(form);
   // A training block with no race: a number of weeks and the distance its sessions are for, in place of a race.
@@ -768,6 +787,7 @@ export function SeasonPlanSheet({ open, onOpenChange, athleteId, context, startS
       footer={footer}
       data-testid="season-plan-sheet"
     >
+      <span ref={topRef} hidden />
       {viewing && viewingProgress ? (
         ladder ? <LadderWeekDetail week={viewing} progress={viewingProgress} /> : <SeasonWeekDetail plan={plan} week={viewing} progress={viewingProgress} />
       ) : editing ? (
