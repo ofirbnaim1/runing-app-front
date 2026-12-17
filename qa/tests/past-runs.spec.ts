@@ -106,6 +106,20 @@ test('the athlete asks for the file, chooses it, and the runs are added', async 
   await expect(page.getByTestId('past-runs-home-card')).toHaveCount(0);
 });
 
+// Reported 2026-12-17: the "Your past runs" row on You stayed after the runs were imported, with nothing left to do.
+test('the row on You is there until the runs are imported, then it goes like the Home card', async ({ page }) => {
+  await answerOwnApi(page);
+  await page.goto('/me');
+  await expect(page.getByTestId('me-past-runs-row')).toBeVisible();
+
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await answerOwnApi(page, { importedAt: '2026-12-14T19:18:00Z', importId: 'hi-done', runsAdded: 39, importedBy: 'athlete' });
+  await page.goto('/me');
+  await expect(page.getByTestId('me-edit-goals')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByTestId('me-past-runs-row')).toHaveCount(0);
+});
+
 test('an athlete who already asked lands on the file step, and a wrong file is refused in words', async ({ page }) => {
   const calls = await answerOwnApi(page, { requestedAt: '2026-12-10T08:00:00Z' });
 

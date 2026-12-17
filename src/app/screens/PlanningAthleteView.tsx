@@ -325,6 +325,8 @@ function AthleteViewScreen() {
   const [focusRace] = useState(() => searchParams.get('focus') === 'race');
   // The Today list's "past runs imported" opens the previous weeks on the imported runs only.
   const [focusImported, setFocusImported] = useState(() => searchParams.get('focus') === 'imported');
+  // The Today list's "no past runs" opens the past-runs window, where the coach sends the request.
+  const [focusHistory] = useState(() => searchParams.get('focus') === 'history');
   const returnAfterRace = () => navigate(resolveBackNavigation(location.state, COACH_TODAY_ORIGIN).to);
   const [tab, setTab] = useState<AthleteViewTab>(() => (
     // "Race to approve" opens the race in the events card, which lives on the profile tab.
@@ -1064,6 +1066,7 @@ function AthleteViewScreen() {
               onDeleted={() => navigate('/planning/athletes', { replace: true })}
               onHistoryImported={() => void loadWorkouts()}
               importedRuns={overviewRows}
+              openHistoryImport={focusHistory}
               onGarminDisconnected={() => setTrainingLoad((prev) => (prev.status === 'ready' ? { ...prev, data: { ...prev.data, garminConnected: false } } : prev))}
             />
           )}

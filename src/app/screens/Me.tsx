@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Calculator, ChevronRight, HeartPulse, History, Shield, Target } from 'lucide-react';
 import { usePastRunsStatus } from '../components/past-runs/usePastRunsStatus';
-import { PAST_RUNS_PATH } from '../utils/historyImport';
+import { PAST_RUNS_PATH, isPastRunsCardShown } from '../utils/historyImport';
 import { fetchHealthDeclarationStatuses } from '../api/health-declaration';
 import { BottomSheet, CardHeaderAction, GlassCard, GlassErrorState, GlassLoadingState, PageHeader, ToneBadge } from '../components/glass';
 import { GoalsTimelineCard } from '../components/goals/GoalsTimelineCard';
@@ -171,7 +171,8 @@ export function Me() {
             action={<CardHeaderAction onClick={() => setGoalsManageOpen(true)} data-testid="me-edit-goals">{t('Edit')}</CardHeaderAction>}
           />
           {profile ? <MeRunnerCard profile={profile} training={trainingData} trainingLoading={trainingLoading} onEdit={openRunning} /> : null}
-          {pastRuns?.available && pastRuns.connected ? (
+          {/* Like the Home card: once the runs are in there is nothing left to do here (2026-12-17). */}
+          {isPastRunsCardShown(pastRuns) ? (
             <GlassCard padding="sm">
               <Link
                 to={PAST_RUNS_PATH}
