@@ -78,6 +78,30 @@ test('the Today row "אין ריצות עבר" leads to the window on the athlet
   await page.screenshot({ path: info.outputPath(`athlete-page-${info.project.name}.png`) });
 });
 
+// The coach's later rows of the same story: the file is late, then the athlete imported (both already exist).
+for (const [reason, label] of [['history_file_pending', 'ממתין לקובץ הריצות'], ['history_imported', 'ריצות העבר יובאו']] as const) {
+  test(`the Today row "${label}"`, async ({ page }, info) => {
+    const noaId = athlete('noa').athleteId;
+    await page.route('**/api/coach/dashboard*', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json() as { needsAttention: { athleteId: string; attentionItems: object[]; reasons?: string[] }[] };
+      const row = body.needsAttention.find((item) => item.athleteId === noaId) ?? body.needsAttention[0];
+      if (row) {
+        row.athleteId = noaId;
+        row.attentionItems = [{ reason, handled: false, occurredAt: new Date().toISOString() }];
+        row.reasons = [reason];
+      }
+      await route.fulfill({ response, json: body });
+    });
+    await page.goto('/');
+    const text = page.getByText(label, { exact: true }).first();
+    await expect(text).toBeVisible();
+    await text.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: info.outputPath(`${reason}-${info.project.name}.png`) });
+  });
+}
+
 test('without ?focus=history the athlete page opens without the window', async ({ page }) => {
   await answerCoachApi(page);
   await page.goto(`/planning/athlete-view?athleteId=${encodeURIComponent(athlete('noa').athleteId)}`);
