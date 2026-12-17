@@ -48,9 +48,37 @@ test('the "no past runs" row opens the window, and the coach sends the request t
   await expect(page.getByTestId('history-import-choose')).toBeVisible();
 });
 
-// The whole way from the coach's Today: the "no past runs" row, its button, and the window over the athlete page.
-test('the Today row "אין ריצות עבר" leads to the window on the athlete page', async ({ page }, info) => {
+// 2026-12-17 (owner, phone): the ✕ of the window sat on the title and the first line of its text. Every dialog's
+// header (shared ui/dialog) now keeps clear of it, on the phone sheet and on the computer.
+test('the ✕ of a window never sits on its title or text', async ({ page }, info) => {
   await answerCoachApi(page);
+  await page.goto(`/planning/athlete-view?athleteId=${encodeURIComponent(athlete('noa').athleteId)}&focus=history`);
+  const dialog = page.getByTestId('history-import-dialog');
+  await expect(dialog).toBeVisible();
+  await page.waitForTimeout(400); // the open animation
+  const close = await dialog.locator('button.g-icon-btn.absolute').boundingBox();
+  expect(close).not.toBeNull();
+  for (const slot of ['dialog-title', 'dialog-description']) {
+    const box = await dialog.locator(`[data-slot="${slot}"]`).first().evaluate((el) => {
+      // The box of the text itself (its lines), not the block it sits in.
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return [...range.getClientRects()].map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height }));
+    });
+    for (const line of box) {
+      const apart =
+        line.x + line.width <= close!.x || close!.x + close!.width <= line.x ||
+        line.y + line.height <= close!.y || close!.y + close!.height <= line.y;
+      expect(apart, `${slot} line ${JSON.stringify(line)} under the ✕ ${JSON.stringify(close)}`).toBe(true);
+    }
+  }
+  await dialog.screenshot({ path: info.outputPath(`close-clear-${info.project.name}.png`) });
+});
+
+// The coach's Today: the "no past runs" row sends the request in one tap (owner 2026-12-17: it opened the window and
+// asked for a second tap there). The button turns into "הבקשה נשלחה" where the tap was; the page stays on Today.
+test('the Today row "אין ריצות עבר" sends the request in one tap', async ({ page }, info) => {
+  const invites = await answerCoachApi(page);
   const noaId = athlete('noa').athleteId;
   await page.route('**/api/coach/dashboard*', async (route) => {
     const response = await route.fetch();
@@ -73,9 +101,15 @@ test('the Today row "אין ריצות עבר" leads to the window on the athlet
   await page.screenshot({ path: info.outputPath(`today-${info.project.name}.png`) });
 
   await action.click();
-  await expect(page).toHaveURL(/focus=history/);
-  await expect(page.getByTestId('history-import-invite')).toBeVisible();
-  await page.screenshot({ path: info.outputPath(`athlete-page-${info.project.name}.png`) });
+  const sent = page.locator('[data-today-history-sent]');
+  await expect(sent).toHaveText('הבקשה נשלחה');
+  await expect(sent).toBeInViewport();
+  expect(invites).toHaveLength(1);
+  expect(invites[0]).toContain(`/athletes/${noaId}/history-import/invite`);
+  await expect(page.locator('[data-today-action][aria-label*="בקשת ריצות עבר"]')).toHaveCount(0);
+  await expect(page).not.toHaveURL(/athlete-view/);
+  await expect(page.getByTestId('history-import-dialog')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath(`today-sent-${info.project.name}.png`) });
 });
 
 // The coach's later rows of the same story: the file is late, then the athlete imported (both already exist).

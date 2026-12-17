@@ -20,6 +20,7 @@ import {
   withoutRace,
   type InboxRow,
 } from '../../utils/coachInbox';
+import { inviteHistoryImport } from '../../api/history-import';
 import { countCards, groupMorningInbox, type MorningCard, type MorningGroups, type MorningItem, type Severity } from '../../utils/coachMorning';
 import { describeDecision, describeProposalReason, formatMetricValue, metricLabel, newRecordTag, type MetricProposalDecision } from '../../utils/athleteMetrics';
 import { getAttentionShortAction } from '../../utils/needsAttention';
@@ -235,6 +236,11 @@ export function CoachTodayInbox({
   const [raceSheet, setRaceSheet] = useState<{ event: CalendarEvent; athleteId: string; name: string } | null>(null);
   const [raceSheetOpen, setRaceSheetOpen] = useState(false);
   const [busyRace, setBusyRace] = useState<string | null>(null);
+  // "No past runs": the coach's tap sends the request from here (owner 2026-12-17: one tap, not a window and a second
+  // tap). The row says "Request sent" where the tap was; the next load drops it (the server stops raising it once the
+  // athlete is invited).
+  const [askedHistory, setAskedHistory] = useState<ReadonlyArray<string>>([]);
+  const [busyHistory, setBusyHistory] = useState<string | null>(null);
   const needsAttention = useMemo(
     () => decidedRaces.reduce((list, race) => withoutRace(list, race.athleteId, race.eventId), serverAttention ?? []),
     [serverAttention, decidedRaces],
@@ -353,6 +359,53 @@ export function CoachTodayInbox({
       setBusyRace(null);
     }
   };
+
+  /** "No past runs": sends the request (one push and the Home card for the athlete); the row leaves at once. */
+  const askHistory = async (row: InboxRow) => {
+    setBusyHistory(row.athleteId);
+    setRowError(row.key, '');
+    setNotice('');
+    try {
+      await inviteHistoryImport(row.athleteId);
+      setAskedHistory((current) => [...current, row.athleteId]);
+    } catch (error) {
+      setRowError(row.key, toApiError(error).message || t('Check your connection and try again.'));
+    } finally {
+      setBusyHistory(null);
+    }
+  };
+
+  /** The button of a reason: one that is done right here, else a link to the screen where it is done. */
+  const reasonAction = (row: InboxRow, className: string, primary: boolean) => row.reason === 'history_missing' && askedHistory.includes(row.athleteId) ? (
+    <span className="g-small inline-flex shrink-0 items-center gap-1 text-g-accent" role="status" data-today-history-sent="">
+      <Check className="h-4 w-4" aria-hidden="true" />
+      {t('Request sent')}
+    </span>
+  ) : row.reason === 'history_missing' ? (
+    <button
+      type="button"
+      className={className}
+      data-today-action={primary || undefined}
+      data-today-ask-history=""
+      disabled={busyHistory === row.athleteId}
+      onClick={() => void askHistory(row)}
+      title={row.info.action}
+      aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
+    >
+      {getAttentionShortAction(row.reason)}
+    </button>
+  ) : (
+    <Link
+      className={className}
+      data-today-action={primary || undefined}
+      to={row.link.to}
+      state={withBackNavigation(row.link.state ?? {}, back)}
+      title={row.info.action}
+      aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
+    >
+      {getAttentionShortAction(row.reason)}
+    </Link>
+  );
 
   const approveProposal = async (proposal: MetricProposalDto) => {
     setBusyProposal(proposal.proposalId);
@@ -517,18 +570,7 @@ export function CoachTodayInbox({
               >
                 {getAttentionShortAction(row.reason)}
               </button>
-            ) : (
-              <Link
-                className="g-btn g-btn-sm g-cm-mini"
-                data-today-action
-                to={row.link.to}
-                state={withBackNavigation(row.link.state ?? {}, back)}
-                title={row.info.action}
-                aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
-              >
-                {getAttentionShortAction(row.reason)}
-              </Link>
-            )}
+            ) : reasonAction(row, 'g-btn g-btn-sm g-cm-mini', true)}
             {closable.length ? (
               <button type="button" className="g-icon-btn g-cm-mini" data-today-handle onClick={() => markHandled(closable)} title={t('Mark handled')} aria-label={t('Mark handled: {name}, {label}', { name: row.name, label: row.label })}>
                 <Check aria-hidden="true" />
@@ -593,15 +635,7 @@ export function CoachTodayInbox({
                   <AttentionReasonBadge reason={item.row.reason} label={item.row.label} className="g-cm-reason self-start" />
                   {item.row.detail ? <p className="g-small g-sub g-cm-detail m-0 break-words">{item.row.detail}</p> : null}
                 </div>
-                <Link
-                  className="g-btn g-btn-sm g-cm-mini shrink-0"
-                  to={item.row.link.to}
-                  state={withBackNavigation(item.row.link.state ?? {}, back)}
-                  title={item.row.info.action}
-                  aria-label={t('{action} ({name})', { action: item.row.info.action, name: item.row.name })}
-                >
-                  {getAttentionShortAction(item.row.reason)}
-                </Link>
+                {reasonAction(item.row, 'g-btn g-btn-sm g-cm-mini shrink-0', false)}
               </div>
             ))}
           </div>
