@@ -67,7 +67,7 @@ test('the Today row "אין ריצות עבר" leads to the window on the athlet
   await page.goto('/');
   const action = page.locator('[data-today-action][aria-label*="בקשת ריצות עבר"]').first();
   await expect(action).toBeVisible();
-  await expect(action).toHaveText('שלח בקשה');
+  await expect(action).toHaveText('שליחת בקשה');
   await action.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(300);
   await page.screenshot({ path: info.outputPath(`today-${info.project.name}.png`) });

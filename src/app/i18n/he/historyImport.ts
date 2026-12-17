@@ -38,7 +38,7 @@ export const historyImportHe: Dictionary = {
   "No past runs": "אין ריצות עבר",
   "Ask for past runs": "בקשת ריצות עבר",
   // The owner's wording (2026-12-17).
-  "Ask": "שלח בקשה",
+  "Ask": "שליחת בקשה",
   // The coach's to-do rows.
   "Waiting for the past runs file": "ממתין לקובץ הריצות",
   "Ask them whether the file arrived by email": "לשאול אם הקובץ כבר הגיע למייל",
