@@ -5,13 +5,24 @@ import { apiClient } from './client';
 export type PageView = { page: string; item?: string };
 
 export type CoachPageViewAthlete = { athleteId: string; name: string; opens: number; lastOpenedOn: string };
-export type CoachPageViewRow = { page: string; item: string; opens: number; athletes: CoachPageViewAthlete[] };
+/** An athlete who did not open a screen (or the app) in the period. */
+export type CoachPageViewAbsent = { athleteId: string; name: string };
+export type CoachPageViewRow = {
+  page: string;
+  item: string;
+  opens: number;
+  athletes: CoachPageViewAthlete[];
+  /** Who did not open it in the period, by name. Missing from a server older than this list. */
+  notOpened?: CoachPageViewAbsent[];
+};
 export type CoachPageViews = {
   days: number;
   fromDate: string;
   toDate: string;
   /** Every athlete of the club: the denominator of "N of M athletes". */
   athleteCount: number;
+  /** Athletes who opened no screen at all in the period, by name. Missing from an older server. */
+  notOpenedApp?: CoachPageViewAbsent[];
   /** Most opened first. */
   pages: CoachPageViewRow[];
 };
