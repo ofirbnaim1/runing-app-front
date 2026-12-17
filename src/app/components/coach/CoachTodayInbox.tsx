@@ -471,14 +471,16 @@ export function CoachTodayInbox({
     const busy = busyProposal === proposal.proposalId;
     const reasonText = describeProposalReason(proposal);
     const recordTag = newRecordTag(proposal);
-    const runId = proposal.reason === 'race_result' ? proposal.evidence?.activityId?.trim() : '';
+    // A race, or a max HR that waits for the coach: the run behind it opens with its HR graph.
+    const isMaxHrRun = proposal.reason === 'activity_max_hr_review';
+    const runId = proposal.reason === 'race_result' || isMaxHrRun ? proposal.evidence?.activityId?.trim() : '';
     const runLink = runId ? (
       <Link
         className="g-btn g-btn-sm"
         data-today-run
         to={`/workout/${encodeURIComponent(runId)}`}
         state={withBackNavigation({ athleteEmail: email || undefined, source: 'coach-inbox' }, back)}
-        aria-label={t('Open the race of {name}', { name: proposal.athleteName ?? '' })}
+        aria-label={t(isMaxHrRun ? 'Open the run of {name}' : 'Open the race of {name}', { name: proposal.athleteName ?? '' })}
       >
         {t('To the run')}
       </Link>

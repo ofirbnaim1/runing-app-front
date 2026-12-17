@@ -174,6 +174,11 @@ export function describeProposalReason(proposal: MetricProposalDto): string {
         ? t('Garmin VO2max {to}, about VDOT {vdot}', { to, vdot: formatEvidenceNumber(vdot) })
         : t('Garmin VO2max {to}', { to });
     }
+    case 'activity_max_hr_review':
+      // A max HR that waits for the coach: a jump of more than 5 bpm, or a run imported from the past.
+      if (evidence.imported === true)
+        return date ? t('Measured in an imported run on {date}', { date }) : t('Measured in an imported run');
+      return date ? t('Measured in a run on {date}', { date }) : t('Measured in a run');
     case 'activity_max_hr':
       return date
         ? t('Measured in a run on {date}', { date })
