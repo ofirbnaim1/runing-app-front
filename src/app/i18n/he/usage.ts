@@ -9,6 +9,8 @@ export const usageHe: Dictionary = {
   '{count} opens': { one: 'פתיחה אחת', two: 'שתי פתיחות', other: '{count} פתיחות' },
   '{opened} of {total} athletes': '{opened} מתוך {total} ספורטאים',
   'Last opened {date}': 'פתיחה אחרונה {date}',
+  'Did not open · {count}': 'לא פתחו · {count}',
+  'Did not open the app · {count}': 'לא פתחו את האפליקציה · {count}',
   'No screen was opened in this period': 'אף מסך לא נפתח בתקופה הזו',
   'Counting starts once this version reaches the athletes': 'הספירה מתחילה מהרגע שהגרסה הזו מגיעה לספורטאים',
   'Could not load the usage numbers': 'נתוני השימוש לא נטענו',

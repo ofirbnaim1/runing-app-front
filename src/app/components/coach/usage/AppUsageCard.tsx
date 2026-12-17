@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { fetchCoachPageViews, type CoachPageViewRow, type CoachPageViews } from '../../../api/page-views';
+import { fetchCoachPageViews, type CoachPageViewAbsent, type CoachPageViewRow, type CoachPageViews } from '../../../api/page-views';
 import { ltr, t, tn } from '../../../i18n/i18n.ts';
 import { shortDate } from '../../../utils/raceForecast';
 import { pageViewLabel, pageViewReach } from '../../../utils/pageViews';
@@ -46,6 +46,18 @@ function UsageLine({ row, athleteCount }: { row: CoachPageViewRow; athleteCount:
   );
 }
 
+/** Who did not open: the label with how many, then the names, which wrap only after a comma. */
+function AbsentNames({ label, athletes, testId }: { label: string; athletes: CoachPageViewAbsent[]; testId: string }) {
+  return (
+    <div className="g-usage-absent flex min-w-0 flex-col gap-1" data-testid={testId}>
+      <span className="g-small g-muted">{label}</span>
+      <span className="g-usage-absent-names g-small text-g-text">
+        {athletes.map((athlete) => <span key={athlete.athleteId}>{athlete.name}</span>)}
+      </span>
+    </div>
+  );
+}
+
 function EmptyNote() {
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -88,6 +100,12 @@ export function AppUsageCard() {
         {data.pages.length > 0 ? (
           <span className="flex min-w-0 flex-col gap-3">
             {data.pages.slice(0, CARD_ROWS).map((row) => <UsageLine key={rowKey(row)} row={row} athleteCount={data.athleteCount} />)}
+            {/* The names are in the panel; the card only says how many did not open the app at all. */}
+            {data.notOpenedApp?.length ? (
+              <span className="g-small text-g-text-2" data-testid="app-usage-absent-count">
+                {t('Did not open the app · {count}', { count: data.notOpenedApp.length })}
+              </span>
+            ) : null}
           </span>
         ) : <EmptyNote />}
       </button>
@@ -127,6 +145,16 @@ function AppUsageSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o
         ) : usage.data.pages.length === 0 ? (
           <EmptyNote />
         ) : (
+          <>
+          {usage.data.notOpenedApp?.length ? (
+            <div className="g-glass g-card g-usage-item g-usage-absent-card min-w-0">
+              <AbsentNames
+                label={t('Did not open the app · {count}', { count: usage.data.notOpenedApp.length })}
+                athletes={usage.data.notOpenedApp}
+                testId="app-usage-absent-app"
+              />
+            </div>
+          ) : null}
           <ul className="m-0 flex min-w-0 list-none flex-col gap-2 p-0" aria-label={t('All screens')}>
             {usage.data.pages.map((row) => {
               const key = rowKey(row);
@@ -147,12 +175,22 @@ function AppUsageSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o
                           </span>
                         </li>
                       ))}
+                      {row.notOpened?.length ? (
+                        <li>
+                          <AbsentNames
+                            label={t('Did not open · {count}', { count: row.notOpened.length })}
+                            athletes={row.notOpened}
+                            testId="app-usage-absent"
+                          />
+                        </li>
+                      ) : null}
                     </ul>
                   ) : null}
                 </li>
               );
             })}
           </ul>
+          </>
         )}
       </div>
     </BottomSheet>

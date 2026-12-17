@@ -3729,6 +3729,12 @@ button.g-usage-card { font: inherit; color: inherit; cursor: pointer; }
 .g-usage-toggle[aria-expanded="true"] .g-usage-caret { transform: rotate(180deg); }
 .g-usage-athletes { display: flex; flex-direction: column; padding: 0 12px 10px; }
 .g-usage-athletes > li { display: flex; min-width: 0; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--g-hair); }
+.g-usage-athletes > li > .g-usage-absent { flex: 1 1 100%; }
+.g-usage-item.g-usage-absent-card { padding: 12px; }
+/* "Did not open": names joined by commas; a line breaks only after a comma, never inside a name. */
+.g-usage-absent-names { display: flex; min-width: 0; flex-wrap: wrap; gap: 2px 6px; }
+.g-usage-absent-names > span { white-space: nowrap; }
+.g-usage-absent-names > span:not(:last-child)::after { content: ","; color: var(--g-muted); }
 @media (prefers-reduced-motion: reduce) { .g-usage-caret { transition: none; } }
 /* One day: the day in the first column, "לפני" / "אחרי" in the second, the runs in the third. */
 .g-build-day { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 8px; row-gap: 2px; align-items: baseline; }
