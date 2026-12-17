@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { athlete, authFile } from './qa-env';
 
 // 2026-12-17 (owner): in the season plan, after scrolling down "מבנה" and pressing "הבא", the next step ("איכות לפי
@@ -41,7 +41,16 @@ const scrollToBottom = (sheet: Locator) => sheet.evaluate((root) => {
   return scroller ? scroller.scrollTop : 0;
 });
 
-test('each season step opens at its top, and back from a week returns to the same place in the review', async ({ page }) => {
+/** Where a row's header stands against the sheet's visible area (0 = top of the area, inside = 0..height). */
+const headerInView = (row: Locator) => row.evaluate((el) => {
+  let scroller: HTMLElement | null = el.parentElement;
+  while (scroller && !(['auto', 'scroll'].includes(getComputedStyle(scroller).overflowY) && scroller.scrollHeight > scroller.clientHeight)) scroller = scroller.parentElement;
+  const view = (scroller ?? document.documentElement).getBoundingClientRect();
+  const header = el.getBoundingClientRect();
+  return header.top >= view.top && header.bottom <= view.bottom;
+});
+
+async function openSeasonFirstStep(page: Page) {
   const who = athlete('noa');
   await page.route(`**/api/coach/athletes/${who.athleteId}/season-plan`, (route) => route.fulfill({
     json: route.request().method() === 'GET'
@@ -57,9 +66,13 @@ test('each season step opens at its top, and back from a week returns to the sam
   // A saved plan opens on the review: "עריכת העונה" goes back to the first step.
   const edit = page.getByTestId('season-edit');
   if (await edit.isVisible()) await edit.click();
-  const next = page.getByTestId('season-next');
-  await expect(next).toBeVisible();
+  await expect(page.getByTestId('season-next')).toBeVisible();
+  return sheet;
+}
 
+test('each season step opens at its top, and back from a week returns to the same place in the review', async ({ page }) => {
+  const sheet = await openSeasonFirstStep(page);
+  const next = page.getByTestId('season-next');
   expect(await scrollToBottom(sheet)).toBeGreaterThan(0);
   await next.click();
   await expect(page.getByTestId('season-block-build')).toBeVisible();
@@ -82,4 +95,19 @@ test('each season step opens at its top, and back from a week returns to the sam
   await sheet.getByRole('button', { name: 'חזרה' }).first().click();
   await expect(row).toBeVisible();
   await expect.poll(() => scrolled(sheet)).toBe(reviewTop);
+});
+
+// The same inside a step: a row that opens (the long run of the next block) is read from its header, also when the
+// tall row open above it closes and everything moves up.
+test('a row that opens inside a season step is shown from its header', async ({ page }) => {
+  await openSeasonFirstStep(page);
+  await page.getByTestId('season-next').click();
+  const longOf = (phase: string) => page.getByTestId(`season-block-${phase}`).locator('.g-glist-row').filter({ hasText: 'ריצה ארוכה' }).first();
+  await longOf('build').click();
+  await expect(longOf('build')).toHaveAttribute('aria-expanded', 'true');
+  await expect.poll(() => headerInView(longOf('build'))).toBe(true);
+  await longOf('specific').scrollIntoViewIfNeeded();
+  await longOf('specific').click();
+  await expect(longOf('specific')).toHaveAttribute('aria-expanded', 'true');
+  await expect.poll(() => headerInView(longOf('specific'))).toBe(true);
 });
