@@ -48,6 +48,36 @@ test('the "no past runs" row opens the window, and the coach sends the request t
   await expect(page.getByTestId('history-import-choose')).toBeVisible();
 });
 
+// The whole way from the coach's Today: the "no past runs" row, its button, and the window over the athlete page.
+test('the Today row "אין ריצות עבר" leads to the window on the athlete page', async ({ page }, info) => {
+  await answerCoachApi(page);
+  const noaId = athlete('noa').athleteId;
+  await page.route('**/api/coach/dashboard*', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json() as { needsAttention: { athleteId: string; attentionItems: object[]; reasons?: string[] }[] };
+    const row = body.needsAttention.find((item) => item.athleteId === noaId) ?? body.needsAttention[0];
+    if (row) {
+      row.athleteId = noaId;
+      row.attentionItems = [{ reason: 'history_missing', handled: false }];
+      row.reasons = ['history_missing'];
+    }
+    await route.fulfill({ response, json: body });
+  });
+
+  await page.goto('/');
+  const action = page.locator('[data-today-action][aria-label*="בקשת ריצות עבר"]').first();
+  await expect(action).toBeVisible();
+  await expect(action).toHaveText('בקשה');
+  await action.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: info.outputPath(`today-${info.project.name}.png`) });
+
+  await action.click();
+  await expect(page).toHaveURL(/focus=history/);
+  await expect(page.getByTestId('history-import-invite')).toBeVisible();
+  await page.screenshot({ path: info.outputPath(`athlete-page-${info.project.name}.png`) });
+});
+
 test('without ?focus=history the athlete page opens without the window', async ({ page }) => {
   await answerCoachApi(page);
   await page.goto(`/planning/athlete-view?athleteId=${encodeURIComponent(athlete('noa').athleteId)}`);
