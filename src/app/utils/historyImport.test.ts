@@ -61,7 +61,9 @@ test('the import day reads day/month/year, and nothing for a bad time', () => {
 test('the athlete side is on Home, on Me and on its own route, and the Home card is one button', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
   assert.match(read('../screens/Home.tsx'), /<PastRunsHomeCard className="order-4" enabled=\{isAthlete\} \/>/);
-  assert.match(read('../screens/Me.tsx'), /pastRuns\?\.available && pastRuns\.connected/);
+  // Reported 2026-12-17: the row on Me stayed after the import; it now goes with the Home card.
+  assert.match(read('../screens/Me.tsx'), /\{isPastRunsCardShown\(pastRuns\) \? \(/);
+  assert.doesNotMatch(read('../screens/Me.tsx'), /pastRuns\?\.available && pastRuns\.connected/);
   assert.match(read('../routes.tsx'), /path: PAST_RUNS_PATH,\s+element: <ProtectedRoute><PastRuns \/><\/ProtectedRoute>/);
   const card = read('../components/past-runs/PastRunsHomeCard.tsx');
   assert.match(card, /if \(!enabled \|\| !isPastRunsCardShown\(status\)\) return null;/);

@@ -1,5 +1,5 @@
 import { MoreHorizontal } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { deletePlanningAthlete } from '../../../api/coach';
 import { toApiError } from '../../../api/client';
@@ -40,6 +40,8 @@ type Props = {
   onHistoryImported?: () => void;
   /** The athlete's runs as the page lists them: "last import" shows the days of the runs it added. */
   importedRuns?: ReadonlyArray<ImportedRunLike>;
+  /** Opens the past-runs window on arrival (the "No past runs" row of the coach's Today, ?focus=history). */
+  openHistoryImport?: boolean;
 };
 
 /**
@@ -47,8 +49,13 @@ type Props = {
  * Edit opens the existing edit form of the athletes list; reset and delete reuse the shared dialogs and handlers.
  * Disconnecting Garmin is the coach's action (the athlete only connects, from You).
  */
-export function AthleteActionsMenu({ athlete, clubId, coachEmail, hasGarmin, onDeleted, onGarminDisconnected, onHistoryImported, importedRuns }: Props) {
+export function AthleteActionsMenu({ athlete, clubId, coachEmail, hasGarmin, onDeleted, onGarminDisconnected, onHistoryImported, importedRuns, openHistoryImport = false }: Props) {
   const [historyImportOpen, setHistoryImportOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  // The header renders this menu once for the phone and once for the desktop: only the visible one opens it.
+  useEffect(() => {
+    if (openHistoryImport && trigger.current?.offsetParent) setHistoryImportOpen(true);
+  }, [openHistoryImport]);
   const navigate = useNavigate();
   const location = useLocation();
   // The forms live on the athletes list; closing them returns to this page, on the same tab.
@@ -118,7 +125,7 @@ export function AthleteActionsMenu({ athlete, clubId, coachEmail, hasGarmin, onD
     <>
       <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger asChild>
-          <button type="button" className="g-icon-btn" aria-label={t('Athlete actions')} title={t('Athlete actions')} data-testid="athlete-actions-trigger">
+          <button ref={trigger} type="button" className="g-icon-btn" aria-label={t('Athlete actions')} title={t('Athlete actions')} data-testid="athlete-actions-trigger">
             <MoreHorizontal aria-hidden="true" />
           </button>
         </DropdownMenuTrigger>

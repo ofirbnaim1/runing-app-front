@@ -36,6 +36,8 @@ export type HistoryImportStatus = {
   monthsBack: number;
   /** ISO UTC; null until the athlete said they asked Garmin for the file. */
   requestedAt?: string | null;
+  /** ISO UTC; when the coach last asked the athlete for their past runs (push + Home card); null when never. */
+  invitedAt?: string | null;
   /** The last finished import; all empty when none, or after it was undone. */
   importedAt?: string | null;
   importId?: string | null;
@@ -64,6 +66,12 @@ export async function completeHistoryImport(target: HistoryImportTarget, importI
 
 export async function fetchHistoryImportStatus(target: HistoryImportTarget) {
   const response = await apiClient.get<HistoryImportStatus>(base(target));
+  return response.data;
+}
+
+/** Coach side: asks the athlete to bring in their past runs (one push and the Home card). 409 without a watch connection. */
+export async function inviteHistoryImport(athleteId: string) {
+  const response = await apiClient.post<HistoryImportStatus>(`${base({ athleteId })}/invite`);
   return response.data;
 }
 

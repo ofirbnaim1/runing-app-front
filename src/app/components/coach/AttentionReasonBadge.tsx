@@ -54,6 +54,7 @@ const REASON_ICONS: Record<string, LucideIcon> = {
   app_installed: Smartphone,
   garmin_moved: ArrowRightLeft,
   history_file_pending: History,
+  history_missing: History,
   history_imported: History,
 };
 
