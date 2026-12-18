@@ -9,6 +9,8 @@ export type BoardToastState = {
   tone: 'success' | 'error';
   /** Shown as an "Undo" button when given. */
   onUndo?: () => void;
+  /** Shown as a button with its own words (the athlete's "try sending again"). */
+  action?: { label: string; onClick: () => void };
   busy?: boolean;
 };
 
@@ -36,6 +38,9 @@ export function BoardToast({ toast, onDismiss }: { toast: BoardToastState | null
           <Undo2 aria-hidden="true" />
           {toast.busy ? t('Undoing...') : t('Undo')}
         </button>
+      ) : null}
+      {toast.action ? (
+        <button type="button" className="g-btn shrink-0" onClick={toast.action.onClick} data-testid="board-toast-action">{toast.action.label}</button>
       ) : null}
       <button type="button" className="g-icon-btn shrink-0" aria-label={t('Dismiss')} onClick={onDismiss}>
         <X aria-hidden="true" />

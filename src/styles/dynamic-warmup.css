@@ -107,3 +107,26 @@ html:has(.dw) body { height: auto; }
 .dw-news-tag { padding: 2px 11px; border-radius: 999px; background: #b35cf0; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.6; }
 .dw-news-name { font-size: 25px; font-weight: 700; line-height: 1.2; }
 .g-sheet.dw-news .g-small { margin-top: 4px; font-size: 16px; line-height: 1.6; color: var(--g-text-2); text-wrap: pretty; }
+
+/* "Move to today" news: a week strip, a workout chip sliding to today, then the watch lights up. 4.6s loop, CSS only. */
+.mt-news-stage { display: flex; align-items: center; justify-content: center; padding: 16px; }
+.mt-news-inner { --mt-shift: 0; width: min(100%, 420px); display: flex; flex-direction: column; align-items: center; gap: 22px; }
+.mt-strip { width: 100%; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.mt-day { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; border-radius: 12px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.04); }
+.mt-day-letter { font-size: 12px; color: var(--g-text-2); }
+.mt-day-num { font-size: 16px; font-weight: 700; }
+.mt-day.is-today { border-color: rgba(179,92,240,.7); background: rgba(179,92,240,.22); }
+.mt-chip-row { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 4px; }
+.mt-chip-slot { display: flex; justify-content: center; animation: mt-slide 4.6s ease-in-out infinite; }
+.mt-chip { display: block; white-space: nowrap; padding: 4px 7px; border-radius: 10px; font-size: 12px; font-weight: 700; color: #ffd9a0; border: 1px solid rgba(255,176,64,.55); background: rgba(255,176,64,.2); }
+.mt-watch { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.mt-watch-face { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: var(--g-text-2); animation: mt-watch 4.6s ease-in-out infinite; }
+.mt-watch-cap { font-size: 14px; color: var(--g-text-2); animation: mt-cap 4.6s ease-in-out infinite; }
+@keyframes mt-slide { 0%, 18% { transform: translateX(0); } 48%, 100% { transform: translateX(calc(var(--mt-shift) * (100% + 4px))); } }
+@keyframes mt-watch { 0%, 50% { border-color: rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: var(--g-text-2); box-shadow: none; } 60%, 92% { border-color: rgba(179,92,240,.8); background: rgba(179,92,240,.28); color: #fff; box-shadow: 0 0 18px rgba(179,92,240,.45); } 100% { border-color: rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: var(--g-text-2); box-shadow: none; } }
+@keyframes mt-cap { 0%, 50% { opacity: .35; } 60%, 92% { opacity: 1; } 100% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .mt-chip-slot { animation: none; transform: translateX(calc(var(--mt-shift) * (100% + 4px))); }
+  .mt-watch-face { animation: none; border-color: rgba(179,92,240,.8); background: rgba(179,92,240,.28); color: #fff; }
+  .mt-watch-cap { animation: none; opacity: 1; }
+}

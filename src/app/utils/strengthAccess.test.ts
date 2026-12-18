@@ -29,7 +29,7 @@ test('the strength news window: counts from the library, the coach voice, one ke
   assert.doesNotMatch(text, /המאמן|Garmin|\.$/);
   assert.equal(STRENGTH_NEWS_KEY, 'rc.strength.news.v1');
   const home = read('src/app/screens/Home.tsx');
-  assert.match(home, /isStrengthNewsDue\(athleteEmail, clubId\) \? <StrengthNews \/> : <DynamicWarmupNews /);
+  assert.match(home, /isStrengthNewsDue\(athleteEmail, clubId\)\s+\? <StrengthNews \/>[\s\S]*<DynamicWarmupNews /);
   // QA logins mark it seen, like the drills window, so it does not cover the other tests.
   assert.match(read('qa/tests/auth.setup.ts'), /localStorage\.setItem\('rc\.strength\.news\.v1', '1'\)/);
 });

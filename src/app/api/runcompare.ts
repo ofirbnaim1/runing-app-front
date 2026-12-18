@@ -45,7 +45,7 @@ import type {
   AthleteFeedbackDto,
   SaveAthleteFeedbackRequestDto,
 } from './contracts';
-import type { AssignedWorkout } from './planning-contracts';
+import type { AssignedWorkout, MoveToTodayResponse } from './planning-contracts';
 
 export async function fetchHomeDashboard(athleteEmail: string, range: DashboardRange) {
   const response = await cachedGet<HomeDashboardDto>('/api/dashboard/home', {
@@ -317,6 +317,14 @@ export async function linkMyPlannedWorkoutActivity(assignedWorkoutId: string, ac
   const response = await apiClient.put<AssignedWorkout>(
     `/api/athlete/planned-workouts/${encodeURIComponent(assignedWorkoutId)}/activity`,
     body,
+  );
+  return response.data;
+}
+
+/** The athlete moves one of this week's unfinished workouts to today (the server resends it to the watch). Asked again on a workout already on today whose send failed, it only sends again. */
+export async function moveMyPlannedWorkoutToToday(assignedWorkoutId: string) {
+  const response = await apiClient.post<MoveToTodayResponse>(
+    `/api/athlete/planned-workouts/${encodeURIComponent(assignedWorkoutId)}/move-to-today`,
   );
   return response.data;
 }

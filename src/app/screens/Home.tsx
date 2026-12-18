@@ -35,6 +35,8 @@ import { StrengthHomeCard } from '../components/home/StrengthHomeCard';
 import { TipsRoadHomeCard } from '../components/home/TipsRoadHomeCard';
 import { PastRunsHomeCard } from '../components/past-runs/PastRunsHomeCard';
 import { StrengthNews } from '../components/home/StrengthNews';
+import { MoveTodayNews } from '../components/home/MoveTodayNews';
+import { isMoveTodayNewsDue } from '../utils/moveTodayNews.ts';
 import { isStrengthAudience } from '../utils/strengthAccess.ts';
 import { isTipsAudience } from '../utils/tipsAccess.ts';
 import { isStrengthNewsDue } from '../utils/strengthNews.ts';
@@ -414,7 +416,11 @@ export function Home() {
 
       {isIntakeCardShown(authContext) ? <IntakeHomeCard onOpen={() => navigate(INTAKE_PATH)} /> : null}
       {/* Two windows without a close button never stack: the strength one first, the drills one on a later visit. */}
-      {isStrengthNewsDue(athleteEmail, clubId) ? <StrengthNews /> : <DynamicWarmupNews athleteEmail={athleteEmail} clubId={clubId} workouts={athleteWorkouts} />}
+      {isStrengthNewsDue(athleteEmail, clubId)
+        ? <StrengthNews />
+        : isMoveTodayNewsDue(clubId, false)
+          ? <MoveTodayNews sendsToWatch={garminConnectionUi.kind === 'connected' && !isGarminWorkoutImportBlocked(garmin)} />
+          : <DynamicWarmupNews athleteEmail={athleteEmail} clubId={clubId} workouts={athleteWorkouts} />}
 
       {isGarminWorkoutImportBlocked(garmin) ? (
         <GarminWorkoutPermissionWarning onReconnect={() => navigateToGarminReconnect(navigate)} />
