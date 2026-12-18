@@ -4,7 +4,7 @@ import { ltr, t, tn } from '../../i18n/i18n.ts';
 import type { WorkoutStep, WorkoutTemplate } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
 import { compactExtent } from '../planning/structure-motif';
-import { formatPace, formatPlannedDistance } from '../../utils/formatters';
+import { formatPace, formatPaceClock, formatPlannedDistance } from '../../utils/formatters';
 import { blocksToSteps, type WorkoutBlock } from '../planning/workout-blocks';
 import { liveWorkoutCode } from '../planning/workout-code';
 import { formatApproxTotal } from '../planning/builder-structure';
@@ -20,8 +20,11 @@ import {
   type AthletePaceContext,
 } from './athlete-estimate';
 import {
+  anchorOf,
   assignParts,
   mainSets,
+  paceTableSets,
+  type PaceTableSet,
   setsBeforeStrides,
   isEasyRun,
   isStageSequence,
@@ -91,7 +94,10 @@ const mmss = (seconds: number | null | undefined) => {
 
 /** `time`: a rest's length as m:ss for the card's Time column (its distance when it has no time). */
 type Cell = { top: string; bottom: string; time?: string };
-type SetCells = { work: Cell | null; rest: Cell | null; after: Cell | null };
+/** One run of a round: its pace and time per rep, or first ← last when its pace changes every round (`rounds`). */
+type Place = { label: string; pace: string; time: string; rounds: Array<{ pace: string; time: string }> | null };
+/** `places`: a round of several runs (or of changing paces), its `work` then holds the time of the whole block. */
+type SetCells = { work: Cell | null; rest: Cell | null; after: Cell | null; places: Place[] | null };
 /** The card's summary line: km · average pace · time. */
 type Sum = { km: string; pace: string; time: string };
 type Row = {
@@ -163,11 +169,33 @@ function reviewRow(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext |
     },
     warmup: paced(estimate.parts.warmup, split.warmup),
     strides: leaf(parts.strides[0]?.children?.find((child) => !isRestKind(child))),
-    sets: mainSets(steps).map((set) => ({
-      work: leaf(set.work),
-      rest: restCell(set.rest, context),
-      after: restCell(set.after, context),
-    })),
+    sets: paceTableSets(steps).map((set) => {
+      const rest = restCell(set.rest, context);
+      const after = restCell(set.after, context);
+      if (!set.round) return { work: leaf(set.work), rest, after, places: null };
+      // The block's time is every round's runs (the reps only, as the main part counts them).
+      let known = true;
+      let blockSeconds = 0;
+      const places = set.runs.map((list): Place => {
+        const cells = list.map((step) => ({ step, value: estimateLeaf(step, context), cell: leaf(step) }));
+        cells.forEach(({ value }) => {
+          if (value.seconds == null) known = false;
+          blockSeconds += (value.seconds ?? 0) * (list.length === 1 ? set.reps : 1);
+        });
+        const [first] = cells;
+        const last = cells[cells.length - 1];
+        const changes = cells.some(({ cell }) => cell?.top !== first.cell?.top);
+        return {
+          label: placeLabel(first.step, changes),
+          pace: changes && first.value.pace && last.value.pace
+            ? `${formatPaceClock(first.value.pace)} ← ${formatPace(last.value.pace)}`
+            : first.cell?.top ?? '—',
+          time: changes ? `${mmss(first.value.seconds)} ← ${mmss(last.value.seconds)}` : first.cell?.bottom ?? '—',
+          rounds: changes ? cells.map(({ cell }) => ({ pace: cell?.top ?? '—', time: cell?.bottom ?? '—' })) : null,
+        };
+      });
+      return { work: { top: '—', bottom: known ? mmss(blockSeconds) : '—' }, rest, after, places };
+    }),
     cooldown: paced(estimate.parts.cooldown, split.cooldown),
     // Run by feel: the totals are an estimate (≈).
     total: {
@@ -178,8 +206,37 @@ function reviewRow(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext |
   };
 }
 
+/** A run of a round as "1K@M": its extent and anchor, the zone only when its offset changes every round. */
+function placeLabel(step: WorkoutStep, zoneOnly: boolean): string {
+  const anchor = anchorOf(step).replace(/[⁦-⁩]/g, '').trim();
+  const zone = zoneOnly ? anchor.split(/\s/)[0] : anchor.replace(/\s+/g, '');
+  const pace = zone || (isEasyRun(step) ? 'E' : '');
+  return ltr(`${codeExtent(step)}${pace ? `@${pace}` : ''}`);
+}
+
+/** The extent as the workout's code writes it (1K, 400, 2.5K, 90s): no Hebrew unit inside a left-to-right label. */
+function codeExtent(step: WorkoutStep): string {
+  const value = Number(step.durationValue);
+  if (step.durationKind === 'distance' && Number.isFinite(value) && value > 0) {
+    const meters = step.durationUnit === 'km' ? value * 1000 : value;
+    return meters < 1000 ? `${Math.round(meters)}` : `${Number((meters / 1000).toFixed(2))}K`;
+  }
+  return compactExtent(step as never);
+}
+
+/** Where the Strides sit among the table's sets, given how many of mainSets run before them. */
+function tableIndexOf(sets: ReadonlyArray<PaceTableSet>, before: number): number {
+  let covered = 0;
+  for (let index = 0; index < sets.length; index += 1) {
+    if (covered >= before) return index;
+    covered += sets[index].span;
+  }
+  return sets.length;
+}
+
 function columnHeads(steps: ReadonlyArray<WorkoutStep>) {
   const parts = assignParts(steps);
+  const sets = paceTableSets(steps);
   const extentOf = (list: WorkoutStep[]) => list.map((step) => compactExtent(step as never)).filter(Boolean).join(' + ');
   return {
     warmup: parts.warmup.length ? extentOf(parts.warmup) : null,
@@ -190,14 +247,16 @@ function columnHeads(steps: ReadonlyArray<WorkoutStep>) {
       }).join(' + ')
       : null,
     // The Strides sit where the workout has them: after the warm-up (0) or after the run they close.
-    stridesAt: setsBeforeStrides(steps),
-    stages: isStageSequence(mainSets(steps)),
-    sets: mainSets(steps).map((set) => {
+    stridesAt: tableIndexOf(sets, setsBeforeStrides(steps)),
+    stages: isStageSequence(sets),
+    sets: sets.map((set) => {
       const extent = set.work ? compactExtent(set.work as never) : '';
       // Always "8×2m@I": the reps, the extent and its pace anchor in one run, an easy run as @E.
       const pace = set.anchor || (isEasyRun(set.work) ? 'E' : '');
+      // A round: "15×(1K@M+400@T)", each run with its anchor (no offset when it changes every round).
+      const round = set.round ? `${set.reps}×(${set.runs.map((list) => placeLabel(list[0], list.some((step) => anchorOf(step) !== anchorOf(list[0])))).join('+')})` : null;
       return {
-        work: ltr(`${set.reps > 1 ? `${set.reps}×` : ''}${extent}${pace ? `@${pace}` : ''}`),
+        work: round ? ltr(round) : set.work ? ltr(`${set.reps > 1 ? `${set.reps}×` : ''}${placeLabel(set.work, false)}`) : ltr(`${set.reps > 1 ? `${set.reps}×` : ''}${extent}${pace ? `@${pace}` : ''}`),
         rest: set.rest ? ltr(`${set.reps}×${compactExtent(set.rest as never)}`) : null,
         after: set.after ? ltr(compactExtent(set.after as never)) : null,
       };
@@ -254,8 +313,46 @@ export function AssignPartsTable({
     </td>
   );
 
+  // A run whose pace changes every round opens to its rounds, on the phone and on the computer alike.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleOpen = (key: string) => setOpened((current) => {
+    const next = new Set(current);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    return next;
+  });
+  const roundsToggle = (key: string) => (
+    <button type="button" className="g-af-rounds-toggle" aria-expanded={opened.has(key)} onClick={() => toggleOpen(key)} data-testid="paces-rounds-toggle">
+      {t('Changes every round')}
+      <ChevronDown size={14} aria-hidden="true" />
+    </button>
+  );
+  const roundRows = (place: Place) => (place.rounds ?? []).map((round, n) => (
+    <tr key={`r${n}`} className="is-round" data-testid="paces-round">
+      <th scope="row">{t('Round {n}', { n: n + 1 })}</th>
+      <td>{round.pace}</td>
+      <td>{round.time}</td>
+    </tr>
+  ));
+  /** A round on the computer: the block's time, then each run of the round with its pace. */
+  const roundCell = (cells: SetCells | undefined, memberKey: string, index: number) => (
+    <td className="g-af-num is-main g-af-round">
+      <span className="g-af-top">{cells?.work?.bottom ?? '—'}</span>
+      {(cells?.places ?? []).map((place, p) => (
+        <span key={p} className="g-af-place">
+          <span className="g-af-place-label">{place.label}</span>
+          <span>{place.pace}</span>
+          {place.rounds ? roundsToggle(`${memberKey}:${index}:${p}`) : null}
+        </span>
+      ))}
+    </td>
+  );
+
   const memberRow = (member: PartsTableMember) => {
     const row = reviewRow(member.steps, member.pace);
+    const memberKey = member.key ?? member.athleteId;
+    const open = row.sets.flatMap((cells, index) => (cells.places ?? [])
+      .map((place, p) => ({ place, key: `${memberKey}:${index}:${p}` }))
+      .filter(({ place, key }) => place.rounds && opened.has(key)));
     return (
       <Fragment key={member.key ?? member.athleteId}>
         <tr className={cn(member.off && 'is-off')} data-athlete-id={member.athleteId} data-testid={testIds?.row}>
@@ -278,7 +375,7 @@ export function AssignPartsTable({
           {heads.strides && heads.stridesAt === 0 ? cell(row.strides) : null}
           {heads.sets.length ? heads.sets.map((set, index) => (
             <Fragment key={index}>
-              {cell(row.sets[index]?.work ?? null, true)}
+              {row.sets[index]?.places ? roundCell(row.sets[index], memberKey, index) : cell(row.sets[index]?.work ?? null, true)}
               {set.rest ? cell(row.sets[index]?.rest ?? null) : null}
               {set.after ? cell(row.sets[index]?.after ?? null) : null}
               {heads.strides && heads.stridesAt === index + 1 ? cell(row.strides) : null}
@@ -287,6 +384,16 @@ export function AssignPartsTable({
           {heads.cooldown ? cell(row.cooldown) : null}
           {cell(row.total)}
         </tr>
+        {open.map(({ place, key }) => (
+          <tr key={key} className="g-af-rounds-row">
+            <td colSpan={columns}>
+              <table className="g-af-card-parts g-af-rounds">
+                <thead><tr><th>{place.label}</th><th>{t('Pace')}</th><th>{t('Time')}</th></tr></thead>
+                <tbody>{roundRows(place)}</tbody>
+              </table>
+            </td>
+          </tr>
+        ))}
       </Fragment>
     );
   };
@@ -324,6 +431,19 @@ export function AssignPartsTable({
                   <small>{set.work}</small>
                 </>
               ), row.sets[index]?.work ?? null, true)}
+              {(row.sets[index]?.places ?? []).map((place, p) => {
+                const key = `${member.key ?? member.athleteId}:${index}:${p}`;
+                return (
+                  <Fragment key={`p${index}-${p}`}>
+                    <tr className="is-place" data-testid="paces-place">
+                      <th scope="row">{place.label}{place.rounds ? roundsToggle(key) : null}</th>
+                      <td>{place.pace}</td>
+                      <td>{place.time}{place.rounds ? null : <small className="g-af-per-rep">{t('per rep')}</small>}</td>
+                    </tr>
+                    {place.rounds && opened.has(key) ? roundRows(place) : null}
+                  </Fragment>
+                );
+              })}
               {row.sets[index]?.rest ? (
                 <tr className="is-rest">
                   <th scope="row">{t('Rest')}</th>

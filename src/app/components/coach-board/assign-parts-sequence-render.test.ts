@@ -26,7 +26,9 @@ test('paces table: a sequence repeat shows every run, and the total counts the j
     const sections = [{ key: 's', name: '', members: [{ athleteId: 'a1', name: 'Dana', steps, pace }] }];
     for (const cards of [false, true]) {
       const html = renderToStaticMarkup(createElement(AssignPartsTable, { steps, sections, cards }));
-      for (const anchor of ['M', 'HM', 'T']) assert.match(html, new RegExp(`3×2[^@<]*@${anchor}<`), `cards=${cards}: the ${anchor} run of the sequence shows`);
+      // One block for the round (owner, 2026-12-18), each run of it under it.
+      assert.match(html.replace(/[⁦-⁩]/g, ''), /3×\(2[^)<]*@M\+2[^)<]*@HM\+2[^)<]*@T\)/, `cards=${cards}: the sequence is one block`);
+      for (const anchor of ['M', 'HM', 'T']) assert.match(html, new RegExp(`2[^@<]*@${anchor}<`), `cards=${cards}: the ${anchor} run of the sequence shows`);
       assert.match(html, /4:51/, `cards=${cards}: M pace`);
       assert.match(html, /4:40/, `cards=${cards}: HM pace`);
       assert.match(html, /4:30/, `cards=${cards}: T pace`);
