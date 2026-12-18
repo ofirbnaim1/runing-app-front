@@ -43,6 +43,9 @@ import { resolveDeliveryStatusUi } from '../utils/garminDelivery';
 import { GLOSSARY } from '../copy/glossary';
 import { buildEnteredByLine } from '../utils/enteredBy';
 import { t, tn, tk } from '../i18n/i18n.ts';
+import { MoveToTodaySection, type MoveToTodayOutcome } from '../components/workouts/MoveToTodaySection';
+import { MovedByAthleteChip } from '../components/planning/MovedByAthleteChip';
+import { BoardToast, type BoardToastState } from '../components/coach-board/BoardToast';
 
 // Same three tones as the structure profile: easy violet, work amber, recovery periwinkle.
 const SEGMENT_CLASS: Record<StepIntensity, string> = {
@@ -211,6 +214,18 @@ export function ScheduledWorkoutDetails() {
       : response));
   };
 
+  // The athlete moved the workout to today: the page shows it on its new day; a failed send to the watch offers a retry.
+  const [toast, setToast] = useState<BoardToastState | null>(null);
+  const handleMoved = (updated: AssignedWorkout, outcome: MoveToTodayOutcome) => {
+    applyLinkResponse(updated);
+    setToast({
+      id: Date.now(),
+      message: outcome.message,
+      tone: outcome.failed ? 'error' : 'success',
+      action: outcome.failed ? { label: t('Try sending again'), onClick: () => { setToast(null); outcome.retry(); } } : undefined,
+    });
+  };
+
   const handleContentSaved = (result: AssignmentContentSaved) => {
     setWorkout((current) => (current ? { ...current, ...result.assignment } : result.assignment));
     setEditNotice({ message: result.message, warning: result.garminWarning });
@@ -331,6 +346,7 @@ export function ScheduledWorkoutDetails() {
               {isAthlete && workout.coachReviewedAtUtc ? <ReviewedMark /> : null}
               {watchState ? <WatchStateChip state={watchState} /> : null}
               {isKeySession(workout) ? <KeySessionBadge /> : null}
+              {!isAthlete ? <MovedByAthleteChip assignment={workout} athleteName={routeState?.athleteName?.trim() || rosterName} /> : null}
               {!isAthlete && workout.isCustomized ? <CustomizedBadge /> : null}
               <TargetsRefreshedBadge refreshedAt={workout.targetsRefreshedAt} />
               {/* The athlete's name is the short one; the full code is shown here, inside the workout (owner, 2026-12-15). */}
@@ -469,6 +485,7 @@ export function ScheduledWorkoutDetails() {
 
           <GlassCard as="section" aria-labelledby="linked-run-title" className="flex min-w-0 flex-col g-card-stack">
             <h2 className="g-label m-0" id="linked-run-title">{linkedActivityId ? t('Linked run') : t('Your run')}</h2>
+            {isAthlete ? <MoveToTodaySection workout={workout} onMoved={handleMoved} /> : null}
             {linkedActivityId ? (
               <>
                 <p className="g-sub m-0 flex items-center gap-2">
@@ -549,7 +566,7 @@ export function ScheduledWorkoutDetails() {
         </div>
       </div>
       {drillsAfter != null ? <DynamicWarmupSheet open={drillsOpen} onOpenChange={setDrillsOpen} /> : null}
-      {canEdit ? (
+      <BoardToast toast={toast} onDismiss={() => setToast(null)} />      {canEdit ? (
         <AssignmentContentEditor
           assignment={editOpen ? workout : null}
           athleteName={routeState?.athleteName?.trim() || rosterName || workout.athleteEmail || ''}

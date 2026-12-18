@@ -15,6 +15,7 @@ import { cellSummary } from './board-cell';
 import { boardCellKey, type BoardChip, type BoardRow } from './board-grid';
 import type { WeekShadow } from './board-batch';
 import { GarminChipMark, LastWeekShadows, MovedTraces, PlannedForLine, ReviewPendingMark, TONE_DOT } from './BoardChipParts';
+import { MovedByAthleteChip } from '../planning/MovedByAthleteChip';
 import type { CalendarEvent } from '../../api/range-events-contracts';
 import type { RangeSelection } from '../planning/range-ops';
 import type { BoardMenuAction } from './board-actions';
@@ -382,7 +383,7 @@ function FocusCell({
   return (
     <div role="gridcell" className="g-mboard-focus flex min-w-0 flex-col gap-1 p-1">
       {events.map((event) => <CalendarEventChip key={event.eventId} event={event} today={today} onClick={onEventClick} />)}
-      {chips.map((chip) => <MobileCell key={chip.id} chip={chip} pace={pace} onOpen={() => onOpen(chip)} />)}
+      {chips.map((chip) => <MobileCell key={chip.id} chip={chip} pace={pace} athleteName={row.name} onOpen={() => onOpen(chip)} />)}
       <MovedTraces chips={moved} onOpen={onOpen} />
       {racePlan ? (
         racePlan.status === 'ok'
@@ -409,7 +410,7 @@ function FocusCell({
 }
 
 /** Cell B on the phone: the type, the main block, km and the main pace for this athlete, and the status. */
-function MobileCell({ chip, pace, onOpen }: { chip: BoardChip<AssignedWorkout>; pace?: AthletePaceContext; onOpen: () => void }) {
+function MobileCell({ chip, pace, onOpen, athleteName }: { chip: BoardChip<AssignedWorkout>; pace?: AthletePaceContext; onOpen: () => void; athleteName?: string }) {
   const assignment = chip.assignment;
   const steps = (assignment.resolvedSteps ?? []) as WorkoutStep[];
   const summary = useMemo(
@@ -446,6 +447,7 @@ function MobileCell({ chip, pace, onOpen }: { chip: BoardChip<AssignedWorkout>; 
         <span className={cn('h-2 w-2 shrink-0 rounded-full', TONE_DOT[chip.tone])} role="img" aria-label={chip.statusLabel} title={chip.statusLabel} />
         <ReviewPendingMark assignment={assignment} />
       </span>
+      {assignment.movedByAthleteAt ? <MovedByAthleteChip assignment={assignment} athleteName={athleteName} className="mt-0.5" /> : null}
       <PlannedForLine chip={chip} />
     </button>
   );

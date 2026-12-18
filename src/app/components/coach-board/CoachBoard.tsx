@@ -94,6 +94,7 @@ import { cn } from '../ui/utils';
 import { BoardProposalCard, BoardWorkoutCard } from './BoardWorkoutCard';
 import { BoardChipPreview } from './BoardChipPreview';
 import { GarminChipMark, LastWeekShadows, MovedTraces, PlannedForLine, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
+import { MovedByAthleteChip } from '../planning/MovedByAthleteChip';
 import { MobileWeekBoard } from './MobileWeekBoard';
 import { useLibraryPrefs } from './useLibraryPrefs';
 import { ShellTopbarActions, useIsDesktopShell } from '../shell/ShellSlots';
@@ -1441,6 +1442,7 @@ export function CoachBoard({
                                 consumeDropClick={consumeDropClick}
                                 previewEnabled={isDesktop && !isActive() && !drag}
                                 pace={athleteById.get(row.athleteId)?.pace}
+                                athleteName={row.name}
                                 athleteRow={() => planRows(
                                   (chip.assignment.resolvedSteps ?? []) as WorkoutStep[],
                                   chip.assignment.workoutType,
@@ -1825,6 +1827,8 @@ type BoardChipButtonProps = {
   pace?: AthletePaceContext;
   /** The athlete's numbers for the hover card, computed when it opens. */
   athleteRow?: () => LensRow | null;
+  /** The athlete's name, for the "moved by the athlete" bubble. */
+  athleteName?: string;
 };
 
 function BoardChipButton({
@@ -1839,6 +1843,7 @@ function BoardChipButton({
   previewEnabled,
   pace,
   athleteRow,
+  athleteName,
 }: BoardChipButtonProps) {
   const [hovered, setHovered] = useState(false);
   const ref = useTouchDragGuard<HTMLButtonElement>(isDragging);
@@ -1905,6 +1910,7 @@ function BoardChipButton({
             <GarminChipMark assignment={assignment} />
             <ReviewPendingMark assignment={assignment} />
           </span>
+          {assignment.movedByAthleteAt ? <MovedByAthleteChip assignment={assignment} athleteName={athleteName} /> : null}
           <PlannedForLine chip={chip} />
         </button>
       </div>

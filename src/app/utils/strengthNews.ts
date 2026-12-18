@@ -1,6 +1,7 @@
 // The one-time Home window that introduces the strength workouts: who sees it and what it says. Pure, no React.
 import { readFlag, writeFlag } from './appMove.ts';
 import { NEWS_KEY as DYNAMIC_WARMUP_NEWS_KEY } from './dynamicWarmupNews.ts';
+import { MOVE_TODAY_NEWS_KEY } from './moveTodayNews.ts';
 import { isStrengthAudience } from './strengthAccess.ts';
 import { STRENGTH_WORKOUTS, TOTAL_EXERCISES } from '../components/strength/strength-workouts.ts';
 
@@ -21,6 +22,7 @@ export function isStrengthNewsDue(athleteEmail: string | null | undefined, clubI
 export function skipNewsWindowsForNewAthlete(): void {
   writeFlag(STRENGTH_NEWS_KEY);
   writeFlag(DYNAMIC_WARMUP_NEWS_KEY);
+  writeFlag(MOVE_TODAY_NEWS_KEY);
 }
 
 export function strengthNewsText(): string {

@@ -18,6 +18,7 @@ import { availableBoardActions, canSendToGarmin, type BoardMenuAction } from './
 import { cellSummary } from './board-cell';
 import type { BoardChip } from './board-grid';
 import { GarminChipMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
+import { MovedByAthleteChip } from '../planning/MovedByAthleteChip';
 import { ActualTable, PlanTable, type LensPlanTable, type LensTable } from './BoardFitLens';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import { libraryItemType } from './library-search';
@@ -135,6 +136,7 @@ export function BoardWorkoutCard({
               {chip.statusLabel}
             </span>
             <GarminChipMark assignment={assignment} />
+            <MovedByAthleteChip assignment={assignment} athleteName={athleteName} />
             <span className="inline-flex" style={{ '--type': typeColor(type) } as CSSProperties}><WorkoutTypeTag workoutType={type} className="g-mboard-type" /></span>
             {/* The km and pace sit once, in the paces' summary (main part · whole workout); here only without it. */}
             {!showsPlan && summary.meters != null ? <span className="g-num t-small text-g-text-2">{formatPlannedDistance(summary.meters / 1000)}</span> : null}

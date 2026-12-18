@@ -208,6 +208,19 @@ export interface PlannedWorkout extends AuditMetadata {
   hiddenFromLibrary?: boolean;
 }
 
+export interface MoveToTodayWarning {
+  kind: 'sameDay' | 'tomorrow' | 'yesterday';
+  /** The other hard session's code (or name) as displayed. */
+  name: string;
+}
+
+export type MoveToTodayWatchDelivery = 'sent' | 'failed' | 'notConnected';
+
+export interface MoveToTodayResponse {
+  workout: AssignedWorkout;
+  watchDelivery: MoveToTodayWatchDelivery;
+}
+
 export interface AssignedWorkout extends AuditMetadata {
   assignedWorkoutId: string;
   assignmentBatchId: string;
@@ -261,6 +274,15 @@ export interface AssignedWorkout extends AuditMetadata {
   activityMatchedBy?: string | null;
   /** D2: stored compliance summary, null when not linked or not evaluated. */
   compliance?: WorkoutComplianceSummaryDto | null;
+  /** The athlete moved it to today: when (UTC ISO) and from which day (yyyy-MM-dd). Cleared by a coach reschedule. */
+  movedByAthleteAt?: string | null;
+  movedByAthleteFromDate?: string | null;
+  /** Athlete reads only: the athlete may move this workout to today (this week, not run, not a race, not today). */
+  canMoveToToday?: boolean;
+  /** Moving it would put it next to another hard session; informs, never blocks. */
+  moveToTodayWarning?: MoveToTodayWarning | null;
+  /** The athlete receives workouts on a Garmin watch, so a move is also sent there. */
+  moveToTodaySendsToWatch?: boolean;
   /** B5: a session the coach marked as key; missing one raises `missed_key_session`. Absent on older backends. */
   isKeySession?: boolean;
   /** Where the assignment came from, e.g. "week_autofill" for an approved autofill run; null/absent otherwise. */
