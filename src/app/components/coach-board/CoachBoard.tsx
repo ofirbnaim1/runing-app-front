@@ -1605,6 +1605,7 @@ export function CoachBoard({
                     navigate(buildAssignFlowPath({ week: weekStart, templateId: saved.templateId }));
                   }}
                   onClose={() => setBuilderCell(null)}
+                  paceAthletes={athletes.flatMap((athlete) => (athlete.pace?.anchors ? [{ id: athlete.athleteId, name: athlete.name, context: athlete.pace }] : []))}
                 />
               ) : null}
             </div>
