@@ -121,3 +121,26 @@ test('short versions for beginners: 4×400, fartlek by feel from 8m, hill sprint
   assert.equal(form('hil-t10').rows.values[0], n(4));
   assert.equal(form('hil-sprints-strides').rows.values[0], n(4));
 });
+
+test('easy and long runs go by the easy heart rate; a faster finish, Strides and offsets keep their pace', () => {
+  const notes = (form: string, params = {}) => {
+    const out: string[] = [];
+    const walk = (list: ReadonlyArray<{ stepType: string; plannedNotes?: string | null; children?: unknown[] | null }>) => list.forEach((step) => {
+      if (step.stepType === 'repeat') walk((step.children ?? []) as never);
+      else if (step.stepType === 'run') out.push(step.plannedNotes ?? '');
+    });
+    walk(catalogCell(catalogForm(form)!, params).steps as never);
+    return out;
+  };
+  for (const id of formsOfType('easy').concat(formsOfType('long')).map((form) => form.id)) {
+    assert.ok(!notes(id).includes('vdot_easy'), `${id} still runs at easy pace`);
+  }
+  assert.deepEqual(notes('esy-dist'), ['hr easy']);
+  assert.deepEqual(notes('lng-dist'), ['hr easy']);
+  assert.deepEqual(notes('lng-finish-m'), ['hr easy', 'vdot_marathon']);
+  assert.deepEqual(notes('esy-time-strides').slice(0, 1), ['hr easy']);
+  assert.ok(notes('esy-time-strides').slice(1).every((value) => value !== 'hr easy'));
+  assert.deepEqual(notes('esy-lower'), ['vdot_easy+20s']);
+  // The code stays the same: the name never carried the easy pace.
+  assert.equal(catalogCell(catalogForm('lng-dist')!, { distance: d(20000), strides: n(0) }).code, 'LONG·20K');
+});

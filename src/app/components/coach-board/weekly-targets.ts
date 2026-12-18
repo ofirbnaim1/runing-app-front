@@ -1,4 +1,4 @@
-import type { AutofillEasyMode, WeekAutofillAthleteContext, WeekAutofillSettingsItem } from '../../api/planning-contracts.ts';
+import type { WeekAutofillAthleteContext, WeekAutofillSettingsItem } from '../../api/planning-contracts.ts';
 import { parseKmInput } from './week-autofill-view.ts';
 
 // Pure helpers of the "weekly targets" sheet: what the table edits and what it sends.
@@ -8,8 +8,7 @@ export type TargetDraft = {
   /** Rest days of the chosen week (the override, else the standing days). */
   restWeek: number[];
   restStanding: number[];
-  easyMode: AutofillEasyMode;
-  /** The athlete's easy heart-rate band (bpm), edited when the mode is heart rate. */
+  /** The athlete's easy heart-rate band (bpm): every easy and long run goes by it. */
   hrLow: string;
   hrHigh: string;
   /** Quality sessions by feel (an athlete starting out, or back from a break): proposed with no pace. */
@@ -38,7 +37,6 @@ export function draftFromContext(ctx: WeekAutofillAthleteContext | undefined): T
     target: ctx?.targetKm != null ? String(ctx.targetKm) : '',
     restWeek: [...(ctx?.restDaysThisWeek ?? ctx?.restDays ?? [])].sort(),
     restStanding: [...(ctx?.restDays ?? [])].sort(),
-    easyMode: ctx?.easyTarget?.mode ?? 'none',
     hrLow: String(ctx?.easyTarget?.hrLow ?? band?.low ?? 150),
     hrHigh: String(ctx?.easyTarget?.hrHigh ?? band?.high ?? 155),
     byFeel: ctx?.qualityByFeel === true,
@@ -91,14 +89,12 @@ export function buildSettingsItems(
   const weekBaseline = ctx.restDaysThisWeek ?? ctx.restDays ?? [];
   if (!sameDays(draft.restWeek, weekBaseline)) { item.restDaysThisWeek = draft.restWeek; changed = true; }
   if (!sameDays(draft.restStanding, ctx.restDays ?? [])) { item.restDays = draft.restStanding; changed = true; }
-  if (draft.easyMode !== ctx.easyTarget.mode) { item.easyTargetMode = draft.easyMode; changed = true; }
   if (draft.byFeel !== (ctx.qualityByFeel === true)) { item.qualityByFeel = draft.byFeel; changed = true; }
-  if (draft.easyMode === 'hr') {
-    const low = parseBpm(draft.hrLow);
-    const high = parseBpm(draft.hrHigh);
-    if (low == null || high == null || low >= high) return 'invalid_hr';
-    if (low !== ctx.easyTarget.hrLow || high !== ctx.easyTarget.hrHigh) { item.easyHrLow = low; item.easyHrHigh = high; changed = true; }
-  }
+  // Easy runs always go by heart rate: only the band is edited, and saved only when the coach changed it.
+  const low = parseBpm(draft.hrLow);
+  const high = parseBpm(draft.hrHigh);
+  if (low == null || high == null || low >= high) return 'invalid_hr';
+  if (low !== ctx.easyTarget.hrLow || high !== ctx.easyTarget.hrHigh) { item.easyHrLow = low; item.easyHrHigh = high; changed = true; }
   return changed ? item : null;
 }
 

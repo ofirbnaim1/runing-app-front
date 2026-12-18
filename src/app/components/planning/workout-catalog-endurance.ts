@@ -34,6 +34,21 @@ import {
 } from './workout-catalog.ts';
 
 const noCap = (): CapReason | null => null;
+
+/** The server's "hr easy": each athlete's own easy band (ceiling 70% of max HR, the 5 bpm below). */
+export const EASY_HR_NOTES = 'hr easy';
+
+/**
+ * Easy and long runs go by heart rate, not pace (owner 2026-12-18): every plain easy segment becomes "hr easy".
+ * A faster finish, a pickup, Strides and a deliberate easy-pace offset (E+20s) keep their pace.
+ */
+export function easyByHeartRate(list: ReadonlyArray<WorkoutStep>): WorkoutStep[] {
+  return list.map((step) => {
+    if (step.stepType === 'repeat') return { ...step, children: easyByHeartRate(step.children ?? []) };
+    return step.stepType === 'run' && step.plannedNotes === ANCHOR_NOTES.E ? { ...step, plannedNotes: EASY_HR_NOTES } : step;
+  });
+}
+
 const steps = (...list: ReadonlyArray<WorkoutStep | null>): WorkoutStep[] => list.filter((step): step is WorkoutStep => step !== null);
 
 /** Strides at the end of a run, when the chip asks for them. */
@@ -62,7 +77,7 @@ const EASY_MINUTES = [30, 35, 40, 45, 50, 60, 70, 75, 90];
 const EASY_KM = [5, 6, 7, 8, 10, 12, 14];
 
 function easyForm(def: Omit<CatalogForm, 'type' | 'cap' | 'boardOnly'> & { cap?: CatalogForm['cap'] }): CatalogForm {
-  return { ...def, type: 'easy', cap: def.cap ?? noCap };
+  return { ...def, type: 'easy', cap: def.cap ?? noCap, main: (q) => easyByHeartRate(def.main(q)) };
 }
 
 const EASY: CatalogForm[] = [
@@ -479,7 +494,7 @@ function stepMeters(step: WorkoutStep): number {
 }
 
 function longForm(def: Omit<CatalogForm, 'type' | 'cap'>): CatalogForm {
-  return { ...def, type: 'long', cap: (q) => longCap(def.main(q)) };
+  return { ...def, type: 'long', cap: (q) => longCap(def.main(q)), main: (q) => easyByHeartRate(def.main(q)) };
 }
 
 /** The easy km before a block of `block` meters in a run of `total`. */

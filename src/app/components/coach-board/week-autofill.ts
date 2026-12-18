@@ -256,15 +256,9 @@ export function removableAutofillIds(assignments: readonly AutofillAssignment[],
 
 export function resolveEasyTarget(context: WeekAutofillAthleteContext): { target: AutofillTarget; missingPace: boolean } {
   const easy = context.easyTarget;
-  // Autofill runs are volume, not a session: no target unless the coach chose pace or heart rate.
-  if ((easy.mode ?? 'none') === 'none') return { target: { mode: 'none' }, missingPace: false };
-  const hr: AutofillTarget = { mode: 'hr', hrLow: easy.hrLow, hrHigh: easy.hrHigh };
-  if (easy.mode === 'hr') return { target: hr, missingPace: false };
-  if (easy.easySlowPaceSeconds && easy.easySlowPaceSeconds > 0) {
-    return { target: { mode: 'pace', paceSeconds: Math.round(easy.easySlowPaceSeconds) }, missingPace: false };
-  }
-  if (easy.vdot == null && easy.maxHr == null) return { target: { mode: 'none' }, missingPace: true };
-  return { target: hr, missingPace: false };
+  // Every suggested easy and long run goes by heart rate (owner 2026-12-18), whatever mode was saved: the band the
+  // coach typed for the athlete, else the server's 70% of max HR (the club default band without a max HR).
+  return { target: { mode: 'hr', hrLow: easy.hrLow, hrHigh: easy.hrHigh }, missingPace: false };
 }
 
 /** Longest long run the athlete can do in 165 minutes at the easy pace, capped at 32 km. */
