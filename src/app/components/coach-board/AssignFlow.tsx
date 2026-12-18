@@ -273,10 +273,11 @@ export function AssignFlow({
     return { ...workout.template, steps: blocksToSteps(edit.blocks), code, name: code };
   }, [changed, code, edit.blocks, workout]);
   const duplicateName = changed ? sameCodeTemplate(templates, liveCode)?.name ?? null : null;
-  // Notes start empty: the Library workout's notes are only a suggestion the coach approves (שכפול keeps its own).
+  // Notes start empty: the Library workout's notes are only a suggestion the coach approves. A שכפול starts empty
+  // too, with no suggestion: the original's notes were written for its own athlete (owner 2026-12-18).
   const ownNotes = workout?.key.startsWith('a:') ?? false;
   const libraryNotes = (workout?.template.notes ?? '').trim();
-  const baseNotes = ownNotes ? libraryNotes : '';
+  const baseNotes = '';
   const suggestedNotes = ownNotes ? '' : libraryNotes;
   const notesText = notes ?? baseNotes;
   const notesChanged = notes !== null && notes.trim() !== baseNotes.trim();
