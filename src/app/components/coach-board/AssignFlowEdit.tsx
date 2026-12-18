@@ -3,6 +3,7 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { ltr, t } from '../../i18n/i18n.ts';
 import type { WorkoutStep, WorkoutTemplateCoachTip } from '../../api/planning-contracts';
 import { BlockBuilder } from '../planning/BlockBuilder';
+import { BuilderMaxHrContext } from '../planning/builder-pace-preview';
 import { CoachTipsPreview } from '../planning/CoachTips';
 import { convertFixedPaces, hasFixedPace } from '../planning/convert-relative';
 import { WORKOUT_TYPE_LABELS } from '../planning/library-folders';
@@ -94,7 +95,10 @@ export function AssignFlowEdit({ scope, code, workoutType, steps, blocks, onBloc
       ) : null}
       {convertNote ? <p className="g-small g-muted m-0" role="status">{convertNote}</p> : null}
       {blocks ? (
-        <BlockBuilder blocks={blocks} onChange={onBlocksChange} code={code} duplicateName={duplicateName} aside={athletePaces} />
+        // A heart-rate target starts from the athlete's own easy band only when the edit is for one athlete.
+        <BuilderMaxHrContext.Provider value={paceName ? pace.maxHr ?? null : null}>
+          <BlockBuilder blocks={blocks} onChange={onBlocksChange} code={code} duplicateName={duplicateName} aside={athletePaces} />
+        </BuilderMaxHrContext.Provider>
       ) : (
         <div className="g-bb-note g-bb-old">
           <span className="g-badge g-badge-partial">{t('Old structure')}</span>

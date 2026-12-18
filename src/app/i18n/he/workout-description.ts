@@ -46,6 +46,7 @@ export const workoutDescriptionHe: Dictionary = {
   '{count} seconds per km slower': { one: 'איטי ממנו בשנייה לק"מ', two: 'איטי ממנו ב-2 שניות לק"מ', other: 'איטי ממנו ב-{count} שניות לק"מ' },
   'by feel': 'לפי תחושה',
   'at heart rate {value}': 'בדופק {value}',
+  'at an easy heart rate': 'בדופק קל',
   'at an easy effort': 'במאמץ קל',
   'at a medium effort': 'במאמץ בינוני',
   fast: 'מהר',

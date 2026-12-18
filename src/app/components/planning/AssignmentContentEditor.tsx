@@ -164,6 +164,7 @@ export function AssignmentContentEditor({ assignment, athleteName, pace, clubId,
       saveLabel={t('Save for this athlete')}
       onSave={() => void save()}
       paceAthletes={pace?.anchors ? [{ id: assignment.athleteId, name: athleteName, context: pace }] : []}
+      maxHr={pace?.maxHr ?? null}
       footerNote={onWatch
         ? <PlanningNotice tone="info">{t('This workout is already on the athlete’s watch. Saving replaces it there.')}</PlanningNotice>
         : null}

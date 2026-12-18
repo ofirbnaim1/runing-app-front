@@ -67,6 +67,8 @@ export const builderHe: Dictionary = {
   'HR intensity {percent}%': 'עצימות דופק {percent}%',
   'HR {low}-{high} bpm': 'דופק {low}-{high} פעימות/דקה',
   'HR {value} bpm': 'דופק {value} פעימות/דקה',
+  'Easy heart rate': 'דופק קל',
+  'Each athlete’s own easy range: 70% of max HR and the 5 bpm below': 'הטווח הקל של כל ספורטאי: 70% מהדופק המקסימלי ו-5 פעימות מתחתיו',
   'Heart rate BPM': 'דופק (פעימות/דקה)',
   'Single BPM': 'דופק יחיד',
   'BPM range': 'טווח דופק',

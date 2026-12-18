@@ -466,6 +466,8 @@ export function formatCoachTargetDisplay(plannedNotes: string) {
     return t('HR intensity {percent}%', { percent: Number(hrIntensityMatch[1] || hrIntensityMatch[2]) });
   }
 
+  if (/^hr\s*easy$/i.test(value)) return t('Easy heart rate');
+
   const hrRangeMatch = value.match(/^hr\s*(\d{2,3})\s*-\s*(\d{2,3})\s*bpm$/i);
   if (hrRangeMatch) {
     return t('HR {low}-{high} bpm', { low: hrRangeMatch[1], high: hrRangeMatch[2] });

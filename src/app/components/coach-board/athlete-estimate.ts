@@ -1,6 +1,11 @@
 import type { AthletePaceAnchors, WorkoutStep } from '../../api/planning-contracts.ts';
 import { tk } from '../../i18n/i18n.ts';
 import { applyVdotAdjustment, parseVdotTarget, type VdotTarget } from '../planning/vdot-targets.ts';
+import { easyHrBand } from './weekly-targets.ts';
+
+/** The server's WeekAutofillSettings.DefaultEasyHrLow/High: "hr easy" for an athlete with no max HR. */
+export const EASY_HR_DEFAULT_LOW = 150;
+export const EASY_HR_DEFAULT_HIGH = 155;
 
 // The coach board's per-athlete preview of a library workout: the same estimate the server stores when the
 // workout is assigned (PlannedEstimateService + PlannedStepEstimateResolver + WorkoutTargetResolutionService),
@@ -10,6 +15,8 @@ export type AthletePaceContext = {
   anchors: AthletePaceAnchors | null | undefined;
   /** The profile threshold pace; `pace ±Ns` and `N% easier` are relative to it. */
   thresholdPaceSeconds?: number | null;
+  /** The profile max HR: a heart-rate target in the builder starts from this athlete's easy band. */
+  maxHr?: number | null;
 };
 
 export type StepEstimate = {
@@ -61,6 +68,24 @@ export function anchorPace(anchors: AthletePaceAnchors, target: VdotTarget): num
 }
 
 const HEART_RATE_TARGET = /\bhr\b|bpm/i;
+
+/**
+ * The bpm a heart-rate step means for this athlete, as the server resolves it: "hr easy" = their own easy band
+ * (the club default band without a max HR), "hr 150-155 bpm" as typed, "hr 85%" of their max HR. Null otherwise.
+ */
+export function heartRateBandFor(plannedNotes: string | null | undefined, context: AthletePaceContext): { low: number; high: number } | null {
+  const value = (plannedNotes ?? '').trim();
+  if (/^hr\s*easy$/i.test(value)) return easyHrBand(context.maxHr) ?? { low: EASY_HR_DEFAULT_LOW, high: EASY_HR_DEFAULT_HIGH };
+  const band = /^hr\s*(\d{2,3})(?:\s*[-–]\s*(\d{2,3}))?\s*bpm$/i.exec(value);
+  if (band) return { low: Number(band[1]), high: Number(band[2] ?? band[1]) };
+  const percent = /^hr\s*(\d+(?:\.\d+)?)\s*%$/i.exec(value);
+  const max = positive(context.maxHr);
+  if (percent && max) {
+    const bpm = Math.round((max * Number(percent[1])) / 100);
+    return { low: bpm, high: bpm };
+  }
+  return null;
+}
 
 const positive = (value: number | null | undefined): number | null => (value != null && Number.isFinite(value) && value > 0 ? value : null);
 
