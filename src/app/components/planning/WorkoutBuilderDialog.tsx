@@ -14,7 +14,7 @@ import { OldStepsReadOnly } from './BasicWorkoutStepEditor';
 import { BlockBuilder } from './BlockBuilder';
 import { blocksCode, blocksToSteps, defaultBlocks, type WorkoutBlock } from './workout-blocks';
 import { useBuilderSync } from './use-builder-sync';
-import type { BuilderPaceAthlete } from './builder-pace-preview';
+import { BuilderMaxHrContext, type BuilderPaceAthlete } from './builder-pace-preview';
 import { convertFixedPaces, hasFixedPace } from './convert-relative';
 import { RunAveragePace } from './RunAveragePace';
 import { WorkoutCodeChip } from './WorkoutCodeChip';
@@ -65,6 +65,8 @@ type WorkoutBuilderDialogProps = {
   footerNote?: ReactNode;
   /** Athletes whose paces a VDOT target previews ("≈ 4:35/km for Dana"); the first is shown until the coach picks another. */
   paceAthletes?: ReadonlyArray<BuilderPaceAthlete>;
+  /** One athlete's edit: their max HR, so a heart-rate target starts from their own easy band. */
+  maxHr?: number | null;
   /** Library edit only: the workout's coach-only tips, read-only here (the save leaves them as stored). */
   coachTips?: ReadonlyArray<WorkoutTemplateCoachTip>;
   /** The library workout with the same code, if any (the edited one excluded); shown as a duplicate notice. */
@@ -183,6 +185,7 @@ export function WorkoutBuilderDialog({
   onSave,
   footerNote,
   paceAthletes = [],
+  maxHr = null,
   coachTips,
   findDuplicate,
 }: WorkoutBuilderDialogProps) {
@@ -331,7 +334,9 @@ export function WorkoutBuilderDialog({
 
             <BuilderPaceTools paceAthletes={paceAthletes} paceAthleteId={paceAthleteId} onPaceAthleteId={setPaceAthleteId} value={value} onChange={onChange} />
             {blocks ? (
-              <BlockBuilder blocks={blocks} onChange={setBlocks} code={value.codeTyped ? value.code : lockedCode} locked={!value.codeTyped} duplicateName={findDuplicate?.(lockedCode) ?? null} aside={pacesPanel} />
+              <BuilderMaxHrContext.Provider value={maxHr}>
+                <BlockBuilder blocks={blocks} onChange={setBlocks} code={value.codeTyped ? value.code : lockedCode} locked={!value.codeTyped} duplicateName={findDuplicate?.(lockedCode) ?? null} aside={pacesPanel} />
+              </BuilderMaxHrContext.Provider>
             ) : (
               <>
                 <div className="g-bb-note g-bb-old" data-testid="builder-old-structure">

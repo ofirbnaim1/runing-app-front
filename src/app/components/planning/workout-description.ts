@@ -69,6 +69,7 @@ function targetWords(target: BlockTarget): string {
     case 'feel':
       return t('by feel');
     case 'hr':
+      if (/^hr\s*easy$/i.test(target.text.trim())) return t('at an easy heart rate');
       return t('at heart rate {value}', { value: `⁨${target.text.replace(/^hr\s*/i, '')}⁩` });
     case 'effort':
       return t(target.effort === 'easy' ? 'at an easy effort' : target.effort === 'medium' ? 'at a medium effort' : target.effort === 'fast' ? 'fast' : 'at a walk');

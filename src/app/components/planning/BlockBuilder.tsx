@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, Copy, Lock, Minus, Plus, Trash2 } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
 import { cn } from '../ui/utils';
@@ -49,6 +49,7 @@ import {
   withRestLength,
   type BlockKind,
 } from './block-builder-model.ts';
+import { BuilderMaxHrContext } from './builder-pace-preview';
 
 // The block builder: a workout as a warm-up, work blocks, ladders, rests and a cool-down, every field a row of chips
 // with "אחר" at its end. Desktop shows the block list beside the open block; a phone opens the block in place.
@@ -155,22 +156,24 @@ function HrField({ text, onChange }: { text: string; onChange: (text: string) =>
     <div className="g-lf-chip-row">
       <span className="g-lf-chip-label">{t('Heart rate value')}</span>
       <span className="g-lf-other-form">
-        <input
-          className="g-lf-other-input g-num"
-          dir="ltr"
-          inputMode="text"
-          value={draft}
-          placeholder={unit === '%' ? '85' : '145-155'}
-          aria-label={t('Heart rate value')}
-          aria-invalid={!parsed}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            const next = hrText(event.target.value, unit);
-            if (next) onChange(next);
-          }}
-        />
+        {unit === 'easy' ? null : (
+          <input
+            className="g-lf-other-input g-num"
+            dir="ltr"
+            inputMode="text"
+            value={draft}
+            placeholder={unit === '%' ? '85' : '145-155'}
+            aria-label={t('Heart rate value')}
+            aria-invalid={!parsed}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              const next = hrText(event.target.value, unit);
+              if (next) onChange(next);
+            }}
+          />
+        )}
         <span className="g-lf-other-units" role="radiogroup" aria-label={t('Unit')}>
-          {(['bpm', '%'] as const).map((one) => (
+          {(['easy', 'bpm', '%'] as const).map((one) => (
             <button
               key={one}
               type="button"
@@ -183,11 +186,12 @@ function HrField({ text, onChange }: { text: string; onChange: (text: string) =>
                 if (next) onChange(next);
               }}
             >
-              {one}
+              {one === 'easy' ? t('Easy') : one}
             </button>
           ))}
         </span>
       </span>
+      {unit === 'easy' ? <span className="g-small g-muted">{t('Each athlete’s own easy range: 70% of max HR and the 5 bpm below')}</span> : null}
       {parsed ? null : <span className="g-small g-bb-bad">{t('40–230 bpm or 50–100%')}</span>}
     </div>
   );
@@ -195,13 +199,14 @@ function HrField({ text, onChange }: { text: string; onChange: (text: string) =>
 
 function TargetField({ target, onChange }: { target: BlockTarget; onChange: (target: BlockTarget) => void }) {
   const axis: CatalogAxis = { ...PACE_AXIS, values: TARGET_TOKENS };
+  const maxHr = useContext(BuilderMaxHrContext);
   return (
     <>
       <ChipRow
         axis={axis}
         label={t('Target')}
         value={targetToken(target)}
-        onPick={(token) => onChange(tokenTarget(token, target))}
+        onPick={(token) => onChange(tokenTarget(token, target, maxHr))}
         tone={(token) => (token.startsWith('a') && token !== 'afeel' ? anchorTone(token.slice(1)) : undefined)}
         render={targetChipText}
       />

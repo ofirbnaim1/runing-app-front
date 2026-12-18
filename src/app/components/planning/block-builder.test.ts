@@ -23,6 +23,7 @@ import {
 } from './block-builder-model.ts';
 import { anchorTarget, blockWarnings, blocksToSteps, defaultBlocks, EASY, garminStepCount, meters, minutes, parseTarget, stepsToBlocks, targetNotes, warmupStrideReps, withStrideReps, type WarmupBlock } from './workout-blocks.ts';
 import { describeWorkout } from './workout-description.ts';
+import { heartRateBandFor } from '../coach-board/athlete-estimate.ts';
 
 test('targets: an anchor keeps its adjustment between anchors; heart rate and efforts round-trip through notes', () => {
   const t5 = withOffset(anchorTarget('T'), 'o-5');
@@ -35,6 +36,33 @@ test('targets: an anchor keeps its adjustment between anchors; heart rate and ef
   }
   setLang('en');
   assert.equal(targetText(anchorTarget('3K', 0, 95)), '@R 95%');
+});
+
+test('heart rate: the chip starts from the athlete own easy band (70% of max HR, 5 bpm below), not one band for all', () => {
+  assert.deepEqual(tokenTarget('hr', { kind: 'none' }, 187), { kind: 'hr', text: 'hr 126-131 bpm' });
+  assert.deepEqual(tokenTarget('hr', { kind: 'none' }, 194), { kind: 'hr', text: 'hr 131-136 bpm' });
+  assert.notDeepEqual(tokenTarget('hr', { kind: 'none' }, 177), tokenTarget('hr', { kind: 'none' }, 200));
+  // A typed heart rate stays when the chip is picked again.
+  assert.deepEqual(tokenTarget('hr', { kind: 'hr', text: 'hr 150 bpm' }, 187), { kind: 'hr', text: 'hr 150 bpm' });
+  // No single athlete (the Library, several athletes) or no max HR: "דופק קל", each athlete's own band on the server.
+  assert.deepEqual(tokenTarget('hr', { kind: 'none' }), { kind: 'hr', text: 'hr easy' });
+  assert.deepEqual(tokenTarget('hr', { kind: 'none' }, null), { kind: 'hr', text: 'hr easy' });
+  const easy = { kind: 'hr' as const, text: 'hr easy' };
+  assert.deepEqual(parseTarget(targetNotes(easy)), easy);
+  assert.deepEqual(hrValue('hr easy'), { value: '', unit: 'easy' });
+  assert.equal(hrText('', 'easy'), 'hr easy');
+  setLang('he');
+  assert.equal(targetText(easy), 'דופק קל');
+  setLang('en');
+});
+
+test('heart rate: the per-athlete table reads "דופק קל" as each athlete own band', () => {
+  assert.deepEqual(heartRateBandFor('hr easy', { anchors: null, maxHr: 187 }), { low: 126, high: 131 });
+  assert.deepEqual(heartRateBandFor('hr easy', { anchors: null, maxHr: 194 }), { low: 131, high: 136 });
+  assert.deepEqual(heartRateBandFor('hr easy', { anchors: null }), { low: 150, high: 155 });
+  assert.deepEqual(heartRateBandFor('hr 140-145 bpm', { anchors: null, maxHr: 187 }), { low: 140, high: 145 });
+  assert.deepEqual(heartRateBandFor('hr 80%', { anchors: null, maxHr: 190 }), { low: 152, high: 152 });
+  assert.equal(heartRateBandFor('vdot_easy', { anchors: null, maxHr: 190 }), null);
 });
 
 test('heart rate as typed: a range or one value in bpm, or a percent', () => {
