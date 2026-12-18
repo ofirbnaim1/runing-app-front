@@ -8,7 +8,7 @@ import { apiClient } from './client';
 export type AthleteMetricKey = 'maxHr' | 'restingHr' | 'lthr' | 'thresholdPaceSeconds' | 'easyPaceSeconds';
 export type AthleteMetricSource = 'coach' | 'garmin' | 'derived' | 'athlete';
 export type MetricProposalStatus = 'pending' | 'approved' | 'rejected' | 'superseded';
-export type MetricProposalReason = 'garmin_resting_hr' | 'garmin_vo2max' | 'activity_max_hr' | 'athlete_edit' | 'race_result' | 'onboarding_result' | 'easy_runs';
+export type MetricProposalReason = 'garmin_resting_hr' | 'garmin_vo2max' | 'activity_max_hr' | 'activity_max_hr_review' | 'athlete_edit' | 'race_result' | 'onboarding_result' | 'easy_runs';
 export type AthleteMetricUnit = 'bpm' | 'sec_per_km';
 
 // Numbers come from DynamoDB as whole numbers or doubles; utils/athleteMetrics reads them defensively.
@@ -40,6 +40,8 @@ export interface MetricProposalEvidenceDto {
   rangeSlowSeconds?: number | null;
   /** easy_runs: the runs were faster than the fast end of the range, so the VDOT looks too low. */
   vdotLow?: boolean | null;
+  /** activity_max_hr_review: the max HR came from a run imported from the past. */
+  imported?: boolean | null;
   /** race_result from an activity (coach list): approving writes it as the distance's new personal record. */
   newPersonalRecord?: boolean | null;
   /** race_result from an activity: the record went into the profile when the run synced; a wrong result puts the previous one back. */
