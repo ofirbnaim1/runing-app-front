@@ -82,4 +82,14 @@ test('a run already done on the board reads as the parts table: amber main part,
   const wide = await card.evaluate((element) => [...element.querySelectorAll('.g-done-card')].some((node) => node.scrollWidth > node.clientWidth + 1));
   expect(wide, 'the parts card scrolls sideways').toBe(false);
   await card.screenshot({ path: `test-results/board-done-parts-${info.project.name}.png` });
+
+  // No number runs into the one beside it, on a narrow phone too ("22.01" and "1:50:25" in the whole workout).
+  const overflowing = () => card.evaluate((element) => [...element.querySelectorAll('.g-done-parts td')]
+    .filter((cell) => cell.scrollWidth > cell.clientWidth + 1).map((cell) => cell.textContent));
+  expect(await overflowing(), 'a cell is wider than its column').toEqual([]);
+  if (info.project.name === 'phone') {
+    await page.setViewportSize({ width: 360, height: 780 });
+    expect(await overflowing(), 'a cell is wider than its column at 360').toEqual([]);
+    await card.screenshot({ path: 'test-results/board-done-parts-phone-360.png' });
+  }
 });

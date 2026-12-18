@@ -3608,6 +3608,11 @@ input[type='date'] {
     background: rgba(246, 200, 106, 0.07); border: 1px solid rgba(246, 200, 106, 0.18); color: #f7d184; font-weight: 600; font-size: 12px;
   }
   .g-done-rounds > span small { font-size: 12px; font-weight: 500; color: var(--g-muted); }
+  /* A narrow phone: a whole workout of hours ("1:50:25") keeps its gap from the km beside it. */
+  @media (max-width: 380px) {
+    .g-done-parts > thead th:first-child { width: 28%; }
+    .g-done-parts td, .g-done-parts thead th { padding-inline: 4px; }
+  }
   .g-af-shell.is-phone .g-af-review-head { padding: 12px; }
   .g-af-shell.is-phone .g-af-quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
   .g-af-shell.is-phone .g-af-quick .g-af-pill { flex: none; }
