@@ -115,7 +115,7 @@ test('a jog recovery with no target counts at the easy pace, as on the server', 
 
 // Owner 2026-12-15: a 20 km interval session read "about 54 minutes": the 400 m jogs had a distance and no pace, and
 // the open warm-up and cool-down had nothing. Same rules as the server's PlannedEstimateService.
-test('a distance jog is timed at the easy pace; an open warm-up and cool-down add 20 and 10 minutes, no distance', () => {
+test('a distance jog is timed at the easy pace; an open warm-up and cool-down add 20 and 10 minutes at the easy pace', () => {
   const set = step({ stepType: 'repeat', durationKind: 'open', repeatCount: 2, children: [
     step({ durationValue: 1, plannedNotes: 'vdot_threshold' }),
     step({ stepType: 'recover', durationValue: 400, durationUnit: 'meters' }),
@@ -127,10 +127,28 @@ test('a distance jog is timed at the easy pace; an open warm-up and cool-down ad
   const open = { advancementType: 'lap_button_press', durationKind: 'time', durationValue: null, durationUnit: '' } as Partial<WorkoutStep>;
   const whole = estimateWorkoutForAthlete([step({ stepType: 'warmup', ...open }), set, step({ stepType: 'cooldown', ...open })], context);
   assert.equal(whole.seconds, 1200 + 2 * (244 + 130) + 600);
-  assert.equal(whole.meters, 2800, 'the open ends add no kilometres');
+  // 20 and 10 minutes at 5:25 = 3692 m and 1846 m.
+  assert.equal(whole.meters, 3692 + 2800 + 1846, 'the open ends add their kilometres at the easy pace');
   // An open step inside the main part has no standard length: it stays out.
   const openRun = estimateWorkoutForAthlete([set, step({ ...open })], context);
   assert.equal(openRun.seconds, 2 * (244 + 130));
+  assert.equal(openRun.meters, 2800);
+});
+
+// Owner 2026-12-18: LONG·11×(9m@3:40+1m@3:30) read "כל האימון 30.2 ק"מ · 4:39 · 2:20:00" — 30 minutes of open
+// warm-up and cool-down with no kilometres in the average.
+test('the whole workout of a long run with an open warm-up and cool-down averages over their kilometres too', () => {
+  const open = { advancementType: 'lap_button_press', durationKind: 'time', durationValue: null, durationUnit: '', plannedNotes: 'vdot_easy' } as Partial<WorkoutStep>;
+  const set = step({ stepType: 'repeat', durationKind: 'open', repeatCount: 11, children: [
+    step({ durationKind: 'time', durationValue: 9, durationUnit: 'minutes', plannedNotes: '3:40' }),
+    step({ stepType: 'recover', durationKind: 'time', durationValue: 1, durationUnit: 'minutes', plannedNotes: '3:30' }),
+  ] });
+  const whole = estimateWorkoutForAthlete([step({ stepType: 'warmup', ...open }), set, step({ stepType: 'cooldown', ...open })], context);
+  assert.equal(whole.seconds, 8400);
+  assert.equal(whole.meters, 3692 + 30151 + 1846);
+  const average = Math.round((whole.seconds! / whole.meters!) * 1000);
+  assert.ok(average < 240, `the average is near the main part's 3:40, not 4:39 (got ${average})`);
+  assert.equal(whole.status, 'partial', 'still an estimate');
 });
 
 test('the Library km for a group: one number when all run the same, else slowest to fastest; no paces are left out', () => {

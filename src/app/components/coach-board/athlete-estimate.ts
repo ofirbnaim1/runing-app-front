@@ -213,11 +213,16 @@ export function estimateLeaf(step: WorkoutStep, context: AthletePaceContext): St
   if (meters != null && seconds == null && pace != null) seconds = Math.round((meters / 1000) * pace);
   const computed = seconds != null && meters != null && pace != null;
   // A warm-up or cool-down ended by the lap button has no length: its time is the club's standard one (20 and 10
-  // minutes), and it adds no distance, as on the server (the workout's kilometres are the measured ones).
+  // minutes), and its distance is that time at its own pace, else the athlete's easy pace, as on the server (owner
+  // 2026-12-18: the whole workout read 2:20:00 over 30.2 km, an average of 4:39). It stays not computed (an estimate).
   if (seconds == null && step.advancementType === 'lap_button_press') {
     const type = (step.stepType || '').toLowerCase();
-    if (type === 'warmup') seconds = OPEN_WARMUP_SECONDS;
-    else if (type === 'cooldown') seconds = OPEN_COOLDOWN_SECONDS;
+    const openSeconds = type === 'warmup' ? OPEN_WARMUP_SECONDS : type === 'cooldown' ? OPEN_COOLDOWN_SECONDS : null;
+    if (openSeconds != null) {
+      seconds = openSeconds;
+      const openPace = pace ?? resolveTargetPace('easy', context);
+      if (meters == null && openPace) meters = Math.round((openSeconds / openPace) * 1000);
+    }
   }
   return { seconds, meters, pace, computed };
 }
