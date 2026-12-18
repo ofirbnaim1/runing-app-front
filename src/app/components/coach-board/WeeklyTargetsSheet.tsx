@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { toApiError } from '../../api/client';
 import { getWeekAutofillContext, saveWeekAutofillSettings } from '../../api/coach';
-import type { AutofillEasyMode, WeekAutofillAthleteContext, WeekAutofillSettingsItem } from '../../api/planning-contracts';
+import type { WeekAutofillAthleteContext, WeekAutofillSettingsItem } from '../../api/planning-contracts';
 import { t, tn } from '../../i18n/i18n.ts';
 import { SegmentedControl } from '../glass';
 import { describeBoardDay, formatWeekRange } from '../planning/assignment-board';
@@ -214,7 +214,7 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
                 <th scope="col" className="px-2 py-2 text-start">{t('Last week done')}</th>
                 <th scope="col" className="px-2 py-2 text-start">{t('Target (km)')}</th>
                 <th scope="col" className="px-2 py-2 text-start">{t('Rest days')}</th>
-                <th scope="col" className="px-2 py-2 text-start">{t('Easy-run target')}</th>
+                <th scope="col" className="px-2 py-2 text-start">{t('Easy heart rate')}</th>
                 <th scope="col" className="px-2 py-2 text-start">{t('Quality sessions')}</th>
               </tr>
             </thead>
@@ -289,18 +289,8 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
                       </div>
                     </td>
                     <td className="border-t border-g-hair-soft px-2 py-1.5 align-middle">
-                      <SegmentedControl<AutofillEasyMode>
-                        ariaLabel={t('Easy-run target of {name}', { name: row.name })}
-                        value={draft.easyMode}
-                        onChange={(mode) => patch(row.athleteId, { easyMode: mode })}
-                        options={[
-                          { value: 'none', label: t('No target') },
-                          { value: 'pace', label: t('Pace') },
-                          { value: 'hr', label: t('Heart rate') },
-                        ]}
-                      />
-                      {draft.easyMode === 'hr' ? (
-                        <div className="mt-1.5 flex items-center gap-1" dir="ltr">
+                      {/* Easy runs always go by heart rate (owner 2026-12-18): only the band, 70% of max HR unless typed. */}
+                      <div className="flex items-center gap-1" dir="ltr">
                           <input
                             className="g-input g-num !h-9 w-16 !px-2 text-center text-[16px]"
                             inputMode="numeric"
@@ -316,8 +306,7 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
                             onChange={(event) => patch(row.athleteId, { hrHigh: event.target.value })}
                             aria-label={t('Highest heart rate of {name}', { name: row.name })}
                           />
-                        </div>
-                      ) : null}
+                      </div>
                     </td>
                     <td className="border-t border-g-hair-soft px-2 py-1.5 align-middle">
                       <SegmentedControl<'pace' | 'feel'>

@@ -132,7 +132,9 @@ test('the weekly targets sheet: one xl BottomSheet with the table, quick actions
   assert.match(sheet, /-10%/);
   assert.match(sheet, /t\('Apply to the group'\)/);
   assert.match(sheet, /t\('Continues from the previous week'\)/);
-  assert.match(sheet, /<SegmentedControl<AutofillEasyMode>/);
+  // Easy runs always go by heart rate: no target-mode choice, only the band.
+  assert.doesNotMatch(sheet, /AutofillEasyMode|t\('No target'\)/);
+  assert.match(sheet, /t\('Easy heart rate'\)/);
   assert.match(board, /data-testid="weekly-targets-button"/);
   assert.match(board, /key: 'weekly-targets'/);
   assert.doesNotMatch(sheet, /<select[\s>]/);

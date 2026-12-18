@@ -206,7 +206,7 @@ test('the week after a race: one quality from the Library, the long run from the
   assert.equal(result.targetKm, 70);
   assert.equal(result.proposal?.volumeKm, 56);
   assert.equal(result.proposal?.phase, 'תחזוקה');
-  assert.ok(result.suggestions.every((item) => item.kind === 'quality' || item.target.mode === 'none'));
+  assert.ok(result.suggestions.every((item) => item.kind === 'quality' || item.target.mode === 'hr'));
   assert.equal(isProposalReady(result), true);
   assert.ok(result.proposal?.whyLines.includes('שבוע אחרי מירוץ ארוך: אימון איכות קל אחד וארוכה רגילה'));
 });

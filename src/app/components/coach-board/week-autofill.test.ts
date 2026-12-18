@@ -234,30 +234,16 @@ test('R7: when singles run out of room, a short evening run goes on a quality da
   for (const item of evenings) assert.ok(item.km >= 6 && item.km <= 8);
 });
 
-test('R8: pace, heart rate and missing-pace targets', () => {
-  assert.deepEqual(resolveEasyTarget(athlete()).target, { mode: 'pace', paceSeconds: 335 });
-  assert.deepEqual(resolveEasyTarget(athlete({ easyTarget: { mode: 'hr', easySlowPaceSeconds: 335, vdot: 48, hrLow: 150, hrHigh: 155, maxHr: 190 } })).target, { mode: 'hr', hrLow: 150, hrHigh: 155 });
-  const noPaceWithHr = resolveEasyTarget(athlete({ easyTarget: { mode: 'pace', easySlowPaceSeconds: null, vdot: null, hrLow: 150, hrHigh: 155, maxHr: 190 } }));
-  assert.deepEqual(noPaceWithHr.target, { mode: 'hr', hrLow: 150, hrHigh: 155 });
-  const nothing = resolveEasyTarget(athlete({ easyTarget: { mode: 'pace', easySlowPaceSeconds: null, vdot: null, hrLow: 150, hrHigh: 155, maxHr: null } }));
-  assert.deepEqual(nothing.target, { mode: 'none' });
-  assert.equal(nothing.missingPace, true);
-});
-
-test('autofill runs default to no target, with no missing-pace warning', () => {
-  const none = resolveEasyTarget(athlete({ easyTarget: { mode: 'none', easySlowPaceSeconds: 335, vdot: 48, hrLow: 150, hrHigh: 155, maxHr: 190 } }));
-  assert.deepEqual(none, { target: { mode: 'none' }, missingPace: false });
-  const result = run({ athlete: { targetKm: 60, easyTarget: { mode: 'none', easySlowPaceSeconds: 335, vdot: 48, hrLow: 150, hrHigh: 155, maxHr: 190 } } });
-  assert.ok(result.suggestions.length > 0);
-  assert.ok(result.suggestions.every((item) => item.target.mode === 'none'));
-  assert.ok(!result.warnings.some((item) => item.code === 'missing_pace'));
-});
-
-test('R9: a missing pace warns but still suggests', () => {
-  const result = run({ athlete: { targetKm: 60, easyTarget: { mode: 'pace', easySlowPaceSeconds: null, vdot: null, hrLow: 150, hrHigh: 155, maxHr: null } } });
-  assert.ok(result.suggestions.length > 0);
-  assert.ok(result.suggestions.every((item) => item.target.mode === 'none'));
-  assert.ok(result.warnings.some((item) => item.code === 'missing_pace'));
+test('R8: every suggested easy and long run goes at the easy heart-rate band, whatever mode was saved', () => {
+  // Owner 2026-12-18: easy runs by heart rate (70% of max HR, the band the server sends), never by pace.
+  for (const mode of ['none', 'pace', 'hr'] as const) {
+    const easyTarget = { mode, easySlowPaceSeconds: 335, vdot: 48, hrLow: 128, hrHigh: 133, maxHr: 190 };
+    assert.deepEqual(resolveEasyTarget(athlete({ easyTarget })), { target: { mode: 'hr', hrLow: 128, hrHigh: 133 }, missingPace: false });
+    const result = run({ athlete: { targetKm: 60, easyTarget } });
+    assert.ok(result.suggestions.some((item) => item.kind === 'long'));
+    assert.ok(result.suggestions.every((item) => item.target.mode === 'hr' && item.target.hrLow === 128 && item.target.hrHigh === 133));
+    assert.ok(!result.warnings.some((item) => item.code === 'missing_pace'));
+  }
 });
 
 test('R9: quality above 30% and a target jump above 110% warn', () => {
