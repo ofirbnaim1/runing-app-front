@@ -15,7 +15,7 @@ import {
   warningText,
 } from './week-autofill-view.ts';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
-import { scheduledKm, weekOverTargetKm } from './mobile-board.ts';
+import { boardWeekKmFill, scheduledKm, weekOverTargetKm } from './mobile-board.ts';
 import { boardWeekIsDeload } from './week-proposal.ts';
 import { describeBoardGoal, type BoardGoal } from './board-goal.ts';
 import { formatPace } from '../../utils/formatters.ts';
@@ -166,8 +166,9 @@ export function AthleteWeekSummary({ context, result, active, busy, onApprove, c
     </div>
   );
   const kmValue = result.targetIsProposal ? String(doneKm) : `${doneKm}/${Math.round(plannedKm)}`;
+  const kmFill = boardWeekKmFill(context.completedKm, result);
   return (
-    <div className={compact ? 'mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1' : 'mt-0.5 flex min-w-0 flex-col items-start gap-1.5'} data-testid="athlete-week-summary">
+    <div className={compact ? 'mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1' : 'mt-0.5 flex min-w-0 flex-col items-start gap-1.5'} data-testid="athlete-week-summary">
         {compact ? (
           <HoverCard.Root openDelay={200} closeDelay={80}>
             <HoverCard.Trigger asChild>
@@ -196,7 +197,9 @@ export function AthleteWeekSummary({ context, result, active, busy, onApprove, c
               </HoverCard.Content>
             </HoverCard.Portal>
           </HoverCard.Root>
-        ) : (
+        ) : null}
+        {compact && kmFill != null ? <WeekKmBar fill={kmFill} over={over > 0} /> : null}
+        {compact ? null : (
         <dl className="g-num t-caption m-0 grid grid-cols-[auto_auto] gap-x-3 gap-y-px text-g-text-2" data-testid="athlete-week-line">
           {row('athlete-week-km', t('Km'), result.targetIsProposal ? doneKm : `${doneKm}/${Math.round(plannedKm)}`)}
           {result.targetKm != null
@@ -218,7 +221,7 @@ export function AthleteWeekSummary({ context, result, active, busy, onApprove, c
         {hasSuggestions || extension ? (
           <button
             type="button"
-            className="relative inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full border border-g-accent/20 px-1.5 t-caption font-medium text-g-accent/85 transition-colors hover:border-g-accent/40 hover:bg-g-accent/10 hover:text-g-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent disabled:opacity-50 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2.5 [@media(pointer:coarse)]:after:content-['']"
+            className={cn("relative inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full border border-g-accent/40 px-1.5 t-caption font-medium text-g-accent/85 transition-colors hover:border-g-accent/60 hover:bg-g-accent/10 hover:text-g-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent disabled:opacity-50 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2.5 [@media(pointer:coarse)]:after:content-['']", compact && 'ms-auto')}
             disabled={busy}
             onClick={onApprove}
             title={extension
@@ -234,12 +237,32 @@ export function AthleteWeekSummary({ context, result, active, busy, onApprove, c
   );
 }
 
-/** Under the athlete's name on the board (computer and phone): "הפחתה" when this is a lighter week. */
+/**
+ * Beside the week's "done/target km" on the board (computer and phone): the same share as a thin bar, so the
+ * column reads at a glance who is behind. The number beside it is its label; amber when the week passes the target.
+ */
+export function WeekKmBar({ fill, over = false, className }: { fill: number; over?: boolean; className?: string }) {
+  const share = Math.round(Math.min(1, Math.max(0, fill)) * 100);
+  return (
+    <span className={cn('relative block h-[5px] min-w-8 flex-1 overflow-hidden rounded-full bg-white/[0.08]', className)} aria-hidden="true" data-testid="athlete-week-bar">
+      <span
+        className={cn('absolute inset-y-0 start-0 rounded-full', over ? 'bg-partial' : 'bg-g-accent/70')}
+        style={{ width: `${share}%` }}
+        data-testid="athlete-week-bar-fill"
+      />
+    </span>
+  );
+}
+
+/**
+ * On the athlete's name line on the board (computer and phone), beside "לבדיקה": "הפחתה" when this is a lighter
+ * week. Every state tag sits in that one line (2026-12-18 sketch, option A).
+ */
 export function AthleteDeloadTag({ context }: { context: WeekAutofillAthleteContext | undefined }) {
   if (!boardWeekIsDeload(context)) return null;
   return (
     <span
-      className="mt-0.5 inline-flex w-fit shrink-0 items-center rounded-full border border-g-hair bg-white/[0.06] px-1.5 t-caption leading-5 text-g-text-2"
+      className="inline-flex h-5 w-fit shrink-0 items-center rounded-full border border-g-hair bg-white/[0.06] px-1.5 t-caption text-g-text-2"
       data-testid="athlete-deload-tag"
     >
       {t('lighter week')}
@@ -260,14 +283,16 @@ export function AthleteBoardGoal({ goal, today, stacked = false }: {
   const view = describeBoardGoal(goal, today);
   if (!view) return null;
   return (
-    <span className="mt-0.5 flex min-w-0 flex-col t-caption leading-snug text-g-text-2" data-testid="athlete-board-goal">
-      <span className="break-words">
-        <span className="text-g-muted">{t('Goal')}</span>
-        {' · '}
-        <span className="font-medium text-g-text" dir="auto" data-testid="athlete-board-goal-name">{view.name}</span>
-      </span>
+    // A frosted box of its own (2026-12-18 sketch, option A): the box says "goal", so no gold "יעד ·" word steals
+    // the eye from the name; the word stays in the hover bubble.
+    <span
+      className="mt-1.5 flex min-w-0 flex-col rounded-g-sm border border-white/[0.06] bg-white/[0.05] px-2 py-1.5 t-caption leading-snug text-g-text-2"
+      title={t('Goal')}
+      data-testid="athlete-board-goal"
+    >
+      <span className="break-words font-medium text-g-text" dir="auto" data-testid="athlete-board-goal-name">{view.name}</span>
       {view.time ? (
-        <span className={cn('g-num flex', stacked ? 'flex-col items-start' : 'flex-wrap items-baseline gap-x-1')} data-testid="athlete-board-goal-target">
+        <span className={cn('g-num flex text-g-muted', stacked ? 'flex-col items-start' : 'flex-wrap items-baseline gap-x-1')} data-testid="athlete-board-goal-target">
           <bdi dir="ltr" className="whitespace-nowrap">{view.time}</bdi>
           {view.paceSecondsPerKm != null ? (
             <>

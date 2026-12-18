@@ -73,6 +73,17 @@ export function boardWeekKmText(doneKm: number | undefined, result: Pick<Autofil
   return t('{planned}/{target} km', { planned: done, target: Math.round(result.targetKm ?? scheduledKm(result)) });
 }
 
+/**
+ * The bar beside that line (2026-12-18): the share of the same "done/target", 0 to 1. Null where the line shows
+ * no target (a target the system only proposed, or none), so the bar never measures against a number not on screen.
+ */
+export function boardWeekKmFill(doneKm: number | undefined, result: Pick<AutofillResult, 'targetKm' | 'targetIsProposal' | 'plannedQualityKm' | 'plannedAutofillKm' | 'unplannedKm'> | null | undefined): number | null {
+  if (!result || result.targetIsProposal) return null;
+  const target = Math.round(result.targetKm ?? scheduledKm(result));
+  if (!(target > 0)) return null;
+  return Math.min(1, Math.max(0, Math.round(doneKm ?? 0) / target));
+}
+
 /** Share of the athletes with at least one workout on a day, 0 to 1 (the fill bar under the day). */
 export function dayFill(scheduled: number, total: number): number {
   return total > 0 ? Math.min(1, Math.max(0, scheduled / total)) : 0;
