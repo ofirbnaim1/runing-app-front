@@ -4,12 +4,11 @@ import { isMoveTodayNewsDue, MOVE_TODAY_NEWS_KEY, newsFromIndex } from './moveTo
 import { skipNewsWindowsForNewAthlete } from './strengthNews.ts';
 
 
-test('the move-to-today window shows once, and only after the other news windows', () => {
-  assert.equal(isMoveTodayNewsDue('club', false, false, true), true);
-  assert.equal(isMoveTodayNewsDue('club', false, true, true), false, 'seen once on this device');
-  assert.equal(isMoveTodayNewsDue('club', true, false, true), false, 'the strength window goes first');
-  assert.equal(isMoveTodayNewsDue('club', false, false, false), false, 'the warm-up window goes first');
-  assert.equal(isMoveTodayNewsDue('', false, false, true), false, 'no club, no window');
+test('the move-to-today window shows once to every athlete, after the strength window', () => {
+  assert.equal(isMoveTodayNewsDue('club', false, false), true, 'also an athlete who never got the warm-up window');
+  assert.equal(isMoveTodayNewsDue('club', false, true), false, 'seen once on this device');
+  assert.equal(isMoveTodayNewsDue('club', true, false), false, 'the strength window goes first');
+  assert.equal(isMoveTodayNewsDue('', false, false), false, 'no club, no window');
 });
 
 test('a new athlete never sees it', () => {
