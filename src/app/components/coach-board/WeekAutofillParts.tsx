@@ -17,6 +17,9 @@ import {
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import { scheduledKm, weekOverTargetKm } from './mobile-board.ts';
 import { boardWeekIsDeload } from './week-proposal.ts';
+import { describeBoardGoal, type BoardGoal } from './board-goal.ts';
+import { formatPace } from '../../utils/formatters.ts';
+import { cn } from '../ui/utils';
 
 // Pieces of the board's week autofill: ghost chips, the athlete's week summary (target, meter,
 // approve), the rest-day block and the sticky approval bar. Every suggested run edits in the workout builder
@@ -240,6 +243,40 @@ export function AthleteDeloadTag({ context }: { context: WeekAutofillAthleteCont
       data-testid="athlete-deload-tag"
     >
       {t('lighter week')}
+    </span>
+  );
+}
+
+/**
+ * Under the athlete's name on the board (computer and phone): the nearest goal, its target time and the average
+ * pace that time means, so the coach always schedules with them in view (2026-12-18). Nothing without a goal ahead.
+ */
+export function AthleteBoardGoal({ goal, today, stacked = false }: {
+  goal: BoardGoal | null | undefined;
+  today: string;
+  /** The phone's narrow name column: the time and the pace each on its own line, no "·" left at a line's end. */
+  stacked?: boolean;
+}) {
+  const view = describeBoardGoal(goal, today);
+  if (!view) return null;
+  return (
+    <span className="mt-0.5 flex min-w-0 flex-col t-caption leading-snug text-g-text-2" data-testid="athlete-board-goal">
+      <span className="break-words">
+        <span className="text-g-muted">{t('Goal')}</span>
+        {' · '}
+        <span className="font-medium text-g-text" dir="auto" data-testid="athlete-board-goal-name">{view.name}</span>
+      </span>
+      {view.time ? (
+        <span className={cn('g-num flex', stacked ? 'flex-col items-start' : 'flex-wrap items-baseline gap-x-1')} data-testid="athlete-board-goal-target">
+          <bdi dir="ltr" className="whitespace-nowrap">{view.time}</bdi>
+          {view.paceSecondsPerKm != null ? (
+            <>
+              {stacked ? null : <span aria-hidden="true">·</span>}
+              <span className="whitespace-nowrap" title={t('Average pace')}>{formatPace(view.paceSecondsPerKm)}</span>
+            </>
+          ) : null}
+        </span>
+      ) : null}
     </span>
   );
 }
