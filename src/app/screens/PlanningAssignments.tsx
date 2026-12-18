@@ -804,6 +804,7 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
         name: athleteDisplay(athlete),
         pace: { anchors: athlete.paceAnchors, thresholdPaceSeconds: athlete.thresholdPaceSeconds },
         garminConnected: athlete.garminConnected,
+        goal: athlete.nearestGoal ?? null,
       })),
       { groupId: filters.groupId, athleteId: filters.athleteId },
       groups,

@@ -3,6 +3,7 @@ import type { AssignedWorkout } from '../../api/planning-contracts.ts';
 import { getTagStatus, normalizeExecutionStatus, EXECUTION_STATUS_LABELS, type ExecutionStatus } from '../../api/execution-status.ts';
 import { addDaysIso, buildWeekDays } from '../planning/assignment-board.ts';
 import type { AthletePaceContext } from './athlete-estimate.ts';
+import type { BoardGoal } from './board-goal.ts';
 
 // B15 coach board: rows are athletes, columns the 7 days of a Sunday week. Pure helpers only;
 // the screen loads the week's assignments with dateFrom/dateTo and renders what these return.
@@ -30,6 +31,8 @@ export type CoachBoardAthlete = {
   pace?: AthletePaceContext;
   /** False when the athlete has no Garmin: their workouts are not waiting for a Garmin send. */
   garminConnected?: boolean;
+  /** The nearest goal still ahead (the server's nearestGoal), shown under the name. */
+  goal?: BoardGoal | null;
 };
 
 export type CoachBoardGroup = {
@@ -67,6 +70,7 @@ export type BoardCell<T extends CoachBoardAssignment> = {
 export type BoardRow<T extends CoachBoardAssignment> = {
   athleteId: string;
   name: string;
+  goal?: BoardGoal | null;
   cells: Array<BoardCell<T>>;
   /** Scheduled workouts in the week, cancelled ones left out. */
   count: number;
@@ -198,6 +202,7 @@ export function buildCoachBoard<T extends CoachBoardAssignment>(
     return {
       athleteId: athlete.athleteId,
       name: athlete.name,
+      goal: athlete.goal ?? null,
       cells,
       count: cells.reduce((sum, cell) => sum + cell.chips.length, 0),
     };

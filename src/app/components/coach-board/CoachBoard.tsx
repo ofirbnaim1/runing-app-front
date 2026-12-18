@@ -108,7 +108,7 @@ import {
 import { describeContentSave, isOnAthleteWatch, replaceAssignment as mergeAssignment } from '../planning/assignment-edit';
 import { liveWorkoutCode } from '../planning/workout-code';
 import { useWeekAutofill } from './useWeekAutofill';
-import { AthleteDeloadTag, AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
+import { AthleteBoardGoal, AthleteDeloadTag, AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
 import { RaceDayEditor, RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { WeeklyTargetsSheet } from './WeeklyTargetsSheet';
 import { ghostLabel } from './week-autofill-view.ts';
@@ -1377,6 +1377,7 @@ export function CoachBoard({
                         />
                       </span>
                       <AthleteDeloadTag context={autofill.contextByAthlete.get(row.athleteId)} />
+                      <AthleteBoardGoal goal={row.goal} today={today} />
                       <AthleteWeekSummary
                         compact
                         context={autofill.contextByAthlete.get(row.athleteId)}

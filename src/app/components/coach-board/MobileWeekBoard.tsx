@@ -24,7 +24,7 @@ import { WorkoutTypeTag } from './LibraryRecipeCard';
 import { libraryItemType } from './library-search';
 import { dayFill, gridColumns, stepDay, swipeStep, typeColor, boardWeekKmText } from './mobile-board';
 import { RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
-import { AthleteDeloadTag, AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
+import { AthleteBoardGoal, AthleteDeloadTag, AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
 import { dayIndex } from './week-autofill.ts';
 import { breakAtJoints, FitOneLine } from '../brand/FitOneLine';
 
@@ -277,6 +277,7 @@ export function MobileWeekBoard({
                     >
                       <FitOneLine lines={2} className="t-small font-semibold leading-tight text-g-text">{row.name}</FitOneLine>
                       <AthleteDeloadTag context={autofill.contextByAthlete.get(row.athleteId)} />
+                      <AthleteBoardGoal goal={row.goal} today={today} stacked />
                       {km ? <span className={cn('g-num t-caption', over ? 'text-partial' : 'text-g-muted')} data-testid="mboard-km">{km}</span> : null}
                     </button>
                     <span className="g-mboard-flags">
