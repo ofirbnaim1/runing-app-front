@@ -54,6 +54,7 @@ import {
 import { mergedRunContent } from './easy-merge';
 import { undoAssignmentRange } from '../../api/range-events';
 import { useBoardDrag, useTouchDragGuard } from './useBoardDrag';
+import { useStickyBoardHead } from './useStickyBoardHead';
 import { BoardToast, type BoardToastState } from './BoardToast';
 import type { CalendarEvent } from '../../api/range-events-contracts';
 import { CalendarEventChip } from '../calendar-events/CalendarEventChip';
@@ -272,6 +273,9 @@ export function CoachBoard({
   const board = useMemo(() => buildCoachBoard(athletes, assignments, weekStart, borrowedDone), [assignments, athletes, borrowedDone, weekStart]);
   const [search, setSearch] = useState('');
   const visibleRows = useMemo(() => filterRowsByName(board.rows, search), [board.rows, search]);
+  // Computer: the day/date row stays under the sticky top bar while the athletes scroll (2026-12-18).
+  const headRef = useRef<HTMLTableSectionElement | null>(null);
+  useStickyBoardHead(headRef, isDesktop && visibleRows.length > 0);
   // The open card's workout, live: a save, a send or a move shows in it at once; gone from the week, it closes.
   const cardChip = useMemo(() => {
     if (!cardId) return null;
@@ -1306,7 +1310,8 @@ export function CoachBoard({
           ) : (
             <table className="w-full table-fixed border-separate border-spacing-0 text-start" style={{ minWidth: nameColumn.width + board.days.length * BOARD_DAY_MIN }}>
               <caption className="sr-only">{t('Scheduled workouts by athlete and day, {range}', { range: formatWeekRange(weekStart) })}</caption>
-              <thead>
+              {/* Moved by useStickyBoardHead under the top bar; above the rows (and their sticky names) while it rides. */}
+              <thead ref={headRef} className="relative z-30 [&[data-stuck]>tr>th]:border-b [&[data-stuck]>tr>th]:border-g-hair" data-testid="board-head">
                 <tr>
                   <th scope="col" className="sticky start-0 z-20 bg-g-bg px-3 py-2 text-start" style={nameColumnStyle}>
                     <span className="sr-only">{t('Athlete')}</span>
@@ -1319,7 +1324,7 @@ export function CoachBoard({
                     // How full the day is, as on the phone's day strip: athletes shown with a workout that day.
                     const scheduled = visibleRows.filter((row) => (row.cells.find((cell) => cell.date === date)?.chips.length ?? 0) > 0).length;
                     return (
-                      <th key={date} scope="col" className={`px-1.5 py-2 text-start align-middle ${picked ? 'bg-g-accent/15' : ''}`}>
+                      <th key={date} scope="col" className={`px-1.5 py-2 text-start align-middle ${picked ? 'bg-[color-mix(in_srgb,var(--g-accent)_15%,var(--g-bg))]' : 'bg-g-bg'}`}>
                         <span className="flex min-w-0 flex-wrap items-center gap-x-1">
                         {!onToggleRangeDay || selecting ? (
                           /* Targets first: a day header picks the whole day (Ctrl/⌘ adds it) and shows it in the lens. */
@@ -1364,7 +1369,9 @@ export function CoachBoard({
                     data-hovered={hoveredAthleteId === row.athleteId ? 'true' : undefined}
                   >
                     <th scope="row" className={cn('sticky start-0 z-10 border-t border-g-hair-soft bg-g-bg px-3 py-2 align-top', hoveredAthleteId === row.athleteId ? 'shadow-[inset_0_0_0_2px_var(--g-accent)]' : '')} style={nameColumnStyle}>
-                      <span className="flex min-w-0 items-start gap-1.5">
+                      {/* Option A of the 2026-12-18 sketch: name and every state tag on one line, the goal in its
+                          own frosted box, then the km with its bar and the one action at the line's end. */}
+                      <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1" data-testid="athlete-name-line">
                         <span className="block min-w-0 break-words text-sm font-semibold text-g-text" title={row.name}>{row.name}</span>
                         <AthleteWeekFlags
                           result={autofill.results.get(row.athleteId)}
@@ -1372,8 +1379,8 @@ export function CoachBoard({
                           rebalancing={Boolean(autofill.rebalancing[row.athleteId])}
                           onToggleRebalance={() => autofill.toggleRebalance(row.athleteId)}
                         />
+                        <AthleteDeloadTag context={autofill.contextByAthlete.get(row.athleteId)} />
                       </span>
-                      <AthleteDeloadTag context={autofill.contextByAthlete.get(row.athleteId)} />
                       <AthleteBoardGoal goal={row.goal} today={today} />
                       <AthleteWeekSummary
                         compact

@@ -22,9 +22,9 @@ import type { BoardMenuAction } from './board-actions';
 import type { WeekAutofillApi } from './useWeekAutofill';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import { libraryItemType } from './library-search';
-import { dayFill, gridColumns, stepDay, swipeStep, typeColor, boardWeekKmText } from './mobile-board';
+import { dayFill, gridColumns, stepDay, swipeStep, typeColor, boardWeekKmFill, boardWeekKmText } from './mobile-board';
 import { RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
-import { AthleteBoardGoal, AthleteDeloadTag, AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
+import { AthleteBoardGoal, AthleteDeloadTag, AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock, WeekKmBar } from './WeekAutofillParts';
 import { dayIndex } from './week-autofill.ts';
 import { breakAtJoints, FitOneLine } from '../brand/FitOneLine';
 
@@ -263,31 +263,45 @@ export function MobileWeekBoard({
             {rows.map((row) => {
               const result = autofill.results.get(row.athleteId);
               const km = boardWeekKmText(autofill.contextByAthlete.get(row.athleteId)?.completedKm, result);
+              const kmFill = boardWeekKmFill(autofill.contextByAthlete.get(row.athleteId)?.completedKm, result);
               const over = result?.targetKm != null && result.targetKm > 0 && !result.targetIsProposal
                 && result.plannedQualityKm + result.plannedAutofillKm + result.unplannedKm > result.targetKm * 1.1;
               return (
                 <div role="row" key={row.athleteId} className="g-mboard-row grid" style={{ gridTemplateColumns: gridColumns(focusIndex) }} data-day-row={row.athleteId}>
                   <div role="rowheader" className="g-mboard-name min-w-0">
-                    <button
-                      type="button"
-                      className="flex h-full w-full min-w-0 flex-col items-start justify-center gap-0.5 px-2.5 py-2 text-start"
-                      onClick={() => setSheet({ kind: 'athlete', athleteId: row.athleteId })}
-                      aria-label={t('{name}: the week', { name: row.name })}
-                      data-testid="mboard-name"
-                    >
-                      <FitOneLine lines={2} className="t-small font-semibold leading-tight text-g-text">{row.name}</FitOneLine>
-                      <AthleteDeloadTag context={autofill.contextByAthlete.get(row.athleteId)} />
+                    {/* Option A of the 2026-12-18 sketch, as on the computer: name, then every state tag in one
+                        line, the goal in its frosted box, the km with its bar. The name button stretches over the
+                        whole cell (its ::after), so a tap anywhere still opens the athlete's week; "לבדיקה" sits
+                        above it and keeps its own tap. */}
+                    <div className="flex min-w-0 flex-col items-start gap-1 px-2.5 py-2">
+                      <button
+                        type="button"
+                        className="min-w-0 max-w-full text-start focus-visible:outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-g-sm focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-g-accent"
+                        onClick={() => setSheet({ kind: 'athlete', athleteId: row.athleteId })}
+                        aria-label={t('{name}: the week', { name: row.name })}
+                        data-testid="mboard-name"
+                      >
+                        <FitOneLine lines={2} className="t-small font-semibold leading-tight text-g-text">{row.name}</FitOneLine>
+                      </button>
+                      <span className="flex min-w-0 flex-wrap items-center gap-1 empty:hidden" data-testid="mboard-tags">
+                        <span className="relative z-[1] inline-flex empty:hidden">
+                          <AthleteWeekFlags
+                            result={result}
+                            active={autofill.active}
+                            rebalancing={Boolean(autofill.rebalancing[row.athleteId])}
+                            onToggleRebalance={() => autofill.toggleRebalance(row.athleteId)}
+                          />
+                        </span>
+                        <AthleteDeloadTag context={autofill.contextByAthlete.get(row.athleteId)} />
+                      </span>
                       <AthleteBoardGoal goal={row.goal} today={today} stacked />
-                      {km ? <span className={cn('g-num t-caption', over ? 'text-partial' : 'text-g-muted')} data-testid="mboard-km">{km}</span> : null}
-                    </button>
-                    <span className="g-mboard-flags">
-                      <AthleteWeekFlags
-                        result={result}
-                        active={autofill.active}
-                        rebalancing={Boolean(autofill.rebalancing[row.athleteId])}
-                        onToggleRebalance={() => autofill.toggleRebalance(row.athleteId)}
-                      />
-                    </span>
+                      {km ? (
+                        <span className="mt-0.5 flex w-full min-w-0 flex-col gap-1">
+                          <span className={cn('g-num t-caption', over ? 'text-partial' : 'text-g-text-2')} data-testid="mboard-km">{km}</span>
+                          {kmFill != null ? <WeekKmBar fill={kmFill} over={over} className="w-full flex-none" /> : null}
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                   {days.map((date, index) => (index === focusIndex ? (
                     <FocusCell
