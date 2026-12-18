@@ -75,12 +75,12 @@ import { describeSteps } from '../planning/workout-description';
 import { blocksCode, blocksToSteps, type WorkoutBlock } from '../planning/workout-blocks';
 import { lastUseByTemplate, referencePace } from './assign-flow';
 import { templateUsage, typeFolderId, type ScheduledHistoryItem } from './assign-families';
-import { BoardFitLens, useLensSize, type LensPlanTable, type LensTable } from './BoardFitLens';
+import type { LensPlanTable, LensTable } from './BoardFitLens';
 import { NameColumnResizer, useNameColumnWidth } from './name-column';
 import { cellSummary } from './board-cell';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import type { AthletePaceContext } from './athlete-estimate';
-import { groupLensRows, lensColumns, lensFooter, lensRow, type LensRow } from './fit-lens';
+import { lensColumns, lensFooter, lensRow, type LensRow } from './fit-lens';
 import { actualParts, type ActualParts } from './fit-lens-actual';
 import { fetchWorkoutDetails } from '../../api/runcompare';
 import { resolveAssignmentRowLink } from '../planning/assignment-row-link';
@@ -252,12 +252,11 @@ export function CoachBoard({
   // Picked cells (a click, Ctrl/⌘-click, Shift-click or a day header): "שיבוץ ל־N" opens the assign flow with them.
   const [selectedCells, setSelectedCells] = useState<string[]>([]);
   // Board studio 3: the open Library card's workout is computed for the targets ("שיבוץ" opens the assign flow with
-  // them); the one pointed at shows as ghosts on them. The fit lens shows that workout, or a day / workout picked on the board.
+  // them); the one pointed at shows as ghosts on them. (The fit lens under the board was removed 2026-12-18: the
+  // coach no longer needs it; the workout card keeps its per-athlete table.)
   const [openTemplate, setOpenTemplate] = useState<WorkoutTemplate | null>(null);
   const [hoverTemplate, setHoverTemplate] = useState<WorkoutTemplate | null>(null);
-  const [lensPick, setLensPick] = useState<{ kind: 'day'; date: string } | { kind: 'assignment'; id: string } | null>(null);
   const [actuals, setActuals] = useState<ReadonlyMap<string, 'loading' | 'none' | ActualParts>>(new Map());
-  const lensSize = useLensSize();
   // The athletes column keeps the width the coach dragged it to; the lines under a name wrap inside it.
   const nameColumn = useNameColumnWidth();
   const nameColumnStyle = { width: nameColumn.width, minWidth: nameColumn.width, maxWidth: nameColumn.width };
@@ -438,7 +437,6 @@ export function CoachBoard({
   const takenKeys = useMemo(() => new Set(board.rows.flatMap((row) => row.cells
     .filter((cell) => cell.chips.length > 0)
     .map((cell) => boardCellKey(cell.athleteId, cell.date)))), [board.rows]);
-  const selectionSkipped = useMemo(() => selectedCells.filter((key) => takenKeys.has(key)).length, [selectedCells, takenKeys]);
   const clearSelection = useCallback(() => {
     setSelectedCells([]);
     selectionAnchorRef.current = '';
@@ -784,11 +782,9 @@ export function CoachBoard({
       : current.length === 1 && current[0] === key ? [] : [key]));
     selectionAnchorRef.current = key;
   };
-  // A day header picks that day for everyone shown (Ctrl/⌘ adds it to the picked cells) and shows the day in the
-  // lens; a past day is only shown.
+  // A day header picks that day for everyone shown (Ctrl/⌘ adds it to the picked cells); a past day picks nothing.
   const toggleColumn = (date: string, adding = false) => {
     const column = futureKeys(columnKeys(date, visibleIds));
-    setLensPick(openTemplate && column.length > 0 ? null : { kind: 'day', date });
     if (column.length === 0) return;
     setSelectedCells((current) => {
       const all = column.every((key) => current.includes(key));
@@ -803,11 +799,10 @@ export function CoachBoard({
     setSelectedCells(futureKeys(days.flatMap((date) => columnKeys(date, visibleIds))));
   };
   const selecting = selectedCells.length > 0;
-  // ---- The fit lens ----------------------------------------------------------------------------------------
+  // ---- The per-athlete paces table (workout card, suggestion card) ------------------------------------------
   const athleteById = useMemo(() => new Map(athletes.map((athlete) => [athlete.athleteId, athlete])), [athletes]);
   const isAway = useCallback((athleteId: string, date: string) => Boolean(date) && eventsOnDate(eventsForAthlete(events, athleteId, groups), date)
     .some((event) => event.type === 'unavailable'), [events, groups]);
-  const lensTemplate = hoverTemplate ?? (lensPick ? null : openTemplate);
   const ghostTemplate = hoverTemplate ?? openTemplate;
   const planRows = useCallback((
     steps: ReadonlyArray<WorkoutStep>,
@@ -833,73 +828,8 @@ export function CoachBoard({
       });
     });
   }, [assignments, athleteById, athleteName, autofill.contextByAthlete, autofill.results, isAway, takenKeys]);
-  const lensAssignments = useMemo(() => {
-    if (lensTemplate || !lensPick) return [];
-    const shown = new Set(visibleIds);
-    return lensPick.kind === 'assignment'
-      ? assignments.filter((item) => item.assignedWorkoutId === lensPick.id)
-      : assignments.filter((item) => shown.has(item.athleteId) && item.scheduledDate.slice(0, 10) === lensPick.date);
-  }, [assignments, lensPick, lensTemplate, visibleIds]);
-  // A Library workout for the given targets: the fit lens table under the board, and the workout card.
-  const planLensTable = useCallback((template: WorkoutTemplate, cells: ReadonlyArray<{ athleteId: string; date: string }>): LensPlanTable => {
-    const rows = planRows(template.steps, libraryItemType(template), cells, false);
-    const columns = lensColumns(template.steps);
-    const days = [...new Set(cells.map((cell) => cell.date).filter(Boolean))];
-    return {
-      kind: 'plan',
-      key: template.templateId,
-      title: template.name,
-      subtitle: days.length === 1 ? formatDayLabel(days[0]) : days.length === 0 ? t('No day picked yet') : tn(days.length, '{count} day', '{count} days'),
-      columns,
-      groups: groupLensRows(rows, groups, t('Other athletes')),
-      footer: lensFooter(rows, columns.length),
-      steps: template.steps,
-      paces: new Map(cells.map((cell) => [cell.athleteId, athleteById.get(cell.athleteId)?.pace])),
-    };
-  }, [athleteById, groups, planRows]);
-  const lensTables = useMemo<LensTable[]>(() => {
-    if (lensTemplate) {
-      const cells = selectedCells.length > 0
-        ? cellsFromKeys(selectedCells)
-        : visibleIds.map((athleteId) => ({ athleteId, date: '' }));
-      return [planLensTable(lensTemplate, cells)];
-    }
-    // Workouts on the board: one table per workout; a run already done shows its laps against the target.
-    const byWorkout = new Map<string, AssignedWorkout[]>();
-    lensAssignments.forEach((item) => {
-      const key = `${item.garminActivityId ? 'done' : 'plan'}|${item.sourceTemplateId ?? item.plannedWorkoutId ?? item.name}`;
-      byWorkout.set(key, [...(byWorkout.get(key) ?? []), item]);
-    });
-    return [...byWorkout.entries()].map(([key, items]): LensTable => {
-      const first = items[0];
-      const subtitle = lensPick?.kind === 'assignment' ? `${athleteName(first.athleteId)} · ${formatDayLabel(first.scheduledDate.slice(0, 10))}` : formatDayLabel(first.scheduledDate.slice(0, 10));
-      if (key.startsWith('done|')) {
-        const loaded = items.map((item) => actuals.get(item.assignedWorkoutId));
-        return {
-          kind: 'actual',
-          key,
-          title: first.name,
-          subtitle: `${subtitle} · ${t('Done')}`,
-          rows: items.map((item, index) => {
-            const value = loaded[index];
-            return {
-              athleteId: item.athleteId,
-              name: athleteName(item.athleteId),
-              state: value === undefined || value === 'loading' ? 'loading' : value === 'none' ? 'none' : 'ready',
-              parts: typeof value === 'object' ? value : null,
-            };
-          }),
-        };
-      }
-      const steps = (first.resolvedSteps ?? []) as WorkoutStep[];
-      const rows = planRows(steps, first.workoutType, items.map((item) => ({ athleteId: item.athleteId, date: item.scheduledDate.slice(0, 10), excludeId: item.assignedWorkoutId })), true);
-      const columns = lensColumns(steps);
-      const paces = new Map(items.map((item) => [item.athleteId, athleteById.get(item.athleteId)?.pace]));
-      return { kind: 'plan', key, title: first.name, subtitle, columns, groups: groupLensRows(rows, groups, t('Other athletes')), footer: lensFooter(rows, columns.length), steps, paces };
-    });
-  }, [actuals, athleteById, athleteName, groups, lensAssignments, lensPick, lensTemplate, planLensTable, planRows, selectedCells, visibleIds]);
-  // The workout card: the lens's very table for its athlete, so phone and desktop read the same.
-  // A run already done shows its laps against the target, as the computer's lens does.
+  // The workout card: the per-athlete paces table, so phone and desktop read the same.
+  // A run already done shows its laps against the target.
   const planTableFor = useCallback((chip: BoardChip<AssignedWorkout>): LensTable => {
     if (chip.assignment.garminActivityId) {
       const value = actuals.get(chip.id);
@@ -969,10 +899,10 @@ export function CoachBoard({
     const workout = choice.template ? { templateId: choice.template.templateId } : { cellKey: choice.cell.key };
     navigate(buildAssignFlowPath({ week: weekStart, ...workout, ...selectionTargets }));
   };
-  // The laps of the runs the lens and the workout card show, fetched once each.
+  // The laps of the run the workout card shows, fetched once each.
   const cardAssignment = cardChip?.assignment ?? null;
   useEffect(() => {
-    const shown = cardAssignment ? [...lensAssignments, cardAssignment] : lensAssignments;
+    const shown = cardAssignment ? [cardAssignment] : [];
     const missing = shown.filter((item) => item.garminActivityId && !actuals.has(item.assignedWorkoutId));
     if (missing.length === 0) return;
     setActuals((current) => new Map([...current, ...missing.map((item) => [item.assignedWorkoutId, 'loading'] as const)]));
@@ -982,17 +912,7 @@ export function CoachBoard({
         .catch(() => null)
         .then((value) => setActuals((current) => new Map(current).set(item.assignedWorkoutId, value ?? 'none')));
     });
-  }, [actuals, cardAssignment, lensAssignments]);
-  const lensTargets = useMemo(() => {
-    const ids = [...new Set(cellsFromKeys(selectedCells).map((cell) => cell.athleteId))];
-    return ids.map((athleteId) => athleteById.get(athleteId)).filter((athlete): athlete is NonNullable<typeof athlete> => Boolean(athlete))
-      .map((athlete) => ({ athleteId: athlete.athleteId, name: athlete.name, pace: athlete.pace ?? { anchors: null } }));
-  }, [athleteById, selectedCells]);
-  const lensStatus = lensTemplate
-    ? (selectedCells.length > 0
-      ? `${tn(selectedCells.length - selectionSkipped, '{count} target', '{count} targets')}${selectionSkipped > 0 ? ` · ${tn(selectionSkipped, '{count} will be skipped', '{count} will be skipped')}` : ''}`
-      : t('Every athlete shown. Pick days or athletes on the board to assign.'))
-    : '';
+  }, [actuals, cardAssignment]);
 
   const thisWeek = startOfWeek(today);
   const groupOptions = useMemo(
@@ -1426,10 +1346,7 @@ export function CoachBoard({
                                 key={chip.id}
                                 chip={chip}
                                 open={cardId === chip.id}
-                                onOpen={() => {
-                                  setCardId(chip.id);
-                                  setLensPick({ kind: 'assignment', id: chip.id });
-                                }}
+                                onOpen={() => setCardId(chip.id)}
                                 dimmed={draggedId === chip.id || autofill.replacing.has(chip.id)}
                                 mergeTarget={dropResult?.kind === 'merge' && dropResult.intoId === chip.id}
                                 isDragging={isActive}
@@ -1456,7 +1373,7 @@ export function CoachBoard({
                                 )[0] ?? null}
                               />
                             ))}
-                            <MovedTraces chips={cell.moved} onOpen={(chip) => { setCardId(chip.id); setLensPick({ kind: 'assignment', id: chip.id }); }} />
+                            <MovedTraces chips={cell.moved} onOpen={(chip) => setCardId(chip.id)} />
                             {(() => {
                               const plan = racePlanAt(cell);
                               if (!plan) return null;
@@ -1644,15 +1561,6 @@ export function CoachBoard({
             {t('Assign to {count}', { count: selectionTargets.athleteIds.length })}
           </button>
         </div>
-      ) : null}
-
-      {isDesktop ? (
-        <BoardFitLens
-          lens={lensSize}
-          tables={lensTables}
-          status={lensStatus}
-          hint={t('Pick days or athletes, then open a workout in the Library: its paces for each of them show here. Or click a day or a workout on the board.')}
-        />
       ) : null}
 
       {isDesktop ? (
