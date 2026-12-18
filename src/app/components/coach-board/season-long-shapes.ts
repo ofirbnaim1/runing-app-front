@@ -1,6 +1,7 @@
 import type { SeasonLongSegment, WorkoutStep } from '../../api/planning-contracts.ts';
 import { segmentKind } from '../../utils/longSegments.ts';
 import { ANCHOR_NOTES, a, catalogCell, d, easy, formTitle, n, recovery, repeat, run, s as sec, stepsSignature, strides as stridesStep, type CatalogCell, type CatalogParams, type Pace } from '../planning/workout-catalog.ts';
+import { easyByHeartRate } from '../planning/workout-catalog-endurance.ts';
 import { catalogForm } from '../planning/workout-catalog-forms.ts';
 import { generateWorkoutCode, nominalWorkoutKm } from '../planning/workout-code.ts';
 import type { CatalogCandidate } from './week-proposal-catalog.ts';
@@ -116,7 +117,7 @@ export function longSegmentsSteps(sized: readonly SeasonLongSegment[], strides =
         return segmentStep(segment.km, segment.pace, segment.paceSec);
     }
   });
-  return strides ? [...steps, stridesStep(6)] : steps;
+  return easyByHeartRate(strides ? [...steps, stridesStep(6)] : steps);
 }
 
 /** The code the segments' workout gets: what the Library is searched by, and the new workout's name. */
