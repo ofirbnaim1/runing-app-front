@@ -116,13 +116,17 @@ export function targetToken(target: BlockTarget): ParamToken {
   }
 }
 
+/** "דופק קל": each athlete's own easy band, resolved by the server per athlete (WorkoutTargetResolutionService). */
+export const EASY_HR_TEXT = 'hr easy';
+export const isEasyHr = (text: string) => /^hr\s*easy$/i.test(text.trim());
+
 /**
- * The heart rate the "דופק" chip starts from: the athlete's own easy band (ceiling 70% of max HR, the 5 bpm below it),
- * the same band the week proposal uses. With no single athlete or no max HR, a neutral band the coach types over.
+ * The heart rate the "דופק" chip starts from: for one athlete their own easy band in bpm (ceiling 70% of max HR, the
+ * 5 bpm below it, as the week proposal); in the Library or for several athletes "דופק קל", each athlete's own band.
  */
 export function defaultHrText(maxHr?: number | null): string {
   const band = easyHrBand(maxHr);
-  return band ? `hr ${band.low}-${band.high} bpm` : 'hr 145-155 bpm';
+  return band ? `hr ${band.low}-${band.high} bpm` : EASY_HR_TEXT;
 }
 
 /** The target a chip picks; a pace or heart rate already set is kept when its own chip is picked again. */
@@ -159,6 +163,7 @@ export function targetText(target: BlockTarget): string {
     case 'feel':
       return t('By feel');
     case 'hr':
+      if (isEasyHr(target.text)) return t('Easy heart rate');
       return `${t('Heart rate')} ${hrValue(target.text).value}${hrValue(target.text).unit === '%' ? '%' : ''}`;
     case 'effort':
       return t(EFFORT_LABELS[target.effort]);
@@ -177,13 +182,17 @@ export function withOffset(target: BlockTarget, token: ParamToken): BlockTarget 
 }
 export { OFFSET_AXIS };
 
-/** Heart rate as the coach types it: "145-155" or "150" beats per minute, or "85" percent. */
-export function hrValue(text: string): { value: string; unit: 'bpm' | '%' } {
+export type HrUnit = 'easy' | 'bpm' | '%';
+
+/** Heart rate as the coach types it: "145-155" or "150" beats per minute, or "85" percent; "קל" has no number. */
+export function hrValue(text: string): { value: string; unit: HrUnit } {
+  if (isEasyHr(text)) return { value: '', unit: 'easy' };
   const body = text.replace(/^hr\s*/i, '');
   return body.endsWith('%') ? { value: body.slice(0, -1).trim(), unit: '%' } : { value: body.replace(/\s*bpm$/i, '').trim(), unit: 'bpm' };
 }
 /** The stored text of a typed heart rate, or null when it is not one (40–230 bpm, 50–100%). */
-export function hrText(value: string, unit: 'bpm' | '%'): string | null {
+export function hrText(value: string, unit: HrUnit): string | null {
+  if (unit === 'easy') return EASY_HR_TEXT;
   const clean = value.replace(/\s+/g, '').replace('–', '-');
   if (unit === '%') {
     const pct = Number(clean);

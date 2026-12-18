@@ -13,6 +13,7 @@ import {
   estimateWorkoutForAthlete,
   FEEL_LABELS,
   feelWordOf,
+  heartRateBandFor,
   resolveTargetPace,
   runsByFeel,
   splitWorkoutParts,
@@ -127,7 +128,10 @@ function reviewRow(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext |
     if (!step) return null;
     const value = estimateLeaf(step, context);
     const feel = feelWordOf(step.plannedNotes);
-    return { top: feel ? t(FEEL_LABELS[feel]) : value.pace ? formatPace(value.pace) : '—', bottom: mmss(value.seconds) };
+    // A heart-rate step shows this athlete's own bpm ("דופק קל" differs per athlete).
+    const hr = heartRateBandFor(step.plannedNotes, context);
+    const hrText = hr ? `${t('Heart rate')} ${ltr(hr.low === hr.high ? `${hr.low}` : `${hr.low}-${hr.high}`)}` : null;
+    return { top: hrText ?? (feel ? t(FEEL_LABELS[feel]) : value.pace ? formatPace(value.pace) : '—'), bottom: mmss(value.seconds) };
   };
   const paced = (value: { avgPace: number | null; seconds: number } | null, list: ReadonlyArray<WorkoutStep>): Cell | null => {
     if (!value) return null;

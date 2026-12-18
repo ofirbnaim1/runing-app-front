@@ -174,7 +174,7 @@ export function parseTarget(notes: string | null | undefined): BlockTarget | nul
   }
   if (value === ANCHOR_NOTES.feel) return { kind: 'feel' };
   if (/^(easy|medium|fast|walk)$/i.test(value)) return { kind: 'effort', effort: value.toLowerCase() as EffortWord };
-  if (/^hr\s*\d{2,3}\s*(%|bpm|-\s*\d{2,3}\s*bpm)$/i.test(value)) return { kind: 'hr', text: value };
+  if (/^hr\s*(\d{2,3}\s*(%|bpm|-\s*\d{2,3}\s*bpm)|easy)$/i.test(value)) return { kind: 'hr', text: value };
   const pace = /^(\d{1,2}):([0-5]\d)$/.exec(value);
   if (pace) return { kind: 'pace', seconds: Number(pace[1]) * 60 + Number(pace[2]) };
   return null;
