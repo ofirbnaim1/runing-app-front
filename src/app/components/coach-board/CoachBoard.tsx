@@ -80,7 +80,7 @@ import { cellSummary } from './board-cell';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import type { AthletePaceContext } from './athlete-estimate';
 import { groupLensRows, lensColumns, lensFooter, lensRow, type LensRow } from './fit-lens';
-import { actualLens, type ActualLensCell } from './fit-lens-actual';
+import { actualParts, type ActualParts } from './fit-lens-actual';
 import { fetchWorkoutDetails } from '../../api/runcompare';
 import { resolveAssignmentRowLink } from '../planning/assignment-row-link';
 import type { WorkoutStep } from '../../api/planning-contracts';
@@ -255,7 +255,7 @@ export function CoachBoard({
   const [openTemplate, setOpenTemplate] = useState<WorkoutTemplate | null>(null);
   const [hoverTemplate, setHoverTemplate] = useState<WorkoutTemplate | null>(null);
   const [lensPick, setLensPick] = useState<{ kind: 'day'; date: string } | { kind: 'assignment'; id: string } | null>(null);
-  const [actuals, setActuals] = useState<ReadonlyMap<string, 'loading' | 'none' | { columns: string[]; cells: ActualLensCell[] }>>(new Map());
+  const [actuals, setActuals] = useState<ReadonlyMap<string, 'loading' | 'none' | ActualParts>>(new Map());
   const lensSize = useLensSize();
   // The athletes column keeps the width the coach dragged it to; the lines under a name wrap inside it.
   const nameColumn = useNameColumnWidth();
@@ -871,20 +871,18 @@ export function CoachBoard({
       const subtitle = lensPick?.kind === 'assignment' ? `${athleteName(first.athleteId)} · ${formatDayLabel(first.scheduledDate.slice(0, 10))}` : formatDayLabel(first.scheduledDate.slice(0, 10));
       if (key.startsWith('done|')) {
         const loaded = items.map((item) => actuals.get(item.assignedWorkoutId));
-        const shape = loaded.find((value): value is { columns: string[]; cells: ActualLensCell[] } => typeof value === 'object');
         return {
           kind: 'actual',
           key,
           title: first.name,
           subtitle: `${subtitle} · ${t('Done')}`,
-          columns: shape?.columns ?? [],
           rows: items.map((item, index) => {
             const value = loaded[index];
             return {
               athleteId: item.athleteId,
               name: athleteName(item.athleteId),
               state: value === undefined || value === 'loading' ? 'loading' : value === 'none' ? 'none' : 'ready',
-              cells: typeof value === 'object' ? value.cells : [],
+              parts: typeof value === 'object' ? value : null,
             };
           }),
         };
@@ -906,12 +904,11 @@ export function CoachBoard({
         key: chip.id,
         title: chip.name,
         subtitle: '',
-        columns: typeof value === 'object' ? value.columns : [],
         rows: [{
           athleteId: chip.athleteId,
           name: athleteName(chip.athleteId),
           state: value === undefined || value === 'loading' ? 'loading' : value === 'none' ? 'none' : 'ready',
-          cells: typeof value === 'object' ? value.cells : [],
+          parts: typeof value === 'object' ? value : null,
         }],
       };
     }
@@ -977,7 +974,7 @@ export function CoachBoard({
     setActuals((current) => new Map([...current, ...missing.map((item) => [item.assignedWorkoutId, 'loading'] as const)]));
     missing.forEach((item) => {
       fetchWorkoutDetails(item.athleteEmail, item.garminActivityId as string)
-        .then((details) => actualLens(details))
+        .then((details) => actualParts(details))
         .catch(() => null)
         .then((value) => setActuals((current) => new Map(current).set(item.assignedWorkoutId, value ?? 'none')));
     });
@@ -1606,6 +1603,7 @@ export function CoachBoard({
                     navigate(buildAssignFlowPath({ week: weekStart, templateId: saved.templateId }));
                   }}
                   onClose={() => setBuilderCell(null)}
+                  paceAthletes={athletes.flatMap((athlete) => (athlete.pace?.anchors ? [{ id: athlete.athleteId, name: athlete.name, context: athlete.pace }] : []))}
                 />
               ) : null}
             </div>

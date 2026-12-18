@@ -11,6 +11,7 @@ import { useIsDesktopShell } from '../shell/ShellSlots';
 import { stepsToBlocks } from './workout-blocks';
 import { PhoneWorkoutBuilder } from './PhoneWorkoutBuilder';
 import type { CellChoice } from './FamilyMatrixPane';
+import type { BuilderPaceAthlete } from './builder-pace-preview';
 
 type CellBuilderDialogProps = {
   /** null: a new workout from scratch (the phone's "Other" tile). */
@@ -25,6 +26,8 @@ type CellBuilderDialogProps = {
   /** The phone's "חד-פעמי": a stand-in assigned without staying in the Library. */
   onOnce?: (stand: WorkoutTemplate) => void;
   onClose: () => void;
+  /** The board's athletes: the coach picks whose paces the builder shows, as in the Library. */
+  paceAthletes?: ReadonlyArray<BuilderPaceAthlete>;
 };
 
 /**
@@ -33,7 +36,7 @@ type CellBuilderDialogProps = {
  * Saving files it in its type's folder. A family card with a saved workout opens that workout: the same structure
  * goes on with it (its texts updated when changed), another structure is a new workout.
  */
-export function CellBuilderDialog({ choice, owner, folders, library, saveLabel, onSaved, onOnce, onClose }: CellBuilderDialogProps) {
+export function CellBuilderDialog({ choice, owner, folders, library, saveLabel, onSaved, onOnce, onClose, paceAthletes = [] }: CellBuilderDialogProps) {
   const phone = !useIsDesktopShell();
   const origin = choice?.template ?? null;
   const [initial] = useState<WorkoutBuilderValue>(() => (origin ? builderValueFromTemplate(origin) : choice ? {
@@ -116,6 +119,7 @@ export function CellBuilderDialog({ choice, owner, folders, library, saveLabel, 
         onSave={() => void save()}
         onOnce={onOnce ? once : undefined}
         onClose={onClose}
+        paceAthletes={paceAthletes}
       />
     );
   }
@@ -135,6 +139,7 @@ export function CellBuilderDialog({ choice, owner, folders, library, saveLabel, 
       saveLabel={saveLabel}
       onSave={() => void save()}
       findDuplicate={findDuplicate}
+      paceAthletes={paceAthletes}
     />
   );
 }

@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { t } from '../../i18n/i18n.ts';
 import { BottomSheet } from '../ui/bottom-sheet';
 import { blocksCode, blocksToSteps, type WorkoutBlock } from '../planning/workout-blocks';
 import type { AthletePaceContext } from './athlete-estimate';
 import { AssignFlowEdit } from './AssignFlowEdit';
+import { AthletePacesPanel } from './AthletePacesPanel';
 
 // The one editor as a layer (approved sketch, 2026-10-31): full screen on the phone, a centered dialog on desktop.
 // The same editor as the flow's step 2; only the purple scope line (and a note for a sent workout or a proposal)
@@ -46,6 +47,7 @@ export function AssignEditLayer({ open, scope, note, workoutType, code, blocks, 
       setConfirm(false);
     }
   }
+  const steps = useMemo(() => blocksToSteps(draft), [draft]);
   const blocksChanged = JSON.stringify(draft) !== JSON.stringify(blocks);
   const changed = blocksChanged || (notesDraft ?? '') !== (notes ?? '');
   const cancel = () => {
@@ -77,13 +79,15 @@ export function AssignEditLayer({ open, scope, note, workoutType, code, blocks, 
           scope={scope}
           code={!blocksChanged && code ? code : blocksCode(workoutType, draft)}
           workoutType={workoutType}
-          steps={blocksToSteps(draft)}
+          steps={steps}
           blocks={draft}
           onBlocksChange={setDraft}
           pace={pace}
           paceName={paceName}
           notes={notesDraft}
           onNotesChange={notes === undefined ? undefined : setNotesDraft}
+          // The athlete's own paces beside the blocks, as in the assign flow, following every anchor the coach picks.
+          athletePaces={pace.anchors && paceName ? <AthletePacesPanel name={paceName} steps={steps} pace={pace} /> : undefined}
         />
       </BottomSheet>
       <BottomSheet

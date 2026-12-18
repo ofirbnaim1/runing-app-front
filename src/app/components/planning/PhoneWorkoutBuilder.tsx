@@ -8,7 +8,7 @@ import { PlanningNotice } from './WorkoutStructureBar';
 import { StructureStrip } from '../coach-board/StructureStrip';
 import { formatDuration } from './workout-step-utils';
 import { formatPlannedDistance } from '../../utils/formatters';
-import { BuilderPaceTools, folderSelectOptions } from './WorkoutBuilderDialog';
+import { BuilderPacesPanel, BuilderPaceTools, folderSelectOptions, pickPaceAthlete } from './WorkoutBuilderDialog';
 import type { BuilderPaceAthlete } from './builder-pace-preview';
 import { BLOCK_LABELS, blockSummary, duplicateBlock, insertBlock, moveBlock, newBlock, type BlockKind } from './block-builder-model.ts';
 import { GARMIN_STEP_LIMIT, anchorTarget, blockWarnings, blocksToSteps, garminStepCount, meters, NO_REST, warmupStrideReps, withStrideReps, type WorkoutBlock } from './workout-blocks';
@@ -107,6 +107,7 @@ export function PhoneWorkoutBuilder({ title, value, onChange, folders, defaultFo
   });
   const [actionsFor, setActionsFor] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
+  const [paceAthleteId, setPaceAthleteId] = useState('');
   const toggle = (id: string) => setOpen((current) => (current === id ? null : id));
 
   const steps = value.steps;
@@ -225,7 +226,7 @@ export function PhoneWorkoutBuilder({ title, value, onChange, folders, defaultFo
           </div>
         ) : null}
         {duplicateName ? <p className="g-bb-note" data-testid="pb-duplicate">{t('The same workout is already in the library: {name}', { name: duplicateName })}</p> : null}
-        <BuilderPaceTools paceAthletes={paceAthletes} value={value} onChange={onChange} />
+        <BuilderPaceTools paceAthletes={paceAthletes} paceAthleteId={paceAthleteId} onPaceAthleteId={setPaceAthleteId} value={value} onChange={onChange} />
 
         <div className="g-glist-stack">
           <GroupedSection title={t('Blocks')}>
@@ -296,6 +297,7 @@ export function PhoneWorkoutBuilder({ title, value, onChange, folders, defaultFo
               ) : null}
             </div>
           </GroupedSection>
+          <BuilderPacesPanel athlete={pickPaceAthlete(paceAthletes, paceAthleteId)} value={value} />
 
           <GroupedSection title={t('Details')}>
             <GroupedInputRow

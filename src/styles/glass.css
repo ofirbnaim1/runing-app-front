@@ -3570,6 +3570,49 @@ input[type='date'] {
   .g-af-card-sums tbody tr + tr > * { border-top: 1px solid var(--g-hair); }
   .g-af-card-sums tr.is-main > * { background: rgba(246, 200, 106, 0.06); }
   .g-af-card-sums tr.is-main td { color: #f7d184; }
+  /* A workout already run on the board (owner 2026-12-18): the parts table above with what was run, a card per
+     athlete: part · pace · time · km · heart rate; the main part amber; then the main part and the whole workout. */
+  .g-done-cards { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .g-done-card {
+    display: flex; flex-direction: column; gap: 6px; padding: 12px 4px 6px; border-radius: 14px;
+    border: 1px solid var(--g-hair); background: var(--g-card-bg); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); min-width: 0;
+  }
+  .g-done-head { display: flex; align-items: baseline; gap: 8px; padding: 0 10px 4px; min-width: 0; }
+  button.g-done-head { width: 100%; box-sizing: border-box; }
+  .g-done-who { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; color: var(--g-text); }
+  .g-done-line { margin-inline-start: auto; font-size: 13px; color: var(--g-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .g-done-tog { all: unset; cursor: pointer; display: flex; align-items: flex-start; gap: 6px; border-radius: 6px; }
+  .g-done-tog:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
+  .g-done-chev { flex: none; margin-top: 3px; color: var(--g-muted); transform: rotate(90deg); transition: transform 0.15s; }
+  [dir="ltr"] .g-done-chev { transform: rotate(-90deg); }
+  .g-done-tog[aria-expanded="true"] > .g-done-chev { transform: none; color: var(--g-accent); }
+  .g-done-name { display: flex; flex-direction: column; min-width: 0; }
+  .g-done-name small { font-size: 12px; font-weight: 500; color: var(--g-muted); }
+  .g-done-parts { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .g-done-parts thead th { font-size: 12px; font-weight: 700; color: var(--g-muted); text-align: start; padding: 0 6px 4px; white-space: nowrap; }
+  .g-done-parts > thead th:first-child { width: 34%; }
+  .g-done-parts > thead th:nth-child(5) { width: 13%; }
+  .g-done-parts th[scope="row"] { text-align: start; font-weight: 600; color: var(--g-text-2); padding: 7px 6px; vertical-align: top; }
+  .g-done-parts td { padding: 7px 6px; color: var(--g-text); font-weight: 600; white-space: nowrap; vertical-align: top; }
+  .g-done-parts tbody tr + tr > * { border-top: 1px solid var(--g-hair); }
+  .g-done-parts tr.is-main > * { background: rgba(246, 200, 106, 0.06); }
+  .g-done-parts tr.is-main td { color: #f7d184; }
+  .g-done-parts tr.is-rest td { color: var(--g-muted); font-weight: 500; }
+  .g-done-parts tr.g-done-sub > * { background: rgba(246, 200, 106, 0.03); border-top-color: transparent; font-size: 12.5px; font-weight: 500; color: var(--g-text-2); padding-block: 4px; }
+  .g-done-parts tr.g-done-sub th { padding-inline-start: 26px; }
+  .g-done-sums { border-top: 1px solid var(--g-hair); }
+  .g-done-sums thead th { padding-top: 8px; }
+  .g-done-rounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 4px; padding: 2px 0 4px; }
+  .g-done-rounds > span {
+    display: flex; flex-direction: column; align-items: center; padding: 4px 2px; border-radius: 8px;
+    background: rgba(246, 200, 106, 0.07); border: 1px solid rgba(246, 200, 106, 0.18); color: #f7d184; font-weight: 600; font-size: 12px;
+  }
+  .g-done-rounds > span small { font-size: 12px; font-weight: 500; color: var(--g-muted); }
+  /* A narrow phone: a whole workout of hours ("1:50:25") keeps its gap from the km beside it. */
+  @media (max-width: 380px) {
+    .g-done-parts > thead th:first-child { width: 28%; }
+    .g-done-parts td, .g-done-parts thead th { padding-inline: 4px; }
+  }
   .g-af-shell.is-phone .g-af-review-head { padding: 12px; }
   .g-af-shell.is-phone .g-af-quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
   .g-af-shell.is-phone .g-af-quick .g-af-pill { flex: none; }

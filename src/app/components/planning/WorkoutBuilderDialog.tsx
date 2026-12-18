@@ -31,6 +31,7 @@ import {
 } from './workout-builder-state';
 import type { WorkoutTemplateCoachTip, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
+import { AthletePacesPanel } from '../coach-board/AthletePacesPanel';
 
 const INPUT_CLASS = 'g-input h-11 text-base';
 const AREA_CLASS = 'g-input text-base';
@@ -102,13 +103,25 @@ function FolderSelect({
  * The athlete whose VDOT paces the builder measures by (a picker when there are several), and the bar that turns
  * fixed paces into Daniels targets measured on that athlete. Shared by the dialog and the phone builder.
  */
-export function BuilderPaceTools({ paceAthletes, value, onChange }: {
+export function pickPaceAthlete(paceAthletes: ReadonlyArray<BuilderPaceAthlete>, id: string): BuilderPaceAthlete | null {
+  return paceAthletes.find((athlete) => athlete.id === id) ?? paceAthletes[0] ?? null;
+}
+
+/** "הקצבים של {name}" for the athlete the builder measures by; nothing without their paces. */
+export function BuilderPacesPanel({ athlete, value }: { athlete: BuilderPaceAthlete | null; value: WorkoutBuilderValue }) {
+  return athlete?.context.anchors ? <AthletePacesPanel name={athlete.name} steps={value.steps} pace={athlete.context} /> : null;
+}
+
+export function BuilderPaceTools({ paceAthletes, paceAthleteId, onPaceAthleteId, value, onChange }: {
   paceAthletes: ReadonlyArray<BuilderPaceAthlete>;
+  /** The athlete picked (the builder keeps it, so its paces panel follows the same athlete). */
+  paceAthleteId: string;
+  onPaceAthleteId: (id: string) => void;
   value: WorkoutBuilderValue;
   onChange: (value: WorkoutBuilderValue) => void;
 }) {
-  const [paceAthleteId, setPaceAthleteId] = useState('');
-  const paceAthlete = paceAthletes.find((athlete) => athlete.id === paceAthleteId) ?? paceAthletes[0] ?? null;
+  const paceAthlete = pickPaceAthlete(paceAthletes, paceAthleteId);
+  const setPaceAthleteId = onPaceAthleteId;
   const [convertNote, setConvertNote] = useState('');
   const anchors = paceAthlete?.context.anchors ?? null;
   const canConvert = Boolean(anchors) && hasFixedPace(value.steps);
@@ -181,6 +194,8 @@ export function WorkoutBuilderDialog({
   // Workouts in block form are built with the block builder and their code is locked to the structure; older
   // structures keep the step editor under an "מבנה ישן" bar.
   const [confirmRebuild, setConfirmRebuild] = useState(false);
+  const [paceAthleteId, setPaceAthleteId] = useState('');
+  const pacesPanel = <BuilderPacesPanel athlete={pickPaceAthlete(paceAthletes, paceAthleteId)} value={value} />;
   // The description is suggested from the structure until the coach writes their own text.
   const { blocks, lockedCode } = useBuilderSync(value, onChange);
   const setBlocks = (next: WorkoutBlock[]) => {
@@ -314,9 +329,9 @@ export function WorkoutBuilderDialog({
               </span>
             </div>}
 
-            <BuilderPaceTools paceAthletes={paceAthletes} value={value} onChange={onChange} />
+            <BuilderPaceTools paceAthletes={paceAthletes} paceAthleteId={paceAthleteId} onPaceAthleteId={setPaceAthleteId} value={value} onChange={onChange} />
             {blocks ? (
-              <BlockBuilder blocks={blocks} onChange={setBlocks} code={value.codeTyped ? value.code : lockedCode} locked={!value.codeTyped} duplicateName={findDuplicate?.(lockedCode) ?? null} />
+              <BlockBuilder blocks={blocks} onChange={setBlocks} code={value.codeTyped ? value.code : lockedCode} locked={!value.codeTyped} duplicateName={findDuplicate?.(lockedCode) ?? null} aside={pacesPanel} />
             ) : (
               <>
                 <div className="g-bb-note g-bb-old" data-testid="builder-old-structure">
@@ -333,6 +348,7 @@ export function WorkoutBuilderDialog({
                   )}
                 </div>
                 <OldStepsReadOnly steps={value.steps} />
+                {pacesPanel}
               </>
             )}
           </div>
