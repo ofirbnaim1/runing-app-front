@@ -24,6 +24,9 @@ export const boardStudioHe: Dictionary = {
   'Will be skipped': 'ידולג',
   'No paces, shown by time': 'אין קצבים, יוצג לפי זמן',
   'No laps for this run': 'אין הקפות לריצה הזו',
+  // A workout already run: its parts table (owner 2026-12-18)
+  'Round {n}': 'סבב {n}',
+  'Set {n}': 'סט {n}',
   'More than 10% over the weekly target': 'מעל 10% מהיעד השבועי',
   'No day picked yet': 'עוד לא נבחר יום',
   'Other athletes': 'ספורטאים נוספים',
