@@ -237,6 +237,11 @@ export type RosterRow = {
   /** True when the D3 roster returned this athlete; otherwise the weekly columns are unknown. */
   hasStats: boolean;
   vdot: number | null;
+  /** The peek's tiles: threshold and easy pace (s/km) and the easy HR band at 70% of max HR. */
+  thresholdPaceSeconds: number | null;
+  easyPaceSeconds: number | null;
+  easyHrLow: number | null;
+  easyHrHigh: number | null;
   weekDistanceKm: number | null;
   weekTargetKm: number | null;
   weekTargetProgress: number | null;
@@ -351,6 +356,10 @@ export function buildRosterRows(
       groupIds,
       hasStats: Boolean(stats),
       vdot: numberOrNull(stats?.vdot),
+      thresholdPaceSeconds: numberOrNull(stats?.thresholdPaceSeconds),
+      easyPaceSeconds: numberOrNull(stats?.easyPaceSeconds),
+      easyHrLow: numberOrNull(stats?.easyHrLow),
+      easyHrHigh: numberOrNull(stats?.easyHrHigh),
       weekDistanceKm: numberOrNull(stats?.weekDistanceKm),
       weekTargetKm: numberOrNull(stats?.weekTargetKm),
       weekTargetProgress: numberOrNull(stats?.weekTargetProgress),

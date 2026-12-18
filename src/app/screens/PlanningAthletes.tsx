@@ -1812,7 +1812,6 @@ export function PlanningAthletes() {
         onIndexChange={(index) => setPeekId(index === null ? null : tileItems[index]?.row.athleteId ?? null)}
         todayIso={todayIso}
         weekStart={weekStart}
-        vdot={peekItem?.row.vdot ?? null}
         chips={peekItem ? peekChips(peekItem.row) : undefined}
         openPath={peekItem ? athleteViewPath(peekItem.row.athleteId) : ''}
         linkState={withBackNavigation({}, rosterBack(searchParams.toString()))}

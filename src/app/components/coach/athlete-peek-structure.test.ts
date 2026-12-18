@@ -7,6 +7,17 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 const peek = read('./AthletesMobile.tsx');
 const peekSource = peek.slice(peek.indexOf('export function AthletePeek'), peek.indexOf('// Status sheet'));
 
+test('the peek tiles are threshold pace, the 70% HR range, easy pace and last run, in that order', () => {
+  const tiles = peekSource.slice(peekSource.indexOf('data-testid="peek-tiles"'), peekSource.indexOf('</div>', peekSource.indexOf('data-testid="peek-tiles"')));
+  const labels = [...tiles.matchAll(/tile\(t\('([^']+)'\)/g)].map((match) => match[1]);
+  assert.deepEqual(labels, ['Threshold pace', 'HR range 70%', 'Easy pace', 'Last run']);
+  assert.equal(heDictionary['Threshold pace'], 'קצב סף');
+  assert.equal(heDictionary['HR range 70%'], 'טווח דופק 70%');
+  assert.equal(heDictionary['Easy pace'], 'קצב קל');
+  assert.match(tiles, /formatPace\(row\.thresholdPaceSeconds\)/);
+  assert.match(tiles, /formatPace\(row\.easyPaceSeconds\)/);
+});
+
 test('the peek no longer sends the coach to the home screen or repeats the nearest goal / next workout facts', () => {
   assert.doesNotMatch(peekSource, /home screen/);
   assert.equal(heDictionary['Handle on the home screen ›'], undefined);

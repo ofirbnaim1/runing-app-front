@@ -34,7 +34,10 @@ test('phone: the peek shows the week tiles', async ({ page }, info) => {
   await page.goto('/planning/athletes');
   await page.waitForLoadState('networkidle');
   await page.getByTestId('athletes-mobile').getByRole('button', { name: new RegExp(`^${noa.name}`) }).first().click();
-  await expect(page.getByTestId('athlete-peek').getByTestId('peek-tiles')).toBeVisible();
+  const tiles = page.getByTestId('athlete-peek').getByTestId('peek-tiles');
+  await expect(tiles).toBeVisible();
+  // Owner, 2026-12-18: threshold pace, the 70% HR range, easy pace and last run (no done / pace-in-range / VDOT).
+  await expect(tiles.locator('.t-caption')).toHaveText(['קצב סף', 'טווח דופק 70%', 'קצב קל', 'ריצה אחרונה']);
 });
 
 test('the filters live in the link, and back from an athlete keeps them', async ({ page }, info) => {

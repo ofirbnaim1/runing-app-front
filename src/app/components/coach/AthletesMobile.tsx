@@ -28,13 +28,12 @@ import { setRosterSettings } from '../../api/coach';
 import { toApiError } from '../../api/client';
 import { sendGarminReminder } from './garminReminder';
 import { SeasonPeek } from './season/SeasonPeek';
+import { formatPace } from '../../utils/formatters';
 import {
   COACH_SETTABLE_STATUSES,
   addDaysIso,
-  doneValue,
   lastRunLabel,
   lastRunValue,
-  paceValue,
   pausedLabel,
   raceLabel,
   sectionLabel,
@@ -404,8 +403,6 @@ type PeekProps = {
   onIndexChange: (index: number | null) => void;
   todayIso: string;
   weekStart: string;
-  /** The athlete's VDOT (a tile of the peek). */
-  vdot?: number | null;
   /** Payment and health-declaration chips, built by the screen that owns those lists. */
   chips?: ReactNode;
   openPath: string;
@@ -424,7 +421,7 @@ const SWIPE_MIN_PX = 60;
  * Phone: the arrows flank the open button (a horizontal swipe moves too); the X sits alone in the corner.
  * Computer: a side drawer, arrows in the header, the list behind stays clickable.
  */
-export function AthletePeek({ items, index, onIndexChange, todayIso, vdot, chips, openPath, linkState, onSchedule, onStatus, onForecast }: PeekProps) {
+export function AthletePeek({ items, index, onIndexChange, todayIso, chips, openPath, linkState, onSchedule, onStatus, onForecast }: PeekProps) {
   const item = index !== null ? items[index] : undefined;
   const isDesktop = useIsDesktopDialog();
   const [reminder, setReminder] = useState<{ state: 'idle' | 'sending' | 'sent' | 'failed'; message: string }>({ state: 'idle', message: '' });
@@ -530,10 +527,12 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, vdot, chips
             {ring.overText ? <span className="g-tile-over mt-0.5" dir="ltr">{ring.overText}</span> : null}
           </TileRing>
           <div className="g-peek-tiles" data-testid="peek-tiles">
-            {tile(t('Workouts done'), doneValue(row))}
-            {tile(t('In pace range'), paceValue(row))}
+            {tile(t('Threshold pace'), formatPace(row.thresholdPaceSeconds), row.thresholdPaceSeconds === null)}
+            {tile(t('HR range 70%'), row.easyHrLow !== null && row.easyHrHigh !== null
+              ? <bdi className="g-num" dir="ltr">{`${row.easyHrLow}–${row.easyHrHigh}`}</bdi>
+              : '—', row.easyHrHigh === null)}
+            {tile(t('Easy pace'), formatPace(row.easyPaceSeconds), row.easyPaceSeconds === null)}
             {tile(t('Last run'), lastRun.text, lastRun.stale)}
-            {tile(t('VDOT'), <span className="g-num">{vdot !== null && vdot !== undefined ? vdot.toFixed(1) : '—'}</span>)}
           </div>
         </div>
 

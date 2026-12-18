@@ -1111,6 +1111,12 @@ export interface CoachRosterAthlete {
   groupName?: string | null;
   groupIds?: string[] | null;
   vdot?: number | null;
+  /** Threshold and easy pace (s/km) from the same pace set the workouts resolve against. */
+  thresholdPaceSeconds?: number | null;
+  easyPaceSeconds?: number | null;
+  /** Easy HR band at 70% of max HR (ceiling − 5 .. ceiling); null without a real max HR. */
+  easyHrLow?: number | null;
+  easyHrHigh?: number | null;
   weekDistanceKm?: number | null;
   weekTargetKm?: number | null;
   weekTargetProgress?: number | null;
