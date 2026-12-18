@@ -11,6 +11,9 @@ export function useBuilderPaceAthlete(): BuilderPaceAthlete | null {
   return useContext(BuilderPaceContext);
 }
 
+/** The max HR of the one athlete the builder edits for; null in the Library or for several athletes. */
+export const BuilderMaxHrContext = createContext<number | null>(null);
+
 /** Active athletes with Daniels paces, by name: the choices for the Library builder's pace preview. */
 export function paceAthletesFrom(
   athletes: ReadonlyArray<Athlete>,
@@ -21,7 +24,7 @@ export function paceAthletesFrom(
     .map((athlete) => ({
       id: athlete.athleteId,
       name: nameOf(athlete),
-      context: { anchors: athlete.paceAnchors, thresholdPaceSeconds: athlete.thresholdPaceSeconds },
+      context: { anchors: athlete.paceAnchors, thresholdPaceSeconds: athlete.thresholdPaceSeconds, maxHr: athlete.maxHr },
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

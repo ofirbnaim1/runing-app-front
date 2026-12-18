@@ -10,6 +10,8 @@ export type AthletePaceContext = {
   anchors: AthletePaceAnchors | null | undefined;
   /** The profile threshold pace; `pace ±Ns` and `N% easier` are relative to it. */
   thresholdPaceSeconds?: number | null;
+  /** The profile max HR: a heart-rate target in the builder starts from this athlete's easy band. */
+  maxHr?: number | null;
 };
 
 export type StepEstimate = {

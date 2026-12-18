@@ -37,6 +37,17 @@ test('targets: an anchor keeps its adjustment between anchors; heart rate and ef
   assert.equal(targetText(anchorTarget('3K', 0, 95)), '@R 95%');
 });
 
+test('heart rate: the chip starts from the athlete own easy band (70% of max HR, 5 bpm below), not one band for all', () => {
+  assert.deepEqual(tokenTarget('hr', { kind: 'none' }, 187), { kind: 'hr', text: 'hr 126-131 bpm' });
+  assert.deepEqual(tokenTarget('hr', { kind: 'none' }, 194), { kind: 'hr', text: 'hr 131-136 bpm' });
+  assert.notDeepEqual(tokenTarget('hr', { kind: 'none' }, 177), tokenTarget('hr', { kind: 'none' }, 200));
+  // A typed heart rate stays when the chip is picked again.
+  assert.deepEqual(tokenTarget('hr', { kind: 'hr', text: 'hr 150 bpm' }, 187), { kind: 'hr', text: 'hr 150 bpm' });
+  // No single athlete (the Library, several athletes) or no max HR: a neutral band the coach types over.
+  assert.deepEqual(tokenTarget('hr', { kind: 'none' }), { kind: 'hr', text: 'hr 145-155 bpm' });
+  assert.deepEqual(tokenTarget('hr', { kind: 'none' }, null), { kind: 'hr', text: 'hr 145-155 bpm' });
+});
+
 test('heart rate as typed: a range or one value in bpm, or a percent', () => {
   assert.equal(hrText('145 - 155', 'bpm'), 'hr 145-155 bpm');
   assert.equal(hrText('150', 'bpm'), 'hr 150 bpm');

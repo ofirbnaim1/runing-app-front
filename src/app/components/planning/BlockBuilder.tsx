@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, Copy, Lock, Minus, Plus, Trash2 } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
 import { cn } from '../ui/utils';
@@ -49,6 +49,7 @@ import {
   withRestLength,
   type BlockKind,
 } from './block-builder-model.ts';
+import { BuilderMaxHrContext } from './builder-pace-preview';
 
 // The block builder: a workout as a warm-up, work blocks, ladders, rests and a cool-down, every field a row of chips
 // with "אחר" at its end. Desktop shows the block list beside the open block; a phone opens the block in place.
@@ -195,13 +196,14 @@ function HrField({ text, onChange }: { text: string; onChange: (text: string) =>
 
 function TargetField({ target, onChange }: { target: BlockTarget; onChange: (target: BlockTarget) => void }) {
   const axis: CatalogAxis = { ...PACE_AXIS, values: TARGET_TOKENS };
+  const maxHr = useContext(BuilderMaxHrContext);
   return (
     <>
       <ChipRow
         axis={axis}
         label={t('Target')}
         value={targetToken(target)}
-        onPick={(token) => onChange(tokenTarget(token, target))}
+        onPick={(token) => onChange(tokenTarget(token, target, maxHr))}
         tone={(token) => (token.startsWith('a') && token !== 'afeel' ? anchorTone(token.slice(1)) : undefined)}
         render={targetChipText}
       />

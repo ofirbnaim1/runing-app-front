@@ -31,6 +31,7 @@ import {
   warmupStrideReps,
 } from './workout-blocks.ts';
 import { formatCodeDistance } from './workout-code.ts';
+import { easyHrBand } from '../coach-board/weekly-targets.ts';
 
 export type BlockKind = WorkoutBlock['kind'];
 
@@ -115,10 +116,19 @@ export function targetToken(target: BlockTarget): ParamToken {
   }
 }
 
+/**
+ * The heart rate the "דופק" chip starts from: the athlete's own easy band (ceiling 70% of max HR, the 5 bpm below it),
+ * the same band the week proposal uses. With no single athlete or no max HR, a neutral band the coach types over.
+ */
+export function defaultHrText(maxHr?: number | null): string {
+  const band = easyHrBand(maxHr);
+  return band ? `hr ${band.low}-${band.high} bpm` : 'hr 145-155 bpm';
+}
+
 /** The target a chip picks; a pace or heart rate already set is kept when its own chip is picked again. */
-export function tokenTarget(token: ParamToken, current: BlockTarget): BlockTarget {
+export function tokenTarget(token: ParamToken, current: BlockTarget, maxHr?: number | null): BlockTarget {
   if (token === 'afeel') return { kind: 'feel' };
-  if (token === 'hr') return current.kind === 'hr' ? current : { kind: 'hr', text: 'hr 145-155 bpm' };
+  if (token === 'hr') return current.kind === 'hr' ? current : { kind: 'hr', text: defaultHrText(maxHr) };
   if (token.startsWith('e')) return { kind: 'effort', effort: token.slice(1) as EffortWord };
   if (token.startsWith('p')) return { kind: 'pace', seconds: tokenNumber(token) };
   if (token.startsWith('a')) {
