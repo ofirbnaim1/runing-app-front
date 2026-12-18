@@ -256,6 +256,87 @@ export function mainSets(steps: ReadonlyArray<WorkoutStep>): MainSet[] {
 }
 
 /**
+ * A set of the paces table. One run done `reps` times is `runs: [[work]]`. A round of several runs (15×(1K@M+400@T))
+ * is one set with a run per place in the round; when the rounds are steps of their own whose paces change (the 400
+ * gets faster each round), each place lists its step in every round, so `runs[i].length === reps`.
+ */
+export type PaceTableSet = MainSet & { runs: WorkoutStep[][]; round: boolean; /** How many of mainSets it covers. */ span: number };
+
+const shapeOf = (set: MainSet, withAfter: boolean) => [
+  set.work ? compactExtent(set.work as never) : '',
+  set.anchor.replace(/[⁦-⁩]/g, '').trim().split(/\s/)[0],
+  set.rest ? compactExtent(set.rest as never) : '',
+  withAfter && set.after ? compactExtent(set.after as never) : '',
+].join('|');
+
+/** The longest run of rounds that repeats from `start`: its round length and count (count 1 when none repeats). */
+function roundAt(sets: ReadonlyArray<MainSet>, start: number): { period: number; count: number } {
+  let best = { period: 1, count: 1 };
+  for (let period = 1; start + period * 2 <= sets.length; period += 1) {
+    const head = sets.slice(start, start + period);
+    if (head.some((set) => set.reps !== 1 || set.step.stepType?.toLowerCase() === 'repeat')) break;
+    let count = 1;
+    while (start + period * (count + 1) <= sets.length) {
+      const next = sets.slice(start + period * count, start + period * (count + 1));
+      const lastOfAll = start + period * (count + 1) === sets.length;
+      const same = next.every((set, index) => {
+        if (set.reps !== 1 || set.step.stepType?.toLowerCase() === 'repeat') return false;
+        // The last run of the workout has no jog after it (it leads into the cool-down): it still closes its round.
+        const withAfter = !(lastOfAll && index === period - 1);
+        return shapeOf(set, withAfter) === shapeOf(head[index], withAfter);
+      });
+      if (!same) break;
+      count += 1;
+    }
+    // A progression of equal stages with nothing between them stays stages; a round needs two runs or a rest.
+    const counts = count > 1 && (period > 1 || head.some((set) => set.rest || set.after));
+    if (counts && period * count > best.period * best.count) best = { period, count };
+  }
+  return best;
+}
+
+/** The main sets as the paces table shows them: a round of several runs is one set, also when its paces change. */
+export function paceTableSets(steps: ReadonlyArray<WorkoutStep>): PaceTableSet[] {
+  const sets = mainSets(steps);
+  const out: PaceTableSet[] = [];
+  let index = 0;
+  while (index < sets.length) {
+    const set = sets[index];
+    // A repeat of several runs: setsOf gave one set per run, sharing the step.
+    let end = index + 1;
+    while (end < sets.length && sets[end].step === set.step && set.step.stepType?.toLowerCase() === 'repeat') end += 1;
+    if (end - index > 1) {
+      const group = sets.slice(index, end);
+      const last = group[group.length - 1];
+      out.push({ ...set, rest: last.rest, after: last.after, runs: group.map((one) => [one.work].filter((s): s is WorkoutStep => Boolean(s))), round: true, span: end - index });
+      index = end;
+      continue;
+    }
+    const { period, count } = roundAt(sets, index);
+    if (count > 1) {
+      const rounds = Array.from({ length: count }, (_, n) => sets.slice(index + n * period, index + (n + 1) * period));
+      const head = rounds[0];
+      const runs = head.map((_, place) => rounds.map((round) => round[place].work).filter((s): s is WorkoutStep => Boolean(s)));
+      out.push({
+        ...head[0],
+        reps: count,
+        // The jog after the round's last run closes the round, as a repeat's rest does.
+        rest: head[period - 1].after ?? head[period - 1].rest,
+        after: null,
+        runs,
+        round: true,
+        span: period * count,
+      });
+      index += period * count;
+      continue;
+    }
+    out.push({ ...set, runs: [[set.work].filter((s): s is WorkoutStep => Boolean(s))], round: false, span: 1 });
+    index += 1;
+  }
+  return out;
+}
+
+/**
  * How many main sets are run before the Strides: 0 for Strides after the warm-up, 1 for an easy run that
  * ends with Strides. The paces table shows the Strides row at that place, in the workout's own order.
  */
