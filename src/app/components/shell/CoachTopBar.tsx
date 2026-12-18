@@ -35,6 +35,9 @@ export function CoachTopBar({ name, email = '', profileImageUrl = '', fallbackTi
     const measure = () => {
       if (bar && window.innerWidth < 1024) root.style.setProperty('--g-shell-bar-h', `${bar.offsetHeight}px`);
       else root.style.removeProperty('--g-shell-bar-h');
+      // Computer: the board's title row is sticky; its Library panel sticks just under it.
+      if (bar && window.innerWidth >= 1024) root.style.setProperty('--g-desk-bar-h', `${bar.offsetHeight}px`);
+      else root.style.removeProperty('--g-desk-bar-h');
     };
     measure();
     const observer = typeof ResizeObserver === 'function' && bar ? new ResizeObserver(measure) : null;
@@ -44,6 +47,7 @@ export function CoachTopBar({ name, email = '', profileImageUrl = '', fallbackTi
       observer?.disconnect();
       window.removeEventListener('resize', measure);
       root.style.removeProperty('--g-shell-bar-h');
+      root.style.removeProperty('--g-desk-bar-h');
       delete root.dataset.coachBar;
     };
   }, []);
