@@ -433,6 +433,13 @@ test('an easy run edits in the builder too and is approved with its steps, in on
   assert.equal(toApplyRun(easy).steps, undefined);
 });
 
+test('a plain suggested run by heart rate says its band in the description (2026-12-18)', () => {
+  const run = toApplyRun({ id: 'x', date: '2026-12-22', km: 8, kind: 'easy', slot: 'single', target: { mode: 'hr', hrLow: 125, hrHigh: 130 } } as Parameters<typeof toApplyRun>[0]);
+  assert.equal(run.steps, undefined);
+  assert.match(run.description ?? '', /^ריצה קלה/);
+  assert.match(run.description ?? '', /8 ק"מ בדופק ⁨?125-130 bpm/);
+});
+
 test('a hill version saved in the draft with ↓ on the jog between blocks comes back with the fixed code (2026-11-21)', () => {
   const first = propose();
   const pick = first.suggestions.find((item) => item.kind === 'quality')!;

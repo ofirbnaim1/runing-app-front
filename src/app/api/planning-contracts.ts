@@ -1583,7 +1583,7 @@ export interface WeekAutofillApplyRun {
   stridesCount?: number;
   /** Easy/long only: the run as the coach built it in the workout builder; left out, one step of distanceKm. */
   steps?: WorkoutStep[];
-  /** With steps: the description written from them, and the coach's notes for the athlete. */
+  /** The description written from the steps (a plain run: from its one step), and with steps the coach's notes for the athlete. */
   description?: string;
   notes?: string;
   /** The week proposal's own suggestion this run came from, before the coach's edits (kept for comparison). */

@@ -893,7 +893,8 @@ export function toApplyRun(item: AutofillSuggestion): WeekAutofillApplyRun {
   };
   // The coach's version from the builder goes out as it is, with one push (not an update after the apply).
   const custom = item.custom;
-  if (!custom || custom.steps.length === 0) return run;
+  // A plain run carries the builder's description of its one step ("… 8 ק"מ בדופק 125-130 bpm"), like any other.
+  if (!custom || custom.steps.length === 0) return { ...run, description: describeSteps(item.kind, plainRunSteps(item)) };
   return {
     ...run,
     name: custom.name || custom.code || run.name,
