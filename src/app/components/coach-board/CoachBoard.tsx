@@ -15,6 +15,7 @@ import { describeBoardDay, formatWeekRange } from '../planning/assignment-board'
 import { formatDayLabel, shiftWeeks, startOfWeek } from '../planning/schedule-weeks';
 import { countScheduledAthletes, filterRowsByName } from './day-first';
 import { t, tk, tn } from '../../i18n/i18n.ts';
+import { boardScopeOptions, boardScopeValue, parseBoardScope, type BoardScope } from './board-scope.ts';
 import {
   assignPlannedWorkout,
   assignWorkoutTemplate,
@@ -167,11 +168,13 @@ export type CoachBoardProps = {
   openSuggestions?: boolean;
   /** The ⋯ menu: copy week, select days, add event, schedule dialog, list, refresh. */
   menuActions?: ReadonlyArray<BoardMenuEntry>;
-  /** The one group filter (a chip on a phone, a select on desktop). */
   /** Training groups; with their members the fit lens groups its rows by group. */
   groups?: ReadonlyArray<{ groupId: string; name: string; memberAthleteIds?: ReadonlyArray<string> }>;
   groupId?: string;
-  onGroupChange?: (groupId: string) => void;
+  /** The top bar's one picker: all, a group, or one athlete (every active athlete, not only the shown rows). */
+  athleteId?: string;
+  athleteChoices?: ReadonlyArray<{ athleteId: string; name: string }>;
+  onScopeChange?: (scope: BoardScope) => void;
   /** The day a phone shows (one day at a time). */
   selectedDate: string;
   onSelectedDateChange: (date: string) => void;
@@ -224,7 +227,9 @@ export function CoachBoard({
   openSuggestions = false,
   groups = [],
   groupId = '',
-  onGroupChange,
+  athleteId = '',
+  athleteChoices = [],
+  onScopeChange,
   selectedDate,
   onSelectedDateChange,
   athleteFilterLabel = '',
@@ -915,10 +920,7 @@ export function CoachBoard({
   }, [actuals, cardAssignment]);
 
   const thisWeek = startOfWeek(today);
-  const groupOptions = useMemo(
-    () => [{ value: '', label: t('All groups') }, ...groups.map((group) => ({ value: group.groupId, label: group.name }))],
-    [groups],
-  );
+  const scopeOptions = useMemo(() => boardScopeOptions(groups, athleteChoices), [groups, athleteChoices]);
   const dayCount = useMemo(() => countScheduledAthletes(visibleRows, selectedDate), [selectedDate, visibleRows]);
   const rangeLabel = formatWeekRange(weekStart);
   const weekNav = (
@@ -985,14 +987,25 @@ export function CoachBoard({
       </DropdownMenuContent>
     </DropdownMenu>
   ) : null;
-  const athleteChip = athleteFilterLabel ? (
+  // The picker names a listed athlete itself; the chip stays only for one it cannot list (an archived one from a link).
+  const athleteListed = !!athleteId && athleteChoices.some((choice) => choice.athleteId === athleteId);
+  const athleteChip = athleteFilterLabel && !(onScopeChange && athleteListed) ? (
     <button type="button" className="g-btn g-btn-sm shrink-0" onClick={onClearAthleteFilter} aria-label={t('Clear the athlete filter')}>
       {athleteFilterLabel}
       <X aria-hidden="true" />
     </button>
   ) : null;
-  const groupSelect = onGroupChange && groups.length > 0 ? (
-    <AppSelect value={groupId} onChange={onGroupChange} options={groupOptions} aria-label={t('Group')} className="min-w-0 sm:w-48" data-testid="board-group-select" />
+  const groupSelect = onScopeChange && scopeOptions.length > 1 ? (
+    <AppSelect
+      value={boardScopeValue({ groupId, athleteId: athleteListed ? athleteId : '' })}
+      onChange={(value) => onScopeChange(parseBoardScope(value))}
+      options={scopeOptions}
+      aria-label={t('Group or athlete')}
+      fitLabel
+      // A picked athlete's full name gets more room than a group's, as far as the bar has it; never cut.
+      className={cn('min-w-0', athleteListed ? 'sm:w-64' : 'sm:w-48')}
+      data-testid="board-group-select"
+    />
   ) : null;
 
   const editorGroup = (cell: { athleteId: string; date: string }) =>

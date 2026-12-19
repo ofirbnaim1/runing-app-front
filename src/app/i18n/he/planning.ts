@@ -57,6 +57,7 @@ export const planningHe: Dictionary = {
   Filters: 'מסננים',
   'All athletes': 'כל הספורטאים',
   'All groups': 'כל הקבוצות',
+  'Group or athlete': 'קבוצה או ספורטאי',
   'Date from': 'מתאריך',
   'Date to': 'עד תאריך',
   View: 'תצוגה',
