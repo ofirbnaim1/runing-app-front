@@ -4,7 +4,7 @@
 // the parent window reaches it there through `__rcScreenCards`.
 import { ACTIVITY_ANCHOR_EVENT, ACTIVITY_SECTION_IDS } from '../workouts/activity-anchors';
 import { paintRouteMaps, skipMapNode } from './mapCapture';
-import { SCREEN_CARDS, stackLayout, type ScreenCardKey } from './screenCards';
+import { SCREEN_CAPTURE_EVENT, SCREEN_CARDS, stackLayout, type ScreenCardKey } from './screenCards';
 
 /** Where the cards come from: this page, or the athlete's page inside the coach's view frame. */
 export type ScreenCardsSource = {
@@ -60,6 +60,8 @@ export async function captureCardCanvases(keys: ScreenCardKey[], preferredRatio 
   // Sticky headers (the segments columns) go back in place: the copy would keep them stuck mid-card over the rows.
   // Controls marked data-capture-skip leave the layout, so each card is measured closed up around what it shows.
   document.documentElement.dataset.capturing = 'true';
+  // A chart not yet scrolled into view has not animated in: it stands at full height before it is taken.
+  window.dispatchEvent(new Event(SCREEN_CAPTURE_EVENT));
   const background = pageBackground();
   const cards: CapturedCard[] = [];
   // The ratio comes from the cards as they stand (a little tall: the controls are still in), so it is never too high.

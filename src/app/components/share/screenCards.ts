@@ -36,6 +36,12 @@ export function orderedScreenCards(selected: ReadonlyArray<ScreenCardKey>, avail
   return SCREEN_CARDS.map((card) => card.key).filter((key) => selected.includes(key) && available.includes(key));
 }
 
+/**
+ * Sent on the window as a capture begins: a chart that is still waiting to animate in (it rises when first scrolled
+ * into view) stands at its final state at once, or a card shared from the top of the page comes out flat (2026-12-19).
+ */
+export const SCREEN_CAPTURE_EVENT = 'rc:screen-capture';
+
 export const STACK_PADDING = 20;
 export const STACK_GAP = 14;
 export const STACK_HEADER = 56;

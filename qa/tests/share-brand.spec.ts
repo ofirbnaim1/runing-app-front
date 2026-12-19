@@ -106,6 +106,37 @@ test('cards from the screen carry the picked branding, and each one changes the 
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+// 2026-12-19 (owner, iPhone screenshot): "Planned vs actual" shared from the screen came out with every column flat
+// on the floor. The columns rise in when the chart first scrolls into view; shared from the top of the page they had
+// not risen yet. The capture tells the chart to stand at full height first.
+test('planned vs actual shared from the top of the page shows its columns at full height', async ({ page }, info) => {
+  // A short window keeps the chart below the fold, as on the owner's long run with more cards above it.
+  const width = page.viewportSize()?.width ?? 390;
+  await page.setViewportSize({ width, height: 360 });
+  await page.goto(`/workout/${RUN_WITH_PLAN}`);
+  const stage = page.getByTestId('execution-stage').first();
+  await expect(stage.locator('svg rect').first()).toBeAttached();
+  const tallest = () => stage.evaluate((el) => Math.max(0, ...Array.from(el.querySelectorAll('svg rect')).map((rect) => Number(rect.getAttribute('height')) || 0)));
+  await page.getByTestId('share-run-button').first().click();
+  const sheet = page.getByTestId('share-composer');
+  await expect(sheet).toBeVisible();
+  await sheet.getByText('מהמסך', { exact: true }).click();
+  const planned = sheet.getByText('מתוכנן מול בפועל', { exact: true });
+  await expect(planned).toBeVisible();
+  // The chart has not been seen yet: this is the state the owner shared from.
+  expect(await tallest()).toBeLessThan(10);
+  // Planned vs actual is the card picked by default.
+  await page.getByTestId('share-cards-create').click();
+  const preview = page.getByTestId('share-cards-preview');
+  await expect(preview).toBeVisible({ timeout: 30_000 });
+  expect(await tallest()).toBeGreaterThan(40);
+  const url = await preview.evaluate(async (el) => {
+    const blob = await (await fetch((el as HTMLImageElement).src)).blob();
+    return new Promise<string>((resolve) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.readAsDataURL(blob); });
+  });
+  writeFileSync(`test-results/share-screen-planned-${info.project.name}.png`, Buffer.from(url.split(',')[1], 'base64'));
+});
+
 // 2026-12-15 (owner): the carousel's bar chart of paces "looks very strange", and more than eight segments were split
 // over two cards. The carousel is the summary and one page with the main part and every rep; it carries the branding too.
 test('the carousel is two images whatever the number of reps, and offers the brandings', async ({ page }, info) => {
