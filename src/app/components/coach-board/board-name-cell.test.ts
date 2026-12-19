@@ -45,3 +45,10 @@ test('the board wires the sticky day row and the one-line tags on both screens',
   const parts = read('./WeekAutofillParts.tsx');
   assert.match(parts, /<HoverCard\.Root[\s\S]*?athlete-week-scheduled[\s\S]*?<\/HoverCard\.Root>[\s\S]*?<WeekKmBar/);
 });
+
+// 2026-12-19, the coach: "why is this not aligned right?" The name cell is a <th>, which the browser centres, so
+// the goal box's two lines sat in the middle. The cell starts its text at the start side (the right in Hebrew).
+test('the name cell of the computer board starts its text at the start side, not centred like a th', () => {
+  const desk = read('./CoachBoard.tsx');
+  assert.match(desk, /<th scope="row" className=\{cn\('[^']*\btext-start\b[^']*'[^>]*>\s*\{\/\* Option A/);
+});
