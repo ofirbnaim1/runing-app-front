@@ -105,6 +105,8 @@ export const planningHe: Dictionary = {
   'Whole club': 'כל המועדון',
   'Everyone in the club. Search a name or filter by an athlete or a group to copy only theirs.': 'כל המועדון. כדי להעתיק רק ספורטאי/ת או קבוצה, אפשר לחפש בשם או לסנן קודם.',
   'the search results · {count} athletes': 'תוצאות החיפוש · {count} ספורטאים',
+  'Athletes in the search': 'ספורטאים מהחיפוש',
+  'Pick at least one athlete.': 'צריך לסמן לפחות ספורטאי/ת אחד/ת',
   'Copying...': 'מעתיק…',
   'Move {name} for all athletes': 'העברת {name} לכל הספורטאים',
   'Move {name}': 'העברת {name}',

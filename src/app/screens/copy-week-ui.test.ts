@@ -21,12 +21,20 @@ test('"Copy this week to…" copies the visible week, next week by default, with
   assert.match(scheduled, /key: 'copy', label: t\('Copy week'\), icon: <CopyPlus aria-hidden="true" \/>, onSelect: openCopyDialog/);
   assert.match(scheduled, /setCopyTargetWeek\(defaultCopyTarget\(weekStart\)\)/);
   assert.match(scheduled, /setCopyScope\(copyFilterScope \? 'filter' : 'club'\)/);
-  assert.match(scheduled, /copyAssignmentWeek\(buildCopyWeekRequest\(\{\s*owner: \{ clubId, coachEmail \},\s*sourceWeekStart: weekStart,\s*targetWeekStart: copyTargetWeek,\s*scope: copyScope,\s*filter: weekActionFilter,/);
+  assert.match(scheduled, /copyAssignmentWeek\(buildCopyWeekRequest\(\{\s*owner: \{ clubId, coachEmail \},\s*sourceWeekStart: weekStart,\s*targetWeekStart: copyTargetWeek,\s*scope: copyScope,\s*filter: withSearchPicks\(weekActionFilter, copyPicked\),/);
   // 2026-12-19: the board's name search scopes copy week and select range (the coach searched one athlete
   // and the dialog said "Everyone in the club").
   assert.match(scheduled, /const weekActionFilter = \{ athleteId: filters\.athleteId, groupId: filters\.groupId, searchAthleteIds \};/);
   assert.match(scheduled, /onSearchAthletesChange=\{setSearchAthleteIds\}/);
   assert.match(scheduled, /filter=\{weekActionFilter\}\s+filterLabel=\{filterScopeLabel\}/);
+  // Two athletes with the same name: a checkbox each (email under the name), only the checked ones are copied.
+  assert.match(scheduled, /filter: withSearchPicks\(weekActionFilter, copyPicked\)/);
+  assert.match(scheduled, /disabled=\{copying \|\| copyPicksMissing\}/);
+  assert.match(scheduled, /<SearchAthletePicks athletes=\{searchPicks\} picked=\{copyPicked\}/);
+  assert.match(scheduled, /searchPicks=\{searchPicks\}/);
+  const range = read('src/app/components/planning/RangeOpsDialog.tsx');
+  assert.match(range, /const filter = withSearchPicks\(pageFilter, picked\);/);
+  assert.match(range, /<SearchAthletePicks athletes=\{searchPicks\} picked=\{picked\}/);
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
   assert.match(board, /onSearchAthletesChange\?\.\(searchedIdsKey === null \? null : searchedIdsKey\.split\('\\n'\)\.filter\(Boolean\)\)/);
   assert.match(scheduled, /Copies \{range\} to another week\. Copies are not sent to Garmin\./);

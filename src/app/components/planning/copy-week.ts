@@ -35,6 +35,23 @@ export function resolveCopyWeekFilterScope(filter: CopyWeekFilter): CopyWeekFilt
   return null;
 }
 
+/**
+ * The search left several athletes and the coach checked some of them (two with the same name: one of the two):
+ * the scope narrows to the checked ones. Fewer than two in the search: nothing to pick, the filter as it is.
+ */
+export function withSearchPicks(filter: CopyWeekFilter, picked: readonly string[]): CopyWeekFilter {
+  const searched = filter.athleteId?.trim() ? [] : (filter.searchAthleteIds ?? []);
+  if (searched.length < 2) return filter;
+  return { ...filter, searchAthleteIds: searched.filter((id) => picked.includes(id)) };
+}
+
+/** Nobody checked: the copy must wait (it never falls back to the group or the whole club). */
+export function searchPicksMissing(filter: CopyWeekFilter, scope: CopyWeekScope, picked: readonly string[]): boolean {
+  if (scope !== 'filter') return false;
+  const narrowed = withSearchPicks(filter, picked);
+  return narrowed !== filter && (narrowed.searchAthleteIds ?? []).length === 0;
+}
+
 /** Next week: the default target. */
 export function defaultCopyTarget(sourceWeekStart: string): string {
   return shiftWeeks(sourceWeekStart, 1);

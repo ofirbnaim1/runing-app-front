@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, CopyPlus, Flag, List as ListIcon, MoreHorizontal, Plus, RefreshCw, Undo2, X } from 'lucide-react';
 import { DateRangeFields } from '../components/DateRangeFields';
@@ -33,9 +33,12 @@ import {
   describeCopyUndo,
   describeCopyWeekResult,
   resolveCopyWeekFilterScope,
+  searchPicksMissing,
   validateCopyWeek,
+  withSearchPicks,
   type CopyWeekScope,
 } from '../components/planning/copy-week';
+import { SearchAthletePicks, type SearchAthletePick } from '../components/planning/SearchAthletePicks';
 import { resolveAssignmentRowLink } from '../components/planning/assignment-row-link';
 import { CoachBoard, type BoardMenuEntry } from '../components/coach-board/CoachBoard';
 import { pickSelectedDate } from '../components/coach-board/day-first';
@@ -247,6 +250,8 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
   const [copyResult, setCopyResult] = useState<CopyWeekResultState | null>(null);
   // The athletes the board's name search leaves (null = no search): copy week and select range act on them.
   const [searchAthleteIds, setSearchAthleteIds] = useState<string[] | null>(null);
+  // Of those, the ones checked in the copy dialog (two with the same name: one of the two).
+  const [copyPicked, setCopyPicked] = useState<string[]>([]);
   const [undoingCopy, setUndoingCopy] = useState(false);
 
   // "Select days": pick a range on the week views, then move or delete it. Events: races, notes, unavailable spans.
@@ -397,15 +402,25 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
       : copyFilterScope?.kind === 'group'
         ? t('Only {name}', { name: groupMap.get(copyFilterScope.id)?.name ?? t('this group') })
         : '';
+  // Several athletes in the search: a checkbox each, the email under the name (two with the same name).
+  const searchPicks: SearchAthletePick[] = copyFilterScope?.kind === 'athletes'
+    ? copyFilterScope.ids.map((id) => {
+      const athlete = athleteMap.get(id);
+      return { id, name: athlete ? athleteDisplay(athlete) : t('this athlete'), detail: athlete?.email ?? '' };
+    })
+    : [];
+  const copyPicksMissing = searchPicksMissing(weekActionFilter, copyScope, copyPicked);
 
   const openCopyDialog = () => {
     setCopyTargetWeek(defaultCopyTarget(weekStart));
     setCopyScope(copyFilterScope ? 'filter' : 'club');
+    setCopyPicked(searchPicks.map((pick) => pick.id));
     setCopyError('');
     setCopyOpen(true);
   };
 
   const submitCopyWeek = async () => {
+    if (copyPicksMissing) return;
     const problem = validateCopyWeek(weekStart, copyTargetWeek);
     if (problem) {
       setCopyError(problem);
@@ -421,7 +436,7 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
         sourceWeekStart: weekStart,
         targetWeekStart: copyTargetWeek,
         scope: copyScope,
-        filter: weekActionFilter,
+        filter: withSearchPicks(weekActionFilter, copyPicked),
       }));
       setCopyOpen(false);
       setCopyResult({
@@ -1206,6 +1221,7 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
         initialTo={selection?.end ?? weekEnd}
         filter={weekActionFilter}
         filterLabel={filterScopeLabel}
+        searchPicks={searchPicks}
         onDone={handleRangeDone}
       />
 
@@ -1266,20 +1282,24 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
                   { value: 'filter', label: copyFilterLabel },
                   { value: 'club', label: t('Whole club') },
                 ] as const).map((option) => (
-                  <label
-                    key={option.value}
-                    className={`flex min-h-12 min-w-0 cursor-pointer items-center gap-3 rounded-g-md border px-3.5 py-2 ${copyScope === option.value ? 'border-g-accent/50 bg-actual/10' : 'border-g-hair bg-white/[0.03] hover:bg-white/5'}`}
-                  >
-                    <input
-                      type="radio"
-                      name="copy-week-scope"
-                      value={option.value}
-                      checked={copyScope === option.value}
-                      onChange={() => setCopyScope(option.value)}
-                      className="h-4 w-4 shrink-0 accent-[var(--g-accent-strong)]"
-                    />
-                    <span className="min-w-0 flex-1 break-words text-sm text-g-text">{option.label}</span>
-                  </label>
+                  <Fragment key={option.value}>
+                    <label
+                      className={`flex min-h-12 min-w-0 cursor-pointer items-center gap-3 rounded-g-md border px-3.5 py-2 ${copyScope === option.value ? 'border-g-accent/50 bg-actual/10' : 'border-g-hair bg-white/[0.03] hover:bg-white/5'}`}
+                    >
+                      <input
+                        type="radio"
+                        name="copy-week-scope"
+                        value={option.value}
+                        checked={copyScope === option.value}
+                        onChange={() => setCopyScope(option.value)}
+                        className="h-4 w-4 shrink-0 accent-[var(--g-accent-strong)]"
+                      />
+                      <span className="min-w-0 flex-1 break-words text-sm text-g-text">{option.label}</span>
+                    </label>
+                    {option.value === 'filter' && copyScope === 'filter' && searchPicks.length > 1 ? (
+                      <SearchAthletePicks athletes={searchPicks} picked={copyPicked} onChange={setCopyPicked} name="copy-week-pick" />
+                    ) : null}
+                  </Fragment>
                 ))}
               </fieldset>
             ) : (
@@ -1296,7 +1316,7 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
             <button type="button" className="g-btn" onClick={() => setCopyOpen(false)}>
               {t('Cancel')}
             </button>
-            <button type="button" className="g-btn g-btn-accent" onClick={() => void submitCopyWeek()} disabled={copying}>
+            <button type="button" className="g-btn g-btn-accent" onClick={() => void submitCopyWeek()} disabled={copying || copyPicksMissing}>
               {copying ? t('Copying...') : t('Copy week')}
             </button>
           </DialogFooter>
