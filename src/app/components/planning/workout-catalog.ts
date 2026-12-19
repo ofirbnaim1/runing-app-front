@@ -275,10 +275,13 @@ function hasWarmup(form: CatalogForm, params: CatalogParams): boolean {
   return QUALITY_TYPES.has(form.type);
 }
 
-/** The whole workout: 20′ easy warm-up ending with Strides 4×100 מ', the main part, 10′ easy cool-down (quality only). */
+/** A warm-up and cool-down go by easy heart rate, each athlete's own band (owner 2026-12-19). */
+export const WARMUP_NOTES = 'hr easy';
+
+/** The whole workout: 20′ warm-up by easy heart rate ending with Strides 4×100 מ', the main part, 10′ cool-down by easy heart rate (quality only). */
 export function wrapWorkout(form: CatalogForm, params: CatalogParams, main: ReadonlyArray<WorkoutStep>): WorkoutStep[] {
   if (!hasWarmup(form, params)) return [...main];
-  return [measured('warmup', m(20), 'vdot_easy'), strides(), ...main, measured('cooldown', m(10), 'vdot_easy')];
+  return [measured('warmup', m(20), WARMUP_NOTES), strides(), ...main, measured('cooldown', m(10), WARMUP_NOTES)];
 }
 
 // ── Daniels ─────────────────────────────────────────────────────────────────────────────────────────
@@ -495,9 +498,15 @@ export function stepsSignature(steps: ReadonlyArray<WorkoutStep> | null | undefi
       const value = Number(step.durationValue);
       const unit = step.durationUnit;
       const amount = unit === 'km' ? `${Math.round(value * 1000)}m` : unit === 'minutes' ? `${Math.round(value * 60)}s` : unit === 'seconds' ? `${Math.round(value)}s` : `${Math.round(value)}m`;
-      return `${type}:${amount}:${(step.plannedNotes || '').trim().toLowerCase()}`;
+      return `${type}:${amount}:${signatureNotes(type, step.plannedNotes)}`;
     })
     .join(',');
+}
+
+/** A warm-up or cool-down at easy pace (saved before 2026-12-19) and at easy heart rate are the same catalog cell. */
+function signatureNotes(type: string, notes: string | null | undefined): string {
+  const value = (notes || '').trim().toLowerCase();
+  return (type === 'warmup' || type === 'cooldown') && /^hr\s*easy$/.test(value) ? 'vdot_easy' : value;
 }
 
 // ── Building blocks for the forms ───────────────────────────────────────────────────────────────────
