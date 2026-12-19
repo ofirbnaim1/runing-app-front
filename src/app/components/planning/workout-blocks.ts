@@ -69,6 +69,11 @@ export type RestBlock = { kind: 'rest'; rest: Exclude<BlockRest, { kind: 'none' 
 export type WorkoutBlock = WarmupBlock | CooldownBlock | WorkBlock | LadderBlock | RestBlock;
 
 export const EASY: BlockTarget = { kind: 'anchor', anchor: 'E', offsetSeconds: 0, percent: 100 };
+/**
+ * A new warm-up and cool-down go by easy heart rate, each athlete's own band (owner 2026-12-19). Workouts saved before
+ * keep their easy pace: nothing already saved or scheduled is changed.
+ */
+export const EASY_HR: BlockTarget = { kind: 'hr', text: 'hr easy' };
 export const NO_REST: BlockRest = { kind: 'none' };
 export const minutes = (value: number): BlockLength => ({ kind: 'time', seconds: value * 60 });
 export const meters = (value: number): BlockLength => ({ kind: 'distance', meters: value });
@@ -77,9 +82,9 @@ export const anchorTarget = (anchor: Exclude<CatalogAnchor, 'feel'>, offsetSecon
 /** The blocks of a new quality workout: 20′ warm-up with Strides, 10 × 400 m @I with 60″ jog, 10′ cool-down. */
 export function defaultBlocks(): WorkoutBlock[] {
   return [
-    { kind: 'warmup', length: minutes(20), target: EASY, strides: true },
+    { kind: 'warmup', length: minutes(20), target: EASY_HR, strides: true },
     { kind: 'work', reps: 10, length: meters(400), target: anchorTarget('I'), rest: { kind: 'jog', length: { kind: 'time', seconds: 60 } }, sets: 1, setRest: NO_REST },
-    { kind: 'cooldown', length: minutes(10), target: EASY },
+    { kind: 'cooldown', length: minutes(10), target: EASY_HR },
   ];
 }
 

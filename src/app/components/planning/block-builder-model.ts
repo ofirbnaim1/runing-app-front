@@ -20,6 +20,7 @@ import {
 import {
   anchorTarget,
   EASY,
+  EASY_HR,
   NO_REST,
   meters,
   minutes,
@@ -318,9 +319,9 @@ export function blockSummary(block: WorkoutBlock): string {
 export function newBlock(kind: BlockKind): WorkoutBlock {
   switch (kind) {
     case 'warmup':
-      return { kind, length: minutes(20), target: EASY, strides: true };
+      return { kind, length: minutes(20), target: EASY_HR, strides: true };
     case 'cooldown':
-      return { kind, length: minutes(10), target: EASY };
+      return { kind, length: minutes(10), target: EASY_HR };
     case 'rest':
       return { kind, rest: { kind: 'jog', length: minutes(3) } };
     case 'ladder':

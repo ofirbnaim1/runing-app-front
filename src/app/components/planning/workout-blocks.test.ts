@@ -18,6 +18,7 @@ import {
   type BlockTarget,
   type WorkoutBlock,
 } from './workout-blocks.ts';
+import { newBlock } from './block-builder-model.ts';
 
 test('every catalog cell reads as blocks and builds back to the same steps', () => {
   const failed: string[] = [];
@@ -111,6 +112,21 @@ test('a float at a pace is a pace recovery, written with every pace in the code'
   assert.equal(float?.plannedNotes, 'vdot_threshold+40s');
   const atM = blocks!.map((block) => (block.kind === 'work' ? { ...block, rest: { kind: 'pace' as const, length: block.length, target: anchorTarget('M') } } : block));
   assert.equal(blocksCode('marathon_pace', atM).split('·')[1], '8×(2K@HM+2K@M)');
+});
+
+test('a new warm-up and cool-down go by easy heart rate; one saved at easy pace stays in the same catalog cell', () => {
+  const notesOf = (steps: ReturnType<typeof blocksToSteps>, type: string) => steps.filter((step) => step.stepType === type).map((step) => step.plannedNotes);
+  const fresh = blocksToSteps(defaultBlocks());
+  assert.deepEqual(notesOf(fresh, 'warmup'), ['hr easy']);
+  assert.deepEqual(notesOf(fresh, 'cooldown'), ['hr easy']);
+  assert.deepEqual(notesOf(blocksToSteps([newBlock('warmup'), newBlock('cooldown')]), 'warmup'), ['hr easy']);
+  assert.deepEqual(notesOf(blocksToSteps([newBlock('warmup'), newBlock('cooldown')]), 'cooldown'), ['hr easy']);
+  const cell = catalogCell(CATALOG_FORMS.find((form) => form.type === 'intervals')!);
+  assert.deepEqual(notesOf(cell.steps, 'warmup'), ['hr easy']);
+  // A workout saved before keeps its easy pace and is still read as the same cell.
+  const saved = cell.steps.map((step) => (step.stepType === 'warmup' || step.stepType === 'cooldown' ? { ...step, plannedNotes: 'vdot_easy' } : step));
+  assert.equal(stepsSignature(saved), stepsSignature(cell.steps));
+  assert.deepEqual(stepsToBlocks(fresh)?.[0], defaultBlocks()[0]);
 });
 
 test('only block workouts can be copied into a new workout; an old structure stays as it is', () => {
