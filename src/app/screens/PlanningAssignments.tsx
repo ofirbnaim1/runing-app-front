@@ -833,6 +833,10 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
     ),
     [athletes, filters.athleteId, filters.groupId, groups],
   );
+  const boardAthleteChoices = useMemo(
+    () => athletes.filter((athlete) => athlete.status !== 'archived').map((athlete) => ({ athleteId: athlete.athleteId, name: athleteDisplay(athlete) })),
+    [athletes],
+  );
   const showAssignmentInList = (assignment: AssignedWorkout) => {
     setFocusKey(assignmentBoardKey(assignment));
     setView('list');
@@ -863,7 +867,9 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
       menuActions={boardMenuActions}
       groups={sortedGroups}
       groupId={filters.groupId}
-      onGroupChange={(next) => setFilter('groupId', next)}
+      athleteId={filters.athleteId}
+      athleteChoices={boardAthleteChoices}
+      onScopeChange={(scope) => setFilters((current) => ({ ...current, ...scope }))}
       selectedDate={selectedDate}
       onSelectedDateChange={setSelectedDate}
       athleteFilterLabel={filters.athleteId ? (athleteMap.get(filters.athleteId) ? athleteDisplay(athleteMap.get(filters.athleteId) as Athlete) : t('this athlete')) : ''}
