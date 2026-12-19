@@ -144,6 +144,8 @@ export type BoardMenuEntry = {
   icon?: ReactNode;
   onSelect: () => void;
   pressed?: boolean;
+  // g-board-narrow: the entry is there only while the computer bar has no room for its own button.
+  className?: string;
 };
 
 type AssignmentsUpdater = (updater: (current: AssignedWorkout[]) => AssignedWorkout[]) => void;
@@ -945,18 +947,20 @@ export function CoachBoard({
       ) : null}
     </div>
   );
-  // Computer: the week between its two arrows, in the page's title row.
+  // Computer: the week between its two arrows, one framed unit in the page's title row; "השבוע" a quiet link after it.
   const deskWeekNav = (
-    <div className="flex min-w-0 items-center gap-1.5">
-      <button type="button" className="g-icon-btn shrink-0" aria-label={t('Previous week')} onClick={() => onWeekChange(shiftWeeks(weekStart, -1))}>
-        <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
-      </button>
-      <span className="g-h3 g-num min-w-0 whitespace-nowrap px-1" aria-live="polite">{rangeLabel}</span>
-      <button type="button" className="g-icon-btn shrink-0" aria-label={t('Next week')} onClick={() => onWeekChange(shiftWeeks(weekStart, 1))}>
-        <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
-      </button>
+    <div className="flex min-w-0 items-center gap-2">
+      <div className="g-week-step" data-testid="board-week-step">
+        <button type="button" aria-label={t('Previous week')} onClick={() => onWeekChange(shiftWeeks(weekStart, -1))}>
+          <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
+        </button>
+        <span className="g-num" aria-live="polite">{rangeLabel}</span>
+        <button type="button" aria-label={t('Next week')} onClick={() => onWeekChange(shiftWeeks(weekStart, 1))}>
+          <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
+        </button>
+      </div>
       {weekStart !== thisWeek ? (
-        <button type="button" className="g-btn g-btn-sm shrink-0" onClick={() => onWeekChange(thisWeek)}>{t('This week')}</button>
+        <button type="button" className="g-link-btn shrink-0" onClick={() => onWeekChange(thisWeek)}>{t('This week')}</button>
       ) : null}
     </div>
   );
@@ -966,9 +970,10 @@ export function CoachBoard({
   };
   const autofillMenuActions: BoardMenuEntry[] = [
     { key: 'autofill-toggle', label: t('Show suggestions'), pressed: autofill.active, onSelect: toggleSuggestions },
-    { key: 'weekly-targets', label: t('Weekly targets'), onSelect: () => setTargetsOpen(true) },
-    // The computer has it as a header button; the phone header has no room for it.
-    ...(isDesktop ? [] : [{ key: 'plan-ready', label: t('The plan is ready'), icon: <Megaphone aria-hidden="true" />, onSelect: () => setPlanReadyOpen(true) }]),
+    { key: 'weekly-targets', label: t('Weekly targets'), onSelect: () => setTargetsOpen(true), className: isDesktop ? 'g-board-narrow' : undefined },
+    // The wide computer has it as a bar button (the entry hides there, .g-board-narrow); a phone or a narrow
+    // computer finds it here.
+    { key: 'plan-ready', label: t('The plan is ready'), icon: <Megaphone aria-hidden="true" />, onSelect: () => setPlanReadyOpen(true), className: isDesktop ? 'g-board-narrow' : undefined },
   ];
   const allMenuActions = [...menuActions, ...autofillMenuActions];
   const searchField = (className: string) => (
@@ -985,9 +990,9 @@ export function CoachBoard({
           <MoreHorizontal aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" sideOffset={8} className="z-[60] w-56">
+      <DropdownMenuContent align={isDesktop ? 'end' : 'start'} sideOffset={8} className="z-[60] w-56">
         {allMenuActions.map((entry) => (
-          <DropdownMenuItem key={entry.key} onClick={entry.onSelect} aria-pressed={entry.pressed}>
+          <DropdownMenuItem key={entry.key} onClick={entry.onSelect} aria-pressed={entry.pressed} className={entry.className}>
             {entry.icon}
             {entry.label}
           </DropdownMenuItem>
@@ -1010,8 +1015,9 @@ export function CoachBoard({
       options={scopeOptions}
       aria-label={t('Group or athlete')}
       fitLabel
-      // A picked athlete's full name gets more room than a group's, as far as the bar has it; never cut.
-      className={cn('min-w-0', athleteListed ? 'sm:w-64' : 'sm:w-48')}
+      // A phone keeps the wide picker. The computer bar sizes it to its label (2026-12-19: "כל הקבוצות" sat in a
+      // wide box far from its chevron); a long athlete name shrinks inside the cap, never cut.
+      className={cn('min-w-0', isDesktop ? 'g-board-scope h-[34px] w-auto max-w-[18rem] [@media(pointer:fine)]:h-[34px]' : athleteListed ? 'sm:w-64' : 'sm:w-48')}
       data-testid="board-group-select"
     />
   ) : null;
@@ -1160,15 +1166,16 @@ export function CoachBoard({
             {groupSelect}
             {athleteChip}
           </div>
-          <button type="button" className="g-btn g-btn-sm shrink-0" onClick={() => setTargetsOpen(true)} data-testid="weekly-targets-button">{t('Weekly targets')}</button>
-          <button type="button" className="g-btn g-btn-sm g-btn-good-outline shrink-0" onClick={() => setPlanReadyOpen(true)} data-testid="plan-ready-button">
+          {/* 2026-12-19 (his pick, sketch PFT9Xay3…): one height, quiet tools, the Garmin send outlined, "⋯" last.
+              The bar's "שיבוץ אימון" is gone; a day cell's "+" and menu still open the flow. Under 1280px the two
+              quiet tools live in "⋯" only, so the bar never breaks into two rows. */}
+          <button type="button" className="g-btn g-btn-sm g-btn-quiet g-board-wide shrink-0" onClick={() => setTargetsOpen(true)} data-testid="weekly-targets-button">{t('Weekly targets')}</button>
+          <button type="button" className="g-btn g-btn-sm g-btn-quiet g-board-wide shrink-0" onClick={() => setPlanReadyOpen(true)} data-testid="plan-ready-button">
             <Megaphone aria-hidden="true" />{t('The plan is ready')}
           </button>
-          <button type="button" className="g-btn g-btn-sm g-btn-accent shrink-0" onClick={() => navigate(buildAssignWorkoutPath(null, null, weekStart))} data-testid="assign-flow-button">
-            {t('Schedule a workout')}<Plus aria-hidden="true" />
-          </button>
+          <span className="g-board-bar-sep" aria-hidden="true" />
+          <GarminBulkSend assignments={assignments} today={today} onAssignmentsChange={onAssignmentsChange} onReload={onReload} tone="outline" />
           {moreMenu}
-          <GarminBulkSend assignments={assignments} today={today} onAssignmentsChange={onAssignmentsChange} onReload={onReload} />
         </div>
         </ShellTopbarActions>
       ) : (

@@ -47,6 +47,8 @@ export type GarminBulkSendProps<T extends AssignmentLike> = {
   /** Reloads the week from the server once a run is over. */
   onReload: () => void;
   className?: string;
+  /** outline: the computer board bar (2026-12-19), the bar's one height with a lilac frame; the count stays filled. */
+  tone?: 'accent' | 'outline';
 };
 
 type Phase = 'review' | 'sending' | 'done';
@@ -59,6 +61,7 @@ export function GarminBulkSend<T extends AssignmentLike>({
   onAssignmentsChange,
   onReload,
   className = '',
+  tone = 'accent',
 }: GarminBulkSendProps<T>) {
   const local = useMemo(() => countPendingGarmin(assignments, today), [assignments, today]);
   const localRef = useRef(local);
@@ -167,7 +170,7 @@ export function GarminBulkSend<T extends AssignmentLike>({
     <>
       <button
         type="button"
-        className={`g-btn g-btn-accent relative ${className}`}
+        className={`g-btn ${tone === 'outline' ? 'g-btn-sm g-btn-accent-outline shrink-0' : 'g-btn-accent'} relative ${className}`}
         disabled={badge === 0}
         onClick={() => void openSheet()}
         data-testid="garmin-bulk-send"
@@ -177,7 +180,7 @@ export function GarminBulkSend<T extends AssignmentLike>({
         <Send aria-hidden="true" />
         {t('Send to Garmin')}
         {badge > 0 ? (
-          <span className="g-num ms-1 inline-flex min-w-6 items-center justify-center rounded-full bg-[var(--g-on-accent)] px-1.5 t-small font-bold leading-6 text-[var(--g-accent-soft)]" aria-hidden="true">
+          <span className={`g-num ms-1 inline-flex min-w-6 items-center justify-center rounded-full px-1.5 t-small font-bold leading-6 ${tone === 'outline' ? 'bg-[var(--g-accent)] text-[var(--g-on-accent)]' : 'bg-[var(--g-on-accent)] text-[var(--g-accent-soft)]'}`} aria-hidden="true" data-testid="garmin-bulk-count">
             {badge}
           </span>
         ) : null}
