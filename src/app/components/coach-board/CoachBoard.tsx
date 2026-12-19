@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { previousEntryFor, readTrail, resolveBackAction } from '../../navigation/historyTrail';
 import * as HoverCard from '@radix-ui/react-hover-card';
 import * as Popover from '@radix-ui/react-popover';
-import { ChevronLeft, ChevronRight, GripVertical, Library, Megaphone, MoonStar, MoreHorizontal, Plus, Search, Sparkles, Star, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, GripVertical, Megaphone, MoonStar, MoreHorizontal, Plus, Search, Sparkles, Star, X } from 'lucide-react';
 import { withBackNavigation } from '../../navigation/backNavigation';
 import {
   DropdownMenu,
@@ -242,7 +242,6 @@ export function CoachBoard({
   const isDesktop = useIsDesktopShell();
   // S7-05: the Library panel is open on desktop from the start; on a phone it opens on demand.
   const { layout: libraryLayout, setLayout: setLibraryLayout } = useLibraryLayout(isDesktop);
-  const libraryOpen = libraryLayout.open;
   const [folders, setFolders] = useState<WorkoutTemplateFolder[]>([]);
   // The שיבוץ tab opened from the Library (a workout) or from a board day (an athlete and a day).
   const [assignPreset] = useState(() => (assignPage ? readAssignFlowPreset(window.location.search) : null));
@@ -1128,8 +1127,9 @@ export function CoachBoard({
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label={t('Board')} data-testid="coach-board">
       {isDesktop ? (
-        /* The page's title row (2026-11-23 redesign): the week beside the title, then the group, the actions, the
-           Library and the Garmin send. The athletes search sits in the table's corner. */
+        /* The page's title row (2026-11-23 redesign): the week beside the title, then the group, the actions and the
+           Garmin send. The athletes search sits in the table's corner. The side panel opens from its own rail only
+           (2026-12-19: the bar's Library toggle repeated it). */
         <ShellTopbarActions>
         <div className="g-board-bar flex min-w-0 flex-1 flex-wrap items-center gap-2" data-testid="coach-board-header">
           {deskWeekNav}
@@ -1146,17 +1146,6 @@ export function CoachBoard({
             {t('Schedule a workout')}<Plus aria-hidden="true" />
           </button>
           {moreMenu}
-          <button
-            type="button"
-            className={`g-icon-btn shrink-0 ${libraryOpen ? 'g-btn-accent' : ''}`}
-            aria-expanded={libraryOpen}
-            aria-controls="coach-board-library"
-            aria-label={t('Library')}
-            title={t('Library')}
-            onClick={() => setLibraryLayout({ ...libraryLayout, open: !libraryOpen })}
-          >
-            <Library aria-hidden="true" />
-          </button>
           <GarminBulkSend assignments={assignments} today={today} onAssignmentsChange={onAssignmentsChange} onReload={onReload} />
         </div>
         </ShellTopbarActions>
