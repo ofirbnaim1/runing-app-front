@@ -1288,7 +1288,7 @@ export function CoachBoard({
                     className={hoveredAthleteId === row.athleteId ? '[&>td]:bg-g-accent/[0.06]' : ''}
                     data-hovered={hoveredAthleteId === row.athleteId ? 'true' : undefined}
                   >
-                    <th scope="row" className={cn('sticky start-0 z-10 border-t border-g-hair-soft bg-g-bg px-3 py-2 align-top', hoveredAthleteId === row.athleteId ? 'shadow-[inset_0_0_0_2px_var(--g-accent)]' : '')} style={nameColumnStyle}>
+                    <th scope="row" className={cn('sticky start-0 z-10 border-t border-g-hair-soft bg-g-bg px-3 py-2 text-start align-top',hoveredAthleteId === row.athleteId ? 'shadow-[inset_0_0_0_2px_var(--g-accent)]' : '')} style={nameColumnStyle}>
                       {/* Option A of the 2026-12-18 sketch: name and every state tag on one line, the goal in its
                           own frosted box, then the km with its bar and the one action at the line's end. */}
                       <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1" data-testid="athlete-name-line">
