@@ -5,6 +5,7 @@
 import { buildChartAxis, groupVisible, paceShare, type ChartAxis, type ChartColumn, type ChartGroup, type ChartView } from './execution-columns';
 import { columnLabelLines, columnNumberFit, isTwoLineLabel } from './column-text';
 import { columnSeconds, timeWidths } from './column-widths';
+import { SCREEN_CAPTURE_EVENT } from '../../share/screenCards';
 
 const NS = 'http://www.w3.org/2000/svg';
 const RESULT: Record<string, string> = { good: '#8be5b6', fast: '#ffb07a', slow: '#8fc8ff', partial: '#f5c76b', bad: '#ff7a5c' };
@@ -129,10 +130,23 @@ export class ExecutionChart {
       }, { threshold: 0.15 });
       this.seen.observe(stage);
     }
+    window.addEventListener(SCREEN_CAPTURE_EVENT, this.settle);
   }
+
+  /** "Cards from the screen" is about to take this chart: it stands at full height now, without the rise. */
+  private settle = (): void => {
+    this.seen?.disconnect();
+    this.seen = null;
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    if (this.rise === 1) return;
+    this.rise = 1;
+    this.render();
+  };
 
   destroy(): void {
     cancelAnimationFrame(this.raf);
+    window.removeEventListener(SCREEN_CAPTURE_EVENT, this.settle);
     this.resize?.disconnect();
     this.seen?.disconnect();
     this.stage.removeEventListener('click', this.handleClick);

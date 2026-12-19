@@ -7,6 +7,7 @@ import { Drawer } from "vaul";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 
 import { cn } from "./utils";
+import { FitOneLine } from "../brand/FitOneLine";
 import { t } from "../../i18n/i18n.ts";
 
 /**
@@ -42,6 +43,8 @@ export type AppSelectProps = {
   className?: string;
   /** Default: shown when there are more than 8 options. */
   searchable?: boolean;
+  /** The chosen label shrinks to fit (FitOneLine) instead of "…": for names of people, clubs and workouts. */
+  fitLabel?: boolean;
   "data-testid"?: string;
 };
 
@@ -215,6 +218,7 @@ export const AppSelect = React.forwardRef<HTMLButtonElement, AppSelectProps>(fun
     "aria-describedby": ariaDescribedBy,
     className,
     searchable,
+    fitLabel,
     "data-testid": testId,
   },
   ref,
@@ -261,9 +265,14 @@ export const AppSelect = React.forwardRef<HTMLButtonElement, AppSelectProps>(fun
         className,
       )}
     >
-      <span className={cn("min-w-0 flex-1 truncate", selected ? "text-g-text" : "text-g-muted")}>
-        {selected ? selected.label : (placeholder ?? "")}
-      </span>
+      {fitLabel && selected ? (
+        // A person's name is never cut with "…": it shrinks to one line, down to 12px (rules §3).
+        <FitOneLine minPx={12} className="min-w-0 flex-1 text-g-text">{selected.label}</FitOneLine>
+      ) : (
+        <span className={cn("min-w-0 flex-1 truncate", selected ? "text-g-text" : "text-g-muted")}>
+          {selected ? selected.label : (placeholder ?? "")}
+        </span>
+      )}
       <ChevronDownIcon aria-hidden="true" className={cn("size-4 shrink-0 text-g-muted transition-transform", open && "rotate-180")} />
     </button>
   );

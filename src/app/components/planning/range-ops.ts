@@ -10,6 +10,7 @@ import type {
 import type { PlanningOwnershipInput } from '../../api/planning-contracts.ts';
 import { describeBoardDay } from './assignment-board.ts';
 import { formatDayLabel } from './schedule-weeks.ts';
+import { resolveCopyWeekFilterScope, type CopyWeekFilter } from './copy-week.ts';
 
 // "Select range" on Scheduled workouts: pick days, then move them by N days or delete them. The rules
 // (selection, limits, request bodies, the preview and result lines) live here, free of React, so they
@@ -22,7 +23,7 @@ export const MAX_SHIFT_DAYS = 56;
 export type RangeOperation = 'shift' | 'delete';
 export type RangeScopeKind = 'filter' | 'club';
 
-export type RangeFilter = { athleteId?: string; groupId?: string };
+export type RangeFilter = CopyWeekFilter;
 
 /** Days picked by tapping day headers: the first tap starts a range, the second ends it, a third starts again. */
 export type RangeSelection = { start: string; end: string } | null;
@@ -84,12 +85,13 @@ export function describeRangeSpan(from: string, to: string): string {
     : t('{startMonth} {startDay} – {endMonth} {endDay}', { startMonth: start.month, startDay: start.day, endMonth: end.month, endDay: end.day });
 }
 
+/** Same rule as copy week: athlete filter, then the athletes the name search leaves, then the group. */
 export function resolveRangeScope(scope: RangeScopeKind, filter: RangeFilter): Pick<AssignmentRangeScope, 'athleteIds' | 'groupId'> {
   if (scope !== 'filter') return {};
-  const athleteId = filter.athleteId?.trim();
-  if (athleteId) return { athleteIds: [athleteId] };
-  const groupId = filter.groupId?.trim();
-  if (groupId) return { groupId };
+  const resolved = resolveCopyWeekFilterScope(filter);
+  if (resolved?.kind === 'athlete') return { athleteIds: [resolved.id] };
+  if (resolved?.kind === 'athletes') return { athleteIds: resolved.ids };
+  if (resolved?.kind === 'group') return { groupId: resolved.id };
   return {};
 }
 

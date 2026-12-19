@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { previousEntryFor, readTrail, resolveBackAction } from '../../navigation/historyTrail';
 import * as HoverCard from '@radix-ui/react-hover-card';
 import * as Popover from '@radix-ui/react-popover';
-import { ChevronLeft, ChevronRight, GripVertical, Library, Megaphone, MoonStar, MoreHorizontal, Plus, Search, Sparkles, Star, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, GripVertical, Megaphone, MoonStar, MoreHorizontal, Plus, Search, Sparkles, Star, X } from 'lucide-react';
 import { withBackNavigation } from '../../navigation/backNavigation';
 import {
   DropdownMenu,
@@ -15,6 +15,7 @@ import { describeBoardDay, formatWeekRange } from '../planning/assignment-board'
 import { formatDayLabel, shiftWeeks, startOfWeek } from '../planning/schedule-weeks';
 import { countScheduledAthletes, filterRowsByName } from './day-first';
 import { t, tk, tn } from '../../i18n/i18n.ts';
+import { boardScopeOptions, boardScopeValue, parseBoardScope, type BoardScope } from './board-scope.ts';
 import {
   assignPlannedWorkout,
   assignWorkoutTemplate,
@@ -167,11 +168,13 @@ export type CoachBoardProps = {
   openSuggestions?: boolean;
   /** The ⋯ menu: copy week, select days, add event, schedule dialog, list, refresh. */
   menuActions?: ReadonlyArray<BoardMenuEntry>;
-  /** The one group filter (a chip on a phone, a select on desktop). */
   /** Training groups; with their members the fit lens groups its rows by group. */
   groups?: ReadonlyArray<{ groupId: string; name: string; memberAthleteIds?: ReadonlyArray<string> }>;
   groupId?: string;
-  onGroupChange?: (groupId: string) => void;
+  /** The top bar's one picker: all, a group, or one athlete (every active athlete, not only the shown rows). */
+  athleteId?: string;
+  athleteChoices?: ReadonlyArray<{ athleteId: string; name: string }>;
+  onScopeChange?: (scope: BoardScope) => void;
   /** The day a phone shows (one day at a time). */
   selectedDate: string;
   onSelectedDateChange: (date: string) => void;
@@ -188,6 +191,8 @@ export type CoachBoardProps = {
   onToggleRangeDay?: (date: string) => void;
   /** The coach's שיבוץ tab: only the assign flow, as a page (its data and toasts come from the board). */
   assignPage?: boolean;
+  /** The athletes the name search leaves, or null while the search is empty. */
+  onSearchAthletesChange?: (athleteIds: string[] | null) => void;
 };
 
 let toastCounter = 0;
@@ -224,7 +229,9 @@ export function CoachBoard({
   openSuggestions = false,
   groups = [],
   groupId = '',
-  onGroupChange,
+  athleteId = '',
+  athleteChoices = [],
+  onScopeChange,
   selectedDate,
   onSelectedDateChange,
   athleteFilterLabel = '',
@@ -235,6 +242,7 @@ export function CoachBoard({
   rangeSelection = null,
   onToggleRangeDay,
   assignPage = false,
+  onSearchAthletesChange,
 }: CoachBoardProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
@@ -242,7 +250,6 @@ export function CoachBoard({
   const isDesktop = useIsDesktopShell();
   // S7-05: the Library panel is open on desktop from the start; on a phone it opens on demand.
   const { layout: libraryLayout, setLayout: setLibraryLayout } = useLibraryLayout(isDesktop);
-  const libraryOpen = libraryLayout.open;
   const [folders, setFolders] = useState<WorkoutTemplateFolder[]>([]);
   // The שיבוץ tab opened from the Library (a workout) or from a board day (an athlete and a day).
   const [assignPreset] = useState(() => (assignPage ? readAssignFlowPreset(window.location.search) : null));
@@ -272,6 +279,12 @@ export function CoachBoard({
   const board = useMemo(() => buildCoachBoard(athletes, assignments, weekStart, borrowedDone), [assignments, athletes, borrowedDone, weekStart]);
   const [search, setSearch] = useState('');
   const visibleRows = useMemo(() => filterRowsByName(board.rows, search), [board.rows, search]);
+  // The page's week actions (copy week, select range) act on the athletes the search leaves, as the coach sees them.
+  const searchedIdsKey = search.trim() ? visibleRows.map((row) => row.athleteId).join('\n') : null;
+  useEffect(() => {
+    onSearchAthletesChange?.(searchedIdsKey === null ? null : searchedIdsKey.split('\n').filter(Boolean));
+  }, [onSearchAthletesChange, searchedIdsKey]);
+  useEffect(() => () => onSearchAthletesChange?.(null), [onSearchAthletesChange]);
   // Computer: the day/date row stays under the sticky top bar while the athletes scroll (2026-12-18).
   const headRef = useRef<HTMLTableSectionElement | null>(null);
   useStickyBoardHead(headRef, isDesktop && visibleRows.length > 0);
@@ -915,10 +928,7 @@ export function CoachBoard({
   }, [actuals, cardAssignment]);
 
   const thisWeek = startOfWeek(today);
-  const groupOptions = useMemo(
-    () => [{ value: '', label: t('All groups') }, ...groups.map((group) => ({ value: group.groupId, label: group.name }))],
-    [groups],
-  );
+  const scopeOptions = useMemo(() => boardScopeOptions(groups, athleteChoices), [groups, athleteChoices]);
   const dayCount = useMemo(() => countScheduledAthletes(visibleRows, selectedDate), [selectedDate, visibleRows]);
   const rangeLabel = formatWeekRange(weekStart);
   const weekNav = (
@@ -985,14 +995,25 @@ export function CoachBoard({
       </DropdownMenuContent>
     </DropdownMenu>
   ) : null;
-  const athleteChip = athleteFilterLabel ? (
+  // The picker names a listed athlete itself; the chip stays only for one it cannot list (an archived one from a link).
+  const athleteListed = !!athleteId && athleteChoices.some((choice) => choice.athleteId === athleteId);
+  const athleteChip = athleteFilterLabel && !(onScopeChange && athleteListed) ? (
     <button type="button" className="g-btn g-btn-sm shrink-0" onClick={onClearAthleteFilter} aria-label={t('Clear the athlete filter')}>
       {athleteFilterLabel}
       <X aria-hidden="true" />
     </button>
   ) : null;
-  const groupSelect = onGroupChange && groups.length > 0 ? (
-    <AppSelect value={groupId} onChange={onGroupChange} options={groupOptions} aria-label={t('Group')} className="min-w-0 sm:w-48" data-testid="board-group-select" />
+  const groupSelect = onScopeChange && scopeOptions.length > 1 ? (
+    <AppSelect
+      value={boardScopeValue({ groupId, athleteId: athleteListed ? athleteId : '' })}
+      onChange={(value) => onScopeChange(parseBoardScope(value))}
+      options={scopeOptions}
+      aria-label={t('Group or athlete')}
+      fitLabel
+      // A picked athlete's full name gets more room than a group's, as far as the bar has it; never cut.
+      className={cn('min-w-0', athleteListed ? 'sm:w-64' : 'sm:w-48')}
+      data-testid="board-group-select"
+    />
   ) : null;
 
   const editorGroup = (cell: { athleteId: string; date: string }) =>
@@ -1128,8 +1149,9 @@ export function CoachBoard({
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label={t('Board')} data-testid="coach-board">
       {isDesktop ? (
-        /* The page's title row (2026-11-23 redesign): the week beside the title, then the group, the actions, the
-           Library and the Garmin send. The athletes search sits in the table's corner. */
+        /* The page's title row (2026-11-23 redesign): the week beside the title, then the group, the actions and the
+           Garmin send. The athletes search sits in the table's corner. The side panel opens from its own rail only
+           (2026-12-19: the bar's Library toggle repeated it). */
         <ShellTopbarActions>
         <div className="g-board-bar flex min-w-0 flex-1 flex-wrap items-center gap-2" data-testid="coach-board-header">
           {deskWeekNav}
@@ -1146,17 +1168,6 @@ export function CoachBoard({
             {t('Schedule a workout')}<Plus aria-hidden="true" />
           </button>
           {moreMenu}
-          <button
-            type="button"
-            className={`g-icon-btn shrink-0 ${libraryOpen ? 'g-btn-accent' : ''}`}
-            aria-expanded={libraryOpen}
-            aria-controls="coach-board-library"
-            aria-label={t('Library')}
-            title={t('Library')}
-            onClick={() => setLibraryLayout({ ...libraryLayout, open: !libraryOpen })}
-          >
-            <Library aria-hidden="true" />
-          </button>
           <GarminBulkSend assignments={assignments} today={today} onAssignmentsChange={onAssignmentsChange} onReload={onReload} />
         </div>
         </ShellTopbarActions>
@@ -1288,7 +1299,7 @@ export function CoachBoard({
                     className={hoveredAthleteId === row.athleteId ? '[&>td]:bg-g-accent/[0.06]' : ''}
                     data-hovered={hoveredAthleteId === row.athleteId ? 'true' : undefined}
                   >
-                    <th scope="row" className={cn('sticky start-0 z-10 border-t border-g-hair-soft bg-g-bg px-3 py-2 align-top', hoveredAthleteId === row.athleteId ? 'shadow-[inset_0_0_0_2px_var(--g-accent)]' : '')} style={nameColumnStyle}>
+                    <th scope="row" className={cn('sticky start-0 z-10 border-t border-g-hair-soft bg-g-bg px-3 py-2 text-start align-top',hoveredAthleteId === row.athleteId ? 'shadow-[inset_0_0_0_2px_var(--g-accent)]' : '')} style={nameColumnStyle}>
                       {/* Option A of the 2026-12-18 sketch: name and every state tag on one line, the goal in its
                           own frosted box, then the km with its bar and the one action at the line's end. */}
                       <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1" data-testid="athlete-name-line">

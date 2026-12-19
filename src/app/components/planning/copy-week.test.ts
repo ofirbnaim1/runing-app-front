@@ -8,6 +8,8 @@ import {
   describeCopyUndo,
   describeCopyWeekResult,
   resolveCopyWeekFilterScope,
+  searchPicksMissing,
+  withSearchPicks,
   validateCopyWeek,
 } from './copy-week.ts';
 
@@ -30,6 +32,37 @@ test('the scope follows the board filter: one athlete, else a group, else nothin
   assert.deepEqual(resolveCopyWeekFilterScope({ athleteId: 'a1', groupId: 'g1' }), { kind: 'athlete', id: 'a1' });
   assert.deepEqual(resolveCopyWeekFilterScope({ athleteId: ' ', groupId: 'g1' }), { kind: 'group', id: 'g1' });
   assert.equal(resolveCopyWeekFilterScope({}), null);
+});
+
+// 2026-12-19: the coach typed one athlete's name in the board search, opened "Copy this week" and read
+// "Everyone in the club" — the copy only knew the athlete/group filter, not the search.
+test('the board name search scopes the copy: one name = that athlete, several = those athletes', () => {
+  assert.deepEqual(resolveCopyWeekFilterScope({ searchAthleteIds: ['chen'] }), { kind: 'athlete', id: 'chen' });
+  assert.deepEqual(resolveCopyWeekFilterScope({ groupId: 'g1', searchAthleteIds: ['a', 'b'] }), { kind: 'athletes', ids: ['a', 'b'] });
+  // The athlete filter still wins; an empty search (null) or no match leaves the group / club.
+  assert.deepEqual(resolveCopyWeekFilterScope({ athleteId: 'a1', searchAthleteIds: ['chen'] }), { kind: 'athlete', id: 'a1' });
+  assert.deepEqual(resolveCopyWeekFilterScope({ groupId: 'g1', searchAthleteIds: null }), { kind: 'group', id: 'g1' });
+  assert.equal(resolveCopyWeekFilterScope({ searchAthleteIds: [] }), null);
+  const base = { owner, sourceWeekStart: '2026-10-11', targetWeekStart: '2026-10-18' };
+  assert.deepEqual(buildCopyWeekRequest({ ...base, scope: 'filter', filter: { searchAthleteIds: ['chen'] } }).athleteIds, ['chen']);
+  assert.deepEqual(buildCopyWeekRequest({ ...base, scope: 'filter', filter: { searchAthleteIds: ['a', 'b'] } }).athleteIds, ['a', 'b']);
+  assert.equal(buildCopyWeekRequest({ ...base, scope: 'club', filter: { searchAthleteIds: ['chen'] } }).athleteIds, undefined);
+});
+
+// 2026-12-19: two athletes with the same name — the coach copies one of the two.
+test('the search picks narrow the copy to the checked athletes, and none checked blocks it', () => {
+  const twoChens = { searchAthleteIds: ['chen-1', 'chen-2'] };
+  const base = { owner, sourceWeekStart: '2026-10-11', targetWeekStart: '2026-10-18' };
+  assert.deepEqual(buildCopyWeekRequest({ ...base, scope: 'filter', filter: withSearchPicks(twoChens, ['chen-2']) }).athleteIds, ['chen-2']);
+  assert.deepEqual(withSearchPicks(twoChens, ['chen-2', 'chen-1']).searchAthleteIds, ['chen-1', 'chen-2']);
+  // One in the search or an athlete filter: nothing to pick.
+  const one = { searchAthleteIds: ['chen'] };
+  assert.equal(withSearchPicks(one, []), one);
+  assert.equal(searchPicksMissing({ athleteId: 'a1', searchAthleteIds: ['x', 'y'] }, 'filter', []), false);
+  // None checked never becomes the group or the club.
+  assert.equal(searchPicksMissing({ groupId: 'g1', ...twoChens }, 'filter', []), true);
+  assert.equal(searchPicksMissing(twoChens, 'club', []), false);
+  assert.equal(searchPicksMissing(twoChens, 'filter', ['chen-1']), false);
 });
 
 test('the request carries the weeks and only the chosen scope', () => {

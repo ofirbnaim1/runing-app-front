@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import { t, tn } from '../../i18n/i18n.ts';
 import { toApiError } from '../../api/client';
@@ -30,6 +30,8 @@ import {
   type RangeOperation,
   type RangeScopeKind,
 } from './range-ops';
+import { searchPicksMissing, withSearchPicks } from './copy-week';
+import { SearchAthletePicks, type SearchAthletePick } from './SearchAthletePicks';
 
 // "Select range" sheet on Scheduled workouts: pick the days (from / to), choose "Move by N days" or
 // "Delete", read the live preview ("3 workouts will move · 1 completed stays in place") and confirm
@@ -51,6 +53,8 @@ export type RangeOpsDialogProps = {
   filter: RangeFilter;
   /** Name of the filtered athlete or group, '' without a filter. */
   filterLabel: string;
+  /** Several athletes in the board search: a checkbox each, only the checked ones change. */
+  searchPicks?: ReadonlyArray<SearchAthletePick>;
   onDone: (outcome: RangeOpsOutcome) => void;
 };
 
@@ -60,8 +64,10 @@ type PreviewState =
   | { status: 'ready'; data: AssignmentRangeOperationResponse }
   | { status: 'error'; message: string };
 
-export function RangeOpsDialog({ open, onOpenChange, owner, initialFrom, initialTo, filter, filterLabel, onDone }: RangeOpsDialogProps) {
-  const hasFilter = Object.keys(resolveRangeScope('filter', filter)).length > 0;
+export function RangeOpsDialog({ open, onOpenChange, owner, initialFrom, initialTo, filter: pageFilter, filterLabel, searchPicks = [], onDone }: RangeOpsDialogProps) {
+  const hasFilter = Object.keys(resolveRangeScope('filter', pageFilter)).length > 0;
+  const [picked, setPicked] = useState<string[]>([]);
+  const filter = withSearchPicks(pageFilter, picked);
   const [operation, setOperation] = useState<RangeOperation>('shift');
   const [from, setFrom] = useState(initialFrom);
   const [to, setTo] = useState(initialTo);
@@ -80,6 +86,7 @@ export function RangeOpsDialog({ open, onOpenChange, owner, initialFrom, initial
     setTo(initialTo);
     setDays(1);
     setScope(hasFilter ? 'filter' : 'club');
+    setPicked(searchPicks.map((pick) => pick.id));
     setPreview({ status: 'idle' });
     setConfirming(false);
     setSubmitting(false);
@@ -90,7 +97,8 @@ export function RangeOpsDialog({ open, onOpenChange, owner, initialFrom, initial
 
   const rangeProblem = validateRange(from, to);
   const shiftBlocked = operation === 'shift' && days === 0;
-  const previewKey = rangeProblem || shiftBlocked ? '' : `${operation}|${from}|${to}|${operation === 'shift' ? days : 0}|${scope}`;
+  const picksMissing = searchPicksMissing(pageFilter, scope, picked);
+  const previewKey = rangeProblem || shiftBlocked || picksMissing ? '' : `${operation}|${from}|${to}|${operation === 'shift' ? days : 0}|${scope}|${picked.join(',')}`;
 
   // Live counts from the server's dry run, a moment after the last change.
   useEffect(() => {
@@ -122,7 +130,7 @@ export function RangeOpsDialog({ open, onOpenChange, owner, initialFrom, initial
   }, [open, previewKey, owner.clubId, owner.coachEmail]);
 
   const ready = preview.status === 'ready' ? preview.data : null;
-  const canConfirm = canConfirmRange(ready, days, operation) && !submitting;
+  const canConfirm = canConfirmRange(ready, days, operation) && !submitting && !picksMissing;
   const span = describeRangeSpan(from, to);
   const garminNote = ready ? describeGarminNote(ready) : '';
 
@@ -215,23 +223,27 @@ export function RangeOpsDialog({ open, onOpenChange, owner, initialFrom, initial
             <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
               <legend className="g-field-label mb-2">{t('Whose workouts')}</legend>
               {scopeOptions.map((option) => (
-                <label
-                  key={option.value}
-                  className={`flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-g-md border px-3.5 py-2 ${scope === option.value ? 'border-g-accent/50 bg-actual/10' : 'border-g-hair bg-white/[0.03] hover:bg-white/5'}`}
-                >
-                  <input
-                    type="radio"
-                    name="range-ops-scope"
-                    checked={scope === option.value}
-                    onChange={() => setScope(option.value)}
-                    className="h-4 w-4 shrink-0 accent-[var(--g-accent-strong)]"
-                  />
-                  <span className="min-w-0 flex-1 break-words text-sm text-g-text">{option.label}</span>
-                </label>
+                <Fragment key={option.value}>
+                  <label
+                    className={`flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-g-md border px-3.5 py-2 ${scope === option.value ? 'border-g-accent/50 bg-actual/10' : 'border-g-hair bg-white/[0.03] hover:bg-white/5'}`}
+                  >
+                    <input
+                      type="radio"
+                      name="range-ops-scope"
+                      checked={scope === option.value}
+                      onChange={() => setScope(option.value)}
+                      className="h-4 w-4 shrink-0 accent-[var(--g-accent-strong)]"
+                    />
+                    <span className="min-w-0 flex-1 break-words text-sm text-g-text">{option.label}</span>
+                  </label>
+                  {option.value === 'filter' && scope === 'filter' && searchPicks.length > 1 ? (
+                    <SearchAthletePicks athletes={searchPicks} picked={picked} onChange={setPicked} name="range-ops-pick" />
+                  ) : null}
+                </Fragment>
               ))}
             </fieldset>
           ) : (
-            <p className="g-small g-sub m-0">{t('Everyone in the club. Filter by an athlete or a group to change only theirs.')}</p>
+            <p className="g-small g-sub m-0">{t('Everyone in the club. Search a name or filter by an athlete or a group to change only theirs.')}</p>
           )}
 
           <div className="g-tile flex min-w-0 flex-col gap-1.5" data-testid="range-preview" aria-live="polite">
