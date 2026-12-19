@@ -32,6 +32,21 @@ test('the scope follows the board filter: one athlete, else a group, else nothin
   assert.equal(resolveCopyWeekFilterScope({}), null);
 });
 
+// 2026-12-19: the coach typed one athlete's name in the board search, opened "Copy this week" and read
+// "Everyone in the club" — the copy only knew the athlete/group filter, not the search.
+test('the board name search scopes the copy: one name = that athlete, several = those athletes', () => {
+  assert.deepEqual(resolveCopyWeekFilterScope({ searchAthleteIds: ['chen'] }), { kind: 'athlete', id: 'chen' });
+  assert.deepEqual(resolveCopyWeekFilterScope({ groupId: 'g1', searchAthleteIds: ['a', 'b'] }), { kind: 'athletes', ids: ['a', 'b'] });
+  // The athlete filter still wins; an empty search (null) or no match leaves the group / club.
+  assert.deepEqual(resolveCopyWeekFilterScope({ athleteId: 'a1', searchAthleteIds: ['chen'] }), { kind: 'athlete', id: 'a1' });
+  assert.deepEqual(resolveCopyWeekFilterScope({ groupId: 'g1', searchAthleteIds: null }), { kind: 'group', id: 'g1' });
+  assert.equal(resolveCopyWeekFilterScope({ searchAthleteIds: [] }), null);
+  const base = { owner, sourceWeekStart: '2026-10-11', targetWeekStart: '2026-10-18' };
+  assert.deepEqual(buildCopyWeekRequest({ ...base, scope: 'filter', filter: { searchAthleteIds: ['chen'] } }).athleteIds, ['chen']);
+  assert.deepEqual(buildCopyWeekRequest({ ...base, scope: 'filter', filter: { searchAthleteIds: ['a', 'b'] } }).athleteIds, ['a', 'b']);
+  assert.equal(buildCopyWeekRequest({ ...base, scope: 'club', filter: { searchAthleteIds: ['chen'] } }).athleteIds, undefined);
+});
+
 test('the request carries the weeks and only the chosen scope', () => {
   const base = { owner, sourceWeekStart: '2026-10-11', targetWeekStart: '2026-10-18' };
   assert.deepEqual(buildCopyWeekRequest({ ...base, scope: 'club', filter: { athleteId: 'a1' } }), {

@@ -21,7 +21,14 @@ test('"Copy this week to…" copies the visible week, next week by default, with
   assert.match(scheduled, /key: 'copy', label: t\('Copy week'\), icon: <CopyPlus aria-hidden="true" \/>, onSelect: openCopyDialog/);
   assert.match(scheduled, /setCopyTargetWeek\(defaultCopyTarget\(weekStart\)\)/);
   assert.match(scheduled, /setCopyScope\(copyFilterScope \? 'filter' : 'club'\)/);
-  assert.match(scheduled, /copyAssignmentWeek\(buildCopyWeekRequest\(\{\s*owner: \{ clubId, coachEmail \},\s*sourceWeekStart: weekStart,\s*targetWeekStart: copyTargetWeek,\s*scope: copyScope,\s*filter: \{ athleteId: filters\.athleteId, groupId: filters\.groupId \},/);
+  assert.match(scheduled, /copyAssignmentWeek\(buildCopyWeekRequest\(\{\s*owner: \{ clubId, coachEmail \},\s*sourceWeekStart: weekStart,\s*targetWeekStart: copyTargetWeek,\s*scope: copyScope,\s*filter: weekActionFilter,/);
+  // 2026-12-19: the board's name search scopes copy week and select range (the coach searched one athlete
+  // and the dialog said "Everyone in the club").
+  assert.match(scheduled, /const weekActionFilter = \{ athleteId: filters\.athleteId, groupId: filters\.groupId, searchAthleteIds \};/);
+  assert.match(scheduled, /onSearchAthletesChange=\{setSearchAthleteIds\}/);
+  assert.match(scheduled, /filter=\{weekActionFilter\}\s+filterLabel=\{filterScopeLabel\}/);
+  const board = read('src/app/components/coach-board/CoachBoard.tsx');
+  assert.match(board, /onSearchAthletesChange\?\.\(searchedIdsKey === null \? null : searchedIdsKey\.split\('\\n'\)\.filter\(Boolean\)\)/);
   assert.match(scheduled, /Copies \{range\} to another week\. Copies are not sent to Garmin\./);
   assert.match(scheduled, /\{ value: 'club', label: t\('Whole club'\) \}/);
   // Scope choices are 48px radio rows that wrap long names.

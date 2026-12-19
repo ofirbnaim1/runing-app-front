@@ -86,7 +86,7 @@ export const rangeEventsHe: Dictionary = {
   "A week earlier": "שבוע אחורה",
   "A week later": "שבוע קדימה",
   "this selection": "הבחירה הזו",
-  "Everyone in the club. Filter by an athlete or a group to change only theirs.": "כל המועדון. אפשר לסנן לפי ספורטאי/ת או קבוצה כדי לשנות רק אצלם.",
+  "Everyone in the club. Search a name or filter by an athlete or a group to change only theirs.": "כל המועדון. אפשר לחפש בשם או לסנן לפי ספורטאי/ת או קבוצה כדי לשנות רק אצלם.",
   "Counting...": "סופר...",
   "Choose how many days to move.": "בחרו בכמה ימים להזיז.",
   "Pick the days to see what changes.": "בחרו ימים כדי לראות מה ישתנה.",

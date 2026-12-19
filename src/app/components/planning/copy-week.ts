@@ -11,16 +11,25 @@ export type CopyWeekScope = 'filter' | 'club';
 export type CopyWeekFilter = {
   athleteId?: string;
   groupId?: string;
+  /** The athletes the board's name search leaves (null/undefined = no search typed). */
+  searchAthleteIds?: readonly string[] | null;
 };
 
 export type CopyWeekFilterScope =
   | { kind: 'athlete'; id: string }
+  | { kind: 'athletes'; ids: string[] }
   | { kind: 'group'; id: string };
 
-/** The board's filter as a copy scope: one athlete wins over a group; null means no filter. */
+/**
+ * The board's filter as a copy scope: the athlete filter, then the athletes the name search leaves
+ * (it narrows inside a group too), then the group; null means everyone in the club.
+ */
 export function resolveCopyWeekFilterScope(filter: CopyWeekFilter): CopyWeekFilterScope | null {
   const athleteId = filter.athleteId?.trim();
   if (athleteId) return { kind: 'athlete', id: athleteId };
+  const searched = [...new Set((filter.searchAthleteIds ?? []).map((id) => id.trim()).filter(Boolean))];
+  if (searched.length === 1) return { kind: 'athlete', id: searched[0] };
+  if (searched.length > 1) return { kind: 'athletes', ids: searched };
   const groupId = filter.groupId?.trim();
   if (groupId) return { kind: 'group', id: groupId };
   return null;
@@ -53,6 +62,7 @@ export function buildCopyWeekRequest(input: {
   };
   const filterScope = input.scope === 'filter' ? resolveCopyWeekFilterScope(input.filter) : null;
   if (filterScope?.kind === 'athlete') request.athleteIds = [filterScope.id];
+  if (filterScope?.kind === 'athletes') request.athleteIds = filterScope.ids;
   if (filterScope?.kind === 'group') request.groupId = filterScope.id;
   return request;
 }

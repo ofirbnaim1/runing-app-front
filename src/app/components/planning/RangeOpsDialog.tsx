@@ -231,7 +231,7 @@ export function RangeOpsDialog({ open, onOpenChange, owner, initialFrom, initial
               ))}
             </fieldset>
           ) : (
-            <p className="g-small g-sub m-0">{t('Everyone in the club. Filter by an athlete or a group to change only theirs.')}</p>
+            <p className="g-small g-sub m-0">{t('Everyone in the club. Search a name or filter by an athlete or a group to change only theirs.')}</p>
           )}
 
           <div className="g-tile flex min-w-0 flex-col gap-1.5" data-testid="range-preview" aria-live="polite">

@@ -71,6 +71,9 @@ test('the filter scopes the request to one athlete or a group; otherwise the who
   assert.deepEqual(resolveRangeScope('filter', { groupId: 'g1' }), { groupId: 'g1' });
   assert.deepEqual(resolveRangeScope('filter', {}), {});
   assert.deepEqual(resolveRangeScope('club', { athleteId: 'a1' }), {});
+  // The board's name search scopes it too, as in copy week (2026-12-19).
+  assert.deepEqual(resolveRangeScope('filter', { groupId: 'g1', searchAthleteIds: ['a', 'b'] }), { athleteIds: ['a', 'b'] });
+  assert.deepEqual(resolveRangeScope('filter', { searchAthleteIds: ['chen'] }), { athleteIds: ['chen'] });
 
   assert.deepEqual(
     buildShiftRequest({ owner, from: '2026-10-12', to: '2026-10-18', days: 7.4, scope: 'filter', filter: { athleteId: 'a1' } }),

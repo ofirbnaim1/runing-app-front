@@ -188,6 +188,8 @@ export type CoachBoardProps = {
   onToggleRangeDay?: (date: string) => void;
   /** The coach's שיבוץ tab: only the assign flow, as a page (its data and toasts come from the board). */
   assignPage?: boolean;
+  /** The athletes the name search leaves, or null while the search is empty. */
+  onSearchAthletesChange?: (athleteIds: string[] | null) => void;
 };
 
 let toastCounter = 0;
@@ -235,6 +237,7 @@ export function CoachBoard({
   rangeSelection = null,
   onToggleRangeDay,
   assignPage = false,
+  onSearchAthletesChange,
 }: CoachBoardProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
@@ -272,6 +275,12 @@ export function CoachBoard({
   const board = useMemo(() => buildCoachBoard(athletes, assignments, weekStart, borrowedDone), [assignments, athletes, borrowedDone, weekStart]);
   const [search, setSearch] = useState('');
   const visibleRows = useMemo(() => filterRowsByName(board.rows, search), [board.rows, search]);
+  // The page's week actions (copy week, select range) act on the athletes the search leaves, as the coach sees them.
+  const searchedIdsKey = search.trim() ? visibleRows.map((row) => row.athleteId).join('\n') : null;
+  useEffect(() => {
+    onSearchAthletesChange?.(searchedIdsKey === null ? null : searchedIdsKey.split('\n').filter(Boolean));
+  }, [onSearchAthletesChange, searchedIdsKey]);
+  useEffect(() => () => onSearchAthletesChange?.(null), [onSearchAthletesChange]);
   // Computer: the day/date row stays under the sticky top bar while the athletes scroll (2026-12-18).
   const headRef = useRef<HTMLTableSectionElement | null>(null);
   useStickyBoardHead(headRef, isDesktop && visibleRows.length > 0);

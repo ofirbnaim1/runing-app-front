@@ -245,6 +245,8 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
   const [copyError, setCopyError] = useState('');
   const [copying, setCopying] = useState(false);
   const [copyResult, setCopyResult] = useState<CopyWeekResultState | null>(null);
+  // The athletes the board's name search leaves (null = no search): copy week and select range act on them.
+  const [searchAthleteIds, setSearchAthleteIds] = useState<string[] | null>(null);
   const [undoingCopy, setUndoingCopy] = useState(false);
 
   // "Select days": pick a range on the week views, then move or delete it. Events: races, notes, unavailable spans.
@@ -386,12 +388,15 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
   };
 
   // Copy week: the scope follows the board's filter (one athlete or a group) unless the coach picks the whole club.
-  const copyFilterScope = resolveCopyWeekFilterScope({ athleteId: filters.athleteId, groupId: filters.groupId });
+  const weekActionFilter = { athleteId: filters.athleteId, groupId: filters.groupId, searchAthleteIds };
+  const copyFilterScope = resolveCopyWeekFilterScope(weekActionFilter);
   const copyFilterLabel = copyFilterScope?.kind === 'athlete'
     ? t('Only {name}', { name: athleteMap.get(copyFilterScope.id) ? athleteDisplay(athleteMap.get(copyFilterScope.id)!) : t('this athlete') })
-    : copyFilterScope?.kind === 'group'
-      ? t('Only {name}', { name: groupMap.get(copyFilterScope.id)?.name ?? t('this group') })
-      : '';
+    : copyFilterScope?.kind === 'athletes'
+      ? t('Only {name}', { name: tn(copyFilterScope.ids.length, 'the search results · {count} athlete', 'the search results · {count} athletes') })
+      : copyFilterScope?.kind === 'group'
+        ? t('Only {name}', { name: groupMap.get(copyFilterScope.id)?.name ?? t('this group') })
+        : '';
 
   const openCopyDialog = () => {
     setCopyTargetWeek(defaultCopyTarget(weekStart));
@@ -416,7 +421,7 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
         sourceWeekStart: weekStart,
         targetWeekStart: copyTargetWeek,
         scope: copyScope,
-        filter: { athleteId: filters.athleteId, groupId: filters.groupId },
+        filter: weekActionFilter,
       }));
       setCopyOpen(false);
       setCopyResult({
@@ -462,7 +467,9 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
 
   const filterScopeLabel = copyFilterScope?.kind === 'athlete'
     ? (athleteMap.get(copyFilterScope.id) ? athleteDisplay(athleteMap.get(copyFilterScope.id)!) : t('this athlete'))
-    : copyFilterScope?.kind === 'group'
+    : copyFilterScope?.kind === 'athletes'
+      ? tn(copyFilterScope.ids.length, 'the search results · {count} athlete', 'the search results · {count} athletes')
+      : copyFilterScope?.kind === 'group'
       ? (groupMap.get(copyFilterScope.id)?.name ?? t('this group'))
       : '';
 
@@ -847,6 +854,7 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
       athleteFilterLabel={filters.athleteId ? (athleteMap.get(filters.athleteId) ? athleteDisplay(athleteMap.get(filters.athleteId) as Athlete) : t('this athlete')) : ''}
       onClearAthleteFilter={() => setFilter('athleteId', '')}
       assignPage={assignPage}
+      onSearchAthletesChange={setSearchAthleteIds}
     />
   );
 
@@ -1196,7 +1204,7 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
         owner={{ clubId, coachEmail }}
         initialFrom={selection?.start ?? weekStart}
         initialTo={selection?.end ?? weekEnd}
-        filter={{ athleteId: filters.athleteId, groupId: filters.groupId }}
+        filter={weekActionFilter}
         filterLabel={filterScopeLabel}
         onDone={handleRangeDone}
       />
@@ -1277,7 +1285,7 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
             ) : (
               <div className="flex min-w-0 flex-col gap-2">
                 <span className="g-field-label">{t('Whose workouts')}</span>
-                <p className="g-small g-sub m-0">{t('Everyone in the club. Filter by an athlete or a group to copy only theirs.')}</p>
+                <p className="g-small g-sub m-0">{t('Everyone in the club. Search a name or filter by an athlete or a group to copy only theirs.')}</p>
               </div>
             )}
           </div>
