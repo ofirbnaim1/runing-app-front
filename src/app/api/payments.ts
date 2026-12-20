@@ -13,7 +13,8 @@ export interface PaymentRecordDto {
   currency: 'ILS';
   /** YYYY-MM-DD */
   paidAt: string;
-  method: PaymentMethod;
+  /** '' for a one-tap "mark as paid" without a method. */
+  method: PaymentMethod | '';
   note?: string | null;
   markedByName?: string | null;
   createdAt?: string;
@@ -28,11 +29,17 @@ export interface PaymentRowDto {
   due: number;
   paid: number;
   status: PaymentStatus;
+  /** Open (unpaid / partial) after the club's payment day of that month. */
+  late?: boolean;
+  daysLate?: number;
   payments: PaymentRecordDto[];
 }
 
 export interface PaymentsMonthDto {
   month: string;
+  /** The club's payment day (1-28) and that month's last day to pay (YYYY-MM-DD). */
+  dueDay?: number;
+  dueDate?: string;
   totals: { due: number; paid: number; count: { paid: number; unpaid: number; partial: number; exempt: number } };
   rows: PaymentRowDto[];
 }
@@ -42,8 +49,51 @@ export interface CreatePaymentRequestDto {
   period: string;
   amount: number;
   paidAt: string;
-  method: PaymentMethod;
+  /** Left out by the one-tap "mark as paid". */
+  method?: PaymentMethod;
   note?: string;
+}
+
+export interface PaymentSettingsDto {
+  dueDay: number;
+}
+
+export interface LatePaymentMonthDto {
+  /** YYYY-MM */
+  period: string;
+  remaining: number;
+  /** YYYY-MM-DD */
+  dueDate: string;
+}
+
+export interface LatePaymentItemDto {
+  athleteId: string;
+  athleteName: string;
+  /** Oldest first. */
+  months: LatePaymentMonthDto[];
+  remaining: number;
+  daysLate: number;
+}
+
+export interface LatePaymentsDto {
+  dueDay: number;
+  items: LatePaymentItemDto[];
+}
+
+export async function fetchPaymentSettings() {
+  const response = await apiClient.get<PaymentSettingsDto>('/api/coach/payments/settings');
+  return response.data;
+}
+
+export async function savePaymentSettings(dueDay: number) {
+  const response = await apiClient.put<PaymentSettingsDto>('/api/coach/payments/settings', { dueDay });
+  return response.data;
+}
+
+/** The coach's Home: every athlete with a month still open after the payment day. */
+export async function fetchLatePayments() {
+  const response = await apiClient.get<LatePaymentsDto>('/api/coach/payments/late');
+  return response.data;
 }
 
 export interface PaymentPlanDto {

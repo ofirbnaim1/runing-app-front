@@ -22,6 +22,10 @@ import {
   summarizeMonth,
   isLateRow,
   latestActivePayment,
+  formatMonthNames,
+  isValidDueDay,
+  methodLabel,
+  quickPaymentRequest,
 } from './payments.ts';
 
 const row = (athleteId: string, athleteName: string, status: PaymentRowDto['status'], due: number, paid: number, groupIds: string[] = []): PaymentRowDto => ({
@@ -133,6 +137,10 @@ test('only coach-side modules import the payments API, helpers and components', 
     'src/app/components/payments/MarkPaymentDialog.tsx',
     'src/app/components/payments/PaymentHistoryDialog.tsx',
     'src/app/components/payments/PaymentPlanCard.tsx',
+    'src/app/components/payments/PaymentDaySheet.tsx',
+    'src/app/components/payments/PaidUndoToast.tsx',
+    'src/app/screens/PlanningDashboard.tsx', // coach Home: the late-payment rows of "Needs you"
+    'src/app/components/coach/CoachTodayInbox.tsx', // coach Home: one row per late athlete, ✓ = paid
     'src/app/routes.tsx', // CoachRoute only (asserted above)
   ]);
   const offenders = sourceFiles('src/app').filter((file) => {
@@ -179,6 +187,31 @@ test('month summary: paid, open and late (an open row of an ended month is late)
   assert.equal(isLateRow({ status: 'paid' }, '2026-09', october), false);
   assert.equal(isLateRow({ status: 'unpaid' }, '2026-10', october), false);
   assert.equal(isLateRow({ status: 'unpaid' }, '2026-09', october), true);
+});
+
+test('late comes from the server (the club payment day) when it says so', () => {
+  const october = new Date(2026, 9, 18);
+  assert.equal(isLateRow({ status: 'unpaid', late: true }, '2026-10', october), true);
+  assert.equal(isLateRow({ status: 'unpaid', late: false }, '2026-09', october), false);
+  const lateRows = [{ ...row('b', 'Yossi Cohen', 'unpaid', 350, 0), late: true, daysLate: 8 }, { ...row('c', 'Noa Bar', 'partial', 500, 200), late: true, daysLate: 8 }];
+  assert.deepEqual(summarizeMonth(lateRows, '2026-10', october).late, { amount: 650, count: 2 });
+});
+
+test('one-tap mark: what is open, today, no method; a payment without a method has no label', () => {
+  setLang('he');
+  assert.deepEqual(quickPaymentRequest('b', '2026-12', 150.004, new Date(2026, 11, 20)), { athleteId: 'b', period: '2026-12', amount: 150, paidAt: '2026-12-20' });
+  assert.equal('method' in quickPaymentRequest('b', '2026-12', 150), false);
+  assert.equal(methodLabel(''), '');
+  assert.equal(methodLabel('bit'), 'ביט');
+});
+
+test('payment day: 1 to 28 only; late months read as Hebrew month names', () => {
+  setLang('he');
+  assert.deepEqual(['1', '10', '28', ' 5 '].map(isValidDueDay), [true, true, true, true]);
+  assert.deepEqual(['0', '29', '', 'x', '1.5'].map(isValidDueDay), [false, false, false, false, false]);
+  assert.equal(formatMonthNames(['2026-12']), 'דצמבר');
+  assert.equal(formatMonthNames(['2026-11', '2026-12']), 'נובמבר ודצמבר');
+  assert.equal(formatMonthNames(['2026-10', '2026-11', '2026-12']), 'אוקטובר, נובמבר ודצמבר');
 });
 
 test('undo cancels the newest payment that is not voided', () => {

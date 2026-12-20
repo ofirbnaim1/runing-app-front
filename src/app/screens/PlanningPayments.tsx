@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { Download, MoreHorizontal, Search, Wallet } from 'lucide-react';
-import { fetchPaymentsMonth, exportPaymentsCsv, voidPayment, type PaymentRowDto, type PaymentsMonthDto } from '../api/payments';
+import { createPayment, fetchPaymentsMonth, exportPaymentsCsv, voidPayment, type PaymentRowDto, type PaymentsMonthDto } from '../api/payments';
+import { PaymentDaySheet } from '../components/payments/PaymentDaySheet';
+import { PaidUndoToast, type PaidToast } from '../components/payments/PaidUndoToast';
 import { getPlanningGroups } from '../api/coach';
 import type { AthleteGroup } from '../api/planning-contracts';
 import { toApiError } from '../api/client';
@@ -25,10 +27,14 @@ import {
   currentMonth,
   filterRows,
   formatMoney,
+  isolateLtr,
   formatMonthLabel,
   formatPaidDay,
   methodLabel,
   paymentStatusLabel,
+  DEFAULT_DUE_DAY,
+  quickPaymentRequest,
+  remainingDue,
   rowAction,
   shiftMonth,
   activePayments,
@@ -51,7 +57,9 @@ const FILTER_LABELS: Record<StatusFilter, () => string> = {
 
 function lastPaymentText(row: PaymentRowDto): string {
   const latest = activePayments(row).sort((a, b) => (b.paidAt || '').localeCompare(a.paidAt || ''))[0];
-  return latest ? `${methodLabel(latest.method)} · ${formatPaidDay(latest.paidAt)}` : '';
+  if (!latest) return '';
+  const method = methodLabel(latest.method);
+  return method ? `${method} · ${formatPaidDay(latest.paidAt)}` : formatPaidDay(latest.paidAt);
 }
 
 const athleteHref = (athleteId: string) => `/planning/athlete-view${athleteViewSearch({ view: 'athlete', athleteId, groupId: '' })}`;
@@ -74,6 +82,9 @@ export function PlanningPaymentsPanel() {
   const [undoBusy, setUndoBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [daySheetOpen, setDaySheetOpen] = useState(false);
+  const [markingId, setMarkingId] = useState('');
+  const [paidToast, setPaidToast] = useState<PaidToast | null>(null);
   const thisMonth = currentMonth();
 
   const load = useCallback(async (target: string, showLoading = true) => {
@@ -101,6 +112,7 @@ export function PlanningPaymentsPanel() {
   }, []);
 
   const rows = state.kind === 'ready' ? state.data.rows : [];
+  const dueDay = state.kind === 'ready' ? state.data.dueDay ?? DEFAULT_DUE_DAY : DEFAULT_DUE_DAY;
   const counts = useMemo(() => countByStatus(rows), [rows]);
   const summary = useMemo(() => summarizeMonth(rows, month), [rows, month]);
   const visible = useMemo(() => filterRows(rows, { status, groupId, query }), [rows, status, groupId, query]);
@@ -137,9 +149,26 @@ export function PlanningPaymentsPanel() {
     }
   };
 
+  /** One tap: what is still open, today, no method. A toast offers Undo; "Details" opens the full form. */
+  const markPaid = async (row: PaymentRowDto) => {
+    const amount = remainingDue(row) || row.due;
+    if (amount <= 0) return;
+    try {
+      setMarkingId(row.athleteId);
+      setActionError('');
+      const record = await createPayment(quickPaymentRequest(row.athleteId, month, amount));
+      setPaidToast({ text: t('Marked as paid · {name} · {amount}', { name: row.athleteName, amount: isolateLtr(formatMoney(amount)) }), paymentIds: [record.paymentId] });
+      await load(month, false);
+    } catch (err) {
+      setActionError(toApiError(err).message);
+    } finally {
+      setMarkingId('');
+    }
+  };
+
   const renderStatus = (row: PaymentRowDto) => (
     isLateRow(row, month)
-      ? <ToneBadge tone="bad">{t('Late')}</ToneBadge>
+      ? <ToneBadge tone="bad">{row.daysLate ? tn(row.daysLate, 'Late {count} day', 'Late {count} days') : t('Late')}</ToneBadge>
       : <ToneBadge tone={STATUS_TONES[row.status] ?? 'neutral'}>{paymentStatusLabel(row.status)}</ToneBadge>
   );
 
@@ -158,8 +187,8 @@ export function PlanningPaymentsPanel() {
     return (
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
         {action !== 'details' ? (
-          <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={() => setMarkRow(row)} data-testid="mark-paid">
-            {action === 'mark' ? t('Mark as paid') : t('Add payment')}
+          <button type="button" className="g-btn g-btn-accent g-btn-sm" disabled={markingId === row.athleteId} onClick={() => void markPaid(row)} data-testid="mark-paid">
+            {markingId === row.athleteId ? t('Saving…') : t('Mark as paid')}
           </button>
         ) : null}
         {canUndo ? (
@@ -172,6 +201,9 @@ export function PlanningPaymentsPanel() {
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" sideOffset={8} className="z-[60] w-52">
+            {action !== 'details' ? (
+              <DropdownMenuItem onClick={() => setMarkRow(row)} data-testid="payment-details">{t('Another amount or date')}</DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem onClick={() => setHistoryRow(row)}>{t('Payment history')}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -210,6 +242,15 @@ export function PlanningPaymentsPanel() {
         </DropdownMenu>
       </div>
       {actionError ? <p role="alert" className="g-small m-0 text-missed">{actionError}</p> : null}
+
+      {state.kind === 'ready' ? (
+        <GlassCard padding="none" className="flex min-w-0 items-center justify-between gap-3 px-4 py-2" data-testid="payment-day">
+          <span className="t-body min-w-0 text-g-text-2">
+            {t('Payment day:')} <b className="text-g-text">{t('{day} of the month', { day: dueDay })}</b>
+          </span>
+          <button type="button" className="g-btn g-btn-sm shrink-0" onClick={() => setDaySheetOpen(true)} data-testid="payment-day-change">{t('Change')}</button>
+        </GlassCard>
+      ) : null}
 
       {state.kind === 'ready' && rows.length > 0 ? (
         <div className="grid min-w-0 grid-cols-3 gap-2 lg:gap-3" data-testid="payments-summary">
@@ -311,6 +352,8 @@ export function PlanningPaymentsPanel() {
         athlete={historyRow}
         onChanged={() => void load(month, false)}
       />
+      <PaymentDaySheet open={daySheetOpen} onOpenChange={setDaySheetOpen} dueDay={dueDay} onSaved={() => void load(month, false)} />
+      <PaidUndoToast toast={paidToast} onClose={() => setPaidToast(null)} onUndone={() => void load(month, false)} />
     </div>
   );
 }
