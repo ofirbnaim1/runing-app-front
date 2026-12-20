@@ -10,7 +10,7 @@ import {
   type ProposalNotesReportResponse,
 } from '../../../api/proposal-review.ts';
 import { ltr, t, tn } from '../../../i18n/i18n.ts';
-import { BottomSheet, CardChevron } from '../../glass';
+import { BottomSheet } from '../../glass';
 import { PROPOSAL_REVIEW_PATH, weekRangeText } from './proposal-review.ts';
 import { isolateLatin, notesByAthlete, reportTimeText, undecidedCount } from './notes-report.ts';
 
@@ -42,20 +42,11 @@ export function ProposalNotesReportLead() {
   return (
     <>
       {state?.open ? (
-        <button type="button" className="g-cm-lead-row flex w-full min-w-0 items-start gap-3 text-start text-g-text" onClick={() => setOpen(true)} data-section="proposal-notes-report">
-          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="t-body font-semibold">{t('Analysis of your review notes')}</span>
-            <span className="g-small g-muted">
-              {[
-                tn(report.noteCount, '{count} new note', '{count} new notes'),
-                waiting ? tn(waiting, '{count} suggestions to decide', '{count} suggestions to decide') : '',
-                reportTimeText(report.createdAt),
-              ].filter(Boolean).join(' · ')}
-            </span>
-            <span className="g-small text-g-text-2 g-notes-report-clamp">{isolateLatin(report.summary)}</span>
+        <button type="button" className="g-cm-lead-row g-cm-seg" onClick={() => setOpen(true)} data-section="proposal-notes-report">
+          <span className="g-cm-seg-title"><Sparkles aria-hidden="true" />{t('Analysis of your review notes')}</span>
+          <span className="g-cm-seg-sub">
+            {waiting ? tn(waiting, '{count} suggestions to decide', '{count} suggestions to decide') : tn(report.noteCount, '{count} new note', '{count} new notes')}
           </span>
-          <CardChevron className="mt-0.5" />
         </button>
       ) : null}
       <ProposalNotesReportSheet

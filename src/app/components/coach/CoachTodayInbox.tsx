@@ -556,6 +556,63 @@ export function CoachTodayInbox({
     );
   };
 
+  /**
+   * One reason of a card with several (owner 2026-12-20): its own swipe and its own ✓ close only it.
+   * A reason that closes only by review or approval keeps the lock and says why.
+   */
+  const renderReasonRow = (item: Extract<MorningItem, { kind: 'attention' }>, index: number, peek: boolean) => {
+    const reasonRow = item.row;
+    const closes = canMarkHandled && canMarkReasonHandled(reasonRow.reason);
+    const reveal: SwipeReveal | null = !canMarkHandled ? null
+      : closes ? { tone: 'handled', label: t('Handled') }
+      : { tone: 'locked', label: reasonRow.reason === 'workout_to_review' ? t('Closes only on review') : t('Closes only on approval') };
+    const races = reasonRow.reason === 'race_to_approve' ? reasonRow.races : [];
+    const oneRace = races.length === 1 ? races[0] : null;
+    return (
+      <SwipeCard
+        key={item.key}
+        reveal={reveal}
+        peek={peek}
+        onSwipe={() => markHandled(closes ? [reasonRow] : [])}
+        className="g-cm-reason-row"
+        data-today-row=""
+        data-reason={reasonRow.reason}
+        data-row-key={item.key}
+        data-today-more={index ? reasonRow.reason : undefined}
+        data-today-first={index ? undefined : reasonRow.reason}
+      >
+        <div className="g-cm-reason-line">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <AttentionReasonBadge reason={reasonRow.reason} label={reasonRow.label} className="g-cm-reason self-start" />
+            {races.length > 1 ? <RaceRows races={races} busyEventId={busyRace} onOpen={(race) => void openRace(reasonRow, race)} />
+              : reasonRow.detail ? <p className="g-small g-sub g-cm-detail m-0 break-words">{reasonRow.detail}</p> : null}
+            {oneRace ? <RaceChangeList race={oneRace} /> : null}
+          </div>
+          <div className="g-cm-card-act">
+            {races.length > 1 ? null : oneRace ? (
+              <button
+                type="button"
+                className="g-btn g-btn-sm g-cm-mini"
+                data-today-action
+                disabled={busyRace === oneRace.eventId}
+                onClick={() => void openRace(reasonRow, oneRace)}
+                title={reasonRow.info.action}
+                aria-label={t('{action} ({name})', { action: reasonRow.info.action, name: reasonRow.name })}
+              >
+                {getAttentionShortAction(reasonRow.reason)}
+              </button>
+            ) : reasonAction(reasonRow, 'g-btn g-btn-sm g-cm-mini', index === 0)}
+            {closes ? (
+              <button type="button" className="g-icon-btn g-cm-mini g-cm-handle" data-today-handle onClick={() => markHandled([reasonRow])} title={t('Mark handled')} aria-label={t('Mark handled: {name}, {label}', { name: reasonRow.name, label: reasonRow.label })}>
+                <Check aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </SwipeCard>
+    );
+  };
+
   const peekCardKey = canMarkHandled
     ? [...groups.urgent, ...groups.important, ...groups.info].find((card) => handleableRows(card).length > 0)?.key
     : undefined;
@@ -576,6 +633,36 @@ export function CoachTodayInbox({
     const firstRace = raceRow?.races.length === 1 ? raceRow.races[0] : null;
     const raceList = raceRow && raceRow.races.length > 1 ? raceRow : null;
     // The action sits at the card's trailing edge. The ✓ shows on a computer only: the phone closes by swipe (owner 2026-12-20).
+    // Two reasons or more: the card holds a row per reason, so a swipe or ✓ closes only the one handled.
+    if (row && restAttention.length) {
+      const reasons = card.items.filter((item): item is Extract<MorningItem, { kind: 'attention' }> => item.kind === 'attention');
+      const peekRow = card.key === peekCardKey ? reasons.find((item) => canMarkReasonHandled(item.row.reason))?.key : undefined;
+      return (
+        <li
+          key={card.key}
+          data-today-card=""
+          data-severity={card.severity}
+          data-kind="attention"
+          data-reason={row.reason}
+          data-row-key={first.key}
+          className="g-cm-card g-cm-athlete g-cm-multi"
+        >
+          <div className="g-cm-athlete-row">
+            <GlassAvatar name={card.name} email={email || undefined} imageUrl={photos?.get(card.athleteId) || undefined} />
+            <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+              <Link className="g-cm-athlete-name min-w-0 text-g-text no-underline hover:underline" to={athleteViewLink(card.athleteId)} state={withBackNavigation({}, back)}><FitOneLine minPx={11}>{card.name}</FitOneLine></Link>
+              {time && row.occurredAt ? <time className="g-small g-muted whitespace-nowrap" dateTime={(row.reason === 'workout_to_review' && row.runDate) || row.occurredAt}>{time}</time> : null}
+            </div>
+          </div>
+          <ul className="g-cm-reasons list-none p-0">
+            {reasons.map((item, index) => renderReasonRow(item, index, item.key === peekRow))}
+          </ul>
+          {restProposals.map((item) => renderProposal(item, false, email))}
+          {reply ? <QuickReply threadKey={reply.threadKey} athleteEmail={email} name={card.name} onSent={() => markHandled([reply.row])} /> : null}
+          {errors.map((error) => <p key={error} className="g-small m-0 break-words text-missed" role="alert">{error}</p>)}
+        </li>
+      );
+    }
     const firstActions = row && (!raceList || closable.length) ? (
       <div className="g-cm-card-act">
         {raceList ? null : firstRace ? (
@@ -605,6 +692,7 @@ export function CoachTodayInbox({
         peek={card.key === peekCardKey}
         onSwipe={() => markHandled(closable)}
         className="g-cm-card g-cm-athlete"
+        data-today-card=""
         data-today-row=""
         data-severity={card.severity}
         data-kind={first.kind}

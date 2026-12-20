@@ -12,7 +12,7 @@ import {
   type ProposalBuildRun,
 } from '../../../api/proposal-review.ts';
 import { ltr, t, tn } from '../../../i18n/i18n.ts';
-import { BottomSheet, CardChevron } from '../../glass';
+import { BottomSheet } from '../../glass';
 import { weekRangeText } from './proposal-review.ts';
 import { isolateLatin } from './notes-report.ts';
 import { approvedChanges, buildStateText, builtChanges, canRelease, changeLineDay, isWorking, type ChangeLineRun } from './build-run.ts';
@@ -52,14 +52,10 @@ export function ProposalBuildRunLead() {
   return (
     <>
       {state?.open ? (
-        <button type="button" className="g-cm-lead-row flex w-full min-w-0 items-start gap-3 text-start text-g-text" onClick={() => setOpen(true)}
+        <button type="button" className="g-cm-lead-row g-cm-seg" onClick={() => setOpen(true)}
           data-section="proposal-build-run" data-state={run.state}>
-          <Hammer className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="t-body font-semibold">{t('Changes to approve')}</span>
-            <span className="g-small g-muted">{buildStateText(run)}</span>
-          </span>
-          <CardChevron className="mt-0.5" />
+          <span className="g-cm-seg-title"><Hammer aria-hidden="true" />{t('Changes to approve')}</span>
+          <span className="g-cm-seg-sub">{buildStateText(run)}</span>
         </button>
       ) : null}
       <ProposalBuildRunSheet
