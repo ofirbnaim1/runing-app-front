@@ -85,16 +85,41 @@ test.describe('phone', () => {
     expect(handled).toEqual([]);
   });
 
-  test('a left swipe shows "טופל" with the count and closes the row, with Undo', async ({ page }) => {
+  test('a left swipe shows "טופל" and closes the card, with Undo', async ({ page }) => {
     const handled = await openToday(page);
-    await swipe(page, 'בדיקה שתיים', -120, false);
-    const reveal = row(page, 'בדיקה שתיים').locator('.g-cm-swipe-reveal');
-    await expect(reveal).toContainText('טופל · 2');
+    await swipe(page, 'בדיקה אחת', -120, false);
+    const reveal = row(page, 'בדיקה אחת').locator('.g-cm-swipe-reveal');
+    await expect(reveal).toContainText('טופל');
     await expect(reveal).toHaveAttribute('data-armed', 'true');
-    await row(page, 'בדיקה שתיים').evaluate((element) => element.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7, pointerType: 'touch' })));
-    await expect(row(page, 'בדיקה שתיים')).toHaveCount(0);
+    await row(page, 'בדיקה אחת').evaluate((element) => element.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7, pointerType: 'touch' })));
+    await expect(row(page, 'בדיקה אחת')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'ביטול פעולה' })).toBeVisible();
-    expect(handled.sort()).toEqual(['missed_workouts', 'no_upcoming_plan']);
+    expect(handled).toEqual(['missed_key_session']);
+  });
+
+  // Owner 2026-12-20: on a card with two reasons, swiping one closed both. Now each reason is its own row.
+  test('on a card with two reasons, a swipe closes only the reason swiped', async ({ page }) => {
+    const handled = await openToday(page);
+    const card = page.locator('[data-today-card]').filter({ hasText: 'בדיקה שתיים' });
+    const second = card.locator('[data-today-row][data-reason="no_upcoming_plan"]');
+    await second.evaluate(async (element) => {
+      const box = element.getBoundingClientRect();
+      const finger = { bubbles: true, pointerId: 8, pointerType: 'touch', clientX: 200, clientY: box.top + 12 };
+      const frame = () => new Promise((done) => requestAnimationFrame(done));
+      element.dispatchEvent(new PointerEvent('pointerdown', finger));
+      await frame();
+      element.dispatchEvent(new PointerEvent('pointermove', { ...finger, clientX: 140 }));
+      await frame();
+      element.dispatchEvent(new PointerEvent('pointermove', { ...finger, clientX: 80 }));
+      await frame();
+      await frame();
+    });
+    await expect(second.locator('.g-cm-swipe-reveal')).toContainText('טופל');
+    await expect(second.locator('.g-cm-swipe-reveal')).not.toContainText('2');
+    await second.evaluate((element) => element.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 8, pointerType: 'touch' })));
+    await expect(card).toContainText('בדיקה שתיים');
+    await expect(card).not.toContainText('אין תוכנית לשבוע הבא');
+    expect(handled).toEqual(['no_upcoming_plan']);
   });
 
   test('a review row says why and stays', async ({ page }) => {

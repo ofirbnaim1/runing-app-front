@@ -51,7 +51,7 @@ test('the morning inbox renders one card per athlete in severity tiers, with its
     // Two athletes, two athlete cards (owner 2026-12-20: the roster line's look); the severity is the card's stripe.
     assert.match(html, /id="hub-attention"[^>]*>Needs you now<\/h2><span class="g-small g-muted g-num" dir="ltr">2</);
     assert.doesNotMatch(html, /g-cm-sev/);
-    assert.equal(html.match(/class="g-cm-card g-cm-athlete"/g)?.length, 2);
+    assert.equal(html.match(/class="g-cm-card g-cm-athlete[^"]*"/g)?.length, 2);
     // The photo comes from the day report; an athlete without one keeps the initials.
     assert.match(html, /<img[^>]*src="https:\/\/signed\.example\.com\/dana\.png"/);
     assert.equal((html.match(/<img /g) ?? []).length, 1);
@@ -76,7 +76,13 @@ test('the morning inbox renders one card per athlete in severity tiers, with its
     assert.match(html, /href="\/planning\/assignments\?athleteId=a-ben"[^>]*>Schedule<\/a>/);
     assert.match(html, /title="Schedule workouts"/);
     assert.match(html, /focus=pain"[^>]*>Pain report<\/a>/);
-    assert.equal(html.match(/data-today-handle/g)?.length, 2);
+    // Owner 2026-12-20: Dana has two reasons, so each is its own row with its own ✓ (and swipe); Ben has one.
+    assert.equal(html.match(/data-today-handle/g)?.length, 3);
+    assert.match(html, /data-reason="pain_reported"[^>]*class="g-cm-card g-cm-athlete g-cm-multi"/);
+    assert.equal(html.match(/class="g-cm-reason-row"/g)?.length, 2);
+    assert.match(html, /aria-label="Mark handled: Dana Levi, Reported pain"/);
+    assert.match(html, /aria-label="Mark handled: Dana Levi, 2 missed workouts"/);
+    assert.doesNotMatch(html, /Handled · 2/);
     assert.match(html, /<time class="g-small g-muted whitespace-nowrap" datetime="2026-10-14T06:30:00Z">/i);
     // The reason badge: tone class, an icon and the words.
     assert.match(html, /g-badge-bad[^"]*"><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg>Reported pain<\/span>/);
@@ -115,7 +121,7 @@ test('the morning inbox renders one card per athlete in severity tiers, with its
     assert.match(withProposals, /Metric to approve/);
     assert.match(withProposals, /Race to approve/);
     assert.equal(withProposals.match(/<div class="[^"]*" data-kind="proposal"/g)?.length, 2);
-    assert.equal(withProposals.match(/class="g-cm-card g-cm-athlete"/g)?.length, 2);
+    assert.equal(withProposals.match(/class="g-cm-card g-cm-athlete[^"]*"/g)?.length, 2);
     assert.match(withProposals, /id="hub-attention"[^>]*>Needs you now<\/h2><span class="g-small g-muted g-num" dir="ltr">2</);
     // A past week never offers approvals.
     assert.doesNotMatch(render({ needsAttention, proposals: [proposal('p1', 'garmin_vo2max')], canMarkHandled: false, back, now: thursday }), /Metric to approve/);

@@ -23,19 +23,22 @@ export function WeekProposalCard() {
   return (
     <nav className="g-cm-actions g-cm-proposal-actions" aria-label={t('Week proposal')}>
       <Link
-        className="g-btn g-btn-sm"
+        className="g-cm-seg"
         to={boardProposalPath(weekStart)}
         aria-label={label}
+        title={label}
         data-section={ready || review ? 'week-proposal' : 'week-proposal-empty'}
       >
-        <CalendarRange aria-hidden="true" />
-        {t('Week proposal')}
-        {ready ? <span className="g-cm-badge g-cm-badge-word" aria-hidden="true">{t('Ready {count}', { count: ready })}</span> : null}
-        {review ? <span className="g-cm-badge g-cm-badge-warn g-cm-badge-word" aria-hidden="true">{t('To review {count}', { count: review })}</span> : null}
+        <span className="g-cm-seg-title"><CalendarRange aria-hidden="true" />{t('Week proposal')}</span>
+        {ready || review ? (
+          <span className="g-cm-seg-sub" aria-hidden="true">
+            {ready ? <span className="g-cm-badge g-num">{ready}</span> : null}
+            {review ? <span className="g-cm-badge g-cm-badge-warn g-num">{review}</span> : null}
+          </span>
+        ) : null}
       </Link>
-      <Link className="g-btn g-btn-sm" to={PROPOSAL_REVIEW_PATH} data-testid="home-proposal-debrief-link">
-        <ClipboardCheck aria-hidden="true" />
-        {t('Proposal review')}
+      <Link className="g-cm-seg" to={PROPOSAL_REVIEW_PATH} data-testid="home-proposal-debrief-link">
+        <span className="g-cm-seg-title"><ClipboardCheck aria-hidden="true" />{t('Proposal review')}</span>
       </Link>
     </nav>
   );
