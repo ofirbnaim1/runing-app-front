@@ -47,11 +47,18 @@ test('the hub is one page with three surfaces: today, what needs you, the week; 
   // The week proposal, the notes analysis (2026-12-11) and race goals open the "needs you" list instead of stacking
   // as their own cards.
   assert.match(hub, /lead=\{<><WeekProposalCard \/><ProposalNotesReportLead \/><ProposalBuildRunLead \/><RaceGoalSuggestions embedded \/><\/>\}/);
-  // "שבוע מוצע" and "תחקיר הצעות" are real buttons, like the quick actions, not a row and a text link.
+  // "שבוע מוצע" and "תחקיר הצעות" are two equal parts of one strip (owner 2026-12-20, option ג), not pills of their own.
   const card = readFileSync(new URL('../components/coach-board/WeekProposalCard.tsx', import.meta.url), 'utf8');
   const home = card.slice(card.indexOf('export function WeekProposalCard'), card.indexOf('function NoProposalsLine'));
   assert.match(home, /className="g-cm-actions g-cm-proposal-actions"/);
-  assert.equal((home.match(/className="g-btn g-btn-sm"/g) ?? []).length, 2);
+  assert.equal((home.match(/className="g-cm-seg"/g) ?? []).length, 2);
+  assert.doesNotMatch(home, /g-btn/);
+  const css = readFileSync(new URL('../../styles/glass.css', import.meta.url), 'utf8');
+  assert.match(css, /\.g-cm-shortcuts > nav \{ display: contents; \}/);
+  assert.match(css, /\.g-cm-seg \{\s*display: flex; flex: 1 1 0;/);
+  for (const lead of ['../components/coach/proposal-review/ProposalBuildRun.tsx', '../components/coach/proposal-review/ProposalNotesReport.tsx']) {
+    assert.match(readFileSync(new URL(lead, import.meta.url), 'utf8'), /className="g-cm-lead-row g-cm-seg"/);
+  }
   assert.match(home, /to=\{PROPOSAL_REVIEW_PATH\}/);
   assert.doesNotMatch(home, /g-link|g-cm-lead-row/);
   assert.match(hub, /if \(dayPage\) \{[\s\S]*?<DayReportPanel \/>/);

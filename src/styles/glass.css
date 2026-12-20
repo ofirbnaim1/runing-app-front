@@ -3767,13 +3767,37 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 /* Further reasons: under the name (past the 44px photo), full width, each with its action on the trailing edge. */
 .g-cm-rest { display: flex; min-width: 0; flex-direction: column; gap: 8px; padding-inline-start: 56px; }
 .g-cm-more { display: flex; min-width: 0; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--g-hair-soft, var(--g-hair)); }
-/* Shortcuts above the card: the week proposal and review buttons, changes to approve, race goals. */
-.g-cm-shortcuts { display: flex; min-width: 0; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+/* Shortcuts above the card (owner 2026-12-20, option ג): one milky strip split by hairlines into equal parts — the week
+   proposal, the review, the notes analysis and changes to approve, each an icon + name over a short state. Race goals,
+   when there are any, take a full-width part under them. */
+.g-cm-shortcuts { display: flex; min-width: 0; flex-wrap: wrap; overflow: hidden; border: 1px solid var(--g-hair); border-radius: var(--g-r-md); background: rgba(255, 255, 255, 0.045); }
 .g-cm-shortcuts:empty { display: none; }
-.g-cm-shortcuts > * { min-width: 0; }
-.g-cm-shortcuts .g-cm-proposal-actions { flex: 1 1 100%; flex-wrap: wrap; overflow: visible; padding-block: 0; }
-.g-cm-shortcuts .g-cm-lead-row { width: auto; max-width: 100%; padding: 8px 12px; border: 1px solid var(--g-hair); border-radius: var(--g-r-md); background: rgba(255, 255, 255, 0.04); }
-.g-cm-shortcuts .g-cm-lead-block { flex: 1 1 100%; padding: 12px; border: 1px solid var(--g-hair); border-radius: var(--g-r-md); background: rgba(255, 255, 255, 0.04); }
+.g-cm-shortcuts > nav { display: contents; }
+.g-cm-seg {
+  display: flex; flex: 1 1 0; min-width: 0; min-height: 64px; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  margin: 0; margin-inline-end: -1px; padding: 8px 6px; border: 0; border-inline-end: 1px solid var(--g-hair); border-radius: 0;
+  background: none; color: var(--g-text); font: inherit; font-size: 0.8125rem; font-weight: 600; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer;
+}
+/* button.g-cm-lead-row sets font: inherit; the strip's type wins over it so every part reads alike. */
+.g-cm-shortcuts .g-cm-seg { font-size: 0.8125rem; font-weight: 600; line-height: 1.25; }
+.g-cm-shortcuts button.g-cm-seg { border-bottom: 0; }
+/* On a phone four parts are narrow: the icon sits over the name, so a name on two lines stays centred. */
+@media (max-width: 1023px) {
+  .g-cm-seg-title { flex-direction: column; gap: 3px; }
+}
+.g-cm-seg:hover { background: rgba(255, 255, 255, 0.04); color: var(--g-text); }
+.g-cm-seg:focus-visible { outline: 2px solid var(--g-accent); outline-offset: -2px; }
+.g-cm-seg-title { display: inline-flex; min-width: 0; align-items: center; justify-content: center; gap: 5px; }
+.g-cm-seg-title svg { flex: none; width: 15px; height: 15px; color: var(--g-accent); }
+.g-cm-seg-sub { display: flex; min-width: 0; flex-wrap: wrap; justify-content: center; gap: 4px; color: var(--g-muted); font-size: 0.75rem; font-weight: 400; }
+.g-cm-shortcuts .g-cm-lead-block { flex: 1 1 100%; padding: 12px; border: 0; border-top: 1px solid var(--g-hair); }
+/* A card with two reasons or more (owner 2026-12-20): a row per reason under the name, each swiped or ✓-ed alone. */
+.g-cm-reasons { display: flex; min-width: 0; flex-direction: column; margin: 0; margin-inline-start: 56px; }
+.g-cm-reason-row { position: relative; min-width: 0; touch-action: pan-y; overflow-x: clip; }
+.g-cm-reason-row + .g-cm-reason-row { border-top: 1px solid var(--g-hair-soft, var(--g-hair)); }
+.g-cm-reason-row .g-cm-slide { padding-block: 6px; }
+.g-cm-reason-row[data-swiping="true"] .g-cm-slide, .g-cm-reason-row[data-swiping="true"] .g-cm-swipe-reveal { transition: none; }
+.g-cm-reason-line { display: flex; min-width: 0; align-items: center; gap: 8px; }
 .g-cm-slide { display: flex; min-width: 0; flex-direction: column; gap: 6px; transition: transform 0.2s ease; }
 .g-cm-card[data-swiping="true"] .g-cm-slide, .g-cm-card[data-swiping="true"] .g-cm-swipe-reveal { transition: none; }
 /* What a left swipe does, uncovered on the right edge as the row moves away. */
