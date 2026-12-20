@@ -138,6 +138,7 @@ test('only coach-side modules import the payments API, helpers and components', 
     'src/app/components/payments/PaymentHistoryDialog.tsx',
     'src/app/components/payments/PaymentPlanCard.tsx',
     'src/app/components/payments/PaymentDaySheet.tsx',
+    'src/app/components/payments/PaymentPlanSheet.tsx',
     'src/app/components/payments/PaidUndoToast.tsx',
     'src/app/screens/PlanningDashboard.tsx', // coach Home: the late-payment rows of "Needs you"
     'src/app/components/coach/CoachTodayInbox.tsx', // coach Home: one row per late athlete, ✓ = paid

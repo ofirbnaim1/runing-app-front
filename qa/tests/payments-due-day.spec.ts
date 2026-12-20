@@ -27,7 +27,11 @@ const row = (athleteId: string, athleteName: string, status: string, due: number
 const month = {
   month: '2026-12', dueDay: 10, dueDate: '2026-12-10',
   totals: { due: 1400, paid: 550, count: { paid: 1, unpaid: 1, partial: 1, exempt: 0 } },
-  rows: [row('a-long', LONG, 'unpaid', 350, 0, true), row('a-noa', 'נועה לוי', 'partial', 350, 200, true), row('a-maya', 'מאיה בר', 'paid', 350, 350)],
+  rows: [
+    row('a-long', LONG, 'unpaid', 350, 0, true), row('a-noa', 'נועה לוי', 'partial', 350, 200, true), row('a-maya', 'מאיה בר', 'paid', 350, 350),
+    // No monthly amount yet: set right from this row (owner 2026-12-20).
+    row('a-tal', 'טל מזרחי', 'not_applicable', 0, 0),
+  ],
 };
 
 type Calls = { created: Record<string, unknown>[]; voided: string[]; settings: Record<string, unknown>[] };
@@ -123,5 +127,54 @@ test.describe('coach', () => {
     await page.screenshot({ path: info.outputPath(`sheet-${info.project.name}.png`) });
     await page.getByTestId('payment-day-save').click();
     await expect.poll(() => calls.settings).toEqual([{ dueDay: 5 }]);
+  });
+
+  test('Payments tab: the monthly amount is set right from the athlete row (no trip to the athlete page)', async ({ page }, info) => {
+    test.setTimeout(90_000);
+    await answerPayments(page);
+    const saved: Record<string, unknown>[] = [];
+    await page.route('**/api/coach/athletes/*/payment-plan', async (route) => {
+      if (route.request().method() === 'PUT') {
+        const body = route.request().postDataJSON() as Record<string, unknown>;
+        saved.push({ athleteId: new URL(route.request().url()).pathname.split('/').at(-2), ...body });
+        return route.fulfill({ json: body });
+      }
+      const athleteId = new URL(route.request().url()).pathname.split('/').at(-2);
+      return route.fulfill({ json: athleteId === 'a-tal'
+        ? { monthlyFee: null, billingStartMonth: '', paymentExempt: false }
+        : { monthlyFee: 350, billingStartMonth: '2026-09', paymentExempt: false } });
+    });
+    await page.goto('/planning/athletes?tab=payments');
+    const tal = page.getByTestId('payment-row').filter({ hasText: 'טל מזרחי' });
+    await expect(tal.getByTestId('set-fee')).toHaveText('הגדרת סכום', { timeout: 30_000 });
+    await expect(page.getByTestId('brand-splash')).toHaveCount(0);
+
+    // No plan yet: the amount and the first month billed (the month on screen).
+    await tal.getByTestId('set-fee').click();
+    const sheet = page.getByTestId('payment-plan-sheet');
+    await expect(sheet).toContainText('מנוי חודשי');
+    await expect(sheet).toContainText('טל מזרחי');
+    await expect(sheet.getByTestId('payment-plan-start')).toContainText('דצמבר 2026');
+    await page.getByTestId('payment-plan-save').click();
+    await expect(sheet).toContainText('יש להזין סכום חודשי');
+    await sheet.getByTestId('payment-plan-fee').locator('input').fill('350');
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: info.outputPath(`plan-new-${info.project.name}.png`) });
+    await page.getByTestId('payment-plan-save').click();
+    await expect(sheet).toHaveCount(0);
+    expect(saved).toEqual([{ athleteId: 'a-tal', monthlyFee: 350, billingStartMonth: '2026-12', paymentExempt: false }]);
+
+    // An athlete with a plan: tapping the amount opens it; a change applies from next month (no start month).
+    const maya = page.getByTestId('payment-row').filter({ hasText: 'מאיה בר' });
+    await maya.getByTestId('payment-row-fee').click();
+    await expect(sheet.getByTestId('payment-plan-fee').locator('input')).toHaveValue('350');
+    await expect(sheet).toContainText('סכום חדש חל מהחודש הבא');
+    await expect(sheet.getByTestId('payment-plan-start')).toHaveCount(0);
+    await page.waitForTimeout(500); // the dialog's open animation
+    await page.screenshot({ path: info.outputPath(`plan-edit-${info.project.name}.png`) });
+    await sheet.getByTestId('payment-plan-fee').locator('input').fill('400');
+    await page.getByTestId('payment-plan-save').click();
+    await expect.poll(() => saved.length).toBe(2);
+    expect(saved[1]).toMatchObject({ athleteId: 'a-maya', monthlyFee: 400 });
   });
 });

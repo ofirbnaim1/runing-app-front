@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { Download, MoreHorizontal, Search, Wallet } from 'lucide-react';
 import { createPayment, fetchPaymentsMonth, exportPaymentsCsv, voidPayment, type PaymentRowDto, type PaymentsMonthDto } from '../api/payments';
 import { PaymentDaySheet } from '../components/payments/PaymentDaySheet';
+import { PaymentPlanSheet } from '../components/payments/PaymentPlanSheet';
 import { PaidUndoToast, type PaidToast } from '../components/payments/PaidUndoToast';
 import { getPlanningGroups } from '../api/coach';
 import type { AthleteGroup } from '../api/planning-contracts';
@@ -78,6 +79,8 @@ export function PlanningPaymentsPanel() {
   const [query, setQuery] = useState('');
   const [markRow, setMarkRow] = useState<PaymentRowDto | null>(null);
   const [historyRow, setHistoryRow] = useState<PaymentRowDto | null>(null);
+  // The monthly amount, set right here (owner 2026-12-20): no trip to the athlete's page.
+  const [planRow, setPlanRow] = useState<PaymentRowDto | null>(null);
   const [undoId, setUndoId] = useState('');
   const [undoBusy, setUndoBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -186,6 +189,9 @@ export function PlanningPaymentsPanel() {
     }
     return (
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+        {row.status === 'not_applicable' ? (
+          <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={() => setPlanRow(row)} data-testid="set-fee">{t('Set amount')}</button>
+        ) : null}
         {action !== 'details' ? (
           <button type="button" className="g-btn g-btn-accent g-btn-sm" disabled={markingId === row.athleteId} onClick={() => void markPaid(row)} data-testid="mark-paid">
             {markingId === row.athleteId ? t('Saving…') : t('Mark as paid')}
@@ -204,6 +210,7 @@ export function PlanningPaymentsPanel() {
             {action !== 'details' ? (
               <DropdownMenuItem onClick={() => setMarkRow(row)} data-testid="payment-details">{t('Another amount or date')}</DropdownMenuItem>
             ) : null}
+            <DropdownMenuItem onClick={() => setPlanRow(row)} data-testid="payment-plan-menu">{t('Monthly subscription')}</DropdownMenuItem>
             <DropdownMenuItem onClick={() => setHistoryRow(row)}>{t('Payment history')}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -325,7 +332,15 @@ export function PlanningPaymentsPanel() {
                     ) : null}
                   </div>
                   <div className="flex min-w-0 flex-col items-end text-end lg:items-start lg:text-start">
-                    <span className="g-num t-body font-semibold text-g-text">{amount === null ? '—' : money(amount)}</span>
+                    <button
+                      type="button"
+                      className={`g-num t-body cursor-pointer border-0 bg-transparent p-0 font-semibold text-g-text hover:text-g-accent${amount === null ? '' : ' underline decoration-dotted decoration-1 underline-offset-4'}`}
+                      onClick={() => setPlanRow(row)}
+                      aria-label={t('Monthly subscription: {name}', { name: row.athleteName })}
+                      data-testid="payment-row-fee"
+                    >
+                      {amount === null ? '—' : money(amount)}
+                    </button>
                     {row.status === 'partial' ? <span className="g-small g-muted">{t('Paid')} {money(row.paid)}</span> : null}
                   </div>
                   <div className="col-span-2 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 lg:contents">
@@ -353,6 +368,14 @@ export function PlanningPaymentsPanel() {
         onChanged={() => void load(month, false)}
       />
       <PaymentDaySheet open={daySheetOpen} onOpenChange={setDaySheetOpen} dueDay={dueDay} onSaved={() => void load(month, false)} />
+      <PaymentPlanSheet
+        open={Boolean(planRow)}
+        onOpenChange={(open) => !open && setPlanRow(null)}
+        athleteId={planRow?.athleteId ?? ''}
+        athleteName={planRow?.athleteName ?? ''}
+        month={month}
+        onSaved={() => void load(month, false)}
+      />
       <PaidUndoToast toast={paidToast} onClose={() => setPaidToast(null)} onUndone={() => void load(month, false)} />
     </div>
   );
