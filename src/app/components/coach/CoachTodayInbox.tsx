@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, Check, ChevronDown, Lock, RotateCcw, Send, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Lock, RotateCcw, Send, Wallet, X } from 'lucide-react';
 import { Link } from 'react-router';
 import { markAttentionHandled } from '../../api/coach';
 import { approveMetricProposal, rejectMetricProposal, type MetricProposalDto } from '../../api/athlete-metrics';
@@ -35,6 +35,9 @@ import { RaceChangeList, RaceRows } from './morning/RaceRows';
 import { CalendarEventDialog } from '../calendar-events/CalendarEventDialog';
 import { FitOneLine } from '../brand/FitOneLine';
 import { useIsDesktopShell } from '../shell/ShellSlots';
+import { createPayment, type LatePaymentItemDto } from '../../api/payments';
+import { PaidUndoToast, type PaidToast } from '../payments/PaidUndoToast';
+import { formatMoney, formatMonthNames, isolateLtr, quickPaymentRequest } from '../../utils/payments.ts';
 
 type BackTarget = { to: string; label: string };
 
@@ -61,12 +64,18 @@ type CoachTodayInboxProps = {
   now?: Date;
   /** Rows above the tiers inside the same card: next week's proposal and the race goal suggestions. */
   lead?: ReactNode;
+  /** Athletes with a month still open after the payment day: one row each, last in the list. */
+  latePayments?: ReadonlyArray<LatePaymentItemDto>;
+  /** After a payment was marked or undone here (reload the late list). */
+  onPaymentsChanged?: () => void;
 };
 
 type Toast = { rows: InboxRow[]; text: string };
 type SwipeReveal = { tone: SwipeTone; label: string };
 
 const TOAST_MS = 8000;
+// A stable default: a fresh [] each render would reset the paid rows on every render.
+const NO_LATE_PAYMENTS: ReadonlyArray<LatePaymentItemDto> = [];
 
 const TIER_LABEL: Record<Severity, string> = {
   urgent: 'Urgent',
@@ -218,7 +227,16 @@ export function CoachTodayInbox({
   back,
   now: fixedNow,
   lead,
+  latePayments = NO_LATE_PAYMENTS,
+  onPaymentsChanged,
 }: CoachTodayInboxProps) {
+  // Late payments: ✓ ("Handled") = paid (owner 2026-12-20). The row leaves at once; Undo voids what was recorded.
+  const [paidAthletes, setPaidAthletes] = useState<ReadonlyArray<string>>([]);
+  const [payingAthlete, setPayingAthlete] = useState<string | null>(null);
+  const [paidToast, setPaidToast] = useState<PaidToast | null>(null);
+  const [paymentErrors, setPaymentErrors] = useState<Record<string, string>>({});
+  useEffect(() => { setPaidAthletes([]); }, [latePayments]);
+  const lateRows = canMarkHandled ? latePayments.filter((item) => !paidAthletes.includes(item.athleteId)) : [];
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const isDesktop = useIsDesktopShell();
@@ -263,7 +281,7 @@ export function CoachTodayInbox({
   );
   const emails = useMemo(() => new Map((needsAttention ?? []).map((item) => [item.athleteId, item.email?.trim() || ''])), [needsAttention]);
   const drafts = canMarkHandled && (draftsNextWeek?.workoutCount ?? 0) > 0 ? draftsNextWeek! : null;
-  const cardCount = countCards(groups) + (drafts ? 1 : 0);
+  const cardCount = countCards(groups) + (drafts ? 1 : 0) + lateRows.length;
   useEffect(() => { onCountChange?.(cardCount); }, [cardCount, onCountChange]);
   useEffect(() => { onGroupsChange?.(groups); }, [groups, onGroupsChange]);
   const [busyProposal, setBusyProposal] = useState<string | null>(null);
@@ -665,11 +683,68 @@ export function CoachTodayInbox({
     </li>
   ) : null;
 
+  /** Records every late month of the athlete as paid (what is open, today, no method). */
+  const markLatePaid = async (item: LatePaymentItemDto) => {
+    setPayingAthlete(item.athleteId);
+    setPaymentErrors((current) => ({ ...current, [item.athleteId]: '' }));
+    const ids: string[] = [];
+    try {
+      for (const month of item.months) {
+        if (month.remaining <= 0) continue;
+        const record = await createPayment(quickPaymentRequest(item.athleteId, month.period, month.remaining));
+        ids.push(record.paymentId);
+      }
+      setPaidAthletes((current) => [...current, item.athleteId]);
+      setPaidToast({ text: t('Marked as paid · {name} · {amount}', { name: item.athleteName, amount: isolateLtr(formatMoney(item.remaining)) }), paymentIds: ids });
+    } catch (error) {
+      setPaymentErrors((current) => ({ ...current, [item.athleteId]: toApiError(error).message || t('Check your connection and try again.') }));
+      if (ids.length) onPaymentsChanged?.();
+    } finally {
+      setPayingAthlete(null);
+    }
+  };
+
+  const renderLatePayment = (item: LatePaymentItemDto) => (
+    <li className="g-cm-card" data-severity="info" data-today-row="" data-kind="payment-late" key={`payment::${item.athleteId}`} data-testid="late-payment-row">
+      <div className={rowShell}>
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/5 text-g-text" aria-hidden="true"><Wallet className="h-4 w-4" /></span>
+        <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-0.5">
+          <FitOneLine className="t-body text-g-text" minPx={11}>{item.athleteName}</FitOneLine>
+          {/* Two lines that never break inside: the months, then the amount and how late. */}
+          <span className="g-small g-muted">
+            {t('No payment for {months}', { months: formatMonthNames(item.months.map((m) => m.period)) })}
+          </span>
+          <span className="g-small g-muted whitespace-nowrap" data-testid="late-payment-amount">
+            <span className="g-num" dir="ltr">{formatMoney(item.remaining)}</span>
+            {' · '}{tn(item.daysLate, 'Late {count} day', 'Late {count} days')}
+          </span>
+          {paymentErrors[item.athleteId] ? <span className="g-small text-missed" role="alert">{paymentErrors[item.athleteId]}</span> : null}
+        </div>
+        <div className={actionsShell}>
+          <Link className="g-btn g-btn-sm g-cm-mini" data-today-action to="/planning/athletes?tab=payments" state={withBackNavigation({}, back)}>{t('Payments')}</Link>
+          <button
+            type="button"
+            className="g-icon-btn g-cm-mini"
+            data-today-handle
+            data-testid="late-payment-paid"
+            disabled={payingAthlete === item.athleteId}
+            onClick={() => void markLatePaid(item)}
+            title={t('Handled · marked as paid')}
+            aria-label={t('Mark as paid: {name}', { name: item.athleteName })}
+          >
+            <Check aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </li>
+  );
+
   const renderTier = (severity: Severity) => {
     const cards = groups[severity];
     const extra = severity === 'important' ? renderDrafts() : null;
-    if (!cards.length && !extra) return null;
-    const count = cards.length + (extra ? 1 : 0);
+    const late = severity === 'info' ? lateRows : [];
+    if (!cards.length && !extra && !late.length) return null;
+    const count = cards.length + (extra ? 1 : 0) + late.length;
     return (
       <section key={severity} className="flex min-w-0 flex-col gap-2" aria-labelledby={`hub-tier-${severity}`}>
         <h3 className="g-cm-tier g-label" id={`hub-tier-${severity}`} data-tier={severity}>
@@ -680,6 +755,7 @@ export function CoachTodayInbox({
         <ul className="g-cm-rows m-0 flex min-w-0 list-none flex-col p-0">
           {extra}
           {cards.map(renderCard)}
+          {late.map(renderLatePayment)}
         </ul>
       </section>
     );
@@ -786,6 +862,7 @@ export function CoachTodayInbox({
         </div>,
         document.body,
       ) : null}
+      <PaidUndoToast toast={paidToast} onClose={() => setPaidToast(null)} onUndone={() => onPaymentsChanged?.()} />
     </GlassCard>
   );
 }

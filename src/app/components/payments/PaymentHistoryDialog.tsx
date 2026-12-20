@@ -87,8 +87,7 @@ export function PaymentHistoryDialog({ open, onOpenChange, athlete, onChanged }:
                   </div>
                   <div className="g-small g-sub flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="g-num" dir="ltr">{formatAppDate(record.paidAt)}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{methodLabel(record.method)}</span>
+                    {record.method ? <><span aria-hidden="true">·</span><span>{methodLabel(record.method)}</span></> : null}
                     {record.markedByName ? <><span aria-hidden="true">·</span><span>{t('Marked by {name}', { name: record.markedByName })}</span></> : null}
                     {voided ? <ToneBadge tone="bad" plain>{t('Voided')}</ToneBadge> : null}
                   </div>

@@ -17,6 +17,7 @@ import { TeamWeekCard } from '../components/coach/morning/TeamWeekCard';
 import { TodayAttendanceGrid } from '../components/coach/morning/TodayAttendanceGrid';
 import type { CoachDayReportResponse } from '../api/day-report-contracts';
 import { fetchCoachConversationUnreadCount } from '../api/workout-threads';
+import { fetchLatePayments, type LatePaymentItemDto } from '../api/payments';
 import {
   GlassEmptyState,
   GlassLoadingState,
@@ -95,6 +96,24 @@ export function PlanningDashboard() {
     };
   }, [reloadKey]);
 
+  // Late payments: one row per athlete in "Needs you". Coach-only data; a failure just leaves the rows out.
+  const [latePayments, setLatePayments] = useState<LatePaymentItemDto[]>([]);
+  const [paymentsKey, setPaymentsKey] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    fetchLatePayments()
+      .then((result) => {
+        if (!cancelled) setLatePayments(result.items ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setLatePayments([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey, paymentsKey]);
+  const onPaymentsChanged = useCallback(() => setPaymentsKey((value) => value + 1), []);
+
   // The unread badge of "Conversations"; without it the action still works.
   useEffect(() => {
     let cancelled = false;
@@ -146,6 +165,8 @@ export function PlanningDashboard() {
       canMarkHandled={data.isCurrentWeek !== false}
       back={hubBack()}
       lead={<><WeekProposalCard /><ProposalNotesReportLead /><ProposalBuildRunLead /><RaceGoalSuggestions embedded /></>}
+      latePayments={latePayments}
+      onPaymentsChanged={onPaymentsChanged}
     />
   ) : null;
 

@@ -75,6 +75,23 @@ export const paymentsHe: Dictionary = {
   'Cancelled by the coach': 'בוטל על ידי המאמן/ת',
   'Payment history': 'היסטוריית תשלומים',
 
+  // Payment day + one-tap marking + "Needs you" rows (owner 2026-12-20).
+  'Payment day': 'יום תשלום',
+  'Payment day:': 'יום תשלום:',
+  '{day} of the month': '{day} בחודש',
+  'Whoever has not paid by this day shows on Home under "Needs you"': 'מי שלא שילם עד היום הזה יופיע בבית, ב"דורש אותך"',
+  'Day of the month': 'יום בחודש',
+  'Another day': 'יום אחר',
+  '1 to 28': '1 עד 28',
+  'Enter a day from 1 to 28.': 'יש להזין יום בין 1 ל-28.',
+  '{list} and {last}': '{list} ו{last}',
+  'Late {count} days': { one: 'באיחור של יום', two: 'באיחור של יומיים', other: 'באיחור {count} ימים' },
+  'Marked as paid · {name} · {amount}': 'סומן כשולם · {name} · {amount}',
+  'Another amount or date': 'סכום או תאריך אחר',
+  'No payment for {months}': 'לא התקבל תשלום על {months}',
+  'Handled · marked as paid': 'טופל · סימון כשולם',
+  'Mark as paid: {name}': 'סימון כשולם: {name}',
+
   // Wave 4 (C9): group cards and the club section of You.
   'Show {name} in the roster': 'הצגת {name} בסגל',
   'Club coaches and members': 'מאמנים וחברי המועדון',

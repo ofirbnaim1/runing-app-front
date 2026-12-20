@@ -15,8 +15,40 @@ export const METHOD_LABELS: Record<PaymentMethod, string> = {
   other: tk('Other'),
 };
 
+/** '' for a payment marked in one tap (no method). */
 export function methodLabel(method: string | null | undefined): string {
-  return method && method in METHOD_LABELS ? t(METHOD_LABELS[method as PaymentMethod]) : t('Other');
+  if (!method) return '';
+  return method in METHOD_LABELS ? t(METHOD_LABELS[method as PaymentMethod]) : t('Other');
+}
+
+/** An amount inside a Hebrew sentence (a toast): FSI…PDI keeps "350 ₪" in its own direction. */
+export function isolateLtr(text: string): string {
+  return `\u2068${text}\u2069`;
+}
+
+/** The payment days offered as chips; "Other" takes any day 1-28. */
+export const DUE_DAY_CHOICES: readonly number[] = [1, 5, 10, 15];
+export const DEFAULT_DUE_DAY = 10;
+
+export function isValidDueDay(value: string): boolean {
+  if (!/^\d{1,2}$/.test(value.trim())) return false;
+  const day = Number(value);
+  return day >= 1 && day <= 28;
+}
+
+/** The one-tap "mark as paid": what is still open, today, no method. */
+export function quickPaymentRequest(athleteId: string, period: string, amount: number, now: Date = new Date()) {
+  return { athleteId, period, amount: Math.round(amount * 100) / 100, paidAt: todayIso(now) };
+}
+
+/** "נובמבר ודצמבר": month names (no year) of YYYY-MM periods, oldest first. */
+export function formatMonthNames(periods: readonly string[]): string {
+  const names = periods.filter((p) => MONTH_PATTERN.test(p)).map((p) => {
+    const [year, mon] = p.split('-').map(Number);
+    return new Intl.DateTimeFormat(getLocale(), { month: 'long' }).format(new Date(year, mon - 1, 1));
+  });
+  if (names.length < 2) return names[0] ?? '';
+  return t('{list} and {last}', { list: names.slice(0, -1).join(', '), last: names[names.length - 1] });
 }
 
 export const STATUS_LABELS: Record<PaymentStatus, string> = {
@@ -177,10 +209,11 @@ export function isPastMonth(month: string, now: Date = new Date()): boolean {
 }
 
 /**
- * An open row (unpaid or partial) of a month that already ended is late. The API has no due day or
- * cross-month balance, so a row of the current month is never late here.
+ * Late = still open after the club's payment day: the server says so (row.late). A server without the field
+ * falls back to the old rule, an open row of a month that already ended.
  */
-export function isLateRow(row: Pick<PaymentRowDto, 'status'>, month: string, now: Date = new Date()): boolean {
+export function isLateRow(row: Pick<PaymentRowDto, 'status' | 'late'>, month: string, now: Date = new Date()): boolean {
+  if (typeof row.late === 'boolean') return row.late;
   return (row.status === 'unpaid' || row.status === 'partial') && isPastMonth(month, now);
 }
 
