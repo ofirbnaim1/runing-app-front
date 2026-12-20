@@ -56,9 +56,12 @@ async function swipe(page: Page, name: string, dx: number, release = true) {
   }, { dx, release });
 }
 
-test('the ✓ is on every row that can close, and a review row has none', async ({ page }) => {
+// Owner 2026-12-20: on the phone a card closes by swipe only (no ✓); on the computer the ✓ is on every card that can close.
+test('the ✓ is on every card that can close on the computer, none on the phone, and a review card has none', async ({ page }, info) => {
   await openToday(page);
-  await expect(row(page, 'בדיקה אחת').locator('[data-today-handle]')).toBeVisible();
+  const handle = row(page, 'בדיקה אחת').locator('[data-today-handle]');
+  if (info.project.name === 'phone') await expect(handle).toBeHidden();
+  else await expect(handle).toBeVisible();
   await expect(row(page, 'בדיקה שלוש').locator('[data-today-handle]')).toHaveCount(0);
   await expect(page.getByText('החלקה על שורה מסמנת כטופל')).toHaveCount(0);
 });

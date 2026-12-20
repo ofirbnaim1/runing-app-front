@@ -3742,10 +3742,38 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-cm-tier { display: flex; min-width: 0; align-items: center; gap: 8px; margin: 4px 0 0; }
 .g-cm-tier-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--g-bad); flex-shrink: 0; }
 .g-cm-tier[data-tier="important"] .g-cm-tier-dot { background: var(--g-partial); }
-.g-cm-tier[data-tier="info"] .g-cm-tier-dot { background: var(--g-planned); }
+.g-cm-tier[data-tier="info"] .g-cm-tier-dot, .g-cm-tier-dot[data-tier="info"] { background: var(--g-planned); }
+.g-cm-tier-dot[data-tier="important"] { background: var(--g-partial); }
 /* "Needs you" rows: one look for every tier - plain lines with a hairline between them; the severity is a dot on the avatar. */
 .g-cm-card { position: relative; display: flex; min-width: 0; flex-direction: column; gap: 6px; padding: 10px 2px; background: none; touch-action: pan-y; overflow-x: clip; }
-.g-cm-rows > li + li { border-top: 1px solid var(--g-hair); }
+.g-cm-rows > li + li:not(.g-cm-athlete) { border-top: 1px solid var(--g-hair); }
+/* Today, "needs you" (owner 2026-12-20): every card is an athlete card in the roster line's proportions (radius,
+   10x12 padding, 76px, a 44px photo, name 15, lines 13); the stripe on the start edge is the severity colour. */
+.g-cm-card.g-cm-athlete {
+  --sev: var(--g-planned);
+  gap: 6px; min-height: 76px; padding: 10px 12px; justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--sev) 45%, transparent); border-radius: var(--g-r-md); background: rgba(255, 255, 255, 0.04);
+}
+.g-cm-athlete[data-severity="urgent"] { --sev: var(--g-bad); }
+.g-cm-athlete[data-severity="important"] { --sev: var(--g-partial); }
+.g-cm-athlete::before { content: ""; position: absolute; z-index: 1; inset-block: 12px; inset-inline-start: -1px; width: 3px; border-radius: 3px; background: var(--sev); }
+.g-cm-athlete-row { display: flex; min-width: 0; align-items: center; gap: 12px; }
+.g-cm-athlete .g-cm-athlete-row > .g-avatar { flex: none; }
+.g-cm-athlete-name { font-size: 0.9375rem; font-weight: 600; line-height: 1.25; }
+.g-cm-athlete .g-cm-reason { font-size: 0.8125rem; }
+.g-cm-card-act { display: flex; flex: none; align-items: center; gap: 6px; }
+/* The phone closes a card by swiping; the computer shows the ✓ (below, in the computer block). */
+.g-cm-athlete .g-cm-handle { display: none; }
+/* Further reasons: under the name (past the 44px photo), full width, each with its action on the trailing edge. */
+.g-cm-rest { display: flex; min-width: 0; flex-direction: column; gap: 8px; padding-inline-start: 56px; }
+.g-cm-more { display: flex; min-width: 0; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--g-hair-soft, var(--g-hair)); }
+/* Shortcuts above the card: the week proposal and review buttons, changes to approve, race goals. */
+.g-cm-shortcuts { display: flex; min-width: 0; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.g-cm-shortcuts:empty { display: none; }
+.g-cm-shortcuts > * { min-width: 0; }
+.g-cm-shortcuts .g-cm-proposal-actions { flex: 1 1 100%; flex-wrap: wrap; overflow: visible; padding-block: 0; }
+.g-cm-shortcuts .g-cm-lead-row { width: auto; max-width: 100%; padding: 8px 12px; border: 1px solid var(--g-hair); border-radius: var(--g-r-md); background: rgba(255, 255, 255, 0.04); }
+.g-cm-shortcuts .g-cm-lead-block { flex: 1 1 100%; padding: 12px; border: 1px solid var(--g-hair); border-radius: var(--g-r-md); background: rgba(255, 255, 255, 0.04); }
 .g-cm-slide { display: flex; min-width: 0; flex-direction: column; gap: 6px; transition: transform 0.2s ease; }
 .g-cm-card[data-swiping="true"] .g-cm-slide, .g-cm-card[data-swiping="true"] .g-cm-swipe-reveal { transition: none; }
 /* What a left swipe does, uncovered on the right edge as the row moves away. */
@@ -3756,11 +3784,6 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-cm-swipe-reveal[data-armed="true"] svg { transform: scale(1.2); }
 .g-cm-swipe-reveal[data-tone="locked"] { background: color-mix(in srgb, var(--g-text) 7%, transparent); color: var(--g-text-2, var(--g-muted)); font-weight: 500; }
 .g-cm-card:focus-within { border-radius: 10px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--g-accent) 45%, transparent); }
-.g-cm-sev { position: relative; display: inline-grid; flex-shrink: 0; }
-.g-cm-sev::after { content: ""; position: absolute; inset-block-end: -1px; inset-inline-end: -1px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--g-bg, #14121a); background: var(--sev, transparent); }
-.g-cm-sev[data-severity="urgent"] { --sev: var(--g-bad); }
-.g-cm-sev[data-severity="important"] { --sev: var(--g-partial); }
-.g-cm-sev[data-severity="info"] { --sev: var(--g-planned); }
 /* The reason reads as icon + words on the row, never a pill: no ring either (the neutral tone draws it with a shadow). */
 .g-cm-reason.g-badge { padding: 0; border: 0; background: none; box-shadow: none; }
 /* The week proposal and race goals open the list as rows of the same card. */
@@ -3806,9 +3829,6 @@ button.g-usage-card { font: inherit; color: inherit; cursor: pointer; }
 .g-cm-mini.g-icon-btn svg { width: 14px; height: 14px; }
 .g-cm-mini::after { content: ""; position: absolute; inset: -9px -4px; }
 .g-cm-detail { white-space: pre-line; }
-/* "For your information" rows: plain lines under the tier heading, a hairline between them, no card. */
-.g-cm-card.g-cm-plain { padding: 8px 2px; border: 0; border-radius: 0; background: none; }
-.g-cm-card.g-cm-plain + .g-cm-card.g-cm-plain { border-top: 1px solid var(--g-hair); }
 .g-cm-quote { margin: 0; padding: 6px 10px; border-radius: 12px; border-start-start-radius: 4px; background: rgba(255, 255, 255, 0.06); font-size: 0.85rem; color: var(--g-text); overflow-wrap: anywhere; }
 .g-cm-reply { display: flex; min-width: 0; gap: 6px; align-items: center; }
 .g-cm-reply input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--g-hair); background: rgba(255, 255, 255, 0.05); color: var(--g-text); font: inherit; font-size: 0.9rem; }
@@ -3830,13 +3850,13 @@ button.g-usage-card { font: inherit; color: inherit; cursor: pointer; }
 }
 
 /* Coach morning, stage 3: today grid, the group's week, the 7-day strip, quick actions. */
-/* Six avatars a row on every width: 18 athletes fit three rows, 30 fit five. */
-.g-cm-att { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px 4px; }
+/* Five 44px avatars a row on every width (owner 2026-12-20: a little bigger, and the computer too). */
+.g-cm-att { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 4px; }
 .g-cm-att-cell { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 3px; padding: 2px 0; border-radius: 10px; color: inherit; text-decoration: none; }
 .g-cm-att-cell:hover .g-cm-att-ring { transform: translateY(-1px); }
 .g-cm-att-cell:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
 .g-cm-att-ring { --c: var(--g-hair-strong); display: grid; place-items: center; padding: 2px; border-radius: 50%; border: 2px solid var(--c); transition: transform 0.15s ease; }
-.g-cm-att-ring .g-avatar { width: 34px; height: 34px; font-size: 12px; }
+.g-cm-att-ring .g-avatar { width: 44px; height: 44px; font-size: 14px; }
 .g-cm-att-ring[data-state="completed"] { --c: var(--g-good); }
 .g-cm-att-ring[data-state="partial"] { --c: var(--g-partial); }
 .g-cm-att-ring[data-state="missed"] { --c: var(--g-bad); }
@@ -3844,9 +3864,9 @@ button.g-usage-card { font: inherit; color: inherit; cursor: pointer; }
 .g-cm-att-ring[data-state="unplanned"] { --c: rgba(255, 255, 255, 0.42); border-style: dashed; }
 .g-cm-att-ring[data-state="rest"] { --c: var(--g-hair); }
 [data-attendance="rest"] .g-cm-att-cell { opacity: 0.45; }
-.g-cm-att-name { max-width: 100%; text-align: center; font-size: 0.75rem; line-height: 1.2; color: var(--g-text); }
+.g-cm-att-name { max-width: 100%; text-align: center; font-size: 0.8125rem; font-weight: 600; line-height: 1.2; color: var(--g-text); }
 .g-cm-att-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; line-height: 1.2; color: var(--g-muted); }
-/* The computer's row parts (full name, status tag); the phone keeps the avatar grid. */
+/* Row parts kept in the markup for its labels; the grid shows the avatar and first name everywhere. */
 .g-cm-att-full, .g-cm-att-tag, .g-cm-att-when { display: none; }
 /* Coach athlete page, board tab: the computer lays these two wrappers out as columns; on the phone they vanish. */
 .g-av-side, .g-av-main { display: contents; }
@@ -3893,6 +3913,8 @@ button.g-usage-card { font: inherit; color: inherit; cursor: pointer; }
 .g-cm-actions .g-btn svg { width: 16px; height: 16px; }
 .g-cm-badge { display: inline-grid; min-width: 18px; height: 18px; place-items: center; padding: 0 5px; border-radius: 999px; background: var(--g-accent); color: #17151d; font-size: 0.6875rem; font-weight: 700; }
 .g-cm-badge-warn { background: var(--g-partial); }
+/* A count with its word ("מוכנים 3"): the number alone did not say what it counts (owner 2026-12-20). */
+.g-cm-badge.g-cm-badge-word { height: auto; padding: 2px 8px; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* "שבוע מוצע" + "תחקיר הצעות" at the top of "Needs you": the quick-action buttons, with room before the first row. */
 .g-cm-proposal-actions { padding-block: 2px 10px; }
 @media (prefers-reduced-motion: reduce) {
@@ -4676,67 +4698,10 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
   [data-testid='recent-runs'] .g-workout-row-meta > [data-part='pace'] { grid-column: 3; grid-row: 1 / span 2; font-size: var(--t-body); color: var(--g-text-2); }
   [data-testid='recent-runs'] .g-workout-row-chip { grid-column: 5; justify-self: end; }
 
-  /* Today, "needs you": each reason of an athlete is a row — tag, text, its action at the end. */
-  .g-cm-item {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 10px;
-    min-height: 44px;
-    padding: 6px 0;
-    border-top: 1px solid var(--g-hair-soft);
-  }
+  /* Today, athlete cards on the computer: the ✓ is there on every card that can close (owner 2026-12-20). */
+  .g-cm-athlete .g-cm-handle { display: inline-grid; }
 
-  .g-cm-item-main {
-    display: flex;
-    min-width: 0;
-    flex: 1 1 0;
-    flex-flow: row wrap;
-    align-items: baseline;
-    gap: 2px 12px;
-  }
 
-  /* Today card: a row per athlete (avatar, full name, the line, the status tag) instead of the phone's avatar grid. */
-  .g-cm-att { display: flex; flex-direction: column; gap: 0; }
-  .g-cm-att-cell {
-    flex-direction: row;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 4px;
-    border-top: 1px solid var(--g-hair-soft);
-    border-radius: 0;
-  }
-  .g-cm-att-cell:hover { background: rgba(255, 255, 255, 0.04); }
-  .g-cm-att-cell:hover .g-cm-att-ring { transform: none; }
-  .g-cm-att-ring { padding: 0; border: 0; }
-  .g-cm-att-name { display: none; }
-  .g-cm-att-full { display: block; flex: 1 1 0; text-align: start; font-size: 15px; color: var(--g-text); }
-  .g-cm-att-sub { flex: none; max-width: none; font-size: 14px; color: var(--g-text-2); }
-  .g-cm-att-when { display: inline; }
-  .g-cm-att-tag {
-    --c: var(--g-status-neutral);
-    display: inline-flex;
-    order: 3;
-    flex: none;
-    align-items: center;
-    height: 24px;
-    padding: 0 10px;
-    border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
-    border-radius: 999px;
-    color: var(--c);
-    font-size: 12.5px;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-  .g-cm-att-tag[data-state='completed'] { --c: var(--g-good); }
-  .g-cm-att-tag[data-state='partial'] { --c: var(--g-partial); }
-  .g-cm-att-tag[data-state='missed'] { --c: var(--g-bad); }
-  .g-cm-att-tag[data-state='planned'] { --c: var(--g-planned); }
-  .g-cm-att-tag[data-state='rest'] { display: none; }
-  [data-section='today'] .g-cm-legend { display: none; }
-
-  .g-cm-item-main > .g-cm-reason { align-self: center; }
-  .g-cm-item-main > .g-cm-detail { flex: 1 1 12rem; }
 }
 
 /* Athlete workouts on the computer (2026-11-23 redesign): the month is the page, a day holds its workouts by

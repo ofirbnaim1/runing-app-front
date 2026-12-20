@@ -4,10 +4,19 @@ import test from 'node:test';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 
-test('the ✓ is on the row everywhere: not hidden on touch, not waiting for hover', () => {
+// Owner 2026-12-20 (athlete cards on Today): the phone closes a card by swipe only, with no ✓ on the card;
+// the computer shows the ✓ on every card that can close, always (never waiting for hover).
+test('the ✓: none on a phone card, always there on a computer card', () => {
   const css = read('src/styles/glass.css');
-  assert.doesNotMatch(css, /\[data-today-handle\]\s*\{[^}]*(display:\s*none|opacity:\s*0)/);
+  assert.match(css, /\.g-cm-athlete \.g-cm-handle \{ display: none; \}/);
+  const desktop = css.slice(css.indexOf('/* Today, athlete cards on the computer'));
+  assert.match(desktop, /\.g-cm-athlete \.g-cm-handle \{ display: inline-grid; \}/);
+  assert.doesNotMatch(css, /\.g-cm-handle\s*\{[^}]*opacity:\s*0/);
   assert.doesNotMatch(css, /g-cm-swipe-hint/);
+  // A late payment's ✓ means "paid": it is not the card's handle and stays on the phone.
+  const inbox = read('src/app/components/coach/CoachTodayInbox.tsx');
+  assert.match(inbox, /className="g-icon-btn g-cm-mini g-cm-handle" data-today-handle/);
+  assert.match(inbox, /className="g-icon-btn g-cm-mini"\s+data-today-handle\s+data-testid="late-payment-paid"/);
 });
 
 test('a swipe closes only through the left-swipe rule, and a cancelled touch closes nothing', () => {

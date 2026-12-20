@@ -47,7 +47,7 @@ export const todayHe: Dictionary = {
   "Only unplanned runs on this day": "ביום הזה יש רק ריצות שלא תוכננו",
   // Today re-spec (2026-11-03): one look for today, what needs you and the week.
   "ran as planned": "ביצעו",
-  "Needs you now": "דורש אותך",
+  "Needs you now": "לטיפול",
   "Handled · {count}": "טופל · {count}",
   "Closes only on review": "נסגר רק בבדיקה",
   "Closes only on approval": "נסגר רק באישור",

@@ -13,7 +13,6 @@ import { ProposalNotesReportLead } from '../components/coach/proposal-review/Pro
 import { ProposalBuildRunLead } from '../components/coach/proposal-review/ProposalBuildRun';
 import { DayReportPanel } from '../components/coach/DayReportPanel';
 import { CoachQuickActions, CoachTodayActions } from '../components/coach/morning/CoachQuickActions';
-import { TeamWeekCard } from '../components/coach/morning/TeamWeekCard';
 import { TodayAttendanceGrid } from '../components/coach/morning/TodayAttendanceGrid';
 import type { CoachDayReportResponse } from '../api/day-report-contracts';
 import { fetchCoachConversationUnreadCount } from '../api/workout-threads';
@@ -21,7 +20,6 @@ import { fetchLatePayments, type LatePaymentItemDto } from '../api/payments';
 import {
   GlassEmptyState,
   GlassLoadingState,
-  GlassSkeleton,
   PageHeader,
 } from '../components/glass';
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
@@ -55,6 +53,8 @@ export function PlanningDashboard() {
   const [proposals, setProposals] = useState<MetricProposalDto[]>([]);
   const [proposalsError, setProposalsError] = useState(false);
   const [ranToday, setRanToday] = useState<{ done: number; total: number } | null>(null);
+  // The inbox cards show the athletes' photos; the day report already carries them (signed URLs).
+  const [photos, setPhotos] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [unread, setUnread] = useState<number | null>(null);
   const { authContext } = useSession();
   const now = new Date();
@@ -131,6 +131,7 @@ export function PlanningDashboard() {
   const onTodayReport = useCallback((report: CoachDayReportResponse | null) => {
     if (!report) return;
     setRanToday({ done: report.summary.completed + report.summary.partial, total: report.summary.athletesPlanned });
+    setPhotos(new Map(report.athletes.filter((athlete) => athlete.profileImageUrl).map((athlete) => [athlete.athleteId, athlete.profileImageUrl as string])));
   }, []);
 
   const onProposalDecided = useCallback((decision: MetricProposalDecision) => {
@@ -167,6 +168,7 @@ export function PlanningDashboard() {
       lead={<><WeekProposalCard /><ProposalNotesReportLead /><ProposalBuildRunLead /><RaceGoalSuggestions embedded /></>}
       latePayments={latePayments}
       onPaymentsChanged={onPaymentsChanged}
+      photos={photos}
     />
   ) : null;
 
@@ -198,7 +200,8 @@ export function PlanningDashboard() {
 
       <CoachBirthdaysCard />
 
-      {/* Phone: today, what needs you, the week. Desktop: what needs you on the wide start column, today and the week beside it. */}
+      {/* Phone: today, then what needs you. Desktop: what needs you on the wide start column, today beside it.
+          The group's week card left the screen (owner 2026-12-20: not interesting). */}
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-[auto_1fr] lg:items-start">
         <div className="min-w-0 lg:col-start-2 lg:row-start-1">
           <TodayAttendanceGrid back={hubBack()} allLink="/planning?tab=day" onReport={onTodayReport} />
@@ -207,11 +210,6 @@ export function PlanningDashboard() {
           {inbox}
         </div>
         <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-2">
-          {data ? (
-            <TeamWeekCard data={data} back={hubBack()} />
-          ) : dashboard.status === 'loading' ? (
-            <GlassSkeleton height={212} style={{ borderRadius: 'var(--g-card-radius)' }} />
-          ) : null}
           <AppUsageCard />
         </div>
       </div>
