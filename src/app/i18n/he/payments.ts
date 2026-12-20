@@ -91,6 +91,8 @@ export const paymentsHe: Dictionary = {
   'No payment for {months}': 'לא התקבל תשלום על {months}',
   'Handled · marked as paid': 'טופל · סימון כשולם',
   'Mark as paid: {name}': 'סימון כשולם: {name}',
+  'Set amount': 'הגדרת סכום',
+  'Monthly subscription: {name}': 'מנוי חודשי: {name}',
 
   // Wave 4 (C9): group cards and the club section of You.
   'Show {name} in the roster': 'הצגת {name} בסגל',
