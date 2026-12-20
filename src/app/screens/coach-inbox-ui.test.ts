@@ -39,10 +39,10 @@ test('the hub is one page with three surfaces: today, what needs you, the week; 
   // Phone order: today first, then what needs you, then the week. Desktop: what needs you wide on the start column.
   assert.match(hub, /lg:grid-cols-\[minmax\(0,7fr\)_minmax\(0,5fr\)\]/);
   assert.ok(hub.indexOf('<TodayAttendanceGrid') < hub.indexOf('{inbox}'));
-  assert.ok(hub.indexOf('{inbox}') < hub.indexOf('<TeamWeekCard'));
+  assert.doesNotMatch(hub, /TeamWeekCard/);
   assert.match(hub, /lg:col-start-2 lg:row-start-1">\s*<TodayAttendanceGrid/);
   assert.match(hub, /lg:col-start-1 lg:row-span-2 lg:row-start-1">\s*\{inbox\}/);
-  assert.match(hub, /<TeamWeekCard data=\{data\} back=\{hubBack\(\)\} \/>/);
+  assert.match(hub, /photos=\{photos\}/);
   assert.doesNotMatch(hub, /<TodayAttendanceGrid [^>]*pulse=/);
   // The week proposal, the notes analysis (2026-12-11) and race goals open the "needs you" list instead of stacking
   // as their own cards.

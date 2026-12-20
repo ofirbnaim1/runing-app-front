@@ -45,7 +45,7 @@ export const coachHe: Dictionary = {
   "Move the workouts": "הזזת אימונים",
   "Race soon": "מירוץ קרוב",
   "Open the race plan": "פתיחת תכנון יום התחרות",
-  "Look into": "בדוק",
+  "Look into": "בדיקה",
   "Ask them to reconnect Garmin": "לבקש לחבר מחדש את Garmin",
   "No run in 7 days": "אין ריצה ב-7 ימים",
   "Open the athlete": "פתיחת הספורטאי/ת",

@@ -34,7 +34,6 @@ import { QuickReply } from './morning/QuickReply';
 import { RaceChangeList, RaceRows } from './morning/RaceRows';
 import { CalendarEventDialog } from '../calendar-events/CalendarEventDialog';
 import { FitOneLine } from '../brand/FitOneLine';
-import { useIsDesktopShell } from '../shell/ShellSlots';
 import { createPayment, type LatePaymentItemDto } from '../../api/payments';
 import { PaidUndoToast, type PaidToast } from '../payments/PaidUndoToast';
 import { formatMoney, formatMonthNames, isolateLtr, quickPaymentRequest } from '../../utils/payments.ts';
@@ -68,6 +67,8 @@ type CoachTodayInboxProps = {
   latePayments?: ReadonlyArray<LatePaymentItemDto>;
   /** After a payment was marked or undone here (reload the late list). */
   onPaymentsChanged?: () => void;
+  /** Athlete photos by id, from the day report the Today card already loaded (the inbox items carry none). */
+  photos?: ReadonlyMap<string, string>;
 };
 
 type Toast = { rows: InboxRow[]; text: string };
@@ -229,6 +230,7 @@ export function CoachTodayInbox({
   lead,
   latePayments = NO_LATE_PAYMENTS,
   onPaymentsChanged,
+  photos,
 }: CoachTodayInboxProps) {
   // Late payments: ✓ ("Handled") = paid (owner 2026-12-20). The row leaves at once; Undo voids what was recorded.
   const [paidAthletes, setPaidAthletes] = useState<ReadonlyArray<string>>([]);
@@ -239,7 +241,6 @@ export function CoachTodayInbox({
   const lateRows = canMarkHandled ? latePayments.filter((item) => !paidAthletes.includes(item.athleteId)) : [];
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
-  const isDesktop = useIsDesktopShell();
   const [notice, setNotice] = useState('');
   const [approvedNotice, setApprovedNotice] = useState('');
   const [toast, setToast] = useState<Toast | null>(null);
@@ -461,8 +462,6 @@ export function CoachTodayInbox({
 
   // Compact rows: the actions stay on the row's own line (trailing edge), never on a line of their own.
   const rowShell = 'flex min-w-0 items-start gap-2.5';
-  // Computer (2026-11-23 redesign): the first reason is a row like the ones after it; on the phone its action stays by the name.
-  const itemRows = isDesktop;
   const actionsShell = 'flex shrink-0 items-center gap-1 self-center';
 
   const renderHandledRow = (row: InboxRow) => {
@@ -576,73 +575,64 @@ export function CoachTodayInbox({
     const raceRow = row?.reason === 'race_to_approve' ? row : null;
     const firstRace = raceRow?.races.length === 1 ? raceRow.races[0] : null;
     const raceList = raceRow && raceRow.races.length > 1 ? raceRow : null;
+    // The action sits at the card's trailing edge. The ✓ shows on a computer only: the phone closes by swipe (owner 2026-12-20).
     const firstActions = row && (!raceList || closable.length) ? (
-      <div className="flex shrink-0 items-center gap-1">
-            {raceList ? null : firstRace ? (
-              <button
-                type="button"
-                className="g-btn g-btn-sm g-cm-mini"
-                data-today-action
-                disabled={busyRace === firstRace.eventId}
-                onClick={() => void openRace(row, firstRace)}
-                title={row.info.action}
-                aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
-              >
-                {getAttentionShortAction(row.reason)}
-              </button>
-            ) : reasonAction(row, 'g-btn g-btn-sm g-cm-mini', true)}
-            {closable.length ? (
-              <button type="button" className="g-icon-btn g-cm-mini" data-today-handle onClick={() => markHandled(closable)} title={t('Mark handled')} aria-label={t('Mark handled: {name}, {label}', { name: row.name, label: row.label })}>
-                <Check aria-hidden="true" />
-              </button>
-            ) : null}
+      <div className="g-cm-card-act">
+        {raceList ? null : firstRace ? (
+          <button
+            type="button"
+            className="g-btn g-btn-sm g-cm-mini"
+            data-today-action
+            disabled={busyRace === firstRace.eventId}
+            onClick={() => void openRace(row, firstRace)}
+            title={row.info.action}
+            aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
+          >
+            {getAttentionShortAction(row.reason)}
+          </button>
+        ) : reasonAction(row, 'g-btn g-btn-sm g-cm-mini', true)}
+        {closable.length ? (
+          <button type="button" className="g-icon-btn g-cm-mini g-cm-handle" data-today-handle onClick={() => markHandled(closable)} title={t('Mark handled')} aria-label={t('Mark handled: {name}, {label}', { name: row.name, label: row.label })}>
+            <Check aria-hidden="true" />
+          </button>
+        ) : null}
       </div>
     ) : null;
-    const firstAsRow = itemRows && !raceList;
     return (
       <SwipeCard
         key={card.key}
         reveal={swipeRevealFor(card, closable, canMarkHandled)}
         peek={card.key === peekCardKey}
         onSwipe={() => markHandled(closable)}
-        className={card.severity === 'info' ? 'g-cm-card g-cm-plain' : 'g-cm-card'}
+        className="g-cm-card g-cm-athlete"
         data-today-row=""
         data-severity={card.severity}
         data-kind={first.kind}
         data-reason={row?.reason}
         data-row-key={first.key}
       >
-        <div className={rowShell}>
-          <span className="g-cm-sev" data-severity={card.severity}>
-            <GlassAvatar name={card.name} size="sm" />
-          </span>
-          <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-1">
-            {/* The name row carries the small actions; on a phone the time goes under the name so the full name fits. */}
-            <div className="flex min-w-0 items-start gap-2">
-              <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2">
-                <Link className="t-body min-w-0 text-g-text no-underline hover:underline" to={athleteViewLink(card.athleteId)} state={withBackNavigation({}, back)}><FitOneLine>{card.name}</FitOneLine></Link>
-                {time && row?.occurredAt ? <time className="g-small g-muted whitespace-nowrap" dateTime={(row.reason === 'workout_to_review' && row.runDate) || row.occurredAt}>{time}</time> : null}
-              </div>
-              {firstAsRow ? null : firstActions}
+        <div className="g-cm-athlete-row">
+          <GlassAvatar name={card.name} email={email || undefined} imageUrl={photos?.get(card.athleteId) || undefined} />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+              <Link className="g-cm-athlete-name min-w-0 text-g-text no-underline hover:underline" to={athleteViewLink(card.athleteId)} state={withBackNavigation({}, back)}><FitOneLine minPx={11}>{card.name}</FitOneLine></Link>
+              {time && row?.occurredAt ? <time className="g-small g-muted whitespace-nowrap" dateTime={(row.reason === 'workout_to_review' && row.runDate) || row.occurredAt}>{time}</time> : null}
             </div>
-            {row ? firstAsRow ? (
-              <div className="g-cm-item" data-today-first={row.reason}>
-                <div className="g-cm-item-main">
-                  <AttentionReasonBadge reason={row.reason} label={row.label} className="g-cm-reason self-start" />
-                  {row.detail ? <p className="g-small g-sub g-cm-detail m-0 break-words">{row.detail}</p> : null}
-                  {firstRace ? <RaceChangeList race={firstRace} /> : null}
-                </div>
-                {firstActions}
-              </div>
-            ) : (
-              <>
+            {row ? (
+              <div className="flex min-w-0 flex-col" data-today-first={row.reason}>
                 <AttentionReasonBadge reason={row.reason} label={row.label} className="g-cm-reason self-start" />
                 {raceList ? <RaceRows races={raceList.races} busyEventId={busyRace} onOpen={(race) => void openRace(raceList, race)} />
                   : row.detail ? <p className="g-small g-sub g-cm-detail m-0 break-words">{row.detail}</p> : null}
                 {firstRace ? <RaceChangeList race={firstRace} /> : null}
-              </>
+              </div>
             ) : null}
-            {/* Every reason has its own way in: a race to approve behind a pain report was a tag that led nowhere (owner 2026-11-04). */}
+          </div>
+          {firstActions}
+        </div>
+        {/* Every reason has its own way in: a race to approve behind a pain report was a tag that led nowhere (owner 2026-11-04).
+            The further reasons run the card's full width under the name, their action on the same trailing edge as the first. */}
+        {restAttention.length ? (
+          <div className="g-cm-rest">
             {restAttention.map((item) => item.row.reason === 'race_to_approve' && item.row.races.length ? (
               /* Races behind a more urgent reason keep their own rows, so they never wait for that reason to close. */
               <div key={item.key} className="flex min-w-0 flex-col gap-1" data-today-more={item.row.reason}>
@@ -650,8 +640,8 @@ export function CoachTodayInbox({
                 <RaceRows races={item.row.races} busyEventId={busyRace} onOpen={(race) => void openRace(item.row, race)} />
               </div>
             ) : (
-              <div key={item.key} className="g-cm-item flex min-w-0 items-start gap-2" data-today-more={item.row.reason}>
-                <div className="g-cm-item-main flex min-w-0 flex-1 flex-col gap-0.5">
+              <div key={item.key} className="g-cm-more" data-today-more={item.row.reason}>
+                <div className="flex min-w-0 flex-1 flex-col">
                   <AttentionReasonBadge reason={item.row.reason} label={item.row.label} className="g-cm-reason self-start" />
                   {item.row.detail ? <p className="g-small g-sub g-cm-detail m-0 break-words">{item.row.detail}</p> : null}
                 </div>
@@ -659,7 +649,7 @@ export function CoachTodayInbox({
               </div>
             ))}
           </div>
-        </div>
+        ) : null}
         {first.kind === 'proposal' ? renderProposal(first, true, email) : null}
         {restProposals.map((item) => renderProposal(item, false, email))}
         {reply ? <QuickReply threadKey={reply.threadKey} athleteEmail={email} name={card.name} onSent={() => markHandled([reply.row])} /> : null}
@@ -669,9 +659,9 @@ export function CoachTodayInbox({
   };
 
   const renderDrafts = () => drafts ? (
-    <li className="g-cm-card" data-severity="important" data-today-row="" data-kind="drafts" key="drafts">
+    <li className="g-cm-card g-cm-athlete" data-severity="important" data-today-row="" data-kind="drafts" key="drafts">
       <div className={rowShell}>
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/5 text-g-text" aria-hidden="true"><Send className="h-4 w-4 rtl:-scale-x-100" /></span>
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/5 text-g-text" aria-hidden="true"><Send className="h-4 w-4 rtl:-scale-x-100" /></span>
         <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-0.5">
           <span className="t-body min-w-0 text-g-text">{tn(drafts.workoutCount, '{count} drafts not sent', '{count} drafts not sent')}</span>
           <span className="g-small g-muted">{t("Next week's drafts")} · {tn(drafts.athleteCount, '{count} athlete', '{count} athletes')}</span>
@@ -705,9 +695,9 @@ export function CoachTodayInbox({
   };
 
   const renderLatePayment = (item: LatePaymentItemDto) => (
-    <li className="g-cm-card" data-severity="info" data-today-row="" data-kind="payment-late" key={`payment::${item.athleteId}`} data-testid="late-payment-row">
+    <li className="g-cm-card g-cm-athlete" data-severity="info" data-today-row="" data-kind="payment-late" key={`payment::${item.athleteId}`} data-testid="late-payment-row">
       <div className={rowShell}>
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/5 text-g-text" aria-hidden="true"><Wallet className="h-4 w-4" /></span>
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/5 text-g-text" aria-hidden="true"><Wallet className="h-4 w-4" /></span>
         <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-0.5">
           <FitOneLine className="t-body text-g-text" minPx={11}>{item.athleteName}</FitOneLine>
           {/* Two lines that never break inside: the months, then the amount and how late. */}
@@ -747,12 +737,12 @@ export function CoachTodayInbox({
     const count = cards.length + (extra ? 1 : 0) + late.length;
     return (
       <section key={severity} className="flex min-w-0 flex-col gap-2" aria-labelledby={`hub-tier-${severity}`}>
-        <h3 className="g-cm-tier g-label" id={`hub-tier-${severity}`} data-tier={severity}>
+        <h3 className="g-cm-tier g-label sr-only" id={`hub-tier-${severity}`} data-tier={severity}>
           <span className="g-cm-tier-dot" aria-hidden="true" />
           {t(TIER_LABEL[severity])}
           <span className="g-num opacity-70" dir="ltr">{count}</span>
         </h3>
-        <ul className="g-cm-rows m-0 flex min-w-0 list-none flex-col p-0">
+        <ul className="g-cm-rows m-0 flex min-w-0 list-none flex-col gap-2 p-0">
           {extra}
           {cards.map(renderCard)}
           {late.map(renderLatePayment)}
@@ -779,6 +769,8 @@ export function CoachTodayInbox({
   };
 
   return (
+    <>
+    {lead ? <div className="g-cm-shortcuts" data-testid="today-shortcuts">{lead}</div> : null}
     <GlassCard as="section" aria-labelledby="hub-attention" className="flex min-w-0 flex-col gap-2">
       <div className="flex min-w-0 items-baseline gap-2">
         <h2 className="g-label m-0 outline-none" id="hub-attention" ref={headingRef} tabIndex={-1}>
@@ -786,8 +778,6 @@ export function CoachTodayInbox({
         </h2>
         {cardCount > 0 ? <span className="g-small g-muted g-num" dir="ltr">{cardCount}</span> : null}
       </div>
-
-      {lead ? <div className="g-cm-lead flex min-w-0 flex-col">{lead}</div> : null}
 
       {notice ? <p className="g-small m-0 text-missed" role="alert">{notice}</p> : null}
       {approvedNotice ? <p className="g-small m-0 text-g-accent" role="status">{approvedNotice}</p> : null}
@@ -810,6 +800,11 @@ export function CoachTodayInbox({
       ) : (
         <div ref={listRef} onKeyDown={onListKeyDown} aria-keyshortcuts="J K E" className="flex min-w-0 flex-col gap-3" role="group" aria-label={t('Needs you')}>
           {(['urgent', 'important', 'info'] as const).map(renderTier)}
+          <ul className="g-cm-legend m-0 list-none p-0" aria-hidden="true" data-testid="today-severity-legend">
+            {(['urgent', 'important', 'info'] as const).map((severity) => (
+              <li key={severity}><span className="g-cm-tier-dot" data-tier={severity} />{t(TIER_LABEL[severity])}</li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -864,5 +859,6 @@ export function CoachTodayInbox({
       ) : null}
       <PaidUndoToast toast={paidToast} onClose={() => setPaidToast(null)} onUndone={() => onPaymentsChanged?.()} />
     </GlassCard>
+    </>
   );
 }

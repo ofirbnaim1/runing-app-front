@@ -30,8 +30,8 @@ export function WeekProposalCard() {
       >
         <CalendarRange aria-hidden="true" />
         {t('Week proposal')}
-        {ready ? <span className="g-cm-badge g-num" aria-hidden="true">{ready}</span> : null}
-        {review ? <span className="g-cm-badge g-cm-badge-warn g-num" aria-hidden="true">{review}</span> : null}
+        {ready ? <span className="g-cm-badge g-cm-badge-word" aria-hidden="true">{t('Ready {count}', { count: ready })}</span> : null}
+        {review ? <span className="g-cm-badge g-cm-badge-warn g-cm-badge-word" aria-hidden="true">{t('To review {count}', { count: review })}</span> : null}
       </Link>
       <Link className="g-btn g-btn-sm" to={PROPOSAL_REVIEW_PATH} data-testid="home-proposal-debrief-link">
         <ClipboardCheck aria-hidden="true" />
