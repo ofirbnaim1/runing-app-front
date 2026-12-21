@@ -6,6 +6,7 @@ import type {
 } from '../api/race-forecasts.ts';
 import { t, tn } from '../i18n/i18n.ts';
 import { formatDurationUnits } from './formatters.ts';
+import { raceVdot } from './vdot.ts';
 import {
   buildNegativeSplit,
   classifyRaceDistance,
@@ -173,25 +174,13 @@ export function forecastImpacts(forecast: RaceForecast): ImpactRow[] {
   ];
 }
 
-// Daniels & Gilbert, as the backend RaceForecastCalculator: the race time a VDOT predicts at a distance.
-function oxygenCost(metersPerMinute: number) {
-  return -4.6 + 0.182258 * metersPerMinute + 0.000104 * metersPerMinute * metersPerMinute;
-}
-function sustainableFraction(minutes: number) {
-  return 0.8 + 0.1894393 * Math.exp(-0.012778 * minutes) + 0.2989558 * Math.exp(-0.1932605 * minutes);
-}
-function vdotOf(km: number, seconds: number) {
-  const minutes = seconds / 60;
-  return oxygenCost((km * 1000) / minutes) / sustainableFraction(minutes);
-}
-
 /** The time a VDOT predicts at a distance, in whole seconds (the "שווה ערך" column of the evidence). */
 export function equivalentSeconds(vdot: number, km: number): number {
   let lo = 60;
   let hi = 40_000;
   for (let i = 0; i < 60; i += 1) {
     const mid = (lo + hi) / 2;
-    if (vdotOf(km, mid) > vdot) lo = mid;
+    if (raceVdot(km, mid) > vdot) lo = mid;
     else hi = mid;
   }
   return Math.round((lo + hi) / 2);

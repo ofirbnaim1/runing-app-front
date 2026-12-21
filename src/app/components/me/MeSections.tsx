@@ -1,14 +1,13 @@
 import { useState, type ReactNode } from 'react';
-import { Check, ChevronRight, FileText, HeartPulse, KeyRound, Languages, LogOut, Shield, ShieldCheck, Trophy } from 'lucide-react';
+import { Check, ChevronRight, FileText, HeartPulse, KeyRound, Languages, LogOut, Shield, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router';
-import { BottomSheet, CardFooter, CardHeader, CardHeaderAction, CollapsibleCard, GlassAvatar, GlassCard, ToneBadge } from '../glass';
+import { BottomSheet, CardFooter, CardHeader, CardHeaderAction, CollapsibleCard, GlassAvatar, GlassCard } from '../glass';
 import { useI18n } from '../../i18n/I18nProvider.tsx';
 import { t, type Lang } from '../../i18n/i18n.ts';
 import { withBackNavigation } from '../../navigation/backNavigation';
 import { HEALTH_DECLARATION_PATH, athleteStatusLabel } from '../../utils/healthDeclaration.ts';
 import type { AthleteTrainingProfileDto, MyProfileDto } from '../../api/contracts';
 import { mapPaceTableForDisplay, mapZonesForDisplay, describeZoneMethod } from '../../utils/trainingProfile';
-import { personalRecordApprovalLabel } from '../../utils/athleteMetrics';
 import {
   buildPersonalBestTiles,
   deriveTrainingPaces,
@@ -16,6 +15,7 @@ import {
   runnerSectionTitle,
 } from '../../utils/me';
 import { GarminSettingsCard, meRowClass } from './GarminSettingsCard';
+import { PersonalBestTiles } from './PersonalBestTiles';
 import { SavedAccountsList } from './SavedAccountsList';
 import { listSavedAccounts } from '../../saved-accounts';
 import { FitOneLine } from '../brand/FitOneLine';
@@ -142,28 +142,8 @@ export function MeRunnerCard({
       </div>
 
       <div className="min-w-0">
-        <h3 className="g-small g-sub m-0 mb-1 inline-flex items-center gap-1.5">
-          <Trophy aria-hidden="true" className="h-3.5 w-3.5 text-partial" />
-          {t('Personal bests')}
-        </h3>
-        <ul className="m-0 flex list-none flex-col p-0" data-testid="me-bests">
-          {tiles.map((tile) => (
-            <li key={tile.key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 border-t border-[var(--g-hair-soft)] py-2.5 first:border-0" data-empty={tile.time ? undefined : 'true'}>
-              <span className="t-body min-w-0 break-words text-g-text">{tile.label}</span>
-              {tile.time
-                ? <span className="g-num text-[20px] font-semibold text-g-text"><bdi dir="ltr">{tile.time}</bdi></span>
-                : <span className="t-body text-g-muted">{t('Not set')}</span>}
-              {tile.time ? (
-                <span className="g-small g-muted col-span-2 flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="g-num">{tile.date || t('No date')}</span>
-                  {tile.place ? <span className="min-w-0 break-words" data-record-place>· {tile.place}</span> : null}
-                  {tile.status ? <ToneBadge tone={tile.status === 'rejected' ? 'missed' : 'partial'} plain>{personalRecordApprovalLabel(tile.status)}</ToneBadge> : null}
-                </span>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-        {!anyBest && athleteView ? <p className="g-small g-muted m-0 mt-1">{t('Add a personal best with its date to get your training paces.')}</p> : null}
+        <PersonalBestTiles tiles={tiles} testId="me-bests" />
+        {!anyBest && athleteView ? <p className="g-small g-muted m-0 mt-2">{t('Add a personal best with its date to get your training paces.')}</p> : null}
       </div>
 
       {onEdit ? <CardFooter className={ME_FOOTER}><CardHeaderAction onClick={onEdit} data-testid="me-edit-runner">{t('Edit')}</CardHeaderAction></CardFooter> : null}
