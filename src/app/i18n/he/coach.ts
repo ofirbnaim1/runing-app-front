@@ -565,6 +565,7 @@ export const coachHe: Dictionary = {
   "No step result": "אין תוצאה לפי מקטעים",
   "{count} fast": "{count} מהיר",
   "~{km} km": "~{km} ק\"מ",
+  "Planned {km} km": "תוכנן {km} ק\"מ",
   "{count} slow": "{count} איטי",
   "All in range": "הכול בטווח",
   "Team pulse": "דופק הקבוצה",

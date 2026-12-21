@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { getCoachDayReport } from '../../../api/coach';
 import { toApiError } from '../../../api/client';
@@ -6,12 +6,15 @@ import type { CoachDayAthlete, CoachDayReportResponse } from '../../../api/day-r
 import { t, tn } from '../../../i18n/i18n.ts';
 import { withBackNavigation } from '../../../navigation/backNavigation';
 import { isEndpointUnavailable } from '../../../utils/coachGlass';
-import { describeAttendance, getAttendanceState, sortAttendance, type AttendanceState } from '../../../utils/coachMorning';
+import { describeAttendance, describeSkippedPlan, getAttendanceState, sortAttendance, type AttendanceState } from '../../../utils/coachMorning';
 import { describePlannedFor } from '../../../utils/dayReport.ts';
 import { FitOneLine } from '../../brand/FitOneLine';
 import { GlassAvatar, GlassErrorState, GlassSkeleton } from '../../glass';
 
 type BackTarget = { to: string; label: string };
+
+/** Under the 10 minutes the server signs a photo for, so a return never shows an expired one. */
+export const TODAY_REFRESH_AFTER_MS = 5 * 60 * 1000;
 
 type GridState =
   | { status: 'loading' }
@@ -79,19 +82,40 @@ export function TodayAttendanceGrid({ back, allLink, onReport }: {
   onReport?: (report: CoachDayReportResponse | null) => void;
 }) {
   const [state, setState] = useState<GridState>({ status: 'loading' });
-  const [reloadKey, setReloadKey] = useState(0);
+  const [reload, setReload] = useState({ key: 0, silent: false });
+  const loadedAt = useRef(0);
+
+  // Back in the app after a while: load the day again without the skeleton. The photos are signed for 10 minutes;
+  // a phone that kept the home open asked for them again later, got 403 and fell back to initials (owner
+  // 2026-12-21: "I see only the letters"). The rings get the runs done meanwhile too.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || !loadedAt.current) return;
+      if (Date.now() - loadedAt.current < TODAY_REFRESH_AFTER_MS) return;
+      setReload((value) => ({ key: value.key + 1, silent: true }));
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('pageshow', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', onVisible);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
-    setState({ status: 'loading' });
+    if (!reload.silent) setState({ status: 'loading' });
     getCoachDayReport()
       .then((data) => {
         if (cancelled) return;
+        loadedAt.current = Date.now();
         setState({ status: 'ready', data });
         onReport?.(data);
       })
       .catch((error) => {
         if (cancelled) return;
+        // A silent refresh that fails keeps the day already shown.
+        if (reload.silent) return;
         onReport?.(null);
         setState(isEndpointUnavailable(error)
           ? { status: 'unavailable' }
@@ -102,7 +126,7 @@ export function TodayAttendanceGrid({ back, allLink, onReport }: {
     };
     // onReport is a state setter of the hub; reloading follows the retry key only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reloadKey]);
+  }, [reload]);
 
   if (state.status === 'unavailable') return null;
 
@@ -113,7 +137,7 @@ export function TodayAttendanceGrid({ back, allLink, onReport }: {
           variant="inline"
           title={t('Could not load the training day')}
           description={state.message}
-          onRetry={() => setReloadKey((value) => value + 1)}
+          onRetry={() => setReload((value) => ({ key: value.key + 1, silent: false }))}
         />
       ) : (
         <TodayGridBody data={state.data} back={back} allLink={allLink} />
@@ -125,8 +149,11 @@ export function TodayAttendanceGrid({ back, allLink, onReport }: {
 export function TodayGridBody({ data, back, allLink }: { data: CoachDayReportResponse; back: BackTarget; allLink: string }) {
   const { summary } = data;
   const athletes = sortAttendance(data.athletes);
-  const done = summary.completed + summary.partial;
-  const unplanned = data.athletes.filter((athlete) => getAttendanceState(athlete) === 'unplanned').length;
+  // Counted from the rings, so a green ring is always in "done" (a workout of another day run today, while the day's
+  // own workout is still to run, is pending on the server).
+  const states = data.athletes.map((athlete) => getAttendanceState(athlete));
+  const done = states.filter((state) => state === 'completed').length;
+  const unplanned = states.filter((state) => state === 'unplanned').length;
 
   const pending = Math.max(0, summary.athletesPlanned - done - summary.missed);
   const bar = [
@@ -163,7 +190,9 @@ export function TodayGridBody({ data, back, allLink }: { data: CoachDayReportRes
             const attendance = getAttendanceState(athlete);
             const plannedFor = athlete.workouts.map(describePlannedFor).find(Boolean);
             const line = describeAttendance(athlete);
-            const spoken = [line, plannedFor].filter(Boolean).join(' · ');
+            const skipped = describeSkippedPlan(athlete);
+            const note = [skipped, plannedFor].filter(Boolean).join(' · ');
+            const spoken = [line, note].filter(Boolean).join(' · ');
             return (
               <li key={athlete.athleteId} className="min-w-0" data-attendance={attendance}>
                 <Link
@@ -171,7 +200,7 @@ export function TodayGridBody({ data, back, allLink }: { data: CoachDayReportRes
                   to={athleteTarget(athlete)}
                   state={withBackNavigation({ athleteEmail: athlete.email, source: 'coach-day-report' }, back)}
                   aria-label={`${athlete.displayName} · ${t(STATE_LABEL[attendance])}${spoken ? ` · ${spoken}` : ''}`}
-                  title={athlete.displayName}
+                  title={note ? `${athlete.displayName} · ${note}` : athlete.displayName}
                 >
                   <span className="g-cm-att-ring" data-state={attendance}>
                     <GlassAvatar name={athlete.displayName} email={athlete.email} imageUrl={athlete.profileImageUrl || undefined} size="sm" />
@@ -180,8 +209,8 @@ export function TodayGridBody({ data, back, allLink }: { data: CoachDayReportRes
                   {/* Computer (2026-11-23 redesign): a row per athlete — full name, the line, the status as a tag. */}
                   <FitOneLine className="g-cm-att-full" minPx={11} dir="auto">{athlete.displayName}</FitOneLine>
                   <span className="g-cm-att-tag" data-state={attendance} aria-hidden="true">{t(STATE_LABEL[attendance])}</span>
-                  {/* Run today, planned for another day: the computer row says when (the phone's avatar cell has no room). */}
-                  <span className="g-cm-att-sub g-num" dir={plannedFor ? 'auto' : 'ltr'}>{line || ' '}{plannedFor ? <span className="g-cm-att-when">{line ? ' · ' : ''}{plannedFor}</span> : null}</span>
+                  {/* The computer row adds what the phone's avatar cell has no room for: the workout not run, the day it was planned for. */}
+                  <span className="g-cm-att-sub g-num" dir={note ? 'auto' : 'ltr'}>{line || ' '}{note ? <span className="g-cm-att-when">{line ? ' · ' : ''}{note}</span> : null}</span>
                 </Link>
               </li>
             );

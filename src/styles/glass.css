@@ -3885,7 +3885,9 @@ button.g-usage-card { font: inherit; color: inherit; cursor: pointer; }
 .g-cm-att-ring[data-state="partial"] { --c: var(--g-partial); }
 .g-cm-att-ring[data-state="missed"] { --c: var(--g-bad); }
 .g-cm-att-ring[data-state="planned"] { --c: color-mix(in srgb, var(--g-planned) 80%, transparent); border-style: dashed; }
-.g-cm-att-ring[data-state="unplanned"] { --c: rgba(255, 255, 255, 0.42); border-style: dashed; }
+/* Dashed = not run yet (planned only). A run off the plan did happen: a solid milky ring (owner 2026-12-21: the
+   dashed grey read too close to the dashed blue). */
+.g-cm-att-ring[data-state="unplanned"] { --c: rgba(255, 255, 255, 0.72); }
 .g-cm-att-ring[data-state="rest"] { --c: var(--g-hair); }
 [data-attendance="rest"] .g-cm-att-cell { opacity: 0.45; }
 .g-cm-att-name { max-width: 100%; text-align: center; font-size: 0.8125rem; font-weight: 600; line-height: 1.2; color: var(--g-text); }
@@ -3901,7 +3903,7 @@ button.g-usage-card { font: inherit; color: inherit; cursor: pointer; }
 .g-cm-att-dot[data-state="partial"] { --c: var(--g-partial); }
 .g-cm-att-dot[data-state="missed"] { --c: var(--g-bad); }
 .g-cm-att-dot[data-state="planned"] { --c: var(--g-planned); border-style: dashed; }
-.g-cm-att-dot[data-state="unplanned"] { --c: rgba(255, 255, 255, 0.42); border-style: dashed; }
+.g-cm-att-dot[data-state="unplanned"] { --c: rgba(255, 255, 255, 0.72); }
 
 /* The group's week: one stacked bar, 2px gaps, texture on partial, translucent blue for what is still expected. */
 .g-cm-stack { display: flex; gap: 2px; height: 10px; border-radius: 999px; overflow: hidden; }
