@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Trophy } from 'lucide-react';
 import { useLocation } from 'react-router';
 import { approveMetricProposal, fetchCoachMetricProposals, rejectMetricProposal, type MetricProposalDto } from '../../../api/athlete-metrics';
 import { toApiError } from '../../../api/client';
 import type { AthleteTrainingProfileDto, MyProfileDto } from '../../../api/contracts';
 import { ltr, t } from '../../../i18n/i18n.ts';
 import { withBackNavigation } from '../../../navigation/backNavigation';
-import { formatPaceSeconds, personalRecordApprovalLabel, readEasyPaceProposal } from '../../../utils/athleteMetrics';
+import { formatPaceSeconds, readEasyPaceProposal } from '../../../utils/athleteMetrics';
 import { buildPersonalBestTiles, deriveTrainingPaces } from '../../../utils/me';
+import { bestVdot, strongestBestKey } from '../../../utils/personalBestStrength';
 import { describeVdotSource, formatVdotValue, mapPaceTableForDisplay } from '../../../utils/trainingProfile';
 import { CardHeader, CardHeaderAction, GlassCard, ToneBadge } from '../../glass';
+import { PersonalBestTiles } from '../../me/PersonalBestTiles';
 import type { Loadable } from '../CoachAthleteInsights';
 
 type Props = {
@@ -41,7 +42,7 @@ export function AthletePacesCard({ athleteId, profile, training, onApplied, onUp
   }));
   const threshold = deriveTrainingPaces(profile.base10kPaceSeconds, data).threshold;
   const tiles = buildPersonalBestTiles(profile.personalRecords, profile.personalBests);
-  const bests = tiles.filter((tile) => tile.time);
+  const strongest = strongestBestKey(tiles);
 
   return (
     <GlassCard as="section" padding="md" aria-labelledby="athlete-paces-title" className="flex min-w-0 flex-col gap-4" data-testid="athlete-paces-card">
@@ -110,28 +111,25 @@ export function AthletePacesCard({ athleteId, profile, training, onApplied, onUp
         </div>
       ) : null}
 
-      <div className="min-w-0">
-        <h3 className="g-small g-sub m-0 mb-2 inline-flex items-center gap-1.5">
-          <Trophy aria-hidden="true" className="h-3.5 w-3.5 text-partial" />
-          {t('Personal bests')}
-        </h3>
-        {bests.length > 0 ? (
-          <ul className="m-0 flex list-none flex-wrap gap-2 p-0" data-testid="paces-bests">
-            {bests.map((tile) => (
-              <li key={tile.key} className="g-tile flex min-w-[7.5rem] flex-col gap-0.5 px-3 py-2">
-                <span className="g-small g-sub">{tile.label}</span>
-                <bdi dir="ltr" className="g-num text-[18px] font-semibold text-g-text">{tile.time}</bdi>
-                <span className="g-small g-muted flex flex-wrap items-center gap-1.5">
-                  <span className="g-num">{tile.date || t('No date')}</span>
-                  {tile.status ? <ToneBadge tone={tile.status === 'rejected' ? 'missed' : 'partial'} plain>{personalRecordApprovalLabel(tile.status)}</ToneBadge> : null}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="g-small g-muted m-0">{t('No personal bests yet.')}</p>
-        )}
-      </div>
+      <PersonalBestTiles
+        tiles={tiles}
+        filledOnly
+        framed={strongest}
+        testId="paces-bests"
+        meta={(tile) => {
+          const value = bestVdot(tile);
+          if (value === null) return null;
+          const top = tile.key === strongest;
+          return (
+            <span
+              className={`t-caption g-num self-start rounded-full border px-2 ${top ? 'border-[color-mix(in_srgb,var(--g-accent)_45%,transparent)] bg-[color-mix(in_srgb,var(--g-accent)_12%,transparent)] text-g-accent' : 'border-g-hair bg-white/[0.06] text-g-text-2'}`}
+              data-testid="personal-best-vdot"
+            >
+              VDOT <bdi dir="ltr">{value.toFixed(1)}</bdi>
+            </span>
+          );
+        }}
+      />
 
       <div className="-mb-3 -mt-2 flex">
         <CardHeaderAction to={`/planning/race-calculator?athleteId=${encodeURIComponent(athleteId)}`} state={withBackNavigation({}, { to: `${location.pathname}${location.search}`, label: t('Athlete') })}>{t('Race calculator')}</CardHeaderAction>

@@ -36,6 +36,15 @@ export const PERSONAL_BEST_KEYS: ReadonlyArray<{ key: PersonalBestKey; label: st
   { key: 'marathon', label: tk('Marathon') },
 ];
 
+/** The race distance of each personal best, in km (the half and the full marathon at their exact lengths). */
+export const PERSONAL_BEST_KM: Readonly<Record<PersonalBestKey, number>> = {
+  fiveKm: 5,
+  tenKm: 10,
+  fifteenKm: 15,
+  halfMarathon: 21.0975,
+  marathon: 42.195,
+};
+
 /** "2026-03-14" -> "3.2026" (month and year, how a runner dates a personal best). Empty when malformed. */
 export function formatMonthYear(value: string | null | undefined): string {
   const match = /^(\d{4})-(\d{2})/.exec(value ?? '');
@@ -53,6 +62,8 @@ export type PersonalBestTile = {
   label: string;
   /** "21:40", or '' when no time is set. */
   time: string;
+  /** Average pace over the race distance, seconds per km; null when no time is set. */
+  paceSecondsPerKm: number | null;
   /** "3.2026", or '' without a date. */
   date: string;
   /** 'pending' = waiting for the coach, 'rejected' = saved but not counted, '' = confirmed. */
@@ -70,7 +81,8 @@ export function buildPersonalBestTiles(
     const record = records?.[key];
     const seconds = record?.timeSeconds ?? bests?.[key] ?? null;
     const status = record?.approvalStatus === 'pending' || record?.approvalStatus === 'rejected' ? record.approvalStatus : '';
-    return { key, label: t(label), time: formatRaceTime(seconds), date: formatMonthYear(record?.date), status, place: record?.eventLocation?.trim() ?? '' };
+    const paceSecondsPerKm = seconds && seconds > 0 ? seconds / PERSONAL_BEST_KM[key] : null;
+    return { key, label: t(label), time: formatRaceTime(seconds), paceSecondsPerKm, date: formatMonthYear(record?.date), status, place: record?.eventLocation?.trim() ?? '' };
   });
 }
 

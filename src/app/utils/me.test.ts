@@ -61,6 +61,13 @@ test('personal best tiles: one per distance, a record wins over the legacy best,
   assert.equal(buildPersonalBestTiles(null, null).every((tile) => tile.time === ''), true);
 });
 
+test('personal best tiles carry the average pace over the race distance (coach reads it under the time)', () => {
+  const entry = (timeSeconds: number | null) => ({ timeSeconds, date: '', eventLocation: '', notes: '', approvalStatus: '' as const });
+  const records: PersonalRecordSetDto = { fiveKm: entry(1300), tenKm: entry(null), fifteenKm: entry(null), halfMarathon: entry(6150), marathon: entry(10800) };
+  const pace = Object.fromEntries(buildPersonalBestTiles(records, null).map((tile) => [tile.key, tile.paceSecondsPerKm === null ? null : Math.round(tile.paceSecondsPerKm)]));
+  assert.deepEqual(pace, { fiveKm: 260, tenKm: null, fifteenKm: null, halfMarathon: 292, marathon: 256 });
+});
+
 test('training paces: Easy = E, Medium = M, Fast = T; the profile threshold pace wins over the table', () => {
   const training: AthleteTrainingProfileDto = {
     paceTable: [
