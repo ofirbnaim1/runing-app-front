@@ -8,6 +8,7 @@ import {
   buildPulseTiles,
   buildWeekSegments,
   describeAttendance,
+  describeSkippedPlan,
   describeWeekTrend,
   getAttendanceState,
   sortAttendance,
@@ -244,6 +245,29 @@ test('today grid: an athlete who ran today shows the km run, not the sum of the 
     unplannedRuns: [{ activityId: 'r2', name: 'Run', distanceKm: 3, durationSeconds: 900, avgPaceSecondsPerKm: null, avgHr: null, feedback: null }],
   });
   assert.equal(describeAttendance(both), '11 km');
+});
+
+test('today grid: the ring tells what was run, never "planned" over the km of another run (Ofir, 2026-12-21)', () => {
+  const easy = { activityId: 'r3', name: 'Run', distanceKm: 12, durationSeconds: 3600, avgPaceSecondsPerKm: null, avgHr: null, feedback: null };
+  const tempo = { activityId: null, plannedDistanceKm: 27.7 };
+  // The tempo still to run and 12 km easy run instead: unplanned, 12 km; the computer's note names the tempo.
+  const ofir = dayAthlete('Ofir', 'pending', { plannedKm: 27.7, unplannedRuns: [easy], workouts: [tempo] as never });
+  assert.equal(getAttendanceState(ofir), 'unplanned');
+  assert.equal(describeAttendance(ofir), '12 km');
+  assert.equal(describeSkippedPlan(ofir), 'Planned \u2066~28\u2069 km');
+  // The day ended: the tempo is missed, the line still says what was run.
+  const ended = { ...ofir, status: 'missed' as const };
+  assert.equal(getAttendanceState(ended), 'missed');
+  assert.equal(describeSkippedPlan(ended), 'Planned \u2066~28\u2069 km');
+  // Wednesday's workout run on Tuesday from the watch, Tuesday's easy run not yet: done.
+  const early = dayAthlete('Early', 'pending', { plannedKm: 20, actualKm: 14, workouts: [{ activityId: 'r4', plannedDistanceKm: 14 }, { activityId: null, plannedDistanceKm: 6 }] as never });
+  assert.equal(getAttendanceState(early), 'completed');
+  assert.equal(describeAttendance(early), '14 km');
+  assert.equal(describeSkippedPlan(early), null);
+  // No run yet: planned, with the estimate.
+  const waiting = dayAthlete('Waiting', 'pending', { plannedKm: 7.5, workouts: [{ activityId: null, plannedDistanceKm: 7.5 }] as never });
+  assert.equal(getAttendanceState(waiting), 'planned');
+  assert.equal(describeAttendance(waiting), '~7.5 km');
 });
 
 test('group week: segments skip empty parts; the trend is a sentence on ratios only', () => {

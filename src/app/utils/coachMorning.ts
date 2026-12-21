@@ -4,7 +4,7 @@
 
 import { getLang, t, tn } from '../i18n/i18n.ts';
 import type { CoachDashboardResponse, CoachNeedsAttentionItem, CoachPulse, CoachPulseAthlete, CoachPulseWorkout } from '../api/planning-contracts';
-import type { CoachDayAthlete } from '../api/day-report-contracts';
+import type { CoachDayAthlete, CoachDayWorkout } from '../api/day-report-contracts';
 import type { MetricProposalDto } from '../api/athlete-metrics';
 import { daysBetween, toLocalIsoDay } from './coachGlass.ts';
 import { getReasonUrgency } from './needsAttention.ts';
@@ -448,7 +448,15 @@ export function getWeakestWorkout(athlete: CoachPulseAthlete): CoachPulseWorkout
 export type AttendanceState = 'missed' | 'completed' | 'planned' | 'unplanned' | 'rest';
 const ATTENDANCE_ORDER: readonly AttendanceState[] = ['missed', 'completed', 'planned', 'unplanned', 'rest'];
 
-export function getAttendanceState(athlete: Pick<CoachDayAthlete, 'status' | 'unplannedRuns'>): AttendanceState {
+type AttendanceInput = Pick<CoachDayAthlete, 'status' | 'unplannedRuns'> & { workouts?: readonly Pick<CoachDayWorkout, 'activityId' | 'plannedDistanceKm'>[] };
+
+/**
+ * The ring tells what the athlete ran today (owner 2026-12-21): a run linked to a workout (also one planned for
+ * another day) is done, a run no workout claims is unplanned, and only a day with no run yet shows "planned".
+ * Before, a day still pending kept the planned ring under the km of a different run (Ofir ran 12 km easy instead
+ * of the tempo and read "planned 12 km"). At the day's end a workout not run is missed, whatever else was run.
+ */
+export function getAttendanceState(athlete: AttendanceInput): AttendanceState {
   switch (athlete.status) {
     case 'missed':
     case 'completed':
@@ -457,14 +465,27 @@ export function getAttendanceState(athlete: Pick<CoachDayAthlete, 'status' | 'un
     case 'partial':
       return 'completed';
     case 'pending':
-      return 'planned';
+      if (athlete.workouts?.some((workout) => workout.activityId)) return 'completed';
+      return athlete.unplannedRuns?.length ? 'unplanned' : 'planned';
     default:
       return athlete.unplannedRuns?.length ? 'unplanned' : 'rest';
   }
 }
 
+/**
+ * The computer row's note when the ring shows a run but a workout of the day was not run: "planned ~28 km".
+ * The phone's avatar cell has no room for it; tapping opens the run.
+ */
+export function describeSkippedPlan(athlete: AttendanceInput): string | null {
+  const state = getAttendanceState(athlete);
+  if (state !== 'unplanned' && state !== 'missed') return null;
+  if (!athlete.unplannedRuns?.length) return null;
+  const km = (athlete.workouts ?? []).filter((workout) => !workout.activityId).reduce((sum, workout) => sum + (workout.plannedDistanceKm ?? 0), 0);
+  return km > 0 ? t('Planned {km} km', { km: `\u2066~${formatKm(km)}\u2069` }) : null;
+}
+
 /** Missed, done, planned, unplanned, rest; by name inside each status. */
-export function sortAttendance<T extends Pick<CoachDayAthlete, 'status' | 'unplannedRuns' | 'displayName'>>(athletes: readonly T[]): T[] {
+export function sortAttendance<T extends AttendanceInput & Pick<CoachDayAthlete, 'displayName'>>(athletes: readonly T[]): T[] {
   const rank = (athlete: T) => ATTENDANCE_ORDER.indexOf(getAttendanceState(athlete));
   return [...athletes].sort((a, b) => rank(a) - rank(b) || a.displayName.localeCompare(b.displayName, getLang()));
 }
@@ -476,7 +497,7 @@ const formatKm = (value: number) => (value >= 10 ? Math.round(value).toString() 
  * else "~" + the planned km, else Rest. A workout from an earlier day run today sits in the planned km too, so the
  * planned sum never stands for a day the athlete already ran (Idan: 6.6 + 7 showed "14 km" after a 5 km run).
  */
-export function describeAttendance(athlete: Pick<CoachDayAthlete, 'status' | 'unplannedRuns' | 'plannedKm' | 'actualKm'>): string {
+export function describeAttendance(athlete: AttendanceInput & Pick<CoachDayAthlete, 'plannedKm' | 'actualKm'>): string {
   const run = (athlete.actualKm ?? 0) + (athlete.unplannedRuns ?? []).reduce((sum, item) => sum + (item.distanceKm ?? 0), 0);
   if (run > 0) return t('{km} km', { km: formatKm(run) });
   if (getAttendanceState(athlete) === 'rest') return t('Rest');
