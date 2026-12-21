@@ -7,6 +7,7 @@ import type { AthleteTrainingProfileDto, MyProfileDto } from '../../../api/contr
 import { ltr, t } from '../../../i18n/i18n.ts';
 import { withBackNavigation } from '../../../navigation/backNavigation';
 import { formatPaceSeconds, personalRecordApprovalLabel, readEasyPaceProposal } from '../../../utils/athleteMetrics';
+import { formatPace } from '../../../utils/formatters';
 import { buildPersonalBestTiles, deriveTrainingPaces } from '../../../utils/me';
 import { describeVdotSource, formatVdotValue, mapPaceTableForDisplay } from '../../../utils/trainingProfile';
 import { CardHeader, CardHeaderAction, GlassCard, ToneBadge } from '../../glass';
@@ -121,6 +122,7 @@ export function AthletePacesCard({ athleteId, profile, training, onApplied, onUp
               <li key={tile.key} className="g-tile flex min-w-[7.5rem] flex-col gap-0.5 px-3 py-2">
                 <span className="g-small g-sub">{tile.label}</span>
                 <bdi dir="ltr" className="g-num text-[18px] font-semibold text-g-text">{tile.time}</bdi>
+                {tile.paceSecondsPerKm ? <span className="g-small g-sub g-num self-end" data-testid="paces-best-pace">{formatPace(tile.paceSecondsPerKm)}</span> : null}
                 <span className="g-small g-muted flex flex-wrap items-center gap-1.5">
                   <span className="g-num">{tile.date || t('No date')}</span>
                   {tile.status ? <ToneBadge tone={tile.status === 'rejected' ? 'missed' : 'partial'} plain>{personalRecordApprovalLabel(tile.status)}</ToneBadge> : null}
