@@ -26,6 +26,7 @@ import { withBackNavigation } from '../../navigation/backNavigation.ts';
 import { describeRpe, formatRpeLabel } from '../../utils/athleteFeedback.ts';
 import { PainFlag } from './AthleteFeedback';
 import { cn } from '../ui/utils';
+import { EmojiPicker, insertAtCursor } from '../ui/emoji-picker';
 import { AthleteScreenCapture, type CapturedScreenshot } from './AthleteScreenCapture';
 import {
   COACH_QUICK_REPLIES,
@@ -57,9 +58,6 @@ import {
 } from '../../utils/workoutThread.ts';
 
 export const WORKOUT_THREAD_ID = 'workout-conversation';
-
-/** Emoji the composer's picker offers (the phone keyboard has the rest). */
-const COMPOSER_EMOJI = ['👍', '🔥', '💪', '👏', '❤️', '😮', '🙏', '😊', '😅', '😂', '🤔', '👌', '💯', '🎯', '🏆', '🥇', '🏃', '🏃‍♀️', '⏱️', '😴', '🤕', '☀️', '🌧️', '🎉'];
 const LONG_PRESS_MS = 420;
 
 export type WorkoutThreadProps = {
@@ -660,31 +658,6 @@ export function QuickReplies({ onPick, disabled }: { onPick: (text: string) => v
   );
 }
 
-/** A small grid of emoji above the composer; a pick goes in at the cursor. */
-function EmojiPicker({ onPick, onClose }: { onPick: (emoji: string) => void; onClose: () => void }) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const onDown = (event: PointerEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node) && !(event.target as HTMLElement).closest('[data-emoji-toggle]')) onClose();
-    };
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
-    document.addEventListener('pointerdown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [onClose]);
-  return (
-    <div ref={ref} className="g-menu-surface absolute bottom-full start-0 z-[5] mb-2 grid grid-cols-8 gap-0.5 rounded-[16px] p-2" role="group" aria-label={t('Add an emoji')} data-testid="emoji-picker">
-      {COMPOSER_EMOJI.map((emoji) => (
-        <button key={emoji} type="button" className="grid h-9 w-9 place-items-center rounded-[10px] border-0 bg-transparent p-0 text-[22px] leading-none hover:bg-white/[0.1]" onClick={() => onPick(emoji)}>
-          {emoji}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 const prefersEnterToSend = () =>
   typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -954,14 +927,12 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
 
   const insertEmoji = (emoji: string) => {
     const el = composerRef.current;
-    const start = el?.selectionStart ?? draft.length;
-    const end = el?.selectionEnd ?? draft.length;
-    const next = `${draft.slice(0, start)}${emoji}${draft.slice(end)}`.slice(0, COMMENT_MAX);
+    const { next, caret } = insertAtCursor(draft, emoji, { start: el?.selectionStart, end: el?.selectionEnd }, COMMENT_MAX);
     setDraft(next);
     window.setTimeout(() => {
       if (!el) return;
       el.focus();
-      el.setSelectionRange(start + emoji.length, start + emoji.length);
+      el.setSelectionRange(caret, caret);
     }, 0);
   };
 

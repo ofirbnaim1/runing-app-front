@@ -3691,6 +3691,13 @@ input[type='date'] {
   .g-pr-roster-head { display: flex; justify-content: space-between; margin-top: 4px; }
   .g-pr-message { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--g-hair); background: var(--g-tile-bg); color: var(--g-text); font-size: 14px; line-height: 1.5; resize: vertical; outline: none; }
   .g-pr-message:focus { border-color: rgba(227, 160, 255, 0.55); }
+  /* 2026-12-19: the emoji toggle sits in the box's bottom corner (start side, like the chat composer, away from
+     the resize grip on the end side); the text keeps clear of it. */
+  .g-pr-message-wrap { position: relative; }
+  .g-pr-message-wrap .g-pr-message { display: block; padding-bottom: 40px; }
+  .g-pr-emoji { position: absolute; bottom: 6px; inset-inline-start: 6px; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--g-text-2, var(--g-muted)); cursor: pointer; }
+  .g-pr-emoji:hover, .g-pr-emoji[aria-expanded='true'] { background: rgba(255, 255, 255, 0.07); color: var(--g-text); }
+  .g-pr-emoji svg { width: 20px; height: 20px; }
   .g-pr-roster { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--g-hair); border-radius: 12px; max-height: 280px; overflow-y: auto; }
   .g-pr-roster li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--g-hair); }
   .g-pr-roster li:last-child { border-bottom: 0; }

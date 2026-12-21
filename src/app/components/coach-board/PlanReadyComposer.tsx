@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Bell, CheckCircle2, Home, Loader2, Megaphone, Pencil, Watch } from 'lucide-react';
+import { AlertTriangle, Bell, CheckCircle2, Home, Loader2, Megaphone, Pencil, Smile, Watch } from 'lucide-react';
+import { EmojiPicker, insertAtCursor } from '../ui/emoji-picker';
 import { ltr, t, tn } from '../../i18n/i18n.ts';
 import { getPlanReadyPreview, getPlanReadyStatus, sendPlanReady } from '../../api/coach';
 import { toApiError } from '../../api/client';
@@ -35,6 +36,60 @@ export type RosterStatus = 'ready' | 'no_quality' | 'empty';
 
 export function rosterStatus(line: Pick<PlanReadyAthletePreview, 'runs' | 'qualityCount'>): RosterStatus {
   return line.runs === 0 ? 'empty' : line.qualityCount === 0 ? 'no_quality' : 'ready';
+}
+
+const MESSAGE_MAX = 500;
+
+/** A message box with the app's emoji picker in its corner (owner 2026-12-19, the chat's own picker); a pick goes
+    in at the cursor. It opens under the box, so the dialog's top never cuts it. */
+function EmojiTextarea({ id, rows, value, onValue, placeholder, testId }: {
+  id: string;
+  rows: number;
+  value: string;
+  onValue: (value: string) => void;
+  placeholder: string;
+  testId: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const pick = (emoji: string) => {
+    const el = ref.current;
+    const { next, caret } = insertAtCursor(value, emoji, { start: el?.selectionStart, end: el?.selectionEnd }, MESSAGE_MAX);
+    onValue(next);
+    window.setTimeout(() => {
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(caret, caret);
+    }, 0);
+  };
+  return (
+    <div className="g-pr-message-wrap">
+      <textarea
+        ref={ref}
+        id={id}
+        className="g-pr-message"
+        rows={rows}
+        value={value}
+        maxLength={MESSAGE_MAX}
+        placeholder={placeholder}
+        onChange={(event) => onValue(event.target.value)}
+        data-testid={testId}
+      />
+      <button
+        type="button"
+        className="g-pr-emoji"
+        onClick={() => setOpen((was) => !was)}
+        aria-label={t('Add an emoji')}
+        title={t('Add an emoji')}
+        aria-expanded={open}
+        data-emoji-toggle=""
+        data-testid={`${testId}-emoji`}
+      >
+        <Smile aria-hidden="true" />
+      </button>
+      {open ? <EmojiPicker placement="below" onPick={pick} onClose={() => setOpen(false)} /> : null}
+    </div>
+  );
 }
 
 const STATUS_COPY: Record<RosterStatus, string> = {
@@ -150,15 +205,13 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: Pla
         <div className="g-pr-grid">
           <div className="g-pr-main">
             <label className="g-pr-label" htmlFor="plan-ready-note">{t('The message for everyone')}</label>
-            <textarea
+            <EmojiTextarea
               id="plan-ready-note"
-              className="g-pr-message"
               rows={3}
               value={note}
-              maxLength={500}
+              onValue={setNote}
               placeholder={t('Example: the workouts are on your watch, time to look at the weekly plan. Have a great week!')}
-              onChange={(event) => setNote(event.target.value)}
-              data-testid="plan-ready-note"
+              testId="plan-ready-note"
             />
 
             <div className="g-pr-label g-pr-roster-head">
@@ -214,15 +267,13 @@ export function PlanReadyComposer({ open, onOpenChange, weekStart, notify }: Pla
             {current ? (
               <>
                 <label className="g-pr-label" htmlFor="plan-ready-text">{t('A personal text for {name}',{ name: current.name })}</label>
-                <textarea
+                <EmojiTextarea
                   id="plan-ready-text"
-                  className="g-pr-message"
                   rows={4}
                   value={edits.get(current.athleteId) ?? ''}
-                  maxLength={500}
+                  onValue={(value) => setEdits((all) => new Map(all).set(current.athleteId, value))}
                   placeholder={t('Optional. Shown alone on the Home card of {name}, instead of the message for everyone. The notification stays the message for everyone.',{ name: current.name })}
-                  onChange={(event) => setEdits((all) => new Map(all).set(current.athleteId, event.target.value))}
-                  data-testid="plan-ready-text"
+                  testId="plan-ready-text"
                 />
                 {push ? (
                   <div className="g-pr-push" data-testid="plan-ready-push-preview">
