@@ -82,7 +82,9 @@ test('the one editor names an unchanged workout as its card does, and by its blo
 
 test('notes start empty: the Library notes are a draft suggestion with a small approve button, every assign sends its notes', () => {
   const edit = read('src/app/components/coach-board/AssignFlowEdit.tsx');
-  assert.match(flow, /const baseNotes = ownNotes \? libraryNotes : '';/);
+  // שכפול starts empty too, with no suggestion: the original's notes were for its own athlete (owner 2026-12-18).
+  assert.match(flow, /const baseNotes = '';/);
+  assert.doesNotMatch(flow, /ownNotes \? libraryNotes/);
   assert.match(flow, /const suggestedNotes = ownNotes \? '' : libraryNotes;/);
   assert.match(flow, /const notesOverride = \{ notes: notesText\.trim\(\), \.\.\.\(descriptionChanged \? \{ description: descriptionText\.trim\(\) \} : \{\}\) \};/);
   // The Library keeps its own notes; the coach's notes for this assign stay on the assignment.
