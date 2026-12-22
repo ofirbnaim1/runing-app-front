@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { CalendarEvent } from '../../api/range-events-contracts';
 import { t } from '../../i18n/i18n.ts';
 import { formatWeekRange, type WeekDay, type WeekEntry } from '../../utils/athleteWeek.ts';
-import { EMPTY_METRIC, formatDuration, formatPace, formatPaceText } from '../../utils/formatters';
+import { EMPTY_METRIC, formatDuration, formatPaceText } from '../../utils/formatters';
 import { awayEventsOn } from '../calendar-events/calendar-events';
 import { ReviewedMark } from '../glass';
 import { AwayDayRow } from './AwayDayRow';
@@ -13,8 +13,8 @@ import { dayKeyToDate } from './calendar-url-state';
 import { kmText } from './calendar-week-model.ts';
 import { getEntryTitle } from './TrainingCalendarCell';
 import { kindStyle } from './WorkoutsMonth';
-import { getDayKind, splitDayEntries } from './workouts-screen-model.ts';
-import { plannedPaceSeconds, type AgendaRow } from './agenda-model.ts';
+import { dayAwaitsRun, getDayKind, splitDayEntries } from './workouts-screen-model.ts';
+import type { AgendaRow } from './agenda-model.ts';
 import { breakAtJoints, FitOneLine } from '../brand/FitOneLine';
 import { MovedTrace, PlannedForLine } from '../week/MovedWorkout';
 
@@ -95,6 +95,7 @@ function AgendaDay({ day, active, away, onOpen, onOpenRun, onOpenAway }: {
       <h3 className="g-ag-head" id={`agenda-head-${day.dayKey}`}>
         <span>{formatDayHeading(day.dayKey)}</span>
         {day.isToday ? <span className="g-wcard-tag">{t('Today')}</span> : null}
+        {dayAwaitsRun(day) ? <span className="g-wcard-tag" data-testid="agenda-planned-tag">{t('Planned')}</span> : null}
       </h3>
       {away.map((event) => <AwayDayRow key={event.eventId} event={event} onOpen={onOpenAway} />)}
       {day.entries.length === 0 && day.movedOut.length === 0 && away.length === 0 ? <p className="g-ag-free">{t('Rest')}</p> : null}
@@ -134,34 +135,28 @@ function Num({ children }: { children: ReactNode }) {
 }
 
 /**
- * One line, dot separated. Run: km · time · pace · heart rate, the whole day's runs of that workout.
- * Not run yet: the estimate, "~" on each, km · time · pace.
+ * One line, dot separated, only for a workout that was run: km · time · pace · heart rate, the whole
+ * day's runs of that workout. A workout not run yet shows no numbers (an estimate read as done);
+ * its day says "מתוכנן" at the top instead.
  */
 export function AgendaFacts({ entry }: { entry: WeekEntry }) {
-  const parts: ReactNode[] = [];
   const run = entry.actual;
-  if (run && run.km > 0) {
-    const runs = [run, ...entry.moreRuns];
-    const km = runs.reduce((sum, item) => sum + item.km, 0);
-    const seconds = runs.reduce((sum, item) => sum + item.seconds, 0);
-    parts.push(<span key="km"><Num>{kmText(km)}</Num> {t('km')}</span>);
-    if (seconds > 0) parts.push(<Num key="time">{formatDuration(seconds)}</Num>);
-    const pace = run.pace ? formatPaceText(run.pace) : '';
-    if (pace && pace !== EMPTY_METRIC) parts.push(<Num key="pace">{pace}</Num>);
-    if (run.avgHr) {
-      parts.push(
-        <span key="hr" className="g-ag-hr">
-          <Heart aria-hidden="true" /><Num>{String(run.avgHr)}</Num><span className="sr-only">{t('bpm')}</span>
-        </span>,
-      );
-    }
-  } else {
-    if (entry.plannedKm && entry.plannedKm > 0) parts.push(<span key="km"><Num>{`~${kmText(entry.plannedKm)}`}</Num> {t('km')}</span>);
-    if (entry.plannedSeconds && entry.plannedSeconds > 0) parts.push(<Num key="time">{`~${formatDuration(entry.plannedSeconds)}`}</Num>);
-    const pace = plannedPaceSeconds(entry.plannedKm, entry.plannedSeconds);
-    if (pace) parts.push(<Num key="pace">{`~${formatPace(pace)}`}</Num>);
+  if (!run || run.km <= 0) return null;
+  const parts: ReactNode[] = [];
+  const runs = [run, ...entry.moreRuns];
+  const km = runs.reduce((sum, item) => sum + item.km, 0);
+  const seconds = runs.reduce((sum, item) => sum + item.seconds, 0);
+  parts.push(<span key="km"><Num>{kmText(km)}</Num> {t('km')}</span>);
+  if (seconds > 0) parts.push(<Num key="time">{formatDuration(seconds)}</Num>);
+  const pace = run.pace ? formatPaceText(run.pace) : '';
+  if (pace && pace !== EMPTY_METRIC) parts.push(<Num key="pace">{pace}</Num>);
+  if (run.avgHr) {
+    parts.push(
+      <span key="hr" className="g-ag-hr">
+        <Heart aria-hidden="true" /><Num>{String(run.avgHr)}</Num><span className="sr-only">{t('bpm')}</span>
+      </span>,
+    );
   }
-  if (parts.length === 0) return null;
   return (
     <span className="g-ag-facts" data-entry-facts>
       {parts.map((part, index) => (index === 0 ? part : [<i key={`dot-${index}`} aria-hidden="true">·</i>, part]))}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AthleteWeek, WeekDay } from '../../utils/athleteWeek.ts';
-import { addMonths, buildAgendaRows, ensureAgendaRange, listMonths, mergeLoadedMonths, plannedPaceSeconds } from './agenda-model.ts';
+import { addMonths, buildAgendaRows, ensureAgendaRange, listMonths, mergeLoadedMonths } from './agenda-model.ts';
 
 function day(dayKey: string, weekdayIndex: number, entries = 0, isToday = false): WeekDay {
   return {
@@ -70,10 +70,4 @@ test('buildAgendaRows: days of a month still loading are a loading line, not res
   const weeks = [week('2026-10-04', [day('2026-10-04', 0), day('2026-10-05', 1)])];
   const rows = buildAgendaRows({ weeks, range: { from: '2026-10', to: '2026-10' }, loadedMonths: new Set() });
   assert.deepEqual(rows.filter((row) => row.kind !== 'week').map((row) => row.kind), ['loading', 'loading']);
-});
-
-test('plannedPaceSeconds divides planned time by distance', () => {
-  assert.equal(plannedPaceSeconds(10, 3300), 330);
-  assert.equal(plannedPaceSeconds(null, 3300), null);
-  assert.equal(plannedPaceSeconds(10, 0), null);
 });

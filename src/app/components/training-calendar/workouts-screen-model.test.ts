@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { WeekDay, WeekEntry } from '../../utils/athleteWeek.ts';
-import { buildWeekRings, getDayKind, getMonthCellNode, getMonthDayCell, getMonthDayDots, getNodeKind, groupByMonth, groupWeekDays, foldAwayDays, summarizeMonthPlan, isKeyWorkoutTitle, nodeKindFromStatus, ringFraction, splitDayEntries, summarizeMonth } from './workouts-screen-model.ts';
+import { buildWeekRings, dayAwaitsRun, getDayKind, getMonthCellNode, getMonthDayCell, getMonthDayDots, getNodeKind, groupByMonth, groupWeekDays, foldAwayDays, summarizeMonthPlan, isKeyWorkoutTitle, nodeKindFromStatus, ringFraction, splitDayEntries, summarizeMonth } from './workouts-screen-model.ts';
 
 function entry(patch: Partial<WeekEntry>): WeekEntry {
   return {
@@ -82,6 +82,17 @@ test('a day splits into its plans and the runs of the same day; a month cell sho
   assert.deepEqual(getMonthCellNode({ entries: [plan, extra] }), { kind: 'missed', more: true });
   assert.deepEqual(getMonthCellNode({ entries: [extra] }), { kind: 'unplanned', more: false });
   assert.equal(getMonthCellNode({ entries: [] }), null);
+});
+
+test('a day awaits its run only while a workout for today or later is not run yet', () => {
+  assert.equal(dayAwaitsRun(day('2026-10-20', [entry({ state: 'upcoming', plannedKm: 12 })])), true);
+  assert.equal(dayAwaitsRun(day('2026-10-11', [entry({ state: 'today', plannedKm: 8 })], true)), true);
+  assert.equal(dayAwaitsRun(day('2026-10-11', [entry({ state: 'today', actual: run(8) })], true)), false);
+  assert.equal(dayAwaitsRun(day('2026-10-11', [entry({ state: 'done', actual: run(8) })])), false);
+  assert.equal(dayAwaitsRun(day('2026-10-02', [entry({ state: 'missed' })])), false);
+  assert.equal(dayAwaitsRun(day('2026-10-02', [entry({ state: 'open' })])), false);
+  assert.equal(dayAwaitsRun(day('2026-10-11', [entry({ assignedWorkoutId: null, state: 'extra', actual: run(3) })])), false);
+  assert.equal(dayAwaitsRun(null), false);
 });
 
 test('the month summary counts planned km and workouts up to today, inside the month', () => {
