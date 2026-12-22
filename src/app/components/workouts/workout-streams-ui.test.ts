@@ -11,6 +11,20 @@ test('the run page has no route map, for the athlete or the coach (owner 2026-12
   assert.ok(card.includes("t('Run data')") && !card.includes("t('Route and data')"), 'missing: the "Run data" heading');
 });
 
+test('the summary card map: lazy, zoom and legend only, Garmin pace colours (owner 2026-12-22)', () => {
+  const page = read('../../screens/WorkoutDetails.tsx');
+  const map = read('./RunRouteMap.tsx');
+  const overlay = read('../../utils/streamOverlay.ts');
+  assert.ok(page.includes("lazy(() => import('../components/workouts/RunRouteMap'))"), 'missing: the lazy map');
+  assert.match(page, /map=\{routeSamples\.length >= 2 \?/);
+  assert.ok(map.includes('NavigationControl({ showCompass: false, showZoom: true })'), 'missing: zoom only');
+  assert.doesNotMatch(map, /FullscreenControl|setTerrain|hillshade|pitch: \d|line-blur/);
+  assert.ok(map.includes('dragRotate: false') && map.includes('cooperativeGestures: true'), 'missing: flat map, page scroll kept');
+  assert.ok(map.includes("t('Slow')") && map.includes("t('Fast')"), 'missing: the legend');
+  // Blue (slow) -> green -> yellow -> orange -> red (fast), like Garmin Connect; plain colours, no glow.
+  assert.ok(overlay.includes("export const PACE_RAMP = ['#2f6fd6', '#3aa655', '#f2cc2e', '#f28a1e', '#d93a2b'];"), 'missing: the Garmin ramp');
+});
+
 test('the compare map style: free keyless vector tiles, relief, no key', () => {
   const style = read('./routeMapStyle.ts');
   // Base map: OpenFreeMap vector tiles (free, keyless), no raster OSM tiles, no shops or house numbers.

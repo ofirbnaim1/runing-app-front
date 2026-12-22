@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { markCoachWorkoutSeen, setCoachWorkoutReviewed } from '../api/coach';
 import { Link, useLocation, useParams } from 'react-router';
 import { getPlanningAthletes } from '../api/coach';
@@ -52,6 +52,9 @@ import {
 } from '../utils/workoutCompliance';
 import { normalizeWorkoutStepType, summarizeSupportingPhases } from '../utils/workoutDetailsPresentation';
 import { getTimeLocale, ltr, t, tk } from '../i18n/i18n.ts';
+
+// MapLibre GL is big: the route map in the summary card loads only when a run has a GPS route.
+const RunRouteMap = lazy(() => import('../components/workouts/RunRouteMap'));
 
 const NO_PLANNED_STEPS_MESSAGE = tk('This workout does not contain planned steps.');
 
@@ -180,6 +183,7 @@ export function WorkoutDetails() {
   const streamState = useMemo<StreamState>(() => (watchStreamState.status === 'ready' && workout?.isTreadmill
     ? { status: 'ready', stream: treadmillStream(watchStreamState.stream, workout.laps, workout.manualSplits) }
     : watchStreamState), [watchStreamState, workout]);
+  const routeSamples = useMemo(() => (streamState.status === 'ready' ? extractRouteSamples(streamState.stream) : []), [streamState]);
   // Lap grade % interpolates the stream altitude at the cumulative lap boundaries (empty without a stream).
   const lapGradeMap = useMemo(() => (streamState.status === 'ready' && workout ? lapGrades(workout.laps, buildAltitudeProfile(streamState.stream.points)) : undefined), [streamState, workout]);
   // Planned steps placed on the run by lap boundaries, for the stream chart's plan overlay.
@@ -392,6 +396,11 @@ export function WorkoutDetails() {
           avgHr={workout.avgHr > 0 ? workout.avgHr : null}
           maxHr={summary.maxHr}
           distanceUnit={treadmillApplied ? `${t('km')} · ${t('By the treadmill')}` : undefined}
+          map={routeSamples.length >= 2 ? (
+            <Suspense fallback={<GlassLoadingState label={t('Loading map...')} />}>
+              <RunRouteMap samples={routeSamples} />
+            </Suspense>
+          ) : null}
         />
 
         {!isAthlete ? <RaceForecastResultCard activityId={workout.activityId} distanceKm={workout.totalDistanceKm} /> : null}

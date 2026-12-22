@@ -8,7 +8,7 @@ export type ScreenCardSpec = {
   label: string;
   /** The element on the run page this card is captured from. */
   selector: string;
-  /** Left out of the capture (the chart card also holds the map, which is its own card). */
+  /** Left out of the capture (a card that holds another card). */
   skipSelector?: string;
 };
 
@@ -16,9 +16,10 @@ export type ScreenCardSpec = {
 export const SCREEN_CARDS: ReadonlyArray<ScreenCardSpec> = [
   // The workout score, first on the phone's run page (owner 2026-12-15: "shouldn't there be a card with the score?").
   { key: 'score', label: 'Workout score', selector: '[data-testid="review-summary"]' },
-  { key: 'map', label: 'Map', selector: '#workout-analysis .g-activity-map' },
+  // The map sits in the run summary card (owner 2026-12-22).
+  { key: 'map', label: 'Map', selector: '[data-testid="run-summary-card"] .g-activity-map' },
   { key: 'planned', label: 'Planned vs actual', selector: '#planned-vs-actual' },
-  { key: 'chart', label: 'Pace and heart rate', selector: '#workout-analysis', skipSelector: '.g-activity-map' },
+  { key: 'chart', label: 'Pace and heart rate', selector: '#workout-analysis' },
   { key: 'segments', label: 'Segments', selector: '#workout-segments' },
   { key: 'zones', label: 'Heart-rate zones', selector: '#workout-zones' },
   { key: 'page', label: 'Whole page', selector: '[data-testid="workout-details-v2"]' },
