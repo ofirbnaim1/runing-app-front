@@ -338,8 +338,9 @@ export function routeBounds(route: ReadonlyArray<{ lat: number; lon: number }>):
   return [[minLon, minLat], [maxLon, maxLat]];
 }
 
-// Slow/low -> fast/high ramps (hex stops). Pace is milky: teal (slow) -> cream -> the app's lilac (fast).
-export const PACE_RAMP = ['#8fe0d4', '#f3e3a1', '#e3a0ff'];
+// Slow/low -> fast/high ramps (hex stops). Pace as on Garmin Connect (owner 2026-12-22): plain, not glowing —
+// blue (slow) -> green -> yellow -> orange -> red (fast).
+export const PACE_RAMP = ['#2f6fd6', '#3aa655', '#f2cc2e', '#f28a1e', '#d93a2b'];
 const HR_RAMP = ['#60a5fa', '#a98bff', '#f87171'];
 export const ROUTE_PLAIN_COLOR = '#a98bff';
 

@@ -563,6 +563,7 @@ export const workoutsHe: Dictionary = {
   'Segment end': 'סוף המקטע',
   Grade: 'שיפוע',
   'Drag across the charts to see values and the point on the map': 'גוררים על הגרפים כדי לראות ערכים ומיקום במפה',
+  'Drag across the charts to see values': 'גוררים על הגרפים כדי לראות ערכים',
   'Drag across the charts to mark a segment · a tap selects a workout segment': 'גוררים על הגרפים כדי לסמן מקטע · לחיצה בוחרת מקטע מהאימון',
   'Drag across the charts to mark a segment · a tap selects a km': 'גוררים על הגרפים כדי לסמן מקטע · לחיצה בוחרת ק"מ',
 };

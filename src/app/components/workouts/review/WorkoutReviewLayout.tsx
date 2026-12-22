@@ -6,7 +6,7 @@ import type { StreamState } from '../useWorkoutStream';
 import { buildStepBlocks } from '../../../utils/plannedVsActualSummary';
 import type { PlanStepSpan } from '../../../utils/planOverlay';
 import { getComplianceScorePercent } from '../../../utils/workoutCompliance';
-import { buildInsights, buildReviewPillars, estimatePlannedSeconds, isProgressionRun } from '../../../utils/workoutReview';
+import { buildReviewPillars, estimatePlannedSeconds, isProgressionRun } from '../../../utils/workoutReview';
 import { WorkoutStreamsSection } from '../WorkoutStreamsSection';
 import { WorkoutThreadSection } from '../WorkoutThreadSection';
 import { ACTIVITY_SECTION_IDS } from '../activity-anchors';
@@ -15,7 +15,7 @@ import { ExecutionProfile } from './ExecutionProfile';
 import { ReviewSummaryCard } from './ReviewSummaryCard';
 import { TreadmillPaces, type TreadmillState } from '../TreadmillPacesEditor';
 import { extraAfterWorkout } from './segment-ladder';
-import { CoachNoteCard, InsightsCard, SegmentsTable } from './ReviewCards';
+import { CoachNoteCard, SegmentsTable } from './ReviewCards';
 import { t } from '../../../i18n/i18n.ts';
 
 type Props = {
@@ -50,10 +50,6 @@ export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpan
   const pillars = useMemo(() => buildReviewPillars(workout.compliance, blocks, progressionRun), [workout.compliance, blocks, progressionRun]);
   const plannedKm = workout.compliance?.plannedDistanceKm ?? positiveSum(groups.map((group) => group.plannedDistanceKm));
   const planned = useMemo(() => estimatePlannedSeconds(blocks), [blocks]);
-  const insights = useMemo(
-    () => buildInsights({ blocks, spans: planSpans, points: stream?.points, zones: stream?.zones, pillars, plannedKm, actualKm: workout.totalDistanceKm }),
-    [blocks, planSpans, stream, pillars, plannedKm, workout.totalDistanceKm],
-  );
   const runStats = useMemo(() => {
     const points = stream?.points ?? [];
     let maxHr = 0;
@@ -95,7 +91,7 @@ export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpan
           <h2 id="review-execution-heading" className="g-h3 m-0">{t('Plan vs execution')}</h2>
           <ExecutionProfile blocks={blocks} spans={planSpans} points={stream?.points} zones={stream?.zones} />
         </GlassCard>
-        <InsightsCard insights={insights} />
+        {/* No insights card, for the athlete or the coach (owner 2026-12-22). */}
         {/* No cadence/climb tiles (owner 2026-11-30): both already show in the charts and the segments table. */}
         <SegmentsTable
           blocks={blocks}
@@ -106,7 +102,6 @@ export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpan
           headerExtra={treadmill ? <TreadmillPaces state={treadmill} blocks={blocks} /> : null}
           manualSplits={treadmillApplied ? workout.manualSplits : null}
         />
-        {/* The athlete reads the run from the plan-vs-execution card; the map and the five-series chart stay for the coach. */}
         <WorkoutStreamsSection state={streamState} onRetry={onRetryStream} plan={planSpans} progression={progression} hideSplits />
       </div>
     </div>

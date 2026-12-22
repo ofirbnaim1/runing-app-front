@@ -1,6 +1,8 @@
 // The run summary card (owner 2026-12-11, share sketch 7oCaH2gF…): first on the run page, for athlete and coach.
 // The distance large, then time / pace / HR. The structure strip and the route are drawn only in the shared image
 // (owner 2026-12-11: "only in the picture when someone shares"), and the card shows no planned value.
+// The route map sits at the bottom of the card (owner 2026-12-22), passed in by the page.
+import type { ReactNode } from 'react';
 import { formatDistanceValue, formatDuration } from '../../utils/formatters';
 import { AVG_PACE_LABEL } from '../../utils/paceMetrics';
 import { GlassCard } from '../glass';
@@ -17,9 +19,11 @@ type Props = {
   maxHr?: number | null;
   /** "km · by the treadmill" for a treadmill run with typed paces. */
   distanceUnit?: string;
+  /** The route map, under the numbers; none for a run without GPS. */
+  map?: ReactNode;
 };
 
-export function RunSummaryCard({ id, distanceKm, timeSeconds, avgPace, avgHr, maxHr, distanceUnit }: Props) {
+export function RunSummaryCard({ id, distanceKm, timeSeconds, avgPace, avgHr, maxHr, distanceUnit, map }: Props) {
   const paceMatch = /^(\S+)\s+(.+)$/.exec(avgPace);
   const stats: Array<{ key: string; label: string; value: string; sub: string | null }> = [
     { key: 'time', label: t('Duration'), value: formatDuration(timeSeconds), sub: null },
@@ -44,6 +48,7 @@ export function RunSummaryCard({ id, distanceKm, timeSeconds, avgPace, avgHr, ma
           ))}
         </dl>
       </div>
+      {map ? <div className="g-activity-map mt-4 min-w-0">{map}</div> : null}
     </GlassCard>
   );
 }

@@ -25,11 +25,10 @@ test('the strips follow a finger or a mouse: touch drag, crosshair, dots, keyboa
   // Every strip carries its own value; elevation adds the grade at the point.
   assert.match(card, /grade: metric === 'elevation' \? formatGrade\(grades\[point\] \?\? null\) : null/);
   // Idle, the one hint holds the slot; it also describes the strips for screen readers.
-  assert.equal((card.match(/Drag across the charts to see values and the point on the map/g) ?? []).length, 1);
+  assert.equal((card.match(/'Drag across the charts to see values'/g) ?? []).length, 1);
   assert.match(card, /aria-describedby=\{hintId\}/);
-  // The map follows through raw stream indexes: the point, the selected stretch and the zoom.
-  assert.match(card, /const view: RouteDataView = \{ scrubIndex: shownPoint, range: shownSelection, focus: zoom \};/);
-  assert.match(section, /<WorkoutRouteMap samples=\{samples\} scrubIndex=\{view\.scrubIndex\} range=\{view\.range\} focus=\{view\.focus\} \/>/);
+  // No map to follow the point any more (owner 2026-12-22).
+  assert.doesNotMatch(card + section, /RouteDataView|WorkoutRouteMap/);
 });
 
 test('a stretch can be marked like a Grafana range, summarised and zoomed end to end', () => {
