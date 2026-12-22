@@ -170,6 +170,18 @@ export function isStrideRepetition(repetition: ReadonlyArray<StrideStep>): boole
 }
 
 /**
+ * A set's length as the step lines write it: "1 km", "1.2 km", "1.6 km", never "1.00 km" (owner 2026-12-22: the title
+ * read "10 × 1.00 ק"מ" over a line reading "1 ק"מ"). Everything else as compactExtent.
+ */
+function setExtent(segment: StructureSegment): string {
+  const value = Number(segment.durationValue);
+  const km = segment.durationUnit === 'km' ? value : segment.durationUnit === 'meters' && value >= 1000 ? value / 1000 : null;
+  if (km == null || !Number.isFinite(km) || km <= 0 || segment.advancementType === 'lap_button_press') return compactExtent(segment);
+  if (km < 1) return t('{value} m', { value: Math.round(km * 1000) });
+  return `${Math.round(km * 100) / 100} ${t('km')}`;
+}
+
+/**
  * "4 × (400 m · 1 km · 400 m)" with the rests apart, "10 × (2′ + 1′ + 1′ + 1′)" when the set has no rest,
  * "3 × 100 m strides"; falls back to the step names when the steps have no length.
  */
@@ -180,7 +192,7 @@ export function describeSet(repetition: StructureSegment[], repeats: number): st
   }
   const work = repetition.filter((segment) => !isRestSegment(segment));
   const shown = work.length > 0 && work.length < repetition.length ? work : repetition;
-  const parts = shown.map((segment) => compactExtent(segment) || formatStepTypeTitle(segment.stepType));
+  const parts = shown.map((segment) => setExtent(segment) || formatStepTypeTitle(segment.stepType));
   const body = parts.length === 1 ? parts[0] : `(${parts.join(shown === work ? ' · ' : ' + ')})`;
   return `${repeats} × ${body}`;
 }
@@ -212,11 +224,14 @@ export function isProgression(paces: ReadonlyArray<number | null | undefined>): 
   return paces.every((pace, index) => index === 0 || (pace as number) < (paces[index - 1] as number));
 }
 
-/** "Progression" when every step is faster, "Steady run" when all share one pace, else "Main part". */
-export function nameRun(paces: ReadonlyArray<number | null | undefined>): string {
+/**
+ * "Progression" when every step is faster, "Steady run" when all share one pace, else the fallback ("Main part").
+ * A caller that already wrote "Main part ·" passes its own fallback, so the title never says it twice.
+ */
+export function nameRun(paces: ReadonlyArray<number | null | undefined>, fallback = t('Main part')): string {
   if (isProgression(paces)) return t('Progression');
   if (paces.length > 0 && paces.every((pace) => pace && pace === paces[0])) return t('Steady run');
-  return t('Main part');
+  return fallback;
 }
 
 /** The main part of a workout without a set: "Progression · 6 segments", "1:40:00 · 3:10 to 2:45". */

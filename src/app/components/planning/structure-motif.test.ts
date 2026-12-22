@@ -47,6 +47,18 @@ test('compact lengths and the main-set formula', () => {
   assert.equal(describeSet([a, c], 5), '5 × (2m + 90s)');
 });
 
+// 2026-12-22 (owner): the main part's title read "10 × 1.00 ק"מ" over a line reading "1 ק"מ". The set's length reads
+// like the step lines: "1 km", "1.2 km", "800 m" — never "1.00" or "1.20".
+test('a set title writes its kilometres like the step lines, without trailing zeros', () => {
+  const [km1] = buildStructureSegments([step({ durationKind: 'distance', durationValue: 1, durationUnit: 'km' })]);
+  const [km12] = buildStructureSegments([step({ durationKind: 'distance', durationValue: 1.2, durationUnit: 'km' })]);
+  const [m800] = buildStructureSegments([step({ durationKind: 'distance', durationValue: 0.8, durationUnit: 'km' })]);
+  const [m1600] = buildStructureSegments([step({ durationKind: 'distance', durationValue: 1600, durationUnit: 'meters' })]);
+  assert.equal(describeSet([km1], 10), '10 × 1 km');
+  assert.equal(describeSet([km12, m800], 8), '8 × (1.2 km + 800 m)');
+  assert.equal(describeSet([m1600], 4), '4 × 1.6 km');
+});
+
 test('every chapter gets a name and a length; the longest set is the main set and warm-up / cool-down are slivers', () => {
   const chapters = buildStructureChapters(buildStructureSegments(fartlek));
   assert.equal(chapters.length, 4);
@@ -161,7 +173,7 @@ test('a set of 100 m or less is named strides, on the ruler and in the step list
   const chapters = buildStructureChapters(buildStructureSegments(workout));
   assert.equal(chapters[2].main, false);
   assert.match(chapters[2].label, /^3 × 100 m strides$/);
-  assert.match(chapters[1].label, /^6 × 1\.00\s*km$/);
+  assert.match(chapters[1].label, /^6 × 1\s*km$/);
   assert.equal(chapters[1].detail, 'Rests 90s');
   assert.equal(isStrideRepetition([{ durationUnit: 'meters', durationValue: 101 }]), false);
   assert.equal(isStrideRepetition([{ durationUnit: 'km', durationValue: 0.1 }]), true);
@@ -182,7 +194,7 @@ test('a set of 100 m or less is named strides, on the ruler and in the step list
   try {
     const { buildStepChapters } = await server.ssrLoadModule('/src/app/components/planning/scheduled-step-rows.ts');
     const titles = buildStepChapters(workout).map((chapter: { title: string }) => chapter.title).slice(1);
-    assert.match(titles[0], /^Main part · 6 × 1\.00\s*km$/);
+    assert.match(titles[0], /^Main part · 6 × 1\s*km$/);
     assert.equal(titles[1], 'Strides');
   } finally {
     await server.close();

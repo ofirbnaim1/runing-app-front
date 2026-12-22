@@ -118,3 +118,30 @@ test('an easy run with timed strides has no ring, and 20s strides are never the 
   assert.equal(strides?.main, false);
   assert.equal(strides?.title, 'Strides');
 });
+
+// 2026-12-22 TMPO·12K›4×1.6K written step by step: the step list titled it "Main part · Main part". It reads its shape.
+test('a main part written step by step never says "Main part" twice', () => {
+  const tempo = [
+    step({ stepKey: 'w', stepType: 'warmup', durationValue: 20, resolvedPaceSecondsPerKm: 271 }),
+    step({ stepKey: 't', stepType: 'run', durationKind: 'distance', durationValue: 12, durationUnit: 'km', resolvedPaceSecondsPerKm: 212 }),
+    step({ stepKey: 'r0', stepType: 'recover', durationValue: 4 }),
+    ...[198, 195, 192, 192].flatMap((pace, index) => [
+      step({ stepKey: `m${index}`, stepType: 'run', durationKind: 'distance', durationValue: 1.6, durationUnit: 'km', resolvedPaceSecondsPerKm: pace }),
+      step({ stepKey: `r${index + 1}`, stepType: 'recover', durationValue: 2, resolvedPaceSecondsPerKm: 600, effortLabel: 'Walk' }),
+    ]),
+    step({ stepKey: 'c', stepType: 'cooldown', durationValue: 10, resolvedPaceSecondsPerKm: 271 }),
+  ];
+  const main = buildStepChapters(tempo).filter((chapter) => chapter.main);
+  assert.equal(main.length, 1);
+  assert.equal(main[0].title, 'Main part · 12 km + 4 × 1.6 km');
+
+  // A progression with rests between its steps is still named a progression: the rests carry no pace to compare.
+  const progression = [
+    step({ stepKey: 'p1', stepType: 'run', durationValue: 10, resolvedPaceSecondsPerKm: 300 }),
+    step({ stepKey: 'q1', stepType: 'recover', durationValue: 1 }),
+    step({ stepKey: 'p2', stepType: 'run', durationValue: 10, resolvedPaceSecondsPerKm: 280 }),
+    step({ stepKey: 'q2', stepType: 'recover', durationValue: 1 }),
+    step({ stepKey: 'p3', stepType: 'run', durationValue: 10, resolvedPaceSecondsPerKm: 260 }),
+  ];
+  assert.equal(buildStepChapters(progression).find((chapter) => chapter.main)?.title, 'Main part · Progression');
+});
