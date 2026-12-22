@@ -318,9 +318,13 @@ export function buildStepChapters(steps: ReadonlyArray<ResolvedWorkoutStep>): St
       const run = list.filter((candidate, candidateIndex) => runKeys.has(candidate.stepKey || `step-${candidateIndex}`));
       if (run[0] !== step) return;
       const items = run.map((member) => chapterItem(member, member.stepKey || `step-${list.indexOf(member)}`));
+      // Named by its running steps only (the rests between them have no pace or a walk's), like the chart's label;
+      // a stretch that is neither a progression nor steady is named by its count, never "Main part" a second time.
+      const running = run.filter((member) => !isRestStep(member));
+      const named = nameRun(running.map((member) => member.resolvedPaceSecondsPerKm), t('{count} segments', { count: running.length }));
       chapters.push({
         key: main?.key ?? key,
-        title: `${t('Main part')} · ${nameRun(run.map((member) => member.resolvedPaceSecondsPerKm))}`,
+        title: `${t('Main part')} · ${named}`,
         repeatCount: null,
         strides: '',
         main: true,

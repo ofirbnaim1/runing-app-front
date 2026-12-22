@@ -212,11 +212,14 @@ export function isProgression(paces: ReadonlyArray<number | null | undefined>): 
   return paces.every((pace, index) => index === 0 || (pace as number) < (paces[index - 1] as number));
 }
 
-/** "Progression" when every step is faster, "Steady run" when all share one pace, else "Main part". */
-export function nameRun(paces: ReadonlyArray<number | null | undefined>): string {
+/**
+ * "Progression" when every step is faster, "Steady run" when all share one pace, else the fallback ("Main part").
+ * A caller that already wrote "Main part ·" passes its own fallback, so the title never says it twice.
+ */
+export function nameRun(paces: ReadonlyArray<number | null | undefined>, fallback = t('Main part')): string {
   if (isProgression(paces)) return t('Progression');
   if (paces.length > 0 && paces.every((pace) => pace && pace === paces[0])) return t('Steady run');
-  return t('Main part');
+  return fallback;
 }
 
 /** The main part of a workout without a set: "Progression · 6 segments", "1:40:00 · 3:10 to 2:45". */
