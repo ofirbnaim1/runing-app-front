@@ -1,12 +1,12 @@
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router';
-import { Link2, MoreHorizontal, Plus, Unlink } from 'lucide-react';
+import { MoreHorizontal, Plus, Unlink } from 'lucide-react';
 import { t } from '../../../i18n/i18n.ts';
 import { kmVsPlan } from '../../../utils/kmVsPlan';
 import type { CalendarEvent } from '../../../api/range-events-contracts.ts';
 import type { AthleteWeeklySummaryResponse, WeeklySummaryActivityItem } from '../../../api/planning-contracts';
 import { resolveOwnRunName } from '../../../utils/activityHeading';
-import { canLinkRun, formatShortDay, groupWeekRowsByDay, type WeekWorkoutRow } from '../../../utils/coachGlass';
+import { formatShortDay, groupWeekRowsByDay, type WeekWorkoutRow } from '../../../utils/coachGlass';
 import { ProgressBar } from '../../glass';
 import { WorkoutCodeChip } from '../../planning/WorkoutCodeChip';
 import { CalendarEventChip } from '../../calendar-events/CalendarEventChip';
@@ -27,7 +27,6 @@ type Props = {
   metaOf?: (assignedWorkoutId: string) => WeekRowMeta | undefined;
   onOpen: (row: WeekWorkoutRow) => void;
   onUnlink: (row: WeekWorkoutRow) => void;
-  onLink: (row: WeekWorkoutRow) => void;
   /** Runs of the week not linked to any plan: each sits on its day as an "Unplanned" row that opens the run. */
   unplannedRuns?: ReadonlyArray<WeeklySummaryActivityItem>;
   onOpenRun?: (run: WeeklySummaryActivityItem) => void;
@@ -58,10 +57,8 @@ function WeekHeaderNumbers({ data }: { data: AthleteWeeklySummaryResponse | null
   );
 }
 
-function RowMenu({ row, todayIso, onUnlink, onLink }: { row: WeekWorkoutRow; todayIso: string; onUnlink: Props['onUnlink']; onLink: Props['onLink'] }) {
-  const canUnlink = Boolean(row.activityId);
-  const canLink = !canUnlink && canLinkRun(row, todayIso);
-  if (!canUnlink && !canLink) return null;
+function RowMenu({ row, onUnlink }: { row: WeekWorkoutRow; onUnlink: Props['onUnlink'] }) {
+  if (!row.activityId) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -70,15 +67,9 @@ function RowMenu({ row, todayIso, onUnlink, onLink }: { row: WeekWorkoutRow; tod
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" dir="rtl" sideOffset={6} className="z-[60] min-w-44">
-        {canUnlink ? (
-          <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => onUnlink(row)}>
-            <Unlink className="h-4 w-4" aria-hidden="true" />{t('Unlink run')}
-          </DropdownMenuItem>
-        ) : (
-          <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => onLink(row)}>
-            <Link2 className="h-4 w-4" aria-hidden="true" />{t('Link a run')}
-          </DropdownMenuItem>
-        )}
+        <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => onUnlink(row)}>
+          <Unlink className="h-4 w-4" aria-hidden="true" />{t('Unlink run')}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -114,7 +105,7 @@ function WorkoutLine({ row, todayIso, meta, showDay, props, stacked = false }: {
       </button>
       <span className={stacked ? 'flex shrink-0 items-center justify-between gap-1' : 'flex shrink-0 items-center justify-end gap-1'}>
         {tag ? <span className={`g-badge ${tag.className}`}>{tag.label}</span> : null}
-        <RowMenu row={row} todayIso={todayIso} onUnlink={props.onUnlink} onLink={props.onLink} />
+        <RowMenu row={row} onUnlink={props.onUnlink} />
       </span>
     </div>
   );

@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link2, Unlink } from 'lucide-react';
+import { Unlink } from 'lucide-react';
 import type { AthleteTrainingProfileDto } from '../../api/contracts';
 import type { AthleteWeeklySummaryResponse, WeeklySummaryActivityItem } from '../../api/planning-contracts';
 import {
-  linkAssignmentActivity,
   resetCoachAthleteHrZones,
   unlinkAssignmentActivity,
   updateCoachAthleteHrZones,
@@ -17,7 +16,6 @@ import type { CalendarEvent } from '../../api/range-events-contracts.ts';
 import { mapZonesForDisplay } from '../../utils/trainingProfile';
 import {
   buildWeekWorkoutRows,
-  canLinkRun,
   describeCoachZoneMethod,
   formatShortDay,
   getUnplannedRuns,
@@ -121,31 +119,13 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onOpenRu
   const data = weekly.status === 'ready' ? weekly.data : null;
   const rows = useMemo(() => buildWeekWorkoutRows(data), [data]);
   const extraRuns = useMemo(() => getUnplannedRuns(data), [data]);
-  const [linkTarget, setLinkTarget] = useState<WeekWorkoutRow | null>(null);
   const [unlinkTarget, setUnlinkTarget] = useState<WeekWorkoutRow | null>(null);
-  const [selectedRunId, setSelectedRunId] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
 
   useEffect(() => {
-    setSelectedRunId('');
     setActionError('');
-  }, [linkTarget, unlinkTarget]);
-
-  const confirmLink = async () => {
-    if (!linkTarget || !selectedRunId) return;
-    try {
-      setBusy(true);
-      setActionError('');
-      await linkAssignmentActivity(linkTarget.assignedWorkoutId, selectedRunId);
-      setLinkTarget(null);
-      onChanged();
-    } catch (error) {
-      setActionError(toApiError(error).message || t('Could not link the run.'));
-    } finally {
-      setBusy(false);
-    }
-  };
+  }, [unlinkTarget]);
 
   const confirmUnlink = async () => {
     if (!unlinkTarget) return;
@@ -171,10 +151,6 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onOpenRu
         <button type="button" className="g-icon-btn" onClick={() => setUnlinkTarget(row)} aria-label={t('Unlink run from {name}', { name: row.name })} title={t('Unlink run')}>
           <Unlink className="h-4 w-4" aria-hidden="true" />
         </button>
-      ) : canLinkRun(row, todayIso) ? (
-        <button type="button" className="g-icon-btn" onClick={() => setLinkTarget(row)} aria-label={t('Link a run to {name}', { name: row.name })} title={t('Link a run')}>
-          <Link2 className="h-4 w-4" aria-hidden="true" />
-        </button>
       ) : null}
     </div>
   );
@@ -199,7 +175,6 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onOpenRu
           metaOf={dayList.metaOf}
           onOpen={onOpen}
           onUnlink={setUnlinkTarget}
-          onLink={setLinkTarget}
           unplannedRuns={extraRuns}
           onOpenRun={onOpenRun}
         />
@@ -270,49 +245,6 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onOpenRu
           ))}
         </div>
       ) : null}
-
-      <Dialog open={Boolean(linkTarget)} onOpenChange={(open) => (!open && !busy ? setLinkTarget(null) : undefined)}>
-        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-y-auto sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('Link a run')}</DialogTitle>
-            <DialogDescription>
-              {linkTarget ? t('Choose the run that counts for "{name}" ({date}). A manual link is kept even if the activity syncs again.', { name: linkTarget.name, date: formatShortDay(linkTarget.date) }) : ''}
-            </DialogDescription>
-          </DialogHeader>
-          {extraRuns.length === 0 ? (
-            <p className="g-small g-muted m-0">{t('No unlinked runs this week. Runs appear here after they sync from Garmin.')}</p>
-          ) : (
-            <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-              <legend className="sr-only">{t('Unlinked runs this week')}</legend>
-              {extraRuns.map((run) => (
-                <label key={run.activityId} className="g-tile flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2">
-                  <input
-                    type="radio"
-                    name="link-run"
-                    value={run.activityId}
-                    checked={selectedRunId === run.activityId}
-                    onChange={() => setSelectedRunId(run.activityId)}
-                  />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-sm">{run.name?.trim() || t('Run')}</span>
-                    <span className="g-small g-muted">
-                      {formatShortDay(run.localDate ?? '')}
-                      {typeof run.distanceKm === 'number' ? ` · ${run.distanceKm.toFixed(1)} ${t('km')}` : ''}
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-          )}
-          {actionError ? <p className="g-small text-missed m-0" role="alert">{actionError}</p> : null}
-          <DialogFooter>
-            <button type="button" className="g-btn" onClick={() => setLinkTarget(null)} disabled={busy}>{t('Cancel')}</button>
-            <button type="button" className="g-btn g-btn-accent" onClick={() => void confirmLink()} disabled={busy || !selectedRunId}>
-              {busy ? t('Linking...') : t('Link run')}
-            </button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={Boolean(unlinkTarget)} onOpenChange={(open) => (!open && !busy ? setUnlinkTarget(null) : undefined)}>
         <DialogContent className="sm:max-w-md">
