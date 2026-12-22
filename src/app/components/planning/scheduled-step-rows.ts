@@ -303,6 +303,23 @@ function mainPartSteps(list: ResolvedWorkoutStep[], mainKey: string, linkKeys: S
 }
 
 /**
+ * A main part written step by step, by its shape: consecutive steps of one length join ("12 km + 4 × 1.6 km",
+ * the paces may differ). More than three parts, or a step without a length, falls back to "5 segments".
+ */
+function runShape(running: ResolvedWorkoutStep[]): string {
+  const parts: { extent: string; count: number }[] = [];
+  for (const step of running) {
+    const extent = formatStepExtent(step);
+    if (!extent) return t('{count} segments', { count: running.length });
+    const last = parts[parts.length - 1];
+    if (last?.extent === extent) last.count += 1;
+    else parts.push({ extent, count: 1 });
+  }
+  if (parts.length === 0 || parts.length > 3) return t('{count} segments', { count: running.length });
+  return parts.map((part) => (part.count > 1 ? `${part.count} × ${part.extent}` : part.extent)).join(' + ');
+}
+
+/**
  * The workout as chapters for the step timeline (L2): every step of a set gets its own line with its own pace,
  * so a fartlek's 4:40 / 4:50 / 4:20 / 5:10 and a 27-second stride are all visible. Keys match the structure chart.
  */
@@ -319,9 +336,10 @@ export function buildStepChapters(steps: ReadonlyArray<ResolvedWorkoutStep>): St
       if (run[0] !== step) return;
       const items = run.map((member) => chapterItem(member, member.stepKey || `step-${list.indexOf(member)}`));
       // Named by its running steps only (the rests between them have no pace or a walk's), like the chart's label;
-      // a stretch that is neither a progression nor steady is named by its count, never "Main part" a second time.
+      // a stretch that is neither a progression nor steady is named by its shape ("12 km + 4 × 1.6 km"), never
+      // "Main part" a second time.
       const running = run.filter((member) => !isRestStep(member));
-      const named = nameRun(running.map((member) => member.resolvedPaceSecondsPerKm), t('{count} segments', { count: running.length }));
+      const named = nameRun(running.map((member) => member.resolvedPaceSecondsPerKm), runShape(running));
       chapters.push({
         key: main?.key ?? key,
         title: `${t('Main part')} · ${named}`,
