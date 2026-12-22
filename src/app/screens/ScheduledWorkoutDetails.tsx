@@ -2,10 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { CalendarDays, Link2, Link2Off, MessageCircle, Pencil, Watch } from 'lucide-react';
 import type { AssignedWorkout, Athlete } from '../api/planning-contracts';
-import type { WorkoutSummaryListItemDto } from '../api/contracts';
 import type { UnifiedWorkoutPreviewState } from './scheduledWorkoutTypes';
 import { getAthletePlannedWorkoutDetail, getPlanningAthletes } from '../api/coach';
-import { fetchWorkouts, linkMyPlannedWorkoutActivity, unlinkMyPlannedWorkoutActivity } from '../api/runcompare';
+import { unlinkMyPlannedWorkoutActivity } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { readExecutionStatus } from '../api/execution-status';
 import {
@@ -38,7 +37,6 @@ import { buildStepChapters, findMainPartPace, resolveWatchState } from '../compo
 import { summarizeIntensityShares, type StepIntensity } from '../components/planning/builder-structure';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { formatAppDate, formatDistanceValue, formatDuration, formatPace, formatPaceClock } from '../utils/formatters';
-import { isRunningWorkoutSummary } from '../utils/runningActivities';
 import { resolveDeliveryStatusUi } from '../utils/garminDelivery';
 import { GLOSSARY } from '../copy/glossary';
 import { buildEnteredByLine } from '../utils/enteredBy';
@@ -101,9 +99,6 @@ export function ScheduledWorkoutDetails() {
   const [workout, setWorkout] = useState<AssignedWorkout | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [dayRuns, setDayRuns] = useState<WorkoutSummaryListItemDto[] | null>(null);
-  const [runsLoading, setRunsLoading] = useState(false);
   const [linkBusy, setLinkBusy] = useState(false);
   const [linkError, setLinkError] = useState('');
   // Coach only: "Edit for this workout" opens the builder on this athlete's copy.
@@ -168,34 +163,6 @@ export function ScheduledWorkoutDetails() {
 
   const scheduledDate = workout?.scheduledDate || preview?.date || '';
 
-  // Link picker: the athlete's runs on the scheduled day (D1 "Link picker").
-  useEffect(() => {
-    if (!pickerOpen || !athleteEmail || !scheduledDate) {
-      return;
-    }
-
-    let cancelled = false;
-    setRunsLoading(true);
-    setLinkError('');
-    fetchWorkouts({ athleteEmail, date: scheduledDate })
-      .then((response) => {
-        if (!cancelled) setDayRuns(response.items.filter(isRunningWorkoutSummary));
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setDayRuns([]);
-          setLinkError(toApiError(err).message);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setRunsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [athleteEmail, pickerOpen, scheduledDate]);
-
   const steps = workout?.resolvedSteps ?? [];
   // The step lit in the step timeline (tap a row).
   const [linkedStep, setLinkedStep] = useState<string | null>(null);
@@ -229,20 +196,6 @@ export function ScheduledWorkoutDetails() {
   const handleContentSaved = (result: AssignmentContentSaved) => {
     setWorkout((current) => (current ? { ...current, ...result.assignment } : result.assignment));
     setEditNotice({ message: result.message, warning: result.garminWarning });
-  };
-
-  const handleLink = async (activityId: string) => {
-    if (!workout || linkBusy) return;
-    try {
-      setLinkBusy(true);
-      setLinkError('');
-      applyLinkResponse(await linkMyPlannedWorkoutActivity(workout.assignedWorkoutId, activityId));
-      setPickerOpen(false);
-    } catch (err) {
-      setLinkError(toApiError(err).message);
-    } finally {
-      setLinkBusy(false);
-    }
   };
 
   const handleUnlink = async () => {
@@ -507,54 +460,9 @@ export function ScheduledWorkoutDetails() {
                   ) : null}
                 </div>
               </>
-            ) : canManageLink ? (
-              <>
-                <p className="g-small g-sub m-0">
-                  {t('Ran this workout without the watch plan? Link the run you recorded on {date}.', { date: formatAppDate(scheduledDate) || t('this day') })}
-                </p>
-                {!pickerOpen ? (
-                  <button type="button" className="g-btn g-btn-sm self-start" onClick={() => setPickerOpen(true)}>
-                    <Link2 aria-hidden="true" className="h-4 w-4" />
-                    {t('Link a run')}
-                  </button>
-                ) : runsLoading ? (
-                  <GlassLoadingState variant="inline" label={t('Loading your runs...')} />
-                ) : dayRuns && dayRuns.length > 0 ? (
-                  <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label={t('Runs on this day')}>
-                    {dayRuns.map((run) => {
-                      const runStatus = readExecutionStatus(run);
-                      return (
-                        <li key={run.activityId} className="g-tile flex min-w-0 items-center gap-3 p-3">
-                          <div className="min-w-0 flex-1">
-                            <p className="g-h3 m-0 truncate">{run.workoutName || t('Run')}</p>
-                            <p className="g-small g-muted m-0">
-                              {formatDistanceValue(run.totalDistanceKm)} {t('km')} · {formatDuration(run.totalTimeSeconds)}
-                            </p>
-                          </div>
-                          {runStatus ? <StatusChip status={runStatus} /> : null}
-                          <button
-                            type="button"
-                            className="g-btn g-btn-accent g-btn-sm"
-                            onClick={() => handleLink(run.activityId)}
-                            disabled={linkBusy}
-                            aria-label={t('Link {name}', { name: run.workoutName || t('run') })}
-                          >
-                            {t('Link')}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <p className="g-small g-muted m-0">{t('No synced runs on this day yet.')}</p>
-                )}
-                {pickerOpen && !runsLoading ? (
-                  <button type="button" className="g-link self-start t-small" onClick={() => setPickerOpen(false)}>{t('Cancel')}</button>
-                ) : null}
-              </>
-            ) : (
+            ) : !isAthlete ? (
               <p className="g-small g-muted m-0">{t('No run is linked to this workout yet.')}</p>
-            )}
+            ) : null}
             {linkError ? <p role="alert" className="m-0 t-small text-missed">{linkError}</p> : null}
             {!linkedActivityId ? (
               <p className="g-small g-muted m-0 flex items-start gap-2">

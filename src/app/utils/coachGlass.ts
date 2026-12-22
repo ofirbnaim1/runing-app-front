@@ -643,13 +643,6 @@ export function getUnplannedRuns(summary: AthleteWeeklySummaryResponse | null | 
     .map((activity) => ({ ...activity, localDate: activity.localDate || day.date })));
 }
 
-/** A coach can link a run to a workout that has none, once its day has started. */
-export function canLinkRun(row: WeekWorkoutRow, todayIso: string): boolean {
-  if (row.activityId) return false;
-  if (row.status === 'cancelled') return false;
-  return row.status === 'missed' || row.date <= todayIso;
-}
-
 /** The seven days of a week (Sunday first), each with the week rows that fall on it; empty days keep an empty list. */
 export function groupWeekRowsByDay<TRow extends { date: string }>(weekStart: string, rows: ReadonlyArray<TRow>): Array<{ date: string; rows: TRow[] }> {
   const start = getWeekStart(weekStart);
