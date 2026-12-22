@@ -26,8 +26,9 @@ test('the strength window shows once on Home, leads to the waiver, and the libra
   await freshWindowAndWaiver(page);
   await page.goto('/');
   await expect(page.getByTestId('home-layout')).toBeVisible();
-  // 2026-12-03: open to every athlete, so the QA athlete gets the card and the window.
-  await expect(page.getByTestId('strength-home-card')).toBeVisible();
+  // 2026-12-03: open to every athlete, so the QA athlete gets the window. Since 2026-12-22 the strength
+  // workouts live behind "עוד", so Home has no strength card any more.
+  await expect(page.getByTestId('strength-home-card')).toHaveCount(0);
   const news = page.getByTestId('strength-news');
   await expect(news).toBeVisible();
   await expect(news).toContainText('אימוני כוח');

@@ -7,6 +7,7 @@ import { TIPS } from '../components/tips/tips-content.ts';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { useSession } from '../session-provider';
 import { isTipsAudience } from '../utils/tipsAccess.ts';
+import { isStrengthAudience } from '../utils/strengthAccess.ts';
 
 /**
  * The page behind the last tab of the phone dock, built as the leading apps build it: the account on top
@@ -15,7 +16,9 @@ import { isTipsAudience } from '../utils/tipsAccess.ts';
  */
 export function More() {
   const { authContext, athleteEmail } = useSession();
-  if (!isTipsAudience(athleteEmail)) return <Navigate to="/" replace />;
+  // Every athlete has "עוד" (2026-12-22); the tips row only for the tips audience until they are released.
+  if (!isStrengthAudience(athleteEmail)) return <Navigate to="/" replace />;
+  const showTips = isTipsAudience(athleteEmail);
   const name = authContext?.user?.fullName?.trim() || authContext?.user?.displayName?.trim() || '';
   const email = authContext?.user?.email?.trim() || '';
   const row = { textDecoration: 'none' } as const;
@@ -32,13 +35,15 @@ export function More() {
           </Link>
         </div>
         <div className="tp-acc-card g-milky">
-          <div className="tp-acc-item">
-            <Link to="/tips" state={from} className="tp-acc-row" style={row} data-testid="more-tips">
-              <span className="tp-ic" data-topic="race"><Lightbulb aria-hidden="true" /></span>
-              <span className="tp-acc-body"><b>טיפים</b><span>{TIPS.length} טיפים קצרים ממני</span></span>
-              <ChevronLeft className="tp-acc-go" aria-hidden="true" />
-            </Link>
-          </div>
+          {showTips ? (
+            <div className="tp-acc-item">
+              <Link to="/tips" state={from} className="tp-acc-row" style={row} data-testid="more-tips">
+                <span className="tp-ic" data-topic="race"><Lightbulb aria-hidden="true" /></span>
+                <span className="tp-acc-body"><b>טיפים</b><span>{TIPS.length} טיפים קצרים ממני</span></span>
+                <ChevronLeft className="tp-acc-go" aria-hidden="true" />
+              </Link>
+            </div>
+          ) : null}
           <div className="tp-acc-item">
             <Link to="/strength" state={from} className="tp-acc-row" style={row} data-testid="more-strength">
               <span className="tp-ic"><Dumbbell aria-hidden="true" /></span>
