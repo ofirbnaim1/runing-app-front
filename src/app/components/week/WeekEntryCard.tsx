@@ -4,7 +4,7 @@ import { CardFooter, CardHeaderAction, ReviewedMark, StatusChip } from '../glass
 import { KeySessionBadge } from '../planning/KeySessionBadge';
 import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { buildWorkoutStructureSegments, condenseStructureSegments, findMainTargetPace, structureBarGap, type StructureSegmentKind } from '../planning/workout-structure';
-import { isKeySession } from '../planning/key-session';
+import { isKeySession, isLongSession } from '../planning/key-session';
 import { cn } from '../ui/utils';
 import { formatDistanceValue, formatDuration, formatPace, formatPaceText } from '../../utils/formatters';
 import { typeAccentVar, workoutTypeLabel, type WeekEntry } from '../../utils/athleteWeek';
@@ -47,7 +47,8 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
   const mainPace = findMainTargetPace(steps);
   const keySession = isKeySession(detail);
   const isRace = (detail?.workoutType || '').trim().toLowerCase() === 'race';
-  const typeLabel = isRace ? '' : workoutTypeLabel(detail?.workoutType);
+  // A key long run already says "Long run" on its tag: the type is not written twice.
+  const typeLabel = isRace || (keySession && isLongSession(detail)) ? '' : workoutTypeLabel(detail?.workoutType);
   const notes = cleanText(detail?.description) || cleanText(detail?.notes);
   const plannedKm = entry.plannedKm ?? (detail?.estimatedDistanceMeters ? detail.estimatedDistanceMeters / 1000 : null);
   const plannedSeconds = entry.plannedSeconds ?? detail?.estimatedDurationSeconds ?? null;
@@ -91,7 +92,7 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
           </h3>
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {typeLabel ? <span className="g-small g-muted">{typeLabel}</span> : null}
-            {keySession ? <KeySessionBadge /> : null}
+            {keySession ? <KeySessionBadge workout={detail} /> : null}
             <WorkoutCodeChip code={detail?.code} />
           </div>
           <PlannedForLine entry={entry} />

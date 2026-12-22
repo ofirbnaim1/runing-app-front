@@ -299,6 +299,7 @@ export const planningHe: Dictionary = {
   Repetitions: 'Repetitions',
   Progression: 'פרוגרשיין',
   'Long run': 'ריצה ארוכה',
+  'Estimated total': 'סה"כ משוער',
   Tempo: 'טמפו',
   Hills: 'עליות',
   Fartlek: 'פארטלק',

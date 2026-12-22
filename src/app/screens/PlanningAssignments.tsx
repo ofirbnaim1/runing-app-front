@@ -1071,7 +1071,7 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
                             {formatAssignmentStatusLabel(assignment.status)}
                           </ToneBadge>
                         )}
-                        {isKeySession(assignment) ? <KeySessionBadge /> : null}
+                        {isKeySession(assignment) ? <KeySessionBadge workout={assignment} /> : null}
                         {assignment.isCustomized ? <CustomizedBadge /> : null}
                         <TargetsRefreshedBadge refreshedAt={assignment.targetsRefreshedAt} />
                         <WorkoutCodeChip code={assignment.code} />

@@ -7,7 +7,21 @@ import {
   getKeySessionMenuLabel,
   isKeyByDefault,
   isKeySession,
+  isLongSession,
+  keySessionLabel,
 } from './key-session.ts';
+
+test('the key tag names the session: a long run is "Long run", every other key session "Quality session"', () => {
+  assert.equal(isLongSession({ workoutType: 'long' }), true);
+  assert.equal(isLongSession({ workoutType: 'other', code: 'LONG·16K' }), true);
+  assert.equal(isLongSession({ name: 'LONG·11×(9m@3:40+1m@3:30)' }), true);
+  assert.equal(isLongSession({ workoutType: 'threshold', code: 'LONG·16K' }), false, 'the type wins over the code');
+  assert.equal(isLongSession({ code: 'LONGER' }), false);
+  assert.equal(isLongSession(null), false);
+  assert.equal(keySessionLabel({ workoutType: 'long' }), 'Long run');
+  assert.equal(keySessionLabel({ workoutType: 'intervals' }), 'Quality session');
+  assert.equal(keySessionLabel(undefined), 'Quality session');
+});
 
 test('quality and long workouts are key by default, easy ones are not', () => {
   for (const type of ['threshold', 'tempo', 'intervals', 'fartlek', 'progression', 'hills', 'marathon_pace', 'half_marathon', 'test', 'race', 'long']) {
