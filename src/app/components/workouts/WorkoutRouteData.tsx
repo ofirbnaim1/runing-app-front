@@ -23,7 +23,7 @@ import {
   stripPath,
   stripValueAt,
   stripY,
-  stripYTicks,
+  snapStripScale,
   trackDomain,
   xAtIndex,
   xToPx,
@@ -55,7 +55,7 @@ export function stripHeightFor(width: number): number {
 /** Room under a strip for its x values and, below them, the axis name (like Garmin Connect). */
 const TICK_SPACE = 38;
 /** Least room between two value labels at the side, so 12px numbers never touch. */
-const Y_TICK_GAP_PX = 28;
+const Y_TICK_GAP_PX = 24;
 /** Width of the value column at the left of the strips (the run starts right after it). */
 export function yGutterFor(width: number): number {
   return width < 520 ? 34 : 44;
@@ -413,7 +413,7 @@ function stripValue(
 }
 
 function Strip({
-  series,
+  series: rawSeries,
   domain,
   width: fullWidth,
   gutter,
@@ -441,11 +441,15 @@ function Strip({
   value: StripValue | null;
   dotValue: number | null;
 }) {
-  const { metric } = series;
+  const { metric } = rawSeries;
   const width = fullWidth - gutter;
   const inner = plotH - 6;
-  // Round values on faint gridlines, like Garmin Connect: as many as the strip height holds without crowding.
-  const yTicks = useMemo(() => stripYTicks(series, Math.max(2, Math.floor(inner / Y_TICK_GAP_PX) + 1)), [series, inner]);
+  // Round values on faint gridlines, like Garmin Connect: the scale starts and ends on a labelled value and every
+  // gap is the same height; as many labels as the strip height holds without crowding.
+  const { series, ticks: yTicks } = useMemo(
+    () => snapStripScale(rawSeries, Math.max(2, Math.floor(inner / Y_TICK_GAP_PX) + 1)),
+    [rawSeries, inner],
+  );
   const line = useMemo(() => stripPath(series, domain, width, inner), [series, domain, width, inner]);
   const area = useMemo(() => (metric === 'elevation' ? stripAreaPath(series, domain, width, inner) : ''), [metric, series, domain, width, inner]);
   const height = plotH + (ticks ? TICK_SPACE : 0);

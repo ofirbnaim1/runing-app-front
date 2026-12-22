@@ -19,7 +19,7 @@ import {
   stripPath,
   stripValueAt,
   stripY,
-  stripYTicks,
+  snapStripScale,
   trackDomain,
   xAtIndex,
 } from './streamStrips.ts';
@@ -130,10 +130,29 @@ test('ticks stay readable and follow the zoom', () => {
 });
 
 test('side values are round, never more than the strip holds (owner 2026-11-30)', () => {
-  assert.deepEqual(stripYTicks({ metric: 'pace', min: 250, max: 330 }, 4).map((tick) => tick.label), ['4:20', '4:40', '5:00', '5:20']);
-  assert.deepEqual(stripYTicks({ metric: 'hr', min: 120, max: 175 }, 4).map((tick) => tick.label), ['120', '140', '160']);
-  assert.deepEqual(stripYTicks({ metric: 'hr', min: 120, max: 175 }, 2).map((tick) => tick.label), ['150']);
-  assert.deepEqual(stripYTicks({ metric: 'cadence', min: 170, max: 170 }, 4), []);
+  const labels = (series: Parameters<typeof snapStripScale>[0], max: number) => snapStripScale(series, max).ticks.map((tick) => tick.label);
+  assert.deepEqual(labels({ metric: 'pace', min: 250, max: 330 }, 4), ['4:00', '4:30', '5:00', '5:30']);
+  assert.deepEqual(labels({ metric: 'hr', min: 120, max: 175 }, 4), ['120', '140', '160', '180']);
+  assert.deepEqual(labels({ metric: 'hr', min: 120, max: 175 }, 2), ['100', '200']);
+  assert.deepEqual(labels({ metric: 'hr', min: 89, max: 178 }, 4), ['80', '120', '160', '200']);
+});
+
+test('the side scale starts and ends on a labelled value with equal gaps, like Garmin (owner 2026-12-22)', () => {
+  // Heart rate 72..183: before, the strip ran 72..183 with labels at 100 and 150 only, so the gap under 100 looked
+  // shorter than the gap from 100 to 150.
+  const hr = snapStripScale({ metric: 'hr', min: 72, max: 183 }, 4);
+  assert.deepEqual(hr.ticks.map((tick) => tick.label), ['50', '100', '150', '200']);
+  assert.equal(hr.series.min, hr.ticks[0].value);
+  assert.equal(hr.series.max, hr.ticks[hr.ticks.length - 1].value);
+  const pace = snapStripScale({ metric: 'pace', min: 252, max: 331 }, 5);
+  assert.equal(pace.series.min, pace.ticks[0].value);
+  assert.equal(pace.series.max, pace.ticks[pace.ticks.length - 1].value);
+  for (const scale of [hr, pace]) {
+    const gaps = scale.ticks.slice(1).map((tick, at) => tick.value - scale.ticks[at].value);
+    assert.ok(gaps.every((gap) => gap === gaps[0]), `uneven gaps ${gaps}`);
+    assert.ok(scale.ticks.length <= (scale === hr ? 4 : 5));
+  }
+  assert.deepEqual(snapStripScale({ metric: 'cadence', min: 170, max: 170 }, 4).ticks, []);
 });
 
 test('a tap selects the planned step, numbering only the work reps', () => {

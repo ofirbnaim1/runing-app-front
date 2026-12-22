@@ -189,6 +189,18 @@ export function niceTicks(range: { lo: number; hi: number }, metric: CompareStre
   return ticks;
 }
 
+/**
+ * The range widened to whole steps of `niceTicks`, like Garmin Connect: the bottom and top edges are labelled
+ * values and every gap between two labels is the same height.
+ */
+export function snapRange(range: { lo: number; hi: number }, metric: CompareStreamMetric, target = 3): { lo: number; hi: number } {
+  const steps = metric === 'pace' ? [5, 10, 15, 30, 60, 120, 300] : [1, 2, 5, 10, 20, 50, 100, 200, 500];
+  const span = range.hi - range.lo;
+  if (!(span > 0)) return range;
+  const step = steps.find((candidate) => span / candidate <= target + 1) ?? steps[steps.length - 1];
+  return { lo: Math.floor(range.lo / step + 1e-9) * step, hi: Math.ceil(range.hi / step - 1e-9) * step };
+}
+
 /** Low and high of a metric over all runs, padded a little; null when no run carries it. */
 export function metricRange(runs: ReadonlyArray<GridRun>, metric: CompareStreamMetric): { lo: number; hi: number } | null {
   const all: number[] = [];
