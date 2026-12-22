@@ -109,21 +109,34 @@ function mainBars(main: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext): B
 /** The main part's caption: "5×1.5 ק"מ @I · 3:52/ק"מ · ג׳וג 90s" for one set, the sets joined for more. */
 export function mainCaption(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext = NO_PACE) {
   const sets = mainSets(steps);
-  const labels = sets.map((set) => {
-    const anchor = set.anchor || (isEasyRun(set.work) ? 'E' : '');
-    // One left-to-right code, "10×400@I", "5×1.5K@T", written like the workout's name: split in islands, the Hebrew
-    // line put "@I" first, and a Hebrew unit inside the island moved its geresh.
+  // Consecutive sets of one length at one pace join, like the workout's name: 12K@M + 1.6K@10K + 1.6K@10K−3s + …
+  // reads "12K@M−5s + 4×1.6K@10K"; an offset that changes between them is left out, one shared by all stays.
+  const groups: { reps: number; extent: string; base: string; anchors: string[] }[] = [];
+  for (const set of sets) {
+    const anchor = (set.anchor || (isEasyRun(set.work) ? 'E' : '')).replace(/[⁦-⁩]/g, '').trim();
     const meters = set.work ? metersOf(set.work) : 0;
-    const extent = !set.work ? '' : anchor && meters > 0 ? formatCodeDistance(meters) : extentText(set.work);
-    return ltr(`${set.reps > 1 ? `${set.reps}×` : ''}${extent}${anchor ? `@${anchor}` : ''}`.replace(/[⁦-⁩]/g, ''));
+    const extent = (!set.work ? '' : anchor && meters > 0 ? formatCodeDistance(meters) : extentText(set.work)).replace(/[⁦-⁩]/g, '');
+    const base = anchor.split(/\s/)[0];
+    const last = groups[groups.length - 1];
+    if (last && set.reps === 1 && last.extent === extent && last.base === base && extent) {
+      last.reps += 1;
+      last.anchors.push(anchor);
+    } else groups.push({ reps: set.reps, extent, base, anchors: [anchor] });
+  }
+  // One left-to-right code per part, "10×400@I", "5×1.5K@T", written like the workout's name: split in islands, the
+  // Hebrew line put "@I" first, and a Hebrew unit inside the island moved its geresh.
+  const labels = groups.map((group) => {
+    const anchor = group.anchors.every((one) => one === group.anchors[0]) ? group.anchors[0] : group.base;
+    return ltr(`${group.reps > 1 ? `${group.reps}×` : ''}${group.extent}${anchor ? `@${anchor}` : ''}`);
   });
-  if (sets.length !== 1) return { label: labels.join(' + '), pace: '', rest: '' };
+  if (sets.length !== 1) return { label: labels.join(' + '), parts: labels, pace: '', rest: '' };
   const [set] = sets;
   // A set run by feel has no target pace: its "@fast" already says it.
   const value = set.work && !feelWordOf(set.work.plannedNotes) ? leafOf(set.work, pace).pace : null;
   const rest = set.rest ? extentText(set.rest) : '';
   return {
     label: labels[0],
+    parts: labels,
     pace: value ? formatPaceClock(value) : '',
     rest: rest ? (kindOf(set.rest!) === 'rest' ? t('Rest {extent}', { extent: rest }) : t('Jog {extent}', { extent: rest })) : '',
   };
@@ -183,8 +196,9 @@ export function StructureStrip({ steps, pace = NO_PACE, className, still = false
             />
           ))}
         </div>
-        {showMainCaption ? <span className="g-ss-cap">
-          {caption.label}
+        {showMainCaption ? <span className="g-ss-cap is-parts">
+          {/* Never cut with "…": the line breaks only between the parts, at "+", and a part stays whole. */}
+          {caption.parts.map((part, index) => <span key={index} className="g-ss-part">{index > 0 ? ' + ' : ''}{part}</span>)}
           {caption.pace ? <> · <b>{t('pace {pace}/km', { pace: caption.pace })}</b></> : null}
           {caption.rest ? ` · ${caption.rest}` : null}
         </span> : null}

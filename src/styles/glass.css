@@ -4271,6 +4271,9 @@ li + li > .g-cm-create { border-top: 1px solid var(--g-hair); border-radius: 0; 
   .g-ss-bars > i:hover, .g-ss-bars > i:focus-visible, .g-ss-strides:hover, .g-ss-strides:focus-visible { opacity: 1; filter: brightness(1.12); }
   .g-ss-cap { font-size: var(--t-caption); line-height: 1.3; color: var(--g-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
   .g-ss-ch.is-main .g-ss-cap { color: var(--g-text-2); }
+  /* The main caption is never cut with "…": it breaks only between its parts, at "+" (owner 2026-12-22). */
+  .g-ss-cap.is-parts { white-space: normal; overflow: visible; text-overflow: clip; }
+  .g-ss-cap.is-parts .g-ss-part { white-space: nowrap; }
   .g-ss-ch.is-main .g-ss-cap b { color: var(--g-text); font-weight: 600; }
   /* A narrow card (a Library family card, a phone chip): the main set keeps the width, the captions step aside. */
   .g-ss-wrap { container-type: inline-size; min-width: 0; width: 100%; }
