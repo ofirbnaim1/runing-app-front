@@ -69,8 +69,8 @@ test('הזזה ליום אחר is a small day sheet over the card: same day disa
 
 test('עריכה saves for this athlete only, through the content endpoint; an unchanged save just closes', () => {
   assert.match(card, /if \(JSON\.stringify\(next\) === JSON\.stringify\(blocks\)\) \{\r?\n\s+setEditing\(false\);\r?\n\s+return;/);
-  assert.match(board, /const code = blocksCode\(assignment\.workoutType \?\? '', blocks\);/);
-  assert.match(board, /steps: toPlanSteps\(blocksToSteps\(blocks\)\) \}/);
+  // Name, code, steps and the description from those steps (board-edit.test.ts).
+  assert.match(board, /return saveBoardContent\(assignment, boardEditPatch\(assignment, blocks\)\);/);
   assert.match(board, /describeContentSave\(updated, isOnAthleteWatch\(assignment\), athleteName\(assignment\.athleteId\), null\)/);
   const layer = read('src/app/components/coach-board/AssignEditLayer.tsx');
   assert.match(layer, /disabled=\{saving\} data-testid="assign-edit-layer-save">\{saving \? t\('Saving…'\) : t\('Save'\)\}/);
