@@ -73,7 +73,8 @@ import { CellBuilderDialog } from '../planning/CellBuilderDialog';
 import type { CatalogCell, CatalogForm } from '../planning/workout-catalog';
 import { toPlanSteps } from '../planning/workout-builder-state';
 import { describeSteps } from '../planning/workout-description';
-import { blocksCode, blocksToSteps, type WorkoutBlock } from '../planning/workout-blocks';
+import { boardEditPatch } from './board-edit';
+import type { WorkoutBlock } from '../planning/workout-blocks';
 import { lastUseByTemplate, referencePace } from './assign-flow';
 import { templateUsage, typeFolderId, type ScheduledHistoryItem } from './assign-families';
 import type { LensPlanTable, LensTable } from './BoardFitLens';
@@ -587,9 +588,9 @@ export function CoachBoard({
       return toApiError(err).message;
     }
   }, [athleteName, onAssignmentsChange, owner, showToast]);
+  // The description is written from the edited steps, never the old workout's text (owner 2026-12-22).
   const saveBoardEdit = useCallback((assignment: AssignedWorkout, blocks: WorkoutBlock[]): Promise<string> => {
-    const code = blocksCode(assignment.workoutType ?? '', blocks);
-    return saveBoardContent(assignment, { name: code || assignment.name, code, steps: toPlanSteps(blocksToSteps(blocks)) });
+    return saveBoardContent(assignment, boardEditPatch(assignment, blocks));
   }, [saveBoardContent]);
   const saveBoardNotes = useCallback((assignment: AssignedWorkout, notes: string) => saveBoardContent(assignment, { notes }), [saveBoardContent]);
 
