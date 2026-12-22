@@ -16,14 +16,29 @@ test('S5-01 coach first name comes from the address without exposing it', () => 
   assert.equal(buildEnteredByLine('', null), '');
 });
 
-test('S5-01/02 scheduled workout hides the sent card from athletes and puts the chat after the ring', () => {
+test('S5-01/02 scheduled workout hides the sent card from athletes and puts the chat after the structure', () => {
   const source = read('src/app/screens/ScheduledWorkoutDetails.tsx');
   assert.match(source, /showDeliveryCard = Boolean\(delivery\) && delivery\?\.state !== 'sent'/);
   assert.equal(source.includes("t('assigned by {coach}'"), false);
-  const ring = source.indexOf('<Ring');
+  const structure = source.indexOf('id="workout-structure-title"');
   const chat = source.indexOf('<WorkoutThreadSection');
   const linked = source.indexOf('id="linked-run-title"');
-  assert.ok(ring > -1 && ring < chat && chat < linked, 'ring, then chat, then the linked run');
+  assert.ok(structure > -1 && structure < chat && chat < linked, 'structure, then chat, then the linked run');
+});
+
+test('2026-12-22 a planned workout reads as a plan: solid "Planned" tag, estimated totals at the foot of the structure', () => {
+  const source = read('src/app/screens/ScheduledWorkoutDetails.tsx');
+  // Athletes took the "main part average pace" card for a run they had done (owner, option ד): it is gone.
+  assert.doesNotMatch(source, /Main part average pace|scheduled-summary|intensity-shares/);
+  const structure = source.indexOf('id="workout-structure-title"');
+  const steps = source.indexOf('<ScheduledStepList');
+  const totals = source.indexOf('data-testid="scheduled-totals"');
+  assert.ok(structure > -1 && structure < steps && steps < totals, 'the totals row closes the structure card, after the steps');
+  assert.match(source, /t\('Estimated total'\)/);
+  assert.match(source, /`~\$\{plannedKm\}`/);
+  // "Planned" is the one filled tag, the other statuses keep the shared chip.
+  assert.match(source, /getStatusChipSpec\(executionStatus\)\.status === 'planned'[\s\S]*?<PlannedChip/);
+  assert.match(source, /bg-\[var\(--g-accent\)\]/);
 });
 
 test('S5-03 no product name in UI strings; branding comes from the club', () => {

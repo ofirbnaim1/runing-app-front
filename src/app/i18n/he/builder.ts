@@ -219,8 +219,7 @@ export const builderHe: Dictionary = {
   'Removed the {count} copies.': 'הוסרו {count} העותקים.',
 
   // Key sessions
-  Key: 'מפתח',
-  session: 'אימון',
+  'Quality session': 'אימון איכות',
   'Key session': 'אימון מפתח',
   'Mark as key session': 'סימון כאימון מפתח',
   'Unmark key session': 'ביטול סימון אימון מפתח',

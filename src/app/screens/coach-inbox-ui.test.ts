@@ -149,13 +149,15 @@ test('scheduled workouts: mark or unmark a key session from the row menu, with a
   assert.match(assignments, /setKeySession\(assignment\.assignedWorkoutId, \{ clubId, coachEmail, isKeySession: next \}\)/);
   assert.match(assignments, /setAssignments\(\(current\) => applyKeySession\(current, assignment\.assignedWorkoutId, saved\)\);/);
   assert.match(assignments, /\{getKeySessionMenuLabel\(isKeySession\(assignment\)\)\}/);
-  assert.match(assignments, /\{isKeySession\(assignment\) \? <KeySessionBadge \/> : null\}/);
+  assert.match(assignments, /\{isKeySession\(assignment\) \? <KeySessionBadge workout=\{assignment\} \/> : null\}/);
   // The schedule dialog is left alone (another change owns it).
   assert.doesNotMatch(assignments, /isKeySession: (true|false|createForm)/);
 
   const details = read('src/app/screens/ScheduledWorkoutDetails.tsx');
-  assert.match(details, /\{isKeySession\(workout\) \? <KeySessionBadge \/> : null\}/);
+  assert.match(details, /\{isKeySession\(workout\) \? <KeySessionBadge workout=\{workout\} \/> : null\}/);
 
+  // 2026-12-22 (owner): the tag says what the session is: "Quality session", "Long run" on a long run; never "Key".
   const badge = read('src/app/components/planning/KeySessionBadge.tsx');
-  assert.match(badge, /<Star className="h-3 w-3 fill-current" aria-hidden="true" \/>\s*\{t\('Key'\)\}<span className="sr-only">\{` \$\{t\('session'\)\}`\}<\/span>/);
+  assert.match(badge, /<Star className="h-3 w-3 fill-current" aria-hidden="true" \/>\s*\{keySessionLabel\(workout\)\}/);
+  assert.doesNotMatch(badge, /t\('Key'\)/);
 });

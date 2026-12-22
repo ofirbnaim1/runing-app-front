@@ -58,7 +58,7 @@ test('the coach nav, Back labels and stat tiles use the glossary', () => {
 
   const scheduled = read('src/app/screens/ScheduledWorkoutDetails.tsx');
   assert.match(scheduled, /\{ to: '\/planning\/athlete-view', label: GLOSSARY\.athlete \}/);
-  assert.match(scheduled, /t\(GLOSSARY\.duration\)/);
+  assert.match(scheduled, /t\('Estimated total'\)/);
   assert.doesNotMatch(scheduled, /label="Time"/);
 
   assert.match(read('src/app/screens/PlanningTemplates.tsx'), /title=\{t\(GLOSSARY\.library\)\}/);

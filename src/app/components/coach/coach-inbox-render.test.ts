@@ -205,14 +205,18 @@ test('the week strip renders seven labelled days and nothing without days', asyn
   }
 });
 
-test('the key session badge is a star and the word', async () => {
+test('the key session badge is a star and what the session is: quality, or a long run', async () => {
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { KeySessionBadge } = await server.ssrLoadModule('/src/app/components/planning/KeySessionBadge.tsx');
-    const html = renderToStaticMarkup(createElement(KeySessionBadge, {}));
+    const html = renderToStaticMarkup(createElement(KeySessionBadge, { workout: { workoutType: 'threshold', code: 'THRS·3×10m@T' } }));
     assert.match(html, /g-badge-partial/);
-    assert.match(html, /title="Key session"/);
-    assert.match(html, /<svg[^>]*lucide-star[^>]*aria-hidden="true"[\s\S]*?<\/svg>Key<span class="sr-only"> session<\/span>/);
+    assert.match(html, /<svg[^>]*lucide-star[^>]*aria-hidden="true"[\s\S]*?<\/svg>Quality session</);
+    const long = renderToStaticMarkup(createElement(KeySessionBadge, { workout: { workoutType: 'long', code: 'LONG·16K' } }));
+    assert.match(long, /<\/svg>Long run</);
+    const byCode = renderToStaticMarkup(createElement(KeySessionBadge, { workout: { workoutType: 'other', name: 'LONG·16K' } }));
+    assert.match(byCode, /<\/svg>Long run</);
+    assert.doesNotMatch(html + long, />Key</);
   } finally {
     await server.close();
   }
