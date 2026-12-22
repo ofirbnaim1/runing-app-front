@@ -8,7 +8,7 @@ import { getWeekdayLabels } from './calendar-utils';
 import { formatDayCount, kmText } from './calendar-week-model.ts';
 import { formatDayHeading } from './CalendarDayPanel';
 import { nodeLabel } from './WorkoutsWeek';
-import { getDayKind, getMonthDayCell, getMonthDayDots, getNodeKind, splitDayEntries, type DayKind } from './workouts-screen-model.ts';
+import { entryAwaitsRun, getDayKind, getMonthDayCell, getMonthDayDots, getNodeKind, splitDayEntries, type DayKind } from './workouts-screen-model.ts';
 import { getEntryKmText, getEntryTitle } from './TrainingCalendarCell';
 import { breakAtJoints } from '../brand/FitOneLine';
 import { formatShortDay } from '../../utils/coachGlass';
@@ -93,12 +93,16 @@ export function MonthCalendar({ weeks, monthKey, selectedDate, eventsByDay, onSe
   );
 }
 
-/** What stands under a workout's name in a rich cell: done / not done / cancelled, else its distance. */
+/**
+ * What stands under a workout's name in a rich cell: done / not done / cancelled / planned (still ahead,
+ * no estimate: it read as done), else the distance of a run nobody planned.
+ */
 function chipState(entry: WeekDay['entries'][number]): string {
   const node = getNodeKind(entry);
   if (node === 'done' || node === 'partial') return t('Done');
   if (node === 'missed') return t('Not done');
   if (node === 'cancelled') return t('Cancelled');
+  if (entryAwaitsRun(entry)) return t('Planned');
   return getEntryKmText(entry);
 }
 
