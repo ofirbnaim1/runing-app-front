@@ -6,8 +6,8 @@ import { buildLineGradient, formatOverlayValue, PACE_RAMP, routeBounds, routeLeg
 import { buildRouteMapStyle, RTL_TEXT_PLUGIN } from './routeMapStyle';
 
 // The route map in the run summary card (owner 2026-12-22): the route coloured by pace like Garmin Connect
-// (red fast -> orange -> yellow -> green -> blue slow), zoom in / out and the slow-fast legend. Nothing else:
-// no relief, no 3D, no fullscreen, no link to the charts. Loaded lazily, so MapLibre stays out of the main bundle.
+// (red fast -> orange -> yellow -> green -> blue slow) and the slow-fast legend. Nothing else: no buttons
+// (zoom is two fingers or Ctrl + scroll), no relief, no 3D, no fullscreen, no link to the charts. Loaded lazily, so MapLibre stays out of the main bundle.
 const ROUTE_SOURCE = 'route';
 const ROUTE_LINE = 'route-line';
 const FIT_PADDING = 32;
@@ -60,8 +60,6 @@ export default function RunRouteMap({ samples }: { samples: RouteSample[] }) {
           'CooperativeGesturesHandler.WindowsHelpText': t('Use Ctrl + scroll to zoom the map'),
           'CooperativeGesturesHandler.MacHelpText': t('Use ⌘ + scroll to zoom the map'),
           'CooperativeGesturesHandler.MobileHelpText': t('Use two fingers to move the map'),
-          'NavigationControl.ZoomIn': t('Zoom in'),
-          'NavigationControl.ZoomOut': t('Zoom out'),
         },
       });
     } catch {
@@ -69,7 +67,7 @@ export default function RunRouteMap({ samples }: { samples: RouteSample[] }) {
       return;
     }
     map.touchZoomRotate.disableRotation();
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false, showZoom: true }), 'top-right');
+    // No buttons on the map (owner 2026-12-22): it zooms with two fingers, or Ctrl + scroll.
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
     // The compact attribution opens itself when the credits change; start it collapsed, the (i) still opens it.
     const collapseAttribution = () => {
