@@ -1,5 +1,4 @@
-// Cards of the completed-workout review (approved sketch, sections 03-07): insights,
-// the athlete's coach note, the data tiles and the segments ladder (sketch E4).
+// Cards of the completed-workout review (approved sketch, sections 03-07): the athlete's coach note, the data tiles and the segments ladder (sketch E4).
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ChevronDown, ChevronsUpDown } from 'lucide-react';
 import type { ManualSplitsDto, WorkoutCommentDto, WorkoutStreamDto } from '../../../api/contracts';
@@ -12,8 +11,6 @@ import {
   segmentStreamStats,
   lapSegmentKms,
   splitSegmentKms,
-  type ReviewInsight,
-  type ReviewInsights,
 } from '../../../utils/workoutReview';
 import { formatAppDate, formatDuration } from '../../../utils/formatters';
 import { GlassCard } from '../../glass';
@@ -24,35 +21,7 @@ import { CommentImage } from '../WorkoutThread';
 import { effortWord, feelInPlaceOfTarget, floatName, isRestType, segmentName, segmentTypeOf, typeChips, type SegmentType } from './segment-ladder-filters';
 import { t } from '../../../i18n/i18n.ts';
 
-// ---- insights ------------------------------------------------------------------------------------------
-
-export function InsightsCard({ insights }: { insights: ReviewInsights }) {
-  return (
-    <GlassCard as="section" padding="md" className="flex min-w-0 flex-col gap-3" aria-labelledby="review-insights-heading" data-testid="review-insights">
-      <h2 id="review-insights-heading" className="g-h3 m-0">{t('Insights')}</h2>
-      <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-        <InsightColumn title={t('What went great')} tone="good" items={insights.good} empty={null} />
-        <InsightColumn title={t('Where to improve')} tone="partial" items={insights.improve} empty={t('A clean run, no notes')} />
-      </div>
-    </GlassCard>
-  );
-}
-
-function InsightColumn({ title, tone, items, empty }: { title: string; tone: 'good' | 'partial'; items: ReviewInsight[]; empty: string | null }) {
-  if (items.length === 0 && !empty) return null;
-  return (
-    <div className="flex min-w-0 flex-col gap-2 rounded-g-md border border-g-hair bg-[rgba(255,255,255,0.03)] p-3">
-      <span className={cn('t-small font-semibold', tone === 'good' ? 'g-tone-good' : 'g-tone-partial')}>{title}</span>
-      {items.length === 0 ? <p className="m-0 text-base text-g-text-2">{empty}</p> : (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {items.map((item) => (
-            <li key={item.id} className="text-base leading-relaxed text-g-text-2"><strong className="font-semibold text-g-text">{item.title}</strong> {item.text}</li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
+// The insights card left the run page (owner 2026-12-22, athlete and coach).
 
 // ---- athlete: the coach's latest note --------------------------------------------------------------------
 

@@ -70,10 +70,10 @@ test('structure bars condense and clip so a many-step workout never widens the p
   assert.match(read('src/app/screens/ScheduledWorkoutDetails.tsx'), /<StructureStrip steps=\{steps\} \/>/);
 });
 
-test('the main pace ring shows the clock only, never the localized unit glued to it', () => {
-  const screen = read('src/app/screens/ScheduledWorkoutDetails.tsx');
-  assert.match(screen, /label=\{formatPaceClock\(mainPace\.paceSecondsPerKm\)\}/);
+test('the ring keeps its clock label size (it no longer sits on the planned-workout page)', () => {
   assert.match(read('src/app/components/glass/Ring.tsx'), /ringLabelFontSize/);
+  // 2026-12-22 (owner, option ד): the planned page has no ring card that reads like a result.
+  assert.doesNotMatch(read('src/app/screens/ScheduledWorkoutDetails.tsx'), /<Ring\b|scheduled-summary/);
 });
 
 test('the bottom nav is pinned to the visible bottom even when iOS leaves the layout viewport at the keyboard height', () => {

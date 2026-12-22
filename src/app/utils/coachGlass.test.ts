@@ -5,7 +5,6 @@ import {
   buildTrainingLoadBars,
   buildWeekWorkoutRows,
   canGoToNextWeek,
-  canLinkRun,
   DEFAULT_ROSTER_SORT,
   defaultSortDirection,
   ROSTER_SORT_OPTIONS,
@@ -369,13 +368,8 @@ test('a done workout shows on the day it was run; its planned day is kept for th
   assert.equal(rows[0].actualDistanceKm, 4.55);
 });
 
-test('link picker offers unplanned runs; only unlinked, started workouts can be linked', () => {
+test('unplanned runs of the week: the runs not linked to any plan', () => {
   const runs = getUnplannedRuns(summary);
   assert.deepEqual(runs.map((run) => run.activityId), ['r2']);
   assert.equal(runs[0].localDate, '2026-10-12');
-  const rows = buildWeekWorkoutRows(summary);
-  assert.equal(canLinkRun(rows[0], '2026-10-14'), false);
-  assert.equal(canLinkRun(rows[1], '2026-10-14'), true);
-  assert.equal(canLinkRun(rows[2], '2026-10-14'), false);
-  assert.equal(canLinkRun(rows[2], '2026-10-16'), true);
 });

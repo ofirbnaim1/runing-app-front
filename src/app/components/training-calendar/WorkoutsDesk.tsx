@@ -13,7 +13,7 @@ import { PeriodBar } from './PeriodBar';
 import { MovedTrace } from '../week/MovedWorkout';
 import { AgendaEntry } from './WorkoutsAgenda';
 import { MonthCalendar } from './WorkoutsMonth';
-import { buildWeekRings, splitDayEntries } from './workouts-screen-model.ts';
+import { buildWeekRings, dayAwaitsRun, splitDayEntries } from './workouts-screen-model.ts';
 
 export type DeskView = 'month' | 'week';
 
@@ -111,6 +111,7 @@ export function WorkoutsDesk({
           <h2 className="g-ag-head">
             <span>{formatDayHeading(selected)}</span>
             {selected === todayKey ? <span className="g-wcard-tag">{t('Today')}</span> : null}
+            {dayAwaitsRun(day) ? <span className="g-wcard-tag" data-testid="agenda-planned-tag">{t('Planned')}</span> : null}
           </h2>
           {away.map((event) => <AwayDayRow key={event.eventId} event={event} onOpen={onOpenAway} />)}
           {!day ? <p className="g-ag-free">{t('Loading…')}</p> : null}

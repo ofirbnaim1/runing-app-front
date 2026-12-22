@@ -43,13 +43,14 @@ test('roster keeps athlete create, edit and delete and filters groups on the cli
   assert.match(roster, /aria-sort=/);
 });
 
-test('coach athlete view wires the zone editor and the manual link with backend calls', () => {
+test('coach athlete view wires the zone editor and the manual unlink with backend calls; no manual link', () => {
   const insights = read('src/app/components/coach/CoachAthleteInsights.tsx');
   assert.match(insights, /validateZoneEditor\(rows\)/);
   assert.match(insights, /updateCoachAthleteHrZones\(athleteId, validation\.payload\)/);
   assert.match(insights, /resetCoachAthleteHrZones\(athleteId\)/);
   assert.match(insights, /Reset to calculated/);
-  assert.match(insights, /linkAssignmentActivity\(linkTarget\.assignedWorkoutId, selectedRunId\)/);
+  assert.doesNotMatch(insights, /\blinkAssignmentActivity|\blinkTarget|Link a run/);
+  assert.doesNotMatch(read('src/app/components/coach/athlete-view/AthleteWeekDays.tsx'), /Link a run|onLink\b/);
   assert.match(insights, /unlinkAssignmentActivity\(unlinkTarget\.assignedWorkoutId\)/);
   assert.match(insights, /<StatusBadge status=\{row\.status\}/);
 });

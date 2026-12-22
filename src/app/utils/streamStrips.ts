@@ -23,8 +23,8 @@ export interface XDomain {
 
 /** Same climb rule as the backend: the anchor moves on any change of at least 2 m and only rises count. */
 export const CLIMB_HYSTERESIS_METERS = 2;
-/** Vertical breathing room above and below each strip's line. */
-const Y_PAD_RATIO = 0.08;
+/** No padding: the side scale widens the range to whole steps (snapStripScale), which leaves the room. */
+const Y_PAD_RATIO = 0;
 const MIN_Y_SPAN: Record<StripMetric, number> = { pace: 20, hr: 6, elevation: 6, cadence: 6 };
 /** A km segment shorter than this at the end of the run is not offered as its own segment. */
 const MIN_LAST_KM_METERS = 100;
@@ -146,26 +146,28 @@ export interface YTick {
 
 // Round steps for the value scale beside each strip, like the watch app: pace in seconds per km, the rest in units.
 const PACE_Y_STEPS = [5, 10, 15, 20, 30, 60, 120, 300];
-const UNIT_Y_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
+const UNIT_Y_STEPS = [1, 2, 5, 10, 20, 30, 40, 50, 100, 200, 250, 500, 1000];
 
 /**
- * Round values inside the strip's range (at most `maxTicks`), for gridlines and their labels. Pace reads as m:ss,
- * the rest as whole numbers.
+ * The strip's scale as Garmin Connect draws it: the range widened to whole steps, so the bottom and the top edge
+ * are labelled values and every gap between two labels is the same height. Picks the smallest round step that
+ * keeps the labels (edges included) within `maxTicks`.
  */
-export function stripYTicks(series: Pick<StripSeries, 'metric' | 'min' | 'max'>, maxTicks = 3): YTick[] {
+export function snapStripScale<T extends Pick<StripSeries, 'metric' | 'min' | 'max'>>(series: T, maxTicks = 3): { series: T; ticks: YTick[] } {
   const span = series.max - series.min;
-  if (!(span > 0) || maxTicks < 1) return [];
+  if (!(span > 0) || maxTicks < 2) return { series, ticks: [] };
   const steps = series.metric === 'pace' ? PACE_Y_STEPS : UNIT_Y_STEPS;
-  const fits = (step: number) => Math.floor(series.max / step) - Math.ceil(series.min / step) + 1;
-  const step = steps.find((candidate) => fits(candidate) <= maxTicks) ?? steps[steps.length - 1];
+  const count = (step: number) => Math.ceil(series.max / step - 1e-9) - Math.floor(series.min / step + 1e-9) + 1;
+  const step = steps.find((candidate) => count(candidate) <= maxTicks) ?? steps[steps.length - 1];
+  const min = Math.floor(series.min / step + 1e-9) * step;
+  const max = Math.ceil(series.max / step - 1e-9) * step;
   const ticks: YTick[] = [];
-  for (let k = Math.ceil(series.min / step); k * step <= series.max + 1e-9; k += 1) {
-    const value = k * step;
+  for (let value = min; value <= max + 1e-9; value += step) {
     if (series.metric === 'pace' && value <= 0) continue;
     const whole = Math.round(value);
     ticks.push({ value, label: series.metric === 'pace' ? `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}` : String(whole) });
   }
-  return ticks;
+  return { series: { ...series, min, max }, ticks };
 }
 
 /** Vertical pixel of a value inside a strip of `height` (clamped to the strip). */

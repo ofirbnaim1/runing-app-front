@@ -7,6 +7,7 @@ import {
   gridLength,
   metricRange,
   niceTicks,
+  snapRange,
   type CompareStreamMetric,
   type GridRun,
 } from '../../utils/compareStreams.ts';
@@ -97,7 +98,10 @@ export function CompareStreamChart({
 
   const cells = gridLength(grids);
   const maxKm = Math.max(GRID_STEP_KM, (cells - 1) * GRID_STEP_KM);
-  const range = useMemo(() => metricRange(grids, metric), [grids, metric]);
+  const range = useMemo(() => {
+    const raw = metricRange(grids, metric);
+    return raw ? snapRange(raw, metric) : null;
+  }, [grids, metric]);
   const reference = runs.find((run) => run.activityId === referenceId) ?? runs[0];
 
   // A new set of runs or an alignment change moves the grid: keep the scrubber inside it.

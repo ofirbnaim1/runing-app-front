@@ -47,7 +47,15 @@ test('the summary card keeps the sentence and shows distance, duration, average 
   assert.match(card, /className="m-0 flex flex-wrap items-start justify-between gap-x-3 gap-y-3" data-testid="review-facts"/);
 });
 
-test('the review page has no cadence/climb tiles for anyone, but keeps the map and charts card', () => {
+test('the review page has no insights card for anyone; the athlete keeps the coach note card and the chat (owner 2026-12-22)', () => {
+  const layout = read('../components/workouts/review/WorkoutReviewLayout.tsx');
+  assert.doesNotMatch(layout, /InsightsCard|buildInsights/);
+  assert.doesNotMatch(read('../components/workouts/review/ReviewCards.tsx'), /review-insights/);
+  assert.match(layout, /\{isAthlete \? <CoachNoteCard activityId=\{workout\.activityId\} athleteEmail=\{athleteEmail\} \/> : null\}/);
+  assert.match(layout, /<WorkoutThreadSection kind="activity"/);
+});
+
+test('the review page has no cadence/climb tiles for anyone, but keeps the charts card', () => {
   const layout = read('../components/workouts/review/WorkoutReviewLayout.tsx');
   // Owner 2026-11-30: cadence and climb already show in the charts and the segments table.
   assert.doesNotMatch(layout, /ReviewDataTiles/);

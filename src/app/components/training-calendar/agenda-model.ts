@@ -85,9 +85,3 @@ export function buildAgendaRows(input: {
   });
   return rows;
 }
-
-/** The planned pace in seconds per km, from the planned time and distance; null when either is missing. */
-export function plannedPaceSeconds(plannedKm: number | null, plannedSeconds: number | null): number | null {
-  if (!plannedKm || plannedKm <= 0 || !plannedSeconds || plannedSeconds <= 0) return null;
-  return Math.round(plannedSeconds / plannedKm);
-}

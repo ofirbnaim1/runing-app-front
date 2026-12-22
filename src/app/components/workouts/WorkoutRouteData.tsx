@@ -23,7 +23,7 @@ import {
   stripPath,
   stripValueAt,
   stripY,
-  stripYTicks,
+  snapStripScale,
   trackDomain,
   xAtIndex,
   xToPx,
@@ -36,8 +36,9 @@ import {
 } from '../../utils/streamStrips';
 import { SegmentedControl } from '../glass';
 
-// Sketch A (approved 2026-10-19): the map, then one strip per metric on a shared x axis. Dragging marks a stretch
-// (like a Grafana range) or follows a point; the stretch can be zoomed so it fills the strips and the map.
+// Sketch A (approved 2026-10-19): one strip per metric on a shared x axis. Dragging marks a stretch
+// (like a Grafana range) or follows a point; the stretch can be zoomed so it fills the strips.
+// The route map above the strips left the run page (owner 2026-12-22, athlete and coach).
 
 const NAMES: Record<StripMetric, string> = { pace: tk('Pace'), hr: tk('Heart rate'), elevation: tk('Elevation'), cadence: tk('Cadence') };
 const UNITS: Record<StripMetric, string> = { pace: tk('/km'), hr: tk('bpm'), elevation: tk('m'), cadence: tk('spm') };
@@ -55,7 +56,7 @@ export function stripHeightFor(width: number): number {
 /** Room under a strip for its x values and, below them, the axis name (like Garmin Connect). */
 const TICK_SPACE = 38;
 /** Least room between two value labels at the side, so 12px numbers never touch. */
-const Y_TICK_GAP_PX = 28;
+const Y_TICK_GAP_PX = 24;
 /** Width of the value column at the left of the strips (the run starts right after it). */
 export function yGutterFor(width: number): number {
   return width < 520 ? 34 : 44;
@@ -64,15 +65,6 @@ export function yGutterFor(width: number): number {
 const DRAG_THRESHOLD_PX = 6;
 
 type Tool = 'point' | 'range';
-
-export interface RouteDataView {
-  /** The chart point (point tool). */
-  scrubIndex: number | null;
-  /** The selected stretch (range tool). */
-  range: IndexRange | null;
-  /** The zoomed stretch. */
-  focus: IndexRange | null;
-}
 
 function formatValue(metric: StripMetric, value: number): string {
   return metric === 'pace' ? formatStreamPace(value) : String(Math.round(value));
@@ -97,11 +89,8 @@ function kmText(meters: number | null | undefined): string {
   return typeof meters === 'number' && Number.isFinite(meters) ? (meters / 1000).toFixed(2) : '—';
 }
 
-/**
- * The route-and-data card body. `renderMap` draws the map (lazy-loaded by the section) with the current
- * point, range and zoom, so the map and the strips always show the same stretch.
- */
-export function WorkoutRouteData({ points, plan, progression = false, renderMap }: { points: WorkoutStreamPointDto[]; plan?: PlanStepSpan[]; progression?: boolean; renderMap: (view: RouteDataView) => ReactNode }) {
+/** The run-data card body: the strips with their point, range and zoom. */
+export function WorkoutRouteData({ points, plan, progression = false }: { points: WorkoutStreamPointDto[]; plan?: PlanStepSpan[]; progression?: boolean }) {
   const metrics = useMemo(() => availableStripMetrics(points), [points]);
   const hasTime = useMemo(() => points.some((point) => point.t > 0) && buildScrubTrack(points, 'time').xs.length > 1, [points]);
   const [mode, setMode] = useState<OverlayXMode>('distance');
@@ -247,24 +236,20 @@ export function WorkoutRouteData({ points, plan, progression = false, renderMap 
     setPointIndex(indexAtRatio(track, domain, from + step * (event.shiftKey ? 0.1 : 0.01)));
   };
 
-  const view: RouteDataView = { scrubIndex: shownPoint, range: shownSelection, focus: zoom };
-  const map = renderMap(view);
   const ticks = domain ? axisTicks(domain, mode, W < 420 ? 5 : 7) : [];
   const pointX = shownPoint !== null ? xAtIndex(track, shownPoint) : null;
   const crossPx = domain && pointX !== null && pointX >= domain.min && pointX <= domain.max ? xToPx(domain, pointX, plotW) : null;
   const selectionPx = domain && shownSelection ? selectionPixels(track, domain, shownSelection, plotW) : null;
   const hintId = 'route-data-hint';
   const hint = tool === 'point'
-    ? t('Drag across the charts to see values and the point on the map')
+    ? t('Drag across the charts to see values')
     : planSegs.length > 0
       ? t('Drag across the charts to mark a segment · a tap selects a workout segment')
       : t('Drag across the charts to mark a segment · a tap selects a km');
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="route-data">
-      <h2 id="stream-chart-heading" className="g-label m-0">{t('Route and data')}</h2>
-
-      {map}
+      <h2 id="stream-chart-heading" className="g-label m-0">{t('Run data')}</h2>
 
       {series.length === 0 || !domain ? (
         <p className="g-small g-muted m-0">{t('No pace, heart-rate or elevation samples for this run.')}</p>
@@ -413,7 +398,7 @@ function stripValue(
 }
 
 function Strip({
-  series,
+  series: rawSeries,
   domain,
   width: fullWidth,
   gutter,
@@ -441,11 +426,15 @@ function Strip({
   value: StripValue | null;
   dotValue: number | null;
 }) {
-  const { metric } = series;
+  const { metric } = rawSeries;
   const width = fullWidth - gutter;
   const inner = plotH - 6;
-  // Round values on faint gridlines, like Garmin Connect: as many as the strip height holds without crowding.
-  const yTicks = useMemo(() => stripYTicks(series, Math.max(2, Math.floor(inner / Y_TICK_GAP_PX) + 1)), [series, inner]);
+  // Round values on faint gridlines, like Garmin Connect: the scale starts and ends on a labelled value and every
+  // gap is the same height; as many labels as the strip height holds without crowding.
+  const { series, ticks: yTicks } = useMemo(
+    () => snapStripScale(rawSeries, Math.max(2, Math.floor(inner / Y_TICK_GAP_PX) + 1)),
+    [rawSeries, inner],
+  );
   const line = useMemo(() => stripPath(series, domain, width, inner), [series, domain, width, inner]);
   const area = useMemo(() => (metric === 'elevation' ? stripAreaPath(series, domain, width, inner) : ''), [metric, series, domain, width, inner]);
   const height = plotH + (ticks ? TICK_SPACE : 0);

@@ -9,6 +9,7 @@ import {
   mainSetStartKm,
   metricRange,
   niceTicks,
+  snapRange,
   resampleRun,
 } from './compareStreams.ts';
 
@@ -89,6 +90,15 @@ test('availableStreamMetrics and metricRange skip what no run carries', () => {
   assert.equal(metricRange([run], 'hr'), null);
   const pace = metricRange([run], 'pace');
   assert.ok(pace && pace.lo < 300 && pace.hi > 300);
+});
+
+test('the compare scale starts and ends on a labelled value, like Garmin (owner 2026-12-22)', () => {
+  const range = snapRange({ lo: 118, hi: 181 }, 'hr');
+  const ticks = niceTicks(range, 'hr');
+  assert.equal(ticks[0], range.lo);
+  assert.equal(ticks[ticks.length - 1], range.hi);
+  const gaps = ticks.slice(1).map((tick, at) => tick - ticks[at]);
+  assert.ok(gaps.every((gap) => gap === gaps[0]));
 });
 
 test('niceTicks lands on round values', () => {

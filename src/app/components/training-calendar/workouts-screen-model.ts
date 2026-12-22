@@ -85,6 +85,19 @@ export function splitDayEntries(day: Pick<WeekDay, 'entries'>): { planned: WeekE
   };
 }
 
+/**
+ * A workout still ahead: planned for today or later and not run yet. It shows "מתוכנן", never numbers
+ * (an estimate read as done): the day card's tag, and the month cell's line under its name.
+ */
+export function entryAwaitsRun(entry: Pick<WeekEntry, 'state' | 'actual'>): boolean {
+  return !entry.actual && (entry.state === 'today' || entry.state === 'upcoming');
+}
+
+/** The day has a workout still ahead: its card says "מתוכנן" at the top. */
+export function dayAwaitsRun(day: Pick<WeekDay, 'entries'> | null | undefined): boolean {
+  return Boolean(day?.entries.some(entryAwaitsRun));
+}
+
 /** The one node a month cell shows: its first planned workout, else its first run. Null for a rest day. */
 export function getMonthCellNode(day: Pick<WeekDay, 'entries'>): { kind: NodeKind; more: boolean } | null {
   const { planned, extra } = splitDayEntries(day);

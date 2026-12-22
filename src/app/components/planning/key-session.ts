@@ -30,6 +30,20 @@ export function isKeyByDefault(workoutType?: string | null, code?: string | null
   return KEY_CODE_PREFIXES.has(prefix.slice(0, 4).toUpperCase()) && (prefix.length === 4 || !/\p{L}/u.test(prefix[4]));
 }
 
+type SessionKindLike = { workoutType?: string | null; code?: string | null; name?: string | null };
+
+/** A long run: its type, else the LONG prefix of the code or name. A long run is a key session but never a quality one. */
+export function isLongSession(workout: SessionKindLike | null | undefined): boolean {
+  const type = (workout?.workoutType ?? '').trim().toLowerCase();
+  if (type && type !== 'other') return type === 'long';
+  return [workout?.code, workout?.name].some((value) => /^LONG(?![\p{L}])/u.test((value ?? '').trim().toUpperCase()));
+}
+
+/** The key-session tag's word: "Long run" on a long run, "Quality session" on every other key session. */
+export function keySessionLabel(workout: SessionKindLike | null | undefined): string {
+  return isLongSession(workout) ? t('Long run') : t('Quality session');
+}
+
 /** The row-menu action for the current state. */
 export function getKeySessionMenuLabel(isKey: boolean): string {
   return isKey ? t('Unmark key session') : t('Mark as key session');
