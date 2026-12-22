@@ -51,5 +51,13 @@ test.describe('athlete', () => {
     await expect(row.locator('[data-entry-facts]')).toHaveCount(0);
     await expect(row).not.toContainText('~');
     await card.screenshot({ path: `test-results/agenda-planned-tag-${desktop ? 'desktop' : 'phone'}.png` });
+
+    // Computer, month calendar (owner, same day): the cell's line under the name says "מתוכנן", not "~12 ק"מ".
+    if (desktop) {
+      const chip = page.locator(`[data-testid="month-cell"][data-day="${dayKey}"] [data-testid="month-cell-chip"]`).filter({ hasText: TITLE });
+      await expect(chip.locator('.g-mc-chip-state')).toHaveText('מתוכנן');
+      await expect(chip).not.toContainText('~');
+      await page.locator(`[data-testid="month-cell"][data-day="${dayKey}"]`).screenshot({ path: 'test-results/agenda-planned-tag-month-cell.png' });
+    }
   });
 });

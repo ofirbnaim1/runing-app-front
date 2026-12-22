@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { WeekDay, WeekEntry } from '../../utils/athleteWeek.ts';
-import { buildWeekRings, dayAwaitsRun, getDayKind, getMonthCellNode, getMonthDayCell, getMonthDayDots, getNodeKind, groupByMonth, groupWeekDays, foldAwayDays, summarizeMonthPlan, isKeyWorkoutTitle, nodeKindFromStatus, ringFraction, splitDayEntries, summarizeMonth } from './workouts-screen-model.ts';
+import { buildWeekRings, dayAwaitsRun, entryAwaitsRun, getDayKind, getMonthCellNode, getMonthDayCell, getMonthDayDots, getNodeKind, groupByMonth, groupWeekDays, foldAwayDays, summarizeMonthPlan, isKeyWorkoutTitle, nodeKindFromStatus, ringFraction, splitDayEntries, summarizeMonth } from './workouts-screen-model.ts';
 
 function entry(patch: Partial<WeekEntry>): WeekEntry {
   return {
@@ -93,6 +93,9 @@ test('a day awaits its run only while a workout for today or later is not run ye
   assert.equal(dayAwaitsRun(day('2026-10-02', [entry({ state: 'open' })])), false);
   assert.equal(dayAwaitsRun(day('2026-10-11', [entry({ assignedWorkoutId: null, state: 'extra', actual: run(3) })])), false);
   assert.equal(dayAwaitsRun(null), false);
+  assert.equal(entryAwaitsRun(entry({ state: 'upcoming', plannedKm: 12 })), true);
+  assert.equal(entryAwaitsRun(entry({ state: 'today', actual: run(8) })), false);
+  assert.equal(entryAwaitsRun(entry({ state: 'missed' })), false);
 });
 
 test('the month summary counts planned km and workouts up to today, inside the month', () => {
