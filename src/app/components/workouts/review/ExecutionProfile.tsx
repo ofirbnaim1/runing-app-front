@@ -321,8 +321,11 @@ function panelModel(group: ChartGroup, column: ChartColumn | undefined, stats: M
   }
   if (column?.km != null) {
     const whole = segmentLength(column.block);
+    // A km past the plan is not "km 15 of 14 km".
+    const title = column.over ? `${column.label} · ${t('beyond the plan')}`
+      : whole ? t('{part} of {total}', { part: column.label, total: whole }) : column.label;
     return {
-      title: whole ? t('{part} of {total}', { part: column.label, total: whole }) : column.label,
+      title,
       result: describeValue(column.tone, column.deviation, column.block.targetUnit),
       toneClass: column.tone ? TONE_CLASS[column.tone] : 'text-g-muted',
       parts: numberParts(column, targetPart(column.block)),
