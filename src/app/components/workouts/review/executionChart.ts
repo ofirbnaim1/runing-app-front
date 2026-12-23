@@ -2,7 +2,7 @@
 // as wide as the time it took, as tall as its pace (faster is taller), with its target range as a dashed box inside it
 // and its pace above it. Time runs right to left. Plain SVG, no 3D; selection lives in React, this class draws it and
 // reports taps.
-import { buildChartAxis, groupVisible, paceShare, type ChartAxis, type ChartColumn, type ChartGroup, type ChartView } from './execution-columns';
+import { buildChartAxis, groupVisible, overPlanLabel, paceShare, type ChartAxis, type ChartColumn, type ChartGroup, type ChartView } from './execution-columns';
 import { columnLabelLines, columnNumberFit, isTwoLineLabel } from './column-text';
 import { columnSeconds, timeWidths } from './column-widths';
 import { SCREEN_CAPTURE_EVENT } from '../../share/screenCards';
@@ -25,11 +25,15 @@ type Attrs = Record<string, string | number>;
 type Col = {
   seg: number; ki: number; data: ChartColumn; group: ChartGroup; on: boolean; seconds: number;
   x0: number; x1: number; top: number;
-  g: SVGElement; bar: SVGElement; box: SVGElement | null; rib: SVGElement | null; dot: SVGElement; edge: SVGElement;
+  g: SVGElement; bar: SVGElement; hatch: SVGElement | null; box: SVGElement | null; rib: SVGElement | null; dot: SVGElement; edge: SVGElement;
   num: SVGElement; dv: SVGElement; lab: SVGElement;
 };
 type Tick = { pace: number; line: SVGElement; txt: SVGElement };
-type Band = { seg: number; label: string; line: SVGElement; txt: SVGElement };
+/** A segment's band; `over` is the second band of a segment, under the km run past its planned length. */
+type Band = { seg: number; over: boolean; label: string; line: SVGElement; txt: SVGElement };
+
+/** The colour of the "beyond the plan" band and its text: the peach of the result scale, not a verdict. */
+const OVER_COLOR = '#f2c3a0';
 
 /** Half the drawn width of a label's widest line; 0 where the browser cannot measure (tests, a hidden chart). */
 function labelHalfWidth(text: SVGElement): number {
@@ -171,6 +175,7 @@ export class ExecutionChart {
       group.columns.forEach((data, ki) => {
         const g = el('g', { style: 'transition:opacity .2s ease' }, this.colsLayer);
         const bar = el('rect', { 'stroke-width': 1 }, g);
+        const hatch = data.over ? el('rect', { fill: this.hatchFill(), 'pointer-events': 'none' }, g) : null;
         const rib = data.zone != null ? el('rect', { fill: ZONE[clamp(data.zone, 1, 5) - 1], rx: 1 }, g) : null;
         const ranged = this.axis && data.targetPace != null;
         const box = ranged ? el('rect', { fill: 'rgba(255,255,255,.06)', stroke: 'rgba(246,243,250,.85)', 'stroke-width': 1, 'stroke-dasharray': '3 2' }, g) : null;
@@ -185,16 +190,24 @@ export class ExecutionChart {
         const lab = el('g', { fill: '#f6f3fa', 'font-weight': 500, 'text-anchor': 'middle', direction: 'rtl', opacity: 0, 'data-col-label': '' }, this.topLayer);
         cols.push({
           seg, ki, data, group, on: groupVisible(group, this.view), seconds: columnSeconds(data),
-          x0: 0, x1: 0, top: 0, g, bar, box, rib, dot, edge, num, dv, lab,
+          x0: 0, x1: 0, top: 0, g, bar, hatch, box, rib, dot, edge, num, dv, lab,
         });
       });
     });
     this.cols = cols;
-    this.bands = groups.map((group, seg) => {
+    this.bands = groups.flatMap((group, seg) => {
       const line = el('polyline', { fill: 'none', 'stroke-width': 1.3, stroke: 'rgba(255,255,255,.3)', 'stroke-linejoin': 'round' }, this.topLayer);
       const txt = el('text', { fill: '#cbc4d8', 'text-anchor': 'middle', direction: 'ltr' }, this.topLayer);
       txt.textContent = group.name;
-      return { seg, label: group.name, line, txt };
+      const bands: Band[] = [{ seg, over: false, label: group.name, line, txt }];
+      // The km run past the plan get their own dashed band, so the plan's band spans only what was planned
+      // (sketch DWKSNApxt6…, option א). Its text starts at the band and runs right, into the room under the plan.
+      if (group.columns.some((column) => column.over)) {
+        const overLine = el('polyline', { fill: 'none', 'stroke-width': 1.3, stroke: OVER_COLOR, 'stroke-dasharray': '3 2', 'stroke-linejoin': 'round' }, this.topLayer);
+        const overTxt = el('text', { fill: OVER_COLOR, 'text-anchor': 'end', direction: 'rtl', 'data-over-band': '' }, this.topLayer);
+        bands.push({ seg, over: true, label: '', line: overLine, txt: overTxt });
+      }
+      return bands;
     });
     this.paint();
     if (this.W) { this.fit(this.W); this.render(); }
@@ -281,6 +294,18 @@ export class ExecutionChart {
     return this.grads[color];
   }
 
+  private hatched = '';
+
+  /** Thin diagonal lines laid over a column run past the plan. */
+  private hatchFill(): string {
+    if (this.hatched) return this.hatched;
+    const id = `${this.id}h`;
+    const pattern = el('pattern', { id, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, this.defs);
+    el('rect', { width: 2, height: 6, fill: 'rgba(255,255,255,.28)' }, pattern);
+    this.hatched = `url(#${id})`;
+    return this.hatched;
+  }
+
   private colorOf(col: Col): string {
     const kind = col.data.rest ? 'rest'
       : col.group.kind === 'strides' ? 'strides'
@@ -297,7 +322,8 @@ export class ExecutionChart {
         continue;
       }
       const color = this.colorOf(col);
-      set(col.bar, { fill: this.grad(color), stroke: 'none' });
+      // A km past the plan stays in its colour, faded and hatched: run, but not asked for.
+      set(col.bar, { fill: this.grad(color), stroke: 'none', 'fill-opacity': col.data.over ? 0.5 : 1 });
       const tone = col.data.tone;
       if (tone) col.dot.setAttribute('fill', RESULT[tone]);
     }
@@ -412,6 +438,7 @@ export class ExecutionChart {
       const top = base - h;
       col.top = top;
       set(col.bar, { x: x0, y: top, width: w, height: h, rx: Math.min(4, w / 3) });
+      if (col.hatch) set(col.hatch, { x: x0, y: top, width: w, height: h, rx: Math.min(4, w / 3) });
       if (col.rib) set(col.rib, { x: x0, y: base + 3, width: w, height: 3 });
       // The target range: a dashed box inside the column, from the fast end to the slow end of the target.
       let boxTop = top;
@@ -462,8 +489,9 @@ export class ExecutionChart {
       set(col.lab, { opacity: inSel && w >= 10 ? 1 : 0, 'font-weight': this.focus === col ? 700 : 500 });
     }
     const off = (phone ? 30 : 34) + this.lift;
+    const charW = phone ? 6.4 : 7;
     for (const band of this.bands) {
-      const own = this.cols.filter((col) => col.seg === band.seg && col.on);
+      const own = this.cols.filter((col) => col.seg === band.seg && col.on && col.data.over === band.over);
       const shown = own.length > 0;
       band.line.style.display = shown ? '' : 'none';
       band.txt.style.display = shown ? '' : 'none';
@@ -474,10 +502,24 @@ export class ExecutionChart {
       set(band.line, { points: `${r},${y - 4} ${r},${y} ${l},${y} ${l},${y - 4}` });
       const active = sel === band.seg;
       const width = r - l;
+      if (band.over) {
+        // "+1 ק"מ מעבר לתכנית" where it clears the plan's label, "+1 ק"מ" where it does not.
+        const plan = this.bands.find((other) => other.seg === band.seg && !other.over);
+        const planOwn = this.cols.filter((col) => col.seg === band.seg && col.on && !col.data.over);
+        const planLeft = planOwn.length > 0 && plan
+          ? (planOwn[0].x1 + planOwn[planOwn.length - 1].x0) / 2 - (plan.label.length * charW) / 2
+          : Infinity;
+        const long = overPlanLabel(own.map((col) => col.data), false);
+        const label = phone || l + long.length * charW + 8 > planLeft ? overPlanLabel(own.map((col) => col.data), true) : long;
+        if (band.txt.textContent !== label) band.txt.textContent = label;
+        set(band.line, { opacity: 1 });
+        set(band.txt, { x: Math.max(this.padL, l), y: y + 16, opacity: 1 });
+        continue;
+      }
       set(band.line, { stroke: active ? 'rgba(227,160,255,.75)' : 'rgba(255,255,255,.3)', opacity: width >= 14 ? 1 : 0 });
       set(band.txt, {
         x: (r + l) / 2, y: y + 16, fill: active ? '#f6f3fa' : '#cbc4d8',
-        opacity: width >= Math.max(26, band.label.length * (phone ? 6.4 : 7)) ? 1 : 0,
+        opacity: width >= Math.max(26, band.label.length * charW) ? 1 : 0,
       });
     }
   }
