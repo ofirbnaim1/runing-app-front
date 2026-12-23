@@ -123,6 +123,9 @@ export const workoutReviewHe: Dictionary = {
   'Time in Z4+': 'זמן באזור 4 ומעלה',
   Segment: 'מקטע',
   'Km {number}': 'ק"מ {number}',
+  // Km run past the planned length (sketch DWKSNApxt6…, option א, owner 2026-12-23)
+  '{amount} beyond the plan': '{amount} מעבר לתכנית',
+  'beyond the plan': 'מעבר לתכנית',
   'Fastest km': 'הק"מ המהיר ביותר',
   '{count} segments': '{count} מקטעים',
   'fastest km {pace}': 'הק"מ המהיר ביותר {pace}',

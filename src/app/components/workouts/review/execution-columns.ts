@@ -48,6 +48,8 @@ export type ChartColumn = {
   targetPace: number | null;
   /** Height share (0–1) on charts without a pace axis. */
   plainShare: number;
+  /** A km run after the block's planned length ended: drawn faded, under its own "+1 km beyond the plan" band. */
+  over: boolean;
 };
 
 export type ChartGroupKind = 'warmup' | 'cooldown' | 'main' | 'set' | 'rest' | 'strides';
@@ -180,10 +182,11 @@ function blockColumn(block: StepBlock, stats: SegmentStreamStats, label: string,
     weight: rest ? 0.42 : stride ? 0.3 : clamp(distanceKm ?? block.plannedDistanceKm ?? 1, 0.45, 1),
     targetPace: stride ? null : targetPaceOf(block),
     plainShare: plainHeightShare(block),
+    over: false,
   };
 }
 
-function kmColumn(block: StepBlock, row: SegmentKm, stats: SegmentStreamStats): ChartColumn {
+function kmColumn(block: StepBlock, row: SegmentKm, stats: SegmentStreamStats, over = false): ChartColumn {
   const judged = block.kind === 'work';
   const value = block.targetUnit === 'hr' ? row.avgHr ?? stats.avgHr : row.paceSeconds;
   const verdict = judged ? valueTone(value, block) : null;
@@ -214,7 +217,50 @@ function kmColumn(block: StepBlock, row: SegmentKm, stats: SegmentStreamStats): 
     weight: clamp(meters / 1000, 0.45, 1),
     targetPace: targetPaceOf(block),
     plainShare: plainHeightShare(block),
+    over,
   };
+}
+
+/** Less than this past the plan is GPS noise or the step to the stop button, not running more. */
+const MIN_OVER_METERS = 100;
+const MIN_OVER_SECONDS = 30;
+
+/**
+ * Which km columns were run after the block's planned length: those that start at or past its end. A one-step
+ * workout keeps every lap in its step, so a 14 km plan run to 15 km has 15 km columns and nothing else says the
+ * last one was extra (owner 2026-12-23). Below a short margin nothing is marked.
+ */
+export function overPlanFlags(block: Pick<StepBlock, 'plannedDistanceKm' | 'plannedTimeSeconds'>, rows: ReadonlyArray<Pick<SegmentKm, 'distanceMeters' | 'timeSeconds'>>): boolean[] {
+  const byDistance = positive(block.plannedDistanceKm);
+  const plan = byDistance ? block.plannedDistanceKm! * 1000 : positive(block.plannedTimeSeconds) ? block.plannedTimeSeconds! : null;
+  if (plan == null) return rows.map(() => false);
+  let start = 0;
+  const flags = rows.map((row) => {
+    const over = start >= plan - 1;
+    start += byDistance ? row.distanceMeters : row.timeSeconds;
+    return over;
+  });
+  const extra = rows.reduce((sum, row, index) => sum + (flags[index] ? (byDistance ? row.distanceMeters : row.timeSeconds) : 0), 0);
+  return extra >= (byDistance ? MIN_OVER_METERS : MIN_OVER_SECONDS) ? flags : rows.map(() => false);
+}
+
+/** The band of the km run past the plan: "+1 km beyond the plan", or "+1 km" where it has no room. */
+export function overPlanLabel(columns: ReadonlyArray<Pick<ChartColumn, 'over' | 'distanceKm' | 'timeSeconds' | 'block'>>, short: boolean): string {
+  const over = columns.filter((column) => column.over);
+  if (over.length === 0) return '';
+  const byDistance = positive(over[0].block.plannedDistanceKm);
+  let amount: string;
+  if (byDistance) {
+    const km = over.reduce((sum, column) => sum + (column.distanceKm ?? 0), 0);
+    amount = km < 1 ? t('{value} m', { value: Math.round(km * 100) * 10 }) : t('{value} km', { value: String(Math.round(km * 10) / 10) });
+  } else {
+    const seconds = Math.round(over.reduce((sum, column) => sum + (column.timeSeconds ?? 0), 0) / 60) * 60;
+    amount = `‎+${Math.max(1, seconds / 60)}m`;
+  }
+  // A left-to-right mark before the "+": it keeps the plus before its number in a right-to-left SVG text, where
+  // isolates (U+2066) did not hold in Chrome or WebKit and drew "1+".
+  const sized = byDistance ? amount.replace(/^(\d[\d.]*)/, '‎+$1') : amount;
+  return short ? sized : t('{amount} beyond the plan', { amount: sized });
 }
 
 /** "800m", "4K", "1.5K", "90s", "3m": a block's length as workout codes write it. */
@@ -260,10 +306,11 @@ export function buildChartGroups(
     const rows = lapSegmentKms(block.laps) ?? (span ? splitSegmentKms(stream, span) : []);
     if (rows.length < 2) return null;
     let start = span?.startMeters ?? 0;
-    return rows.map((row) => {
+    const over = block.kind === 'work' ? overPlanFlags(block, rows) : rows.map(() => false);
+    return rows.map((row, index) => {
       const window = span ? { startMeters: start, endMeters: start + row.distanceMeters } : null;
       start += row.distanceMeters;
-      return kmColumn(block, row, segmentStreamStats(stream, window, zones));
+      return kmColumn(block, row, segmentStreamStats(stream, window, zones), over[index]);
     });
   };
 

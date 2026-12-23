@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildChartAxis, buildChartGroups, chartSteps, DEFAULT_CHART_VIEW, defaultGroupIndex, groupSummary, groupVisible, paceShare, readChartView, repLengthCode, saveChartView, valueDeviation } from './execution-columns.ts';
+import { buildChartAxis, buildChartGroups, chartSteps, DEFAULT_CHART_VIEW, defaultGroupIndex, groupSummary, groupVisible, overPlanFlags, overPlanLabel, paceShare, readChartView, repLengthCode, saveChartView, valueDeviation } from './execution-columns.ts';
+import { setLang } from '../../../i18n/i18n.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 
 let step = 0;
@@ -166,6 +167,32 @@ test('a km outside the range counts its gap from the target shown, not from the 
   assert.equal(valueDeviation(327, range), 7);
   const [rep] = buildChartGroups([longRep(1, [232, 245, 258])]);
   assert.deepEqual(rep.columns.map((column) => column.mark), ['−8″', '✓', '+8″']);
+});
+
+// 2026-12-23 (owner): EASY·14K run to 15.006 km drew 15 km columns under one "14K" band, the 15th like any other.
+test('km run past the planned length are flagged and get their own "+1 km beyond the plan" band', () => {
+  const lap = (meters: number) => ({ distanceKm: meters / 1000, timeSeconds: Math.round(meters * 0.31), avgPace: '5:10', avgHr: 138 });
+  const laps = [...Array.from({ length: 15 }, () => lap(1000)), lap(6)];
+  const easy = block({ repNumber: null, plannedDistanceKm: 14, actualDistanceKm: 15.006, actualTimeSeconds: 4650, targetUnit: 'hr', targetFast: 126, targetSlow: 131, laps: laps as StepBlock['laps'] });
+  const [group] = buildChartGroups([easy]);
+  assert.equal(group.columns.length, 15);
+  assert.deepEqual(group.columns.map((column) => column.over), [...Array(14).fill(false), true]);
+  setLang('he');
+  try {
+    const plain = (text: string) => text.replace(/‎/g, '');
+    assert.ok(overPlanLabel(group.columns, true).startsWith('‎+1'), 'the plus is held before its number');
+    assert.equal(plain(overPlanLabel(group.columns, false)), '+1 ק"מ מעבר לתכנית');
+    assert.equal(plain(overPlanLabel(group.columns, true)), '+1 ק"מ');
+  } finally {
+    setLang('en');
+  }
+});
+
+test('a run that ends on its planned length, or a few metres past it, marks nothing', () => {
+  assert.deepEqual(overPlanFlags({ plannedDistanceKm: 14, plannedTimeSeconds: null }, Array.from({ length: 14 }, () => ({ distanceMeters: 1000, timeSeconds: 310 }))), Array(14).fill(false));
+  assert.deepEqual(overPlanFlags({ plannedDistanceKm: 3, plannedTimeSeconds: null }, [1000, 1000, 1000, 60].map((meters) => ({ distanceMeters: meters, timeSeconds: 20 }))), [false, false, false, false]);
+  // By time: a 30-minute plan run for 35 minutes marks the km that started after minute 30.
+  assert.deepEqual(overPlanFlags({ plannedDistanceKm: null, plannedTimeSeconds: 1800 }, Array.from({ length: 7 }, () => ({ distanceMeters: 1000, timeSeconds: 300 }))), [false, false, false, false, false, false, true]);
 });
 
 // 2026-11-14 (owner): a grey smear beside the chart. One column that barely moved had a pace of hours per km, the axis
