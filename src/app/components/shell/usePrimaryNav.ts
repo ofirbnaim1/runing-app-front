@@ -9,6 +9,7 @@ import {
   type PrimaryNavKey,
 } from '../../navigation/primaryNavigation.ts';
 import { isTipsAudience } from '../../utils/tipsAccess.ts';
+import { isStrengthAudience } from '../../utils/strengthAccess.ts';
 
 export const PRIMARY_NAV_ICONS: Readonly<Record<PrimaryNavKey, LucideIcon>> = {
   home: Home,
@@ -40,7 +41,8 @@ export function usePrimaryNav(): ResolvedPrimaryNavItem[] {
     isAthlete,
     showCoach: hasCoachWorkspace(authContext),
     showOwner: isGlobalOwner(authContext),
-    showMore: isTipsAudience(athleteEmail),
+    showMore: isStrengthAudience(athleteEmail),
+    showTips: isTipsAudience(athleteEmail),
   });
 
   return items.map((item) => ({

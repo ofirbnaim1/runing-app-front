@@ -19,6 +19,7 @@ import {
   type SideNavItem,
 } from '../../navigation/primaryNavigation.ts';
 import { isTipsAudience } from '../../utils/tipsAccess.ts';
+import { isStrengthAudience } from '../../utils/strengthAccess.ts';
 
 const EXTRA_ICONS: Readonly<Record<SideNavExtraKey, LucideIcon>> = {
   conversations: MessagesSquare,
@@ -43,7 +44,7 @@ export function SideRail({ badges = {} }: { badges?: NavBadges }) {
   const clubName = useAppName();
   const logoUrl = useClubLogoUrl();
   const isAthlete = normalizeNavRole(authContext?.role) === 'athlete';
-  const nav = buildSideNav({ isAthlete, showCoach: hasCoachWorkspace(authContext), showOwner: isGlobalOwner(authContext), showMore: isTipsAudience(athleteEmail) });
+  const nav = buildSideNav({ isAthlete, showCoach: hasCoachWorkspace(authContext), showOwner: isGlobalOwner(authContext), showMore: isStrengthAudience(athleteEmail), showTips: isTipsAudience(athleteEmail) });
   const activePath = activeSideNavPath(nav, pathname, isAthlete);
   const railBadges: NavBadges = { ...badges, conversationsOnOwnItem: nav.main.some((item) => item.key === 'conversations') };
   const userName = authContext?.user?.fullName?.trim() || authContext?.user?.displayName?.trim() || authContext?.user?.email?.trim() || '';

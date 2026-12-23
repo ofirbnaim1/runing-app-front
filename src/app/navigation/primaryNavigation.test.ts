@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { activeSideNavPath, buildPrimaryNavItems, buildSideNav, isPrimaryNavItemActive, navBadge, normalizeNavRole, PRIMARY_NAV_LABEL_MAX, buildDockItems, isDockItemActive } from './primaryNavigation.ts';
 
 const paths = (items: { path: string }[]) => items.map((item) => item.path);
@@ -146,8 +148,31 @@ test('with the "עוד" tab the phone dock ends with it and "You" leaves the doc
   assert.equal(isDockItemActive(more, '/messages', true), false);
 });
 
+// 2026-12-22 (owner): "עוד" opens to every athlete with "אני" and the strength workouts; the tips stay his own
+// account's until they are released.
+test('every athlete has "עוד"; the tips are behind it only for the tips audience', () => {
+  const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
+  for (const file of ['src/app/components/shell/usePrimaryNav.ts', 'src/app/components/shell/SideRail.tsx']) {
+    const source = read(file);
+    assert.match(source, /showMore: isStrengthAudience\(athleteEmail\)/, file);
+    assert.match(source, /showTips: isTipsAudience\(athleteEmail\)/, file);
+  }
+  const more = read('src/app/screens/More.tsx');
+  assert.match(more, /if \(!isStrengthAudience\(athleteEmail\)\) return <Navigate/);
+  assert.match(more, /\{showTips \? \(\s*<div className="tp-acc-item">\s*<Link to="\/tips"/);
+  // The strength card leaves Home for every athlete: it lives behind "עוד" now.
+  assert.match(read('src/app/screens/Home.tsx'), /!isAthlete && isStrengthAudience\(athleteEmail\) \? <StrengthHomeCard/);
+
+  const withoutTips = buildSideNav({ isAthlete: true, showCoach: false, showOwner: false, showMore: true });
+  assert.deepEqual(withoutTips.tools.map((item) => item.path), ['/strength']);
+  assert.equal(withoutTips.toolsLabel, 'עוד');
+  const tab = buildDockItems({ isAthlete: true, showCoach: false, showOwner: false, showMore: true }).at(-1)!;
+  assert.equal(tab.key, 'more');
+  assert.doesNotMatch(tab.title, /טיפים/);
+});
+
 test('the desktop sidebar lists what is behind "עוד" by name, under that heading', () => {
-  const nav = buildSideNav({ isAthlete: true, showCoach: false, showOwner: false, showMore: true });
+  const nav = buildSideNav({ isAthlete: true, showCoach: false, showOwner: false, showMore: true, showTips: true });
   assert.deepEqual(nav.main.map((item) => item.key), ['home', 'workouts', 'progress', 'messages']);
   assert.deepEqual(nav.tools.map((item) => item.path), ['/tips', '/strength']);
   assert.equal(nav.toolsLabel, 'עוד');

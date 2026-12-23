@@ -38,8 +38,10 @@ export type PrimaryNavAccess = {
   showCoach: boolean;
   /** isGlobalOwner(authContext). Kept for callers; the owner has no nav item (it is a row in "You"). */
   showOwner: boolean;
-  /** The athlete has the "עוד" tab (the extras: tips, strength). For now: the tips audience only. */
+  /** The athlete has the "עוד" tab (the extras: strength, and tips for the tips audience). Every athlete since 2026-12-22. */
   showMore?: boolean;
+  /** The tips are behind "עוד" too. For now: the tips audience only. */
+  showTips?: boolean;
 };
 
 export const PRIMARY_NAV_LABEL_MAX = 8;
@@ -75,10 +77,15 @@ const coachEntryItem = (): PrimaryNavItem => ({ key: 'coach', label: t('Coach'),
 
 export const MORE_PATH = '/more';
 // The last tab of the phone dock, as the leading apps do it: everything else, the account included.
-const moreItem = (): PrimaryNavItem => ({ key: 'more', label: 'עוד', title: 'עוד: טיפים, אימוני כוח והפרופיל שלי', path: MORE_PATH });
+const moreItem = (showTips?: boolean): PrimaryNavItem => ({
+  key: 'more',
+  label: 'עוד',
+  title: showTips ? 'עוד: טיפים, אימוני כוח והפרופיל שלי' : 'עוד: אימוני כוח והפרופיל שלי',
+  path: MORE_PATH,
+});
 
 /** Items in display order. "You" (settings and profile) is always last. */
-export function buildPrimaryNavItems({ isAthlete, showCoach, showMore }: PrimaryNavAccess): PrimaryNavItem[] {
+export function buildPrimaryNavItems({ isAthlete, showCoach, showMore, showTips }: PrimaryNavAccess): PrimaryNavItem[] {
   const items: PrimaryNavItem[] = [];
   if (isAthlete) {
     items.push(...athleteItems());
@@ -86,7 +93,7 @@ export function buildPrimaryNavItems({ isAthlete, showCoach, showMore }: Primary
       items.push(coachEntryItem());
     }
     items.push(messagesItem());
-    if (showMore) items.push(moreItem());
+    if (showMore) items.push(moreItem(showTips));
   } else if (showCoach) {
     items.push(...coachItems());
   }
@@ -197,7 +204,7 @@ export function buildSideNav(access: PrimaryNavAccess): SideNav {
     return {
       main,
       tools: [
-        { key: 'tips', label: 'טיפים', title: 'טיפים', path: '/tips' },
+        ...(access.showTips ? [{ key: 'tips' as const, label: 'טיפים', title: 'טיפים', path: '/tips' }] : []),
         { key: 'strength', label: 'אימוני כוח', title: 'אימוני כוח', path: '/strength' },
       ],
       toolsLabel: 'עוד',

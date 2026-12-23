@@ -116,7 +116,7 @@ export function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const { athleteEmail, authContext, garmin } = useSession();
-  const hasMoreTab = isTipsAudience(athleteEmail);
+  const showTips = isTipsAudience(athleteEmail);
   const [dashboard, setDashboard] = useState<HomeDashboardDto | null>(null);
   const [weeklyTarget, setWeeklyTarget] = useState<WeeklyRunningTargetDto | null>(null);
   const [athleteWorkouts, setAthleteWorkouts] = useState<AthleteWorkoutListItemDto[]>([]);
@@ -473,10 +473,10 @@ export function Home() {
 
         <div className="contents lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
           <NearestGoalCard className="order-2" />
-          {hasMoreTab ? <TipsRoadHomeCard className="order-2" email={athleteEmail} /> : null}
+          {showTips ? <TipsRoadHomeCard className="order-2" email={athleteEmail} /> : null}
           <HomeWeekStrip className="order-3" days={weekStrip} progress={weekProgress} />
-          {/* With the "עוד" tab the strength workouts live there, not in a card at the bottom of Home. */}
-          {!hasMoreTab && isStrengthAudience(athleteEmail) ? <StrengthHomeCard className="order-4" /> : null}
+          {/* Every athlete has the "עוד" tab (2026-12-22): the strength workouts live there, not in a card on Home. */}
+          {!isAthlete && isStrengthAudience(athleteEmail) ? <StrengthHomeCard className="order-4" /> : null}
           <PastRunsHomeCard className="order-4" enabled={isAthlete} />
         </div>
 
