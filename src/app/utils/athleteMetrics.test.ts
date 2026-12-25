@@ -78,8 +78,10 @@ test('the reason line comes from the evidence', () => {
   // A max HR that waits for the coach (a jump of more than 5 bpm, or an imported past run) says where it was measured.
   assert.equal(describeProposalReason(proposal({ metric: 'maxHr', reason: 'activity_max_hr_review', evidence: { date: '2026-10-23', maxHr: 204 } })), 'Measured in a run on 23/10/2026');
   assert.equal(describeProposalReason(proposal({ metric: 'maxHr', reason: 'activity_max_hr_review', evidence: { date: '2026-10-23', maxHr: 204, imported: true } })), 'Measured in an imported run on 23/10/2026');
-  assert.equal(describeProposalReason(proposal({ source: 'athlete', reason: 'athlete_edit', evidence: null })), 'Dana Levi updated the profile on 15/10/2026');
-  assert.equal(describeProposalReason(proposal({ athleteName: null, createdAt: '', source: 'athlete', reason: 'athlete_edit', evidence: null })), 'The athlete updated the profile');
+  // 2026-12-25 owner: the line says the athlete typed the value, not just "updated the profile".
+  assert.equal(describeProposalReason(proposal({ metric: 'thresholdPaceSeconds', source: 'athlete', reason: 'athlete_edit', evidence: null })), 'Dana Levi entered the pace in the profile themselves ·\u00A015/10/2026');
+  assert.equal(describeProposalReason(proposal({ metric: 'maxHr', source: 'athlete', reason: 'athlete_edit', evidence: null })), 'Dana Levi entered the heart rate in the profile themselves ·\u00A015/10/2026');
+  assert.equal(describeProposalReason(proposal({ metric: 'thresholdPaceSeconds', athleteName: null, createdAt: '', source: 'athlete', reason: 'athlete_edit', evidence: null })), 'The athlete entered the pace in the profile themselves');
 });
 
 test('a sign-up result says who entered it, when, the result itself and why the pace is provisional', () => {
