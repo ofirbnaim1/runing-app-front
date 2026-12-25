@@ -13,4 +13,11 @@ export const mobileBoardHe: Dictionary = {
   'Tap an empty cell to pick it, a stripe to open that day, swipe for the next day': 'הקשה על תא ריק בוחרת אותו, על פס פותחת את היום, החלקה עוברת ליום הבא',
   'Pick {name} on {day}': 'בחירת {name} ב{day}',
   'Add another workout on this day': 'אימון נוסף ביום הזה',
+  'No season plan': 'אין תכנית עונה',
+  'Season plan in draft': 'תכנית עונה בטיוטה',
+  'No season': 'אין עונה',
+  'Season in draft': 'עונה בטיוטה',
+  'The week proposal is built without a season plan': 'הצעת השבוע נבנית בלי תכנית עונה',
+  'The week proposal is built from an approved season plan only': 'הצעת השבוע נבנית רק מתכנית עונה מאושרת',
+  '{name}: athlete page': '{name}: דף הספורטאי',
 };

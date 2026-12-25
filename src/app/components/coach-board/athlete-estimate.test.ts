@@ -151,6 +151,26 @@ test('the whole workout of a long run with an open warm-up and cool-down average
   assert.equal(whole.status, 'partial', 'still an estimate');
 });
 
+// Owner 2026-12-25: the proposed LONG·6×(1K@M+1K@E)·22.0KM read "כל האימון 22.0 ק"מ · 1:06 · 24:12" — the 16 easy km
+// at "hr easy" counted in the distance but not in the time, so the time was the six M reps alone.
+test('a long run at easy heart rate counts the easy kilometres in the time too, at the easy pace', () => {
+  const easyHr = { durationKind: 'distance', durationUnit: 'km', plannedNotes: 'hr easy' } as Partial<WorkoutStep>;
+  const set = step({ stepType: 'repeat', durationKind: 'open', repeatCount: 6, children: [
+    step({ durationValue: 1, plannedNotes: 'vdot_marathon' }),
+    step({ durationValue: 1, ...easyHr }),
+  ] });
+  const whole = estimateWorkoutForAthlete([step({ durationValue: 10, ...easyHr }), set], context);
+  assert.equal(whole.meters, 22000);
+  assert.equal(whole.seconds, 16 * 325 + 6 * 257);
+  const average = Math.round((whole.seconds! / whole.meters!) * 1000);
+  assert.ok(average > 257 && average < 325, `the average sits between M and easy (got ${average})`);
+  assert.equal(whole.status, 'complete');
+  // The heart-rate step shows no pace: its target stays heart rate.
+  assert.equal(estimateWorkoutForAthlete([step({ durationValue: 10, ...easyHr })], context).parts.main?.seconds, 3250);
+  // A timed "hr easy" step adds its kilometres at the easy pace (20m at 5:25 = 3.69 km).
+  assert.equal(estimateWorkoutForAthlete([step({ durationKind: 'time', durationValue: 20, durationUnit: 'minutes', plannedNotes: 'hr easy' })], context).meters, 3692);
+});
+
 test('the Library km for a group: one number when all run the same, else slowest to fastest; no paces are left out', () => {
   // 60′ easy: VDOT 50 runs 11.1 km at 5:25, a slower athlete 9.0 km at 6:40.
   const timed = [step({ durationKind: 'time', durationValue: 60, durationUnit: 'minutes', plannedNotes: 'vdot_easy' })];

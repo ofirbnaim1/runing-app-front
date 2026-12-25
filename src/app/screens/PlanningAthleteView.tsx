@@ -821,7 +821,7 @@ function AthleteViewScreen() {
   const backLink = (
     <PageBackNavigation
       fallback={{ to: '/planning/athletes', label: t('Athletes') }}
-      allowedOrigins={[{ to: '/planning', label: t('Today') }, ...workoutBackOrigin(location.state)]}
+      allowedOrigins={[{ to: '/planning', label: t('Today') }, { to: '/planning/assignments', label: t('Calendar') }, ...workoutBackOrigin(location.state)]}
     />
   );
 
