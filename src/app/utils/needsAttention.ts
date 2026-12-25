@@ -184,7 +184,8 @@ export function formatAttentionReason(reason: string, facts: AttentionFacts = {}
     case 'low_adherence':
       return isFiniteNumber(facts.adherenceRate) ? t('{label} ({percent}% done)', { label: info.label, percent: Math.round(facts.adherenceRate * 100) }) : info.label;
     case 'low_compliance':
-      return isFiniteNumber(facts.complianceScore) ? t('{label} ({percent}% on target)', { label: info.label, percent: Math.round(facts.complianceScore * 100) }) : info.label;
+      // An average of the week's scores, not a share of runs on target: "58% on target" read as 58% of the runs.
+      return isFiniteNumber(facts.complianceScore) ? t('{label} (average score {percent}%)', { label: info.label, percent: Math.round(facts.complianceScore * 100) }) : info.label;
     default:
       return info.label;
   }
@@ -270,6 +271,13 @@ export function getAttentionLink(reason: string | null | undefined, athleteId: s
       return target?.workoutId && target.athleteEmail
         ? { to: `/workouts/scheduled/${encodeURIComponent(target.workoutId)}?athleteEmail=${encodeURIComponent(target.athleteEmail)}`, label: t('Review the workout') }
         : { to: `/planning/athlete-view?athleteId=${id}`, label: t('Review the workout') };
+    case 'low_compliance':
+      // The lowest-scored run of the week opens, where the plan meets what was run; without it (older backend) the
+      // athlete. 2026-12-25: the row opened the athlete's workouts and the coach could not tell what to look at.
+      if (target?.activityId && target.athleteEmail) {
+        return { to: `/workout/${encodeURIComponent(target.activityId)}`, label: t('Session details'), state: { athleteEmail: target.athleteEmail, source: 'coach-inbox' } };
+      }
+      return { to: `/planning/athlete-view?athleteId=${id}`, label: t('Open') };
     case 'feedback_note':
       // The run page shows the athlete's feedback card; without the run (older backend) the athlete.
       return target?.activityId && target.athleteEmail

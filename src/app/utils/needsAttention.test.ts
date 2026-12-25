@@ -148,12 +148,22 @@ test('reason lines carry the number behind them when known', () => {
   assert.equal(formatAttentionReason('missed_workouts', { missedCount: 1 }), '1 missed workout');
   assert.equal(formatAttentionReason('missed_workouts'), 'Missed workouts');
   assert.equal(formatAttentionReason('low_adherence', { adherenceRate: 0.5 }), 'Skipping sessions (50% done)');
-  assert.equal(formatAttentionReason('low_compliance', { complianceScore: 0.52 }), 'Runs off target (52% on target)');
+  assert.equal(formatAttentionReason('low_compliance', { complianceScore: 0.52 }), 'Runs off target (average score 52%)');
   assert.equal(formatAttentionReason('low_compliance', { complianceScore: null }), 'Runs off target');
   assert.equal(
     summarizeAttention(['low_compliance', 'delivery_failed', 'missed_workouts'], { missedCount: 2, complianceScore: 0.5 }),
-    "Workout didn't reach Garmin · 2 missed workouts · Runs off target (50% on target)",
+    "Workout didn't reach Garmin · 2 missed workouts · Runs off target (average score 50%)",
   );
+});
+
+// 2026-12-25: Aviv's "runs off target (58%)" opened her workouts and the coach could not tell which run to look at.
+test('runs off target opens the lowest-scored run of the week', () => {
+  assert.deepEqual(getAttentionLink('low_compliance', 'a1', { workoutId: 'w1', activityId: '25459541760', athleteEmail: 'aviv@x.com' }), {
+    to: '/workout/25459541760',
+    label: 'Session details',
+    state: { athleteEmail: 'aviv@x.com', source: 'coach-inbox' },
+  });
+  assert.deepEqual(getAttentionLink('low_compliance', 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Open' });
 });
 
 test('a failed delivery links to the athlete scheduled workouts so the coach can resend', () => {
