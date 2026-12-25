@@ -70,7 +70,8 @@ test('planning hub origin is retained for the coach athlete overview', () => {
 
   assert.match(dashboard, /back=\{hubBack\(\)\}/);
   assert.match(dashboard, /const hubBack = \(\) => \(\{ to: '\/planning', label: t\('Today'\) \}\);/);
-  assert.ok(athleteView.includes("allowedOrigins={[{ to: '/planning', label: t('Today') }, ...workoutBackOrigin(location.state)]}"));
+  // The board (2026-12-25: its athlete names open this page) is an origin too.
+  assert.ok(athleteView.includes("allowedOrigins={[{ to: '/planning', label: t('Today') }, { to: '/planning/assignments', label: t('Calendar') }, ...workoutBackOrigin(location.state)]}"));
 });
 
 test('coach workout detail failure states retain deterministic Back navigation', () => {
