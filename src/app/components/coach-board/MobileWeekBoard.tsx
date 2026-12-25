@@ -1,5 +1,9 @@
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from 'react';
 import { Check, ChevronLeft, ChevronRight, Flag, Plus, Star } from 'lucide-react';
+import { Link, useLocation } from 'react-router';
+import { withBackNavigation } from '../../navigation/backNavigation';
+import { NoSeasonPlanTag } from './BoardSeasonMark';
+import { boardAthletePagePath } from './board-season-mark.ts';
 import type { AssignedWorkout, WorkoutStep } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
@@ -40,6 +44,8 @@ type BoardPhoneBase = {
   groups?: ReadonlyArray<{ groupId: string; memberAthleteIds?: ReadonlyArray<string> }>;
   today: string;
   rows: ReadonlyArray<BoardRow<AssignedWorkout>>;
+  /** athleteId -> season plan state (approved / draft / none), for the tag beside the name. */
+  seasonPlans?: ReadonlyMap<string, string>;
   selectedDate: string;
   onSelectedDateChange: (date: string) => void;
   rangeSelection: RangeSelection;
@@ -122,6 +128,7 @@ export function MobileWeekBoard({
   groups = [],
   today,
   rows,
+  seasonPlans,
   selectedDate,
   onSelectedDateChange,
   events,
@@ -153,6 +160,7 @@ export function MobileWeekBoard({
   const days = useMemo(() => weekDays(weekStart), [weekStart]);
   const focusIndex = Math.max(0, days.indexOf(selectedDate));
   const [sheet, setSheet] = useState<SheetState>(null);
+  const location = useLocation();
   const touch = useRef<{ x: number; y: number } | null>(null);
 
   const cellOf = (row: BoardRow<AssignedWorkout>, date: string) => row.cells.find((cell) => cell.date === date);
@@ -270,19 +278,28 @@ export function MobileWeekBoard({
                 <div role="row" key={row.athleteId} className="g-mboard-row grid" style={{ gridTemplateColumns: gridColumns(focusIndex) }} data-day-row={row.athleteId}>
                   <div role="rowheader" className="g-mboard-name min-w-0">
                     {/* Option A of the 2026-12-18 sketch, as on the computer: name, then every state tag in one
-                        line, the goal in its frosted box, the km with its bar. The name button stretches over the
-                        whole cell (its ::after), so a tap anywhere still opens the athlete's week; "לבדיקה" sits
+                        line, the goal in its frosted box, the km with its bar. The week button lies over the
+                        whole cell, so a tap anywhere but the name still opens the athlete's week; "לבדיקה" sits
                         above it and keeps its own tap. */}
                     <div className="flex min-w-0 flex-col items-start gap-1 px-2.5 py-2">
+                      {/* 2026-12-25: the name itself opens the athlete page; the rest of the cell still opens the
+                          athlete's week (this button covers the cell under the name and the tags). */}
                       <button
                         type="button"
-                        className="min-w-0 max-w-full text-start focus-visible:outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-g-sm focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-g-accent"
+                        className="absolute inset-0 focus-visible:rounded-g-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-g-accent"
                         onClick={() => setSheet({ kind: 'athlete', athleteId: row.athleteId })}
                         aria-label={t('{name}: the week', { name: row.name })}
                         data-testid="mboard-name"
+                      />
+                      <Link
+                        to={boardAthletePagePath(row.athleteId)}
+                        state={withBackNavigation({}, { to: `${location.pathname}${location.search}`, label: t('Calendar') })}
+                        className="relative z-[1] min-w-0 max-w-full rounded-g-sm text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent"
+                        aria-label={t('{name}: athlete page', { name: row.name })}
+                        data-testid="mboard-name-link"
                       >
-                        <FitOneLine lines={2} className="t-small font-semibold leading-tight text-g-text">{row.name}</FitOneLine>
-                      </button>
+                        <FitOneLine lines={2} className="t-small font-semibold leading-tight text-g-text underline decoration-g-hair underline-offset-2">{row.name}</FitOneLine>
+                      </Link>
                       <span className="flex min-w-0 flex-wrap items-center gap-1 empty:hidden" data-testid="mboard-tags">
                         <span className="relative z-[1] inline-flex empty:hidden">
                           <AthleteWeekFlags
@@ -293,6 +310,7 @@ export function MobileWeekBoard({
                           />
                         </span>
                         <AthleteDeloadTag context={autofill.contextByAthlete.get(row.athleteId)} />
+                        <NoSeasonPlanTag state={seasonPlans?.get(row.athleteId)} compact />
                       </span>
                       <AthleteBoardGoal goal={row.goal} today={today} stacked />
                       {km ? (

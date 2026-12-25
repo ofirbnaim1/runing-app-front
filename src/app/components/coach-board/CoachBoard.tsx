@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { previousEntryFor, readTrail, resolveBackAction } from '../../navigation/historyTrail';
 import * as HoverCard from '@radix-ui/react-hover-card';
 import * as Popover from '@radix-ui/react-popover';
@@ -58,6 +58,8 @@ import { useBoardDrag, useTouchDragGuard } from './useBoardDrag';
 import { useStickyBoardHead } from './useStickyBoardHead';
 import { BoardToast, type BoardToastState } from './BoardToast';
 import { RejectReasonSheet } from './RejectReasonSheet';
+import { NoSeasonPlanTag, useSeasonPlanStates } from './BoardSeasonMark';
+import { boardAthletePagePath } from './board-season-mark.ts';
 import type { CalendarEvent } from '../../api/range-events-contracts';
 import { CalendarEventChip } from '../calendar-events/CalendarEventChip';
 import { eventsForAthlete, eventsOnDate } from '../calendar-events/calendar-events';
@@ -252,6 +254,8 @@ export function CoachBoard({
   const navigate = useNavigate();
   const location = useLocation();
   const isDesktop = useIsDesktopShell();
+  // Who has no (approved) season plan: a tag beside the name on both boards.
+  const seasonPlans = useSeasonPlanStates();
   // S7-05: the Library panel is open on desktop from the start; on a phone it opens on demand.
   const { layout: libraryLayout, setLayout: setLibraryLayout } = useLibraryLayout(isDesktop);
   const [folders, setFolders] = useState<WorkoutTemplateFolder[]>([]);
@@ -1186,6 +1190,7 @@ export function CoachBoard({
           groups={groups}
           today={today}
           rows={visibleRows}
+          seasonPlans={seasonPlans}
           selectedDate={selectedDate}
           onSelectedDateChange={(date) => { clearSelection(); onSelectedDateChange(date); onToggleRangeDay?.(date); }}
           rangeSelection={rangeSelection}
@@ -1312,7 +1317,17 @@ export function CoachBoard({
                       {/* Option A of the 2026-12-18 sketch: name and every state tag on one line, the goal in its
                           own frosted box, then the km with its bar and the one action at the line's end. */}
                       <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1" data-testid="athlete-name-line">
-                        <span className="block min-w-0 break-words text-sm font-semibold text-g-text" title={row.name}>{row.name}</span>
+                        <Link
+                          to={boardAthletePagePath(row.athleteId)}
+                          state={withBackNavigation({}, { to: `${location.pathname}${location.search}`, label: t('Calendar') })}
+                          className="block min-w-0 break-words rounded-g-sm text-sm font-semibold text-g-text hover:text-g-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent"
+                          title={row.name}
+                          aria-label={t('{name}: athlete page', { name: row.name })}
+                          data-testid="athlete-name-link"
+                        >
+                          {row.name}
+                        </Link>
+                        <NoSeasonPlanTag state={seasonPlans.get(row.athleteId)} />
                         <AthleteWeekFlags
                           result={autofill.results.get(row.athleteId)}
                           active={autofill.active}
