@@ -270,7 +270,6 @@ export const planningHe: Dictionary = {
   'View run': 'לצפייה בריצה',
   Unlink: 'ניתוק',
   'No run is linked to this workout yet.': 'אין עדיין ריצה מקושרת לאימון הזה.',
-  'Run it from your Garmin watch when your coach has sent it there; the activity syncs back and links automatically.': 'אפשר להריץ אותו משעון Garmin כשהמאמן/ת שלחו אותו לשם; הפעילות מסונכרנת חזרה ומקושרת אוטומטית.',
   '{count} steps': {
     one: 'שלב אחד',
     two: 'שני שלבים',

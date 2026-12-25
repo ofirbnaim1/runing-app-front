@@ -117,6 +117,20 @@ test('an easy run with timed strides has no ring, and 20s strides are never the 
   const strides = buildStepChapters(easyWithStrides).find((chapter) => chapter.key === 's');
   assert.equal(strides?.main, false);
   assert.equal(strides?.title, 'Strides');
+  assert.equal(buildStepChapters(easyWithStrides)[0].title, 'Run');
+});
+
+// 2026-12-25 TMPO·20K@M-2s: one steady step between warm-up and cool-down was titled "Run", not the main part.
+test('a steady main part of one step is titled "Main part" with its extent', () => {
+  const chapters = buildStepChapters([
+    step({ stepKey: 'w', stepType: 'warmup', durationKind: 'open', durationValue: null as unknown as number }),
+    step({ stepKey: 't', stepType: 'run', durationKind: 'distance', durationValue: 20, durationUnit: 'km', resolvedPaceSecondsPerKm: 215, plannedNotes: '@M-2s' }),
+    step({ stepKey: 'c', stepType: 'cooldown', durationKind: 'open', durationValue: null as unknown as number }),
+  ]);
+  const main = chapters.find((chapter) => chapter.key === 't');
+  assert.equal(main?.main, true);
+  assert.match(main?.title ?? '', /^Main part · \S/);
+  assert.equal(chapters[0].title, 'Warmup');
 });
 
 // 2026-12-22 TMPO·12K›4×1.6K written step by step: the step list titled it "Main part · Main part". It reads its shape.
