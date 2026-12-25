@@ -68,6 +68,7 @@ export function anchorPace(anchors: AthletePaceAnchors, target: VdotTarget): num
 }
 
 const HEART_RATE_TARGET = /\bhr\b|bpm/i;
+const EASY_HEART_RATE = /^\s*hr\s*easy\s*$/i;
 
 /**
  * The bpm a heart-rate step means for this athlete, as the server resolves it: "hr easy" = their own easy band
@@ -211,7 +212,18 @@ export function estimateLeaf(step: WorkoutStep, context: AthletePaceContext): St
   if (meters != null && seconds != null && pace == null && meters > 0) pace = Math.round((seconds / meters) * 1000);
   if (seconds != null && meters == null && pace != null) meters = Math.round((seconds / pace) * 1000);
   if (meters != null && seconds == null && pace != null) seconds = Math.round((meters / 1000) * pace);
-  const computed = seconds != null && meters != null && pace != null;
+  let computed = seconds != null && meters != null && pace != null;
+  // A step at the athlete's easy heart rate ("hr easy") is run at about the easy pace: its time (or distance) is
+  // estimated at that pace, as on the server (PlannedEstimateService). Its target stays heart rate (pace null), so
+  // nothing shows or judges a pace (owner 2026-12-25: LONG·6×(1K@M+1K@E) counted 22 km over 24:12, "1:06 /km").
+  if (pace == null && (seconds != null) !== (meters != null) && EASY_HEART_RATE.test(step.plannedNotes ?? '')) {
+    const easy = resolveTargetPace('easy', context);
+    if (easy) {
+      if (meters == null && seconds != null) meters = Math.round((seconds / easy) * 1000);
+      else if (seconds == null && meters != null) seconds = Math.round((meters / 1000) * easy);
+      computed = true;
+    }
+  }
   // A warm-up or cool-down ended by the lap button has no length: its time is the club's standard one (20 and 10
   // minutes), and its distance is that time at its own pace, else the athlete's easy pace, as on the server (owner
   // 2026-12-18: the whole workout read 2:20:00 over 30.2 km, an average of 4:39). It stays not computed (an estimate).
