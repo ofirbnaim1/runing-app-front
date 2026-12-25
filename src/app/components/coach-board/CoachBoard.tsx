@@ -57,6 +57,7 @@ import { undoAssignmentRange } from '../../api/range-events';
 import { useBoardDrag, useTouchDragGuard } from './useBoardDrag';
 import { useStickyBoardHead } from './useStickyBoardHead';
 import { BoardToast, type BoardToastState } from './BoardToast';
+import { RejectReasonSheet } from './RejectReasonSheet';
 import type { CalendarEvent } from '../../api/range-events-contracts';
 import { CalendarEventChip } from '../calendar-events/CalendarEventChip';
 import { eventsForAthlete, eventsOnDate } from '../calendar-events/calendar-events';
@@ -1737,6 +1738,12 @@ export function CoachBoard({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
+      {/* דחיית ההצעה (card, ghost ✕ or panel ✕) asks at once why; the reason is kept in the proposals debrief. */}
+      <RejectReasonSheet
+        target={autofill.rejectReason}
+        onClose={autofill.clearRejectReason}
+        onSaved={() => showToast({ message: t('The reason was saved in the proposals debrief.'), tone: 'success' })}
+      />
       <BoardToast key={toast?.id ?? 0} toast={toast} onDismiss={dismissToast} />
     </section>
   );

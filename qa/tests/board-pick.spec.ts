@@ -230,6 +230,16 @@ test('rejecting a proposed key session takes it off the week', async ({ page }, 
   await expect(card).toBeVisible();
   await card.getByTestId('board-proposal-card-reject').click();
   await expect(card).toBeHidden();
+  // 2026-12-25: the reason sheet opens at once (saved in the proposals debrief); דילוג leaves the rejection as it is.
+  const reason = page.getByTestId('reject-reason-sheet');
+  await expect(reason).toBeVisible();
+  await expect(reason).toContainText('סיבת הדחייה');
+  await expect(reason.getByTestId('reject-reason-save')).toBeDisabled();
+  await reason.getByTestId('reject-reason-input').fill('קשה מדי אחרי המירוץ בשבת');
+  await expect(reason.getByTestId('reject-reason-save')).toBeEnabled();
+  await page.screenshot({ path: info.outputPath('reject-reason.png') });
+  await reason.getByTestId('reject-reason-skip').click();
+  await expect(reason).toBeHidden();
   // One proposed key session fewer, not the same one moved to another day.
   await expect.poll(quality).toBe(before - 1);
   // Put the week back for the next runs.

@@ -41,6 +41,7 @@ import {
   approvedWeekKm,
 } from './week-autofill.ts';
 import { saveWeekProposalSnapshots, type SaveWeekProposalSnapshotsRequest } from '../../api/proposal-review';
+import type { RejectReasonTarget } from './reject-reason.ts';
 import { forgetSent, snapshotContext, snapshotKey, snapshotPicks, takeUnsent, weekHasKeySession, withoutWeekKeySessions } from './week-proposal-snapshot.ts';
 import { computeWeekProposal, editQualityLock, editRunLock, firstWeekAutofill, frozenQuality, phaseLabel, type ProposalTemplate } from './week-proposal.ts';
 import { firstName, sharedQuality, type SharedQuality } from './shared-quality.ts';
@@ -166,6 +167,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
   const [context, setContext] = useState<WeekAutofillContextResponse | null>(null);
   const [contextError, setContextError] = useState('');
   const [locks, setLocks] = useState<Record<string, AthleteLocks>>(() => readWeekDraft(clubId, weekStart).locks);
+  const [rejectReason, setRejectReason] = useState<RejectReasonTarget | null>(null);
   const [rebalance, setRebalance] = useState<Record<string, string[]>>({});
   const [hidden, setHidden] = useState(false);
   const [busyIds, setBusyIds] = useState<string[]>([]);
@@ -486,14 +488,28 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
 
   /** ✕ on one run: rejects that day only; the other runs stay as they are. */
   const rejectDay = useCallback((athleteId: string, date: string, quiet = false) => {
+    // The day's quality session or long run, as the saved proposal has it (its own day and code, before any edit):
+    // the reason the coach writes next is kept on that debrief entry.
+    const pick = quiet ? undefined : results.get(athleteId)?.suggestions.find((item) => item.date === date && (item.kind === 'quality' || item.kind === 'long'));
+    const original = pick ? proposalsFor(athleteId, [pick]).get(pick) : undefined;
     dropLocks([athleteId], date);
     const current = rejectionOf(contextByAthlete.get(athleteId));
     if (current.dates.includes(date)) return Promise.resolve(false);
     return saveRejections(
       [{ athleteId, all: current.all, dates: [...current.dates, date].sort() }],
       quiet ? null : t('Rejected the run of {day}.', { day: formatDayLabel(date) }),
-    );
-  }, [contextByAthlete, dropLocks, saveRejections]);
+    ).then((saved) => {
+      if (saved && pick) {
+        setRejectReason({
+          athleteId,
+          athleteName: rows.find((row) => row.athleteId === athleteId)?.name ?? '',
+          date: original?.date ? original.date.slice(0, 10) : date,
+          code: original?.code ?? pick.code ?? null,
+        });
+      }
+      return saved;
+    });
+  }, [contextByAthlete, dropLocks, proposalsFor, results, rows, saveRejections]);
 
   /** "↺ Restore": the week's suggestions come back (the whole week and every rejected day). */
   const restoreRejections = useCallback((athleteId: string) => (
@@ -954,6 +970,9 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     editQuality,
     rejectWeeks,
     rejectDay,
+    /** The suggestion just rejected, waiting for the coach's reason (RejectReasonSheet); null when none. */
+    rejectReason,
+    clearRejectReason: () => setRejectReason(null),
     restoreRejections,
     reloadContext: loadContext,
     mergeAthletes,
