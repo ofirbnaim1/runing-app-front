@@ -10,3 +10,12 @@ test('the athlete workout page has no "link a run" prompt or run picker', () => 
   const he = readFileSync('src/app/i18n/he/planning.ts', 'utf8');
   assert.doesNotMatch(he, /רצתם את האימון הזה בלי תוכנית בשעון/);
 });
+
+// Owner 2026-12-25: "הריצה שלך · אפשר להריץ אותו משעון Garmin כשהמאמן/ת שלחו אותו לשם…" — not for athletes (nor the coach).
+test('the workout page has no "run it from your Garmin watch" hint, and no empty "your run" card', () => {
+  const screen = readFileSync('src/app/screens/ScheduledWorkoutDetails.tsx', 'utf8');
+  assert.doesNotMatch(screen, /Run it from your Garmin watch/);
+  assert.match(screen, /linkedActivityId \|\| !isAthlete \|\| workout\.canMoveToToday \|\| linkError \?/);
+  const he = readFileSync('src/app/i18n/he/planning.ts', 'utf8');
+  assert.doesNotMatch(he, /אפשר להריץ אותו משעון Garmin/);
+});
