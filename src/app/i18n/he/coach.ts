@@ -51,7 +51,7 @@ export const coachHe: Dictionary = {
   "Open the athlete": "פתיחת הספורטאי/ת",
   "{count} missed workouts": { one: "אימון אחד לא בוצע", two: "שני אימונים לא בוצעו", other: "{count} אימונים לא בוצעו" },
   "{label} ({percent}% done)": "{label} ({percent}% בוצעו)",
-  "{label} ({percent}% on target)": "{label} ({percent}% בטווח היעד)",
+  "{label} (average score {percent}%)": "{label} (ציון ממוצע {percent}%)",
   "Resend": "שליחה חוזרת",
   "Schedule": "שיבוץ",
   "Open": "פתיחה",

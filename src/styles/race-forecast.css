@@ -109,7 +109,8 @@
 .g-rf-wide-summary { display: flex; min-width: 0; min-height: 0; flex-direction: column; gap: 12px; overflow-y: auto; }
 .g-rf-wide-summary .g-rf-forecast { font-size: 1.75rem; }
 .g-rf-wide-ladder { display: flex; min-width: 0; min-height: 0; flex-direction: column; gap: 8px; }
-.g-rf-wide-ladder > .g-rf-ladder-split { flex: 1 1 auto; }
+/* The tabs keep their height; the ladder and its evidence take what is left and scroll inside (a long ladder squeezed the tabs). */
+.g-rf-wide-ladder > .g-rf-ladder-split { flex: 1 1 0; grid-template-rows: minmax(0, 1fr); }
 .g-rf-wide-ladder .g-rf-ladder { min-height: 0; overflow-y: auto; }
 .g-rf-wide-ladder .g-rf-evidence { max-height: none; }
 .g-rf-wide-footer { display: flex; width: 100%; min-width: 0; flex-direction: row-reverse; flex-wrap: wrap; align-items: center; gap: 8px; }

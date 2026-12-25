@@ -238,7 +238,7 @@ export function readAttentionEntries(source: AttentionSource | null | undefined,
         ? (reason === 'goal_removed' ? races : races.slice(0, 1)).map((race) => `${race.title} · ${formatRaceDay(race.date)}`).join(', ')
         : describeAttentionWorkouts(reason, item, now) ?? localizeAttentionDetail(textOrNull(item.detail)),
       handled: item.handled === true,
-      // Only "workout to review" carries one: the latest workout waiting for the coach.
+      // "Workout to review" (the latest workout waiting for the coach) and "runs off target" (the lowest-scored one).
       ...(workoutId ? { workoutId } : {}),
       ...(activityId ? { activityId } : {}),
       ...(runDate && DATE_ONLY.test(runDate) ? { runDate } : {}),

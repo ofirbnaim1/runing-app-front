@@ -236,6 +236,12 @@ export const assignFlowHe: Dictionary = {
   '{name}, {status}. Open the workout': '{name}, {status}. פתיחת האימון',
   // The proposal card: the same card for the system's key session.
   'Reject suggestion': 'דחיית ההצעה',
+  // The reason sheet that opens right after rejecting a suggestion (kept in the proposals debrief).
+  'Why was it rejected?': 'סיבת הדחייה',
+  'The suggestion for {name} · {day}': 'ההצעה ל{name} · {day}',
+  'What did not fit in the suggestion': 'מה לא התאים בהצעה',
+  'Saved in the proposals debrief': 'נשמר בתחקיר ההצעות',
+  'The reason was saved in the proposals debrief.': 'הסיבה נשמרה בתחקיר ההצעות.',
   'This is a suggestion. The change is saved in it and sent only after approval.': 'זו הצעה. השינוי נשמר בהצעה ויישלח רק אחרי אישור.',
   'The suggestion was approved · waiting to be sent': 'ההצעה אושרה · ממתין לשליחה',
   'The suggestion is back.': 'ההצעה חזרה.',

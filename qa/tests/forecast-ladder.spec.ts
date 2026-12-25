@@ -146,6 +146,17 @@ test('computer: the race detail dialog does not scroll and its panels switch', a
   expect(body.scroll).toBeLessThanOrEqual(body.client + 1);
   const box = (await sheet.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(721);
+  // 2026-12-25: when the ladder is taller than its column, it squeezed the panel tabs and cut their top off. The tabs
+  // keep their full height and the ladder scrolls inside.
+  const tabs = sheet.getByRole('radiogroup', { name: 'פירוק החישוב' });
+  for (const height of [720, 640, 560]) {
+    await page.setViewportSize({ width: 1280, height });
+    await expect.poll(() => tabs.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
+    const tabsBox = (await tabs.boundingBox())!;
+    const firstTab = (await sheet.getByRole('radio', { name: 'פירוק החישוב' }).boundingBox())!;
+    expect(firstTab.y).toBeGreaterThanOrEqual(tabsBox.y - 1);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
   await sheet.getByRole('radio', { name: 'טבלת קצבים' }).click();
   await expect(sheet.getByTestId('race-forecast-panel-splits')).toBeVisible();
   await sheet.getByRole('radio', { name: 'מירוצים קודמים' }).click();

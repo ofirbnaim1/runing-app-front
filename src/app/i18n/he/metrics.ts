@@ -68,8 +68,8 @@ export const metricsHe: Dictionary = {
   "New personal record!": "שיא אישי חדש!",
   "Your personal record was updated in your profile": "השיא עודכן בפרופיל שלך",
   "Nice!": "יופי!",
-  "{who} updated the profile on {entered}": "{who} עדכן/ה את הפרופיל ב-{entered}",
-  "{who} updated the profile": "{who} עדכן/ה את הפרופיל",
+  "{who} entered the pace in the profile themselves": "{who} הזין/ה את הקצב בעצמו/ה בפרופיל",
+  "{who} entered the heart rate in the profile themselves": "{who} הזין/ה את הדופק בעצמו/ה בפרופיל",
   "Heart-rate band 70%": "טווח דופק 70%",
 
   // Validation

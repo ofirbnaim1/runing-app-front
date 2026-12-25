@@ -162,7 +162,7 @@ export function RaceForecastDetailSheet({ clubId, item, onOpenChange, onApproved
               ariaLabel={t('Breakdown')}
               value={panel}
               onChange={setPanel}
-              className="self-start"
+              className="self-start shrink-0"
               options={[
                 { value: 'breakdown', label: t('Breakdown') },
                 { value: 'past', label: t('Earlier races') },
