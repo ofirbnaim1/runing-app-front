@@ -1,10 +1,23 @@
 name: Deploy to Cloudflare Pages
 
 # main -> production (running-app1.pages.dev). Pull requests from this repository -> a preview URL.
+# Docs, QA specs and notes are not built or tested here, so a change that touches only them runs nothing.
+# Draft PRs wait until they are marked ready.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'guidelines/**'
+      - 'qa/**'
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'guidelines/**'
+      - 'qa/**'
   workflow_dispatch:
 
 concurrency:
@@ -19,7 +32,8 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     # Secrets are not available to forks; skip their PRs instead of failing.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft)
+    timeout-minutes: 15
     env:
       VITE_API_URL: ${{ vars.VITE_API_URL }}
       VITE_TERMS_URL: ${{ vars.VITE_TERMS_URL }}
