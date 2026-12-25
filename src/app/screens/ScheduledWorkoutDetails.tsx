@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
-import { CalendarDays, Link2, Link2Off, MessageCircle, Pencil, Watch } from 'lucide-react';
+import { CalendarDays, Link2, Link2Off, MessageCircle, Pencil } from 'lucide-react';
 import type { AssignedWorkout, Athlete } from '../api/planning-contracts';
 import type { UnifiedWorkoutPreviewState } from './scheduledWorkoutTypes';
 import { getAthletePlannedWorkoutDetail, getPlanningAthletes } from '../api/coach';
@@ -386,7 +386,9 @@ export function ScheduledWorkoutDetails() {
             </GlassCard>
           ) : null}
 
-          <GlassCard as="section" aria-labelledby="linked-run-title" className="flex min-w-0 flex-col g-card-stack">
+          {/* An athlete's workout with no run yet shows this card only to move it to today (owner 2026-12-25: no watch hint). */}
+          {linkedActivityId || !isAthlete || workout.canMoveToToday || linkError ? (
+          <GlassCard as="section" aria-labelledby="linked-run-title" className="flex min-w-0 flex-col g-card-stack" data-testid="linked-run-card">
             <h2 className="g-label m-0" id="linked-run-title">{linkedActivityId ? t('Linked run') : t('Your run')}</h2>
             {isAthlete ? <MoveToTodaySection workout={workout} onMoved={handleMoved} /> : null}
             {linkedActivityId ? (
@@ -414,13 +416,8 @@ export function ScheduledWorkoutDetails() {
               <p className="g-small g-muted m-0">{t('No run is linked to this workout yet.')}</p>
             ) : null}
             {linkError ? <p role="alert" className="m-0 t-small text-missed">{linkError}</p> : null}
-            {!linkedActivityId ? (
-              <p className="g-small g-muted m-0 flex items-start gap-2">
-                <Watch aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{t('Run it from your Garmin watch when your coach has sent it there; the activity syncs back and links automatically.')}</span>
-              </p>
-            ) : null}
           </GlassCard>
+          ) : null}
         </div>
       </div>
       {drillsAfter != null ? <DynamicWarmupSheet open={drillsOpen} onOpenChange={setDrillsOpen} /> : null}

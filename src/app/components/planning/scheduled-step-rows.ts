@@ -369,9 +369,11 @@ export function buildStepChapters(steps: ReadonlyArray<ResolvedWorkoutStep>): St
       });
       return;
     }
+    // A steady main part (TMPO·20K@M) is one step, and still the main part, never "Run" (owner 2026-12-25).
+    const isMainStep = key === main?.key && list.some((other) => /^(warmup|cooldown)$/i.test((other.stepType || '').trim()));
     chapters.push({
       key,
-      title: formatStepTypeTitle(step.stepType),
+      title: isMainStep ? [t('Main part'), formatStepExtent(step)].filter(Boolean).join(' · ') : formatStepTypeTitle(step.stepType),
       repeatCount: null,
       strides: '',
       main: key === main?.key,
