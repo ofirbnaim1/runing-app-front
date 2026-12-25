@@ -219,9 +219,12 @@ export function describeProposalReason(proposal: MetricProposalDto): string {
     }
     case 'athlete_edit': {
       if (evidence.origin !== 'onboarding') {
-        return entered
-          ? t('{who} updated the profile on {entered}', { who, entered })
-          : t('{who} updated the profile', { who });
+        // 2026-12-25 owner: "updated the profile" did not say where the value came from — the athlete typed it.
+        const head = isPaceMetric(proposal.metric)
+          ? t('{who} entered the pace in the profile themselves', { who })
+          : t('{who} entered the heart rate in the profile themselves', { who });
+        // The dot stays with the date when the line wraps on a phone.
+        return entered ? `${head} ·\u00A0${entered}` : head;
       }
       const easy = evidenceNumber(evidence.easyPaceSeconds);
       const vdot = evidenceNumber(evidence.vdot);
