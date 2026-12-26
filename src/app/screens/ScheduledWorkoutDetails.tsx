@@ -17,7 +17,6 @@ import { KeySessionBadge } from '../components/planning/KeySessionBadge';
 import { CustomizedBadge, TargetsRefreshedBadge, WorkoutCodeChip } from '../components/planning/WorkoutCodeChip';
 import { AssignmentContentEditor, type AssignmentContentSaved } from '../components/planning/AssignmentContentEditor';
 import { canEditAssignmentContent } from '../components/planning/assignment-edit';
-import { isAthleteShortName } from '../components/planning/workout-builder-state';
 import { getPlanningSession } from '../planning-session';
 import { athleteDisplayName } from '../utils/coachGlass';
 import { isKeySession } from '../components/planning/key-session';
@@ -294,8 +293,8 @@ export function ScheduledWorkoutDetails() {
               {!isAthlete ? <MovedByAthleteChip assignment={workout} athleteName={routeState?.athleteName?.trim() || rosterName} /> : null}
               {!isAthlete && workout.isCustomized ? <CustomizedBadge /> : null}
               <TargetsRefreshedBadge refreshedAt={workout.targetsRefreshedAt} />
-              {/* The athlete's name is the short one; the full code is shown here, inside the workout (owner, 2026-12-15). */}
-              {!isAthlete || isAthleteShortName(workout.name, workout.code) ? <WorkoutCodeChip code={workout.code} wrap /> : null}
+              {/* The athlete reads the short name only; the full code beside it was a second, different total (owner 2026-12-26). */}
+              {!isAthlete ? <WorkoutCodeChip code={workout.code} wrap /> : null}
               {compliance?.scorePercent != null ? (
                 <ToneBadge tone="neutral" plain>{t('{percent}% compliance', { percent: Math.round(compliance.scorePercent) })}</ToneBadge>
               ) : null}
