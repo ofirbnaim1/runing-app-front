@@ -16,7 +16,7 @@ test('a steady tempo reads "חלק מרכזי" and the page has no watch hint', 
   await page.route(new RegExp(`/api/athlete/planned-workouts/${id}(\\?|$)`), (route) => route.fulfill({
     json: {
       assignedWorkoutId: id, assignmentBatchId: 'qa', athleteId: 'qa', athleteEmail: 'qa@example.com', groupId: null, plannedWorkoutId: 'qa',
-      sourceTemplateId: null, scheduledDate: date, name: 'QA', notes: '', code: 'TMPO·20K@M-2s', workoutType: 'tempo', plannedWorkoutKey: 'qa',
+      sourceTemplateId: null, scheduledDate: date, name: 'TMPO·20K@M-2s·~26.6K', notes: '', code: 'TMPO·20K@M-2s·~30.1KM+', workoutType: 'tempo', plannedWorkoutKey: 'qa',
       status: 'assigned', executionStatus: 'planned', deliveryStatus: 'sent', canMoveToToday: false,
       resolvedSteps: [
         step('w', 'warmup'),
@@ -32,6 +32,8 @@ test('a steady tempo reads "חלק מרכזי" and the page has no watch hint', 
   await expect(list.locator('.g-step-chapter').filter({ hasText: /^ריצה/ })).toHaveCount(0);
   await expect(page.getByText('אפשר להריץ אותו משעון')).toHaveCount(0);
   await expect(page.getByTestId('linked-run-card')).toHaveCount(0);
+  // 2026-12-26: the athlete's short name only, never a code chip with a second total.
+  await expect(page.getByTestId('workout-code-chip')).toHaveCount(0);
   await expect(page.getByTestId('brand-splash')).toHaveCount(0);
   await list.evaluate((node) => node.scrollIntoView({ block: 'start' }));
   await page.screenshot({ path: `test-results/steady-main-part-${test.info().project.name}.png`, fullPage: true });

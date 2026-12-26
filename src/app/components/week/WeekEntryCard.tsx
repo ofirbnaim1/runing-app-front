@@ -2,7 +2,6 @@ import { Check, Flag } from 'lucide-react';
 import type { AssignedWorkout } from '../../api/planning-contracts';
 import { CardFooter, CardHeaderAction, ReviewedMark, StatusChip } from '../glass';
 import { KeySessionBadge } from '../planning/KeySessionBadge';
-import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { buildWorkoutStructureSegments, condenseStructureSegments, findMainTargetPace, structureBarGap, type StructureSegmentKind } from '../planning/workout-structure';
 import { isKeySession, isLongSession } from '../planning/key-session';
 import { cn } from '../ui/utils';
@@ -93,7 +92,6 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {typeLabel ? <span className="g-small g-muted">{typeLabel}</span> : null}
             {keySession ? <KeySessionBadge workout={detail} /> : null}
-            <WorkoutCodeChip code={detail?.code} />
           </div>
           <PlannedForLine entry={entry} />
         </div>
